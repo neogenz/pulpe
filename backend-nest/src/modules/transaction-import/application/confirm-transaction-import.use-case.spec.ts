@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -8,7 +8,6 @@ import type { SupabaseUserRepository } from '@modules/user/infrastructure/persis
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { InfoLogger } from '@common/logger';
 import { Camt053Parser } from '../infrastructure/parsers/camt053.parser';
 import type {
   AttachableLine,
@@ -53,12 +52,7 @@ const SAVING_LINE: AttachableLine = {
 };
 const LINES = [SALARY_LINE, GROCERIES_LINE, CAFE_LINE, SAVING_LINE];
 const user = { id: 'user-1' } as AuthenticatedUser;
-const logger: InfoLogger = {
-  info: mock(() => {}),
-  warn: mock(() => {}),
-  debug: mock(() => {}),
-  trace: mock(() => {}),
-} as unknown as InfoLogger;
+const logger = createMockPinoLogger();
 
 function setup(
   options: {

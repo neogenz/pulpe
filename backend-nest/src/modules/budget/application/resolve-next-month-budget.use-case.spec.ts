@@ -1,47 +1,27 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { ResolveNextMonthBudgetUseCase } from './resolve-next-month-budget.use-case';
-import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { Budget } from '../domain/budget.entity';
+import { aBudget } from '@/test/builders';
 
 function budgetAt(month: number, year: number): Budget {
-  return {
-    id: 'budget-1',
-    userId: 'user-1',
-    month,
-    year,
-    description: 'Budget',
-    endingBalance: null,
-    templateId: 'tpl-1',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
+  return aBudget({ month, year, description: 'Budget', templateId: 'tpl-1' });
+}
+
+function build() {
+  const mockRepo = {
+    fetchBudgetById: mock(),
+    fetchBudgetIdByPeriod: mock().mockResolvedValue('budget-next'),
   };
+  const useCase = new ResolveNextMonthBudgetUseCase(
+    mockRepo as unknown as SupabaseBudgetRepository,
+  );
+  return { mockRepo, useCase };
 }
 
 describe('ResolveNextMonthBudgetUseCase', () => {
-  let useCase: ResolveNextMonthBudgetUseCase;
-  let mockRepo: {
-    fetchBudgetById: ReturnType<typeof jest.fn>;
-    fetchBudgetIdByPeriod: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      fetchBudgetById: jest.fn(),
-      fetchBudgetIdByPeriod: jest.fn().mockResolvedValue('budget-next'),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        ResolveNextMonthBudgetUseCase,
-        { provide: SupabaseBudgetRepository, useValue: mockRepo },
-      ],
-    }).compile();
-
-    useCase = module.get(ResolveNextMonthBudgetUseCase);
-  });
-
   it('resolves the next calendar month within the same year', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(6, 2026));
 
     const id = await useCase.findNextMonthBudgetId('budget-1', 'user-1');
@@ -52,6 +32,7 @@ describe('ResolveNextMonthBudgetUseCase', () => {
   });
 
   it('rolls over December to next January', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(12, 2026));
 
     await useCase.findNextMonthBudgetId('budget-1', 'user-1');
@@ -60,6 +41,7 @@ describe('ResolveNextMonthBudgetUseCase', () => {
   });
 
   it('returns null when the next month has no budget', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(6, 2026));
     mockRepo.fetchBudgetIdByPeriod.mockResolvedValueOnce(null);
 

@@ -1,18 +1,13 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { describe, it, expect, mock } from 'bun:test';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { FindBudgetLinesBySpreadGroupUseCase } from './find-budget-lines-by-spread-group.use-case';
 import type { SpreadOccurrence } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const occurrence = (month: number): SpreadOccurrence => ({
   budgetLineId: `line-${month}`,
@@ -31,34 +26,18 @@ const occurrence = (month: number): SpreadOccurrence => ({
   checkedAt: null,
 });
 
+function build() {
+  const mockRepo = { findBySpreadGroupId: mock() };
+  const useCase = new FindBudgetLinesBySpreadGroupUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, useCase };
+}
+
 describe('FindBudgetLinesBySpreadGroupUseCase', () => {
-  let useCase: FindBudgetLinesBySpreadGroupUseCase;
-  let mockRepo: { findBySpreadGroupId: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    mockRepo = { findBySpreadGroupId: jest.fn() };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        FindBudgetLinesBySpreadGroupUseCase,
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(FindBudgetLinesBySpreadGroupUseCase.name),
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: () => {},
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(FindBudgetLinesBySpreadGroupUseCase);
-  });
-
   it('returns the occurrences of an owned spread group', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findBySpreadGroupId.mockResolvedValue([
       occurrence(1),
       occurrence(2),
@@ -72,10 +51,11 @@ describe('FindBudgetLinesBySpreadGroupUseCase', () => {
   });
 
   it('throws 404 when the group is empty (not found or not owned)', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findBySpreadGroupId.mockResolvedValue([]);
 
-    await expect(useCase.execute('spread-x', mockUser)).rejects.toThrow(
-      BusinessException,
-    );
+    await expect(useCase.execute('spread-x', mockUser)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_LINE_NOT_FOUND',
+    });
   });
 });

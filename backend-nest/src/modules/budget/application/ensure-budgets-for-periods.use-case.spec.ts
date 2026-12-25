@@ -1,58 +1,33 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import { describe, it, expect, mock } from 'bun:test';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { EnsureBudgetsForPeriodsUseCase } from './ensure-budgets-for-periods.use-case';
-import type { Budget } from '../domain/budget.entity';
+import { createMockPinoLogger } from '@/test/test-mocks';
+import { aBudget } from '@/test/builders';
 
-const makeBudget = (id: string, month: number, year: number): Budget => ({
-  id,
-  userId: 'user-1',
-  templateId: 'tpl-1',
-  month,
-  year,
-  description: `Budget ${month}/${year}`,
-  endingBalance: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-});
-
-describe('EnsureBudgetsForPeriodsUseCase', () => {
-  let useCase: EnsureBudgetsForPeriodsUseCase;
-  let mockRepo: {
-    getExistingPeriods: ReturnType<typeof jest.fn>;
-    createBudgetsFromTemplate: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      getExistingPeriods: jest
-        .fn()
-        .mockResolvedValue(new Map<string, string>()),
-      createBudgetsFromTemplate: jest.fn(),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        EnsureBudgetsForPeriodsUseCase,
-        { provide: SupabaseBudgetRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(EnsureBudgetsForPeriodsUseCase.name),
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: () => {},
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(EnsureBudgetsForPeriodsUseCase);
+const makeBudget = (id: string, month: number, year: number) =>
+  aBudget({
+    id,
+    templateId: 'tpl-1',
+    month,
+    year,
+    description: `Budget ${month}/${year}`,
   });
 
+function build() {
+  const mockRepo = {
+    getExistingPeriods: mock().mockResolvedValue(new Map<string, string>()),
+    createBudgetsFromTemplate: mock(),
+  };
+  const useCase = new EnsureBudgetsForPeriodsUseCase(
+    mockRepo as unknown as SupabaseBudgetRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, useCase };
+}
+
+describe('EnsureBudgetsForPeriodsUseCase', () => {
   it('maps an existing period to its budget id without creating anything', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods.mockResolvedValue(
       new Map([['1/2026', 'existing-b']]),
     );
@@ -69,6 +44,7 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   });
 
   it('auto-creates a missing period from the default template', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.createBudgetsFromTemplate.mockResolvedValue([
       makeBudget('new-b', 9, 2026),
     ]);
@@ -90,6 +66,7 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   });
 
   it('reuses the created budget on retry instead of duplicating the period', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods
       .mockResolvedValueOnce(new Map())
       .mockResolvedValueOnce(new Map([['9/2026', 'new-b']]));
@@ -116,6 +93,7 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   });
 
   it('creates every distinct missing period in one batch and maps them all', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods.mockResolvedValue(
       new Map([['9/2026', 'existing-b']]),
     );
@@ -150,6 +128,8 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   });
 
   it('skips a missing period when there is no default template', async () => {
+    const { mockRepo, useCase } = build();
+
     const result = await useCase.ensureBudgetsForPeriods(
       [{ month: 9, year: 2026 }],
       null,
@@ -162,6 +142,8 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   });
 
   it('returns an empty result without querying for an empty period list', async () => {
+    const { mockRepo, useCase } = build();
+
     const result = await useCase.ensureBudgetsForPeriods([], 'tpl-1', 'user-1');
 
     expect(result.budgetIdByPeriod.size).toBe(0);

@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it, jest, type Mock } from 'bun:test';
-import { Buffer } from 'node:buffer';
+import { beforeEach, describe, expect, it, type Mock, mock } from 'bun:test';
 import type { SupportedCurrency } from 'pulpe-shared';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import { createMockExchangeRate, doubleOf } from '@/test/test-mocks';
+import {
+  createMockAuthenticatedUser,
+  createMockExchangeRate,
+  createMockPinoLogger,
+  doubleOf,
+} from '@/test/test-mocks';
 import type {
   AssetMovements,
   AssetTransfer,
@@ -13,13 +16,9 @@ import type {
 } from '../domain/asset.entity';
 import { toNetWorthApi } from '../infrastructure/mappers/asset.mapper';
 import { GetNetWorthUseCase } from './get-net-worth.use-case';
+import { anAsset } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 const category = { id: 'cat-1', name: 'Comptes' };
 
@@ -29,51 +28,38 @@ function asset(
   recordedValue: number,
   separatedFromBudget = false,
 ): AssetWithValue {
-  return {
+  return anAsset({
     id,
     categoryId: category.id,
     name: id,
     currency,
-    direction: 'own',
-    inPulpe: false,
-    archivedAt: null,
     separatedFromBudget,
     recordedValue,
     latestRecordedAt: '2026-11-03T10:00:00.000Z',
-  };
+  });
 }
 
 describe('GetNetWorthUseCase', () => {
   let assets: AssetWithValue[];
   let movements: AssetMovements;
-  let findMovementsSince: ReturnType<typeof jest.fn>;
+  let findMovementsSince: ReturnType<typeof mock>;
   let transfers: AssetTransfer[];
-  let findTransfers: ReturnType<typeof jest.fn>;
+  let findTransfers: ReturnType<typeof mock>;
   let getRate: Mock<CurrencyService['getRate']>;
-  let logger: {
-    info: jest.Mock;
-    debug: jest.Mock;
-    warn: jest.Mock;
-    trace: jest.Mock;
-  };
+  let logger: ReturnType<typeof createMockPinoLogger>;
   let useCase: GetNetWorthUseCase;
 
   beforeEach(() => {
     assets = [];
     movements = { lines: [], freeMovements: [] };
-    findMovementsSince = jest.fn(async () => movements);
+    findMovementsSince = mock(async () => movements);
     transfers = [];
-    findTransfers = jest.fn(async () => transfers);
-    getRate = jest.fn();
-    logger = {
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      trace: jest.fn(),
-    };
+    findTransfers = mock(async () => transfers);
+    getRate = mock();
+    logger = createMockPinoLogger();
     const repo = {
-      findAllCategories: jest.fn(async () => [category]),
-      findAllWithLatestValue: jest.fn(async () => assets),
+      findAllCategories: mock(async () => [category]),
+      findAllWithLatestValue: mock(async () => assets),
       findMovementsSince,
       findTransfers,
     } as unknown as SupabaseAssetRepository;

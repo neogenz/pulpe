@@ -1,6 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
+import type { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { FindTemplateLinesUseCase } from './find-template-lines.use-case';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 const line = (id: string, accountId: string | null) => ({ id, accountId });
@@ -18,9 +21,11 @@ function setup(lines: unknown[], accounts: unknown[]) {
     findLinesByTemplateId: mock(async () => lines),
   };
   const useCase = new FindTemplateLinesUseCase(
-    repo as never,
-    { findSideAccounts: async () => accounts } as never,
-    { info: mock(() => undefined) } as never,
+    repo as unknown as SupabaseBudgetTemplateRepository,
+    {
+      findSideAccounts: async () => accounts,
+    } as unknown as SupabaseUserRepository,
+    createMockPinoLogger(),
   );
   return useCase;
 }

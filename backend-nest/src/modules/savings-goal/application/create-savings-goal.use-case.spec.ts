@@ -1,7 +1,4 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { Test } from '@nestjs/testing';
+import { describe, expect, it, mock } from 'bun:test';
 import {
   getBudgetPeriodForDate,
   periodFromIndex,
@@ -11,11 +8,15 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
-import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import type { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { CreateSavingsGoalUseCase } from './create-savings-goal.use-case';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
 const GOAL_ID = 'b3f1c0de-0000-4000-8000-000000000001';
 
@@ -31,13 +32,8 @@ const periodAtOffset = (
 const dayOfPeriod = (period: BudgetPeriod, day: number): string =>
   `${period.year}-${String(period.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-const userWithPayDay = (payDayOfMonth: number | null): AuthenticatedUser => ({
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-  payDayOfMonth,
-});
+const userWithPayDay = (payDayOfMonth: number | null) =>
+  createMockAuthenticatedUser({ payDayOfMonth });
 
 const user = userWithPayDay(null);
 
@@ -58,40 +54,35 @@ const goalWithTargetDate = (targetDate: string) => ({
   initialAmount: null,
 });
 
-describe('CreateSavingsGoalUseCase — contribution plans', () => {
-  let useCase: CreateSavingsGoalUseCase;
-  let repo: {
-    insert: ReturnType<typeof jest.fn>;
-    findMaterializedPeriods: ReturnType<typeof jest.fn>;
+function build() {
+  const repo = {
+    insert: mock(),
+    findMaterializedPeriods: mock().mockResolvedValue(
+      [-2, -1, 0, 1, 2, 3, 4, 5].map((offset) => periodAtOffset(offset)),
+    ),
   };
-  let spread: { fanOut: ReturnType<typeof jest.fn> };
-  let templateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
-  let bulkTemplateLines: { execute: ReturnType<typeof jest.fn> };
-  let logger: {
-    info: ReturnType<typeof jest.fn>;
-    warn: ReturnType<typeof jest.fn>;
+  const spread = {
+    fanOut: mock().mockResolvedValue({
+      spreadGroupId: GOAL_ID,
+      lines: [{ id: 'line-1' }],
+      createdBudgets: [],
+      skippedMonths: [],
+    }),
   };
-
-  const buildUseCase = async (): Promise<void> => {
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateSavingsGoalUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: repo },
-        { provide: CreateBudgetLineSpreadUseCase, useValue: spread },
-        { provide: SupabaseBudgetTemplateRepository, useValue: templateRepo },
-        {
-          provide: BulkTemplateLineOperationsUseCase,
-          useValue: bulkTemplateLines,
-        },
-        {
-          provide: getLoggerToken(CreateSavingsGoalUseCase.name),
-          useValue: logger,
-        },
-      ],
-    }).compile();
-    useCase = module.get(CreateSavingsGoalUseCase);
+  const templateRepo = {
+    findDefaultTemplateId: mock().mockResolvedValue('template-1'),
   };
-
+  const bulkTemplateLines = {
+    execute: mock().mockResolvedValue({ createdLines: [{ id: 'line-1' }] }),
+  };
+  const logger = createMockPinoLogger();
+  const useCase = new CreateSavingsGoalUseCase(
+    repo as unknown as SupabaseSavingsGoalRepository,
+    spread as unknown as CreateBudgetLineSpreadUseCase,
+    templateRepo as unknown as SupabaseBudgetTemplateRepository,
+    bulkTemplateLines as unknown as BulkTemplateLineOperationsUseCase,
+    logger,
+  );
   const createGoal = async (
     targetDate: string,
     monthlyContribution: number | undefined,
@@ -109,42 +100,26 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
       authenticatedUser,
     );
   };
-
   const trancheePeriods = (): BudgetPeriod[] =>
     spread.fanOut.mock.calls[0][0].tranches.map(
       ({ month, year }: BudgetPeriod) => ({ month, year }),
     );
+  return {
+    repo,
+    spread,
+    templateRepo,
+    bulkTemplateLines,
+    logger,
+    useCase,
+    createGoal,
+    trancheePeriods,
+  };
+}
 
-  beforeEach(async () => {
-    repo = {
-      insert: jest.fn(),
-      findMaterializedPeriods: jest
-        .fn()
-        .mockResolvedValue(
-          [-2, -1, 0, 1, 2, 3, 4, 5].map((offset) => periodAtOffset(offset)),
-        ),
-    };
-    spread = {
-      fanOut: jest.fn().mockResolvedValue({
-        spreadGroupId: GOAL_ID,
-        lines: [{ id: 'line-1' }],
-        createdBudgets: [],
-        skippedMonths: [],
-      }),
-    };
-    templateRepo = {
-      findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
-    };
-    bulkTemplateLines = {
-      execute: jest
-        .fn()
-        .mockResolvedValue({ createdLines: [{ id: 'line-1' }] }),
-    };
-    logger = { info: jest.fn(), warn: jest.fn() };
-    await buildUseCase();
-  });
-
+describe('CreateSavingsGoalUseCase — contribution plans', () => {
   it('should materialize one forecast per budgeted month up to the target period', async () => {
+    const { createGoal, trancheePeriods } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     expect(trancheePeriods()).toEqual([
@@ -155,6 +130,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should carry the monthly contribution on every materialized month', async () => {
+    const { spread, createGoal } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     const [input] = spread.fanOut.mock.calls[0];
@@ -167,18 +144,24 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should exclude the period after the target date', async () => {
+    const { createGoal, trancheePeriods } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     expect(trancheePeriods()).not.toContainEqual(periodAtOffset(3));
   });
 
   it('should exclude periods before the current one', async () => {
+    const { createGoal, trancheePeriods } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     expect(trancheePeriods()).not.toContainEqual(periodAtOffset(-1));
   });
 
   it('starts dated forecasts at a future start date', async () => {
+    const { repo, useCase, trancheePeriods } = build();
+
     const startDate = dayOfPeriod(periodAtOffset(2), 15);
     const targetDate = dayOfPeriod(periodAtOffset(4), 15);
     repo.insert.mockResolvedValue({
@@ -206,6 +189,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should never materialize a month that has no budget yet', async () => {
+    const { repo, createGoal, trancheePeriods } = build();
+
     repo.findMaterializedPeriods.mockResolvedValue([
       periodAtOffset(0),
       periodAtOffset(2),
@@ -217,12 +202,16 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should use the goal id as the spread idempotency key', async () => {
+    const { spread, createGoal } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(1), 15), 692.5);
 
     expect(spread.fanOut.mock.calls[0][0].spreadGroupId).toBe(GOAL_ID);
   });
 
   it('should bound the horizon on the pay-day cycle, not the calendar', async () => {
+    const { repo, spread, createGoal, trancheePeriods } = build();
+
     const payDayUser = userWithPayDay(27);
     repo.findMaterializedPeriods.mockResolvedValue(
       [0, 1, 2, 3, 4].map((offset) => periodAtOffset(offset, 27)),
@@ -238,6 +227,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should create the goal without any forecast when no contribution is opted in', async () => {
+    const { repo, spread, createGoal } = build();
+
     const result = await createGoal(
       dayOfPeriod(periodAtOffset(2), 15),
       undefined,
@@ -249,6 +240,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should create a name-only objective', async () => {
+    const { repo, spread, useCase } = build();
+
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
       name: 'Matelas',
@@ -266,6 +259,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('creates one linked recurring template line for an undated monthly contribution', async () => {
+    const { repo, spread, bulkTemplateLines, useCase } = build();
+
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
       name: 'Matelas',
@@ -306,6 +301,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('keeps an undated goal and warns when the template line was not created', async () => {
+    const { repo, bulkTemplateLines, logger, useCase } = build();
+
     bulkTemplateLines.execute.mockResolvedValue({ createdLines: [] });
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
@@ -318,15 +315,23 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     );
 
     expect(result.id).toBe(GOAL_ID);
-    expect(logger.warn.mock.calls[0][0].err.loggingContext).toEqual({
-      operation: 'templateLinePropagation.createLineAndPropagate',
-      templateId: 'template-1',
-      savingsGoalId: GOAL_ID,
+    expect(logger.warn.mock.calls[0]![0]).toMatchObject({
+      err: {
+        loggingContext: {
+          operation: 'templateLinePropagation.createLineAndPropagate',
+          templateId: 'template-1',
+          savingsGoalId: GOAL_ID,
+        },
+      },
     });
-    expect(logger.info.mock.calls[0][0].baselineCreated).toBe(false);
+    expect(logger.info.mock.calls[0]![0]).toMatchObject({
+      baselineCreated: false,
+    });
   });
 
   it('keeps dated monthly contributions on bounded one-off forecasts', async () => {
+    const { spread, templateRepo, bulkTemplateLines, createGoal } = build();
+
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     expect(spread.fanOut).toHaveBeenCalledTimes(1);
@@ -335,6 +340,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('keeps an undated goal when no default template exists', async () => {
+    const { repo, templateRepo, bulkTemplateLines, logger, useCase } = build();
+
     templateRepo.findDefaultTemplateId.mockResolvedValue(null);
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
@@ -357,6 +364,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should still create the goal when no budget exists in the horizon', async () => {
+    const { repo, spread, logger, createGoal } = build();
+
     repo.findMaterializedPeriods.mockResolvedValue([periodAtOffset(-3)]);
 
     const result = await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
@@ -367,6 +376,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should warn when a budgeted month received no forecast', async () => {
+    const { spread, logger, createGoal } = build();
+
     spread.fanOut.mockResolvedValue({
       spreadGroupId: GOAL_ID,
       lines: [{ id: 'line-1' }],
@@ -380,6 +391,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should still create the goal when the fan-out fails', async () => {
+    const { spread, logger, createGoal } = build();
+
     spread.fanOut.mockRejectedValue(new Error('spread down'));
 
     const result = await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
@@ -389,6 +402,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   });
 
   it('should surface a committed fan-out recalculation failure', async () => {
+    const { spread, createGoal } = build();
+
     spread.fanOut.mockRejectedValue(
       new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_SPREAD_RECALCULATION_FAILED,

@@ -4,20 +4,18 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { UpdateAssetUseCase } from './update-asset.use-case';
+import { anAsset } from '@/test/builders';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 
-const stored = (overrides: Partial<Asset> = {}): Asset => ({
-  id: 'asset-1',
-  categoryId: 'cat',
-  name: 'Chantier Dupont',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: true,
-  archivedAt: null,
-  separatedFromBudget: false,
-  ...overrides,
-});
+const stored = (overrides: Partial<Asset> = {}): Asset =>
+  anAsset({
+    categoryId: 'cat',
+    name: 'Chantier Dupont',
+    inPulpe: true,
+    ...overrides,
+  });
 
 // Acompte Dupont and Bois in October, Carreleur in November.
 const TICKET_MOVEMENTS: MovementBudget[] = [
@@ -51,7 +49,7 @@ function setup(asset: Asset = stored(), others: Asset[] = []) {
       computeEndingBalances,
       persistEndingBalances,
     },
-    { info: mock(() => undefined) } as never,
+    createMockPinoLogger(),
   );
   return {
     useCase,

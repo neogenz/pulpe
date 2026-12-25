@@ -1,94 +1,50 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { ToggleBudgetLineCheckUseCase } from './toggle-budget-line-check.use-case';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type {
-  BudgetLine,
-  BudgetLineAccess,
-} from '../domain/budget-line.entity';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { BudgetLineAccess } from '../domain/budget-line.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
-const mockEntity: BudgetLine = {
-  id: 'line-1',
-  budgetId: 'budget-1',
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  tagIds: [],
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
+const mockEntity = aBudgetLine({
   name: 'Loyer',
   amount: 1200,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  kind: 'expense',
   recurrence: 'fixed',
-  isManuallyAdjusted: false,
   checkedAt: '2026-01-01T00:00:00.000Z',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
+});
 
 const ORDINARY_LINE_ACCESS: BudgetLineAccess = {
   sourceSavingsGoalId: null,
   checkedAt: mockEntity.checkedAt,
 };
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
+
+function build() {
+  const callOrder: string[] = [];
+  const mockRepo = {
+    validateAccess: mock().mockImplementation(async () => {
+      callOrder.push('validateAccess');
+      return ORDINARY_LINE_ACCESS;
+    }),
+    toggleCheckRpc: mock().mockImplementation(async () => {
+      callOrder.push('toggleCheckRpc');
+      return mockEntity;
+    }),
+  };
+  const useCase = new ToggleBudgetLineCheckUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    createMockPinoLogger(),
+  );
+  return { callOrder, mockRepo, useCase };
+}
 
 describe('ToggleBudgetLineCheckUseCase', () => {
-  let useCase: ToggleBudgetLineCheckUseCase;
-  let mockRepo: {
-    validateAccess: ReturnType<typeof jest.fn>;
-    toggleCheckRpc: ReturnType<typeof jest.fn>;
-  };
-  let callOrder: string[];
-
-  beforeEach(async () => {
-    callOrder = [];
-    mockRepo = {
-      validateAccess: jest.fn().mockImplementation(async () => {
-        callOrder.push('validateAccess');
-        return ORDINARY_LINE_ACCESS;
-      }),
-      toggleCheckRpc: jest.fn().mockImplementation(async () => {
-        callOrder.push('toggleCheckRpc');
-        return mockEntity;
-      }),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        ToggleBudgetLineCheckUseCase,
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(ToggleBudgetLineCheckUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(ToggleBudgetLineCheckUseCase);
-  });
-
   it('should validate access before toggling the budget line via rpc', async () => {
+    const { callOrder, mockRepo, useCase } = build();
+
     const result = await useCase.execute('line-1', mockUser);
 
     expect(result).toEqual(mockEntity);
@@ -97,6 +53,7 @@ describe('ToggleBudgetLineCheckUseCase', () => {
   });
 
   it('should not call rpc when access validation fails', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.validateAccess.mockRejectedValueOnce(new Error('Access denied'));
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toThrow(
@@ -110,6 +67,7 @@ describe('ToggleBudgetLineCheckUseCase', () => {
   // écriture ne l'ait retiré du pot : le solde confirmé resterait entier et le
   // revenu serait compté alors qu'aucun réel n'existe.
   it('should refuse to check a planned withdrawal, which is realized by its transaction', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.validateAccess.mockResolvedValueOnce({
       sourceSavingsGoalId: 'goal-1',
       checkedAt: null,
@@ -125,6 +83,7 @@ describe('ToggleBudgetLineCheckUseCase', () => {
   // Seul le passage à pointé est fermé : dépointer une donnée historique
   // incohérente est le geste qui la répare.
   it('should still allow unchecking a planned withdrawal left checked', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.validateAccess.mockResolvedValueOnce({
       sourceSavingsGoalId: 'goal-1',
       checkedAt: '2026-08-01T00:00:00.000Z',

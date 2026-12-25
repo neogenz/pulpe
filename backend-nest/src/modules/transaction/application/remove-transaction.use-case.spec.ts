@@ -1,89 +1,53 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { RemoveTransactionUseCase } from './remove-transaction.use-case';
-import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
+
+function build() {
+  const mockRepo = {
+    findMutationContext: mock().mockResolvedValue({
+      budgetId: 'budget-1',
+      budgetLineId: null,
+      kind: 'expense',
+      amount: 50,
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
+    }),
+    delete: mock().mockResolvedValue(undefined),
+    deleteWithdrawal: mock().mockResolvedValue(undefined),
+  };
+  const mockWithdrawalPolicy = {
+    runAgainstBalance: mock().mockImplementation((input) => input.write(3)),
+  };
+  const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
+  const useCase = new RemoveTransactionUseCase(
+    mockRepo as unknown as SupabaseTransactionRepository,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    mockWithdrawalPolicy as unknown as SavingsGoalWithdrawalPolicyService,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockWithdrawalPolicy, mockBudget, useCase };
+}
 
 describe('RemoveTransactionUseCase', () => {
-  let useCase: RemoveTransactionUseCase;
-  let mockRepo: {
-    findMutationContext: ReturnType<typeof jest.fn>;
-    delete: ReturnType<typeof jest.fn>;
-    deleteWithdrawal: ReturnType<typeof jest.fn>;
-  };
-  let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    mockRepo = {
-      findMutationContext: jest.fn().mockResolvedValue({
-        budgetId: 'budget-1',
-        budgetLineId: null,
-        kind: 'expense',
-        amount: 50,
-        sourceSavingsGoalId: null,
-        sourceSavingsGoalName: null,
-      }),
-      delete: jest.fn().mockResolvedValue(undefined),
-      deleteWithdrawal: jest.fn().mockResolvedValue(undefined),
-    };
-    mockWithdrawalPolicy = {
-      runAgainstBalance: jest
-        .fn()
-        .mockImplementation((input) => input.write(3)),
-    };
-    mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        RemoveTransactionUseCase,
-        { provide: SupabaseTransactionRepository, useValue: mockRepo },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        {
-          provide: SavingsGoalWithdrawalPolicyService,
-          useValue: mockWithdrawalPolicy,
-        },
-        {
-          provide: getLoggerToken(RemoveTransactionUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(RemoveTransactionUseCase);
-  });
-
   it('reports a recalculation that fails after the write', async () => {
+    const { mockBudget, useCase } = build();
     mockBudget.recalculate.mockRejectedValueOnce(new Error('DB unreachable'));
 
-    try {
-      await useCase.execute('txn-1', mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe(
-        'ERR_TRANSACTION_DELETE_FAILED',
-      );
-    }
+    await expect(useCase.execute('txn-1', mockUser)).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_DELETE_FAILED',
+    });
   });
 
   it('should not recalculate when the transaction has no budget_id (PGRST116 path)', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
     mockRepo.findMutationContext.mockResolvedValueOnce(null);
 
     await useCase.execute('orphan-txn', mockUser);
@@ -92,21 +56,19 @@ describe('RemoveTransactionUseCase', () => {
   });
 
   it('should refuse an id that is not a movement when the caller requires one', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findMutationContext.mockResolvedValueOnce(null);
 
-    const caught = await useCase
-      .execute('forecast-id', mockUser, { mustExist: true })
-      .catch((error: unknown) => error);
-
-    expect((caught as BusinessException).code).toBe(
-      'ERR_TRANSACTION_NOT_FOUND',
-    );
+    await expect(
+      useCase.execute('forecast-id', mockUser, { mustExist: true }),
+    ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_NOT_FOUND' });
     expect(mockRepo.delete).not.toHaveBeenCalled();
     expect(mockRepo.deleteWithdrawal).not.toHaveBeenCalled();
   });
 
   describe('savings-goal withdrawal (PUL-329)', () => {
     it('should return the stock under the revision, debiting nothing', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
       mockRepo.findMutationContext.mockResolvedValueOnce({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -126,6 +88,7 @@ describe('RemoveTransactionUseCase', () => {
     });
 
     it('should delete a broken link the ordinary way — no balance left to defend', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
       mockRepo.findMutationContext.mockResolvedValueOnce({
         budgetId: 'budget-1',
         budgetLineId: null,

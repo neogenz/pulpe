@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ResolveCurrencyUseCase } from './resolve-currency.use-case';
-import type { InfoLogger } from '@common/logger';
 import type { CurrencyService } from '@modules/currency/currency.service';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 function harness(rate = 0.94) {
   const asked: string[] = [];
@@ -12,9 +12,7 @@ function harness(rate = 0.94) {
     },
   } as unknown as CurrencyService;
   return {
-    useCase: new ResolveCurrencyUseCase(currency, {
-      warn: () => {},
-    } as unknown as InfoLogger),
+    useCase: new ResolveCurrencyUseCase(currency, createMockPinoLogger()),
     asked,
   };
 }

@@ -3,17 +3,13 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { DismissAssetSuggestionUseCase } from './dismiss-asset-suggestion.use-case';
+import { anAsset } from '@/test/builders';
 
-const livret: Asset = {
+const livret: Asset = anAsset({
   id: 'livret-1',
   categoryId: 'cat-1',
   name: 'Livret',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
-};
+});
 
 describe('DismissAssetSuggestionUseCase (CA18: installed apps)', () => {
   let useCase: DismissAssetSuggestionUseCase;

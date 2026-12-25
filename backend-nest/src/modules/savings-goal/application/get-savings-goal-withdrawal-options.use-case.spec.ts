@@ -1,22 +1,17 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { getLoggerToken } from 'nestjs-pino';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { describe, it, expect, mock } from 'bun:test';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from './get-savings-goal-withdrawal-options.use-case';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalLedger,
 } from '../domain/savings-goal.entity';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 /** Sans prévision liée, `confirmed = initialAmount − Σ retraits`. */
 const makeLedger = (
@@ -40,30 +35,19 @@ const makeLedger = (
       : [],
   });
 
+function build() {
+  const mockRepo = { findLedgers: mock().mockResolvedValue([]) };
+  const warn = mock();
+  const useCase = new GetSavingsGoalWithdrawalOptionsUseCase(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+    { ...createMockPinoLogger(), warn },
+  );
+  return { mockRepo, warn, useCase };
+}
+
 describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
-  let useCase: GetSavingsGoalWithdrawalOptionsUseCase;
-  let mockRepo: { findLedgers: ReturnType<typeof jest.fn> };
-  let warn: ReturnType<typeof jest.fn>;
-
-  beforeEach(async () => {
-    mockRepo = { findLedgers: jest.fn().mockResolvedValue([]) };
-    warn = jest.fn();
-
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalWithdrawalOptionsUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(GetSavingsGoalWithdrawalOptionsUseCase.name),
-          useValue: { warn },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(GetSavingsGoalWithdrawalOptionsUseCase);
-  });
-
   it('offers each goal its confirmed balance in the account currency', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ id: 'goal-1', initialAmount: 10_000 }, 4_500),
     ]);
@@ -85,6 +69,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
     ['EUR', 'EUR', 0],
     ['USD', 'CHF', 1],
   ])('answers an account in %s in %s', async (stored, currency, warnings) => {
+    const { mockRepo, warn, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ initialAmount: 100 }),
     ]);
@@ -96,6 +81,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('drops goals holding nothing — empty and fully withdrawn alike', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ id: 'empty', initialAmount: 0 }),
       makeLedger({ id: 'drained', initialAmount: 3_000 }, 3_000),
@@ -108,6 +94,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('drops a goal whose confirmed balance rounds to zero cents', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ id: 'residue', initialAmount: 0.004 }),
       makeLedger({ id: 'funded', initialAmount: 100 }),
@@ -119,6 +106,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('keeps paused and completed goals — their money is just as real', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ id: 'paused', status: 'PAUSED', initialAmount: 500 }),
       makeLedger({ id: 'completed', status: 'COMPLETED', initialAmount: 800 }),
@@ -133,6 +121,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('sorts the richest goal first', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.findLedgers.mockResolvedValue([
       makeLedger({ id: 'small', initialAmount: 200 }),
       makeLedger({ id: 'big', initialAmount: 9_000 }),

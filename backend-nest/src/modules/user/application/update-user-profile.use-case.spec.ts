@@ -1,38 +1,25 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
+import { describe, it, expect, mock } from 'bun:test';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
+import type { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
 import { UpdateUserProfileUseCase } from './update-user-profile.use-case';
 
+function build() {
+  const mockRepo = { updateProfile: mock(async () => ({})) };
+  const mockLogger = createMockPinoLogger();
+  const useCase = new UpdateUserProfileUseCase(
+    mockRepo as unknown as SupabaseUserRepository,
+    mockLogger,
+  );
+  return { mockRepo, mockLogger, useCase };
+}
+
 describe('UpdateUserProfileUseCase', () => {
-  let useCase: UpdateUserProfileUseCase;
-  let mockRepo: { updateProfile: ReturnType<typeof mock> };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = { updateProfile: mock(async () => ({})) };
-    mockLogger = { info: mock(() => {}), warn: mock(() => {}) };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UpdateUserProfileUseCase,
-        { provide: SupabaseUserRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(UpdateUserProfileUseCase.name),
-          useValue: mockLogger,
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(UpdateUserProfileUseCase);
-  });
-
   it('validates input then delegates to the repository', async () => {
+    const { mockRepo, mockLogger, useCase } = build();
+
     const expected = {
       id: 'user-1',
       email: 'jane@example.com',
@@ -55,6 +42,8 @@ describe('UpdateUserProfileUseCase', () => {
   });
 
   it('targets the authenticated user even when the input carries another id', async () => {
+    const { mockRepo, useCase } = build();
+
     await useCase.execute(
       { firstName: 'Jane', lastName: 'Doe', id: 'other-user' } as never,
       createMockAuthenticatedUser({ id: 'authenticated-user' }),
@@ -66,13 +55,15 @@ describe('UpdateUserProfileUseCase', () => {
     );
   });
 
-  it('throws BusinessException without calling the repository when invariants fail', async () => {
+  it('refuses an empty first name without calling the repository', async () => {
+    const { mockRepo, useCase } = build();
+
     await expect(
       useCase.execute(
         { firstName: '', lastName: 'Doe' },
         createMockAuthenticatedUser(),
       ),
-    ).rejects.toBeInstanceOf(BusinessException);
+    ).rejects.toMatchObject({ code: 'ERR_REQUIRED_DATA_MISSING' });
     expect(mockRepo.updateProfile).not.toHaveBeenCalled();
   });
 });

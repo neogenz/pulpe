@@ -7,7 +7,7 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
@@ -15,6 +15,7 @@ import type { SupabaseAssetRepository } from '../infrastructure/persistence/supa
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset } from '../domain/asset.entity';
 import { CreateAssetUseCase } from './create-asset.use-case';
+import { anAsset } from '@/test/builders';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 
@@ -33,7 +34,7 @@ function build(accounts: Asset[] = []) {
     calls.push(`recalculate ${budgetIds.join()}`);
     return [];
   });
-  const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
+  const logger = createMockPinoLogger();
   const useCase = new CreateAssetUseCase(
     {
       insertAsset,
@@ -41,7 +42,7 @@ function build(accounts: Asset[] = []) {
       findBudgetId,
     } as unknown as SupabaseAssetRepository,
     doubleOf<RecalculateBudgetBalancesUseCase>({ recalculate }),
-    logger as never,
+    logger,
   );
   return {
     useCase,
@@ -99,17 +100,8 @@ describe('CreateAssetUseCase', () => {
   });
 
   describe('funded from a budget account (PUL-393 CA11, CA13)', () => {
-    const account = (id: string, overrides: Partial<Asset> = {}): Asset => ({
-      id,
-      categoryId: 'cat-1',
-      name: id,
-      currency: 'CHF',
-      direction: 'own',
-      inPulpe: false,
-      archivedAt: null,
-      separatedFromBudget: false,
-      ...overrides,
-    });
+    const account = (id: string, overrides: Partial<Asset> = {}): Asset =>
+      anAsset({ id, categoryId: 'cat-1', name: id, ...overrides });
     const accounts = [
       account('compte-courant'),
       account('compte-pro'),

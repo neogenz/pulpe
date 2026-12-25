@@ -1,15 +1,12 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import { GetTagHistoryUseCase } from './get-tag-history.use-case';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 describe('GetTagHistoryUseCase', () => {
   let repo: SupabaseTagRepository;
@@ -17,22 +14,17 @@ describe('GetTagHistoryUseCase', () => {
 
   beforeEach(() => {
     repo = {
-      findAll: jest.fn(),
-      findById: jest.fn().mockResolvedValue({ id: 'tag-1' }),
-      findHistoryContributions: jest.fn().mockResolvedValue({
+      findAll: mock(),
+      findById: mock().mockResolvedValue({ id: 'tag-1' }),
+      findHistoryContributions: mock().mockResolvedValue({
         planned: [],
         actual: [],
       }),
-      insert: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      insert: mock(),
+      update: mock(),
+      delete: mock(),
     } as unknown as SupabaseTagRepository;
-    useCase = new GetTagHistoryUseCase(repo, {
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      trace: jest.fn(),
-    });
+    useCase = new GetTagHistoryUseCase(repo, createMockPinoLogger());
   });
 
   it('builds a chronological multi-year window with zero-filled periods', async () => {
@@ -56,7 +48,7 @@ describe('GetTagHistoryUseCase', () => {
 
   it('aggregates direct planned and actual contributions with zeros in the average', async () => {
     (
-      repo.findHistoryContributions as ReturnType<typeof jest.fn>
+      repo.findHistoryContributions as ReturnType<typeof mock>
     ).mockResolvedValue({
       planned: [
         { month: 5, year: 2026, amount: 100 },
@@ -87,7 +79,7 @@ describe('GetTagHistoryUseCase', () => {
 
   it('returns a null ratio when total planned is zero', async () => {
     (
-      repo.findHistoryContributions as ReturnType<typeof jest.fn>
+      repo.findHistoryContributions as ReturnType<typeof mock>
     ).mockResolvedValue({
       planned: [],
       actual: [{ month: 7, year: 2026, amount: 50 }],
@@ -104,7 +96,7 @@ describe('GetTagHistoryUseCase', () => {
 
   it('does not read contributions when the tag is missing or foreign', async () => {
     const notFound = new Error('TAG_NOT_FOUND');
-    (repo.findById as ReturnType<typeof jest.fn>).mockRejectedValue(notFound);
+    (repo.findById as ReturnType<typeof mock>).mockRejectedValue(notFound);
 
     await expect(
       useCase.execute(

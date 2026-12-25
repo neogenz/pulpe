@@ -137,4 +137,16 @@ module.exports = tseslint.config(
       'no-restricted-imports': 'off',
     },
   },
+  {
+    files: ['src/**/*.use-case.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='createTestingModule']",
+          message: 'Build the use case with `new`: see testing-bun.md',
+        },
+      ],
+    },
+  },
 );

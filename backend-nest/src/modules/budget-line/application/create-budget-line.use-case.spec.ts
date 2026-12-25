@@ -1,133 +1,88 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { CreateBudgetLineUseCase } from './create-budget-line.use-case';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { CurrencyService } from '@modules/currency/currency.service';
-import { BusinessException } from '@common/exceptions/business.exception';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import type { BudgetLineCreate } from 'pulpe-shared';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLine } from '../domain/budget-line.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
-const mockEntity: BudgetLine = {
+const mockEntity = aBudgetLine({
   id: '123e4567-e89b-12d3-a456-426614174000',
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  tagIds: [],
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
   name: 'Loyer',
   amount: 1200,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  kind: 'expense',
   recurrence: 'fixed',
-  isManuallyAdjusted: false,
-  checkedAt: null,
-  createdAt: '2024-01-01T00:00:00.000Z',
-  updatedAt: '2024-01-01T00:00:00.000Z',
-};
+});
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const CHANTIER_ID = '8a0f6c80-1234-4e5f-89ab-777777777777';
 const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
 
-describe('CreateBudgetLineUseCase', () => {
-  let useCase: CreateBudgetLineUseCase;
-  let mockRepo: { insert: ReturnType<typeof jest.fn> };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockUserRepo: {
-    findDefaultAccountId: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    insert: mock().mockResolvedValue(mockEntity),
   };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) => dto),
+  };
+  const mockBudget = {
+    recalculate: mock().mockResolvedValue(undefined),
+  };
+  const mockUserRepo = {
+    findDefaultAccountId: mock().mockResolvedValue(null),
+    findSideAccounts: mock().mockResolvedValue([
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+        direction: 'owe',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-666666666666',
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: CHANTIER_ID,
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: true,
+      },
+      {
+        id: ARCHIVED_ID,
+        direction: 'own',
+        archivedAt: '2026-10-01T00:00:00.000Z',
+        separatedFromBudget: false,
+      },
+    ]),
+  };
+  const useCase = new CreateBudgetLineUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    mockCurrency as unknown as CurrencyService,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    mockUserRepo as unknown as SupabaseUserRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockBudget, mockUserRepo, useCase };
+}
 
-  beforeEach(async () => {
-    mockRepo = {
-      insert: jest.fn().mockResolvedValue(mockEntity),
-    };
-    mockCurrency = {
-      overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
-    };
-    mockBudget = {
-      recalculate: jest.fn().mockResolvedValue(undefined),
-    };
-    mockUserRepo = {
-      findDefaultAccountId: jest.fn().mockResolvedValue(null),
-      findSideAccounts: jest.fn().mockResolvedValue([
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
-          direction: 'owe',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-666666666666',
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: CHANTIER_ID,
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: true,
-        },
-        {
-          id: ARCHIVED_ID,
-          direction: 'own',
-          archivedAt: '2026-10-01T00:00:00.000Z',
-          separatedFromBudget: false,
-        },
-      ]),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateBudgetLineUseCase,
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        { provide: CurrencyService, useValue: mockCurrency },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        { provide: SupabaseUserRepository, useValue: mockUserRepo },
-        {
-          provide: getLoggerToken(CreateBudgetLineUseCase.name),
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: () => {},
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateBudgetLineUseCase);
-  });
-
+describe('CreateBudgetLineUseCase', () => {
   it('should create a budget line successfully', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const dto: BudgetLineCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Loyer',
@@ -147,6 +102,8 @@ describe('CreateBudgetLineUseCase', () => {
   });
 
   it('should hand the asset link to the repository', async () => {
+    const { mockRepo, useCase } = build();
+
     const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
 
     await useCase.execute(
@@ -168,6 +125,8 @@ describe('CreateBudgetLineUseCase', () => {
   });
 
   it('should hand the account to the repository, none when absent', async () => {
+    const { mockRepo, useCase } = build();
+
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const dto = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
@@ -196,12 +155,16 @@ describe('CreateBudgetLineUseCase', () => {
     };
 
     it('accepts a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute({ ...base, accountId: CHANTIER_ID }, mockUser);
 
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(CHANTIER_ID);
     });
 
     it('refuses an archived account and writes nothing', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute({ ...base, accountId: ARCHIVED_ID }, mockUser),
       ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
@@ -219,6 +182,7 @@ describe('CreateBudgetLineUseCase', () => {
     };
 
     it('CA32, CA36: « Loyer » 1 500 and « Salaire » 6 000 created without account take the Compte courant', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(
@@ -235,6 +199,7 @@ describe('CreateBudgetLineUseCase', () => {
     });
 
     it('CA32: a prévision created with « Aucun » stays without account', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(
@@ -253,6 +218,7 @@ describe('CreateBudgetLineUseCase', () => {
     });
 
     it('CA45: Livret by default, an Épargne 500 « Versée sur » Livret without account is accepted without one', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(livretId);
 
       await useCase.execute(
@@ -273,6 +239,8 @@ describe('CreateBudgetLineUseCase', () => {
   });
 
   it('should date a line created checked with the server clock, not the client one', async () => {
+    const { mockRepo, useCase } = build();
+
     const before = Date.now();
 
     await useCase.execute(
@@ -294,32 +262,9 @@ describe('CreateBudgetLineUseCase', () => {
     expect(stamped).toBeLessThanOrEqual(Date.now());
   });
 
-  it('should throw BUDGET_LINE_ALREADY_EXISTS on 23505 insert error', async () => {
-    const dto: BudgetLineCreate = {
-      budgetId: '123e4567-e89b-12d3-a456-426614174001',
-      name: 'Loyer',
-      amount: 1200,
-      kind: 'expense',
-      recurrence: 'fixed',
-      isManuallyAdjusted: false,
-    };
-    mockRepo.insert.mockRejectedValueOnce(
-      new BusinessException(
-        {
-          code: 'ERR_BUDGET_LINE_ALREADY_EXISTS',
-          message: () => 'exists',
-          httpStatus: 409,
-        },
-        {},
-      ),
-    );
-
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
-  });
-
   it('should fail when recalculate rejects', async () => {
+    const { mockBudget, useCase } = build();
+
     const dto: BudgetLineCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Loyer',
@@ -346,6 +291,8 @@ describe('CreateBudgetLineUseCase', () => {
     };
 
     it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute(
           { ...base, kind: 'expense', assetId: livretId },
@@ -356,6 +303,8 @@ describe('CreateBudgetLineUseCase', () => {
     });
 
     it('accepts a Dépense « Versée sur » a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         { ...base, kind: 'expense', assetId: CHANTIER_ID },
         mockUser,

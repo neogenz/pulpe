@@ -1,527 +1,188 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
-import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
-import { SpreadBudgetLineFromLineUseCase } from './spread-budget-line-from-line.use-case';
-import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
+import { describe, expect, it, mock } from 'bun:test';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { BudgetPeriod } from 'pulpe-shared';
+import { aBudgetLine } from '@/test/builders';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 import type {
-  BudgetLine,
   BudgetLineCreateInput,
   SpreadDeleteSource,
   SpreadSourceLine,
 } from '../domain/budget-line.entity';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
+import { SpreadBudgetLineFromLineUseCase } from './spread-budget-line-from-line.use-case';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const user = createMockAuthenticatedUser();
+const january = { year: 2026, month: 1 };
+const february = { year: 2026, month: 2 };
 
-const makeSource = (
-  overrides: Partial<SpreadSourceLine> = {},
-): SpreadSourceLine => ({
-  id: 'line-source',
-  budgetId: 'b-1-2026',
-  month: 1,
-  year: 2026,
-  name: 'Prime assurance',
-  amount: 800,
-  kind: 'expense',
-  recurrence: 'one_off',
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  templateLineId: null,
-  isManuallyAdjusted: false,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-  checkedAt: null,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  ...overrides,
-});
-
-const makeLine = (
-  input: BudgetLineCreateInput,
-  spreadGroupId: string,
-  idx: number,
-): BudgetLine => ({
-  id: `line-${idx}`,
-  budgetId: input.budgetId,
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  tagIds: [],
-  spreadGroupId,
-  savingsWithdrawalGroupId: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-  name: input.name,
-  amount: input.amount,
-  originalAmount: input.originalAmount ?? null,
-  originalCurrency: input.originalCurrency ?? null,
-  targetCurrency: input.targetCurrency ?? null,
-  exchangeRate: input.exchangeRate ?? null,
-  kind: input.kind,
-  recurrence: input.recurrence,
-  isManuallyAdjusted: false,
-  checkedAt: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-});
-
-const eightPeriods: BudgetLineSpreadFromLineCreate['periods'] = Array.from(
-  { length: 8 },
-  (_, i) => ({ year: 2026, month: i + 1 }),
-);
+/** The real fan-out runs: its own spec covers the split, the balances and its failures. */
+function build(overrides: Partial<SpreadSourceLine> = {}) {
+  const createSpread = mock(
+    async (
+      spreadGroupId: string,
+      inputs: BudgetLineCreateInput[],
+      _source?: SpreadDeleteSource,
+    ) =>
+      inputs.map(({ budgetId }, i) =>
+        aBudgetLine({ id: `line-${i}`, budgetId, spreadGroupId }),
+      ),
+  );
+  const repo = {
+    validateAccess: mock(async () => {}),
+    findSpreadSource: mock(async () => ({
+      ...aBudgetLine({ id: 'line-source', name: 'Insurance', amount: 800 }),
+      ...january,
+      ...overrides,
+    })),
+    createSpread,
+  };
+  const ensureBudgetsForPeriods = mock(async (periods: BudgetPeriod[]) => ({
+    budgetIdByPeriod: new Map(
+      periods.map((p) => [`${p.month}/${p.year}`, `budget-${p.month}`]),
+    ),
+    createdBudgets: [],
+    skippedMonths: [] as BudgetPeriod[],
+  }));
+  const useCase = new SpreadBudgetLineFromLineUseCase(
+    repo as unknown as SupabaseBudgetLineRepository,
+    new CreateBudgetLineSpreadUseCase(
+      repo as unknown as SupabaseBudgetLineRepository,
+      {
+        ensureBudgetsForPeriods,
+      } as unknown as EnsureBudgetsForPeriodsUseCase,
+      {
+        findDefaultTemplateId: async () => 'template-1',
+      } as unknown as SupabaseBudgetTemplateRepository,
+      {
+        recalculate: async () => {},
+      } as unknown as RecalculateBudgetBalancesUseCase,
+      {
+        findDefaultAccountId: async () => 'default-account',
+      } as unknown as SupabaseUserRepository,
+      createMockPinoLogger(),
+    ),
+    createMockPinoLogger(),
+  );
+  const spread = () =>
+    useCase.execute('line-source', { periods: [january, february] }, user);
+  return { repo, createSpread, ensureBudgetsForPeriods, spread };
+}
 
 describe('SpreadBudgetLineFromLineUseCase', () => {
-  let useCase: SpreadBudgetLineFromLineUseCase;
-  let order: string[];
-  let captured: {
-    spreadGroupId: string;
-    inputs: BudgetLineCreateInput[];
-    source?: SpreadDeleteSource;
-  }[];
-  let mockRepo: {
-    validateAccess: ReturnType<typeof jest.fn>;
-    findSpreadSource: ReturnType<typeof jest.fn>;
-    createSpread: ReturnType<typeof jest.fn>;
-    delete: ReturnType<typeof jest.fn>;
-  };
-  let mockProvisioning: { ensureBudgetsForPeriods: ReturnType<typeof jest.fn> };
-  let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
+  it('spreads the amount over the months and deletes the source in the same write', async () => {
+    const { createSpread, spread } = build();
 
-  const mapPeriods = (
-    periods: { month: number; year: number }[],
-  ): Map<string, string> =>
-    new Map(
-      periods.map((p) => [`${p.month}/${p.year}`, `b-${p.month}-${p.year}`]),
-    );
+    const result = await spread();
 
-  beforeEach(async () => {
-    order = [];
-    captured = [];
-    mockRepo = {
-      validateAccess: jest.fn().mockResolvedValue(undefined),
-      findSpreadSource: jest.fn().mockResolvedValue(makeSource()),
-      createSpread: jest.fn(
-        (
-          spreadGroupId: string,
-          inputs: BudgetLineCreateInput[],
-          source?: SpreadDeleteSource,
-        ) => {
-          order.push('fanOut');
-          captured.push({ spreadGroupId, inputs, source });
-          return Promise.resolve(
-            inputs.map((input, idx) => makeLine(input, spreadGroupId, idx)),
-          );
-        },
-      ),
-      delete: jest.fn(() => {
-        order.push('delete');
-        return Promise.resolve();
-      }),
+    const line = {
+      name: 'Insurance',
+      amount: 400,
+      kind: 'expense' as const,
+      recurrence: 'one_off' as const,
+      savingsGoalId: null,
+      assetId: null,
+      // Never the default account: the source had none.
+      accountId: null,
+      originalAmount: null,
+      originalCurrency: null,
+      targetCurrency: null,
+      exchangeRate: null,
     };
-    mockProvisioning = {
-      ensureBudgetsForPeriods: jest.fn(
-        (periods: { month: number; year: number }[]) =>
-          Promise.resolve({
-            budgetIdByPeriod: mapPeriods(periods),
-            createdBudgets: [],
-            skippedMonths: [],
-          }),
-      ),
-    };
-    mockTemplateRepo = {
-      findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
-    };
-    mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-
-    const loggerProvider = (name: string) => ({
-      provide: getLoggerToken(name),
-      useValue: {
-        error: () => {},
-        warn: () => {},
-        info: () => {},
-        debug: () => {},
-        trace: () => {},
-      },
-    });
-
-    const module = await Test.createTestingModule({
-      providers: [
-        SpreadBudgetLineFromLineUseCase,
-        CreateBudgetLineSpreadUseCase,
-        // A spread takes its source's account, never the default one.
-        {
-          provide: SupabaseUserRepository,
-          useValue: {
-            findDefaultAccountId: jest
-              .fn()
-              .mockResolvedValue('99999999-9999-4999-8999-999999999999'),
-          },
-        },
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        { provide: EnsureBudgetsForPeriodsUseCase, useValue: mockProvisioning },
-        {
-          provide: SupabaseBudgetTemplateRepository,
-          useValue: mockTemplateRepo,
-        },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        loggerProvider(SpreadBudgetLineFromLineUseCase.name),
-        loggerProvider(CreateBudgetLineSpreadUseCase.name),
-      ],
-    }).compile();
-
-    useCase = module.get(SpreadBudgetLineFromLineUseCase);
-  });
-
-  it('redistributes T=800 over N=8 into 8 lines of 100 (Σ=800), source deleted atomically inside the RPC', async () => {
-    const result = await useCase.execute(
-      'line-source',
-      { periods: eightPeriods },
-      mockUser,
-    );
-
-    expect(result.lines).toHaveLength(8);
-    const amounts = captured[0].inputs.map((i) => i.amount);
-    expect(amounts).toEqual([100, 100, 100, 100, 100, 100, 100, 100]);
-    expect(amounts.reduce((a, b) => a + b, 0)).toBe(800);
-    expect(captured[0].inputs.every((i) => i.recurrence === 'one_off')).toBe(
-      true,
-    );
-    expect(captured[0].inputs.every((i) => i.savingsGoalId === null)).toBe(
-      true,
-    );
-    // Defect 2: the source delete is folded INTO the fan-out RPC (atomic),
-    // never a separate repo.delete call.
-    expect(captured[0].source).toEqual({
-      type: 'budget_line',
-      id: 'line-source',
-    });
-    expect(order).toEqual(['fanOut']);
-    expect(mockRepo.delete).not.toHaveBeenCalled();
-  });
-
-  it('fails without recalculating when the fan-out fails', async () => {
-    mockRepo.createSpread.mockRejectedValueOnce(new Error('rpc boom'));
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toThrow();
-
-    expect(mockBudget.recalculate).not.toHaveBeenCalled();
-  });
-
-  it('puts the remainder cent on the earliest month (M0 first)', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(makeSource({ amount: 100 }));
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-          { year: 2026, month: 3 },
+    expect(createSpread.mock.calls).toEqual([
+      [
+        result.spreadGroupId,
+        [
+          { ...line, budgetId: 'budget-1' },
+          { ...line, budgetId: 'budget-2' },
         ],
-      },
-      mockUser,
-    );
-
-    const amounts = captured[0].inputs.map((i) => i.amount);
-    expect(amounts).toEqual([33.34, 33.33, 33.33]);
-    const sumCents = amounts.reduce((acc, a) => acc + Math.round(a * 100), 0);
-    expect(sumCents).toBe(10000);
+        { type: 'budget_line', id: 'line-source' },
+      ],
+    ]);
+    expect(result.lines).toHaveLength(2);
   });
 
-  it('rejects a fixed (recurring) source with BUDGET_LINE_NOT_SPREADABLE, no fan-out/delete', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ recurrence: 'fixed' }),
-    );
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_SPREADABLE' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-    expect(mockRepo.delete).not.toHaveBeenCalled();
-  });
-
-  it('rejects an income source with BUDGET_LINE_NOT_SPREADABLE', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(makeSource({ kind: 'income' }));
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_SPREADABLE' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-  });
-
-  it('rejects an already-spread source with BUDGET_LINE_ALREADY_SPREAD', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ spreadGroupId: 'existing-group' }),
-    );
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_ALREADY_SPREAD' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-    expect(mockRepo.delete).not.toHaveBeenCalled();
-  });
-
-  it('rejects a savings-withdrawal-paired source with BUDGET_LINE_NOT_SPREADABLE, no fan-out', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({
-        kind: 'saving',
-        savingsWithdrawalGroupId: 'withdrawal-group-1',
-      }),
-    );
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_SPREADABLE' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-    expect(mockRepo.delete).not.toHaveBeenCalled();
-  });
-
-  it('fails with UNPROVISIONABLE when a target month has no default template — nothing created, source intact', async () => {
-    mockTemplateRepo.findDefaultTemplateId.mockResolvedValue(null);
-    mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
-      budgetIdByPeriod: new Map([['1/2026', 'b-1-2026']]),
-      createdBudgets: [],
-      skippedMonths: [{ month: 2, year: 2026 }],
+  it('gives every occurrence the goal, the asset, the account and the rate of the source', async () => {
+    const inherited = {
+      kind: 'saving' as const,
+      savingsGoalId: 'goal-1',
+      assetId: 'asset-1',
+      accountId: 'account-1',
+      originalCurrency: 'EUR' as const,
+      targetCurrency: 'CHF' as const,
+      exchangeRate: 0.96,
+    };
+    const { createSpread, spread } = build({
+      ...inherited,
+      amount: 192,
+      originalAmount: 200,
     });
 
-    await expect(
-      useCase.execute(
-        'line-source',
-        {
-          periods: [
-            { year: 2026, month: 1 },
-            { year: 2026, month: 2 },
-          ],
-        },
-        mockUser,
-      ),
-    ).rejects.toMatchObject({
+    await spread();
+
+    const occurrence = expect.objectContaining({
+      ...inherited,
+      amount: 96,
+      originalAmount: 100,
+    });
+    expect(createSpread.mock.calls[0]?.[1]).toEqual([occurrence, occurrence]);
+  });
+
+  it.each<[string, Partial<SpreadSourceLine>, string]>([
+    ['a fixed line', { recurrence: 'fixed' }, 'ERR_BUDGET_LINE_NOT_SPREADABLE'],
+    ['an income', { kind: 'income' }, 'ERR_BUDGET_LINE_NOT_SPREADABLE'],
+    [
+      'half of a savings withdrawal',
+      { kind: 'saving', savingsWithdrawalGroupId: 'pair-1' },
+      'ERR_BUDGET_LINE_NOT_SPREADABLE',
+    ],
+    [
+      'a line already spread',
+      { spreadGroupId: 'group-1' },
+      'ERR_BUDGET_LINE_ALREADY_SPREAD',
+    ],
+    [
+      'months that omit the month of the source',
+      { month: 3 },
+      'ERR_BUDGET_LINE_VALIDATION_FAILED',
+    ],
+  ])('refuses %s and writes nothing', async (_, overrides, code) => {
+    const { createSpread, spread } = build(overrides);
+
+    await expect(spread()).rejects.toMatchObject({ code });
+    expect(createSpread).not.toHaveBeenCalled();
+  });
+
+  it('refuses the whole spread when a month cannot have a budget, the source stays', async () => {
+    const { createSpread, ensureBudgetsForPeriods, spread } = build();
+    ensureBudgetsForPeriods.mockResolvedValue({
+      budgetIdByPeriod: new Map([['1/2026', 'budget-1']]),
+      createdBudgets: [],
+      skippedMonths: [february],
+    });
+
+    await expect(spread()).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_SPREAD_MONTH_UNPROVISIONABLE',
     });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-    expect(mockRepo.delete).not.toHaveBeenCalled();
+    expect(createSpread).not.toHaveBeenCalled();
   });
 
-  it('recalculates every touched budget including M0', async () => {
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-        ],
-      },
-      mockUser,
-    );
+  it('checks the ownership before it reads the source', async () => {
+    const { repo, createSpread, spread } = build();
+    const refused = new Error('not yours');
+    repo.validateAccess.mockRejectedValue(refused);
 
-    const recalculated = mockBudget.recalculate.mock.calls.flatMap(
-      ([ids]) => ids,
-    );
-    expect(recalculated).toContain('b-1-2026');
-    expect(recalculated).toContain('b-2-2026');
-  });
-
-  it('throws a partialFailure BusinessException when a touched-budget recalc fails after commit', async () => {
-    const recalcError = new Error('transient recalc failure');
-    mockBudget.recalculate.mockRejectedValue(recalcError);
-
-    try {
-      await useCase.execute('line-source', { periods: eightPeriods }, mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      const businessError = error as BusinessException;
-      expect(businessError.code).toBe(
-        'ERR_BUDGET_LINE_SPREAD_RECALCULATION_FAILED',
-      );
-      expect(businessError.cause).toBe(recalcError);
-      expect(businessError.loggingContext.severity).toBe('critical');
-      expect(businessError.loggingContext.partialFailure).toBe(true);
-      expect(businessError.loggingContext.affectedBudgetIds).toEqual(
-        eightPeriods.map((period) => `b-${period.month}-${period.year}`),
-      );
-      expect(businessError.loggingContext.operation).toBe(
-        'budgetLine.spread.recalcAfterCommit',
-      );
-    }
-
-    // The fan-out folded in the atomic source delete.
-    expect(captured[0].source).toEqual({
-      type: 'budget_line',
-      id: 'line-source',
-    });
-  });
-
-  it('inherits the frozen FX rate on every tranche and preserves Σ originalAmount', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({
-        amount: 192,
-        originalAmount: 200,
-        originalCurrency: 'EUR',
-        targetCurrency: 'CHF',
-        exchangeRate: 0.96,
-      }),
-    );
-
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-        ],
-      },
-      mockUser,
-    );
-
-    const { inputs } = captured[0];
-    expect(inputs.every((i) => i.exchangeRate === 0.96)).toBe(true);
-    expect(inputs.every((i) => i.originalCurrency === 'EUR')).toBe(true);
-    expect(inputs.every((i) => i.targetCurrency === 'CHF')).toBe(true);
-    const originalCents = inputs.reduce(
-      (sum, i) => sum + Math.round((i.originalAmount ?? 0) * 100),
-      0,
-    );
-    expect(originalCents / 100).toBe(200);
-  });
-
-  it('preserves the savings goal link on every saving tranche', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ kind: 'saving', savingsGoalId: 'goal-1' }),
-    );
-
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-        ],
-      },
-      mockUser,
-    );
-
-    expect(captured[0].inputs.map((input) => input.savingsGoalId)).toEqual([
-      'goal-1',
-      'goal-1',
-    ]);
-  });
-
-  it('preserves the asset link on every tranche', async () => {
-    const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
-    mockRepo.findSpreadSource.mockResolvedValue(makeSource({ assetId }));
-
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-        ],
-      },
-      mockUser,
-    );
-
-    expect(captured[0].inputs.map((input) => input.assetId)).toEqual([
-      assetId,
-      assetId,
-    ]);
-  });
-
-  it('CA23: every tranche takes the account of the spread prévision', async () => {
-    const revolutId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ accountId: revolutId }),
-    );
-
-    await useCase.execute(
-      'line-source',
-      {
-        periods: [
-          { year: 2026, month: 1 },
-          { year: 2026, month: 2 },
-        ],
-      },
-      mockUser,
-    );
-
-    expect(captured[0].inputs.map((input) => input.accountId)).toEqual([
-      revolutId,
-      revolutId,
-    ]);
-  });
-
-  it('rejects a period before the source month (forward-only)', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ month: 3, year: 2026 }),
-    );
-
-    await expect(
-      useCase.execute(
-        'line-source',
-        {
-          periods: [
-            { year: 2026, month: 2 },
-            { year: 2026, month: 3 },
-          ],
-        },
-        mockUser,
-      ),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_VALIDATION_FAILED' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-  });
-
-  it('rejects a window that omits the source month', async () => {
-    mockRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ month: 1, year: 2026 }),
-    );
-
-    await expect(
-      useCase.execute(
-        'line-source',
-        {
-          periods: [
-            { year: 2026, month: 2 },
-            { year: 2026, month: 3 },
-          ],
-        },
-        mockUser,
-      ),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_VALIDATION_FAILED' });
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
-  });
-
-  it('validates access (IDOR) before fetching the source', async () => {
-    mockRepo.validateAccess.mockRejectedValue(
-      new BusinessException({
-        code: 'ERR_BUDGET_LINE_NOT_FOUND',
-        message: () => 'not found',
-        httpStatus: 404,
-      }),
-    );
-
-    await expect(
-      useCase.execute('line-source', { periods: eightPeriods }, mockUser),
-    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_FOUND' });
-    expect(mockRepo.findSpreadSource).not.toHaveBeenCalled();
-    expect(mockRepo.createSpread).not.toHaveBeenCalled();
+    await expect(spread()).rejects.toBe(refused);
+    expect(repo.validateAccess.mock.calls).toEqual([
+      ['line-source', user.id],
+    ] as never);
+    expect(repo.findSpreadSource).not.toHaveBeenCalled();
+    expect(createSpread).not.toHaveBeenCalled();
   });
 });

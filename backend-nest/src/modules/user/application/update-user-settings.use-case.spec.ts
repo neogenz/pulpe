@@ -1,8 +1,9 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
+import { describe, it, expect, mock } from 'bun:test';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
+import type { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
 import { UpdateUserSettingsUseCase } from './update-user-settings.use-case';
 
 const sideAccount = (
@@ -18,43 +19,27 @@ const sideAccount = (
   currency: 'CHF' as const,
 });
 
+function build() {
+  const mockRepo = {
+    updateSettings: mock(async () => ({})),
+    findSideAccounts: mock(async () => [
+      sideAccount('courant', false, null),
+      sideAccount('chantier', true, null),
+      sideAccount('ancien', true, '2026-01-01'),
+    ]),
+  };
+  const mockLogger = createMockPinoLogger();
+  const useCase = new UpdateUserSettingsUseCase(
+    mockRepo as unknown as SupabaseUserRepository,
+    mockLogger,
+  );
+  return { mockRepo, mockLogger, useCase };
+}
+
 describe('UpdateUserSettingsUseCase', () => {
-  let useCase: UpdateUserSettingsUseCase;
-  let mockRepo: {
-    updateSettings: ReturnType<typeof mock>;
-    findSideAccounts: ReturnType<typeof mock>;
-  };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      updateSettings: mock(async () => ({})),
-      findSideAccounts: mock(async () => [
-        sideAccount('courant', false, null),
-        sideAccount('chantier', true, null),
-        sideAccount('ancien', true, '2026-01-01'),
-      ]),
-    };
-    mockLogger = { info: mock(() => {}), warn: mock(() => {}) };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UpdateUserSettingsUseCase,
-        { provide: SupabaseUserRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(UpdateUserSettingsUseCase.name),
-          useValue: mockLogger,
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(UpdateUserSettingsUseCase);
-  });
-
   it('forwards (userId, patch) to the repository and logs success', async () => {
+    const { mockRepo, mockLogger, useCase } = build();
+
     const settings = {
       payDayOfMonth: 28,
       currency: 'EUR' as const,
@@ -75,6 +60,8 @@ describe('UpdateUserSettingsUseCase', () => {
   });
 
   it('passes the locale through untouched', async () => {
+    const { mockRepo, useCase } = build();
+
     const settings = {
       payDayOfMonth: null,
       currency: 'CHF' as const,
@@ -95,6 +82,8 @@ describe('UpdateUserSettingsUseCase', () => {
 
   // CA5: a separated account is refused, whatever the app that sends it.
   it('refuses a separated default account with a 400 and writes nothing', async () => {
+    const { mockRepo, useCase } = build();
+
     await expect(
       useCase.execute(
         { defaultAccountId: 'chantier' },
@@ -107,6 +96,8 @@ describe('UpdateUserSettingsUseCase', () => {
   it.each(['courant', 'ancien', 'inconnu', null])(
     'leaves default account %p to the repository',
     async (defaultAccountId) => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         { defaultAccountId },
         createMockAuthenticatedUser(),

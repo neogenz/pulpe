@@ -1,25 +1,25 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { toBudgetDetailsResponse } from '../infrastructure/mappers/budget.mapper';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import type { Budget, MonthMovements } from '../domain/budget.entity';
+import { aBudget } from '@/test/builders';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const USER = {
-  id: 'user-1',
-  email: 'u@test',
-  clientKey: Buffer.from('k'),
-} as never;
+const USER = createMockAuthenticatedUser();
 
-const makeBudget = (id: string, month: number, year: number): Budget => ({
-  id,
-  userId: 'user-1',
-  templateId: 'tmpl',
-  month,
-  year,
-  description: `${year}-${month}`,
-  endingBalance: 0,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-});
+const makeBudget = (id: string, month: number, year: number) =>
+  aBudget({
+    id,
+    templateId: 'tmpl',
+    month,
+    year,
+    description: `${year}-${month}`,
+    endingBalance: 0,
+  });
 
 const closedMonth = ({ month, year }: Budget): MonthMovements => ({
   budgetLines: [
@@ -55,7 +55,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     fetchBudgets: ReturnType<typeof mock>;
     fetchMonthMovements: ReturnType<typeof mock>;
   };
-  let logger: { info: ReturnType<typeof mock>; warn: ReturnType<typeof mock> };
+  let logger: ReturnType<typeof createMockPinoLogger>;
   let useCase: FindBudgetWithDetailsUseCase;
   // Inside the "cur" (Aug 2026) budget's own period — the gate that skips
   // history off the current period must let it through here.
@@ -79,8 +79,11 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
           ),
       ),
     };
-    logger = { info: mock(() => {}), warn: mock(() => {}) };
-    useCase = new FindBudgetWithDetailsUseCase(repo as never, logger as never);
+    logger = createMockPinoLogger();
+    useCase = new FindBudgetWithDetailsUseCase(
+      repo as unknown as SupabaseBudgetRepository,
+      logger,
+    );
     useCase.now = () => now;
   });
 
@@ -164,9 +167,9 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     useCase.now = () => new Date('2026-07-28T00:00:00Z');
 
     const result = await useCase.execute('cur', {
-      ...(USER as object),
+      ...USER,
       payDayOfMonth: 25,
-    } as never);
+    });
 
     expect(result.history).not.toBeNull();
   });

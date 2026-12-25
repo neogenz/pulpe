@@ -13,22 +13,14 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { UpdateAssetTransferUseCase } from './update-asset-transfer.use-case';
+import { anAsset } from '@/test/builders';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 const NOW = '2026-11-12T09:00:00.000Z';
 
 function account(id: string, overrides: Partial<Asset> = {}): Asset {
-  return {
-    id,
-    categoryId: 'cat',
-    name: id,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    archivedAt: null,
-    separatedFromBudget: false,
-    ...overrides,
-  };
+  return anAsset({ id, categoryId: 'cat', name: id, ...overrides });
 }
 
 const ACCOUNTS = [
@@ -73,7 +65,7 @@ function setup(stored: AssetTransfer | null, accounts = ACCOUNTS) {
       findAll,
       updateTransfer,
     } as unknown as SupabaseAssetRepository,
-    { info: mock(() => undefined) } as never,
+    createMockPinoLogger(),
   );
   return {
     update: (patch: AssetTransferUpdate) =>

@@ -1,19 +1,14 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { Test } from '@nestjs/testing';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { describe, expect, it, mock } from 'bun:test';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import { UpdateSavingsGoalUseCase } from './update-savings-goal.use-case';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const user = createMockAuthenticatedUser();
 
 const { goal } = savingsGoalLedger({
   goal: { targetAmount: 100_000, targetDate: '2030-05-15' },
@@ -30,44 +25,28 @@ const eligibleLine = {
   year: 2030,
 };
 
-describe('UpdateSavingsGoalUseCase', () => {
-  let useCase: UpdateSavingsGoalUseCase;
-  let repo: {
-    findLedger: ReturnType<typeof jest.fn>;
-    update: ReturnType<typeof jest.fn>;
-    reconcileTargetDate: ReturnType<typeof jest.fn>;
+function build() {
+  const repo = {
+    findLedger: mock().mockResolvedValue(savingsGoalLedger({ goal })),
+    update: mock().mockResolvedValue(goal),
+    reconcileTargetDate: mock().mockResolvedValue({
+      goal,
+      touchedBudgetIds: [],
+    }),
   };
-  let recalculate: ReturnType<typeof jest.fn>;
+  const recalculate = mock().mockResolvedValue(undefined);
+  const useCase = new UpdateSavingsGoalUseCase(
+    repo as unknown as SupabaseSavingsGoalRepository,
+    { recalculate } as unknown as RecalculateBudgetBalancesUseCase,
+    createMockPinoLogger(),
+  );
+  return { repo, recalculate, useCase };
+}
 
-  beforeEach(async () => {
-    repo = {
-      findLedger: jest.fn().mockResolvedValue(savingsGoalLedger({ goal })),
-      update: jest.fn().mockResolvedValue(goal),
-      reconcileTargetDate: jest.fn().mockResolvedValue({
-        goal,
-        touchedBudgetIds: [],
-      }),
-    };
-    recalculate = jest.fn().mockResolvedValue(undefined);
-
-    const module = await Test.createTestingModule({
-      providers: [
-        UpdateSavingsGoalUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: repo },
-        {
-          provide: RecalculateBudgetBalancesUseCase,
-          useValue: { recalculate },
-        },
-        {
-          provide: getLoggerToken(UpdateSavingsGoalUseCase.name),
-          useValue: { info: jest.fn() },
-        },
-      ],
-    }).compile();
-    useCase = module.get(UpdateSavingsGoalUseCase);
-  });
-
+describe('UpdateSavingsGoalUseCase', () => {
   it('should carry an explicit 0 through — clearing the initial amount is a change, not an omission', async () => {
+    const { repo, useCase } = build();
+
     // The load-bearing guard is `!== undefined`: a truthiness check would drop
     // 0 and the erase would fail silently, leaving the old ciphertext in place.
     await useCase.execute('goal-1', { initialAmount: 0 }, user);
@@ -76,6 +55,8 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('should leave the column alone when initialAmount is omitted', async () => {
+    const { repo, useCase } = build();
+
     await useCase.execute('goal-1', { status: 'PAUSED' }, user);
 
     const patch = repo.update.mock.calls[0][1];
@@ -85,12 +66,16 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('should forward a positive initial amount', async () => {
+    const { repo, useCase } = build();
+
     await useCase.execute('goal-1', { initialAmount: 5000 }, user);
 
     expect(repo.update).toHaveBeenCalledWith('goal-1', { initialAmount: 5000 });
   });
 
   it('forwards explicit nulls while preserving omitted interval fields', async () => {
+    const { repo, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       { startDate: null, targetAmount: null, targetDate: null },
@@ -105,6 +90,7 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('rejects a partial patch whose merged interval starts after its deadline', async () => {
+    const { repo, useCase } = build();
     repo.findLedger.mockResolvedValue(
       savingsGoalLedger({ goal: { ...goal, startDate: '2030-01-01' } }),
     );
@@ -116,6 +102,7 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('requires a decision before advancing a deadline with eligible lines', async () => {
+    const { repo, useCase } = build();
     repo.findLedger.mockResolvedValue(
       savingsGoalLedger({ goal, lines: [eligibleLine] }),
     );
@@ -130,6 +117,8 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('reconciles the exact preview decision and the whole patch atomically', async () => {
+    const { repo, recalculate, useCase } = build();
+
     const lineId = eligibleLine.id;
     repo.findLedger.mockResolvedValue(
       savingsGoalLedger({ goal, lines: [eligibleLine] }),
@@ -175,6 +164,7 @@ describe('UpdateSavingsGoalUseCase', () => {
   ] as const)(
     'uses the ordinary PATCH when the target date is %s',
     async (_label, currentGoal, targetDate) => {
+      const { repo, useCase } = build();
       repo.findLedger.mockResolvedValue(
         savingsGoalLedger({
           goal: currentGoal,
@@ -190,6 +180,7 @@ describe('UpdateSavingsGoalUseCase', () => {
   );
 
   it('uses the ordinary PATCH when an earlier ISO date stays in the same payDay-aware period', async () => {
+    const { repo, useCase } = build();
     repo.findLedger.mockResolvedValue(
       savingsGoalLedger({ goal, lines: [{ ...eligibleLine, month: 6 }] }),
     );
@@ -207,6 +198,8 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('reconciles an earlier deadline with an empty internal snapshot', async () => {
+    const { repo, recalculate, useCase } = build();
+
     await useCase.execute('goal-1', { targetDate: '2030-03-15' }, user);
 
     expect(repo.update).not.toHaveBeenCalled();
@@ -219,6 +212,8 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('reports recalculation failure as critical after the transaction committed', async () => {
+    const { repo, recalculate, useCase } = build();
+
     const lineId = eligibleLine.id;
     repo.findLedger.mockResolvedValue(
       savingsGoalLedger({ goal, lines: [eligibleLine] }),

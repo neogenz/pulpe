@@ -11,10 +11,19 @@ paths:
 
 | The spec needs | Use |
 |----------------|-----|
+| A use case or a service | A `build()` in the spec that calls `new` with typed doubles (`repo as unknown as TheRepository`, never `as never`, which hides a wrong argument order). ESLint refuses a Nest module there; `app.module.spec.ts` proves the wiring |
+| Entities and database rows | `builders.ts`: `aBudgetLine({ amount: 300 })`, `aBudgetLineRow()`. Pass every field that the assertions read |
+| A repository | `fakeSupabase({ budget_line: [query(row(data))] })` of `fake-postgrest.ts`. It accepts any chain, so assert the calls (`argsOf('eq')`): nothing else shows a forgotten filter |
+| A controller over HTTP | `httpApp()` of `http-app.ts`: the pipe, the error filter and a signed-in user |
 | The real database (`*.integration.spec.ts`) | `describeWithDatabase()` of `integration-harness.ts`: `db.user()` creates a signed-in user, deleted with its rows afterwards; `ok()` throws the error of a refused seed |
 | The whole API on that database | `startLocalApp(db.env)` of `local-app.ts` |
 | Amounts it can read | `fakeEncryption()`: 42 is stored as `enc:42`. The specs of the encryption itself keep the real one |
-| A logger, a signed-in user, a currency service | the `createMock*` of `test-mocks.ts` |
+| A logger, a signed-in user, a configuration, a currency service | the `createMock*` of `test-mocks.ts` |
 | A class with private members | `doubleOf<TheClass>({ ...members })` |
+
+- A refusal test names the reason: the `'ERR_...'` code the apps read, and the `details` when several
+  refusals share a code. `toThrow()` alone passes on any other error. One `it.each` table per rule.
+- A few fakes stay by hand because they hold a state: the auth admin of the user repository, the
+  paging of `budget-list-reads.spec.ts` and of the rekey, the write order of the demo repository.
 
 How to run the database specs: `aidd_docs/memory/testing.md`.

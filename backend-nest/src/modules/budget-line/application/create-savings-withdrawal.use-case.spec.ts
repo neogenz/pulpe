@@ -1,13 +1,9 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
-import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
-import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { describe, it, expect, mock } from 'bun:test';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import type { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 import { CreateSavingsWithdrawalUseCase } from './create-savings-withdrawal.use-case';
 import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
@@ -16,46 +12,31 @@ import type {
   BudgetLineCreateInput,
   SavingsWithdrawalPairInputs,
 } from '../domain/budget-line.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const SOURCE_BUDGET_ID = 'budget-july';
 const REPAYMENT_BUDGET_ID = 'b-8-2026';
 
-const makeLine = (
-  input: BudgetLineCreateInput,
-  groupId: string,
-  idx: number,
-): BudgetLine => ({
-  id: `line-${idx}`,
-  budgetId: input.budgetId,
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: groupId,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-  name: input.name,
-  amount: input.amount,
-  originalAmount: input.originalAmount ?? null,
-  originalCurrency: input.originalCurrency ?? null,
-  targetCurrency: input.targetCurrency ?? null,
-  exchangeRate: input.exchangeRate ?? null,
-  kind: input.kind,
-  recurrence: input.recurrence,
-  isManuallyAdjusted: false,
-  checkedAt: null,
-  tagIds: [],
-  createdAt: '2026-07-01T00:00:00.000Z',
-  updatedAt: '2026-07-01T00:00:00.000Z',
-});
+const makeLine = (input: BudgetLineCreateInput, groupId: string, idx: number) =>
+  aBudgetLine({
+    id: `line-${idx}`,
+    budgetId: input.budgetId,
+    savingsWithdrawalGroupId: groupId,
+    name: input.name,
+    amount: input.amount,
+    originalAmount: input.originalAmount ?? null,
+    originalCurrency: input.originalCurrency ?? null,
+    targetCurrency: input.targetCurrency ?? null,
+    exchangeRate: input.exchangeRate ?? null,
+    kind: input.kind,
+    recurrence: input.recurrence,
+  });
 
 const makeDto = (
   overrides: Partial<BudgetLineSavingsWithdrawalCreate> = {},
@@ -67,96 +48,74 @@ const makeDto = (
   ...overrides,
 });
 
-describe('CreateSavingsWithdrawalUseCase', () => {
-  let useCase: CreateSavingsWithdrawalUseCase;
-  let captured: { groupId: string; inputs: SavingsWithdrawalPairInputs }[];
-  // Simulates the partial-unique-index guard: a second insert with an
-  // already-seen groupId rejects (like Postgres 23505), and the replay path
-  // reads the pair back via findBySavingsWithdrawalGroupId — deterministic.
-  let pairDb: Map<string, BudgetLine[]>;
-  let mockRepo: {
-    createSavingsWithdrawalPair: ReturnType<typeof jest.fn>;
-    findBySavingsWithdrawalGroupId: ReturnType<typeof jest.fn>;
+function build() {
+  const captured: { groupId: string; inputs: SavingsWithdrawalPairInputs }[] =
+    [];
+  const pairDb: Map<string, BudgetLine[]> = new Map();
+  const mockRepo = {
+    createSavingsWithdrawalPair: mock(
+      (groupId: string, inputs: SavingsWithdrawalPairInputs) => {
+        captured.push({ groupId, inputs });
+        if (pairDb.has(groupId)) {
+          return Promise.reject(new ClientKeyAlreadyUsedError(groupId));
+        }
+        const lines = [
+          makeLine(inputs.income, groupId, 1),
+          makeLine(inputs.saving, groupId, 2),
+        ];
+        pairDb.set(groupId, lines);
+        return Promise.resolve(lines);
+      },
+    ),
+    findBySavingsWithdrawalGroupId: mock((groupId: string) =>
+      Promise.resolve(pairDb.get(groupId) ?? []),
+    ),
   };
-  let mockProvisioning: { ensureBudgetsForPeriods: ReturnType<typeof jest.fn> };
-  let mockPeriodLookup: { findNextMonthPeriod: ReturnType<typeof jest.fn> };
-  let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let logInfo: ReturnType<typeof jest.fn>;
+  const mockProvisioning = {
+    ensureBudgetsForPeriods: mock(
+      (periods: { month: number; year: number }[]) =>
+        Promise.resolve({
+          budgetIdByPeriod: new Map(
+            periods.map((p) => [`${p.month}/${p.year}`, REPAYMENT_BUDGET_ID]),
+          ),
+          createdBudgets: [] as unknown[],
+          skippedMonths: [] as { month: number; year: number }[],
+        }),
+    ),
+  };
+  const mockPeriodLookup = {
+    findNextMonthPeriod: mock().mockResolvedValue({ month: 8, year: 2026 }),
+  };
+  const mockTemplateRepo = {
+    findDefaultTemplateId: mock().mockResolvedValue('template-1'),
+  };
+  const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
+  const logInfo = mock();
+  const useCase = new CreateSavingsWithdrawalUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    mockProvisioning as unknown as EnsureBudgetsForPeriodsUseCase,
+    mockPeriodLookup as unknown as ResolveNextMonthBudgetUseCase,
+    mockTemplateRepo as unknown as SupabaseBudgetTemplateRepository,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    { ...createMockPinoLogger(), info: logInfo },
+  );
+  return {
+    captured,
+    pairDb,
+    mockRepo,
+    mockProvisioning,
+    mockPeriodLookup,
+    mockTemplateRepo,
+    mockBudget,
+    logInfo,
+    useCase,
+  };
+}
 
-  beforeEach(async () => {
-    captured = [];
-    pairDb = new Map();
-    mockRepo = {
-      createSavingsWithdrawalPair: jest.fn(
-        (groupId: string, inputs: SavingsWithdrawalPairInputs) => {
-          captured.push({ groupId, inputs });
-          if (pairDb.has(groupId)) {
-            return Promise.reject(new ClientKeyAlreadyUsedError(groupId));
-          }
-          const lines = [
-            makeLine(inputs.income, groupId, 1),
-            makeLine(inputs.saving, groupId, 2),
-          ];
-          pairDb.set(groupId, lines);
-          return Promise.resolve(lines);
-        },
-      ),
-      findBySavingsWithdrawalGroupId: jest.fn((groupId: string) =>
-        Promise.resolve(pairDb.get(groupId) ?? []),
-      ),
-    };
-    mockProvisioning = {
-      ensureBudgetsForPeriods: jest.fn(
-        (periods: { month: number; year: number }[]) =>
-          Promise.resolve({
-            budgetIdByPeriod: new Map(
-              periods.map((p) => [`${p.month}/${p.year}`, REPAYMENT_BUDGET_ID]),
-            ),
-            createdBudgets: [],
-            skippedMonths: [],
-          }),
-      ),
-    };
-    mockPeriodLookup = {
-      findNextMonthPeriod: jest
-        .fn()
-        .mockResolvedValue({ month: 8, year: 2026 }),
-    };
-    mockTemplateRepo = {
-      findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
-    };
-    mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    logInfo = jest.fn();
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateSavingsWithdrawalUseCase,
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        { provide: EnsureBudgetsForPeriodsUseCase, useValue: mockProvisioning },
-        { provide: ResolveNextMonthBudgetUseCase, useValue: mockPeriodLookup },
-        {
-          provide: SupabaseBudgetTemplateRepository,
-          useValue: mockTemplateRepo,
-        },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        {
-          provide: getLoggerToken(CreateSavingsWithdrawalUseCase.name),
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: logInfo,
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateSavingsWithdrawalUseCase);
-  });
-
+describe('CreateSavingsWithdrawalUseCase', () => {
   it('should create the linked pair: income on M and one_off saving on M+1 with the same amount', async () => {
+    const { captured, mockRepo, useCase } = build();
+
     const result = await useCase.execute(makeDto(), mockUser);
 
     expect(mockRepo.createSavingsWithdrawalPair).toHaveBeenCalledTimes(1);
@@ -182,6 +141,8 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   });
 
   it('should provision M+1 from the period resolved off the source budget', async () => {
+    const { mockProvisioning, mockPeriodLookup, useCase } = build();
+
     await useCase.execute(makeDto(), mockUser);
 
     expect(mockPeriodLookup.findNextMonthPeriod).toHaveBeenCalledWith(
@@ -196,6 +157,8 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   });
 
   it('should recalculate both budgets once', async () => {
+    const { mockBudget, useCase } = build();
+
     await useCase.execute(makeDto(), mockUser);
 
     expect(mockBudget.recalculate.mock.calls).toEqual([
@@ -204,6 +167,8 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   });
 
   it('should freeze the same FX quad on both lines', async () => {
+    const { captured, useCase } = build();
+
     await useCase.execute(
       makeDto({
         amount: 264,
@@ -225,6 +190,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   });
 
   it('should fail with 422 and insert NOTHING when M+1 cannot be provisioned', async () => {
+    const { mockRepo, mockProvisioning, mockTemplateRepo, useCase } = build();
     mockTemplateRepo.findDefaultTemplateId.mockResolvedValue(null);
     mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
       budgetIdByPeriod: new Map(),
@@ -232,19 +198,15 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       skippedMonths: [{ month: 8, year: 2026 }],
     });
 
-    try {
-      await useCase.execute(makeDto(), mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe(
-        'ERR_SAVINGS_WITHDRAWAL_MONTH_UNPROVISIONABLE',
-      );
-    }
+    await expect(useCase.execute(makeDto(), mockUser)).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_WITHDRAWAL_MONTH_UNPROVISIONABLE',
+    });
     expect(mockRepo.createSavingsWithdrawalPair).not.toHaveBeenCalled();
   });
 
   it('should surface the auto-created M+1 budget in the result', async () => {
+    const { mockProvisioning, useCase } = build();
+
     const createdBudget = {
       id: REPAYMENT_BUDGET_ID,
       userId: mockUser.id,
@@ -268,32 +230,31 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   });
 
   it('should expose a partial failure when recalculation fails after the pair committed', async () => {
+    const { mockBudget, useCase } = build();
+
     const recalcError = new Error('recalc boom');
     mockBudget.recalculate.mockRejectedValue(recalcError);
 
-    try {
-      await useCase.execute(makeDto(), mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      const businessError = error as BusinessException;
-      expect(businessError.code).toBe(
-        'ERR_SAVINGS_WITHDRAWAL_RECALCULATION_FAILED',
-      );
-      expect(businessError.loggingContext.partialFailure).toBe(true);
-    }
+    await expect(useCase.execute(makeDto(), mockUser)).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_WITHDRAWAL_RECALCULATION_FAILED',
+      loggingContext: { partialFailure: true },
+    });
   });
 
   describe('idempotency / replay', () => {
     const idempotencyKey = 'a3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
     it('uses the client-supplied groupId as the savings withdrawal group key', async () => {
+      const { captured, useCase } = build();
+
       await useCase.execute(makeDto({ groupId: idempotencyKey }), mockUser);
 
       expect(captured[0].groupId).toBe(idempotencyKey);
     });
 
     it('replays the same pair on retry instead of creating a second one', async () => {
+      const { pairDb, mockRepo, logInfo, useCase } = build();
+
       const first = await useCase.execute(
         makeDto({ groupId: idempotencyKey }),
         mockUser,
@@ -324,6 +285,8 @@ describe('CreateSavingsWithdrawalUseCase', () => {
     });
 
     it('re-runs the idempotent recalculation on replay to heal a stale balance', async () => {
+      const { mockBudget, useCase } = build();
+
       await useCase.execute(makeDto({ groupId: idempotencyKey }), mockUser);
       mockBudget.recalculate.mockClear();
 
@@ -333,6 +296,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
     });
 
     it('surfaces a conflict when the existing group is not a complete pair for the caller', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.createSavingsWithdrawalPair.mockRejectedValue(
         new ClientKeyAlreadyUsedError(idempotencyKey),
       );
@@ -344,13 +308,14 @@ describe('CreateSavingsWithdrawalUseCase', () => {
     });
 
     it('does not replay a dup-pair error when the client supplied no idempotency key', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.createSavingsWithdrawalPair.mockRejectedValue(
         new ClientKeyAlreadyUsedError('server-generated'),
       );
 
-      await expect(useCase.execute(makeDto(), mockUser)).rejects.toBeInstanceOf(
-        BusinessException,
-      );
+      await expect(useCase.execute(makeDto(), mockUser)).rejects.toMatchObject({
+        code: 'ERR_BUDGET_LINE_CREATE_FAILED',
+      });
       expect(mockRepo.findBySavingsWithdrawalGroupId).not.toHaveBeenCalled();
     });
   });

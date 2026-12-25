@@ -6,6 +6,7 @@ import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { ListEarlierSeparatedMovementsUseCase } from './list-earlier-separated-movements.use-case';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 const side = (
@@ -49,7 +50,7 @@ function setup(accounts: NamedSideAccount[]) {
   };
   const useCase = new ListEarlierSeparatedMovementsUseCase(
     repo as unknown as SupabaseBudgetRepository,
-    { info: mock(() => undefined) } as never,
+    createMockPinoLogger(),
   );
   return { useCase, repo };
 }

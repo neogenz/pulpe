@@ -1,49 +1,25 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { UpdateBudgetLineUseCase } from './update-budget-line.use-case';
-import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { CurrencyService } from '@modules/currency/currency.service';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLine } from '../domain/budget-line.entity';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import type { BudgetLineUpdate } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
-const mockEntity: BudgetLine = {
+const mockEntity = aBudgetLine({
   id: '123e4567-e89b-12d3-a456-426614174000',
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  tagIds: [],
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
   name: 'Loyer',
   amount: 1200,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  kind: 'expense',
   recurrence: 'fixed',
-  isManuallyAdjusted: false,
-  checkedAt: null,
-  createdAt: '2024-01-01T00:00:00.000Z',
-  updatedAt: '2024-01-01T00:00:00.000Z',
-};
+});
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const ACCOUNTS: {
   id: string;
@@ -73,51 +49,38 @@ ACCOUNTS.push({
   separatedFromBudget: false,
 });
 
-describe('UpdateBudgetLineUseCase', () => {
-  let useCase: UpdateBudgetLineUseCase;
-  let mockRepo: {
-    findById: ReturnType<typeof jest.fn>;
-    update: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    findById: mock().mockResolvedValue(mockEntity),
+    update: mock().mockResolvedValue(mockEntity),
   };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) => dto),
+  };
+  const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
+  const useCase = new UpdateBudgetLineUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    mockCurrency as unknown as CurrencyService,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    {
+      findSideAccounts: async () => ACCOUNTS,
+    } as unknown as SupabaseUserRepository,
+    createMockPinoLogger(),
+  );
+  const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
+  return {
+    mockRepo,
+    mockCurrency,
+    mockBudget,
+    useCase,
+    patchSentToRepo,
+  };
+}
 
-  beforeEach(async () => {
-    mockRepo = {
-      findById: jest.fn().mockResolvedValue(mockEntity),
-      update: jest.fn().mockResolvedValue(mockEntity),
-    };
-    mockCurrency = {
-      overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
-    };
-    mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        UpdateBudgetLineUseCase,
-        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
-        { provide: CurrencyService, useValue: mockCurrency },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        {
-          provide: SupabaseUserRepository,
-          useValue: { findSideAccounts: async () => ACCOUNTS },
-        },
-        {
-          provide: getLoggerToken(UpdateBudgetLineUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(UpdateBudgetLineUseCase);
-  });
-
+describe('UpdateBudgetLineUseCase', () => {
   it('should update a budget line and trigger recalculation', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const dto: BudgetLineUpdate = { id: mockEntity.id, amount: 1500 };
 
     const result = await useCase.execute(mockEntity.id, dto, mockUser);
@@ -128,6 +91,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should override exchange rate before calling repo.update', async () => {
+    const { mockRepo, mockCurrency, useCase } = build();
+
     const dto: BudgetLineUpdate = { id: mockEntity.id, amount: 1500 };
     const callOrder: string[] = [];
     mockCurrency.overrideExchangeRate.mockImplementationOnce(async (d) => {
@@ -145,6 +110,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should build a partial patch — only updated fields reach the repo', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: BudgetLineUpdate = {
       id: mockEntity.id,
       name: 'Loyer Q1',
@@ -160,6 +127,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should clear a link-only savings goal patch when the current line is not saving', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: BudgetLineUpdate = {
       id: mockEntity.id,
       savingsGoalId: '8a0f6c80-1234-4e5f-89ab-333333333333',
@@ -175,6 +144,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should untag (savingsGoalId null) after validating the current line', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: BudgetLineUpdate = { id: mockEntity.id, savingsGoalId: null };
 
     await useCase.execute(mockEntity.id, dto, mockUser);
@@ -187,21 +158,25 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should reject a negative amount via invariants (no repo call)', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const dto: BudgetLineUpdate = { id: mockEntity.id, amount: -50 };
 
-    await expect(useCase.execute(mockEntity.id, dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
+    await expect(
+      useCase.execute(mockEntity.id, dto, mockUser),
+    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_VALIDATION_FAILED' });
     expect(mockRepo.update).not.toHaveBeenCalled();
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
   it('should reject an empty name via invariants (no repo call)', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: BudgetLineUpdate = { id: mockEntity.id, name: '   ' };
 
-    await expect(useCase.execute(mockEntity.id, dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
+    await expect(
+      useCase.execute(mockEntity.id, dto, mockUser),
+    ).rejects.toMatchObject({ code: 'ERR_REQUIRED_DATA_MISSING' });
     expect(mockRepo.update).not.toHaveBeenCalled();
   });
 
@@ -211,6 +186,8 @@ describe('UpdateBudgetLineUseCase', () => {
   ])(
     'should reject a planned withdrawal structural %s change',
     async (_label, changes) => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findById.mockResolvedValueOnce({
         ...mockEntity,
         kind: 'income',
@@ -224,13 +201,17 @@ describe('UpdateBudgetLineUseCase', () => {
           { id: mockEntity.id, ...changes } as BudgetLineUpdate,
           mockUser,
         ),
-      ).rejects.toThrow(BusinessException);
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
 
       expect(mockRepo.update).not.toHaveBeenCalled();
     },
   );
 
   it('should allow planned withdrawal metadata changes', async () => {
+    const { mockRepo, useCase } = build();
+
     const plannedWithdrawal = {
       ...mockEntity,
       kind: 'income' as const,
@@ -256,9 +237,10 @@ describe('UpdateBudgetLineUseCase', () => {
 
   describe('asset link', () => {
     const ownId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
 
     it('keeps the link when the patch has no assetId and no new kind', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, name: 'Loyer Q1' },
@@ -269,6 +251,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('keeps the link when the line current kind is sent again', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, kind: 'expense' },
@@ -279,6 +263,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('clears the link on a kind change without a new asset', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, kind: 'income' },
@@ -289,6 +275,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('writes the new asset, with or without a kind change', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, kind: 'income', assetId: ownId },
@@ -299,6 +287,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('unlinks on an explicit null', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, assetId: null },
@@ -311,9 +301,10 @@ describe('UpdateBudgetLineUseCase', () => {
 
   describe('account (PUL-378)', () => {
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
 
     it('CA26: an update without the account keeps it, without tags', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, amount: 1500 },
@@ -324,6 +315,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('CA26: an update without the account keeps it, with tags', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         {
@@ -338,6 +331,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('writes the account and keeps it across a kind change', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, kind: 'income', accountId: compteCourantId },
@@ -349,6 +344,8 @@ describe('UpdateBudgetLineUseCase', () => {
 
     // PUL-388: only a choice being set or changed is checked against the list.
     it('accepts a separated account', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, accountId: ACCOUNTS[1].id },
@@ -359,6 +356,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('refuses an archived account being set', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute(
           mockEntity.id,
@@ -370,6 +369,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('keeps an archived account the line already holds', async () => {
+      const { mockRepo, useCase, patchSentToRepo } = build();
+
       mockRepo.findById.mockResolvedValue({
         ...mockEntity,
         accountId: ARCHIVED_ID,
@@ -385,6 +386,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('accepts null to clear the account of an archived one', async () => {
+      const { mockRepo, useCase, patchSentToRepo } = build();
+
       mockRepo.findById.mockResolvedValue({
         ...mockEntity,
         accountId: ARCHIVED_ID,
@@ -400,6 +403,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('a kind change without the account leaves it untouched', async () => {
+      const { useCase, patchSentToRepo } = build();
+
       await useCase.execute(
         mockEntity.id,
         { id: mockEntity.id, kind: 'income' },
@@ -411,6 +416,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should propagate repo.update errors without recalculation', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const repoError = new Error('row not found');
     mockRepo.update.mockRejectedValueOnce(repoError);
 
@@ -425,6 +432,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should call recalculate AFTER repo.update succeeds', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const callOrder: string[] = [];
     mockRepo.update.mockImplementationOnce(async () => {
       callOrder.push('repo');
@@ -444,6 +453,8 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   it('should fail when recalculate rejects', async () => {
+    const { mockBudget, useCase } = build();
+
     mockBudget.recalculate.mockRejectedValueOnce(new Error('recalc failed'));
 
     await expect(
@@ -465,6 +476,8 @@ describe('UpdateBudgetLineUseCase', () => {
     };
 
     it('refuses a counterpart the list does not offer and writes nothing', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute(
           mockEntity.id,
@@ -476,6 +489,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('keeps a stored choice the list no longer offers, with the same triple', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findById.mockResolvedValue(stored);
 
       await useCase.execute(
@@ -488,6 +503,8 @@ describe('UpdateBudgetLineUseCase', () => {
     });
 
     it('refuses the same counterpart once the « Compte » changes', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findById.mockResolvedValue({
         ...stored,
         kind: 'saving',

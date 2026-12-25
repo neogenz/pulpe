@@ -7,36 +7,25 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+  doubleOf,
+} from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { GetAssetBudgetImpactUseCase } from './get-asset-budget-impact.use-case';
+import { anAsset } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 const COURANT = 'courant';
 const CHANTIER = 'chantier';
 
-const asset = (id: string, overrides: Partial<Asset> = {}): Asset => ({
-  id,
-  categoryId: 'cat',
-  name: id,
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: true,
-  archivedAt: null,
-  separatedFromBudget: false,
-  ...overrides,
-});
+const asset = (id: string, overrides: Partial<Asset> = {}): Asset =>
+  anAsset({ id, categoryId: 'cat', name: id, inPulpe: true, ...overrides });
 
 const budgetOf = (month: number, year: number): MovementBudget => ({
   budgetId: `b-${year}-${month}`,
@@ -78,7 +67,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
     useCase = new GetAssetBudgetImpactUseCase(
       repo as unknown as SupabaseAssetRepository,
       doubleOf<RecalculateBudgetBalancesUseCase>(preview),
-      { info: mock(() => {}) } as never,
+      createMockPinoLogger(),
     );
   });
 

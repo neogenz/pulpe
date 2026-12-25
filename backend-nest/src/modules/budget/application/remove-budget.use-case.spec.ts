@@ -1,28 +1,25 @@
-import { getLoggerToken } from 'nestjs-pino';
 import {
   afterEach,
   beforeEach,
   describe,
   expect,
   it,
-  jest,
   setSystemTime,
+  mock,
 } from 'bun:test';
-import { Test } from '@nestjs/testing';
 import { RemoveBudgetUseCase } from './remove-budget.use-case';
-import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { BudgetDeletionLinkRows } from '../domain/budget-deletion';
 import type { Budget } from '../domain/budget.entity';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudget } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const user = createMockAuthenticatedUser({ id: 'user-1' });
 
 // Zurich noon: the live period is October 2026 unless a pay day shifts it.
 const TODAY = '2026-10-20T10:00:00Z';
@@ -54,17 +51,7 @@ const spreadLink: BudgetDeletionLinkRows = {
 };
 
 function budgetAt(month: number, year: number): Budget {
-  return {
-    id: 'budget-1',
-    userId: 'user-1',
-    templateId: 'template-1',
-    month,
-    year,
-    description: 'Budget',
-    endingBalance: null,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  };
+  return aBudget({ month, year, description: 'Budget' });
 }
 
 async function businessError(
@@ -79,42 +66,31 @@ async function businessError(
   throw new Error('expected a BusinessException');
 }
 
-describe('RemoveBudgetUseCase', () => {
-  let useCase: RemoveBudgetUseCase;
-  let mockRepo: {
-    fetchBudgetById: ReturnType<typeof jest.fn>;
-    fetchDeletionLinkRows: ReturnType<typeof jest.fn>;
-    deleteBudget: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    fetchBudgetById: mock().mockResolvedValue(budgetAt(11, 2026)),
+    fetchDeletionLinkRows: mock().mockResolvedValue(noLinks),
+    deleteBudget: mock().mockResolvedValue(undefined),
   };
-  let mockLogger: { info: ReturnType<typeof jest.fn> };
+  const mockLogger = createMockPinoLogger();
+  const useCase = new RemoveBudgetUseCase(
+    mockRepo as unknown as SupabaseBudgetRepository,
+    mockLogger,
+  );
+  return { mockRepo, mockLogger, useCase };
+}
 
-  beforeEach(async () => {
+describe('RemoveBudgetUseCase', () => {
+  beforeEach(() => {
     setSystemTime(new Date(TODAY));
-    mockRepo = {
-      fetchBudgetById: jest.fn().mockResolvedValue(budgetAt(11, 2026)),
-      fetchDeletionLinkRows: jest.fn().mockResolvedValue(noLinks),
-      deleteBudget: jest.fn().mockResolvedValue(undefined),
-    };
-    mockLogger = { info: jest.fn() };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        RemoveBudgetUseCase,
-        { provide: SupabaseBudgetRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(RemoveBudgetUseCase.name),
-          useValue: mockLogger,
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(RemoveBudgetUseCase);
   });
 
   afterEach(() => setSystemTime());
 
   describe('execute', () => {
     it('deletes a future month with no links', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
+
       const impact = await useCase.execute('budget-1', user);
 
       expect(mockRepo.deleteBudget).toHaveBeenCalledTimes(1);
@@ -131,6 +107,7 @@ describe('RemoveBudgetUseCase', () => {
     });
 
     it('deletes a linked future month when confirmLinks is true', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.fetchDeletionLinkRows.mockResolvedValue(spreadLink);
 
       const impact = await useCase.execute('budget-1', user, true);
@@ -149,6 +126,7 @@ describe('RemoveBudgetUseCase', () => {
     ])(
       'refuses a linked month when confirmLinks is %s, with the links in details',
       async (_label, confirmLinks) => {
+        const { mockRepo, useCase } = build();
         mockRepo.fetchDeletionLinkRows.mockResolvedValue(spreadLink);
 
         const error = await businessError(() =>
@@ -176,6 +154,7 @@ describe('RemoveBudgetUseCase', () => {
       ['the previous month', 9, 2026],
       ['a month of last year', 12, 2025],
     ])('refuses %s', async (_label, month, year) => {
+      const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(month, year));
 
       const error = await businessError(() =>
@@ -192,6 +171,8 @@ describe('RemoveBudgetUseCase', () => {
     });
 
     it('allows January of next year while December is the live period', async () => {
+      const { mockRepo, useCase } = build();
+
       setSystemTime(new Date('2026-12-15T10:00:00Z'));
       mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(1, 2027));
 
@@ -201,6 +182,8 @@ describe('RemoveBudgetUseCase', () => {
     });
 
     it('reads today in Europe/Zurich, where November starts at 23:00Z on Oct 31', async () => {
+      const { mockRepo, useCase } = build();
+
       setSystemTime(new Date('2026-10-31T23:30:00Z'));
       mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(11, 2026));
 
@@ -221,6 +204,7 @@ describe('RemoveBudgetUseCase', () => {
       beforeEach(() => setSystemTime(afterPayDay));
 
       it('refuses November, which is live, and allows December', async () => {
+        const { mockRepo, useCase } = build();
         mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(11, 2026));
         const error = await businessError(() =>
           useCase.execute('budget-1', payDay25),
@@ -234,6 +218,7 @@ describe('RemoveBudgetUseCase', () => {
       });
 
       it('allows the same November month for a calendar user', async () => {
+        const { mockRepo, useCase } = build();
         mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(11, 2026));
 
         await useCase.execute('budget-1', user);
@@ -243,6 +228,7 @@ describe('RemoveBudgetUseCase', () => {
     });
 
     it('propagates the 404 of an unknown or foreign id without deleting', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetById.mockRejectedValue(
         new BusinessException(ERROR_DEFINITIONS.BUDGET_NOT_FOUND, {
           id: 'budget-1',

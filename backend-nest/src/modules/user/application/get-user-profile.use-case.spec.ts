@@ -1,20 +1,16 @@
-import { describe, it, expect, beforeEach } from 'bun:test';
-import { Test, type TestingModule } from '@nestjs/testing';
+import { describe, it, expect } from 'bun:test';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { GetUserProfileUseCase } from './get-user-profile.use-case';
 
+function build() {
+  const useCase = new GetUserProfileUseCase();
+  return { useCase };
+}
+
 describe('GetUserProfileUseCase', () => {
-  let useCase: GetUserProfileUseCase;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [GetUserProfileUseCase],
-    }).compile();
-
-    useCase = module.get(GetUserProfileUseCase);
-  });
-
   it('returns profile mapped from JWT user without DB call', () => {
+    const { useCase } = build();
+
     const user = createMockAuthenticatedUser({
       firstName: 'Jane',
       lastName: 'Doe',
@@ -31,6 +27,8 @@ describe('GetUserProfileUseCase', () => {
   });
 
   it('omits firstName when missing on the JWT user', () => {
+    const { useCase } = build();
+
     const user = createMockAuthenticatedUser({
       firstName: undefined,
       lastName: 'Doe',

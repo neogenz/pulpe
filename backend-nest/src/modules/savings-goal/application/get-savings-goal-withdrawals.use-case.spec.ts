@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { GetSavingsGoalWithdrawalsUseCase } from './get-savings-goal-withdrawals.use-case';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { SavingsGoalWithdrawal } from 'pulpe-shared';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import type { SavingsGoalLedger } from '../domain/savings-goal.entity';
@@ -29,10 +28,8 @@ const planned = (
   ...overrides,
 });
 
-describe('GetSavingsGoalWithdrawalsUseCase', () => {
-  let useCase: GetSavingsGoalWithdrawalsUseCase;
-  let mockRepo: { findLedger: ReturnType<typeof jest.fn> };
-
+function build() {
+  const mockRepo = { findLedger: mock() };
   const givenLedger = (overrides: Partial<Omit<SavingsGoalLedger, 'goal'>>) =>
     mockRepo.findLedger.mockResolvedValue(
       savingsGoalLedger({
@@ -41,22 +38,17 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
         ...overrides,
       }),
     );
+  givenLedger({});
+  const useCase = new GetSavingsGoalWithdrawalsUseCase(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+  );
+  return { mockRepo, useCase, givenLedger };
+}
 
-  beforeEach(async () => {
-    mockRepo = { findLedger: jest.fn() };
-    givenLedger({});
-
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalWithdrawalsUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
-      ],
-    }).compile();
-
-    useCase = module.get(GetSavingsGoalWithdrawalsUseCase);
-  });
-
+describe('GetSavingsGoalWithdrawalsUseCase', () => {
   it('returns the planned withdrawal immediately, before any realization', async () => {
+    const { mockRepo, useCase, givenLedger } = build();
+
     givenLedger({ withdrawals: [] });
 
     const result = await useCase.execute('goal-1');
@@ -82,6 +74,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('exposes only plan-created linked incomes as plan_linked', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       withdrawals: [],
       plannedWithdrawals: [
@@ -102,6 +96,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('includes direct plan withdrawals as non-actionable out-of-budget rows', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       planWithdrawals: [
         {
@@ -129,6 +125,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('derives partial and total realization from allocated Reals only', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       plannedWithdrawals: [
         planned({ name: 'Partiel' }),
@@ -184,6 +182,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('normalizes floating-point residue as fully realized', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       plannedWithdrawals: [planned({ amount: 10.05 })],
       withdrawals: [
@@ -215,6 +215,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('keeps a real one-cent planned remainder', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       plannedWithdrawals: [planned({ amount: 10.05 })],
       withdrawals: [
@@ -238,6 +240,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('recomputes after an edit or deletion and ignores pointing state', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       withdrawals: [
         {
@@ -269,6 +273,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('answers the Real history newest first, without the period of the budget', async () => {
+    const { useCase, givenLedger } = build();
+
     const older = {
       ...withdrawal,
       transactionId: '123e4567-e89b-12d3-a456-426614174020',
@@ -287,6 +293,8 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('answers NOT_FOUND rather than an empty history for a foreign goal', async () => {
+    const { mockRepo, useCase } = build();
+
     const error = new Error('SAVINGS_GOAL_NOT_FOUND');
     mockRepo.findLedger.mockRejectedValueOnce(error);
 

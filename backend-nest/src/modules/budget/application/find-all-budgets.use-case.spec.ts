@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { FindAllBudgetsUseCase } from './find-all-budgets.use-case';
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type { Budget, MonthMovements } from '../domain/budget.entity';
+import type { MonthMovements } from '../domain/budget.entity';
+import { aBudget } from '@/test/builders';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
 /**
  * Behaviour spec — locks the **persist-delta / read-time-rollover** contract.
@@ -26,25 +31,17 @@ import type { Budget, MonthMovements } from '../domain/budget.entity';
  * reaches a client.
  */
 
-const USER_ID = 'user-1';
-const CLIENT_KEY = Buffer.from('test-key');
+const user = createMockAuthenticatedUser();
 
-const makeBudget = (
-  id: string,
-  month: number,
-  year: number,
-  delta: number,
-): Budget => ({
-  id,
-  userId: USER_ID,
-  templateId: 'tmpl-1',
-  month,
-  year,
-  description: `${year}-${month}`,
-  endingBalance: delta,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-});
+const makeBudget = (id: string, month: number, year: number, delta: number) =>
+  aBudget({
+    id,
+    templateId: 'tmpl-1',
+    month,
+    year,
+    description: `${year}-${month}`,
+    endingBalance: delta,
+  });
 
 describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract', () => {
   let useCase: FindAllBudgetsUseCase;
@@ -52,12 +49,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     fetchBudgets: ReturnType<typeof mock>;
     fetchMonthMovements: ReturnType<typeof mock>;
   };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    debug: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-    trace: ReturnType<typeof mock>;
-  };
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
 
   // Three consecutive months — each row stores ONLY the month's delta.
   // Jan delta = +500, Feb delta = +400, Mar delta = −100.
@@ -100,28 +92,16 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
       ),
     };
 
-    mockLogger = {
-      info: mock(() => {}),
-      debug: mock(() => {}),
-      warn: mock(() => {}),
-      trace: mock(() => {}),
-    };
+    mockLogger = createMockPinoLogger();
 
     useCase = new FindAllBudgetsUseCase(
       mockRepo as unknown as SupabaseBudgetRepository,
-      mockLogger as never,
+      mockLogger,
     );
   });
 
-  const fakeUser = {
-    id: USER_ID,
-    email: 'a@b.c',
-    accessToken: 't',
-    clientKey: CLIENT_KEY,
-  };
-
   it('should return remaining = persisted delta + rollover for each month (live recompute path)', async () => {
-    const budgets = await useCase.execute(fakeUser as never);
+    const budgets = await useCase.execute(user);
 
     const byId = Object.fromEntries(budgets.map((b) => [b.id, b]));
     expect(byId['budget-jan'].remaining).toBe(500); // 500 + 0
@@ -130,7 +110,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   });
 
   it('should never store rollover into endingBalance — persisted column stays the month delta', async () => {
-    const budgets = await useCase.execute(fakeUser as never);
+    const budgets = await useCase.execute(user);
 
     // Stored endingBalance per row equals the month delta returned by the formula
     // (mock matches DB). It must NOT equal the read-time `remaining`. If a future
@@ -151,7 +131,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     // The last month's `remaining` MUST equal the running sum of
     // every month's persisted `endingBalance` (plus initial rollover, which is 0
     // here since Jan has no prior month).
-    const budgets = await useCase.execute(fakeUser as never);
+    const budgets = await useCase.execute(user);
 
     const totalPersistedDelta = budgets.reduce(
       (sum, b) => sum + (b.endingBalance ?? 0),

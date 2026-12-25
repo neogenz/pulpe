@@ -4,16 +4,19 @@ import {
   describe,
   expect,
   it,
-  jest,
   setSystemTime,
   type Mock,
+  mock,
 } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import { createMockExchangeRate, doubleOf } from '@/test/test-mocks';
+import {
+  createMockAuthenticatedUser,
+  createMockExchangeRate,
+  createMockPinoLogger,
+  doubleOf,
+} from '@/test/test-mocks';
 import type {
   AssetHistoryEntry,
   AssetMovements,
@@ -25,13 +28,9 @@ import type {
 } from '../domain/asset.entity';
 import { GetAssetHistoryUseCase } from './get-asset-history.use-case';
 import { GetNetWorthUseCase } from './get-net-worth.use-case';
+import { anAsset } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 const COURANT_ID = '00000000-0000-4000-8000-0000000000c0';
 const LIVRET_ID = '00000000-0000-4000-8000-0000000000c1';
@@ -42,19 +41,15 @@ const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function asset(overrides: Partial<AssetWithValue>): AssetWithValue {
-  return {
+  return anAsset({
     id: COURANT_ID,
     categoryId: 'cat-1',
     name: 'Compte courant',
-    currency: 'CHF',
-    direction: 'own',
-    separatedFromBudget: false,
     inPulpe: true,
-    archivedAt: null,
     recordedValue: 5_000,
     latestRecordedAt: NOV_1,
     ...overrides,
-  };
+  });
 }
 
 function line(
@@ -109,17 +104,12 @@ function label(entry: AssetHistoryEntry) {
 describe('GetAssetHistoryUseCase', () => {
   let assets: AssetWithValue[];
   let movements: AssetMovements;
-  let findMovementsSince: ReturnType<typeof jest.fn>;
+  let findMovementsSince: ReturnType<typeof mock>;
   let transfers: AssetTransfer[];
-  let findTransfers: ReturnType<typeof jest.fn>;
-  let findMonthMovements: ReturnType<typeof jest.fn>;
+  let findTransfers: ReturnType<typeof mock>;
+  let findMonthMovements: ReturnType<typeof mock>;
   let getRate: Mock<CurrencyService['getRate']>;
-  let logger: {
-    info: jest.Mock;
-    debug: jest.Mock;
-    warn: jest.Mock;
-    trace: jest.Mock;
-  };
+  let logger: ReturnType<typeof createMockPinoLogger>;
   let repo: SupabaseAssetRepository;
   let useCase: GetAssetHistoryUseCase;
 
@@ -129,24 +119,19 @@ describe('GetAssetHistoryUseCase', () => {
       asset({ id: LIVRET_ID, name: 'Livret', recordedValue: 10_000 }),
     ];
     movements = contractMovements();
-    findMovementsSince = jest.fn(async () => movements);
+    findMovementsSince = mock(async () => movements);
     transfers = [];
-    findTransfers = jest.fn(async () => transfers);
-    findMonthMovements = jest.fn(
+    findTransfers = mock(async () => transfers);
+    findMonthMovements = mock(
       async (): Promise<MonthMovements> => ({ lines: [], freeMovements: [] }),
     );
-    getRate = jest.fn();
-    logger = {
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      trace: jest.fn(),
-    };
+    getRate = mock();
+    logger = createMockPinoLogger();
     repo = {
-      findAllCategories: jest.fn(async () => []),
-      findAll: jest.fn(async () => assets),
-      findAllWithLatestValue: jest.fn(async () => assets),
-      findSnapshots: jest.fn(async () => SNAPSHOTS),
+      findAllCategories: mock(async () => []),
+      findAll: mock(async () => assets),
+      findAllWithLatestValue: mock(async () => assets),
+      findSnapshots: mock(async () => SNAPSHOTS),
       findMovementsSince,
       findTransfers,
       findMonthMovements,

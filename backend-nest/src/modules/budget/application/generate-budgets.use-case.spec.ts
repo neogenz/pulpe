@@ -1,87 +1,52 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { describe, expect, it, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { Budget } from '../domain/budget.entity';
 import { GenerateBudgetsUseCase } from './generate-budgets.use-case';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudget } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'user@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const user = createMockAuthenticatedUser();
 
 const budgets: Budget[] = [
-  {
-    id: 'budget-1',
-    userId: user.id,
-    templateId: 'template-1',
-    month: 12,
-    year: 2026,
-    description: 'Budget 12/2026',
-    endingBalance: null,
-    createdAt: '2026-12-01T00:00:00Z',
-    updatedAt: '2026-12-01T00:00:00Z',
-  },
-  {
+  aBudget({ userId: user.id, month: 12, description: 'Budget 12/2026' }),
+  aBudget({
     id: 'budget-2',
     userId: user.id,
-    templateId: 'template-1',
-    month: 1,
     year: 2027,
     description: 'Budget 1/2027',
-    endingBalance: null,
-    createdAt: '2027-01-01T00:00:00Z',
-    updatedAt: '2027-01-01T00:00:00Z',
-  },
+  }),
 ];
 
-describe('GenerateBudgetsUseCase', () => {
-  let useCase: GenerateBudgetsUseCase;
-  let repo: {
-    generateBudgetsFromTemplateAtomically: ReturnType<typeof jest.fn>;
-    fetchBudgets: ReturnType<typeof jest.fn>;
-    deleteBudgetsByIds: ReturnType<typeof jest.fn>;
+function build() {
+  const repo = {
+    generateBudgetsFromTemplateAtomically: mock().mockResolvedValue({
+      createdBudgetIds: ['budget-1', 'budget-2'],
+      skippedMonths: [{ month: 2, year: 2027 }],
+    }),
+    // Newest first, as the repository answers.
+    fetchBudgets: mock().mockResolvedValue([...budgets].reverse()),
+    deleteBudgetsByIds: mock().mockResolvedValue(true),
   };
-  let recalculate: ReturnType<typeof jest.fn>;
-  let warn: ReturnType<typeof jest.fn>;
+  const recalculate = mock().mockResolvedValue([]);
+  const warn = mock();
+  const useCase = new GenerateBudgetsUseCase(
+    repo as unknown as SupabaseBudgetRepository,
+    { recalculate } as unknown as RecalculateBudgetBalancesUseCase,
+    { ...createMockPinoLogger(), warn },
+  );
+  return { repo, recalculate, warn, useCase };
+}
 
-  beforeEach(async () => {
-    repo = {
-      generateBudgetsFromTemplateAtomically: jest.fn().mockResolvedValue({
-        createdBudgetIds: ['budget-1', 'budget-2'],
-        skippedMonths: [{ month: 2, year: 2027 }],
-      }),
-      // Newest first, as the repository answers.
-      fetchBudgets: jest.fn().mockResolvedValue([...budgets].reverse()),
-      deleteBudgetsByIds: jest.fn().mockResolvedValue(true),
-    };
-    recalculate = jest.fn().mockResolvedValue([]);
-    warn = jest.fn();
-
-    const module = await Test.createTestingModule({
-      providers: [
-        GenerateBudgetsUseCase,
-        { provide: SupabaseBudgetRepository, useValue: repo },
-        {
-          provide: RecalculateBudgetBalancesUseCase,
-          useValue: { recalculate },
-        },
-        {
-          provide: getLoggerToken(GenerateBudgetsUseCase.name),
-          useValue: { info: () => {}, warn },
-        },
-      ],
-    }).compile();
-    useCase = module.get(GenerateBudgetsUseCase);
-  });
-
+describe('GenerateBudgetsUseCase', () => {
   it('generates once, recalculates every created budget and returns created and skipped periods', async () => {
+    const { repo, recalculate, useCase } = build();
+
     const result = await useCase.execute(
       {
         templateId: '11111111-1111-4111-8111-111111111111',
@@ -110,12 +75,13 @@ describe('GenerateBudgetsUseCase', () => {
   });
 
   it('deletes the whole created batch when an encrypted recalculation fails', async () => {
+    const { repo, recalculate, useCase } = build();
+
     const recalculationError = new Error('decrypt failed');
     recalculate.mockRejectedValueOnce(recalculationError);
 
-    let caught: unknown;
-    try {
-      await useCase.execute(
+    await expect(
+      useCase.execute(
         {
           templateId: '11111111-1111-4111-8111-111111111111',
           startMonth: 12,
@@ -123,16 +89,11 @@ describe('GenerateBudgetsUseCase', () => {
           count: 2,
         },
         user,
-      );
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      'ERR_BUDGET_GENERATE_FAILED',
-    );
-    expect((caught as BusinessException).cause).toBe(recalculationError);
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_BUDGET_GENERATE_FAILED',
+      cause: recalculationError,
+    });
     expect(repo.deleteBudgetsByIds).toHaveBeenCalledWith([
       'budget-1',
       'budget-2',
@@ -141,6 +102,8 @@ describe('GenerateBudgetsUseCase', () => {
   });
 
   it('deletes committed budgets when the RPC response fails validation', async () => {
+    const { repo, useCase } = build();
+
     const validationError = new BusinessException(
       ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
       undefined,
@@ -169,14 +132,15 @@ describe('GenerateBudgetsUseCase', () => {
   });
 
   it('reports every created budget as orphaned when rollback fails', async () => {
+    const { repo, recalculate, warn, useCase } = build();
+
     const recalculationError = new Error('decrypt failed');
     const rollbackError = new Error('database unavailable');
     recalculate.mockRejectedValueOnce(recalculationError);
     repo.deleteBudgetsByIds.mockRejectedValueOnce(rollbackError);
 
-    let caught: unknown;
-    try {
-      await useCase.execute(
+    await expect(
+      useCase.execute(
         {
           templateId: '11111111-1111-4111-8111-111111111111',
           startMonth: 12,
@@ -184,16 +148,11 @@ describe('GenerateBudgetsUseCase', () => {
           count: 2,
         },
         user,
-      );
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).cause).toBe(recalculationError);
-    expect((caught as BusinessException).details).toBeUndefined();
-    expect((caught as BusinessException).loggingContext).toMatchObject({
-      orphanedBudgetIds: ['budget-1', 'budget-2'],
+      ),
+    ).rejects.toMatchObject({
+      cause: recalculationError,
+      details: undefined,
+      loggingContext: { orphanedBudgetIds: ['budget-1', 'budget-2'] },
     });
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({

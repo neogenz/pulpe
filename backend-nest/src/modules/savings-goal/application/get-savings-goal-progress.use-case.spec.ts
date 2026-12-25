@@ -1,10 +1,7 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { GetSavingsGoalProgressUseCase } from './get-savings-goal-progress.use-case';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import {
   getBudgetPeriodForDate,
   periodIndex,
@@ -12,14 +9,12 @@ import {
   type SavingsPlanTimelineMonth,
 } from 'pulpe-shared';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const now = new Date();
 const currentIndex = now.getFullYear() * 12 + now.getMonth() + 1;
@@ -59,52 +54,28 @@ const monthAt = (months: SavingsPlanTimelineMonth[], offset: number) =>
       month.year === period(offset).year,
   );
 
-describe('GetSavingsGoalProgressUseCase', () => {
-  let useCase: GetSavingsGoalProgressUseCase;
-  let mockRepo: {
-    findLedger: ReturnType<typeof jest.fn>;
-    findMaterializedPeriods: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    findLedger: mock().mockResolvedValue(savingsGoalLedger()),
+    findMaterializedPeriods: mock().mockResolvedValue([]),
   };
-  let mockTemplateRepo: {
-    findDefaultTemplateId: ReturnType<typeof jest.fn>;
+  const mockTemplateRepo = {
+    findDefaultTemplateId: mock().mockResolvedValue(null),
   };
-
-  beforeEach(async () => {
-    mockRepo = {
-      findLedger: jest.fn().mockResolvedValue(savingsGoalLedger()),
-      findMaterializedPeriods: jest.fn().mockResolvedValue([]),
-    };
-    mockTemplateRepo = {
-      findDefaultTemplateId: jest.fn().mockResolvedValue(null),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalProgressUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
-        {
-          provide: SupabaseBudgetTemplateRepository,
-          useValue: mockTemplateRepo,
-        },
-        {
-          provide: getLoggerToken(GetSavingsGoalProgressUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(GetSavingsGoalProgressUseCase);
-  });
-
+  const useCase = new GetSavingsGoalProgressUseCase(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+    mockTemplateRepo as unknown as SupabaseBudgetTemplateRepository,
+    createMockPinoLogger(),
+  );
   const givenLedger = (overrides: Parameters<typeof savingsGoalLedger>[0]) =>
     mockRepo.findLedger.mockResolvedValue(savingsGoalLedger(overrides));
+  return { mockRepo, mockTemplateRepo, useCase, givenLedger };
+}
 
+describe('GetSavingsGoalProgressUseCase', () => {
   it('computes the two layers from the decrypted linked contributions', async () => {
+    const { mockRepo, useCase, givenLedger } = build();
+
     givenLedger({ lines: [checkedLine] });
 
     const { goal, computed } = await useCase.execute('goal-1', mockUser);
@@ -120,6 +91,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   // branchement compile et rapporte silencieusement zéro retrait. Ce test tient
   // le fil entre la lecture du repository et la formule.
   it('subtracts linked withdrawals from confirmed without moving confirmedPace', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({ lines: [checkedLine] });
     const { computed: withoutWithdrawal } = await useCase.execute(
       'goal-1',
@@ -140,6 +113,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   // laisse le stock intact. C'est la distinction que la timeline doit porter
   // jusqu'aux deux clients.
   it('lowers only the projection for an announced withdrawal — PUL-329 v2', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({ lines: [checkedLine] });
     const { computed: withoutPlan } = await useCase.execute('goal-1', mockUser);
 
@@ -169,6 +144,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('reloads a plan-only withdrawal into the trajectory without changing confirmed', async () => {
+    const { useCase, givenLedger } = build();
+
     const { computed: withoutPlan } = await useCase.execute('goal-1', mockUser);
 
     givenLedger({
@@ -191,6 +168,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('lifts confirmed by initialAmount (stock) without moving confirmedPace (flux) — PUL-293', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({ lines: [checkedLine] });
     const { computed: withoutInitial } = await useCase.execute(
       'goal-1',
@@ -207,6 +186,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('is payDay-aware: forwards the user payDayOfMonth to the formulas', async () => {
+    const { useCase, givenLedger } = build();
+
     // Ancrage attendu recalculé via le même helper payDay-aware que la prod —
     // déterministe quel que soit le jour où la suite tourne.
     const payDay = 25;
@@ -232,6 +213,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   // doit se calculer sans erreur: seuls les mois ≤ courant comptent dans le
   // prévu cumulé, rien n'est confirmé tant que rien n'est pointé.
   it('computes progress for a goal linked through template propagation (many future months, no transactions)', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({
       lines: Array.from({ length: 37 }, (_, offset) => lineAt(offset)),
     });
@@ -246,6 +229,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('propagates NOT_FOUND from the repository (missing or foreign goal)', async () => {
+    const { mockRepo, useCase } = build();
+
     const error = new Error('SAVINGS_GOAL_NOT_FOUND');
     mockRepo.findLedger.mockRejectedValueOnce(error);
 
@@ -253,6 +238,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('returns only applicable metrics for an objective without target or deadline', async () => {
+    const { useCase, givenLedger } = build();
+
     givenLedger({ goal: { targetAmount: null, targetDate: null } });
 
     const { computed } = await useCase.execute('goal-1', mockUser);
@@ -266,6 +253,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('does not mark timeline gaps as provisionable without a deadline', async () => {
+    const { mockTemplateRepo, useCase, givenLedger } = build();
+
     givenLedger({
       goal: {
         targetAmount: null,
@@ -287,6 +276,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   };
 
   it('marks missing linked savings as provisionable in existing or creatable budgets', async () => {
+    const { mockRepo, mockTemplateRepo, useCase, givenLedger } = build();
+
     givenLedger({ goal: datedInTwoMonths, lines: [lineAt(0)] });
     mockRepo.findMaterializedPeriods.mockResolvedValue([period(0), period(1)]);
     mockTemplateRepo.findDefaultTemplateId.mockResolvedValue('template-1');
@@ -298,6 +289,8 @@ describe('GetSavingsGoalProgressUseCase', () => {
   });
 
   it('needs only a default template to make a missing month provisionable', async () => {
+    const { mockRepo, mockTemplateRepo, useCase, givenLedger } = build();
+
     givenLedger({ goal: datedInTwoMonths, lines: [lineAt(0)] });
     mockRepo.findMaterializedPeriods.mockResolvedValue([period(0)]);
     mockTemplateRepo.findDefaultTemplateId.mockResolvedValue(null);

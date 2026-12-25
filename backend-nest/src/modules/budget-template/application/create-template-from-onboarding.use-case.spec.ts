@@ -1,16 +1,13 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { BudgetTemplateCreate, SupportedLocale } from 'pulpe-shared';
 import { CreateTemplateFromOnboardingUseCase } from './create-template-from-onboarding.use-case';
 import type { CreateTemplateUseCase } from './create-template.use-case';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
-const USER: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const USER = createMockAuthenticatedUser();
 const AMOUNTS = {
   monthlyIncome: 1,
   housingCosts: 2,
@@ -61,14 +58,14 @@ const COPY: Record<SupportedLocale, readonly (readonly [string, string])[]> = {
 };
 
 describe('CreateTemplateFromOnboardingUseCase', () => {
-  let execute: ReturnType<typeof jest.fn>;
+  let execute: ReturnType<typeof mock>;
   let useCase: CreateTemplateFromOnboardingUseCase;
 
   beforeEach(() => {
-    execute = jest.fn().mockResolvedValue({});
+    execute = mock().mockResolvedValue({});
     useCase = new CreateTemplateFromOnboardingUseCase(
       { execute } as unknown as CreateTemplateUseCase,
-      { info: jest.fn() } as unknown as InfoLogger,
+      createMockPinoLogger(),
     );
   });
 

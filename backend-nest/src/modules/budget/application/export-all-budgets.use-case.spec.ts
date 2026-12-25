@@ -1,6 +1,8 @@
 import { describe, expect, it, mock } from 'bun:test';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ExportAllBudgetsUseCase } from './export-all-budgets.use-case';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1', payDayOfMonth: null } as AuthenticatedUser;
 const budget = { id: 'nov', month: 11, year: 2026, endingBalance: 0 };
@@ -53,8 +55,8 @@ describe('ExportAllBudgetsUseCase', () => {
       })),
     };
     const useCase = new ExportAllBudgetsUseCase(
-      repo as never,
-      { info: mock(() => undefined) } as never,
+      repo as unknown as SupabaseBudgetRepository,
+      createMockPinoLogger(),
     );
 
     const [exported] = await useCase.execute(user);
@@ -88,8 +90,8 @@ describe('ExportAllBudgetsUseCase', () => {
         ],
         fetchSideAccounts: async () => [],
         fetchLinesAndTransactions,
-      } as never,
-      { info: mock(() => undefined) } as never,
+      } as unknown as SupabaseBudgetRepository,
+      createMockPinoLogger(),
     );
 
     const exported = await useCase.execute(user);

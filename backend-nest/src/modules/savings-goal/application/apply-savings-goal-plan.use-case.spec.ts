@@ -1,109 +1,97 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { Test } from '@nestjs/testing';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { describe, expect, it, mock } from 'bun:test';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { LinkedSavingLine } from 'pulpe-shared';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import { ApplySavingsGoalPlanUseCase } from './apply-savings-goal-plan.use-case';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const user = createMockAuthenticatedUser();
 
 function periodFromIndex(index: number): { month: number; year: number } {
   const year = Math.floor((index - 1) / 12);
   return { month: index - year * 12, year };
 }
 
-describe('ApplySavingsGoalPlanUseCase provisioning', () => {
-  let useCase: ApplySavingsGoalPlanUseCase;
-  let periods: { month: number; year: number }[];
-  let existingLines: LinkedSavingLine[];
-  /** The goal of the tests, dated on the last of the 24 periods. */
-  let goal: Partial<SavingsGoal>;
-  let repo: Record<string, ReturnType<typeof jest.fn>>;
-  let spread: { fanOut: ReturnType<typeof jest.fn> };
-  let recalculation: { recalculate: ReturnType<typeof jest.fn> };
-  let logger: { info: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    const now = new Date();
-    const currentIndex = now.getFullYear() * 12 + now.getMonth() + 1;
-    periods = Array.from({ length: 24 }, (_, index) =>
-      periodFromIndex(currentIndex + index),
-    );
-    const line = (index: number): LinkedSavingLine => ({
-      id: `line-${index}`,
-      amount: 0,
-      kind: 'saving',
-      checkedAt: null,
-      isManuallyAdjusted: false,
-      ...periods[index],
-    });
-    existingLines = [line(0), line(1)];
-    goal = {
-      targetAmount: 24_000,
-      initialAmount: 10_000,
-      targetDate: `${periods[23].year}-${String(periods[23].month).padStart(2, '0')}-15`,
-      createdAt: now.toISOString(),
-    };
-    repo = {
-      // Filling the months moves the revision, so the second read has another.
-      findLedger: jest
-        .fn()
-        .mockResolvedValueOnce(
-          savingsGoalLedger({ goal, lines: existingLines, balanceRevision: 7 }),
-        )
-        .mockResolvedValue(
-          savingsGoalLedger({
-            goal,
-            lines: periods.map((_, index) => line(index)),
-            balanceRevision: 8,
-          }),
-        ),
-      applyPlan: jest.fn().mockResolvedValue({
-        updatedLines: [],
-        touchedBudgetIds: periods.map((_, index) => `budget-${index}`),
-      }),
-    };
-    spread = {
-      fanOut: jest.fn().mockResolvedValue({
-        spreadGroupId: 'group-1',
-        lines: [],
-        createdBudgets: periods.slice(2).map((item, index) => ({
-          id: `budget-${index + 2}`,
-          ...item,
-        })),
-        skippedMonths: [],
-      }),
-    };
-    recalculation = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    logger = { info: jest.fn() };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        ApplySavingsGoalPlanUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: repo },
-        { provide: CreateBudgetLineSpreadUseCase, useValue: spread },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: recalculation },
-        {
-          provide: getLoggerToken(ApplySavingsGoalPlanUseCase.name),
-          useValue: logger,
-        },
-      ],
-    }).compile();
-    useCase = module.get(ApplySavingsGoalPlanUseCase);
+function build() {
+  const now = new Date();
+  const currentIndex = now.getFullYear() * 12 + now.getMonth() + 1;
+  const periods: { month: number; year: number }[] = Array.from(
+    { length: 24 },
+    (_, index) => periodFromIndex(currentIndex + index),
+  );
+  const line = (index: number): LinkedSavingLine => ({
+    id: `line-${index}`,
+    amount: 0,
+    kind: 'saving',
+    checkedAt: null,
+    isManuallyAdjusted: false,
+    ...periods[index],
   });
+  const existingLines: LinkedSavingLine[] = [line(0), line(1)];
+  const goal: Partial<SavingsGoal> = {
+    targetAmount: 24_000,
+    initialAmount: 10_000,
+    targetDate: `${periods[23].year}-${String(periods[23].month).padStart(2, '0')}-15`,
+    createdAt: now.toISOString(),
+  };
+  const repo = {
+    // Filling the months moves the revision, so the second read has another.
+    findLedger: mock()
+      .mockResolvedValueOnce(
+        savingsGoalLedger({ goal, lines: existingLines, balanceRevision: 7 }),
+      )
+      .mockResolvedValue(
+        savingsGoalLedger({
+          goal,
+          lines: periods.map((_, index) => line(index)),
+          balanceRevision: 8,
+        }),
+      ),
+    applyPlan: mock().mockResolvedValue({
+      updatedLines: [],
+      touchedBudgetIds: periods.map((_, index) => `budget-${index}`),
+    }),
+  };
+  const spread = {
+    fanOut: mock().mockResolvedValue({
+      spreadGroupId: 'group-1',
+      lines: [],
+      createdBudgets: periods.slice(2).map((item, index) => ({
+        id: `budget-${index + 2}`,
+        ...item,
+      })),
+      skippedMonths: [],
+    }),
+  };
+  const recalculation = { recalculate: mock().mockResolvedValue(undefined) };
+  const logger = createMockPinoLogger();
+  const useCase = new ApplySavingsGoalPlanUseCase(
+    repo as unknown as SupabaseSavingsGoalRepository,
+    recalculation as unknown as RecalculateBudgetBalancesUseCase,
+    spread as unknown as CreateBudgetLineSpreadUseCase,
+    logger,
+  );
+  return {
+    periods,
+    existingLines,
+    goal,
+    repo,
+    spread,
+    recalculation,
+    logger,
+    useCase,
+  };
+}
 
+describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   it('routes a signed plan-only withdrawal without provisioning a budget', async () => {
+    const { periods, repo, spread, recalculation, useCase } = build();
     repo.applyPlan.mockResolvedValueOnce({
       updatedLines: [],
       touchedBudgetIds: [],
@@ -130,6 +118,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('routes zero as removal of an existing plan-only withdrawal', async () => {
+    const { periods, repo, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -149,6 +139,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('atomically replaces a plan-only withdrawal with one positive line adjustment', async () => {
+    const { periods, existingLines, repo, useCase } = build();
     repo.applyPlan.mockResolvedValueOnce({
       updatedLines: [],
       touchedBudgetIds: [],
@@ -174,6 +165,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('writes against the revision read after the missing months were filled', async () => {
+    const { periods, repo, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -187,6 +180,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('accepts a direct withdrawal equal to the projected stock', async () => {
+    const { periods, goal, repo, useCase } = build();
     repo.findLedger.mockReset().mockResolvedValue(
       savingsGoalLedger({
         goal: { ...goal, targetAmount: 1_000, initialAmount: 1_000 },
@@ -206,6 +200,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('rejects a direct withdrawal one cent above the projected stock', async () => {
+    const { periods, goal, repo, useCase } = build();
     repo.findLedger.mockReset().mockResolvedValue(
       savingsGoalLedger({
         goal: { ...goal, targetAmount: 1_000, initialAmount: 1_000 },
@@ -228,6 +223,9 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('provisions the 22 missing budgets then applies all 24 monthly shares once', async () => {
+    const { periods, existingLines, repo, spread, recalculation, useCase } =
+      build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -253,6 +251,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('fills a missing month with a linked forecast, no Mois Type line involved', async () => {
+    const { periods, spread, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -270,6 +270,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('applies existing-line adjustments when the objective has no deadline', async () => {
+    const { existingLines, goal, repo, useCase } = build();
     repo.findLedger.mockReset().mockResolvedValue(
       savingsGoalLedger({
         goal: { ...goal, targetAmount: null, targetDate: null },
@@ -289,6 +290,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('does not provision missing months for an objective without a deadline', async () => {
+    const { periods, existingLines, goal, repo, spread, useCase } = build();
     repo.findLedger.mockReset().mockResolvedValue(
       savingsGoalLedger({
         goal: { ...goal, targetAmount: null, targetDate: null },
@@ -311,6 +313,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('creates the missing linked forecast in an already-materialized budget', async () => {
+    const { periods, repo, spread, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -331,6 +335,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('drops a zero-amount gap without taking the valid adjustment down with it', async () => {
+    const { periods, existingLines, repo, spread, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -347,6 +353,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('provisions nothing when every gap an older client sent is zero', async () => {
+    const { periods, repo, spread, useCase } = build();
+
     await useCase.execute(
       'goal-1',
       {
@@ -363,6 +371,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('rejects a missing period outside the goal horizon', async () => {
+    const { periods, spread, useCase } = build();
+
     const afterTarget = periodFromIndex(
       periods[23].year * 12 + periods[23].month + 1,
     );
@@ -381,6 +391,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('writes no plan when one period could not be provisioned', async () => {
+    const { periods, repo, spread, useCase } = build();
     spread.fanOut.mockResolvedValue({
       spreadGroupId: 'group-1',
       lines: [],
@@ -407,6 +418,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('recalculates nothing when the final amount RPC fails', async () => {
+    const { periods, repo, spread, recalculation, useCase } = build();
     repo.applyPlan.mockRejectedValueOnce(new Error('rpc failed'));
 
     await expect(
@@ -425,6 +437,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   });
 
   it('reuses linked budgets provisioned before a failed final RPC on retry', async () => {
+    const { periods, existingLines, repo, spread, logger, useCase } = build();
+
     const dto = {
       monthAdjustments: existingLines.map((line) => ({
         budgetLineId: line.id,

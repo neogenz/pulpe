@@ -1,11 +1,13 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
-import { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
-import { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
-import type { LinearIssueReference } from '../domain/account-deletion.entity';
+import { describe, it, expect, mock } from 'bun:test';
+import type { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
+import type { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
+import type { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
+import type {
+  LinearIssueReference,
+  PostHogDeletionResult,
+} from '../domain/account-deletion.entity';
 import { CleanupExpiredDeletionsUseCase } from './cleanup-expired-deletions.use-case';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const findLogCall = (calls: unknown[][], op: string): unknown[] | undefined =>
   calls.find(
@@ -25,54 +27,37 @@ const unconfirmed = (id: string): LinearIssueReference => ({
   isConfirmed: false,
 });
 
+function build() {
+  const mockRepo = {
+    listExpiredScheduledUsers: mock(
+      async (): Promise<{ id: string; email: string }[]> => [],
+    ),
+    deleteUser: mock(async (_userId: string) => {}),
+    listLinearIssues: mock(async (): Promise<LinearIssueReference[]> => []),
+  };
+  const mockLinear = { deleteIssues: mock(async () => ({ ok: true })) };
+  const mockPosthog = {
+    deletePerson: mock(
+      async (): Promise<PostHogDeletionResult> => ({
+        ok: true,
+        statusCode: 202,
+      }),
+    ),
+  };
+  const mockLogger = createMockPinoLogger();
+  const useCase = new CleanupExpiredDeletionsUseCase(
+    mockRepo as unknown as SupabaseAccountDeletionRepository,
+    mockPosthog as unknown as HttpPostHogPersonDeletionAdapter,
+    mockLinear as unknown as HttpLinearIssueDeletionAdapter,
+    mockLogger,
+  );
+  return { mockRepo, mockLinear, mockPosthog, mockLogger, useCase };
+}
+
 describe('CleanupExpiredDeletionsUseCase', () => {
-  let useCase: CleanupExpiredDeletionsUseCase;
-  let mockRepo: {
-    listExpiredScheduledUsers: ReturnType<typeof mock>;
-    deleteUser: ReturnType<typeof mock>;
-    listLinearIssues: ReturnType<typeof mock>;
-  };
-  let mockLinear: {
-    deleteIssues: ReturnType<typeof mock>;
-  };
-  let mockPosthog: {
-    deletePerson: ReturnType<typeof mock>;
-  };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      listExpiredScheduledUsers: mock(async () => []),
-      deleteUser: mock(async () => {}),
-      listLinearIssues: mock(async (): Promise<LinearIssueReference[]> => []),
-    };
-    mockLinear = { deleteIssues: mock(async () => ({ ok: true })) };
-    mockPosthog = {
-      deletePerson: mock(async () => ({ ok: true, statusCode: 202 })),
-    };
-    mockLogger = { info: mock(() => {}), warn: mock(() => {}) };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        CleanupExpiredDeletionsUseCase,
-        { provide: SupabaseAccountDeletionRepository, useValue: mockRepo },
-        { provide: HttpPostHogPersonDeletionAdapter, useValue: mockPosthog },
-        { provide: HttpLinearIssueDeletionAdapter, useValue: mockLinear },
-        {
-          provide: getLoggerToken(CleanupExpiredDeletionsUseCase.name),
-          useValue: mockLogger,
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CleanupExpiredDeletionsUseCase);
-  });
-
   describe('execute', () => {
     it('returns early without deleting when no users are expired', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => []);
 
       await useCase.execute();
@@ -84,6 +69,8 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('deletes every expired user returned by the repository', async () => {
+      const { mockRepo, useCase } = build();
+
       const expiredUsers = [
         { id: 'user-1', email: 'a@example.com' },
         { id: 'user-2', email: 'b@example.com' },
@@ -97,6 +84,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('continues processing remaining users when one deletion fails', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
         { id: 'user-2', email: 'b@example.com' },
@@ -112,6 +100,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('logs summary with severity=critical and failed count when any deletion fails', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
         { id: 'user-2', email: 'b@example.com' },
@@ -141,6 +130,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('logs summary with severity=normal at info level when all deletions succeed', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
         { id: 'user-2', email: 'b@example.com' },
@@ -167,6 +157,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('does not throw when listExpiredScheduledUsers fails (cron resilience)', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => {
         throw new Error('Auth API unavailable');
       });
@@ -175,6 +166,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('logs catch-all failure with severity=critical and op tag for alerting', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => {
         throw new Error('Auth API unavailable');
       });
@@ -193,6 +185,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('calls PostHog deletePerson once per successfully deleted user', async () => {
+      const { mockRepo, mockPosthog, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
         { id: 'user-2', email: 'b@example.com' },
@@ -206,6 +199,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('emits a critical warn but does not roll back Supabase delete when PostHog fails', async () => {
+      const { mockRepo, mockPosthog, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -247,6 +241,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('silently skips PostHog warn when integration is disabled', async () => {
+      const { mockRepo, mockPosthog, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -266,6 +261,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('counts Supabase deletion as fulfilled even when the PostHog adapter unexpectedly throws', async () => {
+      const { mockRepo, mockPosthog, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -296,6 +292,8 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it("reads the user's Linear issues before the delete and removes them after", async () => {
+      const { mockRepo, mockLinear, useCase } = build();
+
       const steps: string[] = [];
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
@@ -323,6 +321,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('calls Linear only for users who have issues', async () => {
+      const { mockRepo, mockLinear, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -333,6 +332,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('keeps the account when its Linear issues cannot be read, so the next run retries', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -353,6 +353,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('emits a critical warn naming the issues left in Linear', async () => {
+      const { mockRepo, mockLinear, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -381,6 +382,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('names only the confirmed issues when the key is gone', async () => {
+      const { mockRepo, mockLinear, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
@@ -406,6 +408,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     });
 
     it('raises no alert without a key when no issue was ever confirmed', async () => {
+      const { mockRepo, mockLinear, mockLogger, useCase } = build();
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);

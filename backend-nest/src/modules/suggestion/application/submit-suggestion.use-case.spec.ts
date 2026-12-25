@@ -1,5 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test';
-import type { InfoLogger } from '@common/logger';
+import { describe, expect, it } from 'bun:test';
 import type { SuggestionCreate } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
@@ -25,14 +24,14 @@ const suggestion: SuggestionCreate = {
 function setup(linear = new FakeLinearIssue()) {
   let now = new Date('2026-12-12T09:00:00Z');
   const repository = new InMemorySuggestionRepository(() => now);
-  const logger = { ...createMockPinoLogger(), warn: mock(() => {}) };
+  const logger = createMockPinoLogger();
   const errorReporter = new FakeErrorReporter();
   const useCase = new SubmitSuggestionUseCase(
     doubleOf<SupabaseSuggestionRepository>(repository),
     doubleOf<HttpLinearIssueAdapter>(linear),
     doubleOf<HttpPostHogErrorReporterAdapter>(errorReporter),
     () => now,
-    logger as unknown as InfoLogger,
+    logger,
   );
   const setNow = (iso: string) => {
     now = new Date(iso);

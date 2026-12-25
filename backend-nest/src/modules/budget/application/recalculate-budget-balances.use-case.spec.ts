@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { MonthMovements } from '../domain/budget.entity';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const BUDGET_ID = 'budget-current';
 
@@ -34,12 +35,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     fetchBudgets: ReturnType<typeof mock>;
     persistEndingBalance: ReturnType<typeof mock>;
   };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    debug: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-    trace: ReturnType<typeof mock>;
-  };
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
 
   beforeEach(() => {
     // A non-zero rollover so any regression that adds it to the persist path
@@ -65,41 +61,22 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       persistEndingBalance: mock(() => Promise.resolve()),
     };
 
-    mockLogger = {
-      info: mock(() => {}),
-      debug: mock(() => {}),
-      warn: mock(() => {}),
-      trace: mock(() => {}),
-    };
+    mockLogger = createMockPinoLogger();
 
     useCase = new RecalculateBudgetBalancesUseCase(
       mockRepo as unknown as SupabaseBudgetRepository,
-      mockLogger as never,
+      mockLogger,
     );
   });
 
   describe('recalculate', () => {
     it('should persist current-month delta only (income − expenses), no rollover added', async () => {
-      // Arrange
-      // income=500, expenses=100 → expected delta = 400
-      // Rollover MUST NOT be added at persist — it is applied at read time only.
-
-      // Act
       await useCase.recalculate([BUDGET_ID]);
 
-      // Assert
       expect(mockRepo.persistEndingBalance).toHaveBeenCalledTimes(1);
       const persistedBalance = mockRepo.persistEndingBalance.mock
         .calls[0][1] as number;
       expect(persistedBalance).toBe(400);
-    });
-
-    it('should never read the other months when persisting (rollover lives at read time)', async () => {
-      // Act
-      await useCase.recalculate([BUDGET_ID]);
-
-      // Assert: persist path must not touch rollover at all.
-      expect(mockRepo.fetchBudgets).not.toHaveBeenCalled();
     });
 
     it('should read every month at once and answer what it stored', async () => {

@@ -1,84 +1,56 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
-import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
-
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import type {
   BudgetTemplate,
   TemplateLine,
 } from '../domain/budget-template.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aTemplateLine, aTemplate } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser({ id: 'user-1' });
 
-const source: BudgetTemplate = {
+const source = aTemplate({
   id: 'source-1',
-  userId: 'user-1',
   name: 'Mois standard',
   description: 'Mon mois habituel',
   isDefault: true,
-  createdAt: '2026-05-09T00:00:00Z',
-  updatedAt: '2026-05-09T00:00:00Z',
-};
+});
 
 const copy: BudgetTemplate = { ...source, id: 'copy-1', isDefault: false };
 
-const line = (overrides: Partial<TemplateLine>): TemplateLine => ({
-  id: 'line-1',
-  templateId: 'source-1',
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  name: 'Loyer',
-  amount: 1500,
-  kind: 'expense',
-  recurrence: 'fixed',
-  description: '',
-  tagIds: [],
-  createdAt: '2026-05-09T00:00:00Z',
-  updatedAt: '2026-05-09T00:00:00Z',
-  ...overrides,
-});
-
-describe('DuplicateTemplateUseCase', () => {
-  let useCase: DuplicateTemplateUseCase;
-  let mockRepo: {
-    validateAccess: ReturnType<typeof jest.fn>;
-    findLinesByTemplateId: ReturnType<typeof jest.fn>;
-    createTemplateWithLines: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      validateAccess: jest.fn().mockResolvedValue(source),
-      findLinesByTemplateId: jest.fn().mockResolvedValue([]),
-      createTemplateWithLines: jest.fn().mockResolvedValue({
-        template: copy,
-        lines: [line({ templateId: 'copy-1' })],
-      }),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        DuplicateTemplateUseCase,
-        { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
-        {
-          provide: getLoggerToken(DuplicateTemplateUseCase.name),
-          useValue: { info: () => {} },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(DuplicateTemplateUseCase);
+const line = (overrides: Partial<TemplateLine>) =>
+  aTemplateLine({
+    id: 'line-1',
+    templateId: 'source-1',
+    name: 'Loyer',
+    amount: 1500,
+    ...overrides,
   });
 
+function build() {
+  const mockRepo = {
+    validateAccess: mock().mockResolvedValue(source),
+    findLinesByTemplateId: mock().mockResolvedValue([]),
+    createTemplateWithLines: mock().mockResolvedValue({
+      template: copy,
+      lines: [line({ templateId: 'copy-1' })],
+    }),
+  };
+  const useCase = new DuplicateTemplateUseCase(
+    mockRepo as unknown as SupabaseBudgetTemplateRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, useCase };
+}
+
+describe('DuplicateTemplateUseCase', () => {
   it('copies every line exactly, tags and FX metadata included, under the new name and never as the default', async () => {
+    const { mockRepo, useCase } = build();
+
     const tagId = '22222222-2222-4222-8222-222222222222';
     const goalId = '11111111-1111-4111-8111-111111111111';
     const debtId = '33333333-3333-4333-8333-333333333333';
@@ -144,6 +116,7 @@ describe('DuplicateTemplateUseCase', () => {
   });
 
   it('refuses an unknown or foreign source before reading anything else', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.validateAccess.mockRejectedValue(new Error('not found'));
 
     await expect(useCase.execute('nope', 'Mois été', mockUser)).rejects.toThrow(

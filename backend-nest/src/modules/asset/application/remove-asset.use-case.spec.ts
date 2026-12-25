@@ -4,17 +4,16 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { RemoveAssetUseCase } from './remove-asset.use-case';
+import { anAsset } from '@/test/builders';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
-const asset = (separatedFromBudget: boolean): Asset => ({
-  id: 'asset-1',
-  categoryId: 'cat',
-  name: 'Chantier Dupont',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: true,
-  archivedAt: null,
-  separatedFromBudget,
-});
+const asset = (separatedFromBudget: boolean): Asset =>
+  anAsset({
+    categoryId: 'cat',
+    name: 'Chantier Dupont',
+    inPulpe: true,
+    separatedFromBudget,
+  });
 
 function setup(separatedFromBudget: boolean) {
   const calls: string[] = [];
@@ -45,7 +44,7 @@ function setup(separatedFromBudget: boolean) {
       computeEndingBalances,
       persistEndingBalances,
     },
-    { info: mock(() => undefined) } as never,
+    createMockPinoLogger(),
   );
   return {
     useCase,

@@ -1,5 +1,8 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
+import type { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ReadBudgetMonthUseCase } from './read-budget-month.use-case';
@@ -8,9 +11,9 @@ const user = createMockAuthenticatedUser({ id: 'u' });
 
 function build(fetchBudgetById: (...args: unknown[]) => Promise<unknown>) {
   return new ReadBudgetMonthUseCase(
-    { fetchBudgetById } as never,
-    {} as never,
-    {} as never,
+    { fetchBudgetById } as unknown as SupabaseBudgetRepository,
+    doubleOf<FindBudgetWithDetailsUseCase>({}),
+    doubleOf<FindAllSparseBudgetsUseCase>({}),
   );
 }
 
@@ -37,8 +40,8 @@ describe('ReadBudgetMonthUseCase.budgetExists', () => {
       throw new BusinessException(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED);
     });
 
-    await expect(failing.budgetExists('b1', user)).rejects.toBeInstanceOf(
-      BusinessException,
-    );
+    await expect(failing.budgetExists('b1', user)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_FETCH_FAILED',
+    });
   });
 });

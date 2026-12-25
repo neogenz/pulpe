@@ -1,17 +1,14 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalDeletionImpactUseCase } from './get-savings-goal-deletion-impact.use-case';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { SavingsGoalDeletionImpact } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const user = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-} satisfies AuthenticatedUser;
+const user = createMockAuthenticatedUser() satisfies AuthenticatedUser;
 
 const impact = {
   goalId: 'goal-1',
@@ -32,36 +29,26 @@ const impact = {
   revision: { templateLines: [], budgetLines: [], transactions: [] },
 } satisfies SavingsGoalDeletionImpact;
 
+function build() {
+  const repo = { getDeletionImpact: mock().mockResolvedValue(impact) };
+  const useCase = new GetSavingsGoalDeletionImpactUseCase(
+    repo as unknown as SupabaseSavingsGoalRepository,
+    createMockPinoLogger(),
+  );
+  return { repo, useCase };
+}
+
 describe('GetSavingsGoalDeletionImpactUseCase', () => {
-  let useCase: GetSavingsGoalDeletionImpactUseCase;
-  let repo: { getDeletionImpact: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    repo = { getDeletionImpact: jest.fn().mockResolvedValue(impact) };
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalDeletionImpactUseCase,
-        { provide: SupabaseSavingsGoalRepository, useValue: repo },
-        {
-          provide: getLoggerToken(GetSavingsGoalDeletionImpactUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-    useCase = module.get(GetSavingsGoalDeletionImpactUseCase);
-  });
-
   it('answers the impact the repository reads', async () => {
+    const { repo, useCase } = build();
+
     await expect(useCase.execute('goal-1', user)).resolves.toEqual(impact);
     expect(repo.getDeletionImpact).toHaveBeenCalledWith('goal-1');
   });
 
   it('propagates NOT_FOUND for a missing or foreign goal', async () => {
+    const { repo, useCase } = build();
+
     const error = new Error('not found');
     repo.getDeletionImpact.mockRejectedValueOnce(error);
 

@@ -1,5 +1,10 @@
 import { describe, it, expect, mock } from 'bun:test';
-import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
+import type { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 import { ScheduleAccountDeletionUseCase } from './schedule-account-deletion.use-case';
 
 function setup({ signOutError }: { signOutError?: Error } = {}) {
@@ -14,13 +19,13 @@ function setup({ signOutError }: { signOutError?: Error } = {}) {
         calls.push(['signOut', ...args]);
         if (signOutError) throw signOutError;
       }),
-    } as never,
+    } as unknown as SupabaseUserRepository,
     {
       revokeAll: mock(async (...args: unknown[]) => {
         calls.push(['revokeAgents', ...args]);
       }),
-    } as never,
-    { info: mock(() => {}) } as never,
+    } as unknown as RevokeConnectionUseCase,
+    createMockPinoLogger(),
   );
   return { useCase, calls };
 }

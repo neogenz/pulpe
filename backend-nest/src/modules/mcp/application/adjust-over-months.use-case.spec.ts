@@ -303,15 +303,12 @@ describe('AdjustOverMonthsUseCase', () => {
   it('rejects a movement that has no forecast', async () => {
     const { useCase, updateMovement } = setup([month([], [movement('ma')])]);
 
-    const error = await useCase
-      .execute(
+    await expect(
+      useCase.execute(
         { target: 'movement', id: 'ma', from, count: 1, amount: 1 },
         user,
-      )
-      .catch((e) => e);
-
-    expect(error).toBeInstanceOf(BusinessException);
-    expect(error.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
+      ),
+    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
     expect(updateMovement).not.toHaveBeenCalled();
   });
 
@@ -339,11 +336,11 @@ describe('AdjustOverMonthsUseCase', () => {
     const { useCase } = setup([null, month([line('b')])]);
 
     for (const target of ['forecast', 'movement'] as const) {
-      const error = await useCase
-        .execute({ target, id: 'a', from, count: 2, amount: 1 }, user)
-        .catch((e) => e);
-
-      expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code);
+      await expect(
+        useCase.execute({ target, id: 'a', from, count: 2, amount: 1 }, user),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code,
+      });
     }
   });
 

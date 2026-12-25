@@ -1,72 +1,36 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { CreateBudgetUseCase } from './create-budget.use-case';
-import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { Budget } from '../domain/budget.entity';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { BudgetCreate } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudget } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser({ id: 'user-1' });
 
-const mockBudget: Budget = {
-  id: 'budget-1',
-  userId: 'user-1',
-  templateId: 'template-1',
-  month: 6,
-  year: 2026,
-  description: 'Test',
-  createdAt: '2026-06-01T00:00:00Z',
-  updatedAt: '2026-06-01T00:00:00Z',
-};
+const mockBudget = aBudget({ month: 6, description: 'Test' });
+
+function build() {
+  const mockRepo = {
+    createBudgetsFromTemplate: mock().mockResolvedValue([mockBudget]),
+  };
+  const mockBudgetRecalc = {
+    recalculate: mock().mockResolvedValue([
+      { budgetId: 'budget-1', endingBalance: 400 },
+    ]),
+  };
+  const useCase = new CreateBudgetUseCase(
+    mockRepo as unknown as SupabaseBudgetRepository,
+    mockBudgetRecalc as unknown as RecalculateBudgetBalancesUseCase,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockBudgetRecalc, useCase };
+}
 
 describe('CreateBudgetUseCase', () => {
-  let useCase: CreateBudgetUseCase;
-  let mockRepo: {
-    createBudgetsFromTemplate: ReturnType<typeof jest.fn>;
-  };
-  let mockBudgetRecalc: { recalculate: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    mockRepo = {
-      createBudgetsFromTemplate: jest.fn().mockResolvedValue([mockBudget]),
-    };
-    mockBudgetRecalc = {
-      recalculate: jest
-        .fn()
-        .mockResolvedValue([{ budgetId: 'budget-1', endingBalance: 400 }]),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateBudgetUseCase,
-        { provide: SupabaseBudgetRepository, useValue: mockRepo },
-        {
-          provide: RecalculateBudgetBalancesUseCase,
-          useValue: mockBudgetRecalc,
-        },
-        {
-          provide: getLoggerToken(CreateBudgetUseCase.name),
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateBudgetUseCase);
-  });
-
   const dto: BudgetCreate = {
     templateId: '11111111-1111-1111-1111-111111111111',
     month: 6,
@@ -75,6 +39,8 @@ describe('CreateBudgetUseCase', () => {
   };
 
   it('creates the one month and answers it with the balance just stored', async () => {
+    const { mockRepo, mockBudgetRecalc, useCase } = build();
+
     const budget = await useCase.execute(dto, mockUser);
 
     expect(budget).toEqual({ ...mockBudget, endingBalance: 400 });
@@ -91,19 +57,14 @@ describe('CreateBudgetUseCase', () => {
   });
 
   it('reports a recalculation that fails after the write', async () => {
+    const { mockBudgetRecalc, useCase } = build();
     mockBudgetRecalc.recalculate.mockRejectedValueOnce(
       new Error('DB unreachable'),
     );
 
-    try {
-      await useCase.execute(dto, mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe(
-        'ERR_BUDGET_CREATE_FAILED',
-      );
-    }
+    await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_CREATE_FAILED',
+    });
   });
 
   it.each([
@@ -135,24 +96,26 @@ describe('CreateBudgetUseCase', () => {
   ])(
     'translates the refusal %s "%s" to %s and keeps it as the cause',
     async (code, message, expected, details) => {
+      const { mockRepo, useCase } = build();
+
       const refusal = { code, message };
       mockRepo.createBudgetsFromTemplate.mockRejectedValueOnce(refusal);
 
-      const thrown = await useCase.execute(dto, mockUser).catch((e) => e);
-
-      expect(thrown).toMatchObject({
+      await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
         code: expected,
         loggingContext: {
           operation: 'budget.create',
           templateId: dto.templateId,
         },
+        details,
+        cause: refusal,
       });
-      expect(thrown.details).toEqual(details);
-      expect(thrown.cause).toBe(refusal);
     },
   );
 
   it('should refuse a month more than 2 years ahead before writing', async () => {
+    const { mockRepo, useCase } = build();
+
     const now = new Date();
     const tooFar = new Date(now.getFullYear() + 2, now.getMonth() + 1);
 

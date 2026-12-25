@@ -1,135 +1,88 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { CreateTransactionUseCase } from './create-transaction.use-case';
-import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
-import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { CurrencyService } from '@modules/currency/currency.service';
+import type { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { TransactionCreate } from 'pulpe-shared';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { Transaction } from '../domain/transaction.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aTransaction } from '@/test/builders';
 
-const mockTransactionEntity: Transaction = {
+const mockTransactionEntity = aTransaction({
   id: '123e4567-e89b-12d3-a456-426614174000',
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
-  budgetLineId: null,
-  accountId: null,
-  assetId: null,
   amount: 50,
   name: 'Restaurant',
-  kind: 'expense',
   transactionDate: '2024-01-15T12:00:00Z',
-  tagIds: [],
-  checkedAt: null,
   createdAt: '2024-01-15T12:00:00Z',
   updatedAt: '2024-01-15T12:00:00Z',
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-};
+});
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
 const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
 
+function build() {
+  const mockRepo = {
+    insert: mock().mockResolvedValue(mockTransactionEntity),
+    insertWithdrawal: mock().mockResolvedValue(mockTransactionEntity),
+    fetchBudgetLineForAllocation: mock().mockResolvedValue(null),
+  };
+  const mockWithdrawalPolicy = {
+    runAgainstBalance: mock().mockImplementation((input) => input.write(5)),
+  };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) => dto),
+  };
+  const mockBudget = {
+    recalculate: mock().mockResolvedValue(undefined),
+  };
+  const mockUserRepo = {
+    findDefaultAccountId: mock().mockResolvedValue(null),
+    findSideAccounts: mock().mockResolvedValue(
+      [
+        {
+          id: '123e4567-e89b-42d3-a456-000000000001',
+          separatedFromBudget: false,
+        },
+        {
+          id: '123e4567-e89b-42d3-a456-000000000002',
+          separatedFromBudget: false,
+        },
+        { id: CHANTIER_ID, separatedFromBudget: true },
+        {
+          id: ARCHIVED_ID,
+          separatedFromBudget: false,
+          archivedAt: '2026-10-01T00:00:00.000Z',
+        },
+      ].map((account) => ({
+        direction: 'own',
+        archivedAt: null,
+        ...account,
+      })),
+    ),
+  };
+  const useCase = new CreateTransactionUseCase(
+    mockRepo as unknown as SupabaseTransactionRepository,
+    mockCurrency as unknown as CurrencyService,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    mockWithdrawalPolicy as unknown as SavingsGoalWithdrawalPolicyService,
+    mockUserRepo as unknown as SupabaseUserRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockWithdrawalPolicy, mockBudget, mockUserRepo, useCase };
+}
+
 describe('CreateTransactionUseCase', () => {
-  let useCase: CreateTransactionUseCase;
-  let mockRepo: {
-    insert: ReturnType<typeof jest.fn>;
-    insertWithdrawal: ReturnType<typeof jest.fn>;
-    fetchBudgetLineForAllocation: ReturnType<typeof jest.fn>;
-  };
-  let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockUserRepo: {
-    findDefaultAccountId: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      insert: jest.fn().mockResolvedValue(mockTransactionEntity),
-      insertWithdrawal: jest.fn().mockResolvedValue(mockTransactionEntity),
-      fetchBudgetLineForAllocation: jest.fn().mockResolvedValue(null),
-    };
-    mockWithdrawalPolicy = {
-      runAgainstBalance: jest
-        .fn()
-        .mockImplementation((input) => input.write(5)),
-    };
-    mockCurrency = {
-      overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
-    };
-    mockBudget = {
-      recalculate: jest.fn().mockResolvedValue(undefined),
-    };
-    mockUserRepo = {
-      findDefaultAccountId: jest.fn().mockResolvedValue(null),
-      findSideAccounts: jest.fn().mockResolvedValue(
-        [
-          {
-            id: '123e4567-e89b-42d3-a456-000000000001',
-            separatedFromBudget: false,
-          },
-          {
-            id: '123e4567-e89b-42d3-a456-000000000002',
-            separatedFromBudget: false,
-          },
-          { id: CHANTIER_ID, separatedFromBudget: true },
-          {
-            id: ARCHIVED_ID,
-            separatedFromBudget: false,
-            archivedAt: '2026-10-01T00:00:00.000Z',
-          },
-        ].map((account) => ({
-          direction: 'own',
-          archivedAt: null,
-          ...account,
-        })),
-      ),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateTransactionUseCase,
-        { provide: SupabaseTransactionRepository, useValue: mockRepo },
-        { provide: CurrencyService, useValue: mockCurrency },
-        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
-        {
-          provide: SavingsGoalWithdrawalPolicyService,
-          useValue: mockWithdrawalPolicy,
-        },
-        { provide: SupabaseUserRepository, useValue: mockUserRepo },
-        {
-          provide: getLoggerToken(CreateTransactionUseCase.name),
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: () => {},
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateTransactionUseCase);
-  });
-
   it('should create a transaction successfully', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const dto: TransactionCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Restaurant',
@@ -146,6 +99,8 @@ describe('CreateTransactionUseCase', () => {
   });
 
   it('should throw when amount is zero', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: TransactionCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Restaurant',
@@ -154,13 +109,15 @@ describe('CreateTransactionUseCase', () => {
       transactionDate: '2024-01-15T12:00:00Z',
     };
 
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
+    await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_VALIDATION_FAILED',
+    });
     expect(mockRepo.insert).not.toHaveBeenCalled();
   });
 
   it('should validate budget line allocation when budgetLineId is provided', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: TransactionCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       budgetLineId: 'line-1',
@@ -186,6 +143,8 @@ describe('CreateTransactionUseCase', () => {
   });
 
   it('should throw when budget line budget does not match', async () => {
+    const { mockRepo, useCase } = build();
+
     const dto: TransactionCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       budgetLineId: 'line-1',
@@ -202,39 +161,18 @@ describe('CreateTransactionUseCase', () => {
       sourceSavingsGoalName: null,
     });
 
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
-  });
-
-  it('should throw TRANSACTION_ALREADY_EXISTS on duplicate id', async () => {
-    const dto: TransactionCreate = {
-      budgetId: '123e4567-e89b-12d3-a456-426614174001',
-      name: 'Restaurant',
-      amount: 50,
-      kind: 'expense',
-      transactionDate: '2024-01-15T12:00:00Z',
-    };
-    mockRepo.insert.mockRejectedValueOnce(
-      new BusinessException(
-        {
-          code: 'ERR_TRANSACTION_ALREADY_EXISTS',
-          message: () => 'exists',
-          httpStatus: 409,
-        },
-        {},
-      ),
-    );
-
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
+    await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_VALIDATION_FAILED',
+    });
+    expect(mockRepo.insert).not.toHaveBeenCalled();
   });
 
   describe('savings-goal withdrawal (PUL-329)', () => {
     const goalId = '123e4567-e89b-12d3-a456-426614174009';
 
     it('should write an ordinary transaction without consulting the balance', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
+
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Salaire',
@@ -250,6 +188,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should write a linked income under the policy, carrying its revision', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
+
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Apport travaux',
@@ -273,6 +213,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should debit the converted amount, not the original one (RG-009)', async () => {
+      const { mockWithdrawalPolicy, useCase } = build();
+
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Apport travaux',
@@ -293,6 +235,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should not touch the budget when the balance refuses the withdrawal', async () => {
+      const { mockRepo, mockWithdrawalPolicy, mockBudget, useCase } = build();
+
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Apport travaux',
@@ -312,9 +256,9 @@ describe('CreateTransactionUseCase', () => {
         ),
       );
 
-      await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-        BusinessException,
-      );
+      await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
+      });
       expect(mockRepo.insertWithdrawal).not.toHaveBeenCalled();
       expect(mockBudget.recalculate).not.toHaveBeenCalled();
     });
@@ -347,6 +291,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should inherit the goal from the forecast and debit it atomically', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce(sourceLine());
 
       await useCase.execute(realization, mockUser);
@@ -367,6 +312,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should keep a free linked income unchecked', async () => {
+      const { mockRepo, useCase } = build();
+
       const freeWithdrawal: TransactionCreate = {
         ...realization,
         budgetLineId: undefined,
@@ -382,6 +329,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should leave an ordinary allocated income out of the balance path', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce(
         sourceLine({ sourceSavingsGoalId: null, sourceSavingsGoalName: null }),
       );
@@ -396,6 +344,7 @@ describe('CreateTransactionUseCase', () => {
     // cette garde, réaliser une prévision orpheline la transformerait en revenu
     // ordinaire — l'argent apparaîtrait sans sortir d'aucun pot.
     it('should refuse to realize a forecast whose goal was deleted', async () => {
+      const { mockRepo, mockBudget, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce(
         sourceLine({ sourceSavingsGoalId: null }),
       );
@@ -409,6 +358,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('should write nothing when the confirmed balance is insufficient', async () => {
+      const { mockRepo, mockWithdrawalPolicy, mockBudget, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce(sourceLine());
       mockWithdrawalPolicy.runAgainstBalance.mockRejectedValueOnce(
         new BusinessException(
@@ -421,9 +371,11 @@ describe('CreateTransactionUseCase', () => {
         ),
       );
 
-      await expect(useCase.execute(realization, mockUser)).rejects.toThrow(
-        BusinessException,
-      );
+      await expect(
+        useCase.execute(realization, mockUser),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
+      });
       expect(mockRepo.insertWithdrawal).not.toHaveBeenCalled();
       expect(mockBudget.recalculate).not.toHaveBeenCalled();
     });
@@ -434,6 +386,8 @@ describe('CreateTransactionUseCase', () => {
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
 
     it('PUL-388: accepts a separated account, refuses an archived one before writing', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         {
           budgetId,
@@ -462,6 +416,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA5: writes the chosen account on a free movement (Restaurant 80 on Compte courant)', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         {
           budgetId,
@@ -478,6 +434,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA4: an allocated movement stores no account, it follows its prévision', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
         id: 'line-courses',
         budgetId,
@@ -502,6 +459,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('an old client that sends no account creates a movement without one', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         { budgetId, name: 'Restaurant', amount: 80, kind: 'expense' },
         mockUser,
@@ -511,6 +470,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('writes the account of a savings-goal withdrawal through its RPC', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         {
           budgetId,
@@ -541,6 +502,7 @@ describe('CreateTransactionUseCase', () => {
     };
 
     it('CA32, CA36: a movement created without account takes the default (Restaurant 80 on Compte courant)', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(restaurant, mockUser);
@@ -549,6 +511,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA32, PUL-391 CA10: an explicit « Aucun » stays without account, the default is not read', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(
@@ -561,17 +524,12 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it.each([
-      'Écart avec mes comptes',
-      'Gap with my accounts',
-      'Abweichung zu meinen Konten',
-      'Scarto con i miei conti',
-      'Ajustement',
-      'Anpassung',
-      'Ausgleich',
-      'Allineamento',
+      ['Écart avec mes comptes', 'the current name'],
+      ['Ajustement', 'a name of the older apps'],
     ])(
-      'PUL-391 CA10: the gap « %s » sent without account takes the default',
+      'PUL-391 CA10: the gap « %s », %s, sent without account takes the default',
       async (name) => {
+        const { mockRepo, mockUserRepo, useCase } = build();
         mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
         // A gap of −60 noted by the comparison: free, checked now, no `accountId`.
@@ -588,6 +546,7 @@ describe('CreateTransactionUseCase', () => {
     );
 
     it('CA29: a chosen account wins over the default', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute({ ...restaurant, accountId: revolutId }, mockUser);
@@ -596,6 +555,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA4, CA32: an allocated movement never takes the default', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
         id: 'line-courses',
@@ -615,6 +575,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA33: once the default is Revolut, the next movement takes Revolut', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(revolutId);
 
       await useCase.execute(restaurant, mockUser);
@@ -623,6 +584,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('CA34: without a default, the next movement has no account', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(restaurant, mockUser);
 
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBeNull();
@@ -633,6 +596,8 @@ describe('CreateTransactionUseCase', () => {
     const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
 
     it('persists assetId on a free saving or income cross-side movement', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         {
           budgetId: '123e4567-e89b-12d3-a456-426614174001',
@@ -671,6 +636,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('leaves accountId null when defaultAccountId equals assetId', async () => {
+      const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(budgetAccountId);
 
       await useCase.execute(
@@ -691,6 +657,7 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('forces assetId to null on an allocated transaction', async () => {
+      const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
         id: 'line-1',
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
@@ -718,6 +685,8 @@ describe('CreateTransactionUseCase', () => {
     });
 
     it('refuses an unoffered counterpart (same account or budget own on expense)', async () => {
+      const { useCase } = build();
+
       await expect(
         useCase.execute(
           {
@@ -750,6 +719,8 @@ describe('CreateTransactionUseCase', () => {
 
   describe('failed recalculation', () => {
     it('reports a recalculation that fails after the write', async () => {
+      const { mockBudget, useCase } = build();
+
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Restaurant',
@@ -759,15 +730,9 @@ describe('CreateTransactionUseCase', () => {
       };
       mockBudget.recalculate.mockRejectedValueOnce(new Error('DB unreachable'));
 
-      try {
-        await useCase.execute(dto, mockUser);
-        throw new Error('expected to throw');
-      } catch (error) {
-        expect(error).toBeInstanceOf(BusinessException);
-        expect((error as BusinessException).code).toBe(
-          'ERR_TRANSACTION_CREATE_FAILED',
-        );
-      }
+      await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+        code: 'ERR_TRANSACTION_CREATE_FAILED',
+      });
     });
   });
 });

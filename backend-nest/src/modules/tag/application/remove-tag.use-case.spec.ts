@@ -1,17 +1,14 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import { RemoveTagUseCase } from './remove-tag.use-case';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 describe('RemoveTagUseCase', () => {
   let repo: SupabaseTagRepository;
@@ -19,15 +16,10 @@ describe('RemoveTagUseCase', () => {
 
   beforeEach(() => {
     repo = {
-      findById: jest.fn().mockResolvedValue({ id: 'tag-1' }),
-      delete: jest.fn().mockResolvedValue(undefined),
+      findById: mock().mockResolvedValue({ id: 'tag-1' }),
+      delete: mock().mockResolvedValue(undefined),
     } as unknown as SupabaseTagRepository;
-    useCase = new RemoveTagUseCase(repo, {
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      trace: jest.fn(),
-    });
+    useCase = new RemoveTagUseCase(repo, createMockPinoLogger());
   });
 
   it('deletes the tag', async () => {
@@ -40,7 +32,7 @@ describe('RemoveTagUseCase', () => {
     const notFound = new BusinessException(ERROR_DEFINITIONS.TAG_NOT_FOUND, {
       id: 'nope',
     });
-    (repo.findById as ReturnType<typeof jest.fn>).mockRejectedValue(notFound);
+    (repo.findById as ReturnType<typeof mock>).mockRejectedValue(notFound);
 
     await expect(
       useCase.execute('nope', user, { mustExist: true }),
@@ -54,7 +46,7 @@ describe('RemoveTagUseCase', () => {
 
   it('rethrows a failed delete', async () => {
     const failure = new Error('TAG_DELETE_FAILED');
-    (repo.delete as ReturnType<typeof jest.fn>).mockRejectedValue(failure);
+    (repo.delete as ReturnType<typeof mock>).mockRejectedValue(failure);
 
     await expect(useCase.execute('tag-1', user)).rejects.toThrow(failure);
   });
