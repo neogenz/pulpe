@@ -16,6 +16,7 @@ import {
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
+import { requireAsset } from '../domain/asset.invariants';
 
 @Injectable()
 export class UpdateAssetUseCase {
@@ -103,14 +104,11 @@ export class UpdateAssetUseCase {
   /** Every account of the caller and the one being updated, before any write. */
   async #read(id: string): Promise<{ assets: Asset[]; stored: Asset }> {
     const assets = await this.repo.findAll();
-    const stored = assets.find((asset) => asset.id === id);
-    if (!stored) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'asset.update', entityId: id },
-      );
-    }
+    const stored = requireAsset(
+      assets.find((asset) => asset.id === id),
+      id,
+      'asset.update',
+    );
     return { assets, stored };
   }
 

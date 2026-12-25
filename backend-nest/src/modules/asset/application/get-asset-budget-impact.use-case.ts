@@ -4,9 +4,8 @@ import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import { requireAsset } from '../domain/asset.invariants';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 
 @Injectable()
@@ -29,14 +28,11 @@ export class GetAssetBudgetImpactUseCase {
     user: AuthenticatedUser,
   ): Promise<AssetBudgetImpact> {
     const assets = await this.repo.findAll();
-    const asset = assets.find((candidate) => candidate.id === id);
-    if (!asset) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'assetBudgetImpact.get', entityId: id },
-      );
-    }
+    const asset = requireAsset(
+      assets.find((candidate) => candidate.id === id),
+      id,
+      'assetBudgetImpact.get',
+    );
 
     const currentMonth = currentBudgetPeriod(user.payDayOfMonth);
     const empty = {

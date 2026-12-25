@@ -5,8 +5,6 @@ import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
@@ -15,6 +13,7 @@ import {
   historyRank,
   monthEndValue,
 } from '../domain/asset.formulas';
+import { requireAsset } from '../domain/asset.invariants';
 import type {
   AssetHistoryEntry,
   AssetHistoryPage,
@@ -49,19 +48,16 @@ export class GetAssetHistoryUseCase {
       (candidate) => candidate.id === id && candidate.archivedAt === null,
     );
     const latest = snapshots.at(-1);
-    if (!stored || !latest) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'assetHistory.get', entityId: id },
-      );
-    }
-
-    const asset: AssetWithValue = {
-      ...stored,
-      recordedValue: latest.value,
-      latestRecordedAt: latest.recordedAt,
-    };
+    const asset: AssetWithValue = requireAsset(
+      stored &&
+        latest && {
+          ...stored,
+          recordedValue: latest.value,
+          latestRecordedAt: latest.recordedAt,
+        },
+      id,
+      'assetHistory.get',
+    );
     const baseCurrency = accountCurrency(user.currency, this.logger);
     const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [movements, transfers, monthMovements, rate] = await Promise.all([

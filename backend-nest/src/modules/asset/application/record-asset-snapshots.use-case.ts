@@ -3,10 +3,8 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetSnapshotsCreate } from 'pulpe-shared';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
-import { AssetInvariants } from '../domain/asset.invariants';
+import { AssetInvariants, requireAsset } from '../domain/asset.invariants';
 
 @Injectable()
 export class RecordAssetSnapshotsUseCase {
@@ -25,14 +23,11 @@ export class RecordAssetSnapshotsUseCase {
       (await this.repo.findAll()).map((asset) => [asset.id, asset]),
     );
     for (const { assetId, value } of dto.items) {
-      const asset = assetsById.get(assetId);
-      if (!asset) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-          { id: assetId },
-          { operation: 'recordAssetSnapshots', entityId: assetId },
-        );
-      }
+      const asset = requireAsset(
+        assetsById.get(assetId),
+        assetId,
+        'recordAssetSnapshots',
+      );
       AssetInvariants.validateValue(asset.direction, value);
     }
 

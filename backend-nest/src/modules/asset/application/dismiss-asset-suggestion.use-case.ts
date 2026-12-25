@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
+import { requireAsset } from '../domain/asset.invariants';
 
 /**
  * Transitional route for the installed apps (iOS 1.14.x, Android) that still
@@ -15,14 +14,11 @@ export class DismissAssetSuggestionUseCase {
   constructor(private readonly repo: SupabaseAssetRepository) {}
 
   async execute(id: string): Promise<Asset> {
-    const asset = (await this.repo.findAll()).find((a) => a.id === id);
-    if (!asset) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'dismissAssetSuggestion', entityId: id },
-      );
-    }
-    return asset;
+    const assets = await this.repo.findAll();
+    return requireAsset(
+      assets.find((asset) => asset.id === id),
+      id,
+      'dismissAssetSuggestion',
+    );
   }
 }
