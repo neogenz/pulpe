@@ -20,8 +20,9 @@ extension BudgetDetailsCoordinator {
     ) {
         // A value, not `dataStore`: the closure is stored on the store itself.
         let budgetId = dataStore.budgetId
-        dataStore.onMutation = {
+        dataStore.onMutation = { [weak dataStore] in
             budgetListStore.invalidateCache()
+            dataStore?.ownInvalidation = budgetListStore.invalidationGeneration
             dashboardStore.invalidateCache()
             assetStore.invalidateCache()
             // `syncCache()` has just written the month this mutation touched. The
@@ -41,6 +42,13 @@ extension BudgetDetailsCoordinator {
             // keeps the one-fact seam intact.
             savingsGoalStore.invalidateFromBudgetMutation()
         }
+    }
+
+    /// Another month changed: its deletion only reaches the server once its undo toast ends, often
+    /// after the back tap that brought this month and its old report on screen.
+    func reloadAfterInvalidation(_ generation: Int) async {
+        guard generation != dataStore.ownInvalidation else { return }
+        await reloadCurrentBudget()
     }
 
     func addBudgetLine(_ line: BudgetLine) {
@@ -173,6 +181,15 @@ extension BudgetDetailsCoordinator {
             dataStore.invalidateAdjacentCache()
         }
         return updated
+    }
+
+    /// Saves an edited movement, then points or unpoints it when « Déjà sur mon compte » no longer
+    /// matches: the PATCH carries no check state, only `toggle-check` does.
+    func saveEditedTransaction(id: String, data: TransactionUpdate, isChecked: Bool) async throws {
+        _ = try await updateTransaction(id: id, data: data)
+        if let stored = dataStore.storedTransactions.first(where: { $0.id == id }), stored.isChecked != isChecked {
+            await dispatch(.toggleTransaction(stored))
+        }
     }
 
     // MARK: - Savings withdrawal (PUL-292)

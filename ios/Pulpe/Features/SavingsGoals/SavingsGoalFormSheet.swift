@@ -8,6 +8,7 @@ struct SavingsGoalFormSheet: View {
     private let onCreate: ((SavingsGoal) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ToastManager.self) private var toastManager
     @Environment(SavingsGoalStore.self) private var store
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
@@ -122,7 +123,6 @@ struct SavingsGoalFormSheet: View {
         FormTextField(
             hint: AppLocale.string("Maison, vacances, voiture…"),
             text: $name,
-            label: AppLocale.string("Nom de l'objectif"),
             accessibilityLabel: AppLocale.string("Nom de l'objectif d'épargne"),
             focusBinding: $focusedField,
             field: .description
@@ -132,7 +132,7 @@ struct SavingsGoalFormSheet: View {
 
     /// Montant de départ (PUL-293): already saved, so the plan only covers what is left.
     private var initialAmountField: some View {
-        inlineAmountRow(AppLocale.string("Montant de départ"), value: $initialAmount)
+        inlineAmountRow(AppLocale.string("Montant de départ"), value: $initialAmount, style: .startAmount)
     }
 
     private var startDateField: some View {
@@ -165,24 +165,24 @@ struct SavingsGoalFormSheet: View {
         emptyLabel: String,
         pickerIdentifier: String = ""
     ) -> some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
+        formRow(title) {
             if isOn.wrappedValue {
-                DatePicker(title, selection: date, in: range, displayedComponents: .date)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .accessibilityIdentifier(pickerIdentifier)
-                Button {
-                    isOn.wrappedValue = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.textTertiary)
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    DatePicker(title, selection: date, in: range, displayedComponents: .date)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
+                        // It never shrinks: larger, « 24 sept. 2026 » and its cross widen the whole form.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .accessibilityIdentifier(pickerIdentifier)
+                    Button {
+                        isOn.wrappedValue = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.textTertiary)
+                    }
+                    .iconButtonStyle()
+                    .accessibilityLabel(AppLocale.string("Retirer : \(title)"))
                 }
-                .iconButtonStyle()
-                .accessibilityLabel(AppLocale.string("Retirer : \(title)"))
             } else {
                 Button {
                     isOn.wrappedValue = true
@@ -199,28 +199,6 @@ struct SavingsGoalFormSheet: View {
                 .accessibilityLabel("\(title), \(emptyLabel)")
             }
         }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
-    }
-
-    private func inlineAmountRow(_ title: String, value: Binding<Decimal?>) -> some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            TextField(
-                Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00",
-                value: value,
-                format: .number.precision(.fractionLength(0...2))
-            )
-            .font(PulpeTypography.rowAmount)
-            .keyboardType(.decimalPad)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .frame(minWidth: DesignTokens.Control.inlineAmountFieldMinWidth, minHeight: DesignTokens.TapTarget.minimum)
-            .accessibilityLabel(title)
-        }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
     }
 
     /// Suggestion « reste à épargner ÷ mois restants » (payDay-aware, ceil au
@@ -253,7 +231,7 @@ struct SavingsGoalFormSheet: View {
                         .foregroundStyle(Color.textPrimary)
                 }
                 .tint(accentColor)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
 
                 if decomposeEnabled {
                     FormRowDivider()
@@ -271,8 +249,14 @@ struct SavingsGoalFormSheet: View {
                     )
                 }
             }
-            if decomposeEnabled {
-                hint(Self.decomposeContributionHint)
+            if decomposeEnabled, let amount, let note = Self.decomposeContributionHint(
+                remaining: amount - (initialAmount ?? 0),
+                targetDate: targetDate,
+                startDate: hasStartDate ? startDate : nil,
+                payDayOfMonth: payDayOfMonth,
+                currency: currency
+            ) {
+                hint(note)
             }
         }
     }
@@ -428,5 +412,60 @@ private extension SavingsGoalFormSheet {
             && targetDateIsValid
             && monthlyContributionIsValid
             && !isLoading
+    }
+}
+
+extension SavingsGoalFormSheet {
+    /// The amount already saved reads like the date rows around it (« 0 › »); the monthly share is a figure.
+    enum InlineAmountStyle {
+        case startAmount, monthlyShare
+    }
+
+    func inlineAmountRow(
+        _ title: String, value: Binding<Decimal?>, style: InlineAmountStyle = .monthlyShare
+    ) -> some View {
+        formRow(title) {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                TextField(
+                    title,
+                    value: value,
+                    format: .typedAmount,
+                    prompt: Text(verbatim: "0").foregroundStyle(Color.textSecondary)
+                )
+                .font(style == .startAmount ? PulpeTypography.rowTitleRegular : PulpeTypography.subtitleFigure)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+                .monospacedDigit()
+                .frame(
+                    minWidth: DesignTokens.Control.inlineAmountFieldMinWidth,
+                    minHeight: DesignTokens.TapTarget.minimum
+                )
+                .accessibilityLabel(title)
+                if style == .startAmount {
+                    RowChevron()
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+        }
+    }
+
+    /// A row's title, its control beside it, or under it at accessibility sizes.
+    private func formRow(_ title: String, @ViewBuilder control: () -> some View) -> some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = dynamicTypeSize.rowLayout(spacing: DesignTokens.Spacing.xs)
+        return layout {
+            Text(title)
+                .font(PulpeTypography.rowTitleRegular)
+                .foregroundStyle(Color.textPrimary)
+                // Beside a date, « Échéance » shrinks rather than break: no more lines than words.
+                .lineLimit(title.split(separator: " ").count)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+                .fixedSize(horizontal: false, vertical: true)
+            if !isStacked { Spacer(minLength: DesignTokens.Spacing.xs) }
+            control()
+        }
+        .padding(.vertical, isStacked ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
+        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
     }
 }

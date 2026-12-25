@@ -734,16 +734,23 @@ private actor SequentialPostAuthResolver: PostAuthResolving {
 
 private actor DeferredPostAuthResolver: PostAuthResolving {
     private var continuation: CheckedContinuation<PostAuthDestination, Never>?
+    /// On a slow machine the test answers before it is asked: kept, or `resolve()` would wait forever.
+    private var earlyAnswer: PostAuthDestination?
 
     func resolve() async -> PostAuthDestination {
-        await withCheckedContinuation { continuation in
+        if let earlyAnswer { return earlyAnswer }
+        return await withCheckedContinuation { continuation in
             self.continuation = continuation
         }
     }
 
     func resume(with destination: PostAuthDestination) {
-        continuation?.resume(returning: destination)
-        continuation = nil
+        guard let continuation else {
+            earlyAnswer = destination
+            return
+        }
+        continuation.resume(returning: destination)
+        self.continuation = nil
     }
 }
 

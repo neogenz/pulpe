@@ -14,8 +14,8 @@ struct SpreadMonth: Identifiable, Hashable, Sendable {
     /// Capitalized month name, e.g. "Janvier".
     var name: String { Formatters.monthName(for: month) }
 
-    /// "Janvier 2026" — used in the De/À picker rows.
-    var longName: String { "\(name) \(year)" }
+    /// « janvier 2026 », as a month reads inside a sentence (V2 `Lissage`): the De/À rows.
+    var longName: String { "\(Formatters.monthNameInText(for: month)) \(year)" }
 
     /// "nov. 26" — a month tile's label.
     var shortLabel: String { "\(Formatters.shortMonthName(for: month)) \(String(format: "%02d", year % 100))" }

@@ -2,19 +2,11 @@
 import Testing
 
 struct AddBudgetLineSheetTests {
-    // The two sheets are told apart by their verb, and the nature only ever
-    // completes it. A title that stopped following the kind, or one that let the
-    // article drift away from its word, would put the two clients back on two
-    // different sentences for the same screen.
-    @Test("Each sheet title is a verb the chosen nature completes")
-    func sheetTitlesCarryTheVerb() {
+    @Test("The sheet's title follows the chosen nature")
+    func sheetTitleFollowsTheNature() {
         #expect(TransactionKind.expense.newTransactionTitle == "Nouvelle dépense")
         #expect(TransactionKind.income.newTransactionTitle == "Nouveau revenu")
         #expect(TransactionKind.saving.newTransactionTitle == "Nouvelle épargne")
-
-        #expect(TransactionKind.expense.newBudgetLineTitle == "Prévoir une dépense")
-        #expect(TransactionKind.income.newBudgetLineTitle == "Prévoir un revenu")
-        #expect(TransactionKind.saving.newBudgetLineTitle == "Prévoir une épargne")
     }
 
     @Test("Savings goal picker is visible for saving in both creation modes")

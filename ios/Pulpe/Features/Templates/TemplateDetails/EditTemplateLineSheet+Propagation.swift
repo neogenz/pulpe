@@ -186,7 +186,7 @@ extension EditTemplateLineSheet {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     Text(propagation.intro(templateName: templateName, currency: currency))
                         .font(PulpeTypography.bannerText)
-                        .foregroundStyle(Color.textPrimary)
+                        .foregroundStyle(Color.textSecondary)
                         .sensitiveAmount()
                     ChoiceCard(
                         title: propagation.bothTitle(),
@@ -201,29 +201,8 @@ extension EditTemplateLineSheet {
                     ) { propagationChoice = .templateOnly }
                     .accessibilityIdentifier("templatePropagateTemplateOnlyChoice")
                     Text("Une prévision que tu as changée à la main dans un mois ne bouge jamais.")
-                        .font(PulpeTypography.caption)
+                        .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
-
-                    if let error {
-                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) { self.error = nil }
-                    }
-
-                    Button {
-                        Task {
-                            if propagationChoice == .templateAndMonths {
-                                await saveAndPropagateToBudgets()
-                            } else {
-                                await saveTemplateOnly()
-                            }
-                        }
-                    } label: {
-                        Text(propagationChoice == .templateAndMonths
-                            ? AppLocale.string("Enregistrer pour les deux")
-                            : AppLocale.string("Enregistrer pour le modèle"))
-                    }
-                    .primaryButtonStyle(isEnabled: !isLoading)
-                    .disabled(isLoading)
-                    .accessibilityIdentifier("templatePropagateSaveButton")
                 }
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.lg)
@@ -231,8 +210,8 @@ extension EditTemplateLineSheet {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .navigationTitle(propagation.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { propagationSaveButton } }
+            .barTitle(verbatim: propagation.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Retour", systemImage: "chevron.left") {
@@ -240,10 +219,30 @@ extension EditTemplateLineSheet {
                         error = nil
                         withAnimation(DesignTokens.Animation.smoothEaseOut) { step = .edit }
                     }
+                    .tint(Color.textPrimary)
                 }
             }
             .loadingOverlay(isLoading)
         }
         .standardSheetPresentation()
+    }
+
+    private var propagationSaveButton: some View {
+        Button {
+            Task {
+                if propagationChoice == .templateAndMonths {
+                    await saveAndPropagateToBudgets()
+                } else {
+                    await saveTemplateOnly()
+                }
+            }
+        } label: {
+            Text(propagationChoice == .templateAndMonths
+                ? AppLocale.string("Enregistrer pour les deux")
+                : AppLocale.string("Enregistrer pour le modèle"))
+        }
+        .primaryButtonStyle(isEnabled: !isLoading)
+        .disabled(isLoading)
+        .accessibilityIdentifier("templatePropagateSaveButton")
     }
 }

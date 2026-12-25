@@ -16,6 +16,8 @@ struct SeparatedAccountSection: View {
     let onTapTransaction: (Transaction) -> Void
     let onToggleTransaction: (Transaction) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     /// « Entrées 10 000 · Sorties 8 000 »
     private var totals: String {
         let income = section.income.asAmount(for: currency)
@@ -29,7 +31,7 @@ struct SeparatedAccountSection: View {
             VStack(spacing: 0) {
                 ForEach(section.items) { item in
                     if item.id != section.items.first?.id {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        Divider()
                     }
                     BudgetLineMixedRow(
                         line: item.line,
@@ -48,7 +50,7 @@ struct SeparatedAccountSection: View {
                 }
                 ForEach(section.free) { item in
                     if !section.items.isEmpty || item.id != section.free.first?.id {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        Divider()
                     }
                     BudgetDetailsFreeTransactionRow(
                         transaction: item.transaction,
@@ -69,8 +71,9 @@ struct SeparatedAccountSection: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline, spacing: DesignTokens.Spacing.sm)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            layout {
                 Text(section.name)
                     .font(PulpeTypography.sectionTitle)
                     .foregroundStyle(Color.textPrimary)
@@ -85,6 +88,7 @@ struct SeparatedAccountSection: View {
                 .sensitiveAmount()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The dashed stroke past today: the pace of the days lived, shrunk toward the plan by how
-/// few they are, and named only once it is visibly apart from the estimate.
+/// few they are.
 @Suite struct HomeHeroCardTrendTests {
     @MainActor
     @Test func trend_carriesTodaysPaceOverTheDaysLeft_shrunkByHowLittleIsKnown() {
@@ -23,15 +23,6 @@ import Testing
         // A held month lands on its estimate; so does the last day, whatever the drift.
         #expect(trajectory(landing: [2_500, 2_500], totalDays: 31).trendBalance(priorDays: 7) == 2_500)
         #expect(trajectory(landing: [2_500, 1_800], totalDays: 1).trendBalance(priorDays: 7) == 1_800)
-    }
-
-    @MainActor
-    @Test func trendLabel_printsOnlyOnceTheTrendIsVisiblyApartFromTheEstimate() {
-        let loud = trajectory(landing: [2_500, 1_800], plannedOutflows: 9_000, totalDays: 31)
-        #expect(HomeHeroCard.showsTrendLabel(for: loud))
-        let quiet = trajectory(landing: [2_500, 2_495], plannedOutflows: 9_000, totalDays: 31)
-        #expect(!HomeHeroCard.showsTrendLabel(for: quiet))
-        #expect(!HomeHeroCard.showsTrendLabel(for: trajectory(landing: [2_500, 1_800], totalDays: 1)))
     }
 
     // MARK: - History prior

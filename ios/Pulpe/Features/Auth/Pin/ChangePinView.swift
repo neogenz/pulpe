@@ -18,11 +18,12 @@ struct ChangePinView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        content
+        PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) {
+            content($0, step: viewModel.step)
+        }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .pulpeBackground()
-            .localizedNavigationTitle("Code PIN")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Code PIN")
             .sensoryFeedback(.error, trigger: viewModel.hapticError)
             .sensoryFeedback(.success, trigger: viewModel.hapticSuccess)
             .onAppear { viewModel.biometricEnabled = appState.biometricEnabled }
@@ -39,27 +40,27 @@ struct ChangePinView: View {
 
     // MARK: - Content
 
-    private var content: some View {
+    func content(_ density: PinDensity, step: ChangePinStep) -> some View {
         VStack(spacing: 0) {
-            Spacer()
+            Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
 
-            switch viewModel.step {
+            switch step {
             case .enterOldPin:
-                pinStep(title: AppLocale.string("Saisis ton ancien code PIN"))
+                pinStep(title: AppLocale.string("Saisis ton ancien code PIN"), density: density)
             case .enterNewPin:
-                pinStep(title: AppLocale.string("Saisis ton nouveau code PIN"))
+                pinStep(title: AppLocale.string("Nouveau code PIN"), density: density, onBack: viewModel.goBack)
             case .processing:
                 processingStep
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
     // MARK: - PIN Step
 
-    private func pinStep(title: String) -> some View {
+    private func pinStep(title: String, density: PinDensity, onBack: (() -> Void)? = nil) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text(title)
@@ -71,7 +72,7 @@ struct ChangePinView: View {
                     .foregroundStyle(Color.textSecondary)
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.sectionGap)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.sectionGap))
 
             PinDotsErrorView(
                 enteredCount: viewModel.digits.count,
@@ -80,7 +81,8 @@ struct ChangePinView: View {
                 errorMessage: viewModel.errorMessage
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.stepHeaderTop)
+            // The dots already reserve a line for the error, so a small gap is enough here.
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
 
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
@@ -88,12 +90,10 @@ struct ChangePinView: View {
                 isDisabled: viewModel.isProcessing || viewModel.isError
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.xxl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xxl))
 
-            if viewModel.step == .enterNewPin {
-                Button("Revenir") {
-                    viewModel.goBack()
-                }
+            if let onBack {
+                Button("Revenir", action: onBack)
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.pulpePrimary)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)

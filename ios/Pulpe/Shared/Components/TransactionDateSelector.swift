@@ -22,7 +22,7 @@ struct TransactionDateSelector: View {
                 .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
         case .row:
             row
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         }
     }
 
@@ -34,7 +34,7 @@ struct TransactionDateSelector: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
             : AnyLayout(HStackLayout())
         return layout {
-            Label("Date", systemImage: "calendar")
+            Text("Date")
                 .font(PulpeTypography.bodyLarge)
                 .foregroundStyle(Color.textPrimary)
 
@@ -43,6 +43,8 @@ struct TransactionDateSelector: View {
             DatePicker("", selection: $date, in: range, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.compact)
+                // Larger, « 24 sept. 2026 » alone is wider than the form.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(\.locale, Formatters.locale(for: currency))
                 .accessibilityLabel("Date")
         }

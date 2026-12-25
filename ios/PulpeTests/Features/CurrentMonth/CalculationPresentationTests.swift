@@ -36,7 +36,7 @@ struct CalculationPresentationTests {
             6_200, 20, 340, -(Decimal(string: "4164.20") ?? 0), -(Decimal(string: "6.50") ?? 0), -1_088,
         ])
         #expect(rows.map(\.title) == [
-            "Salaire", "Hors prévision", "Report d'octobre", "Dépenses prévues", "Hors prévision", "Épargne prévue",
+            "Salaire", "Imprévus", "Report d'octobre", "Dépenses prévues", "Imprévus", "Épargne prévue",
         ])
         #expect(rows[3].caption == "Le plus haut entre prévu et dépensé")
     }

@@ -51,6 +51,10 @@ final class PinRecoveryViewModel {
     // MARK: - Recovery Key Actions
 
     func updateRecoveryKey(_ input: String) {
+        // The field writes its own value back when it opens: that is not typing, and it would
+        // erase the error of a failed recovery (`isError`) before anyone reads it.
+        guard !isError || input != recoveryKeyInput else { return }
+
         if RecoveryKeyFormatter.containsInvalidCharacters(input) {
             errorMessage = AppLocale.string("Ta clé contient des caractères invalides")
         } else {
@@ -195,13 +199,13 @@ final class PinRecoveryViewModel {
             requiresReauthentication = true
             step = .confirmPin
             digits = []
-            showError(AppLocale.string("Ta session a expiré — reconnecte-toi"))
+            showError(AppLocale.string("Ta session a expiré, reconnecte-toi"))
         case .recoveryKeyInvalid:
             resetToRecoveryKeyStep()
-            showError(AppLocale.string("Clé de récupération invalide — vérifie que tu as bien copié la clé"))
+            showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
         case .validationError:
             resetToRecoveryKeyStep()
-            showError(AppLocale.string("Clé de récupération invalide — vérifie que tu as bien copié la clé"))
+            showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
         case .rateLimited:
             retryFromCurrentStep()
             showError(AppLocale.string("Trop de tentatives, patiente un moment"))

@@ -21,18 +21,14 @@ enum HomeTodoPresentation {
         }
     }
 
-    /// "Courses et Sorties dépassent": the two biggest overruns, the rest counted.
-    static func driftTitle(names: [String]) -> String {
-        switch names.count {
-        case 0: ""
-        case 1: AppLocale.string("\(names[0]) dépasse")
-        case 2: AppLocale.string("\(names[0]) et \(names[1]) dépassent")
-        default: AppLocale.string("\(names[0]) et \(names.count - 1) autres dépassent")
-        }
+    /// "2 prévisions dépassées": how many ran past their plan; their names go underneath.
+    static func driftTitle(count: Int) -> String {
+        AppLocale.string("\(count) prévisions dépassées")
     }
 
-    static func driftSubtitle(total: Decimal, currency: SupportedCurrency) -> String {
-        AppLocale.string("\(total.asAmount(for: currency)) au-delà du prévu, à rattraper")
+    /// "Courses, Sorties": every prévision past its plan, the furthest past first.
+    static func driftNames(_ names: [String]) -> String {
+        names.joined(separator: ", ")
     }
 
     /// What the closed month leaves: its carry-over when it has one, else its verdict.
@@ -50,15 +46,5 @@ enum HomeTodoPresentation {
         case .balanced:
             return AppLocale.string("Budget respecté.")
         }
-    }
-}
-
-enum HomePresentation {
-    /// "Jour 10 sur 31 · jusqu'au 24 novembre". `nil` while the period is unknown.
-    static func periodCaption(progress: (day: Int, totalDays: Int)?, periodEnd: Date?) -> String? {
-        guard let progress, let periodEnd else { return nil }
-        return AppLocale.string(
-            "Jour \(progress.day) sur \(progress.totalDays) · jusqu'au \(Formatters.dayMonthLabel(for: periodEnd))"
-        )
     }
 }

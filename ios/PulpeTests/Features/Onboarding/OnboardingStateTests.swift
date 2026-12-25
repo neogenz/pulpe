@@ -731,15 +731,44 @@ struct OnboardingStateTests {
         #expect(OnboardingState.savingSuggestions(for: .eur).count == 2)
     }
 
+    /// The validated boards write « Courses » and « 3e pilier »; the other languages keep their words.
+    @Test(arguments: [
+        (SupportedLocale.fr, "Courses", "3e pilier"),
+        (SupportedLocale.de, "Einkauf / Essen", "Säule 3a"),
+        (SupportedLocale.en, "Groceries / food", "Third pillar"),
+        (SupportedLocale.it, "Spesa / alimentari", "Terzo pilastro")
+    ])
+    func suggestions_followTheBoardNames(language: SupportedLocale, groceries: String, pillar: String) {
+        let locale = AppLocale.uiLocale(for: language)
+
+        #expect(AppLocale.string("onboarding.suggestion.groceries", locale: locale) == groceries)
+        #expect(AppLocale.string("3e pilier", locale: locale) == pillar)
+        #expect(OnboardingState.chargeSuggestions[0].name == AppLocale.string("onboarding.suggestion.groceries"))
+    }
+
+    @Test(arguments: [
+        ("Courses", "Courses / alimentation"),
+        ("3e pilier", "3ème pilier"),
+        ("Restaurants & sorties", "Restaurants & sorties"),
+        ("Säule 3a", "Säule 3a")
+    ])
+    func suggestionToggled_sendsTheNameDashboardsAlreadyCount(shown: String, sent: String) {
+        let suggestion = OnboardingTransaction(amount: 600, type: .expense, name: shown)
+
+        let properties = OnboardingState.suggestionToggledProperties(suggestion, selected: true)
+
+        #expect(properties["suggestion_name"] as? String == sent)
+    }
+
     /// PUL-119: the retirement-pillar saving suggestion is labelled per currency —
-    /// Swiss users see "3ème pilier", others "Épargne retraite". UUID + amount are
+    /// Swiss users see "3e pilier", others "Épargne retraite". UUID + amount are
     /// identical so chip identity stays currency-agnostic (see `isKnownSuggestion`).
     @Test
     func savingSuggestions_retirementPillarLabel_variesByCurrency() {
         let chfPillar = OnboardingState.savingSuggestions(for: .chf)[1]
         let eurPillar = OnboardingState.savingSuggestions(for: .eur)[1]
 
-        #expect(chfPillar.name == AppLocale.string("3ème pilier"))
+        #expect(chfPillar.name == AppLocale.string("3e pilier"))
         #expect(eurPillar.name == AppLocale.string("Épargne retraite"))
         // The point of the test is that the two labels differ, whatever the language.
         #expect(chfPillar.name != eurPillar.name)
@@ -841,7 +870,7 @@ struct OnboardingStateTests {
     // MARK: - M1 Regression: suggestion chip must not clobber manual rows
 
     /// Reproduction sequence for the M1 name-collision bug:
-    ///   1. User manually adds a row named exactly "Courses / alimentation" (800 CHF)
+    ///   1. User manually adds a row named exactly "Courses" (800 CHF)
     ///   2. Under the old `name + type` identity, the Courses chip silently
     ///      flipped to "selected" on the next render.
     ///   3. Tapping the chip called `toggleSuggestion` which matched by

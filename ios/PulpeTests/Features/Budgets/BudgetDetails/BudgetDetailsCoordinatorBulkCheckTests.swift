@@ -35,7 +35,7 @@ struct BudgetDetailsCoordinatorBulkCheckTests {
         await coord.dispatch(.addTransaction(tx2))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.confirmCheckAll(line: line, checkAll: true, ctx, amountsHidden: false))
 
         let toast = try #require(toastManager.currentToast)
@@ -60,7 +60,7 @@ struct BudgetDetailsCoordinatorBulkCheckTests {
         await coord.dispatch(.addTransaction(tx1))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.confirmCheckAll(line: line, checkAll: true, ctx, amountsHidden: false))
 
         let toast = try #require(toastManager.currentToast)

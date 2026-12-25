@@ -128,6 +128,18 @@ struct GoalHistoryPresentationTests {
         )
     }
 
+    @Test("With the eye off, VoiceOver names a withdrawal without its amount")
+    @MainActor
+    func maskedWithdrawalLabel() {
+        func label(hidden: Bool) -> String {
+            GoalRealizedWithdrawalRow.accessibilityLabel(
+                for: makeWithdrawal(id: "w", month: 10), status: "Pointé", currency: .chf, amountsHidden: hidden
+            )
+        }
+        #expect(label(hidden: false).hasSuffix("retrait réalisé \(Decimal(200).asCurrency(.chf))"))
+        #expect(label(hidden: true) == "Acompte agence, Pointé, retrait réalisé")
+    }
+
     private func makeWithdrawal(id: String, month: Int) -> SavingsGoalWithdrawal {
         let date = Calendar.current.date(from: DateComponents(year: 2026, month: month, day: 14)) ?? .now
         return SavingsGoalWithdrawal(

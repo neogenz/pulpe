@@ -11,14 +11,66 @@ enum ReportWording {
         return elides(name) ? AppLocale.string("Report d'\(name)") : AppLocale.string("Report de \(name)")
     }
 
-    /// Whether French writes « d' » rather than « de » before this word.
+    /// Whether French writes « d' » rather than « de » before this word. No « h » nor « y »: a goal
+    /// can be called « Hollande » or « Yoga », and no month starts with either.
     static func elides(_ word: String) -> Bool {
         guard let first = word.lowercased().first else { return false }
-        return "aeiouyàâäéèêëîïôöûüh".contains(first)
+        return "aeiouàâäéèêëîïôöûüœ".contains(first)
     }
 }
 
 extension ReportWording {
+    /// « Plus le report d'octobre 2027, connu à la fin du mois. » under a new month's figure (V2 `Nouveau mois`).
+    static func newMonthCarryOverNote(month: Int, year: Int) -> String {
+        let previous = month == 1 ? (month: 12, year: year - 1) : (month: month - 1, year: year)
+        let name = "\(Formatters.monthNameInText(for: previous.month)) \(String(previous.year))"
+        return elides(name)
+            ? AppLocale.string(
+                "Plus le report d'\(name), connu à la fin du mois. Ton disponible actuel ne change pas."
+            )
+            : AppLocale.string(
+                "Plus le report de \(name), connu à la fin du mois. Ton disponible actuel ne change pas."
+            )
+    }
+
+    /// « Créer le budget de mars » / « Créer le budget d'août ».
+    static func createBudgetTitle(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Créer le budget d'\(monthName)")
+            : AppLocale.string("Créer le budget de \(monthName)")
+    }
+
+    static func missingBudgetNote(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Crée d'abord le budget d'\(monthName)")
+            : AppLocale.string("Crée d'abord le budget de \(monthName)")
+    }
+
+    static func spreadRemainderNote(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Le mois d'\(monthName) porte quelques centimes de plus.")
+            : AppLocale.string("Le mois de \(monthName) porte quelques centimes de plus.")
+    }
+
+    static func availableIfRemovedTitle(of month: Int) -> String {
+        let name = Formatters.monthNameInText(for: month)
+        return elides(name)
+            ? AppLocale.string("Si tu retires : ton disponible d'\(name)")
+            : AppLocale.string("Si tu retires : ton disponible de \(name)")
+    }
+
+    /// « Retiré de Voyage au Japon : il y reste 2'950. », without the figure while it is unknown.
+    static func goalWithdrawalNote(goal: String, left: String?) -> String {
+        guard let left else {
+            return elides(goal)
+                ? AppLocale.string("Retiré d'\(goal).")
+                : AppLocale.string("Retiré de \(goal).")
+        }
+        return elides(goal)
+            ? AppLocale.string("Retiré d'\(goal) : il y reste \(left).")
+            : AppLocale.string("Retiré de \(goal) : il y reste \(left).")
+    }
+
     /// « Ton disponible de novembre » / « Ton disponible d'avril »: the impact block's title.
     static func availableTitle(of month: Int) -> String {
         let name = Formatters.monthNameInText(for: month)

@@ -30,7 +30,7 @@ struct MovementsPage: View {
                 )
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                     PulpeSearchField(prompt: "Rechercher un mouvement", text: $query)
-                        .padding(.horizontal, DesignTokens.Spacing.xl)
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
                     chips
                 }
                 if groups.isEmpty {
@@ -45,9 +45,7 @@ struct MovementsPage: View {
         .scrollDismissesKeyboard(.interactively)
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(Tab.currentMonth.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader(verbatim: Tab.currentMonth.title)
         .trackScreen("Movements")
     }
 
@@ -69,7 +67,7 @@ struct MovementsPage: View {
                     .accessibilityIdentifier("movementsFilter-\(option)")
                 }
             }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -79,7 +77,7 @@ struct MovementsPage: View {
         switch option {
         case .all: AppLocale.string("Tout")
         case .unpointed: AppLocale.string("À pointer")
-        case .unplanned: PendingWording.unplanned
+        case .unplanned: PendingWording.unplannedPlural
         }
     }
 
@@ -96,7 +94,7 @@ struct MovementsPage: View {
             MovementCard {
                 ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, transaction in
                     if index > 0 {
-                        Divider().overlay(Color.outlineVariant).padding(.leading, DesignTokens.ListRow.dividerInset)
+                        LedgerRowDivider()
                     }
                     MovementRow(
                         transaction: transaction,
@@ -110,7 +108,7 @@ struct MovementsPage: View {
                 }
             }
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     private var emptyBlock: some View {
@@ -121,7 +119,7 @@ struct MovementsPage: View {
             .frame(maxWidth: .infinity)
             .padding(DesignTokens.Spacing.xxl)
             .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface))
-            .padding(.horizontal, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     // MARK: - Actions

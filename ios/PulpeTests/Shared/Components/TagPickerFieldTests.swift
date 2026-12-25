@@ -45,7 +45,7 @@ struct TagPickerFieldTests {
 
     @Test("The field summary stays compact beyond two tags")
     func compactSummary() {
-        #expect(TagPickerField.summary(selectedNames: [], selectionCount: 0) == "Aucun tag")
+        #expect(TagPickerField.summary(selectedNames: [], selectionCount: 0) == "Aucun")
         #expect(TagPickerField.summary(selectedNames: [], selectionCount: 3) == "3 tags")
         #expect(
             TagPickerField.summary(

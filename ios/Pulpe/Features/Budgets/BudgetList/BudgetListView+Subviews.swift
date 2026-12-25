@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One whole-sentence key per variant: "disponible non défini" is a sentence, not
 /// "disponible" glued to "non défini": word order and agreement differ per language.
-private func availabilityLabel(
+func availabilityLabel(
     remaining: Decimal?,
     amountsHidden: Bool,
     currency: SupportedCurrency
@@ -19,14 +19,13 @@ private func availabilityLabel(
 /// bar of what is already planned out.
 struct BudgetMonthRow: View {
     enum Role {
-        case current, upcoming, closed
+        case current, upcoming
 
-        /// Under the amount: what the figure is. A closed month only keeps its figure.
-        var amountCaption: String? {
+        /// Under the amount: what the figure is.
+        var amountCaption: String {
             switch self {
             case .current: AppLocale.string("disponible")
             case .upcoming: AppLocale.string("disponible prévu")
-            case .closed: nil
             }
         }
     }
@@ -44,6 +43,7 @@ struct BudgetMonthRow: View {
 
     @State private var tapTrigger = false
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(UserSettingsStore.self) private var userSettingsStore
 
     private var monthName: String {
@@ -66,7 +66,6 @@ struct BudgetMonthRow: View {
     private var accessibilityStatus: String {
         switch role {
         case .current: ", " + AppLocale.string("en cours")
-        case .closed: ", " + AppLocale.string("clos")
         case .upcoming: ""
         }
     }
@@ -74,7 +73,8 @@ struct BudgetMonthRow: View {
     var body: some View {
         if let selection {
             rowContent
-                .selectsBesidePane(isSelected: selection.isSelected, action: activate)
+                // The month in progress sits alone in its card: a tile there draws a second border inside the first.
+                .selectsBesidePane(isSelected: selection.isSelected, lifts: role == .upcoming, action: activate)
                 .modifier(accessibility)
         } else {
             Button(action: activate) { rowContent }
@@ -89,27 +89,30 @@ struct BudgetMonthRow: View {
     }
 
     private var rowContent: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(monthName)
-                    .font(role == .closed ? PulpeTypography.rowTitleRegular : PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    // A month name never hyphenates: « Sep-tembre » stops reading as a date.
-                    .lineLimit(1)
-                if let periodLabel {
-                    Text(periodLabel)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+        let layout = dynamicTypeSize.rowLayout()
+        return HStack(spacing: DesignTokens.Spacing.md) {
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    Text(monthName)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        // A month name never hyphenates: « Sep-tembre » stops reading as a date.
+                        .lineLimit(1)
+                    if let periodLabel {
+                        Text(periodLabel)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    if role == .current {
+                        usageBar
+                            .padding(.top, DesignTokens.Spacing.xs)
+                    }
                 }
-                if role == .current {
-                    usageBar
-                        .padding(.top, DesignTokens.Spacing.xs)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            amountBlock
-                .layoutPriority(1)
+                amountBlock
+                    .layoutPriority(1)
+            }
 
             // A chevron promises a push; beside the month, the row only selects.
             if selection == nil {
@@ -124,26 +127,32 @@ struct BudgetMonthRow: View {
     @ViewBuilder
     private var amountBlock: some View {
         if let remaining = budget.remaining {
-            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
+            VStack(
+                alignment: dynamicTypeSize.rowValueAlignment.horizontal,
+                spacing: DesignTokens.Spacing.xxs
+            ) {
                 Text(verbatim: remaining.rounded(2).asAmount(for: userSettingsStore.currency))
                     .font(PulpeTypography.rowAmount)
                     .monospacedDigit()
                     .foregroundStyle(remaining.rounded(2) < 0 ? Color.financialOverBudget : Color.textPrimary)
                     // The month name wraps first: an amount split over two lines misreads.
                     .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
-                if let caption = role.amountCaption {
-                    Text(caption)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                }
+                Text(role.amountCaption)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
 
     private var usageBar: some View {
         let usage = BudgetListPresentation.usage(of: budget)
-        return HStack(spacing: DesignTokens.Spacing.sm) {
+        // Beside its label at accessibility sizes, the bar is a dash that reads « −58 % ».
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
+        return layout {
             SegmentedBar(
                 segments: [.init(
                     fraction: min(max(usage, 0), 1),

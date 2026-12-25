@@ -25,6 +25,11 @@ extension Decimal {
         "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
     }
 
+    /// "5'000" / "−150.70": `asMinusSignedCurrency` without the symbol, for a figure the screen already places.
+    func asMinusSignedAmount(for currency: SupportedCurrency) -> String {
+        "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asAmount(for: currency))"
+    }
+
     /// `asMinusSignedCurrency` for an amount set inside a sentence (see `asInlineCurrency`).
     func asMinusSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
         "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"
@@ -48,12 +53,6 @@ extension Decimal {
         signedFormatted(absoluteValue.asAmount(for: currency), for: kind)
     }
 
-    /// Format as signed currency based on transaction kind — "+1'234.56 CHF" for income,
-    /// "-1 234,56 €" for expense/saving, locale-aware.
-    func asSignedCurrency(_ currency: SupportedCurrency, for kind: TransactionKind) -> String {
-        signedFormatted(absoluteValue.asCurrency(currency), for: kind)
-    }
-
     /// Format as signed CHF based on transaction kind — "+1'234.56 CHF" for income, "-1'234 CHF" for expense/saving
     func asSignedCHF(for kind: TransactionKind) -> String {
         signedFormatted(absoluteValue.asCHF, for: kind)
@@ -66,7 +65,6 @@ extension Decimal {
     }
 
     /// Format as arithmetic-signed currency — sign reflects the value's sign.
-    /// For transaction-kind signing, prefer `asSignedCurrency(_:for:)`.
     func asArithmeticSignedCurrency(_ currency: SupportedCurrency) -> String {
         "\(signPrefix)\(asCurrency(currency))"
     }
@@ -84,23 +82,31 @@ extension Decimal {
         return result
     }
 
+    /// Up to the cent, once the server's floating-point noise is gone: 100.10000000000001 stays 100.10.
+    var roundedUpToCent: Decimal {
+        rounded(4).rounded(2, .up)
+    }
+
     /// Absolute value
     var absoluteValue: Decimal {
         self < 0 ? -self : self
     }
 
-    /// Format as percentage
-    func asPercentage(maximumFractionDigits: Int = 0) -> String {
-        (self / 100).formatted(.percent.precision(.fractionLength(0...maximumFractionDigits)))
+    /// « 42 % » in the app's language, whatever the device region: a Swiss or US region would write « 42% ».
+    func asPercentage(maximumFractionDigits: Int = 0, language: SupportedLocale = AppLocale.current) -> String {
+        let locale = Locale(identifier: language.rawValue)
+        return (self / 100).formatted(.percent.precision(.fractionLength(0...maximumFractionDigits)).locale(locale))
     }
 }
 
-private extension Decimal {
+extension Decimal {
     /// Signs are decided at the cent, like the figure they prefix: `-0.001` must not read `−0`.
     var isNegativeAtCent: Bool {
         rounded(2) < 0
     }
+}
 
+private extension Decimal {
     var signPrefix: String {
         rounded(2) > 0 ? "+" : ""
     }

@@ -29,19 +29,19 @@ struct CurrencySettingView: View {
     @State private var saveSelectorToggleTask: Task<Void, Never>?
 
     var body: some View {
-        Section {
-            currencyPicker
-            currencySelectorToggle
-            converterDisclosure
-        } header: {
-            SettingsSectionHeader(text: AppLocale.string("Devise"))
-        } footer: {
-            Text("""
+        SettingsGroup(
+            header: AppLocale.string("Devise"),
+            footer: AppLocale.string("""
                 Activé, un choix de devise apparaît à côté du montant quand tu ajoutes une dépense \
                 ou un revenu. Pulpe convertit au cours du jour.
                 """)
+        ) {
+            currencyPicker
+            FormRowDivider()
+            currencySelectorToggle
+            FormRowDivider()
+            converterDisclosure
         }
-        .listRowSettingsBackground()
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         // PUL-205: alert (not action sheet) confirming the flip before it
         // persists — the copy makes explicit that amounts are not converted.
@@ -101,7 +101,8 @@ struct CurrencySettingView: View {
                 .foregroundStyle(Color.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, DesignTokens.Spacing.md)
     }
 
     // MARK: - Currency Selector Toggle
@@ -117,9 +118,10 @@ struct CurrencySettingView: View {
             }
         )) {
             Text("Saisir dans une autre devise")
-                .font(PulpeTypography.listRowTitle)
+                .font(PulpeTypography.rowTitle)
         }
         .tint(Color.pulpePrimary)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         .accessibilityLabel("Saisir dans une autre devise")
         .accessibilityHint(
             "Active pour pouvoir entrer une dépense en EUR ou CHF, peu importe ta devise principale."
@@ -213,43 +215,65 @@ struct CurrencySettingView: View {
 
 extension CurrencySettingView {
     var converterDisclosure: some View {
-        DisclosureGroup(isExpanded: $isConverterExpanded) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                Text(
-                    "« Depuis » reprend la devise du compte ; « Vers » affiche l’équivalent calculé."
-                )
-                .font(PulpeTypography.caption2)
-                .foregroundStyle(Color.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+            converterHeader
+            if isConverterExpanded { converterContent }
+        }
+    }
 
-                converterInputRow
-                    .animation(
-                        reduceMotion ? nil : DesignTokens.Animation.gentleSpring,
-                        value: viewModel.sourceCurrency
-                    )
-
-                converterOutputRow
-                    .animation(
-                        reduceMotion ? nil : DesignTokens.Animation.gentleSpring,
-                        value: viewModel.targetCurrency
-                    )
-
-                rateFooter
-            }
-            .padding(.top, DesignTokens.Spacing.xs)
+    private var converterHeader: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut) { isConverterExpanded.toggle() }
         } label: {
-            Label {
-                Text("Convertisseur")
-                    .font(PulpeTypography.cardTitle)
-                    .foregroundStyle(Color.textPrimary)
-            } icon: {
+            HStack(spacing: DesignTokens.Spacing.sm) {
                 Image(systemName: "arrow.left.arrow.right.circle")
                     .foregroundStyle(Color.onSurfaceVariant)
                     .symbolEffect(.pulse, options: .repeating.speed(0.35), isActive: viewModel.isLoadingRate)
                     .accessibilityHidden(true)
+                Text("Convertisseur")
+                    .font(PulpeTypography.rowTitle)
+                    .keepsWordsWhole(in: AppLocale.string("Convertisseur"))
+                    .foregroundStyle(Color.textPrimary)
+                Spacer()
+                RowChevron()
+                    .rotationEffect(.degrees(isConverterExpanded ? 90 : 0))
             }
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
+            .contentShape(Rectangle())
         }
-        .tint(Color.pulpePrimary)
+        .buttonStyle(.plain)
+        .accessibilityValue(isConverterExpanded ? AppLocale.string("ouvert") : AppLocale.string("fermé"))
+        .accessibilityHint(
+            isConverterExpanded
+                ? AppLocale.string("Appuie pour réduire") : AppLocale.string("Appuie pour développer")
+        )
+    }
+
+    private var converterContent: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            Text(
+                "« Depuis » reprend la devise du compte ; « Vers » affiche l’équivalent calculé."
+            )
+            .font(PulpeTypography.caption2)
+            .foregroundStyle(Color.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            converterInputRow
+                .animation(
+                    reduceMotion ? nil : DesignTokens.Animation.gentleSpring,
+                    value: viewModel.sourceCurrency
+                )
+
+            converterOutputRow
+                .animation(
+                    reduceMotion ? nil : DesignTokens.Animation.gentleSpring,
+                    value: viewModel.targetCurrency
+                )
+
+            rateFooter
+        }
+        .padding(.top, DesignTokens.Spacing.xs)
+        .padding(.bottom, DesignTokens.Spacing.md)
     }
 
     fileprivate var converterInputRow: some View {
@@ -262,11 +286,16 @@ extension CurrencySettingView {
                 inputAccessibilityLabel: AppLocale.string("Depuis \(viewModel.sourceCurrency.nativeName)")
             )
         ) {
-            TextField("0", text: $viewModel.converterInput)
+            TextField(
+                "0",
+                text: $viewModel.converterInput,
+                prompt: Text(verbatim: "0").foregroundStyle(Color.textTertiary)
+            )
                 .keyboardType(.decimalPad)
                 .focused(converterFocus, equals: .input)
                 .font(PulpeTypography.title3.weight(.semibold))
                 .monospacedDigit()
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .multilineTextAlignment(.trailing)
                 .tint(Color.pulpePrimary)
         }
@@ -285,6 +314,8 @@ extension CurrencySettingView {
             Text(viewModel.convertedAmount)
                 .font(PulpeTypography.title3.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .foregroundStyle(Color.textPrimary)
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -399,12 +430,10 @@ private struct ConverterRowAccessibilityModifier: ViewModifier {
 
 #Preview {
     @Previewable @FocusState var converterFocus: CurrencySettingView.ConverterField?
-    List {
+    ScrollView {
         CurrencySettingView(converterFocus: $converterFocus)
     }
-    .listStyle(.insetGrouped)
-    .scrollContentBackground(.hidden)
-    .background(Color.surface)
+    .background(Color.appBackground)
     .environment(AppState())
     .environment(UserSettingsStore())
 }

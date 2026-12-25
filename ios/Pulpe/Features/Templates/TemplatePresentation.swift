@@ -23,29 +23,20 @@ enum TemplatePresentation {
 
     // MARK: - List
 
-    /// « 3 sur 5 modèles. À droite, ce que chaque modèle laisse à dépenser au départ d'un mois. »
+    /// « 3 modèles sur 5 possibles ».
     static func listFooter(count: Int, limit: Int) -> String {
-        AppLocale.string("""
-            \(count) sur \(limit) modèles. À droite, ce que chaque modèle laisse à dépenser \
-            au départ d'un mois.
-            """)
+        AppLocale.string("\(count) modèles sur \(limit) possibles")
     }
 
     // MARK: - Detail
 
-    /// « Par défaut · a servi à 9 budgets », « Cadeaux et repas · jamais utilisé ».
-    static func detailSubtitle(template: BudgetTemplate, usedBudgetCount: Int?) -> String? {
-        let usage = usedBudgetCount.map {
-            $0 == 0 ? AppLocale.string("jamais utilisé") : AppLocale.string("a servi à \($0) budgets")
-        }
-        let parts = [template.distinguishingText, usage].compactMap(\.self)
+    /// What sets a line apart from the monthly default: « Une fois », « Objectif », or nothing.
+    static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String? {
+        let parts = [
+            recurrence == .oneOff ? recurrence.label : nil,
+            isLinkedToGoal ? AppLocale.string("Objectif") : nil
+        ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// « Mensuel », « Mensuel · liée à l'objectif », « Ponctuel ».
-    static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String {
-        let when = recurrence.label
-        return isLinkedToGoal ? when + " · " + AppLocale.string("liée à l'objectif") : when
     }
 
     /// The delete row's fact: why it is blocked, or that nothing stands in the way.
@@ -74,13 +65,11 @@ enum TemplatePresentation {
             : AppLocale.string("Cette prévision est notée ponctuelle dans les mois créés avec \(templateName).")
     }
 
-    /// « Le disponible de départ du modèle baisse de 100 », or that it does not move.
-    static func impactTitle(_ impact: MovementEffect.Available, currency: SupportedCurrency) -> String {
-        let step = abs(impact.delta).asAmount(for: currency)
-        if impact.delta == 0 { return AppLocale.string("Le disponible de départ du modèle ne bouge pas") }
-        return impact.delta < 0
-            ? AppLocale.string("Le disponible de départ du modèle baisse de \(step)")
-            : AppLocale.string("Le disponible de départ du modèle monte de \(step)")
+    /// « Disponible de départ du modèle » above the struck and new figures, or that it does not move.
+    static func impactTitle(_ impact: MovementEffect.Available) -> String {
+        impact.delta == 0
+            ? AppLocale.string("Le disponible de départ du modèle ne bouge pas")
+            : AppLocale.string("Disponible de départ du modèle")
     }
 
     // MARK: - Propagation step

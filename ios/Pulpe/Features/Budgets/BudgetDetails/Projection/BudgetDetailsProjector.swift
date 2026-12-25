@@ -102,12 +102,19 @@ final class BudgetDetailsProjector {
         let transactionsByLineId = makeTransactionsByLineIdIndex(
             transactions: dataStore.storedTransactions
         )
+        let free = makeFreeItems(
+            dataStore: dataStore,
+            filtersStore: filtersStore,
+            syncStore: syncStore,
+            searchText: searchText
+        )
         let sections = makeSections(
             dataStore: dataStore,
             filtersStore: filtersStore,
             syncStore: syncStore,
             searchText: searchText,
-            consumptionByLineId: consumptionByLineId
+            consumptionByLineId: consumptionByLineId,
+            free: free
         )
         let separated = makeSeparatedSections(
             dataStore: dataStore,
@@ -115,12 +122,6 @@ final class BudgetDetailsProjector {
             syncStore: syncStore,
             searchText: searchText,
             consumptionByLineId: consumptionByLineId
-        )
-        let free = makeFreeItems(
-            dataStore: dataStore,
-            filtersStore: filtersStore,
-            syncStore: syncStore,
-            searchText: searchText
         )
         return assembleScreenState(
             AssemblyContext(
@@ -166,11 +167,7 @@ final class BudgetDetailsProjector {
             monthYear: ctx.dataStore.budget?.monthYear ?? "",
             content: content(budget: ctx.dataStore.budget, error: ctx.syncStore.error),
             hasAllBudgets: !ctx.dataStore.allBudgets.isEmpty,
-            hero: BudgetDetailsScreenState.HeroState(
-                metrics: ctx.dataStore.metrics,
-                month: ctx.dataStore.budget?.month,
-                year: ctx.dataStore.budget?.year
-            ),
+            hero: makeHero(dataStore: ctx.dataStore, consumptionByLineId: ctx.consumptionByLineId),
             rollover: makeRollover(dataStore: ctx.dataStore),
             sections: ctx.sections,
             separated: ctx.separated,
@@ -179,9 +176,13 @@ final class BudgetDetailsProjector {
                 for: ctx.dataStore.budgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
-            checkedCounts: ctx.filtersStore.checkedCounts(
-                for: ctx.dataStore.storedBudgetLines,
-                consumptionByLineId: ctx.consumptionByLineId
+            checkedCounts: addingFreeMovements(
+                to: ctx.filtersStore.checkedCounts(
+                    for: ctx.dataStore.storedBudgetLines,
+                    consumptionByLineId: ctx.consumptionByLineId
+                ),
+                dataStore: ctx.dataStore,
+                typeFilter: ctx.filtersStore.typeFilter
             ),
             canCatchUp: makeCanCatchUp(ctx),
             pagerMonths: makePagerMonths(from: ctx.dataStore.pagerMonths),
@@ -220,9 +221,8 @@ final class BudgetDetailsProjector {
     private static func makeCanShowEmptyChecked(_ ctx: AssemblyContext) -> Bool {
         ctx.searchText.isEmpty
             && ctx.filtersStore.isShowingOnlyUnchecked
-            && ctx.sections.isEmpty
+            && ctx.sections.allSatisfy { $0.items.isEmpty && $0.free.isEmpty }
             && ctx.separated.isEmpty
-            && ctx.free.isEmpty
             && (!ctx.dataStore.budgetLines.isEmpty || !ctx.dataStore.transactions.isEmpty)
     }
 

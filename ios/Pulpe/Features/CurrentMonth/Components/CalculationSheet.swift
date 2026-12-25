@@ -8,6 +8,7 @@ struct CalculationSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isReconciling = false
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -38,12 +39,14 @@ struct CalculationSheet: View {
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, DesignTokens.Spacing.xl)
+                if !dynamicTypeSize.pinsSheetActions { footer }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { footer }
-            .navigationTitle(AppLocale.string("Le calcul"))
-            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+                if dynamicTypeSize.pinsSheetActions { footer }
+            }
+            .barTitle("Le calcul")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -63,17 +66,12 @@ struct CalculationSheet: View {
             Text("Disponible à dépenser en \(monthName)")
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            (Text(verbatim: store.metrics.remaining.asAmount(for: currency))
-                .font(PulpeTypography.bigAmount)
-                + Text(verbatim: " \(currency.symbol)")
-                .font(PulpeTypography.bigCurrencySuffix)
-                .foregroundStyle(Color.textSecondary))
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .contentTransition(.numericText())
-                .sensitiveAmount()
-                .accessibilityIdentifier("calculationAvailable")
+            HeroAmount(
+                amount: store.metrics.remaining,
+                currency: currency,
+                size: .compact,
+                accessibilityIdentifier: "calculationAvailable"
+            )
         }
         .accessibilityElement(children: .combine)
     }
@@ -170,20 +168,6 @@ struct CalculationSheet: View {
                     .accessibilityIdentifier("reconcileAccountsButton")
             }
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.vertical, DesignTokens.Spacing.md)
-        .padding(.top, DesignTokens.Spacing.lg)
-        // The lines fade out above the footer instead of being sliced by its edge, so the
-        // list reads as going on under it.
-        .background {
-            VStack(spacing: DesignTokens.Spacing.none) {
-                Color.sheetBackground
-                    .frame(height: DesignTokens.Spacing.lg)
-                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
-                Color.sheetBackground
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
+        .sheetFooter()
     }
 }

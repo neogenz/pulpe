@@ -47,14 +47,11 @@ struct DefaultAccountSheet: View {
     private var timeline: ReconcileGuideTimeline { .init(isPlaying: isPlaying, reduceMotion: reduceMotion) }
 
     var body: some View {
-        // Scrolls once the largest text sizes make it taller than the screen, so « Annuler » stays reachable.
-        ScrollView {
-            content
-                .padding(DesignTokens.Spacing.lg)
-                .intrinsicSheetPresentation()
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onAppear { isPlaying = true }
+        content
+            .padding(DesignTokens.Spacing.lg)
+            .padding(.top, DesignTokens.Spacing.md)
+            .intrinsicSheetPresentation()
+            .onAppear { isPlaying = true }
     }
 
     private var content: some View {
@@ -75,55 +72,35 @@ struct DefaultAccountSheet: View {
             .primaryButtonStyle()
             .accessibilityIdentifier("defaultAccountConfirm")
             Button("Annuler") { dismiss() }
-                .secondaryButtonStyle()
+                .tertiaryButtonStyle()
                 .accessibilityIdentifier("defaultAccountCancel")
         }
     }
 
-    /// Decorative: the text below says the same thing.
+    /// The top of the real form, one row per field. Decorative: the text below says the same thing.
     private var window: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            Text("Ajouter une dépense")
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.textPrimary)
-            fieldLabel("Description")
-            box { Text("Courses") }
-            fieldLabel("Payé depuis")
-            box {
-                Text(request.asset.name)
-                    .opacity(timeline.isSettled ? 1 : 0)
-                    .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.xs)
-                    .animation(timeline.animation(at: 1), value: timeline.isPlaying)
+        FormCard(title: "Ajouter une dépense") {
+            row("Description") { Text("Courses") }
+            FormRowDivider()
+            row("Payé depuis") {
+                PulpeChip(label: request.asset.name, style: .tinted(surface: .accentWash, foreground: .accentInk))
+                    .rise(timeline, beat: 1, isShown: timeline.isSettled)
             }
-            .overlay(
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button)
-                    .stroke(Color.pulpePrimary, lineWidth: DesignTokens.BorderWidth.thick)
-                    .opacity(timeline.isSettled ? 1 : 0)
-                    .animation(timeline.animation(at: 2), value: timeline.isPlaying)
-            )
         }
-        .padding(DesignTokens.Spacing.lg)
-        .background(Color.surfaceContainerLowest, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md))
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-                .stroke(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-        )
+        // Like the guides' scenes: past this size the example splits its words; the text below keeps growing.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityHidden(true)
     }
 
-    private func fieldLabel(_ key: LocalizedStringKey) -> some View {
-        Text(key).font(PulpeTypography.captionRegular).foregroundStyle(Color.textSecondary)
-    }
-
-    private func box<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
-            .font(PulpeTypography.bodyLarge)
-            .foregroundStyle(Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
-            .padding(.horizontal, DesignTokens.Spacing.md)
-            .overlay(
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button)
-                .stroke(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-            )
+    private func row<Value: View>(_ title: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {
+        HStack(spacing: DesignTokens.Spacing.md) {
+            Text(title).fixedSize()
+            Spacer(minLength: DesignTokens.Spacing.sm)
+            value()
+        }
+        .font(PulpeTypography.bodyLarge)
+        .foregroundStyle(Color.textPrimary)
+        .lineLimit(1)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
     }
 }

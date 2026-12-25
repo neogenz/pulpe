@@ -4,9 +4,18 @@ struct IncomeStep: View {
     @Bindable var state: OnboardingState
     @State private var showAddIncome = false
     @State private var editingTransaction: OnboardingTransaction?
-    /// Drives the keyboard auto-focus on the main income field when the step
-    /// appears, so the user can start typing without an extra tap.
-    @FocusState private var isMonthlyIncomeFocused: Bool
+    @State private var incomeText: String
+    /// Opens the keyboard on the income as the step lands, so the user can type without a tap.
+    @FocusState private var focusedField: IncomeField?
+
+    private enum IncomeField: Hashable { case income }
+
+    init(state: OnboardingState) {
+        self.state = state
+        _incomeText = State(initialValue: state.monthlyIncome.flatMap {
+            Formatters.amountInput(for: state.currency).string(from: $0 as NSDecimalNumber)
+        } ?? "")
+    }
 
     private var customIncomes: [OnboardingTransaction] {
         state.customTransactions.filter { $0.type == .income }
@@ -19,54 +28,30 @@ struct IncomeStep: View {
             canProceed: state.isIncomeValid,
             subtitle: AppLocale.string("Ton salaire net, ce qui arrive sur ton compte."),
             onNext: { state.nextStep() },
-            zone: {
-                VStack(spacing: DesignTokens.Spacing.md) {
-                    OnboardingBudgetZone(
-                        state: state,
-                        subtitle: AppLocale.string("\(state.currency.rawValue) · pour l'instant")
-                    )
-                    Text("Chaque charge et chaque épargne va le réduire.")
-                        .font(PulpeTypography.bannerText)
-                        .foregroundStyle(Color.heroInkSecondary)
-                        .multilineTextAlignment(.center)
-                }
-            },
             content: {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                            Text("Tu comptes en francs ou en euros ?")
-                                .font(PulpeTypography.labelMedium)
-                                .foregroundStyle(Color.textSecondary)
-                            SegmentedPicker(
-                                selection: Binding(
-                                    get: { state.currency },
-                                    set: { state.selectCurrency($0) }
-                                ),
-                                title: nil
-                            ) { currency in
-                                Text(currency == .chf ? "Francs · CHF" : "Euros · EUR")
-                            }
-                        }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                    // One amount to type: a large figure, no frame (V2 « Onboarding · Revenus »).
+                    HeroAmountField(
+                        amount: $state.monthlyIncome,
+                        amountText: $incomeText,
+                        focus: $focusedField,
+                        field: .income,
+                        currency: state.currency,
+                        label: AppLocale.string("Revenu mensuel net, requis"),
+                        size: .page
+                    )
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
 
-                        CurrencyField(
-                            value: $state.monthlyIncome,
-                            hint: "5000",
-                            label: AppLocale.string("Revenu mensuel net"),
-                            isRequired: true,
-                            currency: state.currency,
-                            externalFocus: $isMonthlyIncomeFocused
-                        )
-
-                        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                            Image(systemName: "lock.fill")
-                                .font(PulpeTypography.caption2)
-                            Text("Personne d'autre ne voit ces montants, pas même moi qui développe Pulpe.")
-                                .font(PulpeTypography.caption)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(Color.textTertiary)
+                    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                        Image(systemName: "lock")
+                            .font(PulpeTypography.caption2)
+                            .accessibilityHidden(true)
+                        Text("Personne d'autre ne voit ces montants, pas même moi qui développe Pulpe.")
+                            .font(PulpeTypography.captionRegular)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
 
                     if !customIncomes.isEmpty {
                         customIncomesSection
@@ -74,12 +59,9 @@ struct IncomeStep: View {
 
                     OnboardingAddLink(title: AppLocale.string("Ajouter un autre revenu")) { showAddIncome = true }
                 }
-                // Open the keyboard on the main income field as the step lands: saves a tap on the
-                // screen's only required input. The guard avoids stealing focus back if the user has
-                // already moved on to a custom-income sheet within the same task lifecycle.
                 .task {
-                    guard !isMonthlyIncomeFocused else { return }
-                    isMonthlyIncomeFocused = true
+                    guard focusedField == nil else { return }
+                    focusedField = .income
                 }
             }
         )

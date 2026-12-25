@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Full-screen error view with retry option
+/// A page whose load failed, with a way to try again.
 struct ErrorView: View {
     let error: Error
     let retryAction: (() async -> Void)?
@@ -12,31 +12,23 @@ struct ErrorView: View {
     }
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Oups", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(DomainErrorLocalizer.localize(error))
-        } actions: {
-            if let retryAction {
-                Button {
+        StatusScreen(
+            systemImage: "exclamationmark.triangle",
+            tone: .neutral,
+            scale: .flow,
+            discSize: DesignTokens.Control.statusDiscCompact,
+            title: AppLocale.string("Oups"),
+            message: DomainErrorLocalizer.localize(error),
+            primary: retryAction.map { retry in
+                .init(title: AppLocale.string("Réessayer"), systemImage: "arrow.clockwise", isBusy: isRetrying) {
                     Task {
                         isRetrying = true
                         defer { isRetrying = false }
-                        await retryAction()
-                    }
-                } label: {
-                    if isRetrying {
-                        ProgressView()
-                    } else {
-                        Text("Réessayer")
+                        await retry()
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.pulpePrimary)
-                .controlSize(.regular)
-                .disabled(isRetrying)
             }
-        }
+        )
     }
 }
 
@@ -88,6 +80,46 @@ struct ErrorBanner: View {
         .transition(.move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Erreur: \(message)")
+    }
+}
+
+/// What failed, in place of what it would have shown, over « Réessayer ».
+struct RetryableErrorBanner: View {
+    let error: Error
+    let retry: () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+            ErrorBanner(message: DomainErrorLocalizer.localize(error))
+            Button("Réessayer") { Task { await retry() } }
+                .secondaryButtonStyle(size: .small)
+        }
+    }
+}
+
+/// A form's pinned save button. A failed save says so beside it: at the end of a long form, the
+/// message would be out of sight.
+struct SaveFooter<SaveButton: View>: View {
+    @Binding var error: Error?
+    var focus: FocusState<AmountDescriptionField?>.Binding
+    @ViewBuilder let button: SaveButton
+
+    private var message: String? { error.map { DomainErrorLocalizer.localize($0) } }
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            if let message {
+                ErrorBanner(message: message) { error = nil }
+            }
+            button
+        }
+        // At the largest text sizes, the message over an open keyboard hides the field being typed into.
+        .onChange(of: message) { _, message in
+            guard let message else { return }
+            focus.wrappedValue = nil
+            AccessibilityNotification.Announcement(message).post()
+        }
+        .onChange(of: focus.wrappedValue) { _, field in if field != nil { error = nil } }
     }
 }
 

@@ -29,7 +29,8 @@ private struct AuthFieldContainer<Content: View>: View {
                 Image(systemName: systemImage)
                     .font(.callout)
                     .foregroundStyle(Color.textTertiary)
-                    .frame(width: 24)
+                    // A minimum, not a width: the glyph grows with the text and spilled over the prompt.
+                    .frame(minWidth: 24)
                     .accessibilityHidden(true)
             }
 
@@ -82,7 +83,7 @@ struct AuthTextField<Field: Hashable>: View {
             isFilled: isFilled,
             requestFocus: { focusBinding.wrappedValue = focusField },
             content: {
-                TextField(prompt, text: $text)
+                TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.textTertiary))
                     .font(PulpeTypography.body)
                     .foregroundStyle(Color.textPrimary)
                     .focused(focusBinding, equals: focusField)
@@ -105,6 +106,8 @@ struct AuthSecureField<Field: Hashable>: View {
     var focusBinding: FocusState<Field?>.Binding
     var focusField: Field
 
+    private var readablePrompt: Text { Text(prompt).foregroundStyle(Color.textTertiary) }
+
     var body: some View {
         AuthFieldContainer(
             systemImage: systemImage,
@@ -115,9 +118,9 @@ struct AuthSecureField<Field: Hashable>: View {
             content: {
                 Group {
                     if isVisible {
-                        TextField(prompt, text: $text)
+                        TextField(prompt, text: $text, prompt: readablePrompt)
                     } else {
-                        SecureField(prompt, text: $text)
+                        SecureField(prompt, text: $text, prompt: readablePrompt)
                     }
                 }
                 .font(PulpeTypography.body)

@@ -33,28 +33,58 @@ extension BudgetDetailsView {
 // MARK: - Page header
 
 extension BudgetDetailsView {
-    /// "Novembre": the month alone, the year sits in the back button.
-    var pageTitle: String {
-        projector.screenState.hero.month.map { Formatters.monthName(for: $0) } ?? ""
+    /// The list names the month until its budget is read.
+    private var titlePeriod: (month: Int?, year: Int?) {
+        let hero = projector.screenState.hero
+        guard hero.month == nil else { return (hero.month, hero.year) }
+        let listed = budgetListStore.budgets.first { $0.id == coordinator.dataStore.budgetId }
+        return (listed?.month, listed?.year)
     }
 
-    var periodSubtitle: String? {
+    /// "Novembre": the month alone, the year sits in the back button.
+    var pageTitle: String {
+        titlePeriod.month.map { Formatters.monthName(for: $0) } ?? ""
+    }
+
+    var periodRange: String? {
+        let period = titlePeriod
+        guard let month = period.month, let year = period.year else { return nil }
+        return Formatters.periodRange(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
+    }
+
+    var heroNote: String? {
         guard let month = projector.screenState.hero.month, let year = projector.screenState.hero.year else {
             return nil
         }
-        return Self.periodSubtitle(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
+        return Self.heroNote(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
+    }
+
+    /// « 25 oct. au 24 nov. 2027 » (V2 « Nouveau mois »): the year the period ends in, so a
+    /// December paid on the 10th reads « 10 déc. au 9 janv. 2028 ».
+    static func periodRangeWithYear(month: Int, year: Int, payDayOfMonth: Int?) -> String {
+        let end = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth).endDate
+        let range = Formatters.periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        return "\(range) \(Formatters.dateFormatter("y").string(from: end))"
+    }
+
+    /// The note beside the figure: « pour 21 jours » while the month runs, today not counted;
+    /// « dans 22 jours » before it starts; nothing on its last day nor once it is over.
+    static func heroNote(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String? {
+        if let days = daysUntilStart(month: month, year: year, payDayOfMonth: payDayOfMonth, now: now) {
+            return AppLocale.string("dans \(days) jours")
+        }
+        let end = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth).endDate
+        let calendar = Calendar.current
+        guard let left = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: end)
+        ).day, left > 0 else { return nil }
+        return AppLocale.string("pour \(left) jours")
     }
 
     /// "25 oct. au 24 nov. · jour 10 sur 31". The day count only while the period is running.
     static func periodSubtitle(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String {
         let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        let formatter = Formatters.dateFormatter("dMMM")
-        let range = AppLocale.string(
-            "\(formatter.string(from: dates.startDate)) au \(formatter.string(from: dates.endDate))"
-        )
-        if let days = daysUntilStart(month: month, year: year, payDayOfMonth: payDayOfMonth, now: now) {
-            return AppLocale.string("\(range) · commence dans \(days) jours")
-        }
+        let range = Formatters.periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: dates.startDate)
         let end = calendar.startOfDay(for: dates.endDate)

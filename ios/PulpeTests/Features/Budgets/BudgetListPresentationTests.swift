@@ -7,7 +7,7 @@ struct BudgetListPresentationTests {
         TestDataFactory.createBudgetSparse(id: id, month: month, year: year)
     }
 
-    @Test func sectionsSplitAroundTheCurrentPeriodWithClosedNewestFirst() {
+    @Test func sectionsKeepTheCurrentMonthAndTheOnesAheadInOrder() {
         let budgets = [3, 1, 11, 12, 10, 2].map { budget("b\($0)", month: $0) }
         let sections = BudgetListPresentation.sections(
             of: budgets, currentPeriod: BudgetPeriod(month: 11, year: 2026)
@@ -15,36 +15,36 @@ struct BudgetListPresentationTests {
 
         #expect(sections.current.map(\.month) == [11])
         #expect(sections.upcoming.map(\.month) == [12])
-        #expect(sections.closed.map(\.month) == [10, 3, 2, 1])
     }
 
-    @Test func aPastYearIsAllClosedAndAFutureYearAllUpcoming() {
+    @Test func aPastYearHasNoRowAndAFutureYearIsAllUpcoming() {
         let current = BudgetPeriod(month: 11, year: 2026)
         let past = BudgetListPresentation.sections(of: [budget("a", month: 12, year: 2025)], currentPeriod: current)
         let future = BudgetListPresentation.sections(of: [budget("b", month: 1, year: 2027)], currentPeriod: current)
 
-        #expect(past.closed.count == 1 && past.current.isEmpty && past.upcoming.isEmpty)
-        #expect(future.upcoming.count == 1 && future.current.isEmpty && future.closed.isEmpty)
+        #expect(past.current.isEmpty && past.upcoming.isEmpty)
+        #expect(future.upcoming.count == 1 && future.current.isEmpty)
     }
 
-    @Test func payDaySubtitleOnlyWhenMonthsDoNotFollowTheCalendar() {
-        #expect(BudgetListPresentation.payDaySubtitle(payDayOfMonth: nil) == nil)
-        #expect(BudgetListPresentation.payDaySubtitle(payDayOfMonth: 1) == nil)
-        let subtitle = BudgetListPresentation.payDaySubtitle(payDayOfMonth: 25)
-        #expect(subtitle?.contains("25") == true)
-        #expect(subtitle?.contains("24") == true)
+    @Test func monthCellsCoverTheYearAndOnlyAPastMissingMonthIsInert() {
+        let budgets = [2, 11, 12].map { budget("b\($0)", month: $0) }
+        let cells = BudgetListPresentation.monthCells(
+            year: 2026, budgets: budgets, currentPeriod: BudgetPeriod(month: 11, year: 2026)
+        )
+
+        #expect(cells.map(\.month) == Array(1...12))
+        #expect(cells[1].budget?.id == "b2" && cells[1].timing == .past && !cells[1].isInert)
+        #expect(cells[0].budget == nil && cells[0].isInert)
+        #expect(cells[10].timing == .current && cells[10].budget?.id == "b11")
+        #expect(cells[11].timing == .ahead && !cells[11].isInert)
     }
 
-    @Test func recapSentenceEstimatesOnlyAYearNotOver() {
-        let current = BudgetListPresentation.recapSentence(year: 2026, budgetCount: 12, isPastYear: false)
-        let past = BudgetListPresentation.recapSentence(year: 2025, budgetCount: 12, isPastYear: true)
-        let partial = BudgetListPresentation.recapSentence(year: 2026, budgetCount: 5, isPastYear: true)
+    @Test func aMissingMonthAheadCanStillBeCreated() {
+        let cells = BudgetListPresentation.monthCells(
+            year: 2027, budgets: [], currentPeriod: BudgetPeriod(month: 11, year: 2026)
+        )
 
-        #expect(current.contains("2026"))
-        #expect(current.count > past.count)
-        #expect(past.contains("2025"))
-        #expect(partial.contains("5"))
-        #expect(!BudgetListPresentation.recapSentence(year: 2026, budgetCount: 0, isPastYear: false).isEmpty)
+        #expect(cells.allSatisfy { $0.timing == .ahead && $0.budget == nil && !$0.isInert })
     }
 
     @Test func usageMeasuresExpensesAgainstIncomePlusRollover() {

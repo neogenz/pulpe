@@ -74,6 +74,8 @@ final class AppState {
 
     var selectedTab: Tab = .currentMonth
     var currentMonthPath = NavigationPath()
+    /// Mouvements or À pointer shows above the Accueil: both list the month the tab's « + » writes into.
+    var homeListOnTop = false
     /// « À remettre » asked from the global « + »: the accueil's tab opens the month's budget
     /// page with the withdrawal preview, then clears it (PUL-292).
     var pendingSavingsWithdrawal: SavingsWithdrawalRequest?

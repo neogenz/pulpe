@@ -3,20 +3,41 @@ import SwiftUI
 /// V2 additions of « Ajuster mon plan »: the open-months caption, the quick amounts and the
 /// « Ton disponible de <mois> » card for the first month the plan changes.
 extension GoalPlanSimulatorSheet {
-    /// « 400 requis », then two rounder steps above it (400 → 500, 700). Empty without a
-    /// required pace: there is nothing to anchor the shortcuts on. The server pace is rounded
-    /// up to the cent (`docs/SAVINGS.md`), or the plan would end a cent short of the target.
-    static func quickAmounts(required rawRequired: Decimal?) -> [Decimal] {
-        guard let required = rawRequired?.rounded(2, .up), required > 0 else { return [] }
-        let steps = [Decimal(1.25), Decimal(1.75)].map { factor -> Decimal in
-            var hundreds = required * factor / 100
-            var rounded = Decimal()
-            NSDecimalRound(&rounded, &hundreds, 0, .up)
-            return rounded * 100
+    struct QuickAmount: Equatable {
+        let amount: Decimal
+        let isRequired: Bool
+    }
+
+    /// « 400 requis », what every open month holds today (500) when they all hold the same, then a
+    /// firmer pace than either (700), as Android's `amountScale`. The server's `required` counts the
+    /// month being lived even once it is pointed, so what is left to put aside is spread here on the
+    /// months that can still change.
+    static func quickAmounts(for progress: SavingsGoalProgress) -> [QuickAmount] {
+        let editable = progress.months.filter { SavingsPlanCalculator.isContributivePlanMonth($0) }
+        guard !editable.isEmpty else { return [] }
+        let count = Decimal(editable.count)
+
+        func plan(withEveryMonthAt amount: Decimal?) -> SavingsPlanCalculator.SimulationResult? {
+            try? SavingsPlanCalculator.simulate(
+                timeline: progress.months, targetAmount: progress.targetAmount,
+                globalMonthlyAmount: amount, initialAmount: progress.initialAmount
+            )
         }
-        return ([required] + steps).reduce(into: []) { amounts, amount in
-            if !amounts.contains(amount) { amounts.append(amount) }
+        var required: Decimal?
+        if let target = progress.targetAmount, let none = plan(withEveryMonthAt: 0) {
+            // What a month already holds pointed is part of its amount, not on top of it.
+            let confirmed = editable.reduce(Decimal.zero) { $0 + $1.confirmedAmount }
+            required = max(0, ((target - (none.simulatedFinal - confirmed)) / count).rounded(4).rounded(0, .up))
         }
+        let editableIds = Set(editable.map(\.id))
+        let planned = (plan(withEveryMonthAt: nil)?.months ?? []).filter { editableIds.contains($0.id) }
+            .map(\.simulatedAmount)
+        let highest = planned.max() ?? 0
+        let current = planned.min() == highest ? highest : nil
+        let firm = (max(required ?? 0, highest) * 14 / 10 / 50).rounded(0, .up) * 50
+
+        return Set([required, current, firm].compactMap(\.self)).filter { $0 > 0 }.sorted()
+            .map { QuickAmount(amount: $0, isRequired: $0 == required) }
     }
 
     var globalAmountLabel: String {
@@ -33,25 +54,31 @@ extension GoalPlanSimulatorSheet {
         }
         let from = Formatters.monthNameInText(for: months[first].month)
         let to = Formatters.monthNameInText(for: months[last].month)
-        return AppLocale.string("Chaque mois, de \(from) à \(to), je mets")
+        return ReportWording.elides(from)
+            ? AppLocale.string("Chaque mois, d'\(from) à \(to), je mets")
+            : AppLocale.string("Chaque mois, de \(from) à \(to), je mets")
     }
 
     @ViewBuilder
     var quickAmountChips: some View {
-        let amounts = Self.quickAmounts(required: progress.required)
+        let amounts = Self.quickAmounts(for: progress)
         if !amounts.isEmpty {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                ForEach(amounts, id: \.self) { amount in
-                    let isRequired = amount == amounts.first
+            ChipFlowLayout {
+                ForEach(amounts, id: \.amount) { quick in
+                    let amount = quick.amount
                     Button {
                         viewModel.setGlobalAmount(amount)
                     } label: {
                         PulpeChip(
-                            label: isRequired
-                                ? AppLocale.string("\(amount.asAmount(for: currency)) requis")
-                                : amount.asAmount(for: currency),
+                            label: amount.asAmount(for: currency),
                             style: viewModel.globalAmount == amount ? .selected : .outlined
-                        )
+                        ) {
+                            if quick.isRequired {
+                                Text("requis")
+                                    .font(PulpeTypography.labelMedium)
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        }
                     }
                     .plainPressedButtonStyle()
                     .accessibilityAddTraits(viewModel.globalAmount == amount ? .isSelected : [])

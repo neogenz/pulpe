@@ -86,14 +86,15 @@ struct GoalPlanSimulatorSheet: View {
                 .padding(.bottom, DesignTokens.Spacing.xxxl)
             }
             .scrollContentBackground(.hidden)
+            // The decimal pad has no return key: scrolling closes it.
+            .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("goalPlanSimulatorRoot")
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Ajuster mon plan")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Ajuster mon plan")
             .safeAreaInset(edge: .bottom) { applyFooter }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { requestDismiss() }
+                    SheetCloseButton { requestDismiss() }
                 }
             }
         }
@@ -110,6 +111,7 @@ struct GoalPlanSimulatorSheet: View {
                 currency: currency,
                 goalName: goal.name,
                 targetAmount: progress.targetAmount,
+                deadlineMonthId: progress.deadlineMonthId,
                 onConfirm: { destinations in
                     let applied = await viewModel.apply(withdrawalDestinations: destinations)
                     if viewModel.didEncounterPlanConflict {
@@ -166,16 +168,21 @@ struct GoalPlanSimulatorSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+                // The field is as wide as its placeholder: the long label would push the currency off screen.
                 TextField(
-                    "Montants variables",
+                    viewModel.hasVariableMonthlyAmounts ? AppLocale.string("Montants variables") : "0",
                     value: globalAmountBinding,
-                    format: .number.precision(.fractionLength(2))
+                    format: .typedAmount,
+                    prompt: Text(viewModel.hasVariableMonthlyAmounts ? "Montants variables" : "0")
+                        .foregroundStyle(Color.textTertiary)
                 )
                 // Variable months leave the field empty: its placeholder reads as a label, not a figure.
                 .font(viewModel.hasVariableMonthlyAmounts ? PulpeTypography.title3 : PulpeTypography.bigAmount)
                 .keyboardType(.decimalPad)
                 .monospacedDigit()
-                .fixedSize()
+                // At the largest text sizes the label is wider than the screen: it shrinks, nothing follows it.
+                .minimumScaleFactor(viewModel.hasVariableMonthlyAmounts ? DesignTokens.TextScale.floor : 1)
+                .fixedSize(horizontal: !viewModel.hasVariableMonthlyAmounts, vertical: true)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
                 .accessibilityLabel("Montant mensuel")
                 .sensitiveAmount()
@@ -249,7 +256,7 @@ struct GoalPlanSimulatorSheet: View {
         .disabled(!viewModel.canApply)
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.vertical, DesignTokens.Spacing.md)
-        .background(.bar)
+        .background(Color.sheetBackground)
     }
 
     private func requestDismiss() {

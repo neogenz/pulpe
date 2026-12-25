@@ -60,6 +60,9 @@ struct TemplateLinesResponse: Decodable, Sendable {
         self.separatedAccounts = separatedAccounts
     }
 
+    /// Every line the template writes, a separated account's too: the count its own page shows.
+    var lineCount: Int { data.count + separatedAccounts.reduce(0) { $0 + $1.lines.count } }
+
     private enum CodingKeys: String, CodingKey { case data, separatedAccounts }
 
     init(from decoder: any Decoder) throws {
@@ -68,6 +71,13 @@ struct TemplateLinesResponse: Decodable, Sendable {
         separatedAccounts = try container.decodeIfPresent(
             [SeparatedTemplateLines].self, forKey: .separatedAccounts
         ) ?? []
+    }
+}
+
+extension [BudgetTemplate] {
+    /// The default template leads, the others keep the order the server gives.
+    var defaultFirst: [BudgetTemplate] {
+        filter(\.isDefaultTemplate) + filter { !$0.isDefaultTemplate }
     }
 }
 

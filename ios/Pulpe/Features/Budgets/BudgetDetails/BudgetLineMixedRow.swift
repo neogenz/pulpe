@@ -1,8 +1,8 @@
 import SwiftUI
 import TipKit
 
-/// One ledger row of the budget detail (V2 `row`): pointing ring, name over one fact, amount,
-/// chevron. Lives inside the section's grouped card; it carries no card of its own.
+/// One ledger row of the budget detail (V2 `row`): pointing ring, name over one fact, amount; no
+/// chevron, the whole row opens. Lives inside the section's grouped card; it carries no card of its own.
 /// The ring remains independently actionable.
 struct BudgetLineMixedRow: View {
     let line: BudgetLine
@@ -19,10 +19,13 @@ struct BudgetLineMixedRow: View {
     var counterpart: BudgetLineCounterpart?
     /// Anchors the checking tip's arrow on this row's disc — the control it teaches.
     var showsCheckingTip = false
+    /// V2 `Mois-futur` marks each row as opening; the running month (V2 `Budget-mois`) does not.
+    var showsChevron = false
     var onPrepareTogglePointed: () -> Bool = { true }
     let onTap: () -> Void
     let onTogglePointed: () -> Void
 
+    @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -70,7 +73,6 @@ struct BudgetLineMixedRow: View {
             line: line,
             consumption: consumption,
             savingsGoalName: savingsGoalName,
-            isPointed: isPointed,
             currency: currency
         )
     }
@@ -78,7 +80,7 @@ struct BudgetLineMixedRow: View {
     // MARK: - Body
 
     /// V2 `row`: the neutral ring points, the rest of the row opens. No kind colour, no
-    /// strikethrough: a pointed line keeps full ink and says "pointé" in its one fact.
+    /// strikethrough: a pointed line keeps full ink, the tick alone says it is pointed.
     var body: some View {
         let presentation = presentation
         // At accessibility sizes the amount goes under the name: beside it, a narrow screen
@@ -93,7 +95,10 @@ struct BudgetLineMixedRow: View {
                     onCompletionStateChange: { pointCompletionGate.isPending = $0 },
                     onToggle: handleTogglePointed
                 )
+                .padding(.horizontal, -DesignTokens.Checkbox.touchOverhang)
                 .popoverTip(showsCheckingTip ? ProductTips.checking : nil)
+                // The popover does not inherit the app's tint: its symbol came out in the system blue.
+                .tipImageStyle(Color.pulpePrimary)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                     Text(line.name)
@@ -103,22 +108,21 @@ struct BudgetLineMixedRow: View {
                         .truncationMode(.tail)
                     if stacksAmount { amountText(presentation.amount) }
                     if let progress = presentation.progress {
-                        consumptionBar(progress: progress, isOver: presentation.isOver)
+                        ForecastBar(progress: progress, isOver: presentation.isOver)
                     }
                     Text(presentation.subtitle)
-                        .font(PulpeTypography.captionRegular)
+                        .font(presentation.isOver ? PulpeTypography.captionSemibold : PulpeTypography.captionRegular)
                         .foregroundStyle(presentation.isOver ? Color.financialOverBudget : Color.textSecondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .truncationMode(.tail)
-                        .sensitiveAmount()
+                        .sensitiveAmount(presentation.subtitleHasAmount)
                         .accessibilityIdentifier("budgetLineMixedRowMetadata-\(line.id)")
                     if let counterpart { counterpartLine(counterpart) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !stacksAmount { amountText(presentation.amount).layoutPriority(1) }
-
-                RowChevron()
+                if showsChevron { RowChevron() }
             }
             .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
@@ -166,20 +170,8 @@ struct BudgetLineMixedRow: View {
             .font(PulpeTypography.rowAmount)
             .foregroundStyle(Color.textPrimary)
             .lineLimit(1)
-            .minimumScaleFactor(DesignTokens.TextScale.compact)
+            .minimumScaleFactor(DesignTokens.TextScale.floor)
             .sensitiveAmount()
-    }
-
-    /// Thin bar under the name of a prévision being consumed; ocre once it overflows.
-    private func consumptionBar(progress: Double, isOver: Bool) -> some View {
-        ZStack(alignment: .leading) {
-            Color.progressTrack.clipShape(.capsule)
-            ProgressBarShape(progress: CGFloat(progress))
-                .fill(isOver ? Color.financialOverBudget : Color.textPrimary)
-        }
-        .frame(height: DesignTokens.ProgressBar.height)
-        .padding(.vertical, DesignTokens.Spacing.xxs)
-        .accessibilityHidden(true)
     }
 
     // MARK: - Actions
@@ -200,11 +192,15 @@ struct BudgetLineMixedRow: View {
     private var accessibilityLabel: String {
         // The row speaks its state, never its action: the disc carries the verb.
         let status = isPointed ? AppLocale.string("Pointé") : AppLocale.string("À pointer")
+        let presentation = presentation
+        // The ochre subtitle is the only place the overrun is written: it is spoken with the row.
+        let overrun = presentation.isOver && !amountsHidden ? presentation.subtitle : nil
+        let context = [metadata, overrun].compactMap(\.self)
         return Self.accessibilityLabel(
             line: line,
             status: status,
-            amount: max(line.amount, consumption.allocated).asCurrency(currency),
-            metadata: metadata,
+            amount: amountsHidden ? AppLocale.string("montant masqué") : presentation.spokenAmount,
+            metadata: context.isEmpty ? nil : context.joined(separator: " · "),
             tagNames: tagNames
         )
     }

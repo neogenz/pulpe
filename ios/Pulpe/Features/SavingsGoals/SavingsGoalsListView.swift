@@ -11,7 +11,8 @@ struct SavingsGoalsListView: View {
 
     @Environment(SavingsGoalStore.self) private var store
     @Environment(UserSettingsStore.self) private var userSettingsStore
-    @Environment(CurrentMonthStore.self) private var currentMonthStore
+    @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isCreatingGoal = false
     /// The « Pour commencer » preset the form opens with.
@@ -24,20 +25,22 @@ struct SavingsGoalsListView: View {
 
     var body: some View {
         Group {
-            if store.isLoading && store.goals.isEmpty {
+            if store.isAwaitingFirstLoad {
                 SavingsGoalsListSkeletonView()
             } else if store.hasError, let error = store.error {
                 ErrorView(error: error) { await store.forceRefresh() }
+                    .clearsFloatingAddButton()
             } else if store.goals.isEmpty {
                 emptyState
             } else {
                 goalList
             }
         }
-        .localizedNavigationTitle("Objectifs")
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states its name in its own header.
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Objectifs")
+        .tabAccountItems(
+            isShown: onSelect == nil && (store.isAwaitingFirstLoad || !store.goals.isEmpty),
+            showsAmountsToggle: !store.goals.isEmpty
+        )
         .pulpeBackground()
         .sheet(isPresented: $isCreatingGoal, onDismiss: clearPreset) {
             SavingsGoalFormSheet(
@@ -96,16 +99,49 @@ struct SavingsGoalsListView: View {
 
                 presets
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
     }
 
     private var header: some View {
-        PageHeader(
-            title: AppLocale.string("Objectifs"),
-            subtitle: AppLocale.string("Tes projets d'épargne, mois après mois")
-        )
-            .padding(.top, DesignTokens.Spacing.sm)
+        PageHeader(title: AppLocale.string("Objectifs"))
+    }
+
+    /// The progressions are read after the list: a total missing one would be too low, and wrong.
+    nonisolated static func savedTotal(
+        of goals: [SavingsGoal], progressById: [String: SavingsGoalProgress]
+    ) -> Decimal? {
+        let saved = goals.compactMap { progressById[$0.id]?.confirmed }
+        return saved.count == goals.count ? saved.reduce(0, +) : nil
+    }
+
+    private var totalLine: some View {
+        Group {
+            if let total = Self.savedTotal(of: store.goals, progressById: store.progressById) {
+                totalText(total)
+            } else {
+                // Still: a progression that could not be read leaves nothing on its way.
+                SavingsGoalsTotalPlaceholder()
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.top, -DesignTokens.Spacing.md)
+    }
+
+    /// « 9’400 mis de côté »: what every goal holds, the tab's one highlighted figure.
+    private func totalText(_ total: Decimal) -> some View {
+        let amount = total.asAmount(for: userSettingsStore.currency)
+        return Text(highlighting: AppLocale.attributed("**\(amount)** mis de côté")) { figure in
+            figure.font(PulpeTypography.subtitleFigure).foregroundStyle(Color.textPrimary)
+        }
+        .font(PulpeTypography.bodyLarge)
+        .foregroundStyle(Color.textSecondary)
+        // Hidden amounts: the band's width would tell the number of digits. Beside a goal, that
+        // goal's amount already wears the screen's one highlight.
+        .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold", isActive: !amountsHidden && onSelect == nil))
+        .sensitiveAmount()
+        .accessibilityIdentifier("savingsGoalsTotal")
     }
 
     /// « Pour commencer »: three starting points; each opens the form with its name.
@@ -129,9 +165,6 @@ struct SavingsGoalsListView: View {
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
-            Text("Je pré-remplis le nom, tu choisis le montant et la date.")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textSecondary)
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
     }
@@ -148,18 +181,10 @@ struct SavingsGoalsListView: View {
     private var goalList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                if onSelect == nil {
-                    header
-                    SavingsGoalsTotalCard(
-                        goals: store.goals,
-                        progressById: store.progressById,
-                        currentMonthLines: currentMonthStore.budgetLines,
-                        currentMonth: currentMonthStore.budget?.month,
-                        currency: userSettingsStore.currency
-                    )
-                    .padding(.horizontal, DesignTokens.Spacing.lg)
-                }
-                ForEach(SavingsGoalStatus.listOrder, id: \.self) { status in
+                header
+                totalLine
+                activeTiles
+                ForEach(SavingsGoalStatus.listOrder.filter { $0 != .active }, id: \.self) { status in
                     let goals = store.goals.filter { $0.status == status }
                     if !goals.isEmpty {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -169,18 +194,53 @@ struct SavingsGoalsListView: View {
                         .padding(.horizontal, DesignTokens.Spacing.lg)
                     }
                 }
-                Button { createGoal() } label: {
-                    Label("Nouvel objectif", systemImage: "plus").frame(maxWidth: .infinity)
-                }
-                .secondaryButtonStyle()
-                .accessibilityIdentifier("savingsGoalsAddButton")
-                .padding(.horizontal, DesignTokens.Spacing.lg)
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
-        .refreshable { await store.forceRefresh() }
+        .refreshable {
+            await store.forceRefresh()
+            await store.refreshProgress()
+        }
         .accessibilityIdentifier("savingsGoalsListRoot")
+    }
+
+    /// The goals in progress, two by two or one under the other at the largest texts, then the
+    /// tile that adds one.
+    private var activeTiles: some View {
+        let goals = store.goals.filter { $0.status == .active }
+        let gap = DesignTokens.GoalTile.gap
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            if !goals.isEmpty {
+                SectionHeader(title: SavingsGoalStatus.active.sectionTitle)
+            }
+            let column = GridItem(.flexible(), spacing: gap, alignment: .top)
+            LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [column] : [column, column], spacing: gap) {
+                ForEach(goals) { goal in
+                    tile(goal).accessibilityIdentifier("savingsGoalRow-\(goal.id)")
+                }
+                NewGoalTile { createGoal() }
+                    .accessibilityIdentifier("savingsGoalsAddButton")
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+    }
+
+    @ViewBuilder
+    private func tile(_ goal: SavingsGoal) -> some View {
+        let isSelected = onSelect != nil && goal.id == selectedGoalId
+        let content = SavingsGoalTile(
+            goal: goal,
+            progress: store.progressById[goal.id],
+            currency: userSettingsStore.currency,
+            isSelected: isSelected
+        )
+        if let onSelect {
+            content.selectsBesidePane(isSelected: isSelected, lifts: false) { onSelect(goal.id) }
+        } else {
+            NavigationLink(value: SavingsGoalDestination.detail(goal)) { content }
+                .buttonStyle(.plain)
+        }
     }
 
     @ViewBuilder

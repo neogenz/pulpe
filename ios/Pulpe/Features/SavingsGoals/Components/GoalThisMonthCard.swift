@@ -9,13 +9,14 @@ struct GoalThisMonthCard: View {
     let sentence: String?
     let plan: PlanButton?
     let currency: SupportedCurrency
+    /// Opens the month's budget, where the prévision is pointed; `nil` when it is not known.
+    var onOpenMonth: (() -> Void)?
 
-    /// The page's single button: « Planifier décembre à juin » when months ahead hold
-    /// nothing, else « Ajuster mon plan ». The identifier names what it opens.
+    /// « Planifier décembre à juin », shown while months ahead hold nothing; a whole plan is
+    /// adjusted from the hero instead. The identifier names what it opens.
     struct PlanButton {
         let title: String
         let opensSimulator: Bool
-        let explainsChoice: Bool
         let action: () -> Void
     }
 
@@ -28,7 +29,15 @@ struct GoalThisMonthCard: View {
             SectionHeader(title: AppLocale.string("Ce mois-ci"))
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 if let month {
-                    monthRow(month)
+                    if let onOpenMonth {
+                        Button(action: onOpenMonth) { monthRow(month, opens: true) }
+                            .plainPressedButtonStyle()
+                            .contentShape(Rectangle())
+                            .accessibilityIdentifier("savingsGoalPlanMonthRow-\(month.year)-\(month.month)")
+                    } else {
+                        monthRow(month, opens: false)
+                            .accessibilityIdentifier("savingsGoalPlanMonthRow-\(month.year)-\(month.month)")
+                    }
                 }
                 if let sentence {
                     Text(sentence)
@@ -46,30 +55,37 @@ struct GoalThisMonthCard: View {
                     planButton(plan)
                 }
             }
-            .padding(DesignTokens.Spacing.lg)
+            // A lone month row keeps the row's own height, like the cards below it.
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.vertical, sentence == nil && plan == nil ? DesignTokens.Spacing.none : DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
         }
     }
 
-    private func monthRow(_ month: SavingsGoalPlanMonth) -> some View {
+    /// The month as the ledger draws it (V2 `Objectif`): the check, the month, when it was
+    /// pointed, and what it puts aside.
+    private func monthRow(_ month: SavingsGoalPlanMonth, opens: Bool) -> some View {
         let isPointed = month.lines.allSatisfy(\.isChecked)
-        let planned = month.plannedAmount.asAmount(for: currency)
         return PulpeListRow(
-            title: AppLocale.string("\(Formatters.monthName(for: month.month)) · \(planned) prévus"),
+            title: Formatters.monthName(for: month.month),
             subtitle: subtitle(month, isPointed: isPointed),
-            showsChevron: false
+            showsChevron: opens
         ) {
-            GoalFactChip(label: isPointed ? AppLocale.string("Pointé") : AppLocale.string("À pointer"))
+            MonthCheck(isPointed: isPointed)
+        } trailing: {
+            Text(month.plannedAmount.asAmount(for: currency))
+                .monospacedDigit()
         }
+        // The subtitle can name money too (« 120 pointés pour l'instant »).
         .sensitiveAmount()
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("savingsGoalPlanMonthRow-\(month.year)-\(month.month)")
     }
 
     private func subtitle(_ month: SavingsGoalPlanMonth, isPointed: Bool) -> String {
         if isPointed {
             let checked = month.lines.compactMap { $0.checkedAt.flatMap(GoalHeroPresentation.parseTimestamp) }.max()
-            return checked.map { AppLocale.string("Pointé le \($0.dayMonthFormatted)") } ?? AppLocale.string("Pointé")
+            let day = checked.map { Formatters.dayMonthLabel(for: $0, abbreviated: true) }
+            return day.map { AppLocale.string("Pointé le \($0)") } ?? AppLocale.string("Pointé")
         }
         guard month.confirmedAmount > 0 else { return AppLocale.string("Pas encore pointé dans ton budget") }
         let confirmed = month.confirmedAmount.asAmount(for: currency)
@@ -83,13 +99,32 @@ struct GoalThisMonthCard: View {
                 .accessibilityIdentifier(
                     plan.opensSimulator ? "savingsGoalAdjustPlanButton" : "savingsGoalPlanMissingMonthsButton"
                 )
-            if plan.explainsChoice {
-                Text("Tu choisis le montant. Rien ne change avant que tu valides.")
-                    .font(PulpeTypography.caption)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
+            Text("Tu choisis le montant. Rien ne change avant que tu valides.")
+                .font(PulpeTypography.caption)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The read-only check of « Ce mois-ci »: the ring of an unpointed row, the hand tick once
+/// pointed. Pointing itself happens in the month's budget.
+private struct MonthCheck: View {
+    let isPointed: Bool
+
+    var body: some View {
+        ZStack {
+            if isPointed {
+                HandTick()
+                    .handMarkStroke()
+                    .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
+            } else {
+                Circle()
+                    .strokeBorder(Color.pointRing, lineWidth: DesignTokens.Checkbox.ringWidth)
+            }
+        }
+        .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
+        .accessibilityHidden(true)
     }
 }

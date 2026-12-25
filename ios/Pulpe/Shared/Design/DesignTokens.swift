@@ -40,8 +40,6 @@ enum DesignTokens {
         static let lg: CGFloat = 30
         /// Extra large: hero cards (32pt)
         static let xl: CGFloat = 32
-        /// Bottom sweep of a full-bleed zone (home hero) — reads as a sheet over the page (44pt)
-        static let zone: CGFloat = 44
         /// Hairline: thin separators in Form (1pt)
         static let hairline: CGFloat = 1
     }
@@ -97,8 +95,6 @@ enum DesignTokens {
         static let thin: CGFloat = 1
         static let medium: CGFloat = 1.5
         static let thick: CGFloat = 2
-        /// Tracked series on hero charts (`HomeHeroCard+Chart`, `GoalProjectionChart`)
-        static let chartLine: CGFloat = 2
     }
 
     // MARK: - Shadows
@@ -122,17 +118,6 @@ enum DesignTokens {
             radius: 8,
             y: 4
         )
-        /// Full-bleed zone boundary — the dashboard's emotion surface over the ledger.
-        /// It is the only cue that the two zones sit at different depths rather than being
-        /// die-cut from the same sheet, so it stays close to the edge that casts it:
-        /// spread over a wide blur it dissolved into the canvas and read as nothing.
-        /// Scheme-aware colour, because dark mode gets its depth from tone instead.
-        /// Negative offset: the content card casts it upward onto the forest it rises over.
-        static let zoneBoundary = ShadowStyle(
-            color: .homeZoneBoundaryShadow,
-            radius: 6,
-            y: -3
-        )
         /// Input fields (auth, currency)
         static let input = ShadowStyle(
             color: .black.opacity(0.04),
@@ -149,8 +134,10 @@ enum DesignTokens {
         static let surfaceContact = ShadowStyle(color: Color(hex: 0x282014).opacity(0.06), radius: 1, y: 1)
         /// V2 card, second layer: `0 6px 20px -10px rgba(40,32,20,.16)`.
         static let surfaceAmbient = ShadowStyle(color: Color(hex: 0x282014).opacity(0.16), radius: 10, y: 4)
-        /// Selected segment thumb: `0 1px 3px rgba(40,32,20,.14)`.
-        static let segmentThumb = ShadowStyle(color: Color(hex: 0x282014).opacity(0.14), radius: 1.5, y: 1)
+        /// Selected segment thumb: `0 1px 3px rgba(40,32,20,.14)` by day, none by night.
+        static let segmentThumb = ShadowStyle(
+            color: Color(light: Color(hex: 0x282014).opacity(0.14), dark: .clear), radius: 1.5, y: 1
+        )
         /// Floating add button: `0 8px 20px -8px rgba(0,80,30,.55)`.
         static let floatingAction = ShadowStyle(color: Color(hex: 0x00501E).opacity(0.55), radius: 10, y: 6)
     }
@@ -170,10 +157,6 @@ enum DesignTokens {
         static let accent: Double = 0.15
         /// Secondary fills, progress tracks
         static let secondary: Double = 0.2
-        /// Glow effects, shadows
-        static let glow: Double = 0.25
-        /// Outline-pill stroke (slightly above secondary 0.2 for hairline pill borders)
-        static let outlinePill: Double = 0.22
         /// Strong accents, selected states
         static let strong: Double = 0.3
         /// Onboarding progress indicator — completed-segment track fill
@@ -182,11 +165,6 @@ enum DesignTokens {
         static let heavy: Double = 0.5
         /// The skeleton pulse's low point, shared with the projection while an entry settles.
         static let settling: Double = 0.4
-        /// Muted ink on the mint hero card — suffixes, chevrons, progress-track hairline.
-        /// Floor set by WCAG 1.4.11: at `heavy` (0.5) these composite to 2.69:1 against the
-        /// hero gradient's darkest light-mode stop; 0.6 lifts them to 3.42–3.57:1 light and
-        /// 4.01–4.68:1 dark across both gradient stops.
-        static let heroInkMuted: Double = 0.6
         /// Translucent metric tile on the forest hero surface (`Color.heroTile`)
         static let heroTile: Double = 0.12
         /// Unselected bars of the forecast chart: the savings green on white still clears the
@@ -233,6 +211,8 @@ enum DesignTokens {
         static let formRowHeight: CGFloat = 52
         /// A row « Comparer avec mes comptes » suggests to check: name, origin and amount.
         static let suggestionMinHeight: CGFloat = 64
+        /// What a name keeps beside a figure, scaled with the text; with less, the figure goes under it.
+        static let nameMinWidth: CGFloat = 80
         /// Leading inset of the hairline between two ledger rows: past the disc and its gap,
         /// so the rule starts where the text does.
         static let dividerInset: CGFloat = TapTarget.minimum + Spacing.sm
@@ -260,7 +240,12 @@ enum DesignTokens {
     // MARK: - Numpad
 
     enum Numpad {
-        static let buttonSize: CGFloat = 75
+        static let buttonSize: CGFloat = 78
+        /// Keys of a short screen (`PinDensity`).
+        static let snugButtonSize: CGFloat = 60
+        /// Height under which a PIN page goes snug: with the « Se déconnecter » row, then without it.
+        static let regularHeight: CGFloat = 755
+        static let regularHeightWithoutLogout: CGFloat = 630
         static let dotSize: CGFloat = 14
     }
 
@@ -280,13 +265,25 @@ enum DesignTokens {
         static let size: CGFloat = 28
         /// Ring around an unpointed circle.
         static let ringWidth: CGFloat = 2
-        /// Check glyph inside the pointed disc.
+        /// Check glyph on the small marks that still use a symbol (choice cards, add rows, widget).
         static let glyphSize: CGFloat = 14
-        /// Lets the filled disc and check register before an unchecked-only list removes the row.
+        /// Lets the drawn tick register before an unchecked-only list removes the row.
         static let completionHold: Double = 0.5
-        static let fillStartScale: CGFloat = 0.12
-        /// Disc scale while pressed (`PointCircle`).
+        /// Circle scale while pressed (`PointCircle`).
         static let pressedScale: CGFloat = 0.92
+    }
+
+    /// A form sheet's column (V2 `sheet-b`).
+    enum SheetForm {
+        static let topInset: CGFloat = 10
+        static let blockSpacing: CGFloat = 18
+        /// Height of a short form (amount, one field, impact block). `.medium` left the end of the
+        /// impact block under the button once the amount pad was up, and on a small screen always.
+        static let shortHeight: CGFloat = 490
+        /// « Mot de passe oublié », then its « E-mail envoyé »: the boards' 394 and 440 pt, less
+        /// the bottom margin iOS adds.
+        static let forgotPasswordHeight: CGFloat = 370
+        static let resetLinkSentHeight: CGFloat = 416
     }
 
     // MARK: - Controls (V2)
@@ -317,13 +314,15 @@ enum DesignTokens {
         /// Settings icon tile (V2 `sico`).
         static let settingsTile: CGFloat = 32
         /// Glyph inside the settings tile.
-        static let settingsGlyph: CGFloat = 18
+        static let settingsGlyph: CGFloat = 16
         /// Disc of an empty state (V2 `empty .idisc`).
         static let emptyDisc: CGFloat = 56
         /// Disc of a full-screen status (maintenance, error, forced update).
         static let statusDisc: CGFloat = 96
         /// Disc behind the "+" of a section's add row.
         static let addRowDisc: CGFloat = 28
+        /// Disc behind the "−" that takes a line out of a model being written (V2 `Modele-nouveau`).
+        static let removeRowDisc: CGFloat = 32
         /// Inline banner glyph.
         static let bannerGlyph: CGFloat = 20
         static let inlineAmountFieldMinWidth: CGFloat = 112 // V2 `acc-field`
@@ -342,6 +341,8 @@ enum DesignTokens {
     // MARK: - Blur
 
     enum Blur {
+        /// A masked amount: at the board's 11pt, the hero figure still read.
+        static let sensitiveAmount: CGFloat = 18
         /// Height of the gradient fade at the top of scrollable content
         static let topFadeHeight: CGFloat = 60
         /// Height of the gradient fade at the bottom of scrollable content
@@ -395,12 +396,10 @@ enum DesignTokens {
         static let greetingWidth = longTextWidth
         /// A single line of placeholder text.
         static let lineHeight: CGFloat = 18
-        /// A `HeroMetricTile` placeholder: value + label lines plus `md` padding on each side.
-        static let heroTileHeight: CGFloat = 64
-        static let sectionHeight: CGFloat = 20
         static let controlHeight: CGFloat = 36
         static let amountHeight: CGFloat = 44
-        static let displayHeight: CGFloat = 56
+        /// Stroke standing for a curve, a little wider than the curve's own.
+        static let curveWidth: CGFloat = 8
         /// Projected month-end home summary.
         static let heroHeight: CGFloat = 240
     }
@@ -410,8 +409,9 @@ enum DesignTokens {
     /// Floors for `minimumScaleFactor` on text that must not wrap or truncate under
     /// Dynamic Type — amounts, units and compact controls that share a row with a sibling.
     enum TextScale {
-        /// Amounts and units held to a single line (hero figure, currency suffix).
-        static let floor: CGFloat = 0.6
+        /// Amounts and units held to a single line (hero figure, currency suffix). Low enough for
+        /// −123'456.78 on a 320pt screen at the largest text size: cut, it reads as another amount.
+        static let floor: CGFloat = 0.3
         /// Short labels that only need to give up a little (compact toggles, chips).
         static let compact: CGFloat = 0.8
     }
@@ -424,26 +424,19 @@ enum DesignTokens {
         static let rootBottomInset: CGFloat = 120
         /// Widest sentence under an empty state's title.
         static let emptyMessageMaxWidth: CGFloat = 290
-        /// How far a scroll-native zone background bleeds past its edge, so overscroll and the
-        /// status bar never show the canvas behind it. Anything taller than a screen works.
-        static let overscrollBleed: CGFloat = 1000
         /// A list beside the page it opens on the open iPhone Duo: a third of the window, so the
         /// page keeps an iPhone width in portrait, between a floor where « Septembre » and a
         /// four-digit balance still share a row and a ceiling past which rows only stretch.
         static let listPaneWidthRatio: CGFloat = 0.36
         static let listPaneMinWidth: CGFloat = 280
         static let listPaneMaxWidth: CGFloat = 320
-        /// The accueil's forest pane beside its queue on the open iPhone Duo: under half, so the
-        /// operations keep the wider side, with a floor where the hero's two tiles still sit
-        /// side by side.
-        static let heroPaneWidthRatio: CGFloat = 0.42
+        /// The month beside its queue on the open iPhone Duo's accueil: just under half, so the
+        /// rows keep the wider side, with a floor where a four-digit figure still fits.
+        static let heroPaneWidthRatio: CGFloat = 0.48
         static let heroPaneMinWidth: CGFloat = 280
     }
 
     enum Motion {
-        /// Fraction of the scroll offset the home hero follows, so the content card appears
-        /// to rise over it. 0 = scrolls 1:1 with the card (what Reduce Motion gets).
-        static let heroParallax: CGFloat = 0.35
         /// Degrees a row of the net-worth explainer is tilted while it slides into its card.
         static let introRowTilt: Double = 8
     }
@@ -457,8 +450,8 @@ enum DesignTokens {
         static let circularLineWidth: CGFloat = 6
         /// Hero card progress bar height (larger for visibility on colored backgrounds)
         static let heroHeight: CGFloat = 10
-        /// Flow bar height — substantial enough to act as a card headline (Entrées/Sorties)
-        static let flowBarHeight: CGFloat = 14
+        /// Narrowest part of a flush gauge the eye still catches.
+        static let minVisibleTip: CGFloat = 2
     }
 }
 

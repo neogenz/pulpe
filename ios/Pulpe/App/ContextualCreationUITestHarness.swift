@@ -3,10 +3,11 @@ import SwiftUI
 struct ContextualCreationUITestHarness: View {
     let scenario: UITestLaunchScenario
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var appState = AppState()
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
-    @State private var budgetListStore = BudgetListStore()
+    @State private var budgetListStore: BudgetListStore
     @State private var dashboardStore = DashboardStore()
     @State private var userSettingsStore = UserSettingsStore()
     @State private var savingsGoalStore = SavingsGoalStore()
@@ -50,16 +51,12 @@ struct ContextualCreationUITestHarness: View {
         ]
         let transactions = marketingGainTransactions(budgetId: budgetId, period: period, now: now)
 
-        let currentMonthStore = CurrentMonthStore()
+        _currentMonthStore = State(initialValue: makeHarnessCurrentMonthStore(
+            budget: budget, lines: lines, transactions: transactions
+        ))
         #if DEBUG
-        if ProcessInfo.processInfo.environment["UITEST_HOME_SKELETON"] == "1" {
-            currentMonthStore.prepareLoadingForTesting()
-        } else {
-            currentMonthStore.populateForTesting(budget: budget, budgetLines: lines, transactions: transactions)
-        }
         FirstTransactionTracker.shared.answerForTesting(hasTransaction: !isFreshSignup)
         #endif
-        _currentMonthStore = State(initialValue: currentMonthStore)
 
         // Warm on purpose: these tests exercise contextual creation and the home, and
         // `testHomeShortcutPushesTheBudgetDetail` opens the page without a stub service.
@@ -71,19 +68,23 @@ struct ContextualCreationUITestHarness: View {
             budgetLines: lines,
             transactions: transactions
         )
-        BudgetDetailCache.shared.storeAllBudgets([
+        let budgets = [
             BudgetSparse(
                 id: budgetId, month: period.month, year: period.year,
                 totalExpenses: 2_500, totalIncome: 5_000, remaining: 2_500
             ),
-        ])
+        ]
+        BudgetDetailCache.shared.storeAllBudgets(budgets)
+        // The tab container opens with no data behind it: its Budgets tab has no month to show.
+        let hasNoData = ProcessInfo.processInfo.environment["UITEST_HOME_SKELETON"] == "1"
+        _budgetListStore = State(initialValue: BudgetListStore(initialBudgets: hasNoData ? [] : budgets))
     }
 
     var body: some View {
         content
             .suppressesTips()
             .environment(\.amountsHidden, areAmountsHidden)
-            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            .environment(\.dynamicTypeSize, .uiTest)
             .preferredColorScheme(preferredColorScheme)
             .environment(appState)
             .environment(uiPreferences)
@@ -104,12 +105,6 @@ struct ContextualCreationUITestHarness: View {
             // harness renders that view, so without this a test that taps a line would
             // fail with nothing on screen and no reason why. Mirrors `MainTabView:80`.
             .task { router.bind(to: appState) }
-    }
-
-    private var dynamicTypeSize: DynamicTypeSize {
-        ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] == "accessibility3"
-            ? .accessibility3
-            : .large
     }
 
     private var preferredColorScheme: ColorScheme? {
@@ -170,29 +165,11 @@ struct ContextualCreationUITestHarness: View {
         }
     }
 
-    private var chartMatrixContent: some View {
-        let fixture = chartFixture
-
-        return ScrollView {
-            HomeHeroCard(
-                metrics: fixture.metrics,
-                fallbackPlannedBalance: fixture.plannedBalance,
-                trajectory: fixture.trajectory,
-                monthName: fixture.monthName,
-                onTapCalculation: {}
-            )
-            .padding(.horizontal, DesignTokens.Spacing.xl)
-            .padding(.top, DesignTokens.Spacing.xxxl)
-        }
-        .background(Color.appBackground.ignoresSafeArea())
-    }
-
     private var chartFixture: ChartFixture {
         let state = chartState
         let referenceDate = chartReferenceDate(for: state)
         let payDay = isShiftedPeriod ? 27 : nil
         let budgetMonth = isShiftedPeriod ? 3 : 7
-        let monthName = isShiftedPeriod ? "mars" : "juillet"
         let budget = Budget(
             id: budgetId, month: budgetMonth, year: 2026,
             description: "Chart UI Test", userId: "ui-test-user", templateId: "ui-test-template",
@@ -221,8 +198,7 @@ struct ContextualCreationUITestHarness: View {
         return ChartFixture(
             metrics: metrics,
             plannedBalance: trajectory.plannedBalance,
-            trajectory: trajectory,
-            monthName: monthName
+            trajectory: trajectory
         )
     }
 
@@ -234,6 +210,7 @@ struct ContextualCreationUITestHarness: View {
         return switch state {
         case "lastDay": Self.date(year: 2026, month: 7, day: 31)
         case "firstDay": Self.date(year: 2026, month: 7, day: 1)
+        case "lateDeficit": Self.date(year: 2026, month: 7, day: 27)
         default: Self.date(year: 2026, month: 7, day: 15)
         }
     }
@@ -262,7 +239,7 @@ struct ContextualCreationUITestHarness: View {
                 Self.date(year: 2026, month: 7, day: 14),
             ]
         switch state {
-        case "untouched", "firstDay":
+        case "untouched", "firstDay", "noCurve":
             return []
         case "quiet":
             // 60 over the food envelope: a real gap, and far under the plot's own scale
@@ -279,7 +256,7 @@ struct ContextualCreationUITestHarness: View {
             ]
         case "gain":
             return [transaction(id: "bonus", amount: 400, kind: .income, date: days[1])]
-        case "deficit", "history":
+        case "deficit", "history", "lateDeficit":
             return [transaction(id: "repair", amount: 2_600, date: days[1])]
         default:
             return [
@@ -362,8 +339,26 @@ struct ContextualCreationUITestHarness: View {
         let metrics: BudgetFormulas.Metrics
         let plannedBalance: Decimal
         let trajectory: BudgetFormulas.BalanceTrajectory
-        let monthName: String
     }
+}
+
+@MainActor
+private func makeHarnessCurrentMonthStore(
+    budget: Budget, lines: [BudgetLine], transactions: [Transaction]
+) -> CurrentMonthStore {
+    let store = CurrentMonthStore()
+    #if DEBUG
+    let environment = ProcessInfo.processInfo.environment
+    if environment["UITEST_HOME_SKELETON"] == "1" {
+        store.prepareLoadingForTesting()
+    } else if environment["UITEST_HOME_NO_BUDGET"] == "1" {
+        // The month has no budget yet: the Accueil offers to create it.
+        store.populateForTesting(isFresh: true)
+    } else {
+        store.populateForTesting(budget: budget, budgetLines: lines, transactions: transactions)
+    }
+    #endif
+    return store
 }
 
 private func marketingGainTransactions(
@@ -409,4 +404,43 @@ private struct MarketingGainEntry {
     let amount: Decimal
     let kind: TransactionKind
     let progress: Double
+}
+
+// MARK: - Chart matrix
+
+extension ContextualCreationUITestHarness {
+    @ViewBuilder
+    fileprivate var chartMatrixContent: some View {
+        let fixture = chartFixture
+
+        if horizontalSizeClass == .regular {
+            NavigationStack {
+                HomePanes { pane in
+                    HomeHeroCard(
+                        metrics: fixture.metrics,
+                        fallbackPlannedBalance: fixture.plannedBalance,
+                        trajectory: chartState == "noCurve" ? nil : fixture.trajectory,
+                        onCover: {},
+                        onTapCalculation: {},
+                        pane: (pane, NavTitle(title: "Juillet", caption: "Jour 15 sur 31"))
+                    )
+                } details: {
+                    Color.clear
+                }
+                .background(Color.appBackground.ignoresSafeArea())
+                .tabAccountItems(isShown: true)
+            }
+        } else {
+            ScrollView {
+                HomeHeroCard(
+                    metrics: fixture.metrics,
+                    fallbackPlannedBalance: fixture.plannedBalance,
+                    trajectory: fixture.trajectory,
+                    onTapCalculation: {}
+                )
+                .padding(.top, DesignTokens.Spacing.xxxl)
+            }
+            .background(Color.appBackground.ignoresSafeArea())
+        }
+    }
 }

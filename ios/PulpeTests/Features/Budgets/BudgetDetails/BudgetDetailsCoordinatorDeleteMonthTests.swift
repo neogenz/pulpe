@@ -217,6 +217,6 @@ struct BudgetDetailsCoordinatorDeleteMonthTests {
 
     private func toast() -> (manager: ToastManager, context: ToastContext) {
         let manager = ToastManager()
-        return (manager, ToastContext(toastManager: manager, presentationCurrency: .chf))
+        return (manager, ToastContext(toastManager: manager, presentationCurrency: .chf, amountsHidden: false))
     }
 }

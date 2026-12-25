@@ -25,7 +25,6 @@ struct CurrentMonthStoreDriftTests {
 
         #expect(drifts.count == 1)
         #expect(drifts.first?.line.id == "over")
-        #expect(store.driftTotal == 953)
     }
 
     @Test func driftLines_sortedByBiggestOverrunFirst() {
@@ -42,8 +41,6 @@ struct CurrentMonthStoreDriftTests {
         )
 
         #expect(store.driftLines.map(\.line.id) == ["big", "small"])
-        let expectedTotal: Decimal = 1256 // 953 + 303
-        #expect(store.driftTotal == expectedTotal)
     }
 
     @Test func driftLines_includesZeroAmountEnvelopeWithSpending() {
@@ -58,7 +55,6 @@ struct CurrentMonthStoreDriftTests {
         )
 
         #expect(store.driftLines.count == 1)
-        #expect(store.driftTotal == 50)
     }
 
     @Test func driftLines_excludesRolloverAndEmptyWhenOnPlan() {
@@ -75,7 +71,6 @@ struct CurrentMonthStoreDriftTests {
         )
 
         #expect(store.driftLines.isEmpty)
-        #expect(store.driftTotal == 0)
     }
 
     // MARK: - Unchecked Totals

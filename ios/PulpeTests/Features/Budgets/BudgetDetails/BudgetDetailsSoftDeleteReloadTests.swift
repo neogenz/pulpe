@@ -35,7 +35,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let kept = TestDataFactory.createBudgetLine(id: "line-2")
         await coord.dispatch(.addBudgetLine(deleted))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(deleted, ctx))
         #expect(coord.dataStore.budgetLines.isEmpty)
 
@@ -77,7 +77,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
         #expect(coord.dataStore.transactions.isEmpty)
 
@@ -113,7 +113,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         budgetService.stubbedDetails = BudgetDetails(
@@ -149,7 +149,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         budgetService.stubbedDetails = BudgetDetails(
@@ -175,6 +175,58 @@ struct BudgetDetailsSoftDeleteReloadTests {
         #expect(coord.dataStore.budgetLines.first?.id == "line-1")
         #expect(lineService.deleteBudgetLineCallCount == 0)
 
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+    }
+
+    // MARK: - Report of the month above
+
+    /// Back from the month before, inside its undo window: this month reloads once that deletion
+    /// reaches the server, and never on its own changes.
+    @Test
+    func invalidationFromAnotherMonth_reloadsThisOne_butNotItsOwn() async {
+        let budgetId = "report-reload"
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        let budgetService = MockBudgetService()
+        let listStore = BudgetListStore(budgetService: budgetService)
+        let coord = BudgetDetailsCoordinator(
+            budgetId: budgetId, budgetService: budgetService, budgetLineService: MockBudgetLineService()
+        )
+        coord.bind(
+            budgetListStore: listStore,
+            dashboardStore: DashboardStore(),
+            currentMonthStore: CurrentMonthStore(),
+            savingsGoalStore: SavingsGoalStore(service: MockSavingsGoalService()),
+            assetStore: AssetStore(service: MockAssetService())
+        )
+        await coord.dispatch(.reloadCurrentBudget)
+
+        await coord.dispatch(.addBudgetLine(TestDataFactory.createBudgetLine(id: "own")))
+        let before = budgetService.getBudgetWithDetailsCallCount
+        await coord.reloadAfterInvalidation(listStore.invalidationGeneration)
+        #expect(budgetService.getBudgetWithDetailsCallCount == before)
+
+        listStore.invalidateCache()
+        await coord.reloadAfterInvalidation(listStore.invalidationGeneration)
+        #expect(budgetService.getBudgetWithDetailsCallCount == before + 1)
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+    }
+
+    @Test(arguments: [(0, false), (120, true), (-100, true)] as [(Decimal, Bool)])
+    func report_showsOnlyWhenThereIsOne(rollover: Decimal, isShown: Bool) async {
+        let budgetId = "report-info"
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        let budgetService = MockBudgetService()
+        let coord = BudgetDetailsCoordinator(budgetId: budgetId, budgetService: budgetService)
+        #expect(coord.dataStore.rolloverInfo == nil)
+
+        budgetService.stubbedDetails = BudgetDetails(
+            budget: TestDataFactory.createBudget(rollover: rollover), transactions: [], budgetLines: []
+        )
+        await coord.dispatch(.reloadCurrentBudget)
+
+        #expect(coord.dataStore.rolloverInfo?.amount == (isShown ? rollover : nil))
+        #expect(coord.dataStore.rolloverInfo?.previousBudgetId == nil)
         BudgetDetailCache.shared.invalidate(budgetId: budgetId)
     }
 }

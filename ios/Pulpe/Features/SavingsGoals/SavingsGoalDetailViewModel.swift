@@ -28,7 +28,7 @@ final class SavingsGoalDetailViewModel {
     }
 
     static func recoveryAmount(_ progress: SavingsGoalProgress) -> Decimal? {
-        guard let amount = progress.required?.rounded(2, .up), amount > 0 else { return nil }
+        guard let amount = progress.required?.roundedUpToCent, amount > 0 else { return nil }
         return amount
     }
 

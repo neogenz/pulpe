@@ -18,22 +18,21 @@ struct SpreadOccurrenceRow: View {
     private var occurrence: SpreadOccurrence { item.occurrence }
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(monthLabel)
-                    .font(PulpeTypography.listRowTitle)
-                    .foregroundStyle(item.isChecked ? Color.secondary : Color.textPrimary)
-
-                if item.isCurrent {
-                    (isCurrentPeriod ? Text("Ce mois") : Text("Ici"))
-                        .font(PulpeTypography.metricMini)
-                        .foregroundStyle(Color.pulpePrimary)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.md) {
+                month
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                amount
+                    .fixedSize()
             }
 
-            Spacer(minLength: DesignTokens.Spacing.sm)
-
-            amountView
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                month
+                amount
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .padding(.vertical, DesignTokens.Spacing.xs)
         .opacity(item.isPast ? DesignTokens.Opacity.disabled : 1)
@@ -43,36 +42,50 @@ struct SpreadOccurrenceRow: View {
         .accessibilityIdentifier("spreadOccurrenceRow-\(occurrence.budgetLineId)")
     }
 
-    @ViewBuilder
-    private var amountView: some View {
-        if occurrence.transactionCount > 0 {
-            // Réalisé : consommé en avant, prévu barré, un seul symbole. Les deux
-            // nombres au centime, sans arrondi au franc — un prévu 24.99 ne doit jamais
-            // s'afficher barré "25" à côté d'un réalisé 24.99.
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                Text(occurrence.consumed.asAmount(for: currency))
-                    .font(PulpeTypography.amountCard)
-                    .foregroundStyle(Color.textPrimary)
-                Text("/")
+    private var month: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            Text(monthLabel)
+                .font(PulpeTypography.listRowTitle)
+                .foregroundStyle(item.isChecked ? Color.secondary : Color.textPrimary)
+
+            if item.isCurrent {
+                (isCurrentPeriod ? Text("Ce mois") : Text("Ici"))
                     .font(PulpeTypography.metricMini)
-                    .foregroundStyle(Color.textTertiary)
-                Text(occurrence.amount.asAmount(for: currency))
-                    .font(PulpeTypography.metricMini)
-                    .foregroundStyle(Color.textTertiary)
-                    .strikethrough(true, color: Color.textTertiary)
-                Text(currency.symbol)
-                    .font(PulpeTypography.amountCard)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(Color.pulpePrimary)
             }
+        }
+    }
+
+    private var amount: some View {
+        amountText
             .monospacedDigit()
             .sensitiveAmount()
-        } else {
-            Text(occurrence.amount.asCurrency(currency))
+    }
+
+    /// One text, so that its figures shrink together.
+    private var amountText: Text {
+        guard occurrence.transactionCount > 0 else {
+            return Text(occurrence.amount.asCurrency(currency))
                 .font(PulpeTypography.amountCard)
-                .monospacedDigit()
                 .foregroundStyle(item.isChecked ? Color.secondary : Color.textPrimary)
-                .sensitiveAmount()
         }
+        // Réalisé : consommé en avant, prévu barré, un seul symbole. Les deux
+        // nombres au centime, sans arrondi au franc — un prévu 24.99 ne doit jamais
+        // s'afficher barré "25" à côté d'un réalisé 24.99.
+        let consumed = Text(occurrence.consumed.asAmount(for: currency))
+            .font(PulpeTypography.amountCard)
+            .foregroundStyle(Color.textPrimary)
+        let slash = Text(verbatim: " / ")
+            .font(PulpeTypography.metricMini)
+            .foregroundStyle(Color.textTertiary)
+        let planned = Text(occurrence.amount.asAmount(for: currency))
+            .font(PulpeTypography.metricMini)
+            .foregroundStyle(Color.textTertiary)
+            .strikethrough(true, color: Color.textTertiary)
+        let symbol = Text(verbatim: " \(currency.symbol)")
+            .font(PulpeTypography.amountCard)
+            .foregroundStyle(Color.textPrimary)
+        return consumed + slash + planned + symbol
     }
 
     private var monthLabel: String {

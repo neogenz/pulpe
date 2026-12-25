@@ -4,17 +4,19 @@ import SwiftUI
 enum PulpeButtonSize {
     case regular
     case small
+    /// Regular height and font, as wide as its label (V2 `.btn.auto`): the action of `EmptyStateCard`.
+    case fitted
 
     fileprivate var height: CGFloat {
         switch self {
-        case .regular: DesignTokens.FrameHeight.button
+        case .regular, .fitted: DesignTokens.FrameHeight.button
         case .small: DesignTokens.FrameHeight.buttonSmall
         }
     }
 
     fileprivate var font: Font {
         switch self {
-        case .regular: PulpeTypography.buttonPrimary
+        case .regular, .fitted: PulpeTypography.buttonPrimary
         case .small: PulpeTypography.chipLabel
         }
     }
@@ -23,6 +25,7 @@ enum PulpeButtonSize {
         switch self {
         case .regular: DesignTokens.Spacing.none
         case .small: DesignTokens.Spacing.lg
+        case .fitted: DesignTokens.Spacing.xl
         }
     }
 }
@@ -40,7 +43,7 @@ private struct PulpePressFeedback: ViewModifier {
 }
 
 /// Shared capsule recipe of the V2 buttons: a label centred in a filled capsule. Never black.
-private struct CapsuleButtonBody: View {
+struct CapsuleButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let size: PulpeButtonSize
     let fill: Color
@@ -58,15 +61,20 @@ private struct CapsuleButtonBody: View {
         configuration.label
             .font(size.font)
             .multilineTextAlignment(.center)
+            // The height is fixed below accessibility sizes: a label too long for it shrinks, never « 12'34… ».
+            .minimumScaleFactor(grows ? 1 : DesignTokens.TextScale.floor)
             .padding(.horizontal, grows ? DesignTokens.Spacing.lg : size.horizontalPadding)
             .padding(.vertical, grows ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
             .frame(maxWidth: size == .regular ? .infinity : nil)
             .frame(minHeight: grows ? size.height : nil)
             .frame(height: grows ? nil : size.height)
             .foregroundStyle(foreground)
+            // A spinner standing in for the label ignores the foreground style and reads the tint.
+            .tint(foreground)
             .background(fill, in: shape)
-            // The visual stays 40pt for the small variant; the hit area never drops below 44.
-            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            // The visual stays 40pt for the small variant; the hit area never drops below 44. The regular one
+            // keeps its own height: in a sheet measuring itself, a 44pt floor let two buttons touch.
+            .frame(minHeight: max(DesignTokens.TapTarget.minimum, size.height))
             .contentShape(shape)
             .modifier(PulpePressFeedback(isPressed: configuration.isPressed))
     }
@@ -221,7 +229,7 @@ extension View {
     /// The accent text link under a sheet's CTA (« Annuler », « Ne rien changer »).
     func sheetDismissLinkStyle() -> some View {
         self.buttonStyle(TextLinkButtonStyle())
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.buttonPrimary)
             .foregroundStyle(Color.pulpePrimary)
             .frame(minHeight: DesignTokens.TapTarget.minimum)
     }

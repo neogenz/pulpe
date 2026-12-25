@@ -17,6 +17,7 @@ struct PinRecoveryView: View {
     let onCancel: () -> Void
     let onSessionExpired: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = PinRecoveryViewModel()
     @FocusState private var recoveryKeyFocus: Bool
 
@@ -55,13 +56,13 @@ struct PinRecoveryView: View {
         if viewModel.step == .enterRecoveryKey {
             recoveryKeyStep
         } else {
-            pinContent
+            PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) { pinContent($0) }
         }
     }
 
-    private var pinContent: some View {
+    private func pinContent(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
-            Spacer()
+            Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
 
             switch viewModel.step {
             case .enterRecoveryKey:
@@ -69,15 +70,16 @@ struct PinRecoveryView: View {
             case .createPin:
                 pinStep(
                     title: AppLocale.string("Nouveau code PIN"),
-                    subtitle: AppLocale.string("\(PinConstants.length) chiffres")
+                    subtitle: AppLocale.string("\(PinConstants.length) chiffres"),
+                    density: density
                 )
             case .confirmPin:
-                pinStep(title: AppLocale.string("Confirme ton code"), subtitle: nil)
+                pinStep(title: AppLocale.string("Confirme ton code"), subtitle: nil, density: density)
             case .processing:
                 processingStep
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
@@ -86,14 +88,69 @@ struct PinRecoveryView: View {
 
     private var recoveryKeyStep: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                        VStack(spacing: DesignTokens.Spacing.md) {
+                            // The lifted field cut it in half under the back button.
+                            if !recoveryKeyFocus {
+                                Image(systemName: "key.horizontal")
+                                    .font(PulpeTypography.title2)
+                                    .foregroundStyle(Color.accentInk)
+                                    .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
+                                    .background(Color.accentWash, in: .circle)
+                                    .accessibilityHidden(true)
+                                    .transition(.opacity)
+                            }
+                            Text("Code oublié ?")
+                                .font(PulpeTypography.onboardingTitle)
+                                .tracking(DesignTokens.Tracking.pinTitle)
+                                .foregroundStyle(Color.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("""
+                            Entre la clé de récupération notée quand tu as créé ton code. \
+                            Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec.
+                            """)
+                                .font(PulpeTypography.stepSubtitle)
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                            Text("Clé de récupération")
+                                .font(PulpeTypography.inputLabel)
+                                .foregroundStyle(Color.textSecondary)
+                            recoveryKeyInput
+                            if let error = viewModel.errorMessage {
+                                Text(error)
+                                    .font(PulpeTypography.footnote)
+                                    .foregroundStyle(Color.errorPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .id(Self.recoveryKeyBlockID)
+
+                        stepsCard
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.top, DesignTokens.Spacing.md)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .pulpeBackground()
+                // Pinned: once the field scrolls above the keyboard, a back button inside the page
+                // would slide under the clock, where a tap scrolls to the top instead of going back.
+                .safeAreaInset(edge: .top, spacing: DesignTokens.Spacing.none) {
                     HStack {
                         Button(action: onCancel) {
                             Image(systemName: "chevron.left")
                                 .font(PulpeTypography.headline)
                                 .foregroundStyle(Color.textPrimary)
-                                .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                                .frame(
+                                    width: DesignTokens.TapTarget.minimum,
+                                    height: DesignTokens.TapTarget.minimum
+                                )
                                 .background(Color.surfaceContainerLowest, in: .circle)
                                 .shadow(DesignTokens.Shadow.card)
                         }
@@ -101,61 +158,41 @@ struct PinRecoveryView: View {
                         .accessibilityLabel("Retour")
                         Spacer()
                     }
-
-                    VStack(spacing: DesignTokens.Spacing.md) {
-                        Image(systemName: "key")
-                            .font(PulpeTypography.title2)
-                            .foregroundStyle(Color.accentInk)
-                            .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
-                            .background(Color.accentWash, in: .circle)
-                            .accessibilityHidden(true)
-                        Text("Code oublié ?")
-                            .font(PulpeTypography.entryTitle)
-                            .foregroundStyle(Color.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("""
-                        Entre la clé de récupération notée quand tu as créé ton code. \
-                        Tu choisiras ensuite un nouveau code, qui protégera tes montants.
-                        """)
-                            .font(PulpeTypography.stepSubtitle)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        Text("Clé de récupération")
-                            .font(PulpeTypography.metricLabel)
-                            .foregroundStyle(Color.textPrimary)
-                        recoveryKeyInput
-                    }
-
-                    if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(PulpeTypography.footnote)
-                            .foregroundStyle(Color.errorPrimary)
-                            .transition(.opacity)
-                    }
-
-                    stepsCard
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.vertical, DesignTokens.Spacing.sm)
+                    .background(Color.appBackground)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.top, DesignTokens.Spacing.md)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .pulpeBackground()
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: DesignTokens.Spacing.xs) {
-                    continueButton
-                    contactSupportLink
+                .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.lg) {
+                    VStack(spacing: DesignTokens.Spacing.xs) {
+                        continueButton
+                        // At the largest text sizes, the link took the room of the field being typed into.
+                        if !(recoveryKeyFocus && dynamicTypeSize.isAccessibilitySize) { contactSupportLink }
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.bottom, DesignTokens.Spacing.xs)
+                    .background(Color.appBackground)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.bottom, DesignTokens.Spacing.xs)
-                .background(Color.appBackground)
+                .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
+                .animation(DesignTokens.Animation.smoothEaseOut, value: recoveryKeyFocus)
+                // iOS only keeps the cursor line in view, so « Continuer » would cover the rest of
+                // the field: lift the field and its error above the bar once the keyboard is up.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    liftKeyBlock(with: proxy)
+                }
+                .onChange(of: viewModel.errorMessage) { _, error in
+                    if error != nil, recoveryKeyFocus { liftKeyBlock(with: proxy) }
+                }
             }
-            .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
             .toolbar(.hidden, for: .navigationBar)
             .task { recoveryKeyFocus = true }
+        }
+    }
+
+    private static let recoveryKeyBlockID = "recoveryKeyBlock"
+
+    private func liftKeyBlock(with proxy: ScrollViewProxy) {
+        withAnimation(DesignTokens.Animation.smoothEaseOut) {
+            proxy.scrollTo(Self.recoveryKeyBlockID, anchor: .bottom)
         }
     }
 
@@ -165,14 +202,12 @@ struct PinRecoveryView: View {
             Text("Les étapes")
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            VStack(spacing: 0) {
+            FormCard {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, title in
                     if index > 0 { FormRowDivider() }
                     stepRow(number: index + 1, title: title, isCurrent: index == 0)
                 }
             }
-            .padding(.horizontal, DesignTokens.Spacing.md)
-            .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
         }
         .accessibilityElement(children: .combine)
     }
@@ -224,7 +259,7 @@ struct PinRecoveryView: View {
 
     // MARK: - PIN Steps
 
-    private func pinStep(title: String, subtitle: String?) -> some View {
+    func pinStep(title: String, subtitle: String?, density: PinDensity) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text(title)
@@ -238,7 +273,7 @@ struct PinRecoveryView: View {
                 }
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.sectionGap)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.sectionGap))
 
             PinDotsErrorView(
                 enteredCount: viewModel.digits.count,
@@ -247,7 +282,8 @@ struct PinRecoveryView: View {
                 errorMessage: viewModel.errorMessage
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.stepHeaderTop)
+            // The dots already reserve a line for the error, so a small gap is enough here.
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
 
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
@@ -255,7 +291,7 @@ struct PinRecoveryView: View {
                 isDisabled: viewModel.isProcessing || viewModel.isError
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.xxl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xxl))
 
             Button("Revenir") {
                 viewModel.goBack()

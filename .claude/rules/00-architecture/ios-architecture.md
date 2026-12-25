@@ -32,7 +32,7 @@ ios/Pulpe/
 │   ├── Onboarding/         # First-run experience
 │   └── Account/            # User settings
 ├── Shared/                 # Reusable building blocks
-│   ├── Components/         # ToastManager, SyncIndicator
+│   ├── Components/         # ToastManager, FormCard
 │   ├── Design/             # Design tokens, colors
 │   ├── Extensions/         # Date, Decimal, String extensions
 │   ├── Formatters/         # Currency, date formatters

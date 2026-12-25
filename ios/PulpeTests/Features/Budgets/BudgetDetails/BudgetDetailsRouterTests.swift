@@ -77,4 +77,181 @@ struct BudgetDetailsRouterTests {
         #expect(appState.currentMonthPath.isEmpty)
         #expect(appState.budgetPath.isEmpty)
     }
+
+    // MARK: - Two months on one stack
+
+    @Test func pushMonth_addsOneEntryToTheStackInView() {
+        let appState = AppState()
+        appState.selectedTab = .currentMonth
+        let router = BudgetDetailsRouter()
+        router.bind(to: appState)
+
+        router.pushMonth("november")
+
+        #expect(appState.currentMonthPath.count == 1)
+        #expect(appState.budgetPath.isEmpty)
+    }
+
+    /// SwiftUI resolves a line with the destination of the lowest month on the stack: the route
+    /// itself has to say which month it was opened from.
+    @Test func lineRoute_keepsTheMonthItWasOpenedFrom() {
+        let december = page("december")
+
+        #expect(BudgetLinePushRoute.lineDetail(lineId: "rent", page: december)
+            == .lineDetail(lineId: "rent", page: december))
+        #expect(BudgetLinePushRoute.lineDetail(lineId: "rent", page: december)
+            != .lineDetail(lineId: "rent", page: page("november")))
+    }
+
+    @Test func takeSheet_movesTheAskedSheetToThePageAndOnlyOnce() {
+        let tab = BudgetDetailsRouter()
+        let page = BudgetDetailsRouter()
+        tab.present(.realizedBalance)
+
+        page.takeSheet(from: tab, for: "november")
+
+        #expect(page.sheet?.id == "realizedBalance")
+        #expect(tab.sheet == nil)
+
+        page.dismissSheet()
+        page.takeSheet(from: tab, for: "november")
+        #expect(page.sheet == nil)
+    }
+
+    @Test func takeSheet_leavesAWithdrawalToTheMonthItWasAskedFor() {
+        let tab = BudgetDetailsRouter()
+        let page = BudgetDetailsRouter()
+        let prefill = SavingsWithdrawalPrefill(budgetId: "december", anchorMonth: 12, anchorYear: 2026)
+        tab.present(.savingsWithdrawal(prefill))
+
+        page.takeSheet(from: tab, for: "november")
+        #expect(page.sheet == nil)
+
+        page.takeSheet(from: tab, for: "december")
+        #expect(page.sheet != nil)
+    }
+
+    // MARK: - Folding the Duo
+
+    /// Folding and unfolding rebuild the page of the month shown, with a new router.
+    @Test func keepSheet_reopensOnTheRebuiltPageOfTheSameMonth() {
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage("december")
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.realizedBalance)
+
+        let folded = loadedPage("december")
+        tab.keepSheet(on: folded, isBesideList: false)
+        #expect(folded.router.sheet?.id == "realizedBalance")
+
+        // Closed on the folded page, it stays closed once unfolded again.
+        folded.router.dismissSheet()
+        let unfoldedAgain = loadedPage("december")
+        tab.keepSheet(on: unfoldedAgain, isBesideList: true)
+        #expect(unfoldedAgain.router.sheet == nil)
+    }
+
+    @Test func keepSheet_leavesAnotherMonthAndAPushedPageAlone() {
+        let tab = BudgetDetailsRouter()
+        let november = loadedPage("november")
+        tab.keepSheet(on: november, isBesideList: false)
+        november.router.present(.realizedBalance)
+
+        let december = loadedPage("december")
+        tab.keepSheet(on: december, isBesideList: true)
+        #expect(december.router.sheet == nil)
+
+        // The same month pushed again without folding opens on its own router.
+        december.router.present(.realizedBalance)
+        let again = loadedPage("december")
+        tab.keepSheet(on: again, isBesideList: true)
+        #expect(again.router.sheet == nil)
+    }
+
+    /// Thirty seconds on a page empty its cache: the rebuilt one starts without its month.
+    @Test func keepSheet_waitsForTheRebuiltPageToHoldItsMonth() {
+        let budgetId = "fold-uncached"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage(budgetId)
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.movement(lineId: "groceries", transactionId: nil))
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        let folded = page(budgetId)
+        tab.keepSheet(on: folded, isBesideList: false)
+        #expect(folded.router.sheet == nil)
+
+        load(folded)
+        tab.keepSheet(on: folded, isBesideList: false)
+        #expect(folded.router.sheet?.id == unfolded.router.sheet?.id)
+        #expect(folded.router.sheet != nil)
+    }
+
+    /// Folded then unfolded again before the month is there.
+    @Test func keepSheet_followsTwoFoldsMadeBeforeTheMonthIsLoaded() {
+        let budgetId = "fold-twice"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage(budgetId)
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.realizedBalance)
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        tab.keepSheet(on: page(budgetId), isBesideList: false)
+        let unfoldedAgain = page(budgetId)
+        tab.keepSheet(on: unfoldedAgain, isBesideList: true)
+        #expect(unfoldedAgain.router.sheet == nil)
+
+        load(unfoldedAgain)
+        tab.keepSheet(on: unfoldedAgain, isBesideList: true)
+        #expect(unfoldedAgain.router.sheet?.id == "realizedBalance")
+    }
+
+    /// Folded, back to the list before the month is there, then the same month opened again.
+    @Test func keepSheet_forgetsASheetWhoseMonthWasLeftBeforeItLoaded() {
+        let budgetId = "fold-then-list"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage(budgetId)
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.realizedBalance)
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        tab.keepSheet(on: page(budgetId), isBesideList: false)
+        let reopened = page(budgetId)
+        tab.keepSheet(on: reopened, isBesideList: false)
+        load(reopened)
+        tab.keepSheet(on: reopened, isBesideList: false)
+        #expect(reopened.router.sheet == nil)
+    }
+
+    private func loadedPage(_ budgetId: String) -> BudgetMonthContext {
+        let month = page(budgetId)
+        load(month)
+        return month
+    }
+
+    private func load(_ month: BudgetMonthContext) {
+        let store = month.coordinator.dataStore
+        store.applyDetails(
+            BudgetDetails(
+                budget: TestDataFactory.createBudget(id: store.budgetId), transactions: [], budgetLines: []
+            ),
+            ifGenerationMatches: store.mutationGeneration
+        )
+    }
+
+    private func page(_ budgetId: String) -> BudgetMonthContext {
+        let coordinator = BudgetDetailsCoordinator(budgetId: budgetId)
+        return BudgetMonthContext(
+            coordinator: coordinator,
+            projector: BudgetDetailsProjector(
+                dataStore: coordinator.dataStore,
+                filtersStore: coordinator.filtersStore,
+                syncStore: coordinator.syncStore
+            ),
+            router: BudgetDetailsRouter()
+        )
+    }
 }

@@ -11,12 +11,15 @@ struct PinDotsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.lg) {
+        HStack(spacing: DesignTokens.Numpad.dotGap) {
             ForEach(0..<maxDigits, id: \.self) { index in
                 let isFilled = index < enteredCount
                 Circle()
                     .fill(isFilled && !isError ? Color.textPrimary : Color.clear)
-                    .overlay { Circle().strokeBorder(ringColor, lineWidth: DesignTokens.BorderWidth.thick) }
+                    .overlay {
+                        Circle().strokeBorder(isFilled && !isError ? Color.textPrimary : ringColor,
+                                              lineWidth: DesignTokens.BorderWidth.thick)
+                    }
                     .frame(width: DesignTokens.Numpad.dotSize, height: DesignTokens.Numpad.dotSize)
                     .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isFilled)
                     .scaleEffect(isValidating && isFilled ? pulseScale : 1.0)
@@ -49,7 +52,8 @@ struct PinDotsView: View {
 
     /// Every ring turns red on an error: the digits are cleared at that moment, so only rings are left to show it.
     private var ringColor: Color {
-        isError ? Color.errorPrimary : Color.textPrimary
+        if isError { return Color.errorPrimary }
+        return Color.pointRing
     }
 }
 

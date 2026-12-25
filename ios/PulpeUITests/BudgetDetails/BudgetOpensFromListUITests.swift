@@ -32,7 +32,10 @@ final class BudgetOpensFromListUITests: XCTestCase {
         // The folded iPhone Duo has no navigation bar: its back button is a bare chevron in
         // a vertical bar, and the page names its month in its own header.
         guard app.navigationBars.firstMatch.exists else { return }
-        XCTAssertEqual(app.backButton.label, "Budgets", app.debugDescription)
+        // iOS 27.3 reads « Précédent » most of the time, on a bare system page too; 27.0 reads the name.
+        var expected = ["Budgets"]
+        if #available(iOS 27.3, *) { expected.append("Précédent") }
+        XCTAssertTrue(expected.contains(app.backButton.label), app.debugDescription)
 
         // The seed budget is August 2026; the scheme runs in French. SwiftUI puts
         // the title on the bar itself; its title view may be a button (title menu).

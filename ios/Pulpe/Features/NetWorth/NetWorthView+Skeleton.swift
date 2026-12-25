@@ -6,42 +6,27 @@ struct NetWorthSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                headerSkeleton
+                PageHeader(title: AppLocale.string("Mon patrimoine"))
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                     heroSkeleton
+                        .padding(.horizontal, DesignTokens.Spacing.xs)
                     groupSectionSkeleton
                 }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
+                .shimmering()
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
-        .shimmering()
         .accessibilityLabel(AppLocale.string("Préparation de ton patrimoine"))
         .accessibilityIdentifier("netWorthSkeletonRoot")
-    }
-
-    /// `PageHeader`: single title line with `xl` horizontal margin.
-    private var headerSkeleton: some View {
-        SkeletonShape(
-            width: DesignTokens.Skeleton.mediumTextWidth,
-            height: DesignTokens.Spacing.sectionGap
-        )
-        .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.top, DesignTokens.Spacing.sm)
     }
 
     /// `NetWorthHero`: subtitle, dominant figure, and the two side totals below.
     private var heroSkeleton: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SkeletonShape(
-                width: DesignTokens.Skeleton.shortTextWidth,
-                height: DesignTokens.Skeleton.lineHeight
-            )
-            SkeletonShape(
-                width: DesignTokens.Skeleton.extraLongTextWidth,
-                height: DesignTokens.Spacing.sectionGap
-            )
+            SkeletonLine(font: PulpeTypography.pageSubtitle, width: DesignTokens.Skeleton.shortTextWidth)
+            SkeletonLine(font: PulpeTypography.bigAmount, width: DesignTokens.Skeleton.extraLongTextWidth)
             HStack(spacing: DesignTokens.Spacing.xl) {
                 sideFigureSkeleton
                 sideFigureSkeleton
@@ -52,23 +37,15 @@ struct NetWorthSkeletonView: View {
 
     private var sideFigureSkeleton: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-            SkeletonShape(
-                width: DesignTokens.Skeleton.shortTextWidth,
-                height: DesignTokens.Skeleton.captionHeight
-            )
-            SkeletonShape(
-                width: DesignTokens.Skeleton.compactTextWidth,
-                height: DesignTokens.Skeleton.bodyHeight
-            )
+            SkeletonLine(font: PulpeTypography.captionRegular, width: DesignTokens.Skeleton.shortTextWidth)
+            SkeletonLine(font: PulpeTypography.rowAmount, width: DesignTokens.Skeleton.compactTextWidth)
         }
     }
 
     private var groupSectionSkeleton: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SkeletonShape(
-                width: DesignTokens.Skeleton.shortTextWidth,
-                height: DesignTokens.Skeleton.lineHeight
-            )
+            SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
             groupCardSkeleton(rowCount: 3)
             groupCardSkeleton(rowCount: 2)
         }

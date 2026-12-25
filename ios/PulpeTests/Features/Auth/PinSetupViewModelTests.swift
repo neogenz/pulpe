@@ -222,7 +222,7 @@ struct PinSetupFlowTests {
         await submitPin(sut)
 
         #expect(sut.isError == true)
-        #expect(sut.errorMessage == "Un code PIN existe déjà pour ce compte — saisis-le")
+        #expect(sut.errorMessage == "Un code PIN existe déjà pour ce compte, saisis-le")
         #expect(await encryptionAPI.validateKeyCallCount == 0)
         #expect(await storage.storeCallCount == 1)
         #expect(await storage.clearSessionCallCount == 1)

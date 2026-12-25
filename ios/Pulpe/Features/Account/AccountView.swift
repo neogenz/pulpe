@@ -7,6 +7,7 @@ struct AccountView: View {
     @Environment(TagStore.self) private var tagStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showLogoutConfirmation = false
     @State private var isDebugVisible = false
     @State private var debugToggleTrigger = false
@@ -36,9 +37,7 @@ struct AccountView: View {
         }
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(AppLocale.string("Compte"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Compte")
         .alert("Déconnexion", isPresented: $showLogoutConfirmation) {
             Button("Annuler", role: .cancel) { }
             Button("Se déconnecter") {
@@ -89,6 +88,11 @@ extension AccountView {
         let user = appState.currentUser
         let email = (user?.email).flatMap { $0.isEmpty ? nil : $0 } ?? AppLocale.string("Non connecté(e)")
         let firstName = FirstNameResolver.normalized(user?.firstName)
+        // Beside it at accessibility sizes, the button left the name a column so thin it broke mid-word.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.lg))
         return HStack(spacing: DesignTokens.Spacing.lg) {
             // Decorative: the name and email beside it carry the identity.
             ProfileAvatar(
@@ -98,49 +102,49 @@ extension AccountView {
                 diameter: DesignTokens.IconSize.statusDisc,
                 background: .accentWash,
                 foreground: .accentInk,
-                font: PulpeTypography.amountXL
+                font: PulpeTypography.profileInitial
             )
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                if let firstName {
-                    Text(firstName)
-                        .font(PulpeTypography.title3)
-                        .foregroundStyle(Color.textPrimary)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    if let firstName {
+                        Text(firstName)
+                            .font(PulpeTypography.profileName)
+                            .foregroundStyle(Color.textPrimary)
+                    }
+                    Text(email)
+                        .font(PulpeTypography.footnote)
+                        .foregroundStyle(Color.textSecondary)
+                        .lineLimit(stacks ? nil : 1)
+                        .truncationMode(.middle)
                 }
-                Text(email)
-                    .font(PulpeTypography.bannerText)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                showEditFirstName = true
-            } label: {
-                Text(firstName == nil ? "Ajouter" : "Modifier")
-                    .font(PulpeTypography.buttonSecondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(Color.accentInk)
-                    .padding(.horizontal, DesignTokens.Spacing.md)
-                    .padding(.vertical, DesignTokens.Spacing.sm)
-                    .background(Color.accentWash, in: Capsule())
+                Button {
+                    showEditFirstName = true
+                } label: {
+                    Text(firstName == nil ? "Ajouter" : "Modifier")
+                        .font(PulpeTypography.labelLarge)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        // The largest German word is wider than the folded Duo's card: it shrinks there.
+                        .fixedSize(horizontal: !stacks, vertical: !stacks)
+                        .foregroundStyle(Color.accentInk)
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                        .background(Color.accentWash, in: Capsule())
+                }
+                .frame(minHeight: DesignTokens.TapTarget.minimum)
+                .contentShape(Capsule())
+                .plainPressedButtonStyle()
+                .accessibilityLabel(Text(firstName == nil ? "Ajouter un prénom" : "Modifier"))
+                .accessibilityIdentifier(firstName == nil ? "addFirstNameButton" : "editFirstNameButton")
             }
-            .frame(minHeight: DesignTokens.TapTarget.minimum)
-            .contentShape(Capsule())
-            .plainPressedButtonStyle()
-            .accessibilityLabel(Text(firstName == nil ? "Ajouter un prénom" : "Modifier"))
-            .accessibilityIdentifier(firstName == nil ? "addFirstNameButton" : "editFirstNameButton")
         }
         .padding(DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity)
-        .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.surface)
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface)
-                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-        }
+        .pulpeSurfaceCard()
     }
 }
 
@@ -281,15 +285,11 @@ extension AccountView {
     private var logoutButton: some View {
         Button { showLogoutConfirmation = true } label: {
             Text("Se déconnecter")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.accentInk)
+                .font(PulpeTypography.rowTitle)
+                .foregroundStyle(Color.pulpePrimary)
                 .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum)
                 .padding(.vertical, DesignTokens.Spacing.sm)
-                .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card)
-                        .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-                }
+                .pulpeSurfaceCard()
         }
         .contentShape(Rectangle())
         .plainPressedButtonStyle()
@@ -299,8 +299,8 @@ extension AccountView {
     private var versionFooter: some View {
         VStack(spacing: DesignTokens.Spacing.sm) {
             Text("Pulpe \(AppConfiguration.appVersion) · iOS \(Self.iOSVersion)")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textTertiary)
+                .font(PulpeTypography.footnote)
+                .foregroundStyle(Color.textSecondary)
                 .onLongPressGesture(minimumDuration: 5) {
                     debugToggleTrigger.toggle()
                     withAnimation(DesignTokens.Animation.smoothEaseInOut) {

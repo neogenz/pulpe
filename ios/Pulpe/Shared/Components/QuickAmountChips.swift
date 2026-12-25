@@ -7,24 +7,16 @@ struct QuickAmountChips<Field: Hashable>: View {
     @Binding var amountText: String
     var focus: FocusState<Field?>.Binding
     var amountField: Field
-    var color: Color = .pulpePrimary
     var currency: SupportedCurrency = .chf
 
     @State private var pendingQuickAmount: Int?
     @State private var selectionTrigger = false
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     private let quickAmounts = DesignTokens.AmountInput.quickAmounts
 
     var body: some View {
-        // One row of equal chips; at accessibility sizes they no longer fit side by side and wrap.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(ChipFlowLayout())
-            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
-        layout {
+        ChipFlowLayout {
             ForEach(quickAmounts, id: \.self) { quickAmount in
-                let isSelected = amount == Decimal(quickAmount)
                 Button {
                     selectionTrigger.toggle()
                     if focus.wrappedValue == amountField {
@@ -35,27 +27,10 @@ struct QuickAmountChips<Field: Hashable>: View {
                         amountText = "\(quickAmount)"
                     }
                 } label: {
-                    Text("\(quickAmount) \(currency.symbol)")
-                        .font(PulpeTypography.labelLarge)
-                        .fixedSize()
-                        .padding(.horizontal, DesignTokens.Spacing.md)
-                        .padding(.vertical, DesignTokens.Spacing.sm)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.surfaceContainer)
-                        .foregroundStyle(isSelected ? color : Color.onSurfaceVariant)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule().strokeBorder(
-                                isSelected
-                                    ? color.opacity(DesignTokens.Opacity.strong)
-                                    : Color.outlineVariant.opacity(0.6),
-                                lineWidth: DesignTokens.BorderWidth.thin
-                            )
-                        )
+                    chip(quickAmount)
                 }
-                .frame(minHeight: DesignTokens.TapTarget.minimum)
-                .contentShape(Capsule())
                 .plainPressedButtonStyle()
+                .accessibilityAddTraits(amount == Decimal(quickAmount) ? .isSelected : [])
                 .accessibilityHint("Définir le montant à \(quickAmount) \(currency.rawValue)")
             }
         }
@@ -68,6 +43,16 @@ struct QuickAmountChips<Field: Hashable>: View {
                 pendingQuickAmount = nil
             }
         }
+    }
+
+    /// The ring says it is picked: a check would push the last chip to a second line.
+    private func chip(_ quickAmount: Int) -> some View {
+        var chip = PulpeChip(
+            label: "\(quickAmount) \(currency.symbol)",
+            style: amount == Decimal(quickAmount) ? .selected : .outlined
+        )
+        chip.marksSelection = false
+        return chip
     }
 }
 
@@ -84,8 +69,7 @@ private enum QuickAmountChipsPreviewField: Hashable {
         amount: $amount,
         amountText: $amountText,
         focus: $focusedField,
-        amountField: .amount,
-        color: .pulpePrimary
+        amountField: .amount
     )
     .padding()
 }

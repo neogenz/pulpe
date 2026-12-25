@@ -18,6 +18,8 @@ struct PointRow: View {
     /// line both up with the discs and titles of its other rows.
     var leadingInset = DesignTokens.Spacing.xs
     var textGap = DesignTokens.Spacing.xs
+    /// Off in the Home « À faire » card, where only its summary rows carry one (V2 `Main`).
+    var showsChevron = true
     @Environment(\.amountsHidden) var amountsHidden
     let onToggle: () -> Void
     let onOpen: () -> Void
@@ -31,6 +33,7 @@ struct PointRow: View {
                     title: title,
                     subtitle: amountsHidden && subtitleHasAmount ? nil : subtitle,
                     subtitleTint: isOverrun ? .financialOverBudget : .textSecondary,
+                    showsChevron: showsChevron,
                     trailing: { Text(Self.amountText(amount, isIncome: isIncome)).sensitiveAmount() }
                 )
             }

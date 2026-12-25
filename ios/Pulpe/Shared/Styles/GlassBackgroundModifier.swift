@@ -22,3 +22,20 @@ extension View {
         modifier(GlassBackgroundModifier(tint: tint))
     }
 }
+
+extension ToolbarContent {
+    /// Takes a bar item out of the iOS 26 glass it would share with its neighbours, so a control
+    /// that draws its own fill (an avatar disc) shows as drawn. Before iOS 26 there is no glass.
+    @ToolbarContentBuilder
+    func sharedBackgroundHiddenWhereAvailable() -> some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}

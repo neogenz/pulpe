@@ -24,8 +24,8 @@ struct BudgetLinePresentationTests {
     @Test(
         "the row speaks its recurrence between the kind and the name",
         arguments: [
-            (TransactionRecurrence.fixed, "Mensuel"),
-            (TransactionRecurrence.oneOff, "Ponctuel"),
+            (TransactionRecurrence.fixed, "Chaque mois"),
+            (TransactionRecurrence.oneOff, "Une fois"),
         ]
     )
     func accessibilityLabel_whenRecurrence_speaksItAfterTheKind(
@@ -46,7 +46,7 @@ struct BudgetLinePresentationTests {
                 isSavingsWithdrawalIncome: false
             ) == nil
         )
-        #expect(label().contains("Mensuel"))
+        #expect(label().contains("Chaque mois"))
     }
 
     /// Only one rhythm has a glyph. The word is the whole of what a ponctuel line
@@ -103,92 +103,42 @@ struct BudgetLinePresentationTests {
         #expect(SpreadAffordanceButton.title(for: kind) == expected)
     }
 
-    @Test("compact consumption keeps the percentage through exactly 100 percent")
-    func consumptionSummary_whenAtLimit_keepsPercentage() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 100,
-            available: 0,
-            percentage: 100
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "100 CHF dépensés · 100% utilisé"
-        )
-    }
-
-    @Test("compact consumption replaces overflow percentage with the exceeded amount")
-    func consumptionSummary_whenOverBudget_showsExceededAmount() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 343,
-            available: -304,
-            percentage: 879
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "343 CHF dépensés · Dépassé de 304 CHF"
-        )
-    }
-
-    @Test("a real fractional overrun keeps its cents")
-    func consumptionSummary_whenOverBudgetByFiveCents_showsFiveCents() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 58.55,
-            available: -0.05,
-            percentage: 100.09
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "58.55 CHF dépensés · Dépassé de 0.05 CHF"
-        )
-    }
-
-    @Test("sub-cent dust stays neutral")
-    func consumptionSummary_whenSubCentNegative_doesNotClaimAnOverrun() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 58.504,
-            available: -0.004,
-            percentage: 100.006
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "58.50 CHF dépensés · 100% utilisé"
-        )
-    }
-
-    // MARK: - V2 row: one fact, max(planned, spent)
+    // MARK: - V2 row: one fact, one figure
 
     private func row(
         amount: Decimal,
         allocated: Decimal,
         kind: TransactionKind = .expense,
-        recurrence: TransactionRecurrence = .fixed,
-        isPointed: Bool = false
+        recurrence: TransactionRecurrence = .fixed
     ) -> BudgetLineRowPresentation {
         BudgetLineRowPresentation(
             line: TestDataFactory.createBudgetLine(amount: amount, kind: kind, recurrence: recurrence),
             consumption: BudgetFormulas.Consumption(
                 allocated: allocated,
-                available: (amount - allocated).rounded(2),
+                available: amount - allocated,
                 percentage: 0
             ),
             savingsGoalName: nil,
-            isPointed: isPointed,
             currency: .chf
         )
     }
 
-    @Test("an overspent prévision says by how much, in the ocre, and shows what was spent")
+    @Test("an overspent prévision says by how much, in the ocre, and keeps its forecast")
     func row_whenOverspent_statesTheOverrun() {
         let result = row(amount: 600, allocated: 664.20)
 
         #expect(result.subtitle == "64.20 au-delà du prévu")
         #expect(result.isOver)
         #expect(result.progress == 1)
-        #expect(result.amount == "664.20")
+        #expect(result.amount == "600")
+        #expect(result.spokenAmount == "600 CHF")
+    }
+
+    @Test("an income or a saving that went over what was planned shows what came in")
+    func row_whenMoreReceivedThanPlanned_showsWhatCameIn() {
+        #expect(row(amount: 5000, allocated: 5200, kind: .income).amount == "+5’200")
+        #expect(row(amount: 500, allocated: 588, kind: .saving).amount == "588")
+        #expect(row(amount: 500, allocated: 588, kind: .saving).spokenAmount == "588 CHF")
     }
 
     @Test("a prévision being consumed says what is left and keeps its planned amount")
@@ -200,11 +150,31 @@ struct BudgetLinePresentationTests {
         #expect(result.amount == "120")
     }
 
-    @Test("an untouched line states its rhythm, then that it is pointed; an income keeps its +")
+    @Test("an untouched line states its rhythm alone, pointed or not; an income keeps its +")
     func row_whenUntouched_statesTheRhythm() {
-        #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Ponctuel")
-        #expect(row(amount: 6200, allocated: 0, kind: .income, isPointed: true).subtitle == "Mensuel · pointé")
+        #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Une fois")
+        #expect(row(amount: 6200, allocated: 0, kind: .income).subtitle == "Chaque mois")
         #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200")
         #expect(row(amount: 80, allocated: 0).progress == nil)
+    }
+
+    @Test("over starts at the first cent: spent to the last one, or past it by dust, stays neutral")
+    func row_atTheLimit_isOverFromTheFirstCent() throws {
+        let cents = try #require(Decimal(string: "600.05"))
+        let dust = try #require(Decimal(string: "600.004"))
+
+        #expect(!row(amount: 600, allocated: 600).isOver)
+        #expect(row(amount: 600, allocated: 600).progress == 1)
+        #expect(!row(amount: 600, allocated: dust).isOver)
+        #expect(row(amount: 600, allocated: cents).isOver)
+        #expect(row(amount: 600, allocated: cents).subtitle == "0.05 au-delà du prévu")
+    }
+
+    @Test("hidden amounts mask the captions that state one, and only those")
+    func row_masksOnlyACaptionWithAnAmount() {
+        #expect(row(amount: 600, allocated: 664.20).subtitleHasAmount)
+        #expect(row(amount: 120, allocated: 32).subtitleHasAmount)
+        #expect(!row(amount: 6200, allocated: 0, kind: .income).subtitleHasAmount)
+        #expect(!row(amount: 500, allocated: 588, kind: .saving).subtitleHasAmount)
     }
 }
