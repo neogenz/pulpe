@@ -41,7 +41,6 @@ function makeSaltRepo(userId: string, salt: Buffer) {
     upsertSalt: mock(() => Promise.resolve()),
     updateWrappedDEK: mock(() => Promise.resolve()),
     updateWrappedDEKIfNull: mock(() => Promise.resolve(true)),
-    hasRecoveryKey: mock(() => Promise.resolve(false)),
     updateKeyCheckIfNull: mock(() => Promise.resolve()),
   };
 }

@@ -20,7 +20,6 @@ import { ChangePinUseCase } from './application/change-pin.use-case';
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
 import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -151,10 +150,6 @@ async function bootstrapApp(
       RegenerateRecoveryKeyUseCase,
       RecoverWithRecoveryKeyUseCase,
       ChangePinUseCase,
-      {
-        provide: ENCRYPTION_KEY_REPOSITORY,
-        useExisting: SupabaseEncryptionKeyRepository,
-      },
       // PIN change and recovery cut the agent connections; this suite asserts
       // the repository error contract, not that revocation.
       {
@@ -245,15 +240,6 @@ function assertGenericRepositoryFailure(body: Record<string, unknown>): void {
 const dbFailure: SupabaseResult = {
   data: null,
   error: { code: LEAKY_SUPABASE_CODE, message: LEAKY_SUPABASE_MESSAGE },
-};
-
-const saltOk: SupabaseResult = {
-  data: {
-    salt: SALT_HEX,
-    kdf_iterations: KDF_ITERATIONS,
-    key_check: null,
-  },
-  error: null,
 };
 
 const saltOkWithRow: SupabaseResult = {
@@ -360,7 +346,7 @@ describe('Encryption repo error contract (HI-03 regression armor)', () => {
   });
 
   describe('GET /api/v1/encryption/salt', () => {
-    it('returns 500 sanitized envelope when findSaltByUserId errors first', async () => {
+    it('returns 500 sanitized envelope when the first read errors', async () => {
       activeApp = await bootstrapApp([dbFailure]);
 
       const res = await request(activeApp.getHttpServer())
@@ -372,9 +358,11 @@ describe('Encryption repo error contract (HI-03 regression armor)', () => {
 
     it('returns 200 with salt, kdfIterations, hasRecoveryKey on happy path', async () => {
       activeApp = await bootstrapApp([
-        saltOk,
         {
-          data: { wrapped_dek: 'some-wrapped-ciphertext' },
+          data: {
+            ...(saltOkWithRow.data as object),
+            wrapped_dek: 'some-wrapped-ciphertext',
+          },
           error: null,
         },
       ]);

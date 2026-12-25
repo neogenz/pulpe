@@ -26,8 +26,8 @@ anything, while the ESLint copy of the layer rules resolved no import without ex
   private, and what it shares is in the `exports` of its NestJS module.
 - **A consumer that must see less asks for less.** It types the parameter with `Pick<Class, ...>`
   and injects it with `@Inject(Class)`.
-- **A token stays when there is something to hide or no class to name:** `ENCRYPTION_PORT`,
-  `ENCRYPTION_KEY_REPOSITORY` and `OAUTH_AUTHORIZATION_PORT` hide key and session primitives,
+- **A token stays when there is something to hide or no class to name:** `ENCRYPTION_PORT`
+  and `OAUTH_AUTHORIZATION_PORT` hide key and session primitives,
   `STATEMENT_PARSER` hides the bank file format, `CLOCK` is a function, `MCP_TOOLS` is a list.
   Those interfaces live in `domain/ports/`.
 - **A use case exists for a rule, a composition or a log line.** One that only forwards a call goes,

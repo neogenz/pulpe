@@ -118,7 +118,6 @@ const createMockRepository = (overrides?: {
   upsertSalt?: ReturnType<typeof mock>;
   updateWrappedDEK?: ReturnType<typeof mock>;
   updateWrappedDEKIfNull?: ReturnType<typeof mock>;
-  hasRecoveryKey?: ReturnType<typeof mock>;
   updateKeyCheckIfNull?: ReturnType<typeof mock>;
   initializeVaultIfEmpty?: ReturnType<typeof mock>;
   rekeyUserData?: ReturnType<typeof mock>;
@@ -144,8 +143,6 @@ const createMockRepository = (overrides?: {
           overrides.updateWrappedDEK!(userId, wrappedDEK),
         )
       : mock(() => Promise.resolve(true))),
-  hasRecoveryKey:
-    overrides?.hasRecoveryKey ?? mock(() => Promise.resolve(false)),
   updateKeyCheckIfNull:
     overrides?.updateKeyCheckIfNull ?? mock(() => Promise.resolve()),
   initializeVaultIfEmpty:
@@ -893,16 +890,16 @@ describe('AesGcmCryptoService', () => {
   describe('getUserSalt', () => {
     it('should return existing salt, iterations, and hasRecoveryKey=false when no recovery key', async () => {
       const existingSalt = randomBytes(16).toString('hex');
-      const findSaltByUserId = mock(() =>
+      const findByUserId = mock(() =>
         Promise.resolve({
           salt: existingSalt,
           kdf_iterations: 600000,
+          wrapped_dek: null,
           key_check: null,
         }),
       );
-      const hasRecoveryKey = mock(() => Promise.resolve(false));
 
-      const repo = createMockRepository({ findSaltByUserId, hasRecoveryKey });
+      const repo = createMockRepository({ findByUserId });
 
       service = new AesGcmCryptoService(
         createMockLogger() as any,
@@ -918,16 +915,16 @@ describe('AesGcmCryptoService', () => {
 
     it('should return hasRecoveryKey=true when user has recovery key', async () => {
       const existingSalt = randomBytes(16).toString('hex');
-      const findSaltByUserId = mock(() =>
+      const findByUserId = mock(() =>
         Promise.resolve({
           salt: existingSalt,
           kdf_iterations: 600000,
+          wrapped_dek: 'wrapped',
           key_check: null,
         }),
       );
-      const hasRecoveryKey = mock(() => Promise.resolve(true));
 
-      const repo = createMockRepository({ findSaltByUserId, hasRecoveryKey });
+      const repo = createMockRepository({ findByUserId });
 
       service = new AesGcmCryptoService(
         createMockLogger() as any,
@@ -954,12 +951,11 @@ describe('AesGcmCryptoService', () => {
         });
       });
       const upsertSalt = mock(() => Promise.resolve());
-      const hasRecoveryKey = mock(() => Promise.resolve(false));
 
       const repo = createMockRepository({
         findSaltByUserId,
+        findByUserId: mock(() => Promise.resolve(null)),
         upsertSalt,
-        hasRecoveryKey,
       });
 
       service = new AesGcmCryptoService(
@@ -969,8 +965,7 @@ describe('AesGcmCryptoService', () => {
       );
 
       const result = await service.getUserSalt(TEST_USER_ID);
-      expect(result.salt).toBeDefined();
-      expect(result.salt.length).toBe(32); // 16 bytes hex = 32 chars
+      expect(result.salt).toBe(generatedSalt);
       expect(result.kdfIterations).toBe(600000);
       expect(result.hasRecoveryKey).toBe(false);
       expect(upsertSalt).toHaveBeenCalled();

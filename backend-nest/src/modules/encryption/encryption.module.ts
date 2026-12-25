@@ -4,7 +4,6 @@ import { EncryptionController } from './infrastructure/http/encryption.controlle
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { ENCRYPTION_PORT } from './domain/ports/encryption.port';
-import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
 import { ValidateUserKeyUseCase } from './application/validate-user-key.use-case';
 import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
@@ -24,10 +23,6 @@ import { ChangePinUseCase } from './application/change-pin.use-case';
     RecoverWithRecoveryKeyUseCase,
     ChangePinUseCase,
     { provide: ENCRYPTION_PORT, useExisting: AesGcmCryptoService },
-    {
-      provide: ENCRYPTION_KEY_REPOSITORY,
-      useExisting: SupabaseEncryptionKeyRepository,
-    },
   ],
   exports: [ENCRYPTION_PORT],
 })

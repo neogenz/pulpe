@@ -46,10 +46,7 @@ import { SetupRecoveryKeyUseCase } from '../../application/setup-recovery-key.us
 import { RegenerateRecoveryKeyUseCase } from '../../application/regenerate-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from '../../application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from '../../application/change-pin.use-case';
-import {
-  ENCRYPTION_KEY_REPOSITORY,
-  type EncryptionKeyRepositoryPort,
-} from '../../domain/ports/encryption-key-repository.port';
+import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
 import { AesGcmCryptoService } from '../crypto/aes-gcm.crypto-service';
 
 const CLIENT_KEY_LENGTH = 32;
@@ -69,8 +66,11 @@ const HEX_KEY_REGEX = /^[0-9a-f]{64}$/i;
 })
 export class EncryptionController {
   constructor(
-    @Inject(ENCRYPTION_KEY_REPOSITORY)
-    private readonly encryptionKeys: EncryptionKeyRepositoryPort,
+    @Inject(SupabaseEncryptionKeyRepository)
+    private readonly encryptionKeys: Pick<
+      SupabaseEncryptionKeyRepository,
+      'getVaultStatus'
+    >,
     private readonly crypto: AesGcmCryptoService,
     private readonly validateUserKeyUseCase: ValidateUserKeyUseCase,
     private readonly setupRecoveryKeyUseCase: SetupRecoveryKeyUseCase,

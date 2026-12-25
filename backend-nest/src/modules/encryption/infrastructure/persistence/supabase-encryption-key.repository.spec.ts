@@ -1,612 +1,234 @@
-import { describe, it, expect, beforeEach, mock } from 'bun:test';
+import { describe, it, expect, mock } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { SupabaseService } from '@modules/supabase/supabase.service';
-import { BusinessException } from '@common/exceptions/business.exception';
-
+import type { BusinessException } from '@common/exceptions/business.exception';
+import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { SupabaseEncryptionKeyRepository } from './supabase-encryption-key.repository';
 
 const USER_ID = 'user-1';
 
-type Spy = ReturnType<typeof mock>;
-
-interface SupabaseResult<T> {
-  data: T | null;
-  error: { code?: string; message?: string } | null;
-}
-
-interface QueryBuilderSpies {
-  select: Spy;
-  eq: Spy;
-  is: Spy;
-  update: Spy;
-  upsert: Spy;
-  single: Spy;
-  maybeSingle: Spy;
-}
-
-/**
- * Builds a chainable Supabase query mock. Each fluent method (`select`, `eq`,
- * `is`, `update`, `upsert`) is a *separate* spy returning the same builder, so
- * tests can assert the exact arguments passed at each chain step (catches
- * regressions where `.eq('user_id', userId)` is dropped on a service-role
- * write — that would silently bypass the per-row user filter).
- *
- * Terminators (`single`, `maybeSingle`) resolve to the provided result. Plain
- * awaits on the builder (e.g. `await supabase.from(...).update(...).eq(...)`)
- * also resolve to the result via the `then` shim.
- */
-function buildQueryBuilder<T>(result: SupabaseResult<T>): {
-  builder: Record<string, unknown>;
-  spies: QueryBuilderSpies;
-} {
-  const builder: Record<string, unknown> = {};
-  const spies: QueryBuilderSpies = {
-    select: mock(() => builder),
-    eq: mock(() => builder),
-    is: mock(() => builder),
-    update: mock(() => builder),
-    upsert: mock(() => builder),
-    single: mock(() => Promise.resolve(result)),
-    maybeSingle: mock(() => Promise.resolve(result)),
+/** Each step of the query is its own spy: a dropped user filter would reach every account. */
+function setup(result: { data: unknown; error: object | null }) {
+  const query: Record<string, unknown> = {
+    then: (...handlers: Parameters<Promise<unknown>['then']>) =>
+      Promise.resolve(result).then(...handlers),
   };
-  builder.select = spies.select;
-  builder.eq = spies.eq;
-  builder.is = spies.is;
-  builder.update = spies.update;
-  builder.upsert = spies.upsert;
-  builder.single = spies.single;
-  builder.maybeSingle = spies.maybeSingle;
-  // Allow `await builder` (used by `update().eq(...)` paths that don't call
-  // `.single()`/`.maybeSingle()`).
-  builder.then = (
-    onFulfilled: (value: SupabaseResult<T>) => unknown,
-    onRejected?: (reason: unknown) => unknown,
-  ) => Promise.resolve(result).then(onFulfilled, onRejected);
-  return { builder, spies };
+  const step = () => mock((..._args: unknown[]) => query);
+  const steps = {
+    select: step(),
+    eq: step(),
+    is: step(),
+    update: step(),
+    upsert: step(),
+    single: step(),
+    maybeSingle: step(),
+  };
+  Object.assign(query, steps);
+  const from = mock((_table: string) => query);
+  const rpc = mock(async (..._args: unknown[]) => result);
+  const repo = new SupabaseEncryptionKeyRepository({
+    getServiceRoleClient: () => ({ from, rpc }),
+  } as unknown as SupabaseService);
+  return { repo, from, rpc, ...steps };
 }
 
-function buildServiceRoleClient<T>(result: SupabaseResult<T>) {
-  const { builder, spies } = buildQueryBuilder(result);
-  const from = mock(() => builder);
-  return { from, builder, spies };
-}
-
-function expectRepositoryFailure(
-  exception: unknown,
-  operation: string,
-  cause: { code?: string; message?: string },
-): asserts exception is BusinessException {
-  expect(exception).toBeInstanceOf(BusinessException);
-  const ex = exception as BusinessException;
-  expect(ex.code).toBe(ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE.code);
-  expect(ex.code).toBe('ERR_ENCRYPTION_REPOSITORY_FAILURE');
-  expect(ex.message).toBe('Encryption key store unavailable');
-  expect(ex.details).toBeUndefined();
-  expect(ex.loggingContext.userId).toBe(USER_ID);
-  expect(ex.loggingContext.operation).toBe(operation);
-  expect(ex.cause).toBe(cause);
-}
-
-async function captureRejection(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-    throw new Error('expected promise to reject');
-  } catch (error) {
-    return error;
-  }
-}
+const found = (data: unknown) => setup({ data, error: null });
+const NO_ROW = {
+  data: null,
+  error: { code: 'PGRST116', message: 'not found' },
+};
 
 describe('SupabaseEncryptionKeyRepository', () => {
-  let repo: SupabaseEncryptionKeyRepository;
-  let supabaseService: SupabaseService;
+  it.each([
+    [
+      'findSaltByUserId',
+      (r: SupabaseEncryptionKeyRepository) => r.findSaltByUserId(USER_ID),
+    ],
+    [
+      'findByUserId',
+      (r: SupabaseEncryptionKeyRepository) => r.findByUserId(USER_ID),
+    ],
+    [
+      'upsertSalt',
+      (r: SupabaseEncryptionKeyRepository) =>
+        r.upsertSalt(USER_ID, 'SECRET', 1),
+    ],
+    [
+      'updateWrappedDEK',
+      (r: SupabaseEncryptionKeyRepository) =>
+        r.updateWrappedDEK(USER_ID, 'SECRET'),
+    ],
+    [
+      'updateWrappedDEKIfNull',
+      (r: SupabaseEncryptionKeyRepository) =>
+        r.updateWrappedDEKIfNull(USER_ID, 'SECRET'),
+    ],
+    [
+      'updateKeyCheckIfNull',
+      (r: SupabaseEncryptionKeyRepository) =>
+        r.updateKeyCheckIfNull(USER_ID, 'SECRET'),
+    ],
+    [
+      'initializeVaultIfEmpty',
+      (r: SupabaseEncryptionKeyRepository) =>
+        r.initializeVaultIfEmpty(USER_ID, 'SECRET', 'SECRET'),
+    ],
+  ])(
+    '%s answers a database error with one opaque failure',
+    async (operation, call) => {
+      for (const dbError of [
+        { code: '40001', message: 'serialization failure' },
+        {},
+      ]) {
+        const { repo } = setup({ data: null, error: dbError });
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SupabaseEncryptionKeyRepository,
-        {
-          provide: SupabaseService,
-          useValue: {
-            getServiceRoleClient: mock() as ReturnType<typeof mock>,
-          },
-        },
-      ],
-    }).compile();
+        const failure = (await call(repo).then(
+          () => null,
+          (error: unknown) => error,
+        )) as BusinessException;
 
-    repo = module.get(SupabaseEncryptionKeyRepository);
-    supabaseService = module.get(SupabaseService);
-  });
+        expect(failure.code).toBe('ERR_ENCRYPTION_REPOSITORY_FAILURE');
+        expect(failure.message).toBe('Encryption key store unavailable');
+        expect(failure.details).toBeUndefined();
+        expect(failure.loggingContext).toEqual({ userId: USER_ID, operation });
+        expect(failure.cause).toBe(dbError);
+        expect(JSON.stringify(failure)).not.toContain('SECRET');
+      }
+    },
+  );
 
-  describe('findSaltByUserId', () => {
-    it('returns the salt projection on success', async () => {
+  describe('reads', () => {
+    it('reads the row of the user, the wrapped key only when it is needed', async () => {
       const row = { salt: 'abc', kdf_iterations: 600_000, key_check: null };
-      const { from } = buildServiceRoleClient({ data: row, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+      const { repo, from, select, eq } = found(row);
 
-      const result = await repo.findSaltByUserId(USER_ID);
-
-      expect(result).toEqual(row);
-      expect(from).toHaveBeenCalledWith('user_encryption_key');
-    });
-
-    it('returns null on PGRST116 (not found)', async () => {
-      const { from } = buildServiceRoleClient({
-        data: null,
-        error: { code: 'PGRST116', message: 'not found' },
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.findSaltByUserId(USER_ID);
-
-      expect(result).toBeNull();
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '23505', message: 'duplicate key' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(repo.findSaltByUserId(USER_ID));
-
-      expectRepositoryFailure(exception, 'findSaltByUserId', dbError);
-    });
-
-    it('accepts an error without code nor message', async () => {
-      const dbError = {} as { code?: string; message?: string };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(repo.findSaltByUserId(USER_ID));
-
-      expect(exception).toBeInstanceOf(BusinessException);
-      const ex = exception as BusinessException;
-      expect(ex.code).toBe(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE.code,
-      );
-      expect(ex.message).toBe('Encryption key store unavailable');
-      expect(ex.loggingContext.userId).toBe(USER_ID);
-      expect(ex.loggingContext.operation).toBe('findSaltByUserId');
-      expect(ex.cause).toBe(dbError);
-    });
-  });
-
-  describe('upsertSalt', () => {
-    it('resolves on success', async () => {
-      const { from } = buildServiceRoleClient({ data: null, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      await repo.upsertSalt(USER_ID, 'deadbeef', 600_000);
+      expect(await repo.findSaltByUserId(USER_ID)).toEqual(row);
+      expect(await repo.findByUserId(USER_ID)).toEqual(row as never);
 
       expect(from).toHaveBeenCalledWith('user_encryption_key');
+      expect(select.mock.calls).toEqual([
+        ['salt, kdf_iterations, key_check'],
+        ['salt, kdf_iterations, wrapped_dek, key_check'],
+      ]);
+      expect(eq.mock.calls).toEqual([
+        ['user_id', USER_ID],
+        ['user_id', USER_ID],
+      ]);
     });
 
-    it('upserts the row keyed on user_id with the salt + iterations payload', async () => {
-      const { from, spies } = buildServiceRoleClient({
-        data: null,
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+    it('answers null when the user has no row', async () => {
+      const { repo } = setup(NO_ROW);
 
-      await repo.upsertSalt(USER_ID, 'deadbeef', 600_000);
-
-      expect(spies.upsert).toHaveBeenCalledTimes(1);
-      expect(spies.upsert).toHaveBeenCalledWith(
-        {
-          user_id: USER_ID,
-          salt: 'deadbeef',
-          kdf_iterations: 600_000,
-        },
-        { onConflict: 'user_id', ignoreDuplicates: true },
-      );
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '08006', message: 'connection failure' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(
-        repo.upsertSalt(USER_ID, 'deadbeef', 600_000),
-      );
-
-      expectRepositoryFailure(exception, 'upsertSalt', dbError);
-    });
-  });
-
-  describe('findByUserId', () => {
-    it('returns the full projection on success', async () => {
-      const row = {
-        salt: 'abc',
-        kdf_iterations: 600_000,
-        wrapped_dek: 'wrapped',
-        key_check: 'check',
-      };
-      const { from } = buildServiceRoleClient({ data: row, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.findByUserId(USER_ID);
-
-      expect(result).toEqual(row);
-    });
-
-    it('returns null on PGRST116', async () => {
-      const { from } = buildServiceRoleClient({
-        data: null,
-        error: { code: 'PGRST116', message: 'not found' },
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.findByUserId(USER_ID);
-
-      expect(result).toBeNull();
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '42P01', message: 'relation missing' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(repo.findByUserId(USER_ID));
-
-      expectRepositoryFailure(exception, 'findByUserId', dbError);
-    });
-  });
-
-  describe('hasRecoveryKey', () => {
-    it('returns true when a wrapped DEK exists', async () => {
-      const { from } = buildServiceRoleClient({
-        data: { wrapped_dek: 'wrapped' },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.hasRecoveryKey(USER_ID);
-
-      expect(result).toBe(true);
-    });
-
-    it('returns false when wrapped_dek is null', async () => {
-      const { from } = buildServiceRoleClient({
-        data: { wrapped_dek: null },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.hasRecoveryKey(USER_ID);
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false on PGRST116', async () => {
-      const { from } = buildServiceRoleClient({
-        data: null,
-        error: { code: 'PGRST116', message: 'not found' },
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.hasRecoveryKey(USER_ID);
-
-      expect(result).toBe(false);
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '42501', message: 'permission denied' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(repo.hasRecoveryKey(USER_ID));
-
-      expectRepositoryFailure(exception, 'hasRecoveryKey', dbError);
-    });
-  });
-
-  describe('updateWrappedDEK', () => {
-    it('resolves on success', async () => {
-      const { from } = buildServiceRoleClient({ data: null, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      await repo.updateWrappedDEK(USER_ID, 'wrapped');
-
-      expect(from).toHaveBeenCalledWith('user_encryption_key');
-    });
-
-    it('updates wrapped_dek scoped to the userId via .eq("user_id", USER_ID)', async () => {
-      const { from, spies } = buildServiceRoleClient({
-        data: null,
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      await repo.updateWrappedDEK(USER_ID, 'wrapped');
-
-      expect(spies.update).toHaveBeenCalledTimes(1);
-      expect(spies.update).toHaveBeenCalledWith({ wrapped_dek: 'wrapped' });
-      expect(spies.eq).toHaveBeenCalledTimes(1);
-      expect(spies.eq).toHaveBeenCalledWith('user_id', USER_ID);
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '40001', message: 'serialization failure' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(
-        repo.updateWrappedDEK(USER_ID, 'wrapped'),
-      );
-
-      expectRepositoryFailure(exception, 'updateWrappedDEK', dbError);
+      expect(await repo.findSaltByUserId(USER_ID)).toBeNull();
+      expect(await repo.findByUserId(USER_ID)).toBeNull();
     });
   });
 
   describe('getVaultStatus', () => {
-    it('reports pin + recovery configured when both columns are populated', async () => {
-      const { from } = buildServiceRoleClient({
-        data: { key_check: 'check', wrapped_dek: 'wrapped' },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+    it.each([
+      ['check', 'wrapped', [true, true, true]],
+      ['check', null, [true, false, false]],
+      [null, 'wrapped', [false, true, false]],
+      [null, null, [false, false, false]],
+    ])(
+      'reads key_check %p and wrapped_dek %p as %p',
+      async (keyCheck, wrappedDek, flags) => {
+        const { repo } = found({
+          key_check: keyCheck,
+          wrapped_dek: wrappedDek,
+        });
 
-      const result = await repo.getVaultStatus(USER_ID);
+        expect(Object.values(await repo.getVaultStatus(USER_ID))).toEqual(
+          flags,
+        );
+      },
+    );
 
-      expect(result).toEqual({
-        pinCodeConfigured: true,
-        recoveryKeyConfigured: true,
-        vaultCodeConfigured: true,
-      });
-    });
-
-    it('returns all-false on PGRST116 (row missing)', async () => {
-      const { from } = buildServiceRoleClient({
-        data: null,
-        error: { code: 'PGRST116', message: 'not found' },
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.getVaultStatus(USER_ID);
-
-      expect(result).toEqual({
+    it('is all false without a row', async () => {
+      expect(await setup(NO_ROW).repo.getVaultStatus(USER_ID)).toEqual({
         pinCodeConfigured: false,
         recoveryKeyConfigured: false,
         vaultCodeConfigured: false,
       });
     });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '53300', message: 'too many connections' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(repo.getVaultStatus(USER_ID));
-
-      expectRepositoryFailure(exception, 'getVaultStatus', dbError);
-    });
   });
 
-  describe('updateKeyCheckIfNull', () => {
-    it('resolves on success', async () => {
-      const { from } = buildServiceRoleClient({ data: null, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+  describe('writes', () => {
+    it('upserts the salt without replacing one already stored', async () => {
+      const { repo, upsert } = found(null);
+
+      await repo.upsertSalt(USER_ID, 'deadbeef', 600_000);
+
+      expect(upsert.mock.calls).toEqual([
+        [
+          { user_id: USER_ID, salt: 'deadbeef', kdf_iterations: 600_000 },
+          { onConflict: 'user_id', ignoreDuplicates: true },
+        ],
+      ]);
+    });
+
+    it('updates the wrapped key of the user only', async () => {
+      const { repo, update, eq, is } = found(null);
+
+      await repo.updateWrappedDEK(USER_ID, 'wrapped');
+
+      expect(update.mock.calls).toEqual([[{ wrapped_dek: 'wrapped' }]]);
+      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
+      expect(is).not.toHaveBeenCalled();
+    });
+
+    it('writes the key check only over an empty one', async () => {
+      const { repo, update, eq, is } = found(null);
 
       await repo.updateKeyCheckIfNull(USER_ID, 'check');
 
-      expect(from).toHaveBeenCalledWith('user_encryption_key');
+      expect(update.mock.calls).toEqual([
+        [{ key_check: 'check', updated_at: expect.any(String) }],
+      ]);
+      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
+      expect(is.mock.calls).toEqual([['key_check', null]]);
     });
 
-    it('updates key_check guarded on user_id and is(key_check, null)', async () => {
-      const { from, spies } = buildServiceRoleClient({
-        data: null,
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+    it('writes the wrapped key only over an empty one, and says whether it did', async () => {
+      const { repo, update, eq, is, select } = found({ user_id: USER_ID });
 
-      await repo.updateKeyCheckIfNull(USER_ID, 'check');
+      expect(await repo.updateWrappedDEKIfNull(USER_ID, 'wrapped')).toBe(true);
 
-      expect(spies.update).toHaveBeenCalledTimes(1);
-      const updatePayload = spies.update.mock.calls[0]?.[0] as Record<
-        string,
-        unknown
-      >;
-      expect(updatePayload.key_check).toBe('check');
-      expect(typeof updatePayload.updated_at).toBe('string');
-
-      expect(spies.eq).toHaveBeenCalledTimes(1);
-      expect(spies.eq).toHaveBeenCalledWith('user_id', USER_ID);
-
-      expect(spies.is).toHaveBeenCalledTimes(1);
-      expect(spies.is).toHaveBeenCalledWith('key_check', null);
+      expect(update.mock.calls).toEqual([
+        [{ wrapped_dek: 'wrapped', updated_at: expect.any(String) }],
+      ]);
+      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
+      expect(is.mock.calls).toEqual([['wrapped_dek', null]]);
+      expect(select.mock.calls).toEqual([['user_id']]);
+      expect(
+        await found(null).repo.updateWrappedDEKIfNull(USER_ID, 'wrapped'),
+      ).toBe(false);
     });
 
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '23514', message: 'check violation' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
+    it('initializes a vault only when both columns are empty, and says whether it did', async () => {
+      const { repo, update, eq, is, select } = found({ user_id: USER_ID });
 
-      const exception = await captureRejection(
-        repo.updateKeyCheckIfNull(USER_ID, 'check'),
-      );
+      expect(
+        await repo.initializeVaultIfEmpty(USER_ID, 'check', 'wrapped'),
+      ).toBe(true);
 
-      expectRepositoryFailure(exception, 'updateKeyCheckIfNull', dbError);
-    });
-  });
-
-  describe('initializeVaultIfEmpty', () => {
-    it('writes key_check and wrapped_dek in one guarded update', async () => {
-      const { from, spies } = buildServiceRoleClient({
-        data: { user_id: USER_ID },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.initializeVaultIfEmpty(
-        USER_ID,
-        'check',
-        'wrapped',
-      );
-
-      expect(result).toBe(true);
-      expect(spies.update).toHaveBeenCalledTimes(1);
-      expect(spies.update.mock.calls[0]?.[0]).toMatchObject({
-        key_check: 'check',
-        wrapped_dek: 'wrapped',
-      });
-      expect(spies.eq).toHaveBeenCalledWith('user_id', USER_ID);
-      expect(spies.is.mock.calls).toEqual([
+      expect(update.mock.calls).toEqual([
+        [
+          {
+            key_check: 'check',
+            wrapped_dek: 'wrapped',
+            updated_at: expect.any(String),
+          },
+        ],
+      ]);
+      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
+      expect(is.mock.calls).toEqual([
         ['key_check', null],
         ['wrapped_dek', null],
       ]);
-      expect(spies.select).toHaveBeenCalledWith('user_id');
-      expect(spies.maybeSingle).toHaveBeenCalledTimes(1);
-    });
-
-    it('returns false when another request already initialized the vault', async () => {
-      const { from } = buildServiceRoleClient({ data: null, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.initializeVaultIfEmpty(
-        USER_ID,
-        'check',
-        'wrapped',
-      );
-
-      expect(result).toBe(false);
-    });
-
-    it('maps database failures without exposing key material', async () => {
-      const dbError = { code: '40001', message: 'serialization failure' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(
-        repo.initializeVaultIfEmpty(USER_ID, 'SECRET_CHECK', 'SECRET_WRAPPED'),
-      );
-
-      expectRepositoryFailure(exception, 'initializeVaultIfEmpty', dbError);
-      expect(JSON.stringify(exception)).not.toContain('SECRET_CHECK');
-      expect(JSON.stringify(exception)).not.toContain('SECRET_WRAPPED');
-    });
-  });
-
-  describe('updateWrappedDEKIfNull', () => {
-    it('returns true when an update occurred', async () => {
-      const { from } = buildServiceRoleClient({
-        data: { user_id: USER_ID },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.updateWrappedDEKIfNull(USER_ID, 'wrapped');
-
-      expect(result).toBe(true);
-    });
-
-    it('updates wrapped_dek guarded on user_id and is(wrapped_dek, null)', async () => {
-      const { from, spies } = buildServiceRoleClient({
-        data: { user_id: USER_ID },
-        error: null,
-      });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      await repo.updateWrappedDEKIfNull(USER_ID, 'wrapped');
-
-      expect(spies.update).toHaveBeenCalledTimes(1);
-      const updatePayload = spies.update.mock.calls[0]?.[0] as Record<
-        string,
-        unknown
-      >;
-      expect(updatePayload.wrapped_dek).toBe('wrapped');
-      expect(typeof updatePayload.updated_at).toBe('string');
-
-      expect(spies.eq).toHaveBeenCalledTimes(1);
-      expect(spies.eq).toHaveBeenCalledWith('user_id', USER_ID);
-
-      expect(spies.is).toHaveBeenCalledTimes(1);
-      expect(spies.is).toHaveBeenCalledWith('wrapped_dek', null);
-
-      expect(spies.select).toHaveBeenCalledTimes(1);
-      expect(spies.select).toHaveBeenCalledWith('user_id');
-      expect(spies.maybeSingle).toHaveBeenCalledTimes(1);
-    });
-
-    it('returns false when no row matched (wrapped_dek not null)', async () => {
-      const { from } = buildServiceRoleClient({ data: null, error: null });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const result = await repo.updateWrappedDEKIfNull(USER_ID, 'wrapped');
-
-      expect(result).toBe(false);
-    });
-
-    it('throws BusinessException with operation context on supabase error', async () => {
-      const dbError = { code: '57P01', message: 'admin shutdown' };
-      const { from } = buildServiceRoleClient({ data: null, error: dbError });
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ from }),
-      );
-
-      const exception = await captureRejection(
-        repo.updateWrappedDEKIfNull(USER_ID, 'wrapped'),
-      );
-
-      expectRepositoryFailure(exception, 'updateWrappedDEKIfNull', dbError);
+      expect(select.mock.calls).toEqual([['user_id']]);
+      expect(
+        await found(null).repo.initializeVaultIfEmpty(USER_ID, 'c', 'w'),
+      ).toBe(false);
     });
   });
 
@@ -630,10 +252,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
     };
 
     it('rekeys through the v5 RPC with the transfers, the starting amount and the canary', async () => {
-      const rpc = mock(() => Promise.resolve({ data: null, error: null }));
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ rpc }),
-      );
+      const { repo, rpc } = setup({ data: null, error: null });
 
       await repo.rekeyUserData(USER_ID, payloads, 'check-new');
 
@@ -661,20 +280,15 @@ describe('SupabaseEncryptionKeyRepository', () => {
         code: 'P0001',
         message: 'rekey: asset_snapshot holds 1 rows, payload carries 0',
       };
-      const rpc = mock(() => Promise.resolve({ data: null, error: dbError }));
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => ({ rpc }),
-      );
+      const { repo } = setup({ data: null, error: dbError });
 
-      const exception = await captureRejection(
+      await expect(
         repo.rekeyUserData(USER_ID, payloads, 'check-new'),
-      );
-
-      expect(exception).toBeInstanceOf(BusinessException);
-      const ex = exception as BusinessException;
-      expect(ex.code).toBe(ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code);
-      expect(ex.loggingContext.operation).toBe('rekey.rpc_failure');
-      expect(ex.cause).toBe(dbError);
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code,
+        loggingContext: { userId: USER_ID, operation: 'rekey.rpc_failure' },
+        cause: dbError,
+      });
     });
   });
 });

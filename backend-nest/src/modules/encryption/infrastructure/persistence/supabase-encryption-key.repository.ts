@@ -2,12 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { EncryptionKeyRepositoryPort } from '../../domain/ports/encryption-key-repository.port';
-import type {
-  UserEncryptionKey,
-  UserEncryptionSalt,
-  VaultStatus,
-} from '../../domain/encryption.entity';
 import type {
   RekeyAssetSnapshotRpcPayload,
   RekeyAssetTransferRpcPayload,
@@ -31,142 +25,35 @@ export interface RekeyRpcPayloads {
   startingAmount: string | null;
 }
 
+/**
+ * Every access uses the service role, which skips row level security: each
+ * query must filter on the user.
+ */
 @Injectable()
-export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryPort {
-  readonly #supabaseService: SupabaseService;
+export class SupabaseEncryptionKeyRepository {
+  constructor(private readonly supabaseService: SupabaseService) {}
 
-  constructor(supabaseService: SupabaseService) {
-    this.#supabaseService = supabaseService;
-  }
-
-  async findSaltByUserId(userId: string): Promise<UserEncryptionSalt | null> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
+  /** What a key derivation needs. The wrapped key stays in the database. */
+  async findSaltByUserId(userId: string) {
+    const row = await this.#keys()
       .select('salt, kdf_iterations, key_check')
       .eq('user_id', userId)
       .single();
-
-    if (error) {
-      // PGRST116 = "Searched for a single row but found 0 rows" (not found)
-      if (error.code === 'PGRST116') return null;
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'findSaltByUserId' },
-      );
-    }
-    if (!data) return null;
-    return data;
+    return this.#rowOrNull(row, userId, 'findSaltByUserId');
   }
 
-  async upsertSalt(
-    userId: string,
-    saltHex: string,
-    kdfIterations: number,
-  ): Promise<void> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { error } = await supabase.from('user_encryption_key').upsert(
-      {
-        user_id: userId,
-        salt: saltHex,
-        kdf_iterations: kdfIterations,
-      },
-      { onConflict: 'user_id', ignoreDuplicates: true },
-    );
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'upsertSalt' },
-      );
-    }
-  }
-
-  async findByUserId(userId: string): Promise<UserEncryptionKey | null> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
+  async findByUserId(userId: string) {
+    const row = await this.#keys()
       .select('salt, kdf_iterations, wrapped_dek, key_check')
       .eq('user_id', userId)
       .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') return null;
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'findByUserId' },
-      );
-    }
-    return data ?? null;
+    return this.#rowOrNull(row, userId, 'findByUserId');
   }
 
-  async hasRecoveryKey(userId: string): Promise<boolean> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
-      .select('wrapped_dek')
-      .eq('user_id', userId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') return false;
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'hasRecoveryKey' },
-      );
-    }
-    return !!data?.wrapped_dek;
-  }
-
-  async updateWrappedDEK(
-    userId: string,
-    wrappedDEK: string | null,
-  ): Promise<void> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { error } = await supabase
-      .from('user_encryption_key')
-      .update({ wrapped_dek: wrappedDEK })
-      .eq('user_id', userId);
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'updateWrappedDEK' },
-      );
-    }
-  }
-
-  async getVaultStatus(userId: string): Promise<VaultStatus> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
-      .select('key_check, wrapped_dek')
-      .eq('user_id', userId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return {
-          pinCodeConfigured: false,
-          recoveryKeyConfigured: false,
-          vaultCodeConfigured: false,
-        };
-      }
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'getVaultStatus' },
-      );
-    }
-
-    const pinCodeConfigured = data?.key_check != null;
-    const recoveryKeyConfigured = data?.wrapped_dek != null;
-
+  async getVaultStatus(userId: string) {
+    const row = await this.findByUserId(userId);
+    const pinCodeConfigured = row?.key_check != null;
+    const recoveryKeyConfigured = row?.wrapped_dek != null;
     return {
       pinCodeConfigured,
       recoveryKeyConfigured,
@@ -174,31 +61,59 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     };
   }
 
+  /** Keeps the salt already stored: read it again to know which one won. */
+  async upsertSalt(
+    userId: string,
+    saltHex: string,
+    kdfIterations: number,
+  ): Promise<void> {
+    const { error } = await this.#keys().upsert(
+      { user_id: userId, salt: saltHex, kdf_iterations: kdfIterations },
+      { onConflict: 'user_id', ignoreDuplicates: true },
+    );
+    if (error) throw this.#failure(error, userId, 'upsertSalt');
+  }
+
+  async updateWrappedDEK(
+    userId: string,
+    wrappedDEK: string | null,
+  ): Promise<void> {
+    const { error } = await this.#keys()
+      .update({ wrapped_dek: wrappedDEK })
+      .eq('user_id', userId);
+    if (error) throw this.#failure(error, userId, 'updateWrappedDEK');
+  }
+
+  /** False when a recovery key was already stored. */
+  async updateWrappedDEKIfNull(
+    userId: string,
+    wrappedDEK: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.#keys()
+      .update({ wrapped_dek: wrappedDEK, updated_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .is('wrapped_dek', null)
+      .select('user_id')
+      .maybeSingle();
+    if (error) throw this.#failure(error, userId, 'updateWrappedDEKIfNull');
+    return data !== null;
+  }
+
   async updateKeyCheckIfNull(userId: string, keyCheck: string): Promise<void> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { error } = await supabase
-      .from('user_encryption_key')
+    const { error } = await this.#keys()
       .update({ key_check: keyCheck, updated_at: new Date().toISOString() })
       .eq('user_id', userId)
       .is('key_check', null);
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'updateKeyCheckIfNull' },
-      );
-    }
+    if (error) throw this.#failure(error, userId, 'updateKeyCheckIfNull');
   }
 
+  /** False when another request initialized the vault first. */
   async initializeVaultIfEmpty(
     userId: string,
     keyCheck: string,
     wrappedDEK: string,
   ): Promise<boolean> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
+    const { data, error } = await this.#keys()
       .update({
         key_check: keyCheck,
         wrapped_dek: wrappedDEK,
@@ -209,14 +124,7 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
       .is('wrapped_dek', null)
       .select('user_id')
       .maybeSingle();
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'initializeVaultIfEmpty' },
-      );
-    }
+    if (error) throw this.#failure(error, userId, 'initializeVaultIfEmpty');
     return data !== null;
   }
 
@@ -231,7 +139,7 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     payloads: RekeyRpcPayloads,
     keyCheck: string,
   ): Promise<void> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
+    const supabase = this.supabaseService.getServiceRoleClient();
     const { error } = await supabase.rpc(
       'rekey_user_encrypted_data_with_asset_transfers',
       {
@@ -257,26 +165,28 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     }
   }
 
-  async updateWrappedDEKIfNull(
-    userId: string,
-    wrappedDEK: string,
-  ): Promise<boolean> {
-    const supabase = this.#supabaseService.getServiceRoleClient();
-    const { data, error } = await supabase
-      .from('user_encryption_key')
-      .update({ wrapped_dek: wrappedDEK, updated_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .is('wrapped_dek', null)
-      .select('user_id')
-      .maybeSingle();
+  #keys() {
+    return this.supabaseService
+      .getServiceRoleClient()
+      .from('user_encryption_key');
+  }
 
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        error,
-        { userId, operation: 'updateWrappedDEKIfNull' },
-      );
+  #rowOrNull<Row>(
+    { data, error }: { data: Row | null; error: { code?: string } | null },
+    userId: string,
+    operation: string,
+  ): Row | null {
+    // PGRST116: `.single()` found no row.
+    if (error && error.code !== 'PGRST116') {
+      throw this.#failure(error, userId, operation);
     }
-    return data !== null;
+    return data;
+  }
+
+  #failure(error: unknown, userId: string, operation: string) {
+    return queryFailed(ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE, error, {
+      userId,
+      operation,
+    });
   }
 }

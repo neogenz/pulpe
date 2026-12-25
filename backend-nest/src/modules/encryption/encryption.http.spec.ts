@@ -16,7 +16,7 @@ import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-ca
 import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from './application/change-pin.use-case';
-import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
+import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -112,7 +112,10 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     controllers: [EncryptionController],
     providers: [
-      { provide: ENCRYPTION_KEY_REPOSITORY, useValue: mocks.encryptionKeys },
+      {
+        provide: SupabaseEncryptionKeyRepository,
+        useValue: mocks.encryptionKeys,
+      },
       { provide: AesGcmCryptoService, useValue: mocks.crypto },
       { provide: ValidateUserKeyUseCase, useValue: mocks.validateUserKey },
       { provide: SetupRecoveryKeyUseCase, useValue: mocks.setupRecoveryKey },

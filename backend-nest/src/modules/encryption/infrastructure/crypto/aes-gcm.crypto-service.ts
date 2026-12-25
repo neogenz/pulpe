@@ -340,9 +340,14 @@ export class AesGcmCryptoService {
   async getUserSalt(
     userId: string,
   ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
-    const { salt, kdfIterations } = await this.#getOrGenerateClientSalt(userId);
-    const hasRecoveryKey = await this.#repository.hasRecoveryKey(userId);
-    return { salt, kdfIterations, hasRecoveryKey };
+    const row = await this.#repository.findByUserId(userId);
+    const salt =
+      row?.salt ?? (await this.#ensureUserSalt(userId)).salt.toString('hex');
+    return {
+      salt,
+      kdfIterations: KDF_ITERATIONS,
+      hasRecoveryKey: !!row?.wrapped_dek,
+    };
   }
 
   generateRecoveryKey(): { raw: Buffer; formatted: string } {
@@ -1410,13 +1415,6 @@ export class AesGcmCryptoService {
       salt: Buffer.from(winner.salt, 'hex'),
       keyCheck: winner.key_check,
     };
-  }
-
-  async #getOrGenerateClientSalt(
-    userId: string,
-  ): Promise<{ salt: string; kdfIterations: number }> {
-    const { salt } = await this.#ensureUserSalt(userId);
-    return { salt: salt.toString('hex'), kdfIterations: KDF_ITERATIONS };
   }
 }
 
