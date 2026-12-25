@@ -74,7 +74,6 @@ core/
 // core/core.ts
 export function provideCore({ routes }: { routes: Routes }) {
   return [
-    provideAnimations(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([authInterceptor])),
     // ... other providers

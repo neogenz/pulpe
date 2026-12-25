@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -45,7 +44,6 @@ describe('ResetPassword', () => {
       imports: [ResetPassword],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: AuthSessionService, useValue: mockAuthSessionService },

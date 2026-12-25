@@ -1,8 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterModule } from '@angular/router';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { ANIMATION_MODULE_TYPE, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import WelcomePage from './welcome-page';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { DemoInitializerService } from '@core/demo/demo-initializer.service';
@@ -71,8 +70,9 @@ describe('WelcomePage', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [WelcomePage, NoopAnimationsModule, RouterModule.forRoot([])],
+      imports: [WelcomePage, RouterModule.forRoot([])],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         ...provideTranslocoForTest(),
         { provide: DemoInitializerService, useValue: mockDemoInitializer },
         { provide: Logger, useValue: mockLogger },

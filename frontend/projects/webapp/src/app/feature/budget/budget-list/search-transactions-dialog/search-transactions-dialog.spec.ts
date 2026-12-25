@@ -1,7 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { delay, of, switchMap, throwError } from 'rxjs';
 import type {
@@ -145,7 +144,6 @@ describe('SearchTransactionsDialogComponent', () => {
       imports: [SearchTransactionsDialogComponent],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: TransactionApi, useValue: mockTransactionApi },

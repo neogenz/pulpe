@@ -1,7 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -17,7 +16,6 @@ describe('OnboardingLivePreview', () => {
       imports: [OnboardingLivePreview],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
       ],
     }).compileComponents();

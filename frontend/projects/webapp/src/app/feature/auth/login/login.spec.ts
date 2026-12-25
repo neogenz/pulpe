@@ -2,7 +2,6 @@ import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -44,7 +43,6 @@ describe('Login', () => {
       imports: [Login],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },

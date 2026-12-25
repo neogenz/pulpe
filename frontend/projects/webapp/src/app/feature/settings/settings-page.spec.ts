@@ -1,4 +1,5 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
   provideZonelessChangeDetection,
   signal,
@@ -7,7 +8,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import {
   provideRouter,
   Router,
@@ -125,7 +125,6 @@ describe('SettingsPage', () => {
       imports: [SettingsPage],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
@@ -619,7 +618,7 @@ describe('SettingsPage left with the browser Back button', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync('noop'),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         ...provideTranslocoForTest(),
         provideRouter(
           [

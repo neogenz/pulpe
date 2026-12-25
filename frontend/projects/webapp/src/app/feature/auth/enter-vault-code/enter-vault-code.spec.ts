@@ -4,7 +4,6 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
@@ -79,7 +78,6 @@ describe('EnterVaultCode', () => {
       imports: [EnterVaultCode],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },

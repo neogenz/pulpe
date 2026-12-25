@@ -1,6 +1,9 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  ANIMATION_MODULE_TYPE,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createMockBudgetLine,
@@ -39,8 +42,9 @@ describe('NameCell', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [NameCell, NoopAnimationsModule],
+      imports: [NameCell],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },

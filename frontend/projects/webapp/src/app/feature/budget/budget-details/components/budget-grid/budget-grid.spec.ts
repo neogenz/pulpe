@@ -2,7 +2,6 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import type { TransactionKind } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 import { TagStore } from '@core/tag';
@@ -23,7 +22,6 @@ describe('BudgetGrid', () => {
       imports: [BudgetGrid],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: MatDialog, useValue: { open: openDialog } },
         { provide: TagStore, useValue: { resolveNames: () => [] } },

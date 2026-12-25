@@ -1,6 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { setTestInput } from '@app/testing/signal-test-utils';
@@ -20,7 +19,6 @@ describe('ConversionPreviewLine', () => {
       imports: [ConversionPreviewLine],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
       ],
@@ -162,7 +160,6 @@ describe('ConversionPreviewLine fallback date locale', () => {
       imports: [ConversionPreviewLine],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'de-CH' },
       ],

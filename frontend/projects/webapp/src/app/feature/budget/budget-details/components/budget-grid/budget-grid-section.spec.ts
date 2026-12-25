@@ -1,10 +1,10 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { describe, expect, it, vi } from 'vitest';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { BudgetGridSection } from './budget-grid-section';
@@ -32,8 +32,9 @@ describe('BudgetGridSection', () => {
   it('folds only the section whose fold key is collapsed, even with the same title', async () => {
     const setSectionExpanded = vi.fn();
     TestBed.configureTestingModule({
-      imports: [HostComponent, NoopAnimationsModule],
+      imports: [HostComponent],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         {
           provide: BudgetDetailsStore,

@@ -9,7 +9,6 @@ import {
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatInputModule } from '@angular/material/input';
@@ -121,7 +120,6 @@ describe('GoalPlanSimulatorToolbar', () => {
       imports: [GoalPlanSimulatorToolbar],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         GoalPlanSimulatorStore,
         {

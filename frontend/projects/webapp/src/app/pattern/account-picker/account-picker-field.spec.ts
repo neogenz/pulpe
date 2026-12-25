@@ -3,7 +3,6 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { Asset } from 'pulpe-shared';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
@@ -45,7 +44,6 @@ describe('AccountPickerField', () => {
       imports: [AccountPickerField],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {
@@ -416,7 +414,6 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       imports: [AccountPickerField],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {

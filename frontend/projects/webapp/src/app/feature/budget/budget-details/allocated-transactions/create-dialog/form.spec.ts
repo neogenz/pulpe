@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { setTestInput } from '@app/testing/signal-test-utils';
@@ -60,7 +59,6 @@ const setupForm = (
     imports: [CreateAllocatedTransactionForm],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       provideNativeDateAdapter(),
       ...provideTranslocoForTest(),
       { provide: CurrencyConverterService, useValue: converter },
@@ -100,7 +98,6 @@ const setupWithCurrency = ({
     imports: [CreateAllocatedTransactionForm],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       provideNativeDateAdapter(),
       ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
@@ -552,7 +549,6 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
       imports: [CreateAllocatedTransactionForm],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideNativeDateAdapter(),
         ...provideTranslocoForTest(),
         {

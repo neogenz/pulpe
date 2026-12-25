@@ -15,7 +15,6 @@ import {
   MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject } from 'rxjs';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -62,7 +61,6 @@ async function configure(
     imports: [AddTransactionDialog],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       frame === 'dialog'
         ? { provide: MatDialogRef, useValue: ref }
@@ -128,7 +126,6 @@ async function openThroughMaterial() {
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       {
         provide: UserSettingsStore,

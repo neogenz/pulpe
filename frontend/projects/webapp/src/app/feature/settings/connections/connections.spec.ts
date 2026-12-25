@@ -3,7 +3,6 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, vi } from 'vitest';
 import { of } from 'rxjs';
 import type { McpActivity, McpConnection } from 'pulpe-shared';
@@ -46,7 +45,6 @@ describe('Connections', () => {
       imports: [Connections],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         {
           provide: ApplicationConfiguration,

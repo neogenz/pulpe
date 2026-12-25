@@ -1,11 +1,11 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
   input,
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { TagApi } from '@core/tag';
@@ -87,8 +87,9 @@ describe('TagHistoryDialog', () => {
   function setup(data: Partial<TagHistoryDialogData> = {}): void {
     getHistory$ = vi.fn().mockReturnValue(of(makeResponse()));
     TestBed.configureTestingModule({
-      imports: [TagHistoryDialog, NoopAnimationsModule],
+      imports: [TagHistoryDialog],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         provideCharts(withDefaultRegisterables()),
         ...provideTranslocoForTest(),

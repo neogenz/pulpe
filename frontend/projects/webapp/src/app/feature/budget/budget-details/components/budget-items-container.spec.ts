@@ -6,6 +6,7 @@ import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ANIMATION_MODULE_TYPE,
   computed,
   provideZonelessChangeDetection,
   signal,
@@ -20,7 +21,6 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudgetLine,
@@ -210,8 +210,9 @@ function setupComponent(
   mockPostHog = createMockPostHogService(),
 ): ComponentFixture<BudgetItemsContainer> {
   TestBed.configureTestingModule({
-    imports: [BudgetItemsContainer, NoopAnimationsModule],
+    imports: [BudgetItemsContainer],
     providers: [
+      { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
       { provide: StorageService, useValue: mockStorageService },
@@ -1526,8 +1527,9 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
     };
 
     TestBed.configureTestingModule({
-      imports: [BudgetItemsContainer, NoopAnimationsModule],
+      imports: [BudgetItemsContainer],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),

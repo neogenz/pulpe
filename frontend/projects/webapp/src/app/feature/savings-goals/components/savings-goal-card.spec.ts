@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SavingsGoal } from 'pulpe-shared';
@@ -29,7 +28,6 @@ describe('SavingsGoalCard', () => {
       imports: [SavingsGoalCard],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
         {

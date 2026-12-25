@@ -1,6 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LoadingButton } from './loading-button';
 
@@ -11,7 +10,7 @@ describe('LoadingButton', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LoadingButton],
-      providers: [provideZonelessChangeDetection(), provideAnimationsAsync()],
+      providers: [provideZonelessChangeDetection()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoadingButton);

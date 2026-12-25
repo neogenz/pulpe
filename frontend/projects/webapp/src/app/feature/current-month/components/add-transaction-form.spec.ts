@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
@@ -87,7 +86,6 @@ function configureForm({
     imports: [AddTransactionForm],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },

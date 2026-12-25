@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  ANIMATION_MODULE_TYPE,
   provideZonelessChangeDetection,
   signal,
   type Provider,
@@ -21,7 +22,6 @@ import {
   MAT_DIALOG_DATA,
   MatDialogModule,
 } from '@angular/material/dialog';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
@@ -81,8 +81,9 @@ function configureDialog(
   };
 
   TestBed.configureTestingModule({
-    imports: [EditBudgetLineDialog, MatDialogModule, NoopAnimationsModule],
+    imports: [EditBudgetLineDialog, MatDialogModule],
     providers: [
+      { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },

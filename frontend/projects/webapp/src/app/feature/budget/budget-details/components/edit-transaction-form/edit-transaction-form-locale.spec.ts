@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EditTransactionForm } from './edit-transaction-form';
 import { provideLocale } from '@core/locale';
@@ -51,7 +50,6 @@ function baseProviders(currency: SupportedCurrency) {
   return [
     provideZonelessChangeDetection(),
     ...provideTranslocoForTest(),
-    provideAnimationsAsync(),
     ...provideLocale(),
     { provide: StorageService, useValue: makeStorageServiceMock(currency) },
     {

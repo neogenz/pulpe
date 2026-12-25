@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  ANIMATION_MODULE_TYPE,
   provideZonelessChangeDetection,
   PendingTasks,
   ApplicationRef,
@@ -12,7 +13,6 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ScrollDispatcher } from '@angular/cdk/scrolling';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Component, input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -185,7 +185,6 @@ describe('MainLayout', () => {
     TestBed.configureTestingModule({
       imports: [
         MainLayout,
-        NoopAnimationsModule,
         MatSidenavModule,
         MatToolbarModule,
         MatButtonModule,
@@ -197,6 +196,7 @@ describe('MainLayout', () => {
         MockPulpeBreadcrumbComponent,
       ],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         { provide: AuthStore, useValue: mockAuthStore },

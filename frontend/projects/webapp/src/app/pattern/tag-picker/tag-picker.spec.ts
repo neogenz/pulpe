@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { form } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { type MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
@@ -45,7 +44,6 @@ describe('TagPicker', () => {
       imports: [TagPicker],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: TagStore, useValue: tagStore },
         { provide: MatSnackBar, useValue: { open: () => undefined } },

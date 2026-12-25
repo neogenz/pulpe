@@ -11,7 +11,6 @@ import {
   MatDialogModule,
 } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
@@ -67,7 +66,6 @@ function setup(
     imports: [container, MatDialogModule],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       provideNativeDateAdapter(),
       ...provideTranslocoForTest(),
       {

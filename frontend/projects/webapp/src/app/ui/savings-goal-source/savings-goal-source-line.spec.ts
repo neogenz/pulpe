@@ -1,6 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  ANIMATION_MODULE_TYPE,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setTestInput } from '@app/testing/signal-test-utils';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -20,8 +22,9 @@ describe('SavingsGoalSourceLine', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [SavingsGoalSourceLine, NoopAnimationsModule],
+      imports: [SavingsGoalSourceLine],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
       ],

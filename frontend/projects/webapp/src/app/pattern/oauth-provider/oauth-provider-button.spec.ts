@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OAuthProviderButton } from './oauth-provider-button';
 import { AuthOAuthService, type OAuthProvider } from '@core/auth';
@@ -33,7 +32,6 @@ describe('OAuthProviderButton', () => {
       providers: [
         ...provideTranslocoForTest(),
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         { provide: AuthOAuthService, useValue: mockAuthOAuth },
         { provide: Logger, useValue: mockLogger },
       ],

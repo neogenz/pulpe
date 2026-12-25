@@ -1,6 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import { EditTransactionForm } from './edit-transaction-form';
 import { type TransactionUpdate } from 'pulpe-shared';
@@ -66,7 +65,6 @@ describe('EditTransactionForm', () => {
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideLocale(),
         { provide: StorageService, useValue: mockStorageService },
@@ -450,7 +448,6 @@ function configureForm({ userCurrency }: { userCurrency: SupportedCurrency }) {
     providers: [
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
-      provideAnimationsAsync(),
       ...provideLocale(),
       { provide: StorageService, useValue: mockStorageService },
       { provide: Logger, useValue: mockLogger },
@@ -712,7 +709,6 @@ describe('EditTransactionForm account field (PUL-378)', () => {
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideLocale(),
         { provide: StorageService, useValue: mockStorageService },

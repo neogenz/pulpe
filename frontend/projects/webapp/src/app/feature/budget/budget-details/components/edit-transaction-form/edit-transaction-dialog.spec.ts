@@ -6,7 +6,6 @@ import {
   MAT_DIALOG_DATA,
   MatDialogModule,
 } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { provideLocale } from '@core/locale';
@@ -82,7 +81,6 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
     providers: [
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
-      provideAnimationsAsync(),
       provideRouter([]),
       ...provideLocale(),
       { provide: StorageService, useValue: mockStorageService },

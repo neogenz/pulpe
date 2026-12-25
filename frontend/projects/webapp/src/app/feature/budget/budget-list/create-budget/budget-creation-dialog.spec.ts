@@ -1,4 +1,5 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
@@ -8,7 +9,6 @@ import {
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideLocale } from '@core/locale';
 import { ApiError } from '@core/api/api-error';
 import { UserSettingsStore } from '@core/user-settings';
@@ -68,12 +68,9 @@ describe('CreateBudgetDialogComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [
-        CreateBudgetDialogComponent,
-        MockTemplatesList,
-        NoopAnimationsModule,
-      ],
+      imports: [CreateBudgetDialogComponent, MockTemplatesList],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideLocale(),
         ...provideTranslocoForTest(),
@@ -116,12 +113,9 @@ describe('CreateBudgetDialogComponent', () => {
     it('should render the month/year hint with the slash separator for EUR', async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [
-          CreateBudgetDialogComponent,
-          MockTemplatesList,
-          NoopAnimationsModule,
-        ],
+        imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
+          { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           provideZonelessChangeDetection(),
           ...provideLocale(),
           ...provideTranslocoForTest(),
@@ -176,12 +170,9 @@ describe('CreateBudgetDialogComponent', () => {
       // still flows through the constructor and reaches `#getInitialDate()`.
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [
-          CreateBudgetDialogComponent,
-          MockTemplatesList,
-          NoopAnimationsModule,
-        ],
+        imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
+          { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           provideZonelessChangeDetection(),
           ...provideLocale(),
           ...provideTranslocoForTest(),

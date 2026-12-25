@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { describe, expect, it } from 'vitest';
@@ -13,11 +12,7 @@ import { BudgetActionMenu } from './budget-action-menu';
 async function openMenu(budgetLine: Partial<BudgetLine>) {
   await TestBed.configureTestingModule({
     imports: [BudgetActionMenu],
-    providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
-    ],
+    providers: [provideZonelessChangeDetection(), ...provideTranslocoForTest()],
   }).compileComponents();
   const fixture = TestBed.createComponent(BudgetActionMenu);
   fixture.componentRef.setInput(

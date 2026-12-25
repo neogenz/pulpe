@@ -3,6 +3,7 @@ import { registerLocaleData } from '@angular/common';
 import localeDeCH from '@angular/common/locales/de-CH';
 import { TestBed } from '@angular/core/testing';
 import {
+  ANIMATION_MODULE_TYPE,
   provideZonelessChangeDetection,
   signal,
   computed,
@@ -14,7 +15,6 @@ import {
 import { provideRouter, ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import type {
   SupportedCurrency,
@@ -221,8 +221,9 @@ describe('TemplateDetail', () => {
     const TemplateDetail = (await import('./template-detail')).default;
 
     TestBed.configureTestingModule({
-      imports: [TemplateDetail, NoopAnimationsModule],
+      imports: [TemplateDetail],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         provideRouter([]),

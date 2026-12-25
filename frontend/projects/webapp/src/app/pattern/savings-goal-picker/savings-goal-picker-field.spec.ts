@@ -2,7 +2,6 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BudgetPeriod, SavingsGoal } from 'pulpe-shared';
@@ -54,7 +53,6 @@ describe('SavingsGoalPickerField', () => {
       imports: [SavingsGoalPickerField],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         {
           provide: SavingsGoalApi,

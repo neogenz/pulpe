@@ -1,4 +1,5 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
   provideZonelessChangeDetection,
   signal,
@@ -7,7 +8,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDatepickerInput } from '@angular/material/datepicker';
 import { By } from '@angular/platform-browser';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { provideLocale } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
@@ -53,8 +53,9 @@ describe('PlanBudgetsDialog', () => {
     const templateStore = { selectedTemplateId, generateBudgets };
 
     await TestBed.configureTestingModule({
-      imports: [PlanBudgetsDialog, MockTemplatesList, NoopAnimationsModule],
+      imports: [PlanBudgetsDialog, MockTemplatesList],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideLocale(),
         ...provideTranslocoForTest(),

@@ -1,6 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  ANIMATION_MODULE_TYPE,
+  provideZonelessChangeDetection,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetViewToggle } from './budget-view-toggle';
@@ -8,8 +10,9 @@ import { BudgetViewToggle } from './budget-view-toggle';
 describe('BudgetViewToggle', () => {
   it('keeps one view selected and switches views', async () => {
     await TestBed.configureTestingModule({
-      imports: [BudgetViewToggle, NoopAnimationsModule],
+      imports: [BudgetViewToggle],
       providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
       ],

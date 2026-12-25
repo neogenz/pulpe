@@ -4,7 +4,6 @@ import {
   Component,
   Input,
 } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MaintenancePage from './maintenance-page';
 import { MaintenanceStatus } from '@core/maintenance';
@@ -47,7 +46,6 @@ describe('MaintenancePage', () => {
       imports: [MaintenancePage],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
         { provide: MaintenanceStatus, useValue: mockMaintenanceStatus },
       ],

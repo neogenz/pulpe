@@ -5,7 +5,6 @@ import {
   computed,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
@@ -631,7 +630,6 @@ describe('Dashboard (TestBed)', () => {
         imports: [Dashboard],
         providers: [
           provideZonelessChangeDetection(),
-          provideAnimationsAsync(),
           ...provideTranslocoForTest(),
           {
             provide: PostHogService,

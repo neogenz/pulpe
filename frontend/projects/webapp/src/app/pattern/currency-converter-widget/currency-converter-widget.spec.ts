@@ -1,6 +1,5 @@
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { CurrencyConverterService } from '@core/currency';
@@ -34,7 +33,6 @@ interface MockConverter {
 function providers(mock: MockConverter) {
   return [
     provideZonelessChangeDetection(),
-    provideAnimationsAsync(),
     ...provideTranslocoForTest(),
     { provide: CurrencyConverterService, useValue: mock },
   ];

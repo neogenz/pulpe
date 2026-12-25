@@ -7,7 +7,6 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import type { Asset, AssetHistoryTransfer, Budget } from 'pulpe-shared';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -165,7 +164,6 @@ describe('TransferFormDialog', () => {
       imports: [TransferFormDialog],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideNativeDateAdapter(),
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },

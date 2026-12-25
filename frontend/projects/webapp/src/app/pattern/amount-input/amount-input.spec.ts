@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { form } from '@angular/forms/signals';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -55,7 +54,6 @@ function configure({
     imports: [AmountInput],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },

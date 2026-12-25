@@ -2,7 +2,6 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -28,7 +27,6 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
     imports: [SuggestionDialog],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       { provide: PostHogService, useValue: posthog },
       { provide: AuthStore, useValue: {} },

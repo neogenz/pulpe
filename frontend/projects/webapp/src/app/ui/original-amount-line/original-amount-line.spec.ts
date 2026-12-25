@@ -1,6 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { setTestInput } from '@app/testing/signal-test-utils';
@@ -17,7 +16,6 @@ describe('OriginalAmountLine', () => {
       imports: [OriginalAmountLine],
       providers: [
         provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         ...provideTranslocoForTest(),
       ],
     }).compileComponents();

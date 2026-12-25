@@ -2,7 +2,6 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,7 +22,6 @@ async function setup(submit: () => Promise<void>) {
     imports: [FeedbackDialog],
     providers: [
       provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: { promptNumber: 2 } },
