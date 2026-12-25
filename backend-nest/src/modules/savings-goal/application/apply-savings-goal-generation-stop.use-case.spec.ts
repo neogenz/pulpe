@@ -45,8 +45,9 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
   it('distinguishes a committed decision when recalculation fails', async () => {
     const { budgetRecalculation, useCase } = build();
 
-    const recalcError = new Error('recalc failed');
-    budgetRecalculation.recalculate.mockRejectedValue(recalcError);
+    budgetRecalculation.recalculate.mockRejectedValue(
+      new Error('recalc failed'),
+    );
 
     await expect(
       useCase.execute(
@@ -56,7 +57,7 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
       ),
     ).rejects.toMatchObject({
       code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED',
-      cause: recalcError,
+      cause: { message: 'recalc failed' },
       loggingContext: { partialFailure: true, affectedBudgetIds: ['budget-1'] },
     });
   });

@@ -68,8 +68,9 @@ describe('RemoveSavingsGoalUseCase', () => {
   it('marks a recalculation failure as post-commit and non-retentable', async () => {
     const { budgetRecalculation, useCase } = build();
 
-    const recalcError = new Error('recalc failed');
-    budgetRecalculation.recalculate.mockRejectedValueOnce(recalcError);
+    budgetRecalculation.recalculate.mockRejectedValueOnce(
+      new Error('recalc failed'),
+    );
 
     await expect(
       useCase.execute('goal-1', mockUser, {
@@ -78,7 +79,7 @@ describe('RemoveSavingsGoalUseCase', () => {
       }),
     ).rejects.toMatchObject({
       code: 'ERR_SAVINGS_GOAL_DELETION_RECALCULATION_FAILED',
-      cause: recalcError,
+      cause: { message: 'recalc failed' },
       loggingContext: {
         partialFailure: true,
         affectedBudgetIds: ['budget-1', 'budget-2'],

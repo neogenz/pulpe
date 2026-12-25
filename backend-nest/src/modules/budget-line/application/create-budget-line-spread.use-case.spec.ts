@@ -351,24 +351,22 @@ describe('CreateBudgetLineSpreadUseCase', () => {
 
   it('answers a failed write with the creation error, the balances untouched', async () => {
     const { mockRepo, mockBudget, useCase } = build();
-    const cause = new Error('rpc boom');
-    mockRepo.createSpread.mockRejectedValue(cause);
+    mockRepo.createSpread.mockRejectedValue(new Error('rpc boom'));
 
     await expect(useCase.execute(makeDto(), mockUser)).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_CREATE_FAILED',
-      cause,
+      cause: { message: 'rpc boom' },
     });
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
   it('reports a recalculation that fails after the write as a partial failure', async () => {
     const { mockRepo, mockBudget, useCase } = build();
-    const cause = new Error('recalculation failed');
-    mockBudget.recalculate.mockRejectedValue(cause);
+    mockBudget.recalculate.mockRejectedValue(new Error('recalculation failed'));
 
     await expect(useCase.execute(makeDto(), mockUser)).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_SPREAD_RECALCULATION_FAILED',
-      cause,
+      cause: { message: 'recalculation failed' },
       loggingContext: {
         operation: 'budgetLine.spread.recalcAfterCommit',
         severity: 'critical',

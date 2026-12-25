@@ -23,6 +23,8 @@ paths:
 
 - A refusal test names the reason: the `'ERR_...'` code the apps read, and the `details` when several
   refusals share a code. `toThrow()` alone passes on any other error. One `it.each` table per rule.
+- An original error is checked by its message, `cause: { message: 'decrypt failed' }`: given a plain
+  `Error`, Bun's `toMatchObject` accepts any other object in its place.
 - A few fakes stay by hand because they hold a state: the auth admin of the user repository, the
   paging of `budget-list-reads.spec.ts` and of the rekey, the write order of the demo repository.
 

@@ -77,8 +77,7 @@ describe('GenerateBudgetsUseCase', () => {
   it('deletes the whole created batch when an encrypted recalculation fails', async () => {
     const { repo, recalculate, useCase } = build();
 
-    const recalculationError = new Error('decrypt failed');
-    recalculate.mockRejectedValueOnce(recalculationError);
+    recalculate.mockRejectedValueOnce(new Error('decrypt failed'));
 
     await expect(
       useCase.execute(
@@ -92,7 +91,7 @@ describe('GenerateBudgetsUseCase', () => {
       ),
     ).rejects.toMatchObject({
       code: 'ERR_BUDGET_GENERATE_FAILED',
-      cause: recalculationError,
+      cause: { message: 'decrypt failed' },
     });
     expect(repo.deleteBudgetsByIds).toHaveBeenCalledWith([
       'budget-1',
@@ -134,9 +133,8 @@ describe('GenerateBudgetsUseCase', () => {
   it('reports every created budget as orphaned when rollback fails', async () => {
     const { repo, recalculate, warn, useCase } = build();
 
-    const recalculationError = new Error('decrypt failed');
     const rollbackError = new Error('database unavailable');
-    recalculate.mockRejectedValueOnce(recalculationError);
+    recalculate.mockRejectedValueOnce(new Error('decrypt failed'));
     repo.deleteBudgetsByIds.mockRejectedValueOnce(rollbackError);
 
     await expect(
@@ -150,7 +148,7 @@ describe('GenerateBudgetsUseCase', () => {
         user,
       ),
     ).rejects.toMatchObject({
-      cause: recalculationError,
+      cause: { message: 'decrypt failed' },
       details: undefined,
       loggingContext: { orphanedBudgetIds: ['budget-1', 'budget-2'] },
     });

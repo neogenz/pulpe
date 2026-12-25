@@ -100,12 +100,11 @@ describe('RemoveBudgetLineUseCase', () => {
   it('should wrap recalculate failure in BUDGET_LINE_DELETE_FAILED with cause + critical severity', async () => {
     const { mockRepo, mockBudget, useCase } = build();
 
-    const recalcError = new Error('recalc DB error');
-    mockBudget.recalculate.mockRejectedValueOnce(recalcError);
+    mockBudget.recalculate.mockRejectedValueOnce(new Error('recalc DB error'));
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_DELETE_FAILED',
-      cause: recalcError,
+      cause: { message: 'recalc DB error' },
       loggingContext: {
         severity: 'critical',
         partialFailure: true,

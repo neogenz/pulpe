@@ -41,14 +41,16 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
   });
 
   const refused = new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
-  const unexpected = new Error('some unrelated DB failure');
 
   it.each([
     ['a business error as it is', refused, refused],
     [
       'any other error as a failed re-encryption',
-      unexpected,
-      { code: 'ERR_ENCRYPTION_REKEY_FAILED', cause: unexpected },
+      new Error('some unrelated DB failure'),
+      {
+        code: 'ERR_ENCRYPTION_REKEY_FAILED',
+        cause: { message: 'some unrelated DB failure' },
+      },
     ],
   ])('answers %s and keeps the agents', async (_, thrown, expected) => {
     const { execute, agents, logger } = build(async () => {
