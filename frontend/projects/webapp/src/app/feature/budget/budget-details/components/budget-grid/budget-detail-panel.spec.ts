@@ -26,7 +26,6 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createBudgetLineTableItem } from '../../view-models/budget-item-data-builder';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
@@ -359,21 +358,15 @@ describe('BudgetDetailPanel transaction tags', () => {
     const transaction = fixture.componentInstance['allocatedTransactions']()[0];
 
     expect(transaction?.tagIds).toEqual(['tag-assurance', 'tag-bureau']);
-    const resolvedTagNames = fixture.componentInstance['tagNamesFor'](
-      transaction?.tagIds,
-    );
-    expect(resolvedTagNames).toEqual(['Assurance', 'Bureau']);
+    expect(
+      fixture.componentInstance['tagNamesFor'](transaction?.tagIds),
+    ).toEqual(['Assurance', 'Bureau']);
 
     const transactionRow = fixture.debugElement.query(
       By.css('[data-testid="detail-transaction-transaction-1"]'),
     );
     const indicator = transactionRow.query(By.directive(TagIndicator));
     expect(indicator).not.toBeNull();
-    setTestInput(
-      indicator.injector.get(TagIndicator).tagNames,
-      resolvedTagNames,
-    );
-    fixture.detectChanges();
 
     const pill: HTMLSpanElement | null =
       indicator.nativeElement.querySelector('span[aria-label]');
@@ -412,17 +405,8 @@ describe('BudgetDetailPanel forecast tags', () => {
     const indicator = fixture.debugElement.query(
       By.css('[data-testid="detail-forecast-tags"]'),
     );
-    const resolvedTagNames = fixture.componentInstance['tagNamesFor']([
-      'tag-assurance',
-      'tag-bureau',
-    ]);
 
     expect(indicator).not.toBeNull();
-    setTestInput(
-      indicator.injector.get(TagIndicator).tagNames,
-      resolvedTagNames,
-    );
-    fixture.detectChanges();
 
     const pill: HTMLSpanElement | null =
       indicator.nativeElement.querySelector('span[aria-label]');
@@ -434,9 +418,6 @@ describe('BudgetDetailPanel forecast tags', () => {
 
 // PUL-329 v2 — the panel is the surface that says where the money comes from.
 // A deleted goal keeps its snapshot name, so the line survives it as history.
-// The assertions stop at the shared line being rendered: signal inputs do not
-// travel from a parent template in this test environment (hence `setTestInput`
-// above), so the two visual states belong to `savings-goal-source-line.spec.ts`.
 describe('BudgetDetailPanel announced withdrawal source', () => {
   const GOAL_NAME = "Fonds d'urgence";
 
@@ -452,6 +433,8 @@ describe('BudgetDetailPanel announced withdrawal source', () => {
     expect(source.nativeElement.getAttribute('data-testid')).toBe(
       'detail-panel-source-goal-line-1',
     );
+    expect(source.nativeElement.textContent).toContain('Pris sur');
+    expect(source.nativeElement.textContent).toContain(GOAL_NAME);
   });
 
   it('should keep showing the source once its goal is deleted', async () => {
@@ -460,9 +443,11 @@ describe('BudgetDetailPanel announced withdrawal source', () => {
       sourceSavingsGoalName: GOAL_NAME,
     });
 
-    expect(
-      fixture.debugElement.query(By.directive(SavingsGoalSourceLine)),
-    ).not.toBeNull();
+    const source = fixture.debugElement.query(
+      By.directive(SavingsGoalSourceLine),
+    );
+    expect(source.nativeElement.textContent).toContain('Objectif supprimé');
+    expect(source.nativeElement.textContent).toContain(GOAL_NAME);
   });
 
   it('should render no source line for a forecast without a source', async () => {

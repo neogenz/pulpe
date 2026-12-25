@@ -66,7 +66,6 @@ async function flushUi(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
 }
 
-/** Binds literals so the child never sees default-input CHF/EUR before CHF/CHF. */
 @Component({
   standalone: true,
   imports: [CurrencyConverterWidget],
@@ -79,10 +78,6 @@ async function flushUi(fixture: ComponentFixture<unknown>): Promise<void> {
 })
 class CurrencyConverterHostSameStatic {}
 
-/**
- * Binds a cross pair before the first `detectChanges()`.
- * Prefer {@link setTestInput} over `componentRef.setInput()` for signal inputs under zoneless TestBed.
- */
 function bindChfEur(widget: CurrencyConverterWidget): void {
   setTestInput(widget.savedCurrency, 'CHF');
   setTestInput(widget.draftCurrency, 'EUR');
