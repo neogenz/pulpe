@@ -27,4 +27,4 @@ What a diff calls for, and why. Run every row whose trigger the diff matches, fr
 
 ## Known noise
 
-- `backend-nest/src/modules/currency/__tests__/currency.service.test.ts` can count `fetch` calls made by other tests (failed once on release PR #929). Report it as pre-existing; never retry it until green.
+- `backend-nest/src/modules/currency/currency.service.spec.ts` can count `fetch` calls made by other tests (failed once on release PR #929). Report it as pre-existing; never retry it until green.
