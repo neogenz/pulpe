@@ -5,8 +5,8 @@ import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { budgetKeys, invalidateAfterBudgetWrite } from "./budget-queries";
 
 /**
- * A write inside an existing month: its totals, the carry-over of the months
- * after it, and the goals it may count towards.
+ * A write that adds no month: its totals, the carry-over of the months after
+ * it, and the goals it may count towards.
  */
 export function refreshMonth(client: QueryClient) {
   return Promise.all([
@@ -15,7 +15,7 @@ export function refreshMonth(client: QueryClient) {
   ]);
 }
 
-/** A write that may add months, or reach months the server chose. */
+/** A write that may add months, or whose months are not known. */
 export function refreshAllMonths(client: QueryClient) {
   return Promise.all([
     client.invalidateQueries({ queryKey: budgetKeys.all }),

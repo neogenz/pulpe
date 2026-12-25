@@ -59,8 +59,11 @@ gets missed is the month the user is not looking at: a stale cache then shows th
 with the wrong number. For budget writes, `features/budgets/refresh-after-write.ts` covers the
 months and the goals:
 
-- a write inside a month calls `refreshMonth`;
-- a write that may add months, or reach other ones, calls `refreshAllMonths`.
+- `refreshMonth` when the write adds no month. Every budget detail goes stale, the month a
+  forecast is postponed to included; the budget list and net worth wait for their next focus.
+- `refreshAllMonths` when the write may add a month, when the months it reached are not known,
+  or when the list must be read again at once (a transfer between the budget and a separated
+  account). It reads the list and the periods again too, but leaves net worth alone.
 
 The two functions cover budget writes only. A write to an account, a goal or a template goes
 through `useNetWorthMutation`, `useGoalMutation` or `useTemplateMutation`, which invalidate
