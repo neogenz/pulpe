@@ -51,9 +51,9 @@ struct GoalPlanTimelinePresentation {
     }
 }
 
-/// The plan read as a few ranges instead of one row per month. The
-/// closed months fold into one range, the current month stands alone, and the months
-/// ahead group into runs that either carry a prévision or carry none (« Rien de prévu »).
+/// The plan read as a few ranges instead of one row per month. The current month stands
+/// alone; the closed months and the months ahead group into runs that either carry a
+/// prévision or carry none (« Rien de prévu »).
 struct GoalMonthByMonthPresentation: Equatable {
     struct Segment: Identifiable, Equatable {
         enum Kind: Equatable { case past, current, planned, empty }
@@ -70,26 +70,55 @@ struct GoalMonthByMonthPresentation: Equatable {
     let segments: [Segment]
 
     init(months: [SavingsGoalPlanMonth], initialAmount: Decimal, currency: SupportedCurrency) {
-        var segments: [Segment] = []
-        let past = months.filter { $0.state == .past }
-        if !past.isEmpty {
-            segments.append(Self.pastSegment(past, initialAmount: initialAmount, currency: currency))
+        let current = months.first { $0.state == .current }
+        let pastRuns = Self.runs(months.filter { $0.state == .past })
+        let firstPointedRun = pastRuns.firstIndex { $0.first?.lines.isEmpty == false }
+        var segments = pastRuns.indices.map { index in
+            Self.pastSegment(
+                pastRuns[index],
+                initialAmount: index == firstPointedRun ? initialAmount : 0,
+                // Each run shows what it added since the last pointed one, so the rows add up to
+                // the total beside the title and the starting amount stays with the first of them.
+                before: pastRuns[..<index].last { $0.first?.lines.isEmpty == false }?.last?.confirmedCumulative ?? 0,
+                currentYear: current?.year,
+                currency: currency
+            )
         }
-        if let current = months.first(where: { $0.state == .current }) {
+        if let current {
             segments.append(current.lines.isEmpty
-                ? Self.runSegment([current], currency: currency)
+                ? Self.runSegment([current], currentYear: current.year)
                 : Self.currentSegment(current, currency: currency))
         }
-        var run: [SavingsGoalPlanMonth] = []
-        for month in months where month.state == .future || month.state == .gap {
-            if let last = run.last, last.lines.isEmpty != month.lines.isEmpty {
-                segments.append(Self.runSegment(run, currency: currency))
-                run = []
-            }
-            run.append(month)
-        }
-        if !run.isEmpty { segments.append(Self.runSegment(run, currency: currency)) }
+        // Grouped first: an empty month left out still separates the planned months around it.
+        segments += Self.runs(months.filter { $0.state == .future || $0.state == .gap })
+            .map { $0.filter { !$0.lines.isEmpty || $0.isLeftToPlan } }
+            .filter { !$0.isEmpty }
+            .map { Self.runSegment($0, currentYear: current?.year) }
         self.segments = segments
+    }
+
+    /// What the plan holds until this month, as « Historique » totals it.
+    var pastTotal: Decimal? {
+        segments.last { $0.kind == .past }?.months.last?.confirmedCumulative
+    }
+
+    /// The figure beside « Historique ». A reached, paused or late goal already states its saved
+    /// amount in the hero, so its rows carry the figures alone (V2 `Objectif-atteint`, `-en-pause`).
+    func historyTotal(isSettled: Bool) -> Decimal? {
+        isSettled ? nil : pastTotal
+    }
+
+    /// Consecutive months that all carry a prévision, or all carry none.
+    private static func runs(_ months: [SavingsGoalPlanMonth]) -> [[SavingsGoalPlanMonth]] {
+        var runs: [[SavingsGoalPlanMonth]] = []
+        for month in months {
+            if let last = runs.last?.last, last.lines.isEmpty == month.lines.isEmpty {
+                runs[runs.count - 1].append(month)
+            } else {
+                runs.append([month])
+            }
+        }
+        return runs
     }
 
     /// The first run with nothing planned: what « Planifier … » fills.
@@ -118,27 +147,46 @@ struct GoalMonthByMonthPresentation: Equatable {
         return AppLocale.string("Planifier \(rangeTitle(repairable, capitalized: false))")
     }
 
-    /// « Mars à octobre », « Août et septembre », « Mars 2025 à septembre », « Novembre ».
-    static func rangeTitle(_ months: [SavingsGoalPlanMonth], capitalized: Bool = true) -> String {
+    /// « Mars à octobre », « Août et septembre », « Mars 2025 à juin 2026 », « Novembre »;
+    /// « Janvier à juin 2027 » when the whole run sits in a year other than `currentYear`.
+    static func rangeTitle(
+        _ months: [SavingsGoalPlanMonth],
+        capitalized: Bool = true,
+        currentYear: Int? = nil
+    ) -> String {
         guard let first = months.first, let last = months.last else { return "" }
         let firstName = capitalized
             ? Formatters.monthName(for: first.month)
             : Formatters.monthNameInText(for: first.month)
-        guard months.count > 1 else { return firstName }
-        let lastName = Formatters.monthNameInText(for: last.month)
         if first.year != last.year {
-            return AppLocale.string("\("\(firstName) \(first.year)") à \(lastName)")
+            let end = "\(Formatters.monthNameInText(for: last.month)) \(last.year)"
+            return AppLocale.string("\("\(firstName) \(first.year)") à \(end)")
         }
-        return months.count == 2
-            ? AppLocale.string("\(firstName) et \(lastName)")
-            : AppLocale.string("\(firstName) à \(lastName)")
+        let range: String
+        if months.count == 1 {
+            range = firstName
+        } else {
+            let lastName = Formatters.monthNameInText(for: last.month)
+            range = months.count == 2
+                ? AppLocale.string("\(firstName) et \(lastName)")
+                : AppLocale.string("\(firstName) à \(lastName)")
+        }
+        guard let currentYear, last.year != currentYear else { return range }
+        return "\(range) \(String(last.year))"
     }
 
+    /// A closed run: what was pointed, or « Aucune prévision liée » with no amount.
     private static func pastSegment(
         _ months: [SavingsGoalPlanMonth],
         initialAmount: Decimal,
+        before: Decimal,
+        currentYear: Int?,
         currency: SupportedCurrency
     ) -> Segment {
+        guard months.first?.lines.isEmpty == false else {
+            let title = rangeTitle(months, currentYear: currentYear)
+            return Segment(kind: .past, months: months, title: title, subtitle: emptySubtitle(months), amount: nil)
+        }
         let pointed = months.count { $0.confirmedAmount > 0 }
         let pointedCopy = AppLocale.string("\(pointed) mois pointés")
         let subtitle = initialAmount > 0
@@ -147,9 +195,9 @@ struct GoalMonthByMonthPresentation: Equatable {
         return Segment(
             kind: .past,
             months: months,
-            title: rangeTitle(months),
+            title: rangeTitle(months, currentYear: currentYear),
             subtitle: subtitle,
-            amount: months.last?.confirmedCumulative
+            amount: months.last.map { $0.confirmedCumulative - before }
         )
     }
 
@@ -168,21 +216,24 @@ struct GoalMonthByMonthPresentation: Equatable {
         )
     }
 
-    private static func runSegment(_ months: [SavingsGoalPlanMonth], currency: SupportedCurrency) -> Segment {
+    private static func emptySubtitle(_ months: [SavingsGoalPlanMonth]) -> String {
+        months.allSatisfy { !$0.hasBudget }
+            ? AppLocale.string("Pas encore de budget")
+            : AppLocale.string("Aucune prévision liée")
+    }
+
+    private static func runSegment(_ months: [SavingsGoalPlanMonth], currentYear: Int?) -> Segment {
+        let title = rangeTitle(months, currentYear: currentYear)
         guard months.first?.lines.isEmpty == false else {
-            let subtitle = months.allSatisfy { !$0.hasBudget }
-                ? AppLocale.string("Pas encore de budget")
-                : AppLocale.string("Aucune prévision liée")
-            return Segment(kind: .empty, months: months, title: rangeTitle(months), subtitle: subtitle, amount: nil)
+            return Segment(kind: .empty, months: months, title: title, subtitle: emptySubtitle(months), amount: nil)
         }
-        let amounts = Set(months.map(\.plannedAmount))
-        let subtitle = amounts.count == 1
-            ? AppLocale.string("\(months.count) mois à \(months[0].plannedAmount.asAmount(for: currency))")
+        let subtitle = months.count == 1
+            ? AppLocale.string("Prévu")
             : AppLocale.string("\(months.count) mois prévus")
         return Segment(
             kind: .planned,
             months: months,
-            title: rangeTitle(months),
+            title: title,
             subtitle: subtitle,
             amount: months.reduce(Decimal.zero) { $0 + $1.plannedAmount }
         )

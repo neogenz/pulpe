@@ -30,17 +30,15 @@ import Testing
         let source = try Self.source(path)
         #expect(source.contains("FormCard {"), "\(path) should group its fields in a FormCard")
         #expect(!source.contains("TagPickerField(selection: $selectedTagIds)"), "\(path): tags are a row")
-        // The movement and template-line sheets' names are white standalone fields by design (V2), not rows.
-        if !path.contains("MovementSheet"), !path.contains("EditTemplateLineSheet") {
-            #expect(source.contains("field: .description,\n            style: .row"), "\(path): description is a row")
-        }
+        // Every name is a white standalone field (V2 movement and prévision boards), not a row.
+        #expect(!source.contains("field: .description,\n            style: .row"), "\(path): description stands alone")
     }
 
     @Test(arguments: forms)
     func form_hasNoStandaloneDetailAtom(_ path: String) throws {
         let source = try Self.source(path)
         let standalone = ["CheckedToggle(", "TransactionDateSelector(", "SavingsGoalPickerField("]
-            .flatMap { atom in source.components(separatedBy: atom).dropFirst().map { atom + $0.prefix(400) } }
+            .flatMap { atom in source.components(separatedBy: atom).dropFirst().map { atom + $0.prefix(600) } }
             .filter { !$0.contains("style: .row") && !$0.contains("style: style") }
         #expect(standalone.isEmpty, "\(path): \(standalone.map { String($0.prefix(60)) })")
     }
@@ -50,7 +48,7 @@ import Testing
         #expect(source.contains("var style: FormRowStyle = .standalone"))
         #expect(source.contains("if style == .standalone {"))
         let chrome = try Self.source("Shared/Components/SavingsGoalFieldChrome.swift")
-        #expect(chrome.contains("minHeight: DesignTokens.ListRow.minHeight"))
+        #expect(chrome.contains("minHeight: DesignTokens.ListRow.formRowHeight"))
         #expect(chrome.contains("chevron.right"))
     }
 }

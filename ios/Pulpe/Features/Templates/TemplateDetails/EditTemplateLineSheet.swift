@@ -40,7 +40,7 @@ struct EditTemplateLineSheet: View {
     @State private var selectedTagIds: Set<String>
     @State var isLoading = false
     @State var error: Error?
-    @FocusState private var focusedField: AmountDescriptionField?
+    @FocusState var focusedField: AmountDescriptionField?
     @State private var amountText: String
     @State private var submitSuccessTrigger = false
     @State var step = Step.edit
@@ -114,7 +114,8 @@ struct EditTemplateLineSheet: View {
             title: AppLocale.string("Modifier la ligne"),
             isLoading: isLoading,
             focus: $focusedField,
-            focusOrder: [.amount, .description]
+            focusOrder: [.amount, .description],
+            hasPinnedButton: true
         ) {
             if userSettingsStore.showCurrencySelector && isAlternateCurrency {
                 CurrencyAmountPicker(
@@ -135,7 +136,7 @@ struct EditTemplateLineSheet: View {
                 originalCurrency: templateLine.originalCurrency,
                 exchangeRate: templateLine.exchangeRate
             )
-            descriptionField
+            descriptionField.id(AmountDescriptionField.description)
             KindToggle(selection: $kind)
             TemplateWhenSection(recurrence: $recurrence, templateName: templateName)
             FormCard {
@@ -160,27 +161,19 @@ struct EditTemplateLineSheet: View {
             )
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: TemplatePresentation.impactTitle(impact, currency: userSettingsStore.currency),
+                    title: TemplatePresentation.impactTitle(impact),
                     before: impact.before,
                     after: impact.after,
                     currency: userSettingsStore.currency,
-                    tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
+                    tone: .neutral,
                     showsFigures: impact.delta != 0,
                     separatedNote: assetStore.separatedAccountNote(
                         for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
-                    ),
-                    titleFigure: impact.delta == 0 ? nil : abs(impact.delta).asAmount(for: userSettingsStore.currency)
+                    )
                 )
             }
-
-            if let error {
-                ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                    self.error = nil
-                }
-            }
-
-            saveButton
         }
+        .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { saveButton } }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
@@ -326,7 +319,7 @@ struct EditTemplateLineSheet: View {
             let updatedLine = response.updated.first ?? templateLine
             let affectedCount = response.propagation?.affectedBudgetsCount ?? 0
             let message = affectedCount > 0
-                ? AppLocale.string("Prévision modifiée — \(affectedCount) budgets mis à jour")
+                ? AppLocale.string("Prévision modifiée, \(affectedCount) budgets mis à jour")
                 : AppLocale.string("Prévision modifiée")
             finishSave(
                 updatedLine: updatedLine,

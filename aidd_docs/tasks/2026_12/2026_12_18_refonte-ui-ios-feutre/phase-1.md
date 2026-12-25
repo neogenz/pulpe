@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Fondations : papier et Poppins
@@ -21,7 +21,7 @@ status: pending
     │   ├── Resources/
     │   │   ├── Info.plist  ✏️
     │   │   └── Fonts/
-    │   │       ├── Manrope-VariableFont_wght.ttf  ❌
+    │   │       ├── Manrope-VariableFont_wght.ttf  (supprimé par cette phase)
     │   │       ├── Poppins-Medium.ttf  ✅
     │   │       ├── Poppins-SemiBold.ttf  ✅
     │   │       ├── Poppins-Bold.ttf  ✅

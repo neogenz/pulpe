@@ -36,6 +36,21 @@ struct GoalPlanWordingTests {
         #expect(label == AppLocale.string("Chaque mois, de \(from) à \(to), je mets"))
     }
 
+    @Test("a range starting on a vowel month elides « de » in French")
+    func label_rangeFromApril_elides() {
+        let label = GoalPlanSimulatorSheet.globalAmountLabel(months: [month(4), month(5)])
+
+        let (from, to) = (Formatters.monthNameInText(for: 4), Formatters.monthNameInText(for: 5))
+        #expect(label == AppLocale.string("Chaque mois, d'\(from) à \(to), je mets"))
+    }
+
+    @Test("the availability title elides before a vowel month")
+    func availabilityTitle_april_elides() {
+        #expect(GoalMonthAvailability.title(month: 4) == AppLocale.string(
+            "Ton disponible d'\(Formatters.monthNameInText(for: 4))"
+        ))
+    }
+
     @Test("a frozen month inside the range falls back to the generic wording")
     func label_frozenMonthInside_isGeneric() {
         let label = GoalPlanSimulatorSheet.globalAmountLabel(months: [month(1), month(2, frozenBy: 50), month(3)])
@@ -93,5 +108,13 @@ struct GoalPlanWordingTests {
 
         let range = GoalMonthByMonthPresentation.rangeTitle(months, capitalized: false)
         #expect(GoalMonthByMonthPresentation.repairTitle(months) == AppLocale.string("Planifier \(range)"))
+    }
+
+    @Test("a range over two years names both, so June is not read as this one's")
+    func rangeTitle_acrossYears_namesBothYears() {
+        let months = [month(1, year: 2027), month(6, year: 2028)]
+
+        #expect(GoalMonthByMonthPresentation.rangeTitle(months) == "Janvier 2027 à juin 2028")
+        #expect(GoalMonthByMonthPresentation.rangeTitle(months, capitalized: false) == "janvier 2027 à juin 2028")
     }
 }

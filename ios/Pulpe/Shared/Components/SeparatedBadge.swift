@@ -4,9 +4,6 @@ import SwiftUI
 /// (PUL-389), on its row, in its section and in the « Compte » field.
 struct SeparatedBadge: View {
     var body: some View {
-        PulpeChip(
-            label: AppLocale.string("Séparé du budget"),
-            style: .tinted(surface: .sunk, foreground: .textSecondary)
-        )
+        FactChip(label: AppLocale.string("Séparé du budget"))
     }
 }

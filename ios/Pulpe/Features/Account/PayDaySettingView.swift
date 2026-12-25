@@ -24,27 +24,20 @@ struct PayDayPickerSheet: View {
 
                     hintCard
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, 100)
             }
             .background(Color.sheetBackground)
-            .safeAreaInset(edge: .bottom) {
-                continueButton
-                    .padding(.horizontal, DesignTokens.Spacing.xxl)
-                    .padding(.bottom, DesignTokens.Spacing.xxl)
-                    .background(.ultraThinMaterial)
-            }
-            .localizedNavigationTitle("Jour de paie")
-            .navigationBarTitleDisplayMode(.inline)
+            .pulpeStickyBottomCTA { continueButton }
+            .barTitle("Jour de paie")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
             }
         }
-        .standardSheetPresentation()
-        .presentationDragIndicator(.hidden)
+        .standardSheetPresentation(detents: [.fraction(DesignTokens.Control.payDaySheetFraction), .large])
         .onAppear {
             let currentDay = userSettingsStore.payDayOfMonth
             viewModel = PayDaySettingViewModel(currentPayDay: currentDay)
@@ -59,7 +52,8 @@ struct PayDayPickerSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("Ton mois commence le…")
-                .font(PulpeTypography.stepTitle)
+                .font(PulpeTypography.sheetHeadline)
+                .tracking(DesignTokens.Tracking.statusSheet)
                 .foregroundStyle(Color.textPrimary)
 
             Text("""
@@ -79,6 +73,8 @@ struct PayDayPickerSheet: View {
                 dayCell(day)
             }
         }
+        // Two digits outgrow their 44pt circle past this size, and « 28 » turned into « … ».
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func dayCell(_ day: Int) -> some View {
@@ -92,7 +88,7 @@ struct PayDayPickerSheet: View {
             }
         } label: {
             Text("\(day)")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.payDayNumber)
                 .foregroundStyle(isSelected ? Color.accentInk : Color.textPrimary)
                 .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
                 .background(isSelected ? Color.accentWash : Color.surface, in: Circle())
@@ -117,18 +113,18 @@ struct PayDayPickerSheet: View {
         let day = viewModel?.selectedDay ?? 1
         let bounds = PayDayPeriod.bounds(payDay: day)
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Ton budget «\u{00A0}\(PayDayPeriod.monthName)\u{00A0}»")
-                .font(PulpeTypography.labelLarge)
+            Text("Ton budget «\u{00A0}\(PayDayPeriod.monthName(payDay: day))\u{00A0}»")
+                .font(PulpeTypography.captionSemibold)
                 .foregroundStyle(Color.textSecondary)
 
             if let bounds {
                 Text("\(bounds.start) \u{2192} \(bounds.end)")
-                    .font(PulpeTypography.title3)
+                    .font(PulpeTypography.payDayRange)
                     .foregroundStyle(Color.textPrimary)
                     .minimumScaleFactor(DesignTokens.TextScale.compact)
             }
             Text("Le 1er : le budget suit le mois du calendrier.")
-                .font(PulpeTypography.caption)
+                .font(PulpeTypography.footnote)
                 .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -177,51 +173,22 @@ struct PayDayPickerSheet: View {
     }
 }
 
-/// The budget period a pay day opens, for the current calendar month: « 25 oct. » and « 24 nov. ».
+/// The budget being lived with a given pay day, as the Accueil names it: « Novembre », « 25 oct. » and « 24 nov. ».
 enum PayDayPeriod {
-    static var monthName: String {
-        let month = Calendar.current.component(.month, from: Date())
+    static func monthName(payDay: Int?, now: Date = Date()) -> String {
+        let month = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDay).month
         return Formatters.monthYear.monthSymbols[month - 1].capitalized
     }
 
     /// `nil` for the 1st: the budget follows the calendar month.
-    static func bounds(payDay: Int?) -> (start: String, end: String)? {
-        let now = Date()
-        let calendar = Calendar.current
+    static func bounds(payDay: Int?, now: Date = Date()) -> (start: String, end: String)? {
+        let current = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDay)
         guard let period = BudgetPeriodCalculator.formatPeriod(
-            month: calendar.component(.month, from: now),
-            year: calendar.component(.year, from: now),
-            payDayOfMonth: payDay
+            month: current.month, year: current.year, payDayOfMonth: payDay
         ) else { return nil }
         let parts = period.components(separatedBy: " - ")
         guard parts.count == 2 else { return nil }
         return (parts[0], parts[1])
-    }
-}
-
-// MARK: - Row for PreferencesView
-
-struct PayDaySettingRow: View {
-    @Environment(UserSettingsStore.self) private var userSettingsStore
-
-    var body: some View {
-        HStack {
-            Text("Jour de paie")
-                .font(PulpeTypography.listRowTitle)
-            Spacer()
-            Text(displayValue)
-                .foregroundStyle(Color.onSurfaceVariant)
-            Image(systemName: "chevron.right")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textTertiary)
-        }
-    }
-
-    private var displayValue: String {
-        guard let day = userSettingsStore.payDayOfMonth else {
-            return AppLocale.string("1er du mois")
-        }
-        return AppLocale.string("Le \(day)")
     }
 }
 

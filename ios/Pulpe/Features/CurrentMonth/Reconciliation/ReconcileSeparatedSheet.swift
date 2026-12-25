@@ -9,6 +9,7 @@ struct ReconcileSeparatedSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack {
@@ -24,8 +25,7 @@ struct ReconcileSeparatedSheet: View {
             }
             .scrollContentBackground(.hidden)
             .pulpeBackground()
-            .localizedNavigationTitle("Comptes séparés")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Comptes séparés")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("OK") { dismiss() }
@@ -39,6 +39,7 @@ struct ReconcileSeparatedSheet: View {
     private func row(_ account: Asset) -> some View {
         let isChosen = flow.chosenSeparatedIds.contains(account.id)
         let value = account.latestValue.asMinusSignedCurrency(currency)
+        let layout = dynamicTypeSize.rowLayout()
         return Button {
             flow.toggleSeparated(id: account.id)
         } label: {
@@ -46,15 +47,19 @@ struct ReconcileSeparatedSheet: View {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isChosen ? Color.pulpePrimary : Color.textTertiary)
                     .accessibilityHidden(true)
-                Text(account.name)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: value)
-                    .font(PulpeTypography.rowAmount)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.textPrimary)
-                    .sensitiveAmount()
+                layout {
+                    Text(account.name)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: value)
+                        .font(PulpeTypography.rowAmount)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .sensitiveAmount()
+                }
             }
             .frame(minHeight: DesignTokens.TapTarget.minimum)
             .contentShape(Rectangle())

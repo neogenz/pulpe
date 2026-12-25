@@ -1,8 +1,9 @@
 import Foundation
 
-/// The reads a template page needs. `TemplateDetailsViewModel` takes this so
-/// a test can drive the page without the network.
+/// The reads the templates' list and pages need. Their view models take this so
+/// a test can drive them without the network.
 protocol TemplateServicing: Sendable {
+    func getAllTemplates() async throws -> [BudgetTemplate]
     func getTemplate(id: String) async throws -> BudgetTemplate
     func getTemplateLines(templateId: String) async throws -> [TemplateLine]
     func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse

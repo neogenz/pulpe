@@ -25,7 +25,11 @@ struct BudgetDetailsRealizedBalanceSheet: View {
                     ReconcileAccountsSheet(
                         month: month,
                         checking: coordinator.reconciliationChecking(
-                            ToastContext(toastManager: toastManager, presentationCurrency: settings.currency),
+                            ToastContext(
+                                toastManager: toastManager,
+                                presentationCurrency: settings.currency,
+                                amountsHidden: amountsHidden
+                            ),
                             amountsHidden: amountsHidden
                         ),
                         accountChoices: accountChoices,

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Écrans restants, sombre, accessibilité, règles écrites, contrôles

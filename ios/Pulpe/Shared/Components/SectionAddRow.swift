@@ -4,6 +4,8 @@ import SwiftUI
 /// 52pt, green 15pt semibold text, a 28pt `accentWash` disc with a plus.
 struct SectionAddRow: View {
     let title: String
+    /// `false` draws the bare "+" a form's list ends on (V2 `Modele-nouveau`).
+    var showsDisc = true
     let action: () -> Void
 
     var body: some View {
@@ -13,7 +15,7 @@ struct SectionAddRow: View {
                     .font(.system(size: DesignTokens.Checkbox.glyphSize, weight: .bold))
                     .foregroundStyle(Color.pulpePrimary)
                     .frame(width: DesignTokens.Control.addRowDisc, height: DesignTokens.Control.addRowDisc)
-                    .background(Color.accentWash, in: Circle())
+                    .background(showsDisc ? Color.accentWash : Color.clear, in: Circle())
                     .accessibilityHidden(true)
                 Text(title)
                     .font(PulpeTypography.chipLabel)

@@ -18,6 +18,7 @@ struct PlanBudgetsUITestHarness: View {
         self.viewModel = PlanBudgetsViewModel(
             payDayOfMonth: nil,
             loadTemplates: { [template] },
+            loadLines: { _ in [] },
             generate: { _ in
                 try await Task.sleep(for: .seconds(5))
                 throw URLError(.cannotConnectToHost)

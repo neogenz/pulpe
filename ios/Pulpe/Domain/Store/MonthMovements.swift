@@ -16,16 +16,16 @@ struct MonthMovements: Equatable {
 
     var separatedIds: Set<String> { Set(accountNames.keys) }
 
-    /// Everything left to point: the budget side and the separated accounts, rollover excluded.
+    /// Everything left to point: the budget side and the separated accounts.
     var uncheckedCount: Int {
         budgetSide.transactions.count { !$0.isChecked }
-            + budgetSide.budgetLines.count { !$0.isChecked && !($0.isRollover ?? false) }
+            + budgetSide.budgetLines.count { !$0.isChecked && $0.canBePointed }
             + separatedUncheckedCount
     }
 
     var separatedUncheckedCount: Int {
         separatedUncheckedMovementCount + sections.reduce(0) { sum, section in
-            sum + section.budgetLines.count { !$0.isChecked && !($0.isRollover ?? false) }
+            sum + section.budgetLines.count { !$0.isChecked && $0.canBePointed }
         }
     }
 

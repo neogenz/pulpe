@@ -111,6 +111,7 @@ private struct RollingAmount: View {
                 .contentTransition(.numericText(countsDown: to < from))
             Text(verbatim: currency.symbol)
                 .font(PulpeTypography.bigCurrencySuffix)
+                .foregroundStyle(Color.textSecondary)
         }
         .monospacedDigit()
         .lineLimit(1)
@@ -161,8 +162,7 @@ private struct OverviewScene: View {
                         .font(PulpeTypography.bodyLarge)
                     Spacer(minLength: DesignTokens.Spacing.sm)
                     Text(verbatim: line.value.asAmount(for: currency))
-                        .font(PulpeTypography.bodyLarge)
-                        .monospacedDigit()
+                        .font(PulpeTypography.lineAmount)
                 }
                 .foregroundStyle(Color.textPrimary)
                 .opacity(isPlaying ? 1 : 0)
@@ -205,8 +205,7 @@ private struct NetWorthScene: View {
             figureRow(
                 label: Text("Ce que j'ai"),
                 amount: NetWorthIntroSample.gross.asAmount(for: currency),
-                dot: .pulpePrimary,
-                ink: .textPrimary
+                dot: .pulpePrimary
             )
             .opacity(isPlaying ? 1 : 0)
             .animation(timeline.animation(at: 0), value: isPlaying)
@@ -215,8 +214,7 @@ private struct NetWorthScene: View {
                 label: Text("Ce que je dois") + Text(verbatim: " · ").foregroundStyle(Color.textSecondary)
                     + Text("Crédit").foregroundStyle(Color.textSecondary),
                 amount: "−" + NetWorthIntroSample.debt.asAmount(for: currency),
-                dot: .financialOverBudget,
-                ink: .financialOverBudget
+                dot: .financialOverBudget
             )
             .opacity(isPlaying ? 1 : 0)
             .animation(timeline.animation(at: 1), value: isPlaying)
@@ -238,7 +236,7 @@ private struct NetWorthScene: View {
             VStack(spacing: DesignTokens.Spacing.xxs) {
                 Text("Fortune nette")
                     .font(PulpeTypography.labelLarge)
-                    .foregroundStyle(Color.heroInkSecondary)
+                    .foregroundStyle(Color.textSecondary)
                 RollingAmount(
                     from: NetWorthIntroSample.gross,
                     to: NetWorthIntroSample.net,
@@ -246,11 +244,11 @@ private struct NetWorthScene: View {
                     isSettled: timeline.isSettled,
                     animation: timeline.animation(at: 4)
                 )
-                .foregroundStyle(Color.heroInk)
+                .foregroundStyle(Color.textPrimary)
             }
             .frame(maxWidth: .infinity)
             .padding(DesignTokens.Spacing.lg)
-            .background(Color.heroSurface, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card))
+            .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card))
             .opacity(isPlaying ? 1 : 0)
             .scaleEffect(timeline.isSettled ? 1 : DesignTokens.Animation.settleScale)
             .animation(timeline.animation(at: 3), value: isPlaying)
@@ -258,7 +256,7 @@ private struct NetWorthScene: View {
         .onAppear { isPlaying = true }
     }
 
-    private func figureRow(label: Text, amount: String, dot: Color, ink: Color) -> some View {
+    private func figureRow(label: Text, amount: String, dot: Color) -> some View {
         HStack(spacing: DesignTokens.Spacing.compactGap) {
             Circle().fill(dot).frame(width: DesignTokens.Spacing.compactGap, height: DesignTokens.Spacing.compactGap)
             label
@@ -266,9 +264,8 @@ private struct NetWorthScene: View {
                 .foregroundStyle(Color.textPrimary)
             Spacer(minLength: DesignTokens.Spacing.sm)
             Text(verbatim: amount)
-                .font(PulpeTypography.bodyLarge)
-                .foregroundStyle(ink)
-                .monospacedDigit()
+                .font(PulpeTypography.lineAmount)
+                .foregroundStyle(Color.textPrimary)
         }
     }
 }

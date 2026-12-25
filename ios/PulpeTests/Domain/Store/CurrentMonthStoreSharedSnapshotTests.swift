@@ -56,7 +56,7 @@ struct CurrentMonthStoreSharedSnapshotTests {
     private func makeToastContext() -> ToastContext {
         ToastContext(
             toastManager: ToastManager(autoDismissDuration: .seconds(30)),
-            presentationCurrency: .chf
+            presentationCurrency: .chf, amountsHidden: false
         )
     }
 

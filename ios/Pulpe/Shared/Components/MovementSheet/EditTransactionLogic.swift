@@ -39,6 +39,13 @@ enum EditTransactionLogic {
         transaction.savingsGoalSource == nil && transaction.budgetLineId == nil
     }
 
+    /// « Reporter » follows « Déjà sur mon compte » as it stands in the sheet: switching it on
+    /// hides the button. A movement already pointed stays put until the sheet saves it unpointed,
+    /// because the server refuses to postpone a pointed movement.
+    static func canPostpone(_ transaction: Transaction, isCheckedInSheet: Bool) -> Bool {
+        transaction.budgetLineId == nil && transaction.checkedAt == nil && !isCheckedInSheet
+    }
+
     static func isFormValid(name: String, amount: Decimal?, isLoading: Bool) -> Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading

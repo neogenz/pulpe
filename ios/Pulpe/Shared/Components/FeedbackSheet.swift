@@ -20,6 +20,7 @@ struct FeedbackSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focusedField: Field?
     @State private var viewModel: FeedbackViewModel
     @State private var showsDetails = false
@@ -52,8 +53,10 @@ struct FeedbackSheet: View {
                 .padding(.top, DesignTokens.Spacing.xxxl)
                 .padding(.bottom, DesignTokens.Spacing.xxl)
             }
+            .keepsFocusedFieldVisible($focusedField)
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
+            // Return starts a new line in the comment: scrolling closes the keyboard.
+            .scrollDismissesKeyboard(.immediately)
 
             footer
                 .padding(.horizontal, DesignTokens.Spacing.xl)
@@ -66,7 +69,6 @@ struct FeedbackSheet: View {
         // A swipe mid-send would log a cancellation before the send succeeds.
         .interactiveDismissDisabled(viewModel.isSubmitting)
         .dismissKeyboardOnTap()
-        .keyboardFieldNavigation(focus: $focusedField, order: [.comment])
         .sensoryFeedback(.success, trigger: viewModel.isSubmitted)
         .suppressesTips()
         .standardSheetPresentation()
@@ -92,13 +94,14 @@ struct FeedbackSheet: View {
                 .accessibilityHidden(true)
 
             Text("Ton avis sur Pulpe")
-                .font(PulpeTypography.title2)
+                .font(PulpeTypography.statusSheetTitle)
+                .tracking(DesignTokens.Tracking.statusSheet)
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
 
             Label {
                 Text("Privé, jamais publié sur l'App Store.")
-                    .font(PulpeTypography.body)
+                    .font(PulpeTypography.bannerText)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -114,28 +117,29 @@ struct FeedbackSheet: View {
 
     private var formContent: some View {
         VStack(spacing: DesignTokens.Spacing.xxl) {
-            FormCard {
-                VStack(spacing: DesignTokens.Spacing.md) {
-                    Text("Comment ça se passe avec Pulpe ?")
-                        .font(PulpeTypography.title3)
-                        .foregroundStyle(Color.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: DesignTokens.Spacing.md) {
+                Text("Comment ça se passe avec Pulpe ?")
+                    .font(PulpeTypography.headline)
+                    .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    FeedbackRatingControl(
-                        selection: $viewModel.overallRating,
-                        accessibilityContext: nil
-                    )
-                        .accessibilityIdentifier("feedbackOverallRating")
+                FeedbackRatingControl(
+                    selection: $viewModel.overallRating,
+                    accessibilityContext: nil
+                )
+                    .accessibilityIdentifier("feedbackOverallRating")
 
-                    if let overallRating = viewModel.overallRating {
-                        Text(overallRating.accessibilityLabel)
-                            .font(PulpeTypography.labelLarge)
-                            .foregroundStyle(Color.pulpePrimary)
-                    }
+                if let overallRating = viewModel.overallRating {
+                    Text(overallRating.accessibilityLabel)
+                        .font(PulpeTypography.labelLarge)
+                        .foregroundStyle(Color.pulpePrimary)
                 }
-                .padding(.vertical, DesignTokens.Spacing.xl)
             }
+            .padding(.vertical, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .frame(maxWidth: .infinity)
+            .pulpeSurfaceCard()
 
             Button {
                 withAnimation(DesignTokens.Animation.smoothEaseInOut) {
@@ -150,10 +154,10 @@ struct FeedbackSheet: View {
 
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                         Text("Préciser mon avis")
-                            .font(PulpeTypography.headline)
+                            .font(PulpeTypography.rowTitle)
                             .foregroundStyle(Color.textPrimary)
                         Text("\(FeedbackArea.allCases.count) questions rapides et un commentaire, si tu veux")
-                            .font(PulpeTypography.bannerText)
+                            .font(PulpeTypography.footnote)
                             .foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.leading)
                     }
@@ -206,27 +210,22 @@ struct FeedbackSheet: View {
                         get: { viewModel.comment },
                         set: { viewModel.updateComment($0) }
                     ),
+                    prompt: Text("Un commentaire à ajouter ?").foregroundStyle(Color.textTertiary),
                     axis: .vertical
                 )
-                .lineLimit(3...6)
+                // Taller than the room over the keyboard, it would hide the line being written.
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3...3 : 3...6)
                 .font(PulpeTypography.bodyLarge)
                 .textFieldStyle(.plain)
                 .padding(DesignTokens.Spacing.lg)
-                .background(Color.inputBackgroundSoft)
-                .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
+                .pulpeInputFrame(isFocused: focusedField == .comment)
                 .contentShape(.interaction, Rectangle())
                 .onTapGesture { focusedField = .comment }
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-                        .strokeBorder(
-                            Color.outlineVariant,
-                            lineWidth: DesignTokens.BorderWidth.thin
-                        )
-                }
                 .focused($focusedField, equals: .comment)
                 .accessibilityLabel("Commentaire facultatif")
                 .accessibilityIdentifier("feedbackComment")
             }
+            .id(Field.comment)
             .padding(.vertical, DesignTokens.Spacing.lg)
         }
     }
@@ -304,21 +303,21 @@ struct FeedbackSheet: View {
 private struct FeedbackRatingControl: View {
     @Binding var selection: FeedbackRating?
     var accessibilityContext: String?
+    @ScaledMetric(relativeTo: .title2) private var starSize = DesignTokens.Control.ratingStar
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        HStack(spacing: DesignTokens.Spacing.xxs) {
             ForEach(FeedbackRating.allCases) { rating in
                 Button {
                     selection = rating
                 } label: {
                     Image(systemName: isFilled(rating) ? "star.fill" : "star")
-                        .font(PulpeTypography.title2)
+                        .font(.system(size: starSize))
                         .foregroundStyle(isFilled(rating) ? Color.pulpePrimary : Color.textTertiary)
-                        .frame(maxWidth: .infinity)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum)
+                .frame(minWidth: DesignTokens.TapTarget.minimum, minHeight: DesignTokens.TapTarget.minimum)
                 .contentShape(Rectangle())
                 .accessibilityLabel(accessibilityLabel(for: rating))
                 .accessibilityValue(selection == rating ? Text("Sélectionné") : Text(""))

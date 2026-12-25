@@ -129,11 +129,41 @@ extension SavingsGoalFormSheet {
             : AppLocale.string("Ce montant alimentera ton pot chaque mois, sans échéance imposée.")
     }
 
-    /// Two complete sentences, keyed separately: neither is a fragment a
-    /// translator has to reassemble, and each fits the line budget.
-    static var decomposeContributionHint: String {
-        AppLocale.string("Pré-rempli avec cible ÷ mois restants.")
-            + " " + AppLocale.string("Ce montant sera prévu sur chacun de tes budgets, jusqu'à l'échéance.")
+    /// « 2'400 ÷ 8 mois, de novembre à juin. Tu peux changer le montant. »: the division behind
+    /// the suggested monthly share, over the same budget periods as
+    /// `SavingsPlanCalculator.suggestedMonthlyContribution`. `nil` when there is nothing to divide.
+    static func decomposeContributionHint(
+        remaining rawRemaining: Decimal,
+        targetDate: Date,
+        startDate: Date?,
+        payDayOfMonth: Int?,
+        currency: SupportedCurrency,
+        now: Date = Date()
+    ) -> String? {
+        let current = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDayOfMonth)
+        let chosenStart = startDate.map { BudgetPeriodCalculator.periodForDate($0, payDayOfMonth: payDayOfMonth) }
+        let start = chosenStart.map { ($0.year, $0.month) > (current.year, current.month) ? $0 : current }
+            ?? current
+        let end = BudgetPeriodCalculator.periodForDate(targetDate, payDayOfMonth: payDayOfMonth)
+        let monthCount = (end.year * 12 + end.month) - (start.year * 12 + start.month) + 1
+        let remaining = rawRemaining.rounded(2)
+        guard monthCount > 0, remaining > 0 else { return nil }
+        let amount = remaining.asAmount(for: currency)
+        let change = AppLocale.string("Tu peux changer le montant.")
+        guard monthCount > 1 else {
+            let month = Formatters.monthNameInText(for: end.month)
+            return AppLocale.string("\(amount) en \(month).") + " " + change
+        }
+        // Past a year the month names repeat (« de décembre à décembre »): the years tell them apart.
+        let label = { (period: BudgetPeriod) in
+            let name = Formatters.monthNameInText(for: period.month)
+            return monthCount > 12 ? "\(name) \(String(period.year))" : name
+        }
+        let from = label(start), to = label(end)
+        let division = ReportWording.elides(from)
+            ? AppLocale.string("\(amount) ÷ \(monthCount) mois, d'\(from) à \(to).")
+            : AppLocale.string("\(amount) ÷ \(monthCount) mois, de \(from) à \(to).")
+        return division + " " + change
     }
 }
 

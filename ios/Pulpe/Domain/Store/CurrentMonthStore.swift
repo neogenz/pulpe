@@ -191,11 +191,9 @@ final class CurrentMonthStore: StoreProtocol {
         let loadStart = ContinuousClock.now
 
         do {
-            let sparseBudgets = try await budgetService.getBudgetsSparse(
-                fields: "month,year",
-                limit: 13
-            )
             let period = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
+            // The farthest month comes first: a limit would drop this one behind the months planned ahead.
+            let sparseBudgets = try await budgetService.getBudgetsSparse(fields: "month,year", year: period.year)
 
             guard let match = sparseBudgets.first(where: {
                 $0.month == period.month && $0.year == period.year
@@ -502,8 +500,11 @@ extension CurrentMonthStore {
         transactions: [Transaction] = [],
         history: DriftHistory? = nil,
         checkingDays: [String: Int] = [:],
-        separatedAccounts: [String: String] = [:]
+        separatedAccounts: [String: String] = [:],
+        isFresh: Bool = false
     ) {
+        // Fresh data keeps the screen's own load from replacing it with the signed-in account's.
+        if isFresh { lastLoadTime = Date() }
         self.budget = budget
         self.month = MonthMovements(
             storedLines: budgetLines, storedTransactions: transactions, accountNames: separatedAccounts
@@ -595,8 +596,8 @@ extension CurrentMonthStore {
     }
 
     /// Expense envelopes consumed beyond their plan ("Ça dérive"), biggest overrun first.
-    /// Cached like the sibling aggregates: a render reads this 4× (guard, card input,
-    /// `driftTotal`, `conditionalBlocksState`) and each recompute walks lines × transactions.
+    /// Cached like the sibling aggregates: a render reads this several times (guard, card
+    /// input, `conditionalBlocksState`) and each recompute walks lines × transactions.
     var driftLines: [(line: BudgetLine, consumption: BudgetFormulas.Consumption)] {
         cachedDriftLines ?? computeDriftLines()
     }
@@ -611,11 +612,6 @@ extension CurrentMonthStore {
                 return (line, consumption)
             }
             .sorted { $0.1.available < $1.1.available }
-    }
-
-    /// Total amount consumed beyond plan across drifting envelopes.
-    var driftTotal: Decimal {
-        driftLines.reduce(.zero) { $0 - $1.consumption.available }
     }
 
     /// Uncapped unchecked count for the "à pointer" header (`uncheckedItems` is capped at 5
@@ -696,7 +692,7 @@ extension CurrentMonthStore {
 
         // 3. Learned due dates first; the existing kind/date order breaks ties.
         items += orderedForChecking(
-            budgetLines.filter { !$0.isChecked && !($0.isRollover ?? false) },
+            budgetLines.filter { !$0.isChecked && $0.canBePointed },
             checkingDays: checkingDays,
             today: today
         )

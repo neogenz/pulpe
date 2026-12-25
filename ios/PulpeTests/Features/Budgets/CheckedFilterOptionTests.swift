@@ -97,7 +97,7 @@ struct CheckedFilterOptionTests {
         let counts = FiltersStore.checkedCounts(for: [over, within], typeFilter: .all, consumptionByLineId: consumption)
 
         #expect(shown.map(\.id) == ["over"])
-        #expect(counts.count(for: .over) == 1)
+        #expect(counts.over == 1)
         #expect(CheckedFilterOption.over.label == "Dépassées")
     }
 }

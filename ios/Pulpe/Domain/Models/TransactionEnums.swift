@@ -56,22 +56,6 @@ enum TransactionKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    var newBudgetLineTitle: String {
-        switch self {
-        case .expense: AppLocale.string("Prévoir une dépense")
-        case .income: AppLocale.string("Prévoir un revenu")
-        case .saving: AppLocale.string("Prévoir une épargne")
-        }
-    }
-
-    var editBudgetLineTitle: String {
-        switch self {
-        case .expense: AppLocale.string("Modifier la dépense")
-        case .income: AppLocale.string("Modifier le revenu")
-        case .saving: AppLocale.string("Modifier l'épargne")
-        }
-    }
-
     /// For calculations, savings are treated as expenses
     var isOutflow: Bool {
         self == .expense || self == .saving
@@ -85,13 +69,10 @@ enum TransactionRecurrence: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        // The rhythm, not a category: every fixed line falls once a month, and "Récurrent"
-        // named the repetition without ever saying how often it repeats.
-        case .fixed: AppLocale.string("Mensuel")
-        // The key predates the word. It survives the rename because the other three
-        // languages resolve it from the same key, and a key rename would cost every
-        // catalog a re-translation for no reader (docs/I18N.md).
-        case .oneOff: AppLocale.string("recurrence.oneOff")
+        // The rhythm said as a person would (V2 boards): "Récurrent" named the repetition
+        // without saying how often, "Mensuel" and "Ponctuel" read as a form's categories.
+        case .fixed: AppLocale.string("Chaque mois")
+        case .oneOff: AppLocale.string("Une fois")
         }
     }
 

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Budgets, Objectifs, Modèles et leurs détails
@@ -13,12 +13,21 @@ status: pending
 └── ios/
     ├── DESIGN.md  ✏️
     ├── Pulpe/
+    │   ├── App/
+    │   │   ├── AppState+Navigation.swift  ✏️
+    │   │   ├── BudgetLongPressUITestHarness.swift  ✏️
+    │   │   ├── MainTabView.swift  ✏️
+    │   │   ├── TabBarAccountItems.swift  ✅
+    │   │   └── TemplatesTab.swift  ✏️
     │   ├── Resources/
     │   │   └── Localizable.xcstrings  ✏️
     │   ├── Features/
+    │   │   ├── CurrentMonth/
+    │   │   │   └── CurrentMonthView.swift  ✏️
     │   │   ├── Budgets/
     │   │   │   └── BudgetList/
     │   │   │       ├── BudgetListView.swift  ✏️
+    │   │   │       ├── BudgetListView+Previews.swift  ✏️
     │   │   │       ├── BudgetListView+Subviews.swift  ✏️
     │   │   │       ├── BudgetListView+YearComponents.swift  ✏️
     │   │   │       ├── BudgetListView+Skeleton.swift  ✏️
@@ -28,21 +37,43 @@ status: pending
     │   │   │   ├── SavingsGoalsListView+Rows.swift  ✏️
     │   │   │   ├── SavingsGoalsListView+Skeleton.swift  ✏️
     │   │   │   ├── SavingsGoalDetailView.swift  ✏️
+    │   │   │   ├── SavingsGoalDetailView+Sections.swift  ✏️
     │   │   │   └── Components/
-    │   │   │       └── GoalProgressHero.swift  ✏️
+    │   │   │       ├── GoalHeroPresentation.swift  ✏️
+    │   │   │       ├── GoalPlanTimelinePresentation.swift  ✏️
+    │   │   │       ├── GoalProgressHero.swift  ✏️
+    │   │   │       ├── GoalThisMonthCard.swift  ✏️
+    │   │   │       └── GoalUpcomingSection.swift  ✏️
     │   │   └── Templates/
+    │   │       ├── TemplatePresentation.swift  ✏️
     │   │       ├── TemplateList/
     │   │       │   └── TemplateListView.swift  ✏️
     │   │       └── TemplateDetails/
     │   │           ├── TemplateDetailsView.swift  ✏️
     │   │           └── TemplateDetailsView+Content.swift  ✏️
     │   └── Shared/
-    │       └── Components/
-    │           └── HandRing.swift  ✅
+    │       ├── Components/
+    │       │   ├── EmptyStateCard.swift  ✏️
+    │       │   ├── HandRing.swift  ✅
+    │       │   ├── HeroAmount.swift  ✏️
+    │       │   └── TextHighlight.swift  ✏️
+    │       ├── Design/
+    │       │   ├── DesignTokens+HandMarks.swift  ✏️
+    │       │   └── DesignTokens+Tabs.swift  ✅
+    │       ├── Extensions/
+    │       │   └── Color+Pulpe.swift  ✏️
+    │       └── Styles/
+    │           └── Typography.swift  ✏️
     ├── PulpeTests/
     │   └── Features/
-    │       └── Budgets/
-    │           └── BudgetListPresentationTests.swift  ✏️
+    │       ├── Budgets/
+    │       │   └── BudgetListPresentationTests.swift  ✏️
+    │       ├── SavingsGoals/
+    │       │   ├── GoalHeroPresentationTests.swift  ✏️
+    │       │   ├── GoalMonthByMonthPresentationTests.swift  ✏️
+    │       │   └── GoalTileFillTests.swift  ✅
+    │       └── Templates/
+    │           └── TemplatePresentationTests.swift  ✏️
     └── PulpeUITests/
         └── XCUIApplication+BudgetList.swift  ✏️
 ```
@@ -143,6 +174,17 @@ status: pending
 2. Retirer les textes du récapitulatif de l'année et du bloc « Mois clos » qui n'ont plus d'appel.
 3. Dans `ios/DESIGN.md`, décrire les quatre compositions d'onglet (Accueil, grille, tuiles, liste) et la règle « une composition par onglet ».
 
+### `6)` Écarts relevés contre les planches (ajoutés avant le code)
+
+> Les planches gagnent sur le plan : ce qu'elles dessinent et que les tâches 1 à 5 ne couvraient pas.
+
+1. Sortir l'œil et l'avatar de la barre de l'Accueil dans un composant partagé `TabBarAccountItems` et le poser sur Budgets, Objectifs et Modèles ; l'avatar ouvre « Mon compte » dans la pile de l'onglet ouvert (destination de compte enregistrée dans chaque pile, Duo compris). Les planches des états vides (« Objectifs-vide », « Modele-vide ») ne dessinent ni œil ni avatar : rien dans la barre quand l'onglet est vide.
+2. Retirer les sous-titres sous le grand titre de Budgets, Objectifs et Modèles : les planches n'en dessinent aucun (Objectifs garde sa ligne « X mis de côté »).
+3. Modèles : l'étiquette « Par défaut » devient une puce lavis d'accent, le modèle par défaut vient en tête, le pied dit « 3 modèles sur 5 possibles ».
+4. Objectif en pause, atteint ou en retard (planches « Objectif-en-pause », « Objectif-atteint », « Objectif-retard ») : un haut à plat sans carte, montant épargné surligné à la taille de la planche, légende « Épargné sur … », barre puis pourcentage et reste ; la barre est grise en pause. Le titre de la barre porte la période quand la planche en dessine une.
+5. Relevés à la comparaison des captures : le grand titre d'Objectifs et de Modèles monte à la hauteur de celui de Budgets (les planches les alignent) ; les cartes vides de Modèles et d'Objectifs perdent la phrase et la note que les planches « Modele-vide » et « Objectifs-vide » ne dessinent pas.
+6. Relevé à la comparaison de la planche « Objectif » avec des données dans son état (mois en cours pointé, mois restants planifiés) : « Ce mois-ci » devient une ligne coche, mois, « Pointé le 2 nov. », montant et chevron vers le budget du mois, sans la phrase de rythme que la légende de la jauge porte déjà ; « À venir » et « Historique » deviennent des sections titrées avec leur total, faites de segments (« Janvier à juin 2027 · 6 mois prévus », « Juillet à octobre · 4 mois pointés », « Août et septembre · Aucune prévision liée ») ; un segment planifié ouvre le plan, un segment pointé ouvre l'historique.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -152,3 +194,4 @@ status: pending
 | 3    | Modèles ressemble à la planche « Modèles » |
 | 4    | Les planches « Détail d'un objectif » et « Détail d'un modèle » sont reproduites, sans carte blanche en haut ; `SavingsGoalIntervalUITests` et `BudgetLineLongPressTests` passent sans modification |
 | 5    | En allemand, anglais et italien, aucun texte nouveau n'apparaît en français ; `ios/DESIGN.md` décrit les quatre onglets |
+| 6    | Budgets, Objectifs et Modèles montrent l'œil et l'avatar comme l'Accueil, et l'avatar ouvre « Mon compte » ; les onglets vides n'en montrent pas ; aucun sous-titre sous les grands titres ; « Par défaut » en puce et en tête ; les trois planches d'état d'un objectif ont leur haut à plat ; les trois grands titres à la même hauteur ; les cartes vides sans phrase en plus ; le détail d'un objectif au plan complet reproduit le bas de la planche « Objectif » et `GoalMonthByMonthPresentationTests` passe |

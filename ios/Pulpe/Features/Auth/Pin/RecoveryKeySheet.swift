@@ -65,6 +65,17 @@ struct RecoveryKeySheet: View {
         }
     }
 
+    /// Four groups a line, as on the board: the key reads in fixed blocks you can tick off
+    /// while copying it, instead of wrapping wherever the width ends.
+    static func displayLines(of key: String) -> String {
+        let groups = RecoveryKeyFormatter.format(key).split(separator: "-")
+        return stride(from: 0, to: groups.count, by: groupsPerLine)
+            .map { groups[$0..<min($0 + groupsPerLine, groups.count)].joined(separator: " ") }
+            .joined(separator: "\n")
+    }
+
+    private static let groupsPerLine = 4
+
     // MARK: - Header
 
     private var headerSection: some View {
@@ -74,14 +85,17 @@ struct RecoveryKeySheet: View {
                     .fill(Color.pulpePrimary.opacity(DesignTokens.Opacity.badgeBackground))
                     .frame(width: DesignTokens.IconSize.heroBadge, height: DesignTokens.IconSize.heroBadge)
 
-                Image(systemName: "key.horizontal.fill")
+                Image(systemName: "key.horizontal")
                     .font(PulpeTypography.title2)
                     .foregroundStyle(Color.pulpePrimary)
             }
 
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text("Ta clé de récupération")
-                    .font(PulpeTypography.entryTitle)
+                    .font(PulpeTypography.recoveryKeyTitle)
+                    .tracking(DesignTokens.Tracking.pinTitle)
+                    .keepsWordsWhole(in: AppLocale.string("Ta clé de récupération"))
+                    .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
 
                 Text(AppLocale.string("""
@@ -100,9 +114,10 @@ struct RecoveryKeySheet: View {
 
     private var keyCard: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
-            Text(RecoveryKeyFormatter.format(recoveryKey).replacingOccurrences(of: "-", with: " "))
-                .font(.system(.body, design: .monospaced))
-                .kerning(1.5)
+            Text(Self.displayLines(of: recoveryKey))
+                .font(PulpeTypography.recoveryKeyGroups)
+                .kerning(DesignTokens.Tracking.recoveryKey)
+                .lineSpacing(DesignTokens.Spacing.sm)
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
                 .privacySensitive()
@@ -128,11 +143,11 @@ struct RecoveryKeySheet: View {
                 }
             } label: {
                 HStack(spacing: DesignTokens.Spacing.sm) {
-                    Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                    Image(systemName: copied ? "checkmark.circle.fill" : "square.on.square")
                         .contentTransition(.symbolEffect(.replace))
                     Text(copied ? "Copié !" : "Copier la clé")
                 }
-                .font(PulpeTypography.buttonSecondary)
+                .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.accentInk)
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.vertical, DesignTokens.Spacing.md)
@@ -151,13 +166,11 @@ struct RecoveryKeySheet: View {
         }
         .padding(DesignTokens.Spacing.xxl)
         .frame(maxWidth: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg, style: .continuous)
-                .fill(Color.surface)
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg, style: .continuous)
-                        .strokeBorder(Color.outlineVariant.opacity(0.3), lineWidth: DesignTokens.BorderWidth.thin)
-                }
+        // V2 draws this card flat with a hairline, not lifted like the cards of a page.
+        .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.surface)
+        .overlay {
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface)
+                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.hairline)
         }
         .scaleEffect(showKey ? 1 : 0.95)
         .opacity(showKey ? 1 : 0)
@@ -167,14 +180,14 @@ struct RecoveryKeySheet: View {
 
     private var warningText: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: "exclamationmark.circle")
                 .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.financialOverBudget)
             Text(AppLocale.string("""
             Sans cette clé et sans ton code, tes montants restent illisibles pour de bon. \
             Je ne peux pas les retrouver pour toi.
             """))
-                .font(PulpeTypography.footnote)
+                .font(PulpeTypography.bannerText)
                 .foregroundStyle(Color.textPrimary)
         }
         .padding(DesignTokens.Spacing.lg)

@@ -178,4 +178,27 @@ struct BudgetDataStoreGenerationTests {
 
         BudgetDetailCache.shared.invalidate(budgetId: budgetId)
     }
+
+    /// Back from the month before with a new report, and a tap lands during the reload.
+    @Test
+    func applyDetails_dropped_stillTakesTheReportOfTheMonthBefore() {
+        let budgetId = "gen-report"
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        let store = BudgetDataStore(budgetId: budgetId)
+        func snapshot(report: Decimal) -> BudgetDetails {
+            BudgetDetails(
+                budget: TestDataFactory.createBudget(id: budgetId, rollover: report), transactions: [], budgetLines: []
+            )
+        }
+        store.applyDetails(snapshot(report: 100), ifGenerationMatches: store.mutationGeneration)
+        let captured = store.mutationGeneration
+        store.appendTransaction(TestDataFactory.createTransaction(id: "optimistic-tx"))
+
+        #expect(!store.applyDetails(snapshot(report: 60), ifGenerationMatches: captured))
+        #expect(store.rolloverInfo?.amount == 60)
+        #expect(store.metrics.rollover == 60)
+        #expect(store.transactions.map(\.id) == ["optimistic-tx"])
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+    }
 }

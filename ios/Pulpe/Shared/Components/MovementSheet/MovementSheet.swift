@@ -69,6 +69,8 @@ struct MovementSheet: View {
     @State var savingsOrigin: SavingsOrigin = .goal
     @State var savingsGoalId: String?
     @State var isWithdrawalReady = false
+    /// What the goal funding this income would keep.
+    @State var goalRemaining: Decimal?
     @State var withdrawalRefreshToken = 0
     /// The amount in the account currency — what the backend actually books.
     @State var convertedAmount: Decimal?
@@ -271,7 +273,7 @@ struct MovementSheet: View {
     }
 
     private var formContent: some View {
-        VStack(spacing: DesignTokens.Spacing.xl) {
+        VStack(spacing: DesignTokens.SheetForm.blockSpacing) {
             if let realization { realizationHeader(realization) }
             if let source = context.editing?.savingsGoalSource {
                 SavingsGoalSourceLabel(source: source)

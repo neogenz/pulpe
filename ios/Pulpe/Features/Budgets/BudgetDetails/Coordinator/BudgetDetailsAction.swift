@@ -6,6 +6,8 @@ import SwiftUI
 struct ToastContext {
     let toastManager: ToastManager
     let presentationCurrency: SupportedCurrency
+    /// The eye is off: a toast names what was done, never an amount.
+    let amountsHidden: Bool
 }
 
 /// Single dispatch surface for every BudgetDetails mutation. Views call

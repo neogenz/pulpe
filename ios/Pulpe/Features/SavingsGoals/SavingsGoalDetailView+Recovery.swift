@@ -10,25 +10,18 @@ extension SavingsGoalDetailView {
         return progress.months.contains { SavingsPlanCalculator.isContributivePlanMonth($0) }
     }
 
-    func recoveryChanges(
+    static func recoveryChanges(
         _ progress: SavingsGoalProgress
     ) -> [SavingsPlanCalculator.SimulatedMonth] {
         guard let amount = SavingsGoalDetailViewModel.recoveryAmount(progress) else { return [] }
-        // Each repaired month adds `amount` on top of every repair before it, so
-        // the running total accumulates — `plannedCumulative + amount` alone would
-        // report the same figure for all N months. Mirrors the accumulation
-        // `SavingsPlanCalculator.simulate` performs on the adjustment path.
-        var repaired = Decimal.zero
-        return progress.months.filter(\.isRepairable).map {
-            repaired += amount
-            return SavingsPlanCalculator.SimulatedMonth(
-                month: $0,
-                simulatedAmount: amount,
-                simulatedCumulative: $0.plannedCumulative + repaired,
-                isAdjusted: true,
-                replacesExistingPlanWithdrawal: false
-            )
-        }
+        let repaired = progress.months.filter(\.isRepairable)
+        let plan = try? SavingsPlanCalculator.simulate(
+            timeline: progress.months,
+            targetAmount: progress.targetAmount,
+            adjustments: repaired.map { .init(month: $0.month, year: $0.year, amount: amount) },
+            initialAmount: progress.initialAmount
+        )
+        return plan?.months.filter { month in repaired.contains { $0.id == month.id } } ?? []
     }
 
     /// Base `displayedProjection`, not `plannedProjection`: the sentence answers
@@ -37,7 +30,7 @@ extension SavingsGoalDetailView {
     /// so on a goal without a target amount it quoted an « après création » above
     /// what the curve reaches — two projections for one plan.
     func recoveryVerdict(_ progress: SavingsGoalProgress) -> String {
-        let changes = recoveryChanges(progress)
+        let changes = Self.recoveryChanges(progress)
         let added = changes.reduce(Decimal.zero) { $0 + $1.simulatedAmount }
         return AppLocale.string(
             "Projection après création : \((progress.displayedProjection + added).asCurrency(currency))"

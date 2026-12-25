@@ -27,28 +27,36 @@ struct BudgetLineCounterpart: Equatable {
 /// being consumed. Pure, so the rules read without standing a view up.
 struct BudgetLineRowPresentation: Equatable {
     let subtitle: String
+    /// « Reste 58 » hides with the amounts, « Chaque mois » stays readable.
+    let subtitleHasAmount: Bool
     /// The subtitle states an overrun: it reads in the ocre, and so does the bar.
     let isOver: Bool
     /// Share of the prévision already consumed, `nil` when nothing was spent on it yet.
     let progress: Double?
-    /// max(planned, spent), in ink; an income keeps its `+`.
+    /// An expense keeps its forecast, an income or a saving shows max(planned, received); an
+    /// income keeps its `+`.
     let amount: String
+    /// The same figure with its currency, for VoiceOver.
+    let spokenAmount: String
 
     init(
         line: BudgetLine,
         consumption: BudgetFormulas.Consumption,
         savingsGoalName: String?,
-        isPointed: Bool,
         currency: SupportedCurrency
     ) {
         let allocated = consumption.allocated
-        let shown = max(line.amount, allocated).asAmount(for: currency)
+        // An overspent expense keeps its forecast on the right; its subtitle says by how much (V2 board).
+        let figure = line.kind == .expense ? line.amount : max(line.amount, allocated)
+        let shown = figure.asAmount(for: currency)
         amount = line.kind == .income ? "+\(shown)" : shown
+        spokenAmount = figure.asCurrency(currency)
 
         // ponytail: a prévision "se consomme" once a movement lands on it; no field says it
         // before that, so a fixed line with nothing spent reads as its rhythm.
         if line.kind == .expense, consumption.isOverBudget {
             isOver = true
+            subtitleHasAmount = true
             progress = 1
             subtitle = AppLocale.string("\((allocated - line.amount).asAmount(for: currency)) au-delà du prévu")
             return
@@ -56,12 +64,14 @@ struct BudgetLineRowPresentation: Equatable {
         isOver = false
         if line.kind == .expense, allocated > 0, line.amount > 0 {
             progress = min(Double(truncating: (allocated / line.amount) as NSDecimalNumber), 1)
+            subtitleHasAmount = true
             subtitle = AppLocale.string("Reste \(consumption.available.asAmount(for: currency))")
             return
         }
         progress = nil
-        let fact = Self.fact(for: line, savingsGoalName: savingsGoalName)
-        subtitle = isPointed ? "\(fact) · \(AppLocale.string("pointé"))" : fact
+        subtitleHasAmount = false
+        // The tick says it is pointed (V2 `Budget-mois`); VoiceOver says it in the row's label.
+        subtitle = Self.fact(for: line, savingsGoalName: savingsGoalName)
     }
 
     /// The one thing worth knowing about a line nobody has spent on: where it comes from,

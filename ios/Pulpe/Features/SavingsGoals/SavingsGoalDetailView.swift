@@ -17,8 +17,8 @@ struct SavingsGoalDetailView: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(ToastManager.self) private var toastManager
     // Sibling aggregate stores invalidated after a plan apply (PUL-270 seam).
-    @Environment(CurrentMonthStore.self) private var currentMonthStore
-    @Environment(BudgetListStore.self) private var budgetListStore
+    @Environment(CurrentMonthStore.self) var currentMonthStore
+    @Environment(BudgetListStore.self) var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestGoalWithdrawal) var requestGoalWithdrawal
@@ -54,17 +54,21 @@ struct SavingsGoalDetailView: View {
     var body: some View {
         Group {
             if viewModel.isLoading, viewModel.progress == nil {
-                SavingsGoalDetailSkeletonView()
+                SavingsGoalDetailSkeletonView(
+                    goal: currentGoal,
+                    lastRead: store.progressById[goal.id].map {
+                        GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency)
+                    },
+                    payDayOfMonth: userSettingsStore.payDayOfMonth
+                )
             } else if let progress = viewModel.progress {
                 content(progress: progress)
             } else if let error = viewModel.error {
                 ErrorView(error: error) { await viewModel.load() }
             }
         }
-        .navigationTitle(currentGoal.name)
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states the name in its own header.
-        .toolbar(removing: .title)
+        // The name and its dates in the middle of the bar, as on a month's page.
+        .barTitle(verbatim: currentGoal.name, caption: dateLine?.text, identifier: dateLine?.identifier)
         .background { Color.appBackground.ignoresSafeArea() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { goalMenu }
@@ -85,11 +89,12 @@ struct SavingsGoalDetailView: View {
             if let progress = viewModel.progress {
                 GoalPlanApplyRecapSheet(
                     mode: .creation,
-                    changes: recoveryChanges(progress),
+                    changes: Self.recoveryChanges(progress),
                     verdict: recoveryVerdict(progress),
                     currency: currency,
                     goalName: currentGoal.name,
                     targetAmount: progress.targetAmount,
+                    deadlineMonthId: progress.deadlineMonthId,
                     onConfirm: { _ in
                         let succeeded = await viewModel.applyMissingForecasts(from: progress)
                         guard succeeded else {
@@ -133,23 +138,29 @@ struct SavingsGoalDetailView: View {
 
     // MARK: - Content
 
+    /// Keeps the identifier the detail UI tests read to tell which date variant a goal renders.
+    private var dateLine: GoalHeroPresentation.DateLine? {
+        viewModel.progress.flatMap {
+            GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency).dateLine
+        }
+    }
+
     @ViewBuilder
     private func content(progress: SavingsGoalProgress) -> some View {
         let hero = GoalHeroPresentation(progress: progress, status: currentGoal.status, currency: currency)
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                PageHeader(title: currentGoal.name, subtitle: hero.dateLine?.text)
-                    .ifLet(hero.dateLine?.identifier) { view, id in view.accessibilityIdentifier(id) }
-                    .padding(.top, DesignTokens.Spacing.sm)
-                    .padding(.bottom, DesignTokens.Spacing.md)
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    GoalProgressHero(presentation: hero, currency: currency)
-                    sections(progress, hero: hero)
-                }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-                .padding(.bottom, DesignTokens.Spacing.lg)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                GoalProgressHero(
+                    presentation: hero,
+                    currency: currency,
+                    onAdjust: adjustsFromHero(progress) ? { isSimulating = true } : nil
+                )
+                sections(progress, hero: hero)
             }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            // Room above the figure for the note that leans over it.
+            .padding(.top, hero.note == nil ? DesignTokens.Spacing.sm : DesignTokens.HeroAmount.pageTopInset)
+            .padding(.bottom, DesignTokens.Spacing.lg)
         }
         .scrollContentBackground(.hidden)
         .pulpeRootBottomInset()
@@ -185,7 +196,8 @@ struct SavingsGoalDetailView: View {
 
             thisMonthCard(progress, hero: hero)
             upcomingSection(progress)
-            historyRow(progress)
+            historySection(progress, isSettled: hero.isSettled)
+            withdrawalsSection(progress)
         }
     }
 
@@ -234,6 +246,9 @@ extension SavingsGoalDetailView {
         store.invalidateCache()
         await viewModel.load()
         toastManager.show(AppLocale.string("Ton plan est à jour"))
+        // The open Duo keeps the goals beside this page: their tiles count the months left to plan.
+        // Not awaited: the sheet closes on this function's return.
+        Task { await store.refreshProgress() }
     }
 
     /// A 409 means the recap's baseline is stale. The simulator has already
@@ -250,14 +265,22 @@ extension SavingsGoalDetailView {
             toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
             return
         }
-        let message = switch status {
+        if status != .active {
+            await proposeGenerationStop()
+        }
+        if let message = Self.statusMessage(status, opensStopSheet: generationStop != nil) {
+            toastManager.show(message)
+        }
+    }
+
+    /// Nothing when the sheet on future months opens: its title already says the new status, and a
+    /// toast would cover its buttons.
+    static func statusMessage(_ status: SavingsGoalStatus, opensStopSheet: Bool) -> String? {
+        guard !opensStopSheet else { return nil }
+        return switch status {
         case .completed: AppLocale.string("Objectif marqué comme atteint")
         case .paused: AppLocale.string("Objectif mis en pause")
         case .active: AppLocale.string("Objectif ré-ouvert")
-        }
-        toastManager.show(message)
-        if status != .active {
-            await proposeGenerationStop()
         }
     }
 

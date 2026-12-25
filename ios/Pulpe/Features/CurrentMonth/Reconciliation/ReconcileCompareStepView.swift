@@ -98,12 +98,6 @@ struct ReconcileCompareStepView: View {
 
     // MARK: - Header and figures
 
-    private var stepLabel: some View {
-        Text("Étape 2 sur 2")
-            .font(PulpeTypography.metricLabel)
-            .foregroundStyle(Color.textSecondary)
-    }
-
     private func header(_ gap: Decimal) -> some View {
         let amount = gap.absoluteValue.asInlineCurrency(currency)
         // Hidden amounts keep the verdict in words: a blurred title says nothing at all.
@@ -113,7 +107,6 @@ struct ReconcileCompareStepView: View {
             : gap < 0 ? AppLocale.string("Tes comptes ont \(amount) de moins que Pulpe")
             : AppLocale.string("Tes comptes ont \(amount) de plus que Pulpe")
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            stepLabel
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
                 if gap == 0 {
                     Image(systemName: "checkmark.circle.fill")
@@ -178,7 +171,7 @@ struct ReconcileCompareStepView: View {
                     .monospacedDigit()
                     .foregroundStyle(tint)
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
             }
             .layoutPriority(1)
@@ -266,6 +259,7 @@ extension ReconcileCompareStepView {
                     .font(PulpeTypography.rowAmount)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .foregroundStyle(isHighlighted ? Color.accentInk : Color.textPrimary)
                     .padding(.horizontal, isHighlighted ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
                     .background(

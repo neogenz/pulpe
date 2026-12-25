@@ -12,9 +12,9 @@ struct FormCard<Content: View>: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             if let title {
                 Text(title)
-                    .font(PulpeTypography.caption)
+                    .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
-                    .padding(.horizontal, DesignTokens.Spacing.lg)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
             }
             VStack(spacing: 0) {
                 content()

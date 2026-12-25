@@ -30,22 +30,6 @@ struct TemplatePresentationTests {
         #expect(split.available == 3250)
     }
 
-    @Test func detailSubtitleSaysHowOftenTheTemplateWasUsed() {
-        let standard = BudgetTemplate(
-            id: "t", name: "Standard", description: nil, userId: nil, isDefault: true,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-        )
-        let festive = BudgetTemplate(
-            id: "t2", name: "Fêtes", description: "Cadeaux et repas", userId: nil, isDefault: false,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-        )
-
-        #expect(TemplatePresentation.detailSubtitle(template: standard, usedBudgetCount: 9)?.contains("9") == true)
-        let used = TemplatePresentation.detailSubtitle(template: festive, usedBudgetCount: 0)
-        #expect(used?.hasPrefix("Cadeaux et repas") == true)
-        #expect(TemplatePresentation.detailSubtitle(template: festive, usedBudgetCount: nil) == "Cadeaux et repas")
-    }
-
     @Test func deleteIsExplainedByTheCountOfBudgetsUsingTheTemplate() {
         #expect(TemplatePresentation.deleteSubtitle(usedBudgetCount: 0).contains("Aucun budget"))
         #expect(TemplatePresentation.deleteSubtitle(usedBudgetCount: 9).contains("9"))
@@ -54,10 +38,10 @@ struct TemplatePresentationTests {
 
     @Test func lineSubtitleAddsTheGoalOnlyWhenLinked() {
         typealias Presentation = TemplatePresentation
-        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == "Mensuel")
-        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: false) == "Ponctuel")
-        let linked = Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: true)
-        #expect(linked.hasPrefix("Mensuel · "))
+        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == nil)
+        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: false) == "Une fois")
+        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: true) == "Objectif")
+        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: true) == "Une fois · Objectif")
     }
 
     private func item(
@@ -89,8 +73,7 @@ struct TemplatePresentationTests {
         ))
         #expect(moved.delta == 600)
         #expect(
-            TemplatePresentation.impactTitle(moved, currency: .chf)
-                .hasPrefix("Le disponible de départ du modèle monte de")
+            TemplatePresentation.impactTitle(moved) == "Disponible de départ du modèle"
         )
     }
 
@@ -128,5 +111,34 @@ struct TemplatePresentationTests {
         )
         #expect(detached.available == nil)
         #expect(detached.monthName == nil)
+    }
+
+    @Test func listAndRhythmCopyNameTheCountAndTheTemplate() {
+        #expect(TemplatePresentation.listFooter(count: 3, limit: 5) == "3 modèles sur 5 possibles")
+        #expect(TemplatePresentation.whenLabel(.oneOff) == "Une fois")
+        let everyMonth = TemplatePresentation.whenCaption(recurrence: .fixed, templateName: "Mois standard")
+        #expect(everyMonth == "Chaque mois créé avec Mois standard reçoit cette prévision.")
+        let once = TemplatePresentation.whenCaption(recurrence: .oneOff, templateName: "Mois standard")
+        #expect(once == "Cette prévision est notée ponctuelle dans les mois créés avec Mois standard.")
+    }
+
+    @Test func propagationStepNamesTheMonthOnlyWhenItFollowsTheTemplate() {
+        func step(monthLine: BudgetLine?) -> TemplateLinePropagation {
+            TemplateLinePropagation.make(
+                monthLine: monthLine, monthName: "novembre", ledger: nil, budgetCount: 1,
+                edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
+            )
+        }
+        let following = step(monthLine: TestDataFactory.createBudgetLine(amount: 600))
+        #expect(following.title == "Et novembre ?")
+        #expect(following.bothTitle() == "Le modèle et novembre")
+        #expect(following.intro(templateName: "Mois standard", currency: .chf)
+            .hasPrefix("Novembre a été créé avec Mois standard."))
+
+        let detached = step(monthLine: nil)
+        #expect(detached.bothTitle() == "Le modèle et tes mois déjà créés")
+        #expect(detached.intro(templateName: "Mois standard", currency: .chf)
+            .hasPrefix("Les mois que tu créeras ensuite"))
+        #expect(following != detached)
     }
 }

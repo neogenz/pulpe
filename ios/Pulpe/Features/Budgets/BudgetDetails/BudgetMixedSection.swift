@@ -10,6 +10,8 @@ import SwiftUI
 struct BudgetMixedSection: View {
     let kind: TransactionKind
     let items: [BudgetDetailsScreenState.LineItem]
+    /// Movements of this kind filed on no forecast, after the forecasts (V2 `Imprévu`).
+    var free: [BudgetDetailsScreenState.FreeTransactionItem] = []
     let currency: SupportedCurrency
     /// Savings goal names keyed by goal id (PUL-12). Only the Épargne section
     /// resolves a name; other kinds never carry a `savingsGoalId`.
@@ -29,15 +31,20 @@ struct BudgetMixedSection: View {
     var total: Decimal = 0
     /// The month carried over, as a row of Revenus. Not a prévision: no ring, no pointing.
     var rollover: SectionRollover?
-    /// Footer « Ajouter une prévision », preselecting this section's kind.
+    /// Footer « Ajouter », preselecting this section's kind.
     var onAdd: (() -> Void)?
+    var showsChevrons = false
+    var onTapMovement: (Transaction) -> Void = { _ in }
+    var onToggleMovement: (Transaction) -> Void = { _ in }
 
     init(
         kind: TransactionKind,
         items: [BudgetDetailsScreenState.LineItem],
+        free: [BudgetDetailsScreenState.FreeTransactionItem] = [],
         total: Decimal = 0,
         rollover: SectionRollover? = nil,
         onAdd: (() -> Void)? = nil,
+        showsChevrons: Bool = false,
         currency: SupportedCurrency,
         goalNamesById: [String: String] = [:],
         tagNamesById: [String: String] = [:],
@@ -46,13 +53,19 @@ struct BudgetMixedSection: View {
         checkingTipLineId: String? = nil,
         onPrepareTogglePointed: @escaping (BudgetLine) -> Bool = { _ in true },
         onTap: @escaping (BudgetLine) -> Void,
-        onTogglePointed: @escaping (BudgetLine) -> Void
+        onTogglePointed: @escaping (BudgetLine) -> Void,
+        onTapMovement: @escaping (Transaction) -> Void = { _ in },
+        onToggleMovement: @escaping (Transaction) -> Void = { _ in }
     ) {
         self.kind = kind
         self.items = items
+        self.free = free
+        self.onTapMovement = onTapMovement
+        self.onToggleMovement = onToggleMovement
         self.total = total
         self.rollover = rollover
         self.onAdd = onAdd
+        self.showsChevrons = showsChevrons
         self.currency = currency
         self.goalNamesById = goalNamesById
         self.tagNamesById = tagNamesById
@@ -86,7 +99,7 @@ struct BudgetMixedSection: View {
             VStack(spacing: 0) {
                 ForEach(items) { item in
                     if item.id != items.first?.id {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        Divider()
                     }
                     BudgetLineMixedRow(
                         line: item.line,
@@ -98,6 +111,7 @@ struct BudgetMixedSection: View {
                         savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
                         counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: item.line.id == checkingTipLineId,
+                        showsChevron: showsChevrons,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTap(item.line) },
                         onTogglePointed: { onTogglePointed(item.line) }
@@ -109,13 +123,29 @@ struct BudgetMixedSection: View {
                         )
                     ))
                 }
+                ForEach(free) { item in
+                    if !items.isEmpty || item.id != free.first?.id {
+                        Divider()
+                    }
+                    BudgetDetailsFreeTransactionRow(
+                        transaction: item.transaction,
+                        isSyncing: item.isSyncing,
+                        currency: currency,
+                        tagNames: TagChips.names(for: item.transaction.tagIds, namesById: tagNamesById),
+                        onTap: { onTapMovement(item.transaction) },
+                        onTogglePointed: { onToggleMovement(item.transaction) }
+                    )
+                }
                 if let rollover {
-                    if !items.isEmpty { Divider().padding(.leading, DesignTokens.ListRow.dividerInset) }
+                    if !items.isEmpty || !free.isEmpty {
+                        Divider()
+                    }
                     SectionRolloverRow(rollover: rollover, currency: currency)
                 }
                 if let onAdd {
-                    Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
-                    SectionAddRow(title: AppLocale.string("Ajouter une prévision"), action: onAdd)
+                    Divider()
+                    SectionAddRow(title: AppLocale.string("Ajouter"), action: onAdd)
+                        .accessibilityLabel(AppLocale.string("Ajouter une prévision à \(headerTitle)"))
                         .accessibilityIdentifier("budgetSectionAdd-\(kind.rawValue)")
                 }
             }
@@ -123,7 +153,7 @@ struct BudgetMixedSection: View {
             .pulpeRowCard()
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
-        .padding(.top, DesignTokens.Spacing.xxl)
+        .padding(.top, DesignTokens.Spacing.xxl + DesignTokens.Spacing.xs)
     }
 }
 
@@ -147,6 +177,8 @@ private struct SectionRolloverRow: View {
     let rollover: SectionRollover
     let currency: SupportedCurrency
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var subtitle: String? {
         rollover.subtitle ?? rollover.sourceMonth.map {
             AppLocale.string("Ce qu'il te restait fin \(Formatters.monthNameInText(for: $0))")
@@ -159,37 +191,40 @@ private struct SectionRolloverRow: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         Button {
             rollover.onTap?()
         } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: "arrow.uturn.backward")
                     .font(PulpeTypography.metricMini)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(Color.textSecondary)
                     .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
                     .background(Color.sunk, in: Circle())
-                    .frame(width: DesignTokens.TapTarget.minimum)
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(ReportWording.reportTitle(of: rollover.sourceMonth))
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(PulpeTypography.captionRegular)
-                            .foregroundStyle(Color.textSecondary)
+                layout {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                        Text(ReportWording.reportTitle(of: rollover.sourceMonth))
+                            .font(PulpeTypography.rowTitle)
+                            .foregroundStyle(Color.textPrimary)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(PulpeTypography.captionRegular)
+                                .foregroundStyle(Color.textSecondary)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(amountText)
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
-                    .layoutPriority(1)
-                    .sensitiveAmount()
+                    Text(amountText)
+                        .font(PulpeTypography.rowAmount)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .layoutPriority(1)
+                        .sensitiveAmount()
+                }
 
                 if rollover.onTap != nil { RowChevron() }
             }
@@ -198,7 +233,13 @@ private struct SectionRolloverRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(rollover.onTap == nil ? [] : .isLink)
         .accessibilityIdentifier("budgetRolloverRow")
+        .accessibilityActions {
+            if let onTap = rollover.onTap {
+                Button(AppLocale.string("Voir le budget précédent"), action: onTap)
+            }
+        }
     }
 }
 

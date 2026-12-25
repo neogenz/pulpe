@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A group of settings lines (V2 `fgroup`): a sentence-case header, one white card holding the
+/// A group of settings lines (V2 `fgroup`): a sentence-case header, one white shadowed card holding the
 /// rows (the caller places the `FormRowDivider`s) and an optional footer.
 struct SettingsGroup<Content: View>: View {
     var header: String?
@@ -13,10 +13,14 @@ struct SettingsGroup<Content: View>: View {
                 SettingsSectionHeader(text: header)
                     .padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            FormCard(content: content)
+            VStack(spacing: DesignTokens.Spacing.none) {
+                content()
+            }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .pulpeSurfaceCard()
             if let footer {
                 Text(footer)
-                    .font(PulpeTypography.bannerText)
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.lg)
                     .fixedSize(horizontal: false, vertical: true)
@@ -25,14 +29,14 @@ struct SettingsGroup<Content: View>: View {
     }
 }
 
-/// The sentence-case header of a settings group, also used as a `List` section header.
+/// The sentence-case header of a settings group.
 struct SettingsSectionHeader: View {
     /// Already localized (`AppLocale.string`), like `SettingsGroup.header`.
     let text: String
 
     var body: some View {
         Text(text)
-            .font(PulpeTypography.bannerText.weight(.semibold))
+            .font(PulpeTypography.captionSemibold)
             .foregroundStyle(Color.textSecondary)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)

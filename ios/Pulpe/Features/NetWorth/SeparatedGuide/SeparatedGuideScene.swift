@@ -79,7 +79,7 @@ struct SeparatedGuideScene: View {
                 .foregroundStyle(Color.textSecondary)
             Text("Loyer")
             Spacer(minLength: DesignTokens.Spacing.sm)
-            Text(verbatim: "−" + amount(Sample.rent)).monospacedDigit()
+            Text(verbatim: "−" + amount(Sample.rent)).font(PulpeTypography.lineAmount)
         }
         .font(PulpeTypography.bodyLarge)
         .foregroundStyle(Color.textPrimary)
@@ -92,7 +92,7 @@ struct SeparatedGuideScene: View {
     private var sharePill: some View {
         HStack(spacing: DesignTokens.Spacing.xs) {
             Text("Ta part")
-            Text(verbatim: amount(Sample.share)).monospacedDigit()
+            Text(verbatim: amount(Sample.share)).font(PulpeTypography.legendAmount)
             Image(systemName: "arrow.down")
         }
         .font(PulpeTypography.labelLarge)

@@ -29,12 +29,13 @@ struct RegistrationStep: View {
             subtitle: AppLocale.string("Pour retrouver ton budget sur ton téléphone et sur le web."),
             showsGenericError: !emailTaken,
             onNext: { startSignupTask() },
-            zone: { lockGreeting },
+            zone: { EmptyView() },
             content: {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     if emailTaken { emailTakenBanner }
                     emailSection
                     passwordSection
+                    encryptionNote
                     consentText
                 }
             }
@@ -78,8 +79,8 @@ extension RegistrationStep {
     private var emailSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Email")
-                .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.captionSemibold)
+                .foregroundStyle(Color.textSecondary)
 
             AuthTextField(
                 prompt: AppLocale.string("ton@email.com"),
@@ -105,8 +106,8 @@ extension RegistrationStep {
     private var passwordSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Mot de passe")
-                .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.captionSemibold)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: "••••••••",
@@ -125,30 +126,16 @@ extension RegistrationStep {
         }
     }
 
-    /// The zone answers the step: a lock and the promise that amounts are encrypted.
-    private var lockGreeting: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+    private var encryptionNote: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
             Image(systemName: "lock")
-                .font(PulpeTypography.title3)
-                .foregroundStyle(Color.heroAccentPositive)
-                .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
-                .background(Color.heroTile, in: Circle())
+                .font(PulpeTypography.caption2)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(
-                    FirstNameResolver.normalized(state.firstName).map { AppLocale.string("Salut \($0).") }
-                        ?? AppLocale.string("Salut.")
-                )
-                    .font(PulpeTypography.sectionTitle)
-                    .foregroundStyle(Color.heroInk)
-                Text("Tes montants restent privés : personne d'autre ne les voit, pas même moi.")
-                    .font(PulpeTypography.onboardingSubtitle)
-                    .foregroundStyle(Color.heroInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Tes montants seront chiffrés : personne d'autre ne les voit.")
+                .font(PulpeTypography.captionRegular)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(Color.textSecondary)
     }
 
     private var emailTakenBanner: some View {

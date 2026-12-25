@@ -19,7 +19,6 @@ struct CurrentMonthView: View {
     @Environment(AssetStore.self) private var assetStore
     @Environment(ToastManager.self) var toastManager
     @State var activeSheet: CurrentMonthSheet?
-    @Environment(UIPreferencesState.self) var uiPreferences
     @State var navigateToBudget = false
     @State var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -31,12 +30,16 @@ struct CurrentMonthView: View {
     @State private var uncheckedCountOnPush: Int?
     @State var pendingWithdrawal: SavingsWithdrawalRequest?
 
-    /// The month a budget would be created for: the next one without a budget, else this one.
-    private var noBudgetMonth: (month: Int, year: Int) {
-        budgetListStore.nextAvailableMonth ?? {
-            let now = Date()
-            return (Calendar.current.component(.month, from: now), Calendar.current.component(.year, from: now))
-        }()
+    /// Changes when a sheet closes: a template may have been created in it.
+    @State private var templatesRevision = 0
+
+    private var noBudgetMonth: BudgetPeriod {
+        Self.noBudgetMonth(on: Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
+    }
+
+    /// The month being lived, which the store found without a budget: the pay day sets it apart from the calendar's.
+    static func noBudgetMonth(on date: Date, payDayOfMonth: Int?) -> BudgetPeriod {
+        BudgetPeriodCalculator.periodForDate(date, payDayOfMonth: payDayOfMonth)
     }
 
     private var referencedTagIds: Set<String> {
@@ -65,7 +68,7 @@ struct CurrentMonthView: View {
                 HomeNoBudgetView(
                     month: noBudgetMonth.month,
                     year: noBudgetMonth.year,
-                    isCreationAvailable: budgetListStore.nextAvailableMonth != nil,
+                    templatesRevision: templatesRevision,
                     onCreated: { budget in
                         budgetListStore.addBudget(budget)
                         store.invalidateCache()
@@ -87,30 +90,18 @@ struct CurrentMonthView: View {
         .background { Color.appBackground.ignoresSafeArea() }
         .trackScreen("Dashboard")
         .animation(DesignTokens.Animation.smoothEaseOut, value: animationPhase)
-        // The month is the page's own large title; the bar keeps only its buttons, and the
-        // title it would show stays for the « back » label of pushed pages.
-        .navigationTitle(Tab.currentMonth.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    appState.currentMonthPath.append(CurrentMonthDestination.account)
-                } label: {
-                    ProfileAvatar(
-                        firstName: appState.currentUser?.firstName,
-                        email: appState.currentUser?.email,
-                        avatarUrl: appState.currentUser?.avatarUrl,
-                        diameter: DesignTokens.IconSize.compact,
-                        background: .accentWash,
-                        foreground: .accentInk
-                    )
-                }
-                .accessibilityLabel("Mon compte")
-                .accessibilityIdentifier("homeAccountButton")
-            }
-        }
-        .sheet(item: $activeSheet, onDismiss: handOverPendingWithdrawal) { sheet in
+        // Only the « back » label of pushed pages reads `backTitle`; the bar shows the month and the
+        // day in the middle, and nothing while the month loads or once the left pane carries them.
+        .barTitle(
+            verbatim: showsPanes && store.contentState == .loaded ? "" : navTitle?.title ?? "",
+            caption: navTitle?.caption,
+            backTitle: navTitle == nil ? "" : Tab.currentMonth.title
+        )
+        .tabAccountItems(isShown: true, showsAmountsToggle: showsAmountsToggle)
+        .sheet(item: $activeSheet, onDismiss: {
+            templatesRevision += 1
+            handOverPendingWithdrawal()
+        }, content: { sheet in
             Group {
                 switch sheet {
                 case .calculation:
@@ -124,23 +115,21 @@ struct CurrentMonthView: View {
                 case .feedback(let promptNumber):
                     AutomaticFeedbackSheet(promptNumber: promptNumber)
                 case .createBudget:
-                    if let nextMonth = budgetListStore.nextAvailableMonth {
-                        CreateBudgetView(
-                            month: nextMonth.month,
-                            year: nextMonth.year,
-                            existingPeriods: budgetListStore.existingPeriods
-                        ) { budget in
-                            budgetListStore.addBudget(budget)
-                            store.invalidateCache()
-                            Task {
-                                await store.loadDetailsIfNeeded()
-                            }
+                    CreateBudgetView(
+                        month: noBudgetMonth.month,
+                        year: noBudgetMonth.year,
+                        existingPeriods: budgetListStore.existingPeriods
+                    ) { budget in
+                        budgetListStore.addBudget(budget)
+                        store.invalidateCache()
+                        Task {
+                            await store.loadDetailsIfNeeded()
                         }
                     }
                 }
             }
             .suppressesTips()
-        }
+        })
         .task {
             store.prepareForReload()
             // Ensure settings (payDay) are loaded before budget loading,
@@ -254,6 +243,30 @@ extension CurrentMonthView {
     }
 
     // MARK: - Copy Helpers
+
+    /// « Novembre » over « Jour 10 sur 31 »; with no budget, the month it would cover over its
+    /// period (V2 `Accueil-vide`). Nothing while the month is still loading.
+    var navTitle: (title: String, caption: String?)? {
+        switch store.contentState {
+        case .loaded:
+            return (currentMonthName.capitalized, store.periodDayProgress().map {
+                AppLocale.string("Jour \($0.day) sur \($0.totalDays)")
+            })
+        case .empty:
+            let month = noBudgetMonth
+            return (
+                Formatters.monthName(for: month.month).capitalized,
+                Formatters.periodRange(
+                    month: month.month, year: month.year, payDayOfMonth: userSettingsStore.payDayOfMonth
+                )
+            )
+        case .idle, .loading, .failed:
+            return nil
+        }
+    }
+
+    /// The eye only where there are amounts to hide (V2 `Accueil-vide` has none).
+    private var showsAmountsToggle: Bool { store.contentState == .loaded }
 
     var currentMonthName: String {
         guard let budget = store.budget else { return "" }

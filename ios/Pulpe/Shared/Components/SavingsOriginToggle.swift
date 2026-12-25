@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which savings an income is drawn from, once the user says it comes from savings.
-/// Copy is contractual: never "avance" nor "emprunt" (see `TightMonthCard`).
+/// Copy is contractual: never "avance" nor "emprunt" (PUL-292).
 enum SavingsOrigin: CaseIterable, Hashable {
     /// A definitive withdrawal from one goal (PUL-329).
     case goal
@@ -54,7 +54,7 @@ struct SavingsOriginToggle: View {
                     .font(PulpeTypography.bodyLarge)
             }
             .tint(tintColor)
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
 
             if isOn && offersRepay {
                 SegmentedPicker(

@@ -55,6 +55,18 @@ struct PinRecoveryViewModelTests {
         #expect(sut.recoveryKeyInput == "ABCD")
     }
 
+    /// The typed value can come back equal to the stored one: a refused character, then its deletion.
+    @Test func updateRecoveryKey_deletingARefusedCharacter_clearsError() {
+        let sut = makeSUT()
+        sut.updateRecoveryKey("ABCD")
+        sut.updateRecoveryKey("ABCD0")
+        #expect(sut.errorMessage != nil)
+
+        sut.updateRecoveryKey("ABCD")
+
+        #expect(sut.errorMessage == nil)
+    }
+
     @Test func updateRecoveryKey_clearsError() {
         let sut = makeSUT()
         // Set up some error state indirectly (via failed submit)
@@ -331,8 +343,18 @@ struct PinRecoveryFlowTests {
 
         await enterRecoveryKeyAndMatchingPins(result.sut)
 
-        #expect(result.sut.errorMessage == "Clé de récupération invalide — vérifie que tu as bien copié la clé")
+        #expect(result.sut.errorMessage == "Clé de récupération invalide, vérifie que tu as bien copié la clé")
         #expect(result.sut.step == .enterRecoveryKey)
+    }
+
+    @Test("the key field writing its own empty value back keeps the error")
+    func invalidRecoveryKey_errorSurvivesTheFieldReopening() async {
+        let result = makeSUT(recoverError: .validationError(details: ["invalid"]))
+        await enterRecoveryKeyAndMatchingPins(result.sut)
+
+        result.sut.updateRecoveryKey("")
+
+        #expect(result.sut.errorMessage != nil)
     }
 
     @Test("network error stays on confirm pin step for retry")
@@ -482,7 +504,7 @@ struct PinRecoveryErrorHandlingTests {
             "401/unauthorized must require reauthentication instead of looping in recovery"
         )
         #expect(
-            result.sut.errorMessage == "Ta session a expiré — reconnecte-toi",
+            result.sut.errorMessage == "Ta session a expiré, reconnecte-toi",
             "Unauthorized should show a session-expired message"
         )
         #expect(result.sut.isProcessing == false)
@@ -499,7 +521,7 @@ struct PinRecoveryErrorHandlingTests {
             "403/forbidden must require reauthentication instead of looping in recovery"
         )
         #expect(
-            result.sut.errorMessage == "Ta session a expiré — reconnecte-toi",
+            result.sut.errorMessage == "Ta session a expiré, reconnecte-toi",
             "Forbidden should show a session-expired message"
         )
         #expect(result.sut.isProcessing == false)

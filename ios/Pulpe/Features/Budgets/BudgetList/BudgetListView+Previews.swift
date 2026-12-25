@@ -23,9 +23,9 @@ import SwiftUI
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .pulpeSurfaceCard()
         VStack(spacing: DesignTokens.Spacing.none) {
-            BudgetMonthRow(budget: BudgetSparse(id: "1", month: 3, year: 2026, remaining: -45.20), role: .closed) {}
+            BudgetMonthRow(budget: BudgetSparse(id: "1", month: 3, year: 2026, remaining: -45.20), role: .upcoming) {}
             FormRowDivider()
-            BudgetMonthRow(budget: BudgetSparse(id: "3", month: 2, year: 2026, remaining: 180), role: .closed) {}
+            BudgetMonthRow(budget: BudgetSparse(id: "3", month: 2, year: 2026, remaining: 180), role: .upcoming) {}
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .pulpeSurfaceCard()

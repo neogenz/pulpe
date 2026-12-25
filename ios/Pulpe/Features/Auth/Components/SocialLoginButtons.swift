@@ -290,13 +290,20 @@ struct AppleSignInButtonView: View {
 
 struct GoogleSignInButtonView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let isLoading: Bool
     let isDisabled: Bool
     var onForest = false
     let action: () async -> Void
 
     var body: some View {
-        Button {
+        // Accessibility sizes: the label wraps and the button grows, rounding like a card,
+        // as the app's own buttons do (`CapsuleButtonBody`).
+        let grows = dynamicTypeSize.isAccessibilitySize
+        let shape = RoundedRectangle(
+            cornerRadius: grows ? DesignTokens.CornerRadius.card : DesignTokens.FrameHeight.button / 2
+        )
+        return Button {
             Task { await action() }
         } label: {
             HStack(spacing: DesignTokens.Spacing.sm) {
@@ -312,18 +319,21 @@ struct GoogleSignInButtonView: View {
                 Text(isLoading ? "Connexion en cours…" : "Continuer avec Google")
                     .font(PulpeTypography.buttonPrimary)
                     .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
             }
+            .padding(.horizontal, grows ? DesignTokens.Spacing.lg : DesignTokens.Spacing.none)
+            .padding(.vertical, grows ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
             .frame(maxWidth: .infinity)
-            .frame(height: DesignTokens.FrameHeight.button)
+            .frame(minHeight: DesignTokens.FrameHeight.button)
             .background(Color.surface)
-            .clipShape(Capsule())
+            .clipShape(shape)
             .overlay(
-                Capsule()
+                shape
                     .strokeBorder(onForest ? Color.clear : Color.outline, lineWidth: DesignTokens.BorderWidth.thin)
             )
         }
         .plainPressedButtonStyle()
-        .contentShape(Capsule())
+        .contentShape(shape)
         // A white button on the forest, whose dark scheme would turn `surface` near-black.
         .environment(\.colorScheme, onForest ? .light : colorScheme)
         .disabled(isDisabled)

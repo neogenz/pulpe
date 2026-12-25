@@ -14,14 +14,19 @@ final class SavingsGoalStore: StoreProtocol {
     // MARK: - State
 
     private(set) var goals: [SavingsGoal] = []
-    /// Each goal's progression, for the list's figures and facts. A goal whose read
-    /// failed is simply absent: its row falls back to the target alone.
+    /// Each goal's progression, for the list's figures and facts. A goal never read is
+    /// simply absent: its row falls back to the target alone.
     private(set) var progressById: [String: SavingsGoalProgress] = [:]
     private(set) var isLoading = false
     private(set) var error: APIError?
 
     var hasError: Bool {
         error != nil && goals.isEmpty
+    }
+
+    /// Nothing to list yet, and not because there is nothing.
+    var isAwaitingFirstLoad: Bool {
+        !hasLoadedOnce && goals.isEmpty && error == nil
     }
 
     // MARK: - Cache Metadata
@@ -102,7 +107,14 @@ final class SavingsGoalStore: StoreProtocol {
         let loaded = await loadProgress(of: goals)
         // A cancelled `.task(id:)` turns in-flight reads into nil: assigning would drop cards.
         guard !Task.isCancelled else { return }
-        progressById = loaded
+        // Offline, a goal keeps the progression last read, unless what it is measured from changed since.
+        progressById = goals.reduce(into: [:]) { kept, goal in
+            let last = progressById[goal.id].flatMap {
+                $0.targetAmount == goal.targetAmount && $0.targetDate == goal.targetDate
+                    && $0.initialAmount == (goal.initialAmount ?? 0) ? $0 : nil
+            }
+            kept[goal.id] = loaded[goal.id] ?? last
+        }
     }
 
     private func loadProgress(of goals: [SavingsGoal]) async -> [String: SavingsGoalProgress] {
@@ -128,7 +140,8 @@ final class SavingsGoalStore: StoreProtocol {
     func create(_ data: SavingsGoalCreate) async throws -> SavingsGoal {
         do {
             let created = try await service.create(data)
-            goals = (goals + [created]).sortedForDisplay()
+            // A refresh may have brought it in the meantime.
+            goals = (goals.filter { $0.id != created.id } + [created]).sortedForDisplay()
             if data.monthlyContribution != nil { notifyBudgetDataMutation() }
             return created
         } catch let error as APIError {

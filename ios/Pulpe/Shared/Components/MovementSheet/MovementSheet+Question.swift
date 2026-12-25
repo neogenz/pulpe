@@ -106,12 +106,18 @@ extension MovementSheet {
             label: line.name,
             style: isSelected ? .selected : .outlined,
             trailing: {
-                Text(AppLocale.string("reste \(max(left, 0).asAmount(for: currency))"))
+                Text(Self.chipCaption(for: line, left: left, currency: currency))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount()
             }
         )
+    }
+
+    /// A revenu is not spent down: its chip shows what was planned (V2 « Nouveau revenu »), an expense what is left.
+    static func chipCaption(for line: BudgetLine, left: Decimal, currency: SupportedCurrency) -> String {
+        guard line.kind != .income else { return AppLocale.string("\(line.amount.asAmount(for: currency)) prévus") }
+        return AppLocale.string("reste \(max(left, 0).asAmount(for: currency))")
     }
 
     func pick(_ answer: LinePick) {
@@ -168,11 +174,17 @@ extension MovementSheet {
         AppLocale.string("\(line) est dépassée : le surplus sort de \(account).")
     }
 
+    /// « Il y reste 188 au lieu de 238 », nothing when the change leaves the prévision as it was.
+    static func remainingNote(line: String, before: Decimal, after: Decimal, currency: SupportedCurrency) -> String? {
+        let beforeText = max(before, 0).asAmount(for: currency)
+        let afterText = max(after, 0).asAmount(for: currency)
+        guard beforeText != afterText else { return nil }
+        return AppLocale.string("C'était prévu dans \(line) : il y reste \(afterText) au lieu de \(beforeText).")
+    }
+
     private func impactNote(_ impact: MovementImpact) -> String? {
         let currency = userSettingsStore.currency
         if let line = selectedLine, let before = impact.lineBefore, let after = impact.lineAfter {
-            let beforeText = max(before, 0).asAmount(for: currency)
-            let afterText = max(after, 0).asAmount(for: currency)
             // A separated prévision overruns into its own account, never into the disponible.
             if let account = effectLedger.separatedAccountName(of: line) {
                 if after < 0 { return Self.separatedOverrunSentence(line: line.name, account: account) }
@@ -180,14 +192,14 @@ extension MovementSheet {
                 return AppLocale.string("\(line.name) est dépassée : le surplus sort de ton disponible.")
             }
             guard impact.tone == .neutral || effectLedger.separatedAccountName(of: line) != nil else { return nil }
-            return AppLocale.string(
-                "C'était prévu dans \(line.name) : il y reste \(afterText) au lieu de \(beforeText)."
-            )
+            return Self.remainingNote(line: line.name, before: before, after: after, currency: currency)
         }
         if impact.tone == .over { return AppLocale.string("Aucune prévision ne la couvre.") }
         if savingsOriginRule.isActive, let goalId = savingsGoalId,
            let goal = savingsGoalStore.goals.first(where: { $0.id == goalId }) {
-            return AppLocale.string("Retiré de \(goal.name).")
+            return ReportWording.goalWithdrawalNote(
+                goal: goal.name, left: goalRemaining.flatMap { $0 < 0 ? nil : $0.asAmount(for: currency) }
+            )
         }
         return nil
     }

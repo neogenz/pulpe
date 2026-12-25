@@ -18,12 +18,12 @@ struct PinDotsErrorView: View {
                 isValidating: isValidating
             )
 
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(PulpeTypography.metricLabel)
-                    .foregroundStyle(Color.errorPrimary)
-                    .transition(.opacity)
-            }
+            // Always laid out, hidden when empty: the title and dots above stay put when an
+            // error appears, as on the board, instead of the column jumping up by a line.
+            Text(errorMessage ?? " ")
+                .font(PulpeTypography.labelLarge)
+                .foregroundStyle(Color.errorPrimary)
+                .opacity(errorMessage == nil ? 0 : 1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Code PIN")

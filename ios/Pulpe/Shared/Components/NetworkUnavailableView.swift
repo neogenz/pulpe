@@ -15,7 +15,7 @@ struct NetworkUnavailableView: View {
             textIdentifier: "networkUnavailableTitle",
             title: AppLocale.string("Connexion impossible"),
             message: message,
-            primary: .init(title: AppLocale.string("Réessayer")) {
+            primary: .init(title: AppLocale.string("Réessayer"), systemImage: "arrow.clockwise") {
                 guard !isRetrying else { return }
                 Task {
                     isRetrying = true

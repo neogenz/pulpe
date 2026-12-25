@@ -10,7 +10,37 @@ import Testing
 @MainActor
 struct BudgetDetailsCoordinatorPostponeTests {
     private func makeContext() -> ToastContext {
-        ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
+    }
+
+    /// Before the server call for this month's caches, after it for the month that gains the row.
+    @Test
+    func postpone_signalsTheMutationOnceMoreWhenTheServerHasMovedTheRow() async {
+        let budgetId = "postpone-signal"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let lineService = MockBudgetLineService()
+        let transactionService = MockTransactionService()
+        let coord = BudgetDetailsCoordinator(
+            budgetId: budgetId, budgetLineService: lineService, transactionService: transactionService
+        )
+        let line = TestDataFactory.createBudgetLine(id: "line-1", recurrence: .oneOff)
+        let transaction = TestDataFactory.createTransaction(id: "tx-1")
+        coord.dataStore.applyDetails(
+            BudgetDetails(
+                budget: TestDataFactory.createBudget(id: budgetId), transactions: [transaction], budgetLines: [line]
+            ),
+            ifGenerationMatches: coord.dataStore.mutationGeneration
+        )
+        var callsWhenSignalled: [Int] = []
+
+        coord.dataStore.onMutation = { callsWhenSignalled.append(lineService.postponeCallCount) }
+        await coord.dispatch(.postponeBudgetLine(line, makeContext()))
+        #expect(callsWhenSignalled == [0, 1])
+
+        callsWhenSignalled = []
+        coord.dataStore.onMutation = { callsWhenSignalled.append(transactionService.postponeCallCount) }
+        await coord.dispatch(.postponeTransaction(transaction, makeContext()))
+        #expect(callsWhenSignalled == [0, 1])
     }
 
     // MARK: - Budget line postpone
@@ -102,7 +132,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
         // Keep a reference to the manager so the rollback toast is assertable —
         // `makeContext()` discards it.
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.postponeBudgetLine(line, context: ctx)
 
         // A rejected move must surface, not fail silently — mirror the spread path.
@@ -191,7 +221,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
         // Keep a reference to the manager so the rollback toast is assertable —
         // `makeContext()` discards it.
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.postponeTransaction(tx, context: ctx)
 
         // A rejected move must surface, not fail silently — mirror the spread path.

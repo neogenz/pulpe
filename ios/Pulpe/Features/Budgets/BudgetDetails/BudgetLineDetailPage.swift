@@ -66,10 +66,7 @@ struct BudgetLineDetailPage: View {
             }
         }
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationTitle(budgetLine?.name ?? "")
-        // The page states the name in its own header.
-        .toolbar(removing: .title)
+        .barTitle(verbatim: budgetLine?.name ?? "", caption: budgetLine.map(headerSubtitle))
         .alert(
             "Quelles prévisions supprimer ?",
             isPresented: $syncStore.showSavingsWithdrawalDeleteChoice,
@@ -90,13 +87,10 @@ struct BudgetLineDetailPage: View {
     private func pageContent(for line: BudgetLine, transactions: [Transaction]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                PageHeader(title: line.name, subtitle: headerSubtitle(for: line))
-                    .padding(.top, DesignTokens.Spacing.sm)
-                    .padding(.bottom, DesignTokens.Spacing.md)
-
                 tagChips(for: line.tagIds)
+                    .padding(.top, DesignTokens.Spacing.sm)
 
-                BudgetLineHeroCard(
+                BudgetLineHero(
                     line: line,
                     // Projector pre-computes consumption once per source change; zero for the
                     // rare frame that observes the line before it publishes.
@@ -107,18 +101,28 @@ struct BudgetLineDetailPage: View {
                     separatedAccountName: line.accountId.flatMap { coordinator.dataStore.month.accountNames[$0] },
                     onCatchUp: { router.present(.catchUp(focusLineId: line.id)) }
                 )
-                .padding(.horizontal, DesignTokens.Spacing.lg)
+                .padding(.horizontal, DesignTokens.Spacing.xl)
+                .padding(.top, DesignTokens.Spacing.lg)
 
                 contextualLinks(for: line)
 
-                movementsSection(line: line, transactions: transactions)
-                    .padding(.top, DesignTokens.Spacing.xxl)
+                // An empty prévision goes straight to its actions (V2 `Reporter`): its « + » notes the first movement.
+                if !transactions.isEmpty {
+                    movementsSection(line: line, transactions: transactions)
+                        .padding(.top, DesignTokens.Spacing.xxl)
+                }
 
                 forecastSection(line: line, hasMovements: !transactions.isEmpty)
                     .padding(.top, DesignTokens.Spacing.xxl)
             }
         }
         .pulpeRootBottomInset()
+        // The prévision's own « + »: it notes a movement into this line, like « + Ajouter ».
+        .overlay(alignment: .bottomTrailing) {
+            FloatingAddButton { router.present(.movement(lineId: line.id, transactionId: nil)) }
+                .padding(.trailing, DesignTokens.Control.fabTrailingInset)
+                .padding(.bottom, DesignTokens.Control.fabTabBarGap)
+        }
         .modifier(DeleteForecastConfirmation(
             line: $pendingDelete,
             dataStore: coordinator.dataStore,
@@ -157,29 +161,24 @@ struct BudgetLineDetailPage: View {
                 linkAccessibilityIdentifier: "budgetLineDetailPrimaryAction",
                 linkSystemImage: "plus"
             )
-            .padding(.horizontal, DesignTokens.Spacing.xs)
 
             MovementCard {
-                if transactions.isEmpty {
-                    emptyStateView(for: line.kind)
-                } else {
-                    ForEach(Array(transactions.enumerated()), id: \.element.id) { index, transaction in
-                        if index > 0 {
-                            Divider().overlay(Color.outlineVariant).padding(.leading, DesignTokens.ListRow.dividerInset)
-                        }
-                        movementRow(for: transaction)
+                ForEach(Array(transactions.enumerated()), id: \.element.id) { index, transaction in
+                    if index > 0 {
+                        LedgerRowDivider()
                     }
+                    movementRow(for: transaction)
                 }
             }
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
-    /// « 3 nov. · pointé »: the date stands where the other lists name the prévision.
+    /// « 3 nov. »: the date stands where the other lists name the prévision.
     private func movementRow(for transaction: Transaction) -> some View {
         MovementRow(
             transaction: transaction,
-            lineName: Formatters.dayMonthLabel(for: transaction.transactionDate),
+            lineName: Formatters.dayMonthLabel(for: transaction.transactionDate, abbreviated: true),
             currency: userSettingsStore.currency,
             isSyncing: coordinator.syncStore.isSyncing(txId: transaction.id),
             showsChevron: true,
@@ -191,6 +190,15 @@ struct BudgetLineDetailPage: View {
 
 // MARK: - Prévision actions
 
+extension BudgetLineDetailPage {
+    /// « Montant, nom, tags » on a monthly prévision, the nature too on a one-off (V2 `Enveloppe`, `Reporter`).
+    static func editSubtitle(for line: BudgetLine) -> String {
+        line.recurrence == .fixed
+            ? AppLocale.string("Montant, nom, tags")
+            : AppLocale.string("Montant, nom, nature, tags")
+    }
+}
+
 private extension BudgetLineDetailPage {
     /// What can be done to the prévision itself. Spreading and postponing only exist on a
     /// one-off line; a monthly one says so under the card rather than hiding them silently.
@@ -198,22 +206,24 @@ private extension BudgetLineDetailPage {
         let isPostponeEligible = line.isPostponeEligible(hasAllocatedTransactions: hasMovements)
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             SectionHeader(title: AppLocale.string("Prévision"))
-                .padding(.horizontal, DesignTokens.Spacing.xs)
 
             VStack(spacing: DesignTokens.Spacing.none) {
-                actionRow(title: AppLocale.string("Modifier"), subtitle: AppLocale.string("Montant, nom, tags")) {
+                actionRow(title: AppLocale.string("Modifier"), subtitle: Self.editSubtitle(for: line)) {
                     onEditLine(line)
                 }
                 if canSpread(line) {
                     FormRowDivider()
-                    actionRow(title: AppLocale.string("Lisser sur plusieurs mois")) { presentSpread(for: line) }
+                    actionRow(
+                        title: AppLocale.string("Lisser sur plusieurs mois"),
+                        subtitle: AppLocale.string("Répartir le montant")
+                    ) { presentSpread(for: line) }
                 }
                 if isPostponeEligible {
                     FormRowDivider()
                     postponeRow(line: line)
                 }
                 FormRowDivider()
-                deleteRow(line: line)
+                deleteRow(line: line, hasMovements: hasMovements)
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
@@ -244,7 +254,7 @@ private extension BudgetLineDetailPage {
             actionRow(title: AppLocale.string("Reporter au mois suivant"), subtitle: leaving) { pendingPostpone = line }
                 .accessibilityIdentifier("budgetLinePostponeRow")
         } else {
-            let missing = screenState.nextMonthLabel.map { AppLocale.string("Crée d'abord le budget de \($0)") }
+            let missing = screenState.nextMonthLabel.map(ReportWording.missingBudgetNote)
                 ?? AppLocale.string("Crée d'abord le budget du mois suivant")
             PulpeListRow(title: AppLocale.string("Reporter au mois suivant"), subtitle: missing, showsChevron: false) {
                 EmptyView()
@@ -260,7 +270,7 @@ private extension BudgetLineDetailPage {
         return AppLocale.string("Elle quitte \(Formatters.monthNameInText(for: month)) pour \(next)")
     }
 
-    func deleteRow(line: BudgetLine) -> some View {
+    func deleteRow(line: BudgetLine, hasMovements: Bool) -> some View {
         Button(role: .destructive) {
             // Linked line → explicit choice alert, not single-line delete (CA9).
             if line.savingsWithdrawalGroupId == nil {
@@ -273,9 +283,11 @@ private extension BudgetLineDetailPage {
                 Text("Supprimer la prévision")
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.destructivePrimary)
-                Text("Ses mouvements deviennent des imprévus")
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(Color.textSecondary)
+                if hasMovements {
+                    Text("Ses mouvements deviennent des imprévus")
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
             .padding(.vertical, DesignTokens.ListRow.verticalPadding)
@@ -308,7 +320,8 @@ private extension BudgetLineDetailPage {
         // line is diverted by the coordinator to the choice alert (CA9).
         let ctx = ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
         Task { await coordinator.dispatch(.softDeleteBudgetLine(line, ctx)) }
     }
@@ -318,7 +331,8 @@ private extension BudgetLineDetailPage {
     func postpone(_ line: BudgetLine) {
         let ctx = ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
         Task { await coordinator.postponeBudgetLine(line, context: ctx) }
     }

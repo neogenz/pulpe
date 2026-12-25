@@ -17,8 +17,10 @@ struct BudgetLineEditImpact: Equatable {
         amount != line.amount || kind != line.kind || place.accountId != line.accountId || place.assetId != line.assetId
     }
 
-    /// The block's caption: the verdict on the disponible (CA27).
-    func title(currency: SupportedCurrency) -> String { figures.title(currency: currency) }
+    /// The block's caption: the month whose disponible it shows (V2 « Modifier la prévision »).
+    func forecastTitle(month: Int?, currency: SupportedCurrency) -> String {
+        figures.forecastTitle(month: month, currency: currency)
+    }
 
     /// `place` is the form's account and linked element (`nil` = none): the effect reads where the line lands.
     static func compute(

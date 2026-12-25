@@ -28,7 +28,6 @@ struct HeroContrastTests {
         text("heroInkSecondary", .heroInkSecondary),
         text("heroAccentPositive", .heroAccentPositive),
         text("heroAccentCaution", .heroAccentCaution),
-        text("heroAccentDeficit", .heroAccentDeficit),
         text("heroAccentInfo", .heroAccentInfo),
     ]
 
@@ -43,11 +42,28 @@ struct HeroContrastTests {
         assertPairs(Self.textPairs)
     }
 
-    /// Light only: in dark mode the forest sits on a near-black canvas (1.2:1) and the zone
-    /// boundary is carried by the tonal step and the rounded corners, not by contrast —
-    /// the same reason `Shadow.zoneBoundary` is clear in dark mode.
+    /// Light only: in dark mode the forest sits on a near-black canvas (1.2:1), where the tonal
+    /// step and the rounded corners carry its edge, not contrast.
     @Test func nonTextPairsClearGraphicFloorInLight() {
         assertPairs(Self.nonTextPairs, schemes: [.light])
+    }
+
+    /// The hand-drawn tick sits on the paper, with no disc behind it to carry the contrast.
+    @Test func handMarkClearsGraphicFloorOnPaper() {
+        let tick = Pair(
+            name: "handMark on appBackground",
+            foreground: .handMark, background: .appBackground, floor: Self.nonTextFloor
+        )
+        assertPairs([tick])
+    }
+
+    /// The highlighted figure is read through the highlighter: ink on the green band.
+    @Test func inkClearsAAOnHighlight() {
+        let figure = Pair(
+            name: "textPrimary on highlight",
+            foreground: .textPrimary, background: .highlight, floor: Self.textFloor
+        )
+        assertPairs([figure])
     }
 
     private func assertPairs(_ pairs: [Pair], schemes: [UIUserInterfaceStyle] = schemes) {

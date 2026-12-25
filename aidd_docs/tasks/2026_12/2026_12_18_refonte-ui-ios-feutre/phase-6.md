@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Onboarding et montants sans cadre
@@ -22,6 +22,7 @@ status: pending
         │   │   ├── PostOnboardingHandoffView.swift  ✏️
         │   │   ├── Components/
         │   │   │   ├── OnboardingTopBar.swift  ✏️
+        │   │   │   ├── OnboardingSegmentedProgress.swift  ✏️
         │   │   │   ├── OnboardingBudgetRing.swift  ✏️
         │   │   │   └── OnboardingSectionHeader.swift  ✏️
         │   │   └── Steps/
@@ -39,7 +40,7 @@ status: pending
         │           └── GoalPlanSimEditRow.swift  ✏️
         └── Shared/
             └── Components/
-                └── CurrencyField.swift  ❌
+                └── HeroAmountField.swift  ✏️
 ```
 
 ## Test Scope
@@ -130,6 +131,17 @@ status: pending
 2. Retirer les textes de la zone forêt et du choix « francs ou euros » qui n'ont plus d'appel.
 3. Dans `ios/DESIGN.md`, réécrire la section des champs : montants sans cadre (un seul, un grand chiffre ; plusieurs, des lignes nues), champs de texte avec cadre.
 
+### `5)` Écarts relevés aux planches
+
+> Ce que la comparaison planche par planche a trouvé et que les tâches 1 à 4 ne disent pas.
+
+1. Barre d'étape : plus de compteur « n/6 » (les planches Prénom et Inscription étirent l'avancement jusqu'au bord) ; segments faits et en cours à l'encre, à venir en beige ; bouton retour en rond papier bordé ; pastille de devise blanche, texte à l'encre.
+2. Prénom et Inscription n'ont pas de haut : ni « Dans 2 minutes, ton budget est prêt », ni cadenas « Salut ». L'inscription gagne sous les critères la ligne « Tes montants seront chiffrés : personne d'autre ne les voit. ».
+3. Revenus n'a pas de haut non plus : le grand chiffre est aligné à gauche, à la taille du chiffre du mois (Poppins 60), sans le libellé « Revenu mensuel net » ; la phrase « Chaque charge et chaque épargne va le réduire » sort.
+4. Charges et Épargne gardent leurs cartes blanches par groupe (la planche les dessine) ; le montant d'une ligne est en Poppins semi-gras, et un montant vide affiche « 0 » en gris ; le titre d'un groupe et la note sous sa carte sont décalés de 16 pt, le titre à 6 pt de sa carte, sauf « Suggestions », posé sur les pastilles sans décalage ; le disque d'icône d'une ligne fait 28 pt.
+5. Aperçu : titre seul à gauche (« Ton budget respire, Léa. »), sans phrase dessous ; la note sous les lignes devient « Ces montants deviennent ton modèle : chaque nouveau mois repart de là. ». À combler : titre « Tu vois où tu en es, Léa. », un encadré ocre qui dit l'écart et propose « Revoir mon épargne » (ou « Revoir mes charges » quand les charges seules dépassent le revenu), les montants des lignes restent à l'encre, bouton « Valider et affiner ».
+6. Une dernière chose : titre Poppins 34, trois conseils séparés par un filet sans carte, le premier sur un rond vert plein, le deuxième avec la coche tracée à la main, le troisième sur un rond gris ; textes courts de la planche ; chaque conseil a 20 pt de marge verticale, le titre commence à 32 pt du haut. Le chargement entre l'aperçu et cet écran passe aussi sur papier.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -138,3 +150,4 @@ status: pending
 | 2    | Les dix planches de la rangée « Onboarding » sont reproduites ; `OnboardingFlowTests` et `OnboardingStateTests` passent sans modification |
 | 3    | Aucun montant de l'onboarding, de « Comparer avec mes comptes » ou du simulateur d'objectif n'est entouré d'un cadre ; `CurrencyField` n'existe plus ; « En tout » est toujours affiché |
 | 4    | En allemand, anglais et italien, aucun texte nouveau n'apparaît en français ; `ios/DESIGN.md` décrit la règle des montants |
+| 5    | Chaque capture de la rangée « Onboarding » montre la barre d'étape sans compteur, les textes et la composition de sa planche ; aucun écran de la fin de l'onboarding (aperçu, chargement, dernière chose) n'est forêt |

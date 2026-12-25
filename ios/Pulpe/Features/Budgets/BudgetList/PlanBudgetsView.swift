@@ -6,6 +6,8 @@ struct PlanBudgetsView: View {
     let onSuccess: (BudgetGenerateResponse) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: PlanBudgetsViewModel
     @State private var activePicker: PeriodPicker?
 
@@ -54,29 +56,21 @@ struct PlanBudgetsView: View {
                         monthsGrid
                     }
 
-                    ImpactBlock(
-                        title: AppLocale.string("Ton disponible actuel ne change pas"),
-                        before: nil,
-                        after: 0,
-                        currency: .chf,
-                        note: AppLocale.string(
-                            "Chaque nouveau mois part avec les prévisions du modèle, plus son report."
-                        ),
-                        showsFigures: false,
-                        noteHasAmount: false
-                    )
+                    if let impact = viewModel.impact(currency: userSettingsStore.currency) {
+                        ImpactBlock(
+                            title: impact.title,
+                            before: nil,
+                            after: 0,
+                            currency: userSettingsStore.currency,
+                            note: impact.note,
+                            showsFigures: false,
+                            titleFigure: impact.titleHasAmount ? impact.title : nil
+                        )
+                    }
 
-                    if let error = viewModel.error {
-                        if viewModel.templates.isEmpty {
-                            ErrorBanner(message: DomainErrorLocalizer.localize(error))
-                            Button("Réessayer") {
-                                Task { await viewModel.loadTemplates() }
-                            }
-                            .secondaryButtonStyle(size: .small)
-                        } else {
-                            ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                                viewModel.error = nil
-                            }
+                    if let error = viewModel.error, viewModel.templatesError == nil {
+                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
+                            viewModel.error = nil
                         }
                     }
                 }
@@ -94,8 +88,7 @@ struct PlanBudgetsView: View {
                     Task { await generate() }
                 }
             }
-            .localizedNavigationTitle("Planifier plusieurs mois")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Planifier plusieurs mois")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -105,6 +98,7 @@ struct PlanBudgetsView: View {
             }
             .loadingOverlay(viewModel.isGenerating, message: AppLocale.string("Planification..."))
             .task { await viewModel.loadTemplates() }
+            .task(id: viewModel.selectedTemplateId) { await viewModel.loadSelectedBalance() }
         }
         .standardSheetPresentation()
         .interactiveDismissDisabled(viewModel.isGenerating)
@@ -139,48 +133,56 @@ struct PlanBudgetsView: View {
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .accessibilityAddTraits(.isHeader)
 
-            FormCard {
-                if viewModel.isLoadingTemplates {
-                    BudgetFormValueRow(
-                        title: AppLocale.string("Chargement des modèles..."),
-                        value: "",
-                        showsChevron: false
-                    )
-                } else if viewModel.templates.isEmpty {
-                    BudgetFormValueRow(
-                        title: AppLocale.string("Aucun modèle disponible"),
-                        value: "",
-                        showsChevron: false
-                    )
-                } else {
-                    // One row, the choice in a native menu: the grid below is what matters.
-                    Menu {
-                        Picker(AppLocale.string("Modèle"), selection: $viewModel.selectedTemplateId) {
-                            ForEach(viewModel.templates) { template in
-                                Text(template.name).tag(Optional(template.id))
-                            }
-                        }
-                    } label: {
-                        BudgetFormValueRow(
-                            title: viewModel.selectedTemplate?.name ?? "",
-                            value: viewModel.selectedTemplate?.isDefaultTemplate == true
-                                ? AppLocale.string("Par défaut") : "",
-                            emphasizesValue: false
-                        )
-                    }
-                    .plainPressedButtonStyle()
-                }
+            if let error = viewModel.templatesError {
+                RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+            } else {
+                FormCard { templateChoice }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var templateChoice: some View {
+        if viewModel.isLoadingTemplates {
+            BudgetFormValueRow(
+                title: AppLocale.string("Chargement des modèles..."),
+                value: "",
+                showsChevron: false
+            )
+        } else if viewModel.templates.isEmpty {
+            BudgetFormValueRow(
+                title: AppLocale.string("Aucun modèle disponible"),
+                value: "",
+                showsChevron: false
+            )
+        } else {
+            // One row, the choice in a native menu: the grid below is what matters.
+            Menu {
+                Picker(AppLocale.string("Modèle"), selection: $viewModel.selectedTemplateId) {
+                    ForEach(viewModel.templates) { template in
+                        Text(template.name).tag(Optional(template.id))
+                    }
+                }
+            } label: {
+                BudgetFormValueRow(
+                    title: viewModel.selectedTemplate?.name ?? "",
+                    value: viewModel.selectedTemplate?.isDefaultTemplate == true
+                        ? AppLocale.string("Par défaut") : "",
+                    emphasizesValue: false
+                )
+            }
+            .plainPressedButtonStyle()
         }
     }
 
     private var monthsGrid: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack {
+            let layout = dynamicTypeSize.rowLayout()
+            layout {
                 Text(AppLocale.string("\(viewModel.inclusiveCount) mois choisis"))
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(AppLocale.string("\(PlanBudgetsViewModel.maximumCount) au maximum"))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
@@ -223,7 +225,7 @@ private struct PlannedMonthTile: View {
         }
         .foregroundStyle(month.exists ? Color.textSecondary : Color.accentInk)
         .lineLimit(1)
-        .minimumScaleFactor(DesignTokens.TextScale.compact)
+        .minimumScaleFactor(DesignTokens.TextScale.floor)
         .frame(maxWidth: .infinity)
         .padding(.vertical, DesignTokens.Spacing.sm)
         .background(
@@ -246,18 +248,29 @@ final class PlanBudgetsViewModel {
     static let maximumCount = 36
 
     var start: BudgetPeriod
-    var end: BudgetPeriod
+    /// Follows the start, a year in all, until it is chosen.
+    var end: BudgetPeriod {
+        get {
+            chosenEnd ?? BudgetPeriodCalculator.periodFromIndex(BudgetPeriodCalculator.periodIndex(start) + 11)
+        }
+        set { chosenEnd = newValue }
+    }
+    private var chosenEnd: BudgetPeriod?
     var selectedTemplateId: String?
     var error: Error?
 
     private(set) var templates: [BudgetTemplate] = []
     private(set) var isLoadingTemplates = false
     private(set) var isGenerating = false
+    private var templateBalances: [String: Decimal] = [:]
 
+    /// The month being lived, whose available the new months leave alone.
+    let currentPeriod: BudgetPeriod
     let yearRange: ClosedRange<Int>
     /// The months that already have a budget: the range skips them.
     let existingPeriods: Set<BudgetPeriod>
     private let loadTemplatesAction: @Sendable () async throws -> [BudgetTemplate]
+    private let loadLinesAction: @Sendable (_ templateId: String) async throws -> [TemplateLine]
     private let generateAction: @Sendable (BudgetGenerate) async throws -> BudgetGenerateResponse
 
     init(
@@ -267,17 +280,24 @@ final class PlanBudgetsViewModel {
         loadTemplates: @escaping @Sendable () async throws -> [BudgetTemplate] = {
             try await TemplateService.shared.getAllTemplates()
         },
+        loadLines: @escaping @Sendable (_ templateId: String) async throws -> [TemplateLine] = {
+            try await TemplateService.shared.getTemplateLines(templateId: $0)
+        },
         generate: @escaping @Sendable (BudgetGenerate) async throws -> BudgetGenerateResponse = {
             try await BudgetService.shared.generateBudgets($0)
         }
     ) {
         let current = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDayOfMonth)
-        self.start = current
-        self.end = BudgetPeriodCalculator.periodFromIndex(
-            BudgetPeriodCalculator.periodIndex(current) + 11
-        )
-        self.yearRange = current.year...(current.year + AppConfiguration.maxBudgetYearsAhead)
+        let years = current.year...(current.year + AppConfiguration.maxBudgetYearsAhead)
+        self.currentPeriod = current
+        // From the current month, a year already planned opened on « Créer 0 mois ».
+        self.start = (BudgetPeriodCalculator.periodIndex(current)...)
+            .lazy.map(BudgetPeriodCalculator.periodFromIndex)
+            .prefix { years.contains($0.year) }
+            .first { !existingPeriods.contains($0) } ?? current
+        self.yearRange = years
         self.existingPeriods = existingPeriods
+        self.loadLinesAction = loadLines
         self.loadTemplatesAction = loadTemplates
         self.generateAction = generate
     }
@@ -328,12 +348,55 @@ final class PlanBudgetsViewModel {
     }
 
     var coverageSentence: String? {
-        let months = plannedMonths
-        guard months.contains(where: \.exists) else { return nil }
-        if newCount == 0 {
-            return AppLocale.string("Ces mois existent déjà : rien à créer.")
+        let existing = plannedMonths.filter(\.exists).map(\.period)
+        guard let first = existing.first else { return nil }
+        let month = "\(Formatters.monthName(for: first.month)) \(first.year)"
+        switch (existing.count, newCount) {
+        case (1, 0): return AppLocale.string("\(month) existe déjà : je n'y touche pas.")
+        case (1, 1): return AppLocale.string("\(month) existe déjà : je n'y touche pas. L'autre est créé.")
+        case (1, let created):
+            return AppLocale.string("\(month) existe déjà : je n'y touche pas. Les \(created) autres sont créés.")
+        case (let count, 0): return AppLocale.string("Ces \(count) mois existent déjà : je n'y touche pas.")
+        case (let count, 1):
+            return AppLocale.string("\(count) mois existent déjà : je n'y touche pas. L'autre est créé.")
+        case (let count, let created):
+            return AppLocale.string(
+                "\(count) mois existent déjà : je n'y touche pas. Les \(created) autres sont créés."
+            )
         }
-        return AppLocale.string("Les mois déjà là, je n'y touche pas. Les autres sont créés.")
+    }
+
+    struct Impact: Equatable {
+        let title: String
+        var note: String?
+        var titleHasAmount = false
+    }
+
+    /// Creating the month being lived, or one before it, changes the report it starts from: the block then
+    /// only says what a new month starts with, and nothing while that figure is unknown.
+    func impact(currency: SupportedCurrency) -> Impact? {
+        let note = newMonthNote(currency: currency)
+        let current = BudgetPeriodCalculator.periodIndex(currentPeriod)
+        let movesCurrentMonth = plannedMonths.contains {
+            !$0.exists && BudgetPeriodCalculator.periodIndex($0.period) <= current
+        }
+        guard movesCurrentMonth else { return Impact(title: unchangedTitle, note: note) }
+        return note.map { Impact(title: $0, titleHasAmount: true) }
+    }
+
+    private var unchangedTitle: String {
+        let month = Formatters.monthNameInText(for: currentPeriod.month)
+        return ReportWording.elides(month)
+            ? AppLocale.string("Ton disponible d'\(month) ne change pas")
+            : AppLocale.string("Ton disponible de \(month) ne change pas")
+    }
+
+    /// Without the template's lines there is no figure to promise.
+    private func newMonthNote(currency: SupportedCurrency) -> String? {
+        guard let selectedTemplateId, let balance = templateBalances[selectedTemplateId] else { return nil }
+        return AppLocale.string(
+            "Chaque nouveau mois part avec \(balance.asAmount(for: currency)) à dépenser, plus son report."
+        )
     }
 
     var selectedTemplate: BudgetTemplate? {
@@ -358,6 +421,9 @@ final class PlanBudgetsViewModel {
         )
     }
 
+    /// Set while there is nothing to pick from because of it.
+    var templatesError: Error? { templates.isEmpty && !isLoadingTemplates ? error : nil }
+
     var canGenerate: Bool {
         generateRequest != nil && newCount > 0 && !isLoadingTemplates && !isGenerating
     }
@@ -365,14 +431,22 @@ final class PlanBudgetsViewModel {
     func loadTemplates() async {
         isLoadingTemplates = true
         error = nil
-        defer { isLoadingTemplates = false }
 
         do {
             templates = try await loadTemplatesAction()
             selectedTemplateId = templates.first(where: \.isDefaultTemplate)?.id ?? templates.first?.id
         } catch {
-            self.error = error
+            if !Task.isCancelled { self.error = error }
         }
+
+        // Cancelled, the page reads again when it comes back: that read ends the loading.
+        if !Task.isCancelled { isLoadingTemplates = false }
+    }
+
+    func loadSelectedBalance() async {
+        guard let id = selectedTemplateId, templateBalances[id] == nil,
+              let lines = try? await loadLinesAction(id) else { return }
+        templateBalances[id] = BudgetFormulas.calculateTemplateTotals(lines: lines).balance
     }
 
     func generate() async -> BudgetGenerateResponse? {

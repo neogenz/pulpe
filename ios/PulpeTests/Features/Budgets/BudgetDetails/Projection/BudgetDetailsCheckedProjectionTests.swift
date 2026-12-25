@@ -89,6 +89,25 @@ struct BudgetDetailsCheckedProjectionTests {
     }
 
     @Test
+    func project_uncheckedFilterNatureHidesTheLastUnplanned_showsEmptyChecked() {
+        // « Dépenses » hides an unplanned income: every expense pointed, the page must still
+        // say so instead of showing nothing.
+        let stack = ProjectionTestStack.makeStores(checkedFilter: .unchecked)
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "expense-1", isChecked: true))
+        stack.data.appendTransaction(TestDataFactory.createTransaction(id: "tx-income", kind: .income))
+        stack.filters.setTypeFilter(.expense)
+
+        let state = BudgetDetailsProjector.project(
+            dataStore: stack.data,
+            filtersStore: stack.filters,
+            syncStore: stack.sync,
+            searchText: ""
+        )
+
+        #expect(state.canShowEmptyChecked)
+    }
+
+    @Test
     func project_uncheckedFilterEmptyBudget_hidesEmptyChecked() {
         // A budget with nothing at all must not celebrate a completion.
         let stack = ProjectionTestStack.makeStores(checkedFilter: .unchecked)
@@ -193,5 +212,23 @@ struct BudgetDetailsCheckedProjectionTests {
             syncStore: stack.sync,
             searchText: searchText
         )
+    }
+
+    @Test func searchText_filtersTheRowsAtOnce_andClearsBack() {
+        let stack = ProjectionTestStack.makeStores()
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "rent", name: "Loyer"))
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "food", name: "Courses"))
+        let projector = BudgetDetailsProjector(
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
+        )
+        func shownIds() -> Set<String> { Set(projector.screenState.sections.flatMap(\.items).map(\.id)) }
+        #expect(shownIds() == ["rent", "food"])
+
+        projector.setSearchText("loy")
+        #expect(shownIds() == ["rent"])
+
+        projector.setSearchText("")
+        #expect(shownIds() == ["rent", "food"])
+        #expect(projector.terminalError == nil)
     }
 }

@@ -10,20 +10,12 @@ extension DesignTokens {
         static let ringStroke: CGFloat = 14
         /// Clear space between two ring segments, cap to cap.
         static let ringSegmentGap: CGFloat = 5
-        /// Below this step height (iPhone SE, open iPhone Duo) the ring zone would leave the card
-        /// too short for its form, so the ring steps and the budget preview keep the one-line
-        /// summary instead.
-        static let ringZoneMinHeight: CGFloat = 700
-        /// Overflow arc around the ring on "À combler".
-        static let ringOverflowGap: CGFloat = 12
-        static let ringOverflowStroke: CGFloat = 6
+        /// Clear space kept around the ring.
+        static let ringClearance: CGFloat = 12
         /// Segment of the step progress bar.
-        static let progressSegmentHeight: CGFloat = 4
-        /// Amount box beside a label (V2 `onb-amt`).
-        static let amountBoxHeight: CGFloat = 38
-        static let amountBoxRadius: CGFloat = 10
-        /// Main amount field of the income step (V2 `amt-lg`).
-        static let amountFieldHeight: CGFloat = 64
+        static let progressSegmentHeight: CGFloat = 5
+        /// Grey disc leading a step's amount row (V2 `icon-disc sm`).
+        static let rowIconDisc: CGFloat = 28
         /// Round icon disc of a status screen or sheet header.
         static let iconDisc: CGFloat = 52
         /// Width cap of a full-screen entry column: on a wide screen (the open iPhone Duo) the
@@ -32,6 +24,7 @@ extension DesignTokens {
         /// Centered dialog card (V2 « Clé · consentement »): width cap, icon disc, entrance scale.
         static let dialogMaxWidth: CGFloat = 300
         static let dialogIconDisc: CGFloat = 36
+        static let dialogIconGlyph: CGFloat = 18
         static let dialogEntranceScale: CGFloat = 0.96
         /// Numbered square of a steps card (V2 « PIN · récupération »).
         static let stepBadge: CGFloat = 28
@@ -44,10 +37,18 @@ extension DesignTokens {
 }
 
 extension PulpeTypography {
-    /// Question of an onboarding card (V2 `cz h1`): Manrope 800 26.
-    static let entryTitle = Font.custom("Manrope", size: 26, relativeTo: .title).weight(.heavy)
-    /// Live greeting in the zone (V2): Manrope 800 56.
-    static let entryGreeting = Font.custom("Manrope", size: 56, relativeTo: .largeTitle).weight(.heavy)
-    /// Amount inside the ring (V2): Manrope 800 32.
-    static let ringAmount = Font.custom("Manrope", size: 32, relativeTo: .title).weight(.heavy).monospacedDigit()
+    /// Question of an onboarding card (V2 `cz h1`): Poppins 800 26.
+    static let entryTitle = Font.custom("Poppins-ExtraBold", size: 26, relativeTo: .title)
+    /// Amount inside the ring (V2): Poppins 800 32.
+    static let ringAmount = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .title).monospacedDigit()
+}
+
+extension DesignTokens.Control {
+    /// Caret beside a page's typed figure, at the month's size (V2 `.sx-caret`).
+    static let pageCaretHeight: CGFloat = 50
+}
+
+extension PulpeTypography {
+    /// « 0 » of an empty amount in a step's row (V2 `onb-amt.ph`): Poppins 500 17.
+    static let amountPlaceholder = Font.custom("Poppins-Medium", size: 17, relativeTo: .body)
 }

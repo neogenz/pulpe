@@ -86,9 +86,7 @@ custom_rules:
       # filled capsules used as progress bars, divider rails, hero accent
       # segments, toast rails, onboarding flow bars. Migration to PulpeChip
       # not applicable. Audited 2026-05-09 (PUL-216).
-      - ".*/Shared/Components/RealizedBalanceSheet\\.swift"
       - ".*/Shared/Components/ToastView\\.swift"
-      - ".*/Features/CurrentMonth/Components/LinkedTransactionsSheet\\.swift"
       - ".*/Features/Budgets/BudgetList/BudgetListView\\+YearComponents\\.swift"
       - ".*/Features/Budgets/BudgetDetails/BudgetLineDetailPage\\.swift"
       # PUL-17 spread progress tracker bar (filled capsule, not a chip).
@@ -102,6 +100,16 @@ custom_rules:
       - ".*/Features/Onboarding/Steps/BudgetPreviewFlowBars\\.swift"
     message: "Use PulpeChip from Shared/Components instead of raw Capsule().fill(...). Capsule chip rendering is centralised."
     severity: warning
+
+  no_system_navigation_title:
+    name: "Title in the system face"
+    regex: '\.navigationTitle\('
+    excluded:
+      # The shared title is the only legitimate caller.
+      - ".*/Shared/Components/NavTitle\\.swift"
+      - ".*/App/.*UITestHarness\\.swift"
+    message: "Use .barTitle(...), or .pageTitleInHeader(...) under a PageHeader: the system title is not in Poppins."
+    severity: error
 
   # ──────────────────────────────────────────────────────────────────────
   # BudgetDetails feature anti-drift rules (PUL-209+).
@@ -118,8 +126,6 @@ custom_rules:
       - ".*/Projection/.*\\.swift"
       - ".*/State/.*\\.swift"
       - ".*/Coordinator/.*\\.swift"
-      # Out of scope — has its own VM + data domain.
-      - ".*/PreviousBudgetSheet\\.swift"
     regex: "BudgetFormulas\\.(calculate|displayBudgetLines|emotionState)"
     message: "Derivation must live in the projector or a store, not in views."
     severity: error

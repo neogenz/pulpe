@@ -3,18 +3,17 @@ import SwiftUI
 /// What a movement row says under its name. Pure, so the three screens that list movements
 /// (Accueil, Mouvements, À pointer) speak the same way.
 enum MovementRowPresentation {
-    /// The prévision the movement was counted in, then its pointed state. A free movement
-    /// names where it sits instead, in the same quiet line: "Hors prévision", or "Épargne".
-    /// `pointedNote` replaces "pointé" while a row that was just pointed stays on a list.
-    static func subtitle(
-        for transaction: Transaction,
-        lineName: String?,
-        pointedNote: String? = nil
-    ) -> String? {
-        let pointed = transaction.isChecked ? (pointedNote ?? AppLocale.string("pointé")) : nil
-        let place = lineName ?? (transaction.isFree
+    /// The prévision the movement was counted in; a free movement names where it sits instead:
+    /// "Imprévu", or "Épargne". The circle already says whether it is pointed.
+    static func subtitle(for transaction: Transaction, lineName: String?) -> String? {
+        lineName ?? (transaction.isFree
             ? (transaction.kind == .saving ? AppLocale.string("Épargne") : PendingWording.unplanned) : nil)
-        return [place, pointed].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+    }
+
+    /// A movement outside any prévision wears its word as a tag (V2 `.tag`), so it stands out
+    /// from the rows that name a prévision.
+    static func isUnplannedTag(_ transaction: Transaction, lineName: String?) -> Bool {
+        lineName == nil && transaction.isFree && transaction.kind != .saving
     }
 
     /// Plain amount, ink only; an income keeps its `+` because nothing else tells it apart.
@@ -22,10 +21,6 @@ enum MovementRowPresentation {
         let amount = transaction.amount.asAmount(for: currency)
         return transaction.kind == .income ? "+\(amount)" : amount
     }
-}
-
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 /// The V2 ledger row of a movement: the pointing circle, the name over its prévision, the
@@ -36,28 +31,32 @@ struct MovementRow: View {
     let currency: SupportedCurrency
     var isSyncing = false
     var showsChevron = false
-    var pointedNote: String?
     let onToggle: () -> Void
     let onOpen: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.xs) {
             PointCircle(isPointed: transaction.isChecked, isSyncing: isSyncing, onToggle: onToggle)
                 .accessibilityIdentifier("movementPointCircle-\(transaction.id)")
 
             Button(action: onOpen) {
                 HStack(spacing: DesignTokens.Spacing.md) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                        Text(transaction.name)
-                            .font(PulpeTypography.rowTitle)
-                            .foregroundStyle(Color.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        subtitleLine
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    layout {
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                            Text(transaction.name)
+                                .font(PulpeTypography.rowTitle)
+                                .foregroundStyle(Color.textPrimary)
+                                .lineLimit(dynamicTypeSize.rowLineLimit)
+                                .truncationMode(.tail)
+                            subtitleLine
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                    amountColumn
+                        amountColumn
+                    }
 
                     if showsChevron { RowChevron() }
                 }
@@ -76,25 +75,34 @@ struct MovementRow: View {
 
     @ViewBuilder
     private var subtitleLine: some View {
-        if let subtitle = MovementRowPresentation.subtitle(
-            for: transaction, lineName: lineName, pointedNote: pointedNote
-        ) {
-            Text(subtitle)
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+        if let subtitle = MovementRowPresentation.subtitle(for: transaction, lineName: lineName) {
+            if MovementRowPresentation.isUnplannedTag(transaction, lineName: lineName) {
+                Text(subtitle)
+                    .font(PulpeTypography.captionSemibold)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.sm)
+                    .padding(.vertical, DesignTokens.Spacing.xxs)
+                    .background(Color.sunk, in: .capsule)
+            } else {
+                Text(subtitle)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(dynamicTypeSize.rowLineLimit)
+                    .truncationMode(.tail)
+            }
         }
     }
 
     private var amountColumn: some View {
-        VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
+        VStack(
+            alignment: dynamicTypeSize.rowValueAlignment.horizontal, spacing: DesignTokens.Spacing.xxs
+        ) {
             Text(MovementRowPresentation.amountText(for: transaction, in: currency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
-            if let secondary = TransactionAmountView.secondaryText(for: transaction, in: currency) {
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+            if let secondary = transaction.originalAmountText(in: currency) {
                 Text(secondary)
                     .font(PulpeTypography.caption)
                     .foregroundStyle(Color.textSecondary)
@@ -128,10 +136,10 @@ struct MovementDayGroup: Identifiable, Equatable {
     /// "Aujourd'hui", "Hier", then the weekday of the week.
     var shortLabel: String { id.relativeFormatted }
 
-    /// "Aujourd'hui · 3 nov." / "Hier · 2 nov." / "Samedi 1 nov.": the page that lists the whole month.
+    /// "Aujourd'hui · 3 nov." / "Hier · 2 nov." / "Samedi 1er nov.": the page that lists the whole month.
     var fullLabel: String {
         let calendar = Calendar.current
-        let day = Formatters.dayMonthLabel(for: id)
+        let day = Formatters.dayMonthLabel(for: id, abbreviated: true)
         if calendar.isDateInToday(id) || calendar.isDateInYesterday(id) {
             return "\(id.relativeFormatted) · \(day)"
         }
@@ -146,5 +154,25 @@ struct MovementCard<Content: View>: View {
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.none) { content }
             .pulpeSurfaceCard()
+    }
+}
+
+/// Hairline between two rows of a `MovementCard`: from the name to the row's own right margin.
+struct LedgerRowDivider: View {
+    var body: some View {
+        Divider()
+            .overlay(Color.outlineVariant)
+            .padding(.leading, DesignTokens.ListRow.dividerInset)
+            .padding(.trailing, DesignTokens.Spacing.lg)
+    }
+}
+
+extension Transaction {
+    /// What was typed (« 100 € ») when it is not in the currency on screen; `nil` otherwise. Read
+    /// from the movement itself, never from the multi-currency flag: turning the flag off must
+    /// not rewrite history.
+    func originalAmountText(in displayCurrency: SupportedCurrency) -> String? {
+        guard let originalAmount, let originalCurrency, originalCurrency != displayCurrency else { return nil }
+        return originalAmount.asCurrency(originalCurrency)
     }
 }
