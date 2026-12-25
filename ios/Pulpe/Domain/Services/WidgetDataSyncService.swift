@@ -194,7 +194,6 @@ actor WidgetDataSyncService {
     }
 
     /// The first items to point in the app's own order, and the full count the « À pointer » page shows.
-    /// Planned savings withdrawals stay out of the list (the server refuses to point them) but count.
     nonisolated static func toPoint(
         details: BudgetDetails,
         payDayOfMonth: Int?,
@@ -215,7 +214,7 @@ actor WidgetDataSyncService {
             checkingDays: checkingDays,
             today: period.day
         )
-        .compactMap { item -> WidgetToPointItem? in
+        .map { item in
             switch item {
             case .transaction(let transaction, _):
                 return WidgetToPointItem(
@@ -223,7 +222,6 @@ actor WidgetDataSyncService {
                     amount: transaction.amount, kind: transaction.kind, expectedDay: nil, isChecked: false
                 )
             case .budgetLine(let line, _):
-                guard !line.isPlannedSavingsWithdrawal else { return nil }
                 return WidgetToPointItem(
                     id: line.id, origin: .forecast, name: line.name, amount: line.amount, kind: line.kind,
                     expectedDay: checkingDays[line.id].map {

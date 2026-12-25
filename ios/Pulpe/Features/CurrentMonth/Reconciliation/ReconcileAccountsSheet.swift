@@ -182,7 +182,7 @@ struct ReconcileAccountsSheet: View {
         ToolbarItem(placement: .principal) {
             // Scaled, then wrapped: the long name never ends in an ellipsis.
             Text("Comparer avec mes comptes")
-                .font(PulpeTypography.headline)
+                .font(PulpeTypography.navTitle)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(DesignTokens.TextScale.compact)

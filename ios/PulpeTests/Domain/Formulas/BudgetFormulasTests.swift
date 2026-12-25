@@ -287,6 +287,14 @@ struct BudgetFormulasTests {
         #expect(metrics.rollover == 500)
     }
 
+    @Test func calculateAllMetrics_withoutAnyLine_isZeroEverywhere() {
+        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: [])
+        #expect(metrics.totalIncome == 0)
+        #expect(metrics.totalExpenses == 0)
+        #expect(metrics.totalSavings == 0)
+        #expect(metrics.remaining == 0)
+    }
+
     @Test func calculateAllMetrics_withDeficit_showsNegativeBalance() {
         let lines = [
             TestDataFactory.createBudgetLine(id: "1", amount: 3000, kind: .income),

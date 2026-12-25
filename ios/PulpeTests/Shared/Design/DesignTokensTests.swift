@@ -13,7 +13,6 @@ struct DesignTokensTests {
             DesignTokens.Opacity.badgeBackground,
             DesignTokens.Opacity.accent,
             DesignTokens.Opacity.secondary,
-            DesignTokens.Opacity.glow,
             DesignTokens.Opacity.strong,
             DesignTokens.Opacity.heavy,
             DesignTokens.Opacity.pressed,
@@ -35,7 +34,6 @@ struct DesignTokensTests {
             DesignTokens.Opacity.badgeBackground,
             DesignTokens.Opacity.accent,
             DesignTokens.Opacity.secondary,
-            DesignTokens.Opacity.glow,
             DesignTokens.Opacity.strong,
             DesignTokens.Opacity.heavy,
             DesignTokens.Opacity.overlay
@@ -141,8 +139,7 @@ struct DesignTokensTests {
         let heights: [CGFloat] = [
             DesignTokens.ProgressBar.height,
             DesignTokens.ProgressBar.thickHeight,
-            DesignTokens.ProgressBar.heroHeight,
-            DesignTokens.ProgressBar.flowBarHeight
+            DesignTokens.ProgressBar.heroHeight
         ]
 
         for i in 1..<heights.count {

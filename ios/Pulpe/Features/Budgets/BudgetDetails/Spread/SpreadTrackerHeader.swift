@@ -9,14 +9,17 @@ struct SpreadTrackerHeader: View {
     let tracker: SpreadTracker
     let currency: SupportedCurrency
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline, spacing: DesignTokens.Spacing.sm)
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+            layout {
                 Text(positionLabel)
                     .font(PulpeTypography.headline)
                     .foregroundStyle(Color.textPrimary)
 
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: DesignTokens.Spacing.sm) }
 
                 Text(cumulatedLabel)
                     .font(PulpeTypography.metricLabel)

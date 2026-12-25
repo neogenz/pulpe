@@ -85,15 +85,19 @@ struct ReconcileGuideExample: View {
 
     // MARK: Rows
 
-    /// A line of the Pulpe card: its checkbox and name, the amount under it.
+    /// A line of the Pulpe card: its pointing mark and name, the amount under it.
     private func row(_ name: LocalizedStringKey, amount: Decimal, isChecked: Bool, isCard: Bool) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Divider().overlay(Color.outlineVariant)
             HStack(spacing: DesignTokens.Spacing.sm) {
-                checkbox(isChecked: isChecked)
+                PointingMark(
+                    isPointed: isChecked,
+                    ringAnimation: timeline.animation(at: beats.tick),
+                    tickAnimation: timeline.animation(at: beats.tick)
+                )
                 Text(name).font(PulpeTypography.captionRegular).foregroundStyle(Color.textPrimary)
             }
-            chip(amount.asAmount(for: currency), icon: isCard ? "creditcard" : nil, tint: Color.outlineVariant)
+            lineAmount(amount.asAmount(for: currency), icon: isCard ? "creditcard" : nil)
         }
     }
 
@@ -104,8 +108,7 @@ struct ReconcileGuideExample: View {
             Label("Carte de crédit", systemImage: "creditcard")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textPrimary)
-            chip(AppLocale.string("Je dois \(Sample.restaurant.asAmount(for: currency))"), icon: nil,
-                 tint: Color.warningPrimary)
+            lineAmount(AppLocale.string("Je dois \(Sample.restaurant.asAmount(for: currency))"))
                 .rise(timeline, beat: 5, isShown: timeline.isSettled)
             Text("Restaurant, pas encore sorti du compte")
                 .font(PulpeTypography.captionRegular)
@@ -115,37 +118,22 @@ struct ReconcileGuideExample: View {
         .rise(timeline, beat: 4, isShown: timeline.isSettled)
     }
 
-    private func chip(_ text: String, icon: String?, tint: Color) -> some View {
+    private func lineAmount(_ text: String, icon: String? = nil) -> some View {
         HStack(spacing: DesignTokens.Spacing.xs) {
             if let icon { Image(systemName: icon) }
-            Text(verbatim: text).monospacedDigit()
+            Text(verbatim: text)
         }
-        .font(PulpeTypography.labelMedium)
+        .font(PulpeTypography.legendAmount)
         .foregroundStyle(Color.textPrimary)
-        .padding(.horizontal, DesignTokens.Spacing.sm)
-        .padding(.vertical, DesignTokens.Spacing.xs)
-        .background(tint.opacity(DesignTokens.Opacity.accent), in: Capsule())
-    }
-
-    /// Same circle as the real row's pointing control; the tick pops in once pointed.
-    private func checkbox(isChecked: Bool) -> some View {
-        ZStack {
-            Circle().strokeBorder(Color.pointRing, lineWidth: DesignTokens.Checkbox.ringWidth)
-            Circle().fill(Color.pulpePrimary).scaleEffect(isChecked ? 1 : 0)
-            Image(systemName: "checkmark")
-                .font(.system(size: DesignTokens.Checkbox.glyphSize, weight: .heavy))
-                .foregroundStyle(Color.textOnPrimary)
-                .scaleEffect(isChecked ? 1 : 0)
-        }
-        .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
-        .animation(timeline.animation(at: beats.tick), value: isPlaying)
+        .lineLimit(1)
+        .minimumScaleFactor(DesignTokens.TextScale.compact)
     }
 
     // MARK: Sign and banner
 
     private var sign: some View {
         ZStack {
-            signMark("≠", ink: Color.warningPrimary, wash: Color.warningPrimary.opacity(DesignTokens.Opacity.accent))
+            signMark("≠", ink: Color.textPrimary, wash: Color.surface)
                 .opacity(figures.isEqual ? 0 : 1)
             signMark("=", ink: Color.accentInk, wash: Color.accentWash)
                 .opacity(figures.isEqual ? 1 : 0)

@@ -39,7 +39,7 @@ struct BudgetDetailsSoftDeleteLedgerTests {
         let disponible = coord.dataStore.metrics.remaining
         #expect(freeIds(coord) == ["cafe"])
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         #expect(freeIds(coord) == ["cafe", "migros", "coop"])
@@ -60,7 +60,7 @@ struct BudgetDetailsSoftDeleteLedgerTests {
         let toastManager = ToastManager()
         let coord = await makeCoordinator(service: service)
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
         #expect(freeIds(coord).contains("migros"))
 

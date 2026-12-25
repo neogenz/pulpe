@@ -27,16 +27,27 @@ struct GoalHeroPresentation: Equatable {
     }
 
     let confirmedAmount: Decimal
-    /// « sur 6'000 · dont 400 de départ ».
-    let caption: String?
+    /// « Épargné sur 6'000 · dont 400 de départ ».
+    let caption: String
     let dateLine: DateLine?
     let bar: Bar?
     let sentence: String?
+    /// A goal reached, paused or late: its figure is settled and set smaller, without a note,
+    /// since the card below says what to do (V2 `Objectif-atteint`, `-en-pause`, `-retard`).
+    let isSettled: Bool
+    /// « encore 7 mois », written by hand over the figure of a goal in progress.
+    let note: String?
+    /// « **500** par mois · Reste **3'500** », the legend of a goal in progress; the figures
+    /// are the marked runs.
+    let paceLegend: AttributedString?
+    /// The legend names the monthly amount the deadline asks for, not only what is left.
+    let showsRequiredPace: Bool
 
     init(
         progress: SavingsGoalProgress,
         status: SavingsGoalStatus,
-        currency: SupportedCurrency
+        currency: SupportedCurrency,
+        now: Date = .now
     ) {
         confirmedAmount = progress.confirmed
         caption = Self.makeCaption(progress, currency: currency)
@@ -46,7 +57,32 @@ struct GoalHeroPresentation: Equatable {
         // The pace sentence belongs to the ordinary state only: a derived-state card
         // already says what to do when the goal is reached, late or paused.
         let isOrdinary = status == .active && !progress.isOverdue && progress.suggestCompletion != true
-        sentence = isOrdinary ? Self.makeSentence(progress, currency: currency) : nil
+        sentence = isOrdinary ? Self.makeSentence(progress, currency: currency, now: now) : nil
+        isSettled = !isOrdinary
+        note = isOrdinary ? Self.makeNote(progress) : nil
+        paceLegend = isOrdinary ? Self.makePaceLegend(progress, currency: currency) : nil
+        showsRequiredPace = paceLegend != nil && (progress.required ?? 0) > 0
+    }
+
+    /// `monthsRemaining` counts the month being lived once the plan has started; the note never does.
+    private static func makeNote(_ progress: SavingsGoalProgress) -> String? {
+        guard progress.targetDateValue != nil, let remaining = progress.monthsRemaining else { return nil }
+        let isCurrentInPlan = progress.months.contains { $0.state == .current && $0.isContributionEligible }
+        let left = isCurrentInPlan ? remaining - 1 : remaining
+        return left > 0 ? AppLocale.string("encore \(left) mois") : nil
+    }
+
+    private static func makePaceLegend(
+        _ progress: SavingsGoalProgress,
+        currency: SupportedCurrency
+    ) -> AttributedString? {
+        guard let target = progress.targetAmount, target > progress.confirmed else { return nil }
+        let left = (target - progress.confirmed).asAmount(for: currency)
+        guard let required = progress.required, required > 0 else {
+            return AppLocale.attributed("Reste **\(left)**")
+        }
+        let pace = required.roundedUpToCent.asAmount(for: currency)
+        return AppLocale.attributed("**\(pace)** par mois · Reste **\(left)**")
     }
 
     /// « Juin 2027 », or « juin 2027 » inside a sentence.
@@ -60,13 +96,13 @@ struct GoalHeroPresentation: Equatable {
         return (parts.month ?? 1, parts.year ?? 0)
     }
 
-    private static func makeCaption(_ progress: SavingsGoalProgress, currency: SupportedCurrency) -> String? {
+    private static func makeCaption(_ progress: SavingsGoalProgress, currency: SupportedCurrency) -> String {
         let initial = progress.initialAmount > 0 ? progress.initialAmount.asAmount(for: currency) : nil
         switch (progress.targetAmount.map { $0.asAmount(for: currency) }, initial) {
-        case let (target?, initial?): return AppLocale.string("sur \(target) · dont \(initial) de départ")
-        case let (target?, nil): return AppLocale.string("sur \(target)")
-        case let (nil, initial?): return AppLocale.string("Dont \(initial) de départ")
-        case (nil, nil): return nil
+        case let (target?, initial?): return AppLocale.string("Épargné sur \(target) · dont \(initial) de départ")
+        case let (target?, nil): return AppLocale.string("Épargné sur \(target)")
+        case let (nil, initial?): return AppLocale.string("Épargné, dont \(initial) de départ")
+        case (nil, nil): return AppLocale.string("Épargné")
         }
     }
 
@@ -134,20 +170,28 @@ struct GoalHeroPresentation: Equatable {
         return withFraction.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
-    /// « Vise X par mois pour finir en juin. Depuis août, tu mets Y par mois. »
+    /// « Vise X par mois pour finir en juin 2028. Depuis août, tu mets Y par mois. »
     /// The second half needs a closed month to have a rhythm to quote.
     private static func makeSentence(
         _ progress: SavingsGoalProgress,
-        currency: SupportedCurrency
+        currency: SupportedCurrency,
+        now: Date
     ) -> String? {
+        /// A month of this year goes by its name alone.
+        func name(_ date: Date) -> String {
+            let (month, year) = components(date)
+            return year == components(now).year
+                ? Formatters.monthNameInText(for: month)
+                : monthYear(month: month, year: year, capitalized: false)
+        }
         var parts: [String] = []
         if let required = progress.required, required > 0, let deadline = progress.targetDateValue {
-            let month = Formatters.monthNameInText(for: components(deadline).month)
-            let amount = required.rounded(2, .up).asAmount(for: currency)
+            let month = name(deadline)
+            let amount = required.roundedUpToCent.asAmount(for: currency)
             parts.append(AppLocale.string("Vise \(amount) par mois pour finir en \(month)."))
         }
         if progress.hasClosedPlanMonth, progress.confirmedPace > 0, let start = progress.startDateValue {
-            let month = Formatters.monthNameInText(for: components(start).month)
+            let month = name(start)
             let pace = progress.confirmedPace.asAmount(for: currency)
             parts.append(AppLocale.string("Depuis \(month), tu mets \(pace) par mois."))
         }

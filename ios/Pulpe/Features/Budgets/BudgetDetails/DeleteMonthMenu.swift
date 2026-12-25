@@ -122,8 +122,9 @@ struct DeleteMonthMenu: ViewModifier {
         let currency = userSettingsStore.currency
         return ImpactConfirmSheet(
             title: AppLocale.string("Supprimer \(deletion.monthLabel) ?"),
-            message: Self.message(for: deletion.impact, lines: deletion.lines, currency: currency),
-            note: Self.finality(payDayOfMonth: userSettingsStore.payDayOfMonth),
+            // The V2 dialog sets the finality as a last paragraph, at the size of the others.
+            message: Self.message(for: deletion.impact, lines: deletion.lines, currency: currency)
+                + "\n" + Self.finality(payDayOfMonth: userSettingsStore.payDayOfMonth),
             currency: currency,
             isDestructive: true,
             primary: .init(
@@ -160,12 +161,19 @@ struct DeleteMonthMenu: ViewModifier {
         }
         .accessibilityIdentifier("budgetTrackingButton")
 
-        Picker(AppLocale.string("Afficher"), selection: typeFilter) {
+        // A menu drops a section's title when it holds an inline picker (iOS 27) but draws it over
+        // plain items: toggles give the same checkmark and keep « Afficher » over the choices.
+        Section(AppLocale.string("Afficher")) {
             ForEach(Self.kindOrder) { option in
-                Text(option == .all ? AppLocale.string("Tout voir") : option.label).tag(option)
+                Toggle(
+                    option == .all ? AppLocale.string("Tout voir") : option.label,
+                    isOn: Binding(
+                        get: { typeFilter.wrappedValue == option },
+                        set: { if $0 { typeFilter.wrappedValue = option } }
+                    )
+                )
             }
         }
-        .pickerStyle(.inline)
 
         Section {
             DeleteMenuButton(

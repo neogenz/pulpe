@@ -5,16 +5,14 @@ import UIKit
 struct TypographyTests {
     // MARK: - Font Registration
 
-    /// All custom font PostScript names must resolve to a UIFont, proving the variable font
-    /// is bundled correctly and registered via UIAppFonts in Info.plist.
+    /// Each Poppins weight is its own file: each name below must resolve, proving the file is
+    /// bundled and listed in UIAppFonts. A missing file would silently fall back to the system
+    /// font on screen. A role that misspells one of these names is not caught here.
     @Test(arguments: [
-        "Manrope-ExtraLight",
-        "Manrope-Light",
-        "Manrope-Regular",
-        "Manrope-Medium",
-        "Manrope-SemiBold",
-        "Manrope-Bold",
-        "Manrope-ExtraBold",
+        "Poppins-Medium",
+        "Poppins-SemiBold",
+        "Poppins-Bold",
+        "Poppins-ExtraBold",
     ])
     func customFont_isRegisteredAndLoadable(postScriptName: String) {
         let font = UIFont(name: postScriptName, size: 17)
@@ -28,7 +26,6 @@ struct TypographyTests {
     @Test func featureTokens_exist() {
         _ = PulpeTypography.brandTitle
         _ = PulpeTypography.amountHero
-        _ = PulpeTypography.amountLarge
         _ = PulpeTypography.amountMedium
         _ = PulpeTypography.progressValue
         _ = PulpeTypography.progressUnit
@@ -41,10 +38,8 @@ struct TypographyTests {
         _ = PulpeTypography.tutorialStep
         _ = PulpeTypography.bodyLarge
         _ = PulpeTypography.labelLarge
-        _ = PulpeTypography.labelLargeBold
         _ = PulpeTypography.labelMedium
         _ = PulpeTypography.amountHeroLight
-        _ = PulpeTypography.amountDisplayLarge
         _ = PulpeTypography.previewAmount
         _ = PulpeTypography.amountXL
         _ = PulpeTypography.cardTitle
@@ -66,6 +61,8 @@ struct TypographyTests {
         _ = PulpeTypography.welcomeEmoji
         _ = PulpeTypography.displayYear
         _ = PulpeTypography.amountCard
+        _ = PulpeTypography.handNote
+        _ = PulpeTypography.verdictSentence
     }
 
     /// Prevents accidental deletion of semantic alias tokens.

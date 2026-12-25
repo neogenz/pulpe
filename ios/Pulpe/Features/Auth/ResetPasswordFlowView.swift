@@ -29,18 +29,16 @@ struct ResetPasswordFlowView: View {
                     formState
                 }
             }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
             .background(Color.sheetBackground)
             .dismissKeyboardOnTap()
-            .localizedNavigationTitle("Nouveau mot de passe")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Nouveau mot de passe")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton { handleCloseAction() }
                 }
             }
-            .keyboardFieldNavigation(focus: $focusedField, order: [.newPassword, .confirmPassword])
         }
+        .standardSheetPresentation()
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordSheet(initialEmail: viewModel.recoveryEmail ?? "") { showForgotPassword = false }
         }
@@ -74,6 +72,8 @@ struct ResetPasswordFlowView: View {
         StatusScreen(
             systemImage: "link",
             tone: .over,
+            scale: .flow,
+            discSize: DesignTokens.Control.statusDiscCompact,
             title: AppLocale.string("Ce lien n'est plus valable"),
             message: message,
             primary: .init(title: AppLocale.string("Demander un nouveau lien")) { showForgotPassword = true },
@@ -86,8 +86,8 @@ struct ResetPasswordFlowView: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 lead
 
-                newPasswordField
-                confirmPasswordField
+                newPasswordField.id(Field.newPassword)
+                confirmPasswordField.id(Field.confirmPassword)
 
                 if let error = viewModel.errorMessage {
                     Text(error)
@@ -96,10 +96,13 @@ struct ResetPasswordFlowView: View {
                         .padding(.horizontal, DesignTokens.Spacing.xs)
                 }
             }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.top, DesignTokens.Spacing.md)
+            .padding(.bottom, DesignTokens.Spacing.xl)
         }
+        .keepsFocusedFieldVisible($focusedField)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+        .pulpeStickyBottomCTA {
             Button {
                 Task {
                     await viewModel.submit()
@@ -110,7 +113,6 @@ struct ResetPasswordFlowView: View {
             } label: {
                 if viewModel.isSubmitting {
                     ProgressView()
-                        .tint(.white)
                         .accessibilityLabel("Réinitialisation en cours")
                 } else {
                     Text("Valider")
@@ -118,8 +120,6 @@ struct ResetPasswordFlowView: View {
             }
             .primaryButtonStyle(isEnabled: viewModel.canSubmit)
             .disabled(!viewModel.canSubmit)
-            .padding(.vertical, DesignTokens.Spacing.md)
-            .background(Color.sheetBackground)
         }
     }
 
@@ -132,15 +132,15 @@ struct ResetPasswordFlowView: View {
                 Text("Choisis ton nouveau mot de passe. Ton code PIN et tes montants ne changent pas.")
             }
         }
-        .font(PulpeTypography.onboardingSubtitle)
+        .font(PulpeTypography.callout)
         .foregroundStyle(Color.textSecondary)
     }
 
     private var newPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Nouveau mot de passe")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.inputLabel)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("8 caractères minimum"),
@@ -150,6 +150,8 @@ struct ResetPasswordFlowView: View {
                 focusField: .newPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .confirmPassword }
             .accessibilityIdentifier("resetNewPassword")
             .accessibilityLabel("Nouveau mot de passe")
             .accessibilityHint("Saisis ton nouveau mot de passe")
@@ -161,8 +163,8 @@ struct ResetPasswordFlowView: View {
     private var confirmPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Confirme-le")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.inputLabel)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Confirme ton nouveau mot de passe"),
@@ -173,6 +175,7 @@ struct ResetPasswordFlowView: View {
                 focusField: .confirmPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.done)
             .accessibilityIdentifier("resetConfirmPassword")
             .accessibilityLabel("Confirmation du mot de passe")
             .accessibilityHint("Confirme ton nouveau mot de passe")
@@ -181,7 +184,7 @@ struct ResetPasswordFlowView: View {
                 Label("""
                     Les deux mots de passe ne correspondent pas. Retape le \
                     second.
-                    """, systemImage: "exclamationmark.circle.fill")
+                    """, systemImage: "exclamationmark.circle")
                     .font(PulpeTypography.inputHelper)
                     .foregroundStyle(Color.errorPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -285,16 +288,16 @@ final class ResetPasswordFlowViewModel {
         } catch let apiError as APIError {
             handleAPIError(apiError)
         } catch {
-            errorMessage = AppLocale.string("Quelque chose n'a pas fonctionné — réessaie")
+            errorMessage = AppLocale.string("Quelque chose n'a pas fonctionné, réessaie")
         }
     }
 
     private func handleAPIError(_ error: APIError) {
         switch error {
         case .rateLimited:
-            errorMessage = AppLocale.string("Trop de tentatives — patiente un moment")
+            errorMessage = AppLocale.string("Trop de tentatives, patiente un moment")
         case .networkError:
-            errorMessage = AppLocale.string("Connexion impossible — vérifie ta connexion internet")
+            errorMessage = AppLocale.string("Connexion impossible, vérifie ta connexion internet")
         default:
             errorMessage = error.localizedDescription
         }

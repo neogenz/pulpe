@@ -10,8 +10,10 @@ enum BudgetDestination: Hashable {
 enum CurrentMonthDestination: Hashable {
     case movements
     case toPoint
-    case account
 }
+
+/// « Mon compte », pushed from the avatar on whichever tab shows it.
+enum AccountDestination: Hashable { case account }
 
 enum SavingsGoalDestination: Hashable {
     case list

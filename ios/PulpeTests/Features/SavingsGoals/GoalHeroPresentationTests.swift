@@ -80,7 +80,7 @@ struct GoalHeroPresentationTests {
     @Test func ordinaryActiveGoalShowsTheSentence() {
         let hero = GoalHeroPresentation(progress: makeProgress(), status: .active, currency: currency)
         #expect(hero.sentence?.contains("320") == true)
-        #expect(hero.caption == AppLocale.string("sur \(Decimal(3_000).asAmount(for: currency))"))
+        #expect(hero.caption == AppLocale.string("Épargné sur \(Decimal(3_000).asAmount(for: currency))"))
         #expect(hero.dateLine?.identifier == "savingsGoalDeadlineRange")
     }
 
@@ -113,11 +113,90 @@ struct GoalHeroPresentationTests {
         let hero = GoalHeroPresentation(progress: makeProgress(initialAmount: 400), status: .active, currency: currency)
         let target = Decimal(3_000).asAmount(for: currency)
         let initial = Decimal(400).asAmount(for: currency)
-        #expect(hero.caption == AppLocale.string("sur \(target) · dont \(initial) de départ"))
+        #expect(hero.caption == AppLocale.string("Épargné sur \(target) · dont \(initial) de départ"))
+    }
+
+    @Test func goalInProgressCarriesItsNoteAndPaceWhileASettledOneDoesNot() {
+        let ordinary = GoalHeroPresentation(progress: makeProgress(), status: .active, currency: currency)
+        // `monthsRemaining` 6 counts the month being lived: five are left after it.
+        #expect(ordinary.note == AppLocale.string("encore \(5) mois"))
+        #expect(!ordinary.isSettled)
+        let pace = Decimal(320).asAmount(for: currency)
+        let left = Decimal(900).asAmount(for: currency)
+        #expect(ordinary.paceLegend == AppLocale.attributed("**\(pace)** par mois · Reste **\(left)**"))
+
+        let paused = GoalHeroPresentation(progress: makeProgress(), status: .paused, currency: currency)
+        #expect(paused.isSettled && paused.note == nil && paused.paceLegend == nil)
+    }
+
+    @Test("the note counts every month left when the plan has not started")
+    func note_countsTheMonthsStillToPay() {
+        let note = { (isEligible: Bool) in
+            let current = SavingsGoalPlanMonth(
+                month: 12, year: 2098, state: .current, isLocked: false, isContributionEligible: isEligible,
+                plannedAmount: 0, confirmedAmount: 0, plannedCumulative: 0, confirmedCumulative: 0, lines: []
+            )
+            return GoalHeroPresentation(
+                progress: self.makeProgress(months: [current]), status: .active, currency: self.currency
+            ).note
+        }
+        #expect(note(true) == AppLocale.string("encore \(5) mois"))
+        #expect(note(false) == AppLocale.string("encore \(6) mois"))
     }
 
     @Test func noTargetMeansNoBar() {
         let hero = GoalHeroPresentation(progress: makeProgress(targetAmount: nil), status: .active, currency: currency)
         #expect(hero.bar == nil)
+    }
+
+    @Test("Pausing says nothing while the sheet that tells it is up; the other changes keep their toast")
+    @MainActor
+    func statusMessageStaysOffTheStopSheet() {
+        #expect(SavingsGoalDetailView.statusMessage(.paused, opensStopSheet: true) == nil)
+        #expect(SavingsGoalDetailView.statusMessage(.paused, opensStopSheet: false) == "Objectif mis en pause")
+        #expect(SavingsGoalDetailView.statusMessage(.active, opensStopSheet: false) == "Objectif ré-ouvert")
+    }
+
+    @Test("« Retraits » shows on a reached goal only")
+    @MainActor
+    func withdrawalsShowOnAReachedGoal() {
+        #expect(SavingsGoalDetailView.showsWithdrawals(makeProgress(), status: .completed))
+        #expect(SavingsGoalDetailView.showsWithdrawals(makeProgress(suggestCompletion: true), status: .active))
+        #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(), status: .active))
+        #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(suggestCompletion: true), status: .paused))
+    }
+
+    @Test func dateLineSaysTheOnlyDateTheGoalHas() {
+        func line(start: String?, end: String?) -> GoalHeroPresentation.DateLine? {
+            GoalHeroPresentation(
+                progress: makeProgress(targetDate: end, startDate: start), status: .active, currency: currency
+            ).dateLine
+        }
+        #expect(line(start: nil, end: "2099-12-14")?.text == "Échéance décembre 2099")
+        #expect(line(start: "2099-01-05", end: nil)?.text == "Depuis janvier 2099")
+        #expect(line(start: nil, end: nil) == nil)
+    }
+
+    @Test func pointingDateReadsWithAndWithoutFractionalSeconds() {
+        let plain = GoalHeroPresentation.parseTimestamp("2026-08-24T10:00:00Z")
+        #expect(plain != nil)
+        #expect(GoalHeroPresentation.parseTimestamp("2026-08-24T10:00:00.000Z") == plain)
+        #expect(GoalHeroPresentation.parseTimestamp("hier") == nil)
+    }
+
+    @Test func sentenceNamesTheYearOfAMonthOutsideThisOne() throws {
+        func sentence(readIn year: Int) throws -> String {
+            let now = try #require(Calendar.current.date(from: DateComponents(year: year, month: 7, day: 1)))
+            let progress = makeProgress(targetDate: "2028-06-15", startDate: "2026-08-05")
+            return try #require(
+                GoalHeroPresentation(progress: progress, status: .active, currency: currency, now: now).sentence
+            )
+        }
+        let started = try sentence(readIn: 2026)
+        #expect(started.contains("pour finir en juin 2028."))
+        #expect(started.contains("Depuis août, tu mets"))
+        let ending = try sentence(readIn: 2028)
+        #expect(ending.contains("pour finir en juin."))
+        #expect(ending.contains("Depuis août 2026, tu mets"))
     }
 }

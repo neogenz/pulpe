@@ -3,11 +3,9 @@ import SwiftUI
 
 /// « Ta trajectoire » (PUL-12+, pilier A) — cumulative savings chart.
 ///
-/// Three balance series anchored → target (`docs/SAVINGS.md` §10.1):
-/// **Épargné** (reality, stops at current month), **Projection planifiée**
-/// (confirmed balance + remaining planned contributions), and a flat **Cible**
-/// rule. One ink throughout — savings green, muted and dashed for the planned
-/// future. Cloned from `RealizedBalanceSheet.BalanceTrendChart`.
+/// One solid line from the anchor to the target (`docs/SAVINGS.md` §10.1): what is saved so
+/// far, then the confirmed balance plus the remaining planned contributions, over a flat
+/// **Cible** rule, with the month the target is reached ringed.
 struct GoalProjectionChart: View {
     let series: GoalProjectionSeries
     let currency: SupportedCurrency
@@ -20,82 +18,79 @@ struct GoalProjectionChart: View {
         Chart {
             if let target = series.target {
                 RuleMark(y: .value("Cible", target))
-                    .foregroundStyle(Color.textTertiary.opacity(DesignTokens.Opacity.heavy))
+                    .foregroundStyle(Color.textTertiary)
                     .lineStyle(StrokeStyle(
                         lineWidth: DesignTokens.BorderWidth.thin,
                         dash: DesignTokens.Chart.markerDash
                     ))
                     .annotation(position: .top, alignment: .leading) {
-                        Text("Cible")
-                            .font(PulpeTypography.caption2)
-                            .foregroundStyle(Color.textTertiary)
+                        Text("Cible \(Decimal(target).asAmount(for: currency))")
+                            .font(PulpeTypography.captionSemibold)
+                            .foregroundStyle(Color.textPrimary)
                     }
             }
 
-            ForEach(series.confirmed) { point in
+            RuleMark(y: .value("Base", series.valueDomain.lowerBound))
+                .foregroundStyle(Color.outline)
+                .lineStyle(StrokeStyle(lineWidth: DesignTokens.BorderWidth.thin))
+
+            // One solid line from the first month to the deadline (V2 board): what is
+            // already saved and what the plan adds read as the same money.
+            ForEach(series.line) { point in
                 AreaMark(
                     x: .value("Mois", point.index),
-                    y: .value("Épargné", point.value)
+                    y: .value("Solde", point.value)
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(areaGradient)
+                .foregroundStyle(Color.accentWash)
 
                 LineMark(
                     x: .value("Mois", point.index),
-                    y: .value("Épargné", point.value),
-                    series: .value("Série", "confirmed")
+                    y: .value("Solde", point.value)
                 )
                 .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: DesignTokens.BorderWidth.thick, lineCap: .round))
                 .foregroundStyle(Color.financialSavings)
             }
 
-            ForEach(series.projection) { point in
-                LineMark(
-                    x: .value("Mois", point.index),
-                    y: .value("Projection planifiée", point.value),
-                    series: .value("Série", "projection")
-                )
-                .interpolationMethod(.monotone)
-                .lineStyle(StrokeStyle(
-                    lineWidth: DesignTokens.BorderWidth.medium,
-                    lineCap: .round,
-                    dash: DesignTokens.Chart.dash
-                ))
-                // Une seule encre pour un seul objet : le prolongement du plan est
-                // la même épargne, en pointillé et atténuée. Le bleu revenu disait
-                // « autre nature d'argent » et la ligne future volait la vedette.
-                .foregroundStyle(Color.financialSavings.opacity(DesignTokens.Opacity.heroInkMuted))
+            if let start = series.line.first {
+                PointMark(x: .value("Mois", start.index), y: .value("Solde", start.value))
+                    .symbolSize(DesignTokens.HomeChart.dotArea)
+                    .foregroundStyle(Color.financialSavings)
+            }
+
+            if let crossing = series.crossingPoint {
+                PointMark(x: .value("Mois", crossing.index), y: .value("Solde", crossing.value))
+                    .symbol {
+                        Circle()
+                            .strokeBorder(Color.financialSavings, lineWidth: DesignTokens.BorderWidth.thick)
+                            .background(Circle().fill(Color.sheetBackground))
+                            .frame(
+                                width: DesignTokens.Chart.goalCrossingRing,
+                                height: DesignTokens.Chart.goalCrossingRing
+                            )
+                    }
             }
         }
         .chartXAxis {
             AxisMarks(values: series.ticks.map(\.index)) { value in
                 if let index = value.as(Int.self), let tick = series.ticks.first(where: { $0.index == index }) {
-                    // Le tick d'échéance tombe sur le bord droit : centré, la moitié
-                    // du libellé sort du cadre et Swift Charts le supprime — c'est
-                    // le seul repère qui compte, il s'ancre donc par sa fin.
-                    AxisValueLabel(anchor: index == series.ticks.last?.index ? .topTrailing : .top) {
+                    // The edge ticks anchor by their outer side: centred, half the label leaves
+                    // the frame and Swift Charts drops it.
+                    AxisValueLabel(anchor: tickAnchor(index)) {
+                        let isCrossing = index == series.crossingPoint?.index
                         Text(tick.label)
-                            .font(PulpeTypography.caption2)
-                            .foregroundStyle(Color.textTertiary)
+                            .font(isCrossing ? PulpeTypography.captionSemibold : PulpeTypography.captionRegular)
+                            .foregroundStyle(isCrossing ? Color.textPrimary : Color.textSecondary)
                     }
                 }
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(Color.textTertiary.opacity(DesignTokens.Opacity.secondary))
-                AxisValueLabel {
-                    if let amount = value.as(Double.self) {
-                        Text(Formatters.compactAxisLabel(amount, currency: currency))
-                            .font(PulpeTypography.caption2)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                }
-            }
-        }
+        .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .chartYScale(domain: series.valueDomain)
+        // Like Accueil's plot: at a fixed height, larger dates write over each other.
+        .dynamicTypeSize(...DesignTokens.HomeChart.largestText)
         .frame(height: height)
         .animation(reduceMotion ? nil : DesignTokens.Animation.gentleSpring, value: series)
         .sensitiveAmount()
@@ -121,15 +116,11 @@ struct GoalProjectionChart: View {
         )
     }
 
-    private var areaGradient: LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: Color.financialSavings.opacity(DesignTokens.Opacity.secondary), location: 0),
-                .init(color: Color.financialSavings.opacity(0), location: 0.9),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+    private func tickAnchor(_ index: Int) -> UnitPoint {
+        // Only a tick on the plot's edge leans inward; one further in stays centred on its point.
+        if index == series.line.last?.index { return .topTrailing }
+        if index == series.line.first?.index { return .topLeading }
+        return .top
     }
 }
 
@@ -256,6 +247,22 @@ struct GoalProjectionSeries: Equatable {
 
     var isEmpty: Bool { confirmed.isEmpty && projection.isEmpty }
 
+    /// The balance month by month: the confirmed months, then the plan from the current one.
+    var line: [Point] { Self.line(confirmed: confirmed, projection: projection) }
+
+    /// The first month whose balance reaches the target, ringed on the chart.
+    var crossingPoint: Point? { Self.crossingPoint(in: line, target: target) }
+
+    static func line(confirmed: [Point], projection: [Point]) -> [Point] {
+        guard let start = projection.first?.index else { return confirmed }
+        return confirmed.filter { $0.index < start } + projection
+    }
+
+    static func crossingPoint(in line: [Point], target: Double?) -> Point? {
+        guard let target, target > 0 else { return nil }
+        return line.first { $0.value >= target }
+    }
+
     /// Gates « Ta trajectoire »: a line needs two points, confirmed or projected.
     /// On day 1 the planned curve alone already draws the road to the target,
     /// so the chart shows from creation, as on the webapp. A lone dot stays hidden.
@@ -328,11 +335,12 @@ struct GoalProjectionSeries: Equatable {
             )
         }
 
+        let crossing = crossingPoint(in: line(confirmed: confirmed, projection: projection), target: target)
         return GoalProjectionSeries(
             confirmed: confirmed,
             projection: projection,
             target: target,
-            ticks: ticks(for: months, currentIndex: currentIndex)
+            ticks: ticks(for: months, currentIndex: currentIndex, crossing: crossing?.index)
         )
     }
 
@@ -367,11 +375,13 @@ struct GoalProjectionSeries: Equatable {
             projection[projection.count - 1] = Point(index: lastIndex, value: double(result.simulatedFinal))
         }
 
+        let target = targetAmount.map(double)
+        let crossing = crossingPoint(in: line(confirmed: confirmed, projection: projection), target: target)
         return GoalProjectionSeries(
             confirmed: confirmed,
             projection: projection,
-            target: targetAmount.map(double),
-            ticks: ticks(for: months.map(\.month), currentIndex: currentIndex)
+            target: target,
+            ticks: ticks(for: months.map(\.month), currentIndex: currentIndex, crossing: crossing?.index)
         )
     }
 
@@ -379,7 +389,10 @@ struct GoalProjectionSeries: Equatable {
 
     // MARK: - Helpers
 
-    static func ticks(for months: [SavingsGoalPlanMonth], currentIndex: Int) -> [Tick] {
+    /// The current month, the deadline, the month the target is reached, and the first month
+    /// when it stands apart. « nov. », or « nov. 2026 » once the plan spans more than a year
+    /// and a month name could mean two dates.
+    static func ticks(for months: [SavingsGoalPlanMonth], currentIndex: Int, crossing: Int? = nil) -> [Tick] {
         guard !months.isEmpty else { return [] }
 
         let lastIndex = months.count - 1
@@ -387,22 +400,30 @@ struct GoalProjectionSeries: Equatable {
         if currentIndex >= minimumTickSeparation {
             indices.append(0)
         }
-
+        let showsYear = months.count > 12
+        // On a long plan a label with its year is wide: « juin 2027 » would cover « août 2027 » or
+        // « déc. 2026 ». Within a third of the plan the deadline keeps its tick over the crossing
+        // month, which the sentence under the chart names anyway; the crossing month wins over the rest.
+        let crowding = showsYear ? max(minimumTickSeparation, months.count / 3 + 1) : 0
+        if let crossing, crossing == lastIndex || lastIndex - crossing >= crowding {
+            indices.append(crossing)
+            indices.removeAll { $0 != 0 && $0 != crossing && $0 != lastIndex && abs($0 - crossing) < crowding }
+        }
         let uniqueIndices = Set(indices).sorted()
         return uniqueIndices.compactMap { index in
             guard months.indices.contains(index) else { return nil }
             let month = months[index]
-            return Tick(index: index, label: tickLabel(month: month.month, year: month.year))
+            return Tick(index: index, label: tickLabel(month: month.month, year: month.year, showsYear: showsYear))
         }
     }
 
-    private static func tickLabel(month: Int, year: Int) -> String {
+    private static func tickLabel(month: Int, year: Int, showsYear: Bool) -> String {
         var components = DateComponents()
         components.year = year
         components.month = month
         components.day = 1
         guard let date = Calendar.current.date(from: components) else { return "" }
-        return Formatters.shortMonthYear.string(from: date)
+        return (showsYear ? Formatters.shortMonthYear : Formatters.shortMonth).string(from: date)
     }
 
     private static func double(_ value: Decimal) -> Double {

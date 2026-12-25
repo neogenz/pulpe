@@ -8,51 +8,69 @@ struct TagsSettingsView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             if viewModel.isLoading {
+                header
                 LoadingView(message: AppLocale.string("Chargement de tes tags..."))
             } else if let error = viewModel.error {
+                header
                 ErrorView(error: error) {
                     await viewModel.load()
                 }
-            } else if viewModel.tags.isEmpty {
-                PulpeEmptyState(
-                    systemImage: "tag",
-                    title: AppLocale.string("Aucun tag personnel"),
-                    message: AppLocale.string("Les tags créés sur le web apparaîtront ici.")
-                )
             } else {
-                tagsList
+                tagsPage
             }
         }
-        .localizedNavigationTitle("Mes tags")
-        .navigationBarTitleDisplayMode(.large)
+        .background { Color.appBackground.ignoresSafeArea() }
+        .pageTitleInHeader("Mes tags")
         .task {
             await viewModel.load()
         }
     }
 
-    private var tagsList: some View {
-        List {
-            Section {
-                ForEach(viewModel.sortedTags) { tag in
-                    Text(tag.name)
-                        .font(PulpeTypography.bodyLarge)
-                        .accessibilityLabel("Tag \(tag.name)")
+    private var header: some View {
+        PageHeader(title: AppLocale.string("Mes tags"))
+            .padding(.top, DesignTokens.Spacing.sm)
+    }
+
+    private var tagsPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                header
+                if viewModel.tags.isEmpty {
+                    PulpeEmptyState(
+                        systemImage: "tag",
+                        title: AppLocale.string("Aucun tag personnel"),
+                        message: AppLocale.string("Les tags créés sur le web apparaîtront ici.")
+                    )
+                } else {
+                    tagsGroup
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
                 }
-            } header: {
-                Text(viewModel.countLabel)
-                    .font(PulpeTypography.bannerText.weight(.semibold))
-                    .textCase(nil)
-            } footer: {
-                Text("Tu crées et modifies tes tags sur pulpe.app.")
-                    .font(PulpeTypography.bannerText)
             }
-            .listRowSettingsBackground()
+            .padding(.bottom, DesignTokens.Spacing.xxl)
         }
-        .scrollContentBackground(.hidden)
-        .pulpeBackground()
-        .listStyle(.insetGrouped)
+    }
+
+    private var tagsGroup: some View {
+        SettingsGroup(
+            header: viewModel.countLabel,
+            footer: AppLocale.string("""
+                Tu crées et renommes tes tags sur le web. Sur l'iPhone, tu les choisis \
+                quand tu ajoutes une dépense ou modifies une prévision.
+                """)
+        ) {
+            ForEach(viewModel.sortedTags) { tag in
+                if tag.id != viewModel.sortedTags.first?.id {
+                    FormRowDivider()
+                }
+                Text(tag.name)
+                    .font(PulpeTypography.tagRowName)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
+                    .accessibilityLabel("Tag \(tag.name)")
+            }
+        }
     }
 }
 

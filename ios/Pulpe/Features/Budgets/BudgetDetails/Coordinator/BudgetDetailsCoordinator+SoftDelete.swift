@@ -7,12 +7,13 @@ import SwiftUI
 /// pops the last item, and the toast's natural dismissal commits the batch.
 extension BudgetDetailsCoordinator {
     func softDeleteTransaction(_ transaction: Transaction, context: ToastContext) {
+        let remainingBefore = dataStore.metrics.remaining
         dataStore.removeTransaction(id: transaction.id)
         dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
-        mutationQueue.push(.transaction(transaction))
+        mutationQueue.push(.transaction(transaction), remainingBefore: remainingBefore)
         presentOrRefreshDeletionToast(context: context)
     }
 
@@ -28,12 +29,13 @@ extension BudgetDetailsCoordinator {
             return
         }
 
+        let remainingBefore = dataStore.metrics.remaining
         dataStore.removeBudgetLine(id: line.id)
         dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
-        mutationQueue.push(.budgetLine(line))
+        mutationQueue.push(.budgetLine(line), remainingBefore: remainingBefore)
         presentOrRefreshDeletionToast(context: context)
     }
 
@@ -82,7 +84,11 @@ extension BudgetDetailsCoordinator {
     // MARK: - Toast presentation
 
     private func presentOrRefreshDeletionToast(context: ToastContext) {
-        let copy = mutationQueue.deletionToastCopy(presentationCurrency: context.presentationCurrency)
+        let copy = mutationQueue.deletionToastCopy(
+            remaining: dataStore.metrics.remaining,
+            presentationCurrency: context.presentationCurrency,
+            amountsHidden: context.amountsHidden
+        )
         // Capture `self` strongly: the undo/commit work must outlive the view.
         // `ToastContext.toastManager` is app-scoped, so when the user leaves the
         // screen the view-scoped coordinator has to stay alive until the toast
@@ -130,7 +136,11 @@ extension BudgetDetailsCoordinator {
 
         guard !mutationQueue.isEmpty else { return }
 
-        let copy = mutationQueue.deletionToastCopy(presentationCurrency: context.presentationCurrency)
+        let copy = mutationQueue.deletionToastCopy(
+            remaining: dataStore.metrics.remaining,
+            presentationCurrency: context.presentationCurrency,
+            amountsHidden: context.amountsHidden
+        )
         // Strong `self` — same app-scoped lifetime rationale as the initial
         // toast presentation above (PUL-264).
         let undo: @MainActor () async -> Void = {

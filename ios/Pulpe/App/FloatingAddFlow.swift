@@ -9,6 +9,15 @@ extension View {
     func floatingAddFlow(isVisible: Bool, tabBarHeight: CGFloat) -> some View {
         modifier(FloatingAddFlow(isVisible: isVisible, tabBarHeight: tabBarHeight))
     }
+
+    /// Tells the inset the tab bar and the home indicator take at the bottom, never the keyboard's.
+    func onContainerBottomInset(_ action: @escaping (CGFloat) -> Void) -> some View {
+        background {
+            Color.clear
+                .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { action($0) }
+                .ignoresForeignKeyboardInset()
+        }
+    }
 }
 
 private struct FloatingAddFlow: ViewModifier {
@@ -28,14 +37,7 @@ private struct FloatingAddFlow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottomTrailing) {
-                if isVisible {
-                    FloatingAddButton { isAddSheetPresented = true }
-                        .padding(.trailing, DesignTokens.Control.fabTrailingInset)
-                        .padding(.bottom, tabBarHeight + DesignTokens.Control.fabTabBarGap)
-                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-                }
-            }
+            .overlay { addButton.ignoresForeignKeyboardInset() }
             .animation(
                 reduceMotion ? DesignTokens.Animation.smoothEaseOut : DesignTokens.Animation.defaultSpring,
                 value: isVisible
@@ -74,6 +76,19 @@ private struct FloatingAddFlow: ViewModifier {
                     )
                 }
             }
+    }
+
+    private var addButton: some View {
+        ZStack(alignment: .bottomTrailing) {
+            // Fills the screen, so the button keeps its place when a sheet's keyboard opens.
+            Color.clear.allowsHitTesting(false)
+            if isVisible {
+                FloatingAddButton { isAddSheetPresented = true }
+                    .padding(.trailing, DesignTokens.Control.fabTrailingInset)
+                    .padding(.bottom, tabBarHeight + DesignTokens.Control.fabTabBarGap)
+                    .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+            }
+        }
     }
 
     private func context(budgetId: String) -> MovementSheetContext {

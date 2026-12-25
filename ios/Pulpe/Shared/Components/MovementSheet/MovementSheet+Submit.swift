@@ -154,7 +154,7 @@ extension MovementSheet {
                 assetId: assetId,
                 netWorthEnabled: featureFlags.isNetWorthEnabled
             )
-            try await editActions.save(tx.id, data)
+            try await editActions.save(tx.id, data, isChecked)
             submitSuccessTrigger.toggle()
             toastManager.show(AppLocale.string("Modifié"))
             dismiss()

@@ -371,11 +371,16 @@ extension AssetFormSheet {
                 caption(AssetFormDraft.separatedHint)
             }
             if let warning = defaultAccountWarning { caption(warning) }
-            Button("Comment ça marche ?") { openGuide(.help) }
-                .font(PulpeTypography.captionRegular)
-                .padding(.horizontal, DesignTokens.Spacing.xs)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
-                .accessibilityIdentifier("separatedGuideLink")
+            Button { openGuide(.help) } label: {
+                Text("Comment ça marche ?")
+                    .font(PulpeTypography.labelLarge)
+                    .foregroundStyle(Color.pulpePrimary)
+                    .expandedTapArea()
+            }
+            .textLinkButtonStyle()
+            .padding(.horizontal, DesignTokens.Spacing.xs)
+            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .accessibilityIdentifier("separatedGuideLink")
         }
         .sheet(item: $guideSource) { source in
             SeparatedGuideSheet(source: source, currency: userSettingsStore.currency) { guideSource = nil }

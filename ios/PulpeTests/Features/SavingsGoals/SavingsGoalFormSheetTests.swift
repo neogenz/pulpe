@@ -300,3 +300,69 @@ struct SavingsGoalFormSheetTests {
         #expect(deadline.isRemovalDestructive)
     }
 }
+
+// The decompose hint of `Objectif-form`, apart so the suite above stays under the type length limit.
+extension SavingsGoalFormSheetTests {
+    /// V2 `Objectif-form`: the hint spells out the division behind the suggested share.
+    @Test("the decompose hint divides what is left over the months up to the deadline")
+    @MainActor
+    func decomposeHint_namesTheDivisionAndItsMonths() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 15)))
+        let deadline = try #require(calendar.date(from: DateComponents(year: 2027, month: 6, day: 15)))
+        let hint = SavingsGoalFormSheet.decomposeContributionHint(
+            remaining: 2400, targetDate: deadline, startDate: nil,
+            payDayOfMonth: nil, currency: .chf, now: now
+        )
+        let amount = Decimal(2400).asAmount(for: .chf)
+        #expect(hint == "\(amount) ÷ 8 mois, de novembre à juin. Tu peux changer le montant.")
+    }
+
+    @Test("the decompose hint starts at a later start month and says nothing once the target is covered")
+    @MainActor
+    func decomposeHint_followsTheStartAndStopsWhenCovered() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 15)))
+        let start = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 15)))
+        let deadline = try #require(calendar.date(from: DateComponents(year: 2027, month: 6, day: 15)))
+        let fromJanuary = SavingsGoalFormSheet.decomposeContributionHint(
+            remaining: 2400, targetDate: deadline, startDate: start,
+            payDayOfMonth: nil, currency: .chf, now: now
+        )
+        #expect(fromJanuary?.contains("÷ 6 mois, de janvier à juin") == true)
+        let covered = SavingsGoalFormSheet.decomposeContributionHint(
+            remaining: 0, targetDate: deadline, startDate: nil,
+            payDayOfMonth: nil, currency: .chf, now: now
+        )
+        #expect(covered == nil)
+        let nextYear = try #require(calendar.date(from: DateComponents(year: 2027, month: 11, day: 15)))
+        let overAYear = SavingsGoalFormSheet.decomposeContributionHint(
+            remaining: 2400, targetDate: nextYear, startDate: nil, payDayOfMonth: nil, currency: .chf, now: now
+        )
+        #expect(overAYear?.contains("÷ 13 mois, de novembre 2026 à novembre 2027") == true)
+        let april = try #require(calendar.date(from: DateComponents(year: 2027, month: 4, day: 15)))
+        let fromApril = SavingsGoalFormSheet.decomposeContributionHint(
+            remaining: 2400, targetDate: deadline, startDate: april, payDayOfMonth: nil, currency: .chf, now: now
+        )
+        #expect(fromApril?.contains("÷ 3 mois, d'avril à juin") == true)
+    }
+
+    /// 5'040 divides evenly by every count up to ten, so the suggested share gives back the
+    /// number of months it was divided over.
+    @Test("the decompose hint counts the same months as the suggested share", arguments: [nil, 5, 25] as [Int?])
+    @MainActor
+    func decomposeHint_countsTheMonthsOfTheSuggestedShare(payDay: Int?) throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 26)))
+        let start = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 3)))
+        let deadline = try #require(calendar.date(from: DateComponents(year: 2027, month: 6, day: 10)))
+        for startDate in [nil, start] {
+            let share = try #require(SavingsPlanCalculator.suggestedMonthlyContribution(
+                targetAmount: 5040, targetDate: deadline, payDayOfMonth: payDay, startDate: startDate, now: now
+            ))
+            let months = NSDecimalNumber(decimal: 5040 / share).intValue
+            let hint = SavingsGoalFormSheet.decomposeContributionHint(
+                remaining: 5040, targetDate: deadline, startDate: startDate,
+                payDayOfMonth: payDay, currency: .chf, now: now
+            )
+            #expect(hint?.contains("÷ \(months) mois") == true)
+        }
+    }
+}

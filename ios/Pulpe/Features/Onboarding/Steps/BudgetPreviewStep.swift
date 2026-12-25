@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Final onboarding step: the ring and the verdict in the forest zone, then one row per block
-/// (Revenus, Charges fixes, Épargne prévue) that leads back to its step.
+/// Final onboarding step (V2 « Onboarding · Aperçu » and « À combler »): the month's hero with
+/// « chaque mois » written over it, a title with the first name, then one row per block (Revenus,
+/// Charges fixes, Épargne prévue) that leads back to its step. A short month says what to lower.
 struct BudgetPreviewStep: View {
     @Bindable var state: OnboardingState
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isRevealed = false
 
     private var emotionState: BudgetFormulas.EmotionState { state.emotionState }
@@ -31,114 +33,125 @@ struct BudgetPreviewStep: View {
             canProceed: true,
             showsCardTitle: false,
             onNext: { state.nextStep() },
-            zone: { zone },
+            zone: { OnboardingBudgetZone(state: state, note: AppLocale.string("chaque mois")) },
             content: {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                    FormCard {
-                        breakdownRow(
-                            step: .income,
-                            kind: .income,
-                            title: AppLocale.string("Revenus"),
-                            names: [AppLocale.string("Salaire")] + names(of: .income),
-                            amount: state.totalIncome.asSignedAmount(for: .income, in: state.currency)
-                        )
-                        if state.totalCharges > 0 {
-                            FormRowDivider()
-                            breakdownRow(
-                                step: .charges,
-                                kind: .expense,
-                                title: AppLocale.string("Charges fixes"),
-                                names: state.fixedChargeLines.map(\.label) + names(of: .expense),
-                                amount: state.totalCharges.asAmount(for: state.currency)
-                            )
-                        }
-                        if state.totalSavings > 0 {
-                            FormRowDivider()
-                            breakdownRow(
-                                step: .savings,
-                                kind: .saving,
-                                title: AppLocale.string("Épargne prévue"),
-                                names: names(of: .saving),
-                                amount: state.totalSavings.asAmount(for: state.currency)
-                            )
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                    Text(title)
+                        .font(PulpeTypography.entryTitle)
+                        .titleLineHeight(DesignTokens.TitleLineHeight.question)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, DesignTokens.Spacing.xs)
+                        .accessibilityAddTraits(.isHeader)
+                    if isDeficit { deficitBanner }
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                        rows
+                        if !isDeficit {
+                            Text("Ces montants deviennent ton modèle : chaque nouveau mois repart de là.")
+                                .font(PulpeTypography.captionRegular)
+                                .foregroundStyle(Color.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, DesignTokens.Spacing.xs)
                         }
                     }
-                    Text("""
-                        Ces montants deviennent ton modèle de mois : chaque nouveau mois \
-                        repart de là, et tu les changes quand tu veux.
-                        """)
-                        .font(PulpeTypography.caption)
-                        .foregroundStyle(Color.textSecondary)
                 }
             }
         )
-        // The health state lives in the ring, its label and the copy, never in a tinted background.
+        // The health state lives in the hero, its label and the copy, never in a tinted background.
         .trackScreen("Onboarding_BudgetPreview", properties: ["health_state": analyticsHealthState])
         .sensoryFeedback(feedback, trigger: isRevealed)
         .task { isRevealed = true }
     }
 
-    // MARK: - Zone
-
-    private var zone: some View {
-        VStack(spacing: DesignTokens.Spacing.lg) {
-            // No legend: the rows below name each block with its amount.
-            OnboardingBudgetZone(
-                state: state,
-                subtitle: isDeficit
-                    ? AppLocale.string("\(state.currency.rawValue) par mois")
-                    : AppLocale.string("\(state.currency.rawValue) · à dépenser")
+    private var rows: some View {
+        FormCard {
+            breakdownRow(
+                step: .income,
+                kind: .income,
+                title: AppLocale.string("Revenus"),
+                names: [AppLocale.string("Salaire")] + names(of: .income),
+                amount: state.totalIncome.asSignedAmount(for: .income, in: state.currency)
             )
-            VStack(spacing: DesignTokens.Spacing.xs) {
-                Text(title)
-                    .font(PulpeTypography.onboardingTitle)
-                    .foregroundStyle(Color.heroInk)
-                    .accessibilityAddTraits(.isHeader)
-                Text(subtitle)
-                    .font(PulpeTypography.onboardingSubtitle)
-                    .foregroundStyle(Color.heroInkSecondary)
+            if state.totalCharges > 0 {
+                FormRowDivider()
+                breakdownRow(
+                    step: .charges,
+                    kind: .expense,
+                    title: AppLocale.string("Charges fixes"),
+                    names: state.fixedChargeLines.map(\.label) + names(of: .expense),
+                    amount: state.totalCharges.asAmount(for: state.currency)
+                )
             }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
+            if state.totalSavings > 0 {
+                FormRowDivider()
+                breakdownRow(
+                    step: .savings,
+                    kind: .saving,
+                    title: AppLocale.string("Épargne prévue"),
+                    names: names(of: .saving),
+                    amount: state.totalSavings.asAmount(for: state.currency)
+                )
+            }
         }
     }
 
-    /// Confirm (comfortable), acknowledge (tight) or name the gap (deficit), with the first name
-    /// when known. One message per state: the deficit says what is wrong and where to fix it,
-    /// and the row to fix carries the same tint.
+    /// Confirm (comfortable), acknowledge (tight) or face the gap (deficit), with the first name
+    /// when known.
     private var title: String {
-        let base: String
+        let name = FirstNameResolver.normalized(state.firstName)
         switch emotionState {
-        case .comfortable: base = AppLocale.string("Ton budget respire")
-        case .tight: base = AppLocale.string("Ton budget tient debout")
-        case .deficit: base = AppLocale.string("Ton mois ne tient pas encore")
-        }
-        let name = state.firstName.trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? "\(base)." : "\(base), \(name)."
-    }
-
-    private var subtitle: String {
-        switch emotionState {
-        case .comfortable: AppLocale.string("Belle marge pour le mois. Tu pourras affiner plus tard.")
-        case .tight: AppLocale.string("C'est équilibré mais serré. Tu pourras affiner plus tard.")
-        case .deficit where chargesExceedIncome:
-            AppLocale.string("Tes charges dépassent tes revenus. Touche-les pour les ajuster.")
+        case .comfortable:
+            return name.map { AppLocale.string("Ton budget respire, \($0).") }
+                ?? AppLocale.string("Ton budget respire.")
+        case .tight:
+            return name.map { AppLocale.string("Ton budget tient debout, \($0).") }
+                ?? AppLocale.string("Ton budget tient debout.")
         case .deficit:
-            AppLocale.string("""
-                Baisse ton épargne de \(state.availableToSpend.magnitude.asAmount(for: state.currency)) \
-                et tout tient.
-                """)
+            return name.map { AppLocale.string("Tu vois où tu en es, \($0).") }
+                ?? AppLocale.string("Tu vois où tu en es.")
         }
     }
 
     /// Charges alone past the income cannot be fixed by saving less: the charges are what to fix.
     private var chargesExceedIncome: Bool { state.totalCharges > state.totalIncome }
 
-    /// The block a deficit asks to fix, tinted in its row.
-    private var stepToFix: OnboardingStep? {
-        guard isDeficit else { return nil }
-        return chargesExceedIncome ? .charges : .savings
+    /// What lowering the block by the shortfall does, and the way back to that block.
+    private var deficitBanner: some View {
+        let gap = state.availableToSpend.magnitude.asAmount(for: state.currency)
+        let fixesCharges = chargesExceedIncome
+        // Drawn like an `InfoBanner`, which merges its content for VoiceOver and so cannot hold
+        // the button that leads back to the block to fix.
+        return HStack(alignment: .top, spacing: DesignTokens.Spacing.compactGap) {
+            Image(systemName: "exclamationmark.circle")
+                .font(.system(size: DesignTokens.Control.bannerGlyph, weight: .regular))
+                .foregroundStyle(Color.financialOverBudget)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                Text(
+                    fixesCharges
+                        ? AppLocale.string("""
+                            Tes charges dépassent tes revenus. Les baisser de \(gap) suffit à tout faire tenir.
+                            """)
+                        : AppLocale.string("""
+                            Ton épargne prévue dépasse ce qui reste après tes charges. \
+                            La baisser de \(gap) suffit à tout faire tenir.
+                            """)
+                )
+                .font(PulpeTypography.bannerText)
+                .foregroundStyle(Color.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                Button(fixesCharges ? AppLocale.string("Revoir mes charges") : AppLocale.string("Revoir mon épargne")) {
+                    state.jumpToStepForEdit(fixesCharges ? .charges : .savings)
+                }
+                .secondaryButtonStyle(size: .small)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                .accessibilityIdentifier("onboardingReviewDeficitButton")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg - DesignTokens.BorderWidth.thick)
+        .padding(.vertical, DesignTokens.Spacing.md)
+        .background(Color.overWash, in: .rect(cornerRadius: DesignTokens.CornerRadius.inset))
     }
 
     // MARK: - Rows
@@ -154,24 +167,30 @@ struct BudgetPreviewStep: View {
         names: [String],
         amount: String
     ) -> some View {
-        Button { state.jumpToStepForEdit(step) } label: {
+        let layout = dynamicTypeSize.rowLayout()
+        return Button { state.jumpToStepForEdit(step) } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
                 RowIcon(systemName: kind.icon, tint: kind.color)
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    Text(title)
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    if let summary = Self.summary(of: names) {
-                        Text(summary)
-                            .font(PulpeTypography.captionRegular)
-                            .foregroundStyle(Color.textSecondary)
-                            .lineLimit(1)
+                layout {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                        Text(title)
+                            .font(PulpeTypography.rowTitle)
+                            .foregroundStyle(Color.textPrimary)
+                        if let summary = Self.summary(of: names) {
+                            Text(summary)
+                                .font(PulpeTypography.captionRegular)
+                                .foregroundStyle(Color.textSecondary)
+                                .lineLimit(dynamicTypeSize.rowLineLimit)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(amount)
+                        .font(PulpeTypography.rowAmount)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .layoutPriority(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(amount)
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(step == stepToFix ? Color.financialOverBudget : Color.textPrimary)
                 RowChevron()
             }
             .frame(minHeight: DesignTokens.ListRow.minHeight)
@@ -181,14 +200,12 @@ struct BudgetPreviewStep: View {
         .accessibilityLabel("\(title), \(amount). Toucher pour modifier.")
     }
 
-    /// First name of the block, then how many others: "Loyer et 4 autres".
+    /// « 3e pilier, Épargne », then from three names the first and how many others: « Loyer et 4 autres ».
     static func summary(of names: [String]) -> String? {
         guard let first = names.first else { return nil }
-        switch names.count - 1 {
-        case 0: return first
-        case 1: return AppLocale.string("\(first) et 1 autre")
-        case let others: return AppLocale.string("\(first) et \(others) autres")
-        }
+        return names.count <= 2
+            ? names.joined(separator: ", ")
+            : AppLocale.string("\(first) et \(names.count - 1) autres")
     }
 }
 

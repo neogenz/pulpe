@@ -37,7 +37,7 @@ enum CalculationPresentation {
         }
         if free.totalIncome != 0 {
             rows.append(Row(
-                title: PendingWording.unplanned,
+                title: PendingWording.unplannedPlural,
                 caption: AppLocale.string("Revenus sans prévision"),
                 amount: free.totalIncome
             ))
@@ -52,7 +52,7 @@ enum CalculationPresentation {
         ))
         if free.totalExpenses != 0 {
             rows.append(Row(
-                title: PendingWording.unplanned,
+                title: PendingWording.unplannedPlural,
                 caption: AppLocale.string("Sans prévision"),
                 amount: -free.totalExpenses
             ))

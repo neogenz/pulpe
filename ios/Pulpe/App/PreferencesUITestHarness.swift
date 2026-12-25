@@ -59,7 +59,7 @@ struct PreferencesUITestHarness: View {
                 }
             }
         }
-        .environment(\.dynamicTypeSize, dynamicTypeSize)
+        .environment(\.dynamicTypeSize, .uiTest)
         .preferredColorScheme(preferredColorScheme)
         .environment(appState)
         .environment(userSettingsStore)
@@ -81,12 +81,6 @@ struct PreferencesUITestHarness: View {
         ProcessInfo.processInfo.environment["UITEST_SUGGESTION"] == "1"
             ? SuggestionDependencies(submit: { _ in }, track: { _, _ in })
             : .live
-    }
-
-    private var dynamicTypeSize: DynamicTypeSize {
-        ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] == "accessibility3"
-            ? .accessibility3
-            : .large
     }
 
     private var preferredColorScheme: ColorScheme? {

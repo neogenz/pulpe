@@ -44,6 +44,8 @@ extension BudgetDetailsCoordinator {
 
         do {
             _ = try await budgetLineService.postpone(id: line.id)
+            // The next month, back on screen before this answer, reloaded without the row.
+            dataStore.onMutation?()
             showPostponeToast(context: context, targetMonth: targetMonth)
             return true
         } catch {
@@ -71,6 +73,8 @@ extension BudgetDetailsCoordinator {
 
         do {
             _ = try await transactionService.postpone(id: transaction.id)
+            // The next month, back on screen before this answer, reloaded without the row.
+            dataStore.onMutation?()
             showPostponeToast(context: context, targetMonth: targetMonth)
             return true
         } catch {

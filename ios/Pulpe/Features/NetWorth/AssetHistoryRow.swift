@@ -71,7 +71,7 @@ struct AssetHistoryRow: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     title
-                    amount
+                    amount.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {

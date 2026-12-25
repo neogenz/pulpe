@@ -48,7 +48,10 @@ struct GoalGenerationStopSheet: View {
     let onApply: (SavingsGoalGenerationStopMode) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
+    /// The first month's disponible as it is and once the prévisions are gone; `nil` until it is read.
+    @State private var available: (before: Decimal, after: Decimal)?
     @State private var isApplying = false
     @State private var error: Error?
 
@@ -78,7 +81,7 @@ struct GoalGenerationStopSheet: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     Text(introduction)
                         .font(PulpeTypography.listRowSubtitle)
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     linesList
@@ -92,19 +95,29 @@ struct GoalGenerationStopSheet: View {
                     }
                 }
                 .padding(DesignTokens.Spacing.lg)
+                if !dynamicTypeSize.pinsSheetActions { decisionButtons }
             }
             // On the scroll view itself: placed after the inset, the id would replace the
             // decision buttons' own identifiers.
             .accessibilityIdentifier(context.rootIdentifier)
-            .safeAreaInset(edge: .bottom) { decisionButtons }
+            .safeAreaInset(edge: .bottom) { if dynamicTypeSize.pinsSheetActions { decisionButtons } }
             .scrollContentBackground(.hidden)
             .pulpeBackground()
-            .navigationTitle(context.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: context.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
             }
         }
+        .task {
+            guard case .status = context, let id = firstBudgetId,
+                  let details = try? await BudgetService.shared.getBudgetWithDetails(id: id) else { return }
+            available = Self.available(in: details, removing: lines)
+        }
+    }
+
+    private var firstBudgetId: String? {
+        guard let first = lines.first else { return nil }
+        return budgetListStore?.budgets.first { $0.month == first.month && $0.year == first.year }?.id
     }
 
     private var introduction: String {
@@ -142,7 +155,8 @@ struct GoalGenerationStopSheet: View {
     }
 
     private func row(title: String, detail: String?, amount: Decimal) -> some View {
-        HStack {
+        let layout = dynamicTypeSize.rowLayout()
+        return layout {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(PulpeTypography.rowTitle)
@@ -154,37 +168,46 @@ struct GoalGenerationStopSheet: View {
                         .sensitiveAmount()
                 }
             }
-            Spacer(minLength: DesignTokens.Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount.asAmount(for: currency))
-                .font(PulpeTypography.rowAmount)
+                .font(PulpeTypography.lineAmount)
                 .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         }
         .frame(minHeight: DesignTokens.ListRow.minHeight)
         .accessibilityElement(children: .combine)
     }
 
-    /// « Si tu retires : ton disponible de <1er mois> » A → A + its prévision. Status context
+    /// « Si tu retires : ton disponible de <1er mois> » A → A + what it gives back. Status context
     /// only: a moved deadline keeps the toolbar-free list and its own wording.
     @ViewBuilder
     private var removalImpact: some View {
-        if case .status = context, let first = lines.first,
-           let before = budgetListStore?.budgets
-               .first(where: { $0.month == first.month && $0.year == first.year })?.remaining {
-            let month = Formatters.monthNameInText(for: first.month)
-            ImpactBlock(
-                title: AppLocale.string("Si tu retires : ton disponible de \(month)"),
-                impact: MovementImpact(before: before, after: before + first.amount, lineBefore: nil, lineAfter: nil),
-                currency: currency,
-                tone: .neutral,
-                note: savedAmount.map {
-                    AppLocale.string("""
-                        Si tu gardes sans objectif, il ne change pas. Les \($0.asAmount(for: currency)) \
-                        déjà épargnés restent de côté dans les deux cas.
-                        """)
-                }
-            )
+        if case .status = context, let first = lines.first, let available {
+            let title = ReportWording.availableIfRemovedTitle(of: first.month)
+            let note = savedAmount.map {
+                AppLocale.string("""
+                    Si tu gardes sans objectif, il ne change pas. Les \($0.asAmount(for: currency)) \
+                    déjà épargnés restent de côté dans les deux cas.
+                    """)
+            }
+            if available.after == available.before {
+                ImpactBlock(
+                    title: title, before: nil, after: available.before, currency: currency, note: note,
+                    afterCaption: AppLocale.string("inchangé")
+                )
+            } else {
+                ImpactBlock(
+                    title: title,
+                    impact: MovementImpact(
+                        before: available.before, after: available.after, lineBefore: nil, lineAfter: nil
+                    ),
+                    currency: currency,
+                    tone: .neutral,
+                    note: note
+                )
+            }
         }
     }
 
@@ -236,6 +259,26 @@ struct GoalGenerationStopSheet: View {
 }
 
 extension GoalGenerationStopSheet {
+    /// Both figures from the month just read: the list of budgets can be older than the last movement.
+    static func available(
+        in month: BudgetDetails, removing lines: [SavingsGoalFutureLine]
+    ) -> (before: Decimal, after: Decimal) {
+        let before = BudgetFormulas.calculateAllMetrics(
+            budgetLines: month.budgetLines, transactions: month.transactions, rollover: month.budget.rollover.orZero
+        ).remaining
+        return (before, before + freedAmount(removing: lines, from: month))
+    }
+
+    /// A prévision costs max(prévu, Réels), and its Réels stay counted once it is gone. One on a
+    /// separated account is not in the month's lines: it gives nothing back.
+    static func freedAmount(removing lines: [SavingsGoalFutureLine], from month: BudgetDetails) -> Decimal {
+        let removed = Set(lines.map(\.budgetLineId))
+        return month.budgetLines.filter { removed.contains($0.id) }.reduce(0) { total, line in
+            let real = month.transactions.filter { $0.budgetLineId == line.id }.reduce(Decimal.zero) { $0 + $1.amount }
+            return total + max(line.amount, real) - real
+        }
+    }
+
     struct LineGroup: Equatable, Identifiable {
         let title: String
         let detail: String?

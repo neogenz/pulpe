@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Capsule-shaped atomic chip used everywhere a pill / filter / status badge is needed.
+/// Atomic chip used everywhere a pill / filter / status badge is needed: a capsule on one line of text, a
+/// rounded card once its label wraps.
 ///
 /// One source of truth for chip rendering — replaces the ad-hoc
 /// `HStack { ... }.padding(...).background(Capsule().fill(...))` recipe scattered across
 /// the app. Composes an optional leading icon, a label, an optional count badge and a
-/// trailing slot (chevron, etc.) inside a `Capsule()` background, with metrics pulled
+/// trailing slot (chevron, etc.) on one background, with metrics pulled
 /// from `DesignTokens.ChipMetrics`.
 ///
 /// ## Variants
@@ -75,7 +76,13 @@ struct PulpeChip<Trailing: View>: View {
     let style: Style
     let size: Size
     let isDisabled: Bool
+    /// Ink of the count, when it says more than a number (the ochre of « Dépassées 2 »).
+    var countColor: Color?
+    /// The leading check of `.selected`; a filter rail whose ring already says it drops it.
+    var marksSelection = true
     let trailing: Trailing
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     // MARK: - Init
 
@@ -104,9 +111,11 @@ struct PulpeChip<Trailing: View>: View {
     var body: some View {
         content
             .padding(.horizontal, size.horizontalPadding)
+            // Keeps a label of two lines off the ring; on one line, the floor below decides.
+            .padding(.vertical, DesignTokens.Spacing.xs)
             // A floor, not a fixed height: at accessibility sizes the label outgrows 36pt.
             .frame(minHeight: DesignTokens.FrameHeight.chip)
-            .background(Capsule().fill(backgroundFill))
+            .background(shape.fill(backgroundFill))
             .overlay { borderOverlay }
             .foregroundStyle(foregroundColor)
             // Hit area: out to 44pt and back in, so the layout stays 36pt.
@@ -114,6 +123,11 @@ struct PulpeChip<Trailing: View>: View {
             .contentShape(Rectangle())
             .padding(.vertical, -hitAreaOutset)
             .opacity(isDisabled ? DesignTokens.Opacity.disabled : 1)
+    }
+
+    /// A capsule on one line; on several, a true capsule's round ends would cut into the words.
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface, style: .continuous)
     }
 
     private var hitAreaOutset: CGFloat {
@@ -136,30 +150,42 @@ struct PulpeChip<Trailing: View>: View {
             if let icon {
                 Image(systemName: icon)
                     .contentTransition(.symbolEffect(.replace))
-            } else if style == .selected {
+            } else if style == .selected, marksSelection {
                 Image(systemName: "checkmark")
                     .font(PulpeTypography.metricMini)
                     .accessibilityHidden(true)
             }
-            Text(label)
-                .font(PulpeTypography.chipLabel)
-                // Matches the icon above: a chip whose label swaps mid-animation should
-                // cross-fade with its symbol, not snap while the symbol morphs. Inert for
-                // the static labels most chips carry.
-                .contentTransition(.opacity)
-                // In a narrow chip (a large text size) the label keeps its words; the trailing wraps.
-                .layoutPriority(1)
-            if let count {
-                countBadge(count)
+            if dynamicTypeSize.isAccessibilitySize {
+                // Beside a label of several lines, « reste 0 » broke letter by letter: it goes under.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: size.interElementGap) { labelAndCount; trailing }
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) { labelAndCount; trailing }
+                }
+            } else {
+                labelAndCount
+                // The label wraps, never « reste 0 ».
+                trailing.fixedSize()
             }
-            trailing
         }
     }
 
-    /// V2 `.chip .n`: a plain bold count beside the label, no pill.
+    @ViewBuilder
+    private var labelAndCount: some View {
+        Text(label)
+            .font(PulpeTypography.chipLabel)
+            // Matches the icon above: a chip whose label swaps mid-animation should
+            // cross-fade with its symbol, not snap while the symbol morphs. Inert for
+            // the static labels most chips carry.
+            .contentTransition(.opacity)
+        if let count {
+            countBadge(count)
+        }
+    }
+
+    /// V2 `.chip .n`: a plain bold count beside the label, no pill; semibold in its ochre.
     private func countBadge(_ value: Int) -> some View {
         Text("\(value)")
-            .font(PulpeTypography.metricLabelBold)
+            .font(countColor == nil ? PulpeTypography.metricLabelBold : PulpeTypography.metricLabel)
             .monospacedDigit()
             .foregroundStyle(countBadgeForeground)
     }
@@ -179,9 +205,9 @@ struct PulpeChip<Trailing: View>: View {
     private var borderOverlay: some View {
         switch style {
         case .outlined:
-            Capsule().strokeBorder(Color.outline, lineWidth: DesignTokens.BorderWidth.thin)
+            shape.strokeBorder(Color.outline, lineWidth: DesignTokens.BorderWidth.thin)
         case .selected:
-            Capsule().strokeBorder(Color.pulpePrimary, lineWidth: DesignTokens.Control.chipSelectedRing)
+            shape.strokeBorder(Color.pulpePrimary, lineWidth: DesignTokens.Control.chipSelectedRing)
         case .muted, .tinted:
             EmptyView()
         }
@@ -196,7 +222,8 @@ struct PulpeChip<Trailing: View>: View {
     }
 
     private var countBadgeForeground: Color {
-        switch style {
+        if let countColor { return countColor }
+        return switch style {
         case .selected: Color.accentInk
         case .outlined, .muted, .tinted: Color.textSecondary
         }

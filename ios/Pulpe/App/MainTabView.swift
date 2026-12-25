@@ -12,13 +12,13 @@ struct MainTabView: View {
 
     private var tabBarHeight: CGFloat { max(0, tabContentBottomInset - tabViewBottomInset) }
 
-    /// The floating add button belongs to the root screens only: a pushed page owns its own
-    /// actions, and a month has to exist for the sheet to have somewhere to write. Patrimoine
-    /// has its own « + » for an avoir, so a second one writing a movement would compete with it.
+    /// The floating add button belongs to the root screens and the Accueil's lists (`homeListOnTop`,
+    /// they show the month it writes into): other pushed pages own their actions, and a month has to
+    /// exist for the sheet to write somewhere. Patrimoine has its own « + » for an avoir.
     private var showsFloatingAddButton: Bool {
         guard currentMonthStore.budget != nil else { return false }
         return switch appState.selectedTab {
-        case .currentMonth: appState.currentMonthPath.isEmpty
+        case .currentMonth: appState.currentMonthPath.isEmpty || appState.homeListOnTop
         // Beside the list, the month on screen is not the accueil's: the « + » would write elsewhere.
         case .budgets: appState.budgetPath.isEmpty && !appState.showsBudgetMonthBesideList
         case .savingsGoals: appState.savingsGoalsPath.isEmpty
@@ -44,7 +44,7 @@ struct MainTabView: View {
                 value: Tab.currentMonth
             ) {
                 CurrentMonthTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             SwiftUI.Tab(
@@ -53,7 +53,7 @@ struct MainTabView: View {
                 value: Tab.budgets
             ) {
                 BudgetsTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             SwiftUI.Tab(
@@ -62,7 +62,7 @@ struct MainTabView: View {
                 value: Tab.savingsGoals
             ) {
                 SavingsGoalsTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             // « Patrimoine » ships behind its rollout flag, beside Objectifs as on the web.
@@ -73,7 +73,7 @@ struct MainTabView: View {
                     value: Tab.netWorth
                 ) {
                     NetWorthTab()
-                        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                        .onContainerBottomInset { tabContentBottomInset = $0 }
                 }
             }
 
@@ -83,12 +83,11 @@ struct MainTabView: View {
                 value: Tab.templates
             ) {
                 TemplatesTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
         }
-        .tint(Color.pulpePrimary)
         .pulpeBackground()
-        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabViewBottomInset = $0 }
+        .onContainerBottomInset { tabViewBottomInset = $0 }
         .floatingAddFlow(isVisible: showsFloatingAddButton, tabBarHeight: tabBarHeight)
         // The toast lives in its own window, above sheets: it is told where the tab bar ends.
         .onChange(of: toastBottomClearance, initial: true) { _, clearance in
@@ -204,13 +203,12 @@ struct CurrentMonthTab: View {
                         MovementsPage()
                             .environment(\.requestEditMovement, openEditedMovement)
                             .ignoresForeignKeyboardInset()
+                            .marksHomeList($state.homeListOnTop)
                     case .toPoint:
                         ToPointPage()
                             .environment(\.requestEditMovement, openEditedMovement)
                             .ignoresForeignKeyboardInset()
-                    case .account:
-                        AccountView()
-                            .ignoresForeignKeyboardInset()
+                            .marksHomeList($state.homeListOnTop)
                     }
                 }
         }
@@ -229,8 +227,8 @@ struct CurrentMonthTab: View {
     }
 
     /// « Lisser sur plusieurs mois » closes « Modifier » and asks for the spread sheet, which
-    /// only a budget page presents: open that month's page, whose `.sheet(item: $router.sheet)`
-    /// shows it, as « À remettre » does. Anything else the closed host left behind is dropped.
+    /// only a budget page presents: open that month's page, which takes it over
+    /// (`BudgetDetailsRouter.takeSheet`), as « À remettre » does. Anything else the closed host left behind is dropped.
     private func continueFromEditedMovement() {
         if case .spreadExisting = router.sheet, let editedBudgetId {
             appState.pushOnActiveStack(BudgetDestination.details(budgetId: editedBudgetId))
@@ -245,7 +243,7 @@ struct CurrentMonthTab: View {
 
     /// « À remettre » from the accueil (PUL-292): the month's budget page, where the
     /// new Revenu lands, with the existing withdrawal preview on top. The preview
-    /// is presented by that page's own `.sheet(item: $router.sheet)` once it is on screen.
+    /// is taken over by that page (`BudgetDetailsRouter.takeSheet`) once it is on screen.
     private func openSavingsWithdrawal(_ request: SavingsWithdrawalRequest) {
         appState.pushOnActiveStack(BudgetDestination.details(budgetId: request.budgetId))
         router.present(.savingsWithdrawal(SavingsWithdrawalPrefill(
@@ -277,27 +275,27 @@ struct SavingsGoalsTab: View {
         Group {
             // The open iPhone Duo compares goals: the list stays beside the one projected.
             if horizontalSizeClass == .regular {
-                ListBesideDetail {
+                ListBesideDetail(path: $state.savingsGoalsPath) {
                     SavingsGoalsListView(selectedGoalId: shownGoal?.id) { id in
                         appState.savingsGoalsPath = NavigationPath()
                         selectedGoalId = id
                     }
                     .ignoresForeignKeyboardInset()
                 } detail: {
-                    NavigationStack(path: $state.savingsGoalsPath) {
-                        Group {
-                            if let shownGoal {
-                                SavingsGoalDetailView(goal: shownGoal)
-                                    .id(shownGoal.id)
-                                    .ignoresForeignKeyboardInset()
-                            } else {
-                                ContentUnavailableView("Choisis un objectif", systemImage: "target")
-                                    .pulpeBackground()
-                                    .ignoresForeignKeyboardInset()
-                            }
+                    Group {
+                        if let shownGoal {
+                            SavingsGoalDetailView(goal: shownGoal)
+                                .id(shownGoal.id)
+                                .ignoresForeignKeyboardInset()
+                        } else {
+                            DetailPlaceholder(isLoading: store.isAwaitingFirstLoad) { SavingsGoalDetailSkeletonView() }
+                                .ignoresForeignKeyboardInset()
                         }
-                        .modifier(SectionStackDestinations())
                     }
+                    .tabAccountItems(
+                        isShown: shownGoal != nil || store.isAwaitingFirstLoad, showsAmountsToggle: shownGoal != nil
+                    )
+                    .modifier(SectionStackDestinations())
                 }
             } else {
                 NavigationStack(path: $state.savingsGoalsPath) {
@@ -341,6 +339,7 @@ private struct SectionStackDestinations: ViewModifier {
             .navigationDestination(for: BudgetDestination.self) { destination in
                 budgetDestination(destination)
             }
+            .accountDestination()
     }
 }
 
@@ -410,26 +409,26 @@ struct BudgetsTab: View {
         @Bindable var state = appState
         let shownBudgetId = shownBudgetId
 
-        return ListBesideDetail {
+        return ListBesideDetail(path: $state.budgetPath) {
             BudgetListView(selectsInPlace: true, selectedBudgetId: shownBudgetId)
                 .ignoresForeignKeyboardInset()
         } detail: {
-            NavigationStack(path: $state.budgetPath) {
-                Group {
-                    if let shownBudgetId {
-                        budgetDestination(
-                            .details(budgetId: shownBudgetId),
-                            budgetService: budgetService,
-                            budgetLineService: budgetLineService
-                        )
-                    } else {
-                        ContentUnavailableView("Choisis un mois", systemImage: "calendar")
-                            .pulpeBackground()
-                            .ignoresForeignKeyboardInset()
-                    }
+            Group {
+                if let shownBudgetId {
+                    budgetDestination(
+                        .details(budgetId: shownBudgetId),
+                        budgetService: budgetService, budgetLineService: budgetLineService
+                    )
+                } else {
+                    DetailPlaceholder(isLoading: budgetListStore.isAwaitingFirstLoad) { BudgetDetailsSkeletonView() }
+                        .ignoresForeignKeyboardInset()
                 }
-                .modifier(budgetStackDestinations)
             }
+            .tabAccountItems(
+                isShown: shownBudgetId != nil || budgetListStore.isAwaitingFirstLoad,
+                showsAmountsToggle: shownBudgetId != nil
+            )
+            .modifier(budgetStackDestinations)
         }
         .environment(\.budgetMonthsInSidebar, true)
     }
@@ -477,6 +476,8 @@ private struct BudgetStackDestinations: ViewModifier {
                     budgetService: budgetService,
                     budgetLineService: budgetLineService
                 )
+                // A month pushed over the one beside the list is not the list's selection.
+                .environment(\.budgetMonthsInSidebar, false)
             }
             // A saving prévision's detail can push its linked goal's
             // progression (PUL-12) — same destination as the CurrentMonth
@@ -484,5 +485,16 @@ private struct BudgetStackDestinations: ViewModifier {
             .navigationDestination(for: SavingsGoalDestination.self) { destination in
                 savingsGoalDestination(destination, service: savingsGoalService)
             }
+            .accountDestination()
+    }
+}
+
+extension View {
+    /// « Mon compte », reached from the avatar every tab's bar carries.
+    func accountDestination() -> some View {
+        navigationDestination(for: AccountDestination.self) { _ in
+            AccountView()
+                .ignoresForeignKeyboardInset()
+        }
     }
 }

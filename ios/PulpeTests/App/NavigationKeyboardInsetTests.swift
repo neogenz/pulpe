@@ -37,8 +37,10 @@ struct NavigationKeyboardInsetTests {
         "AssetDetailView": .resets,
         "BudgetListView": .resets,
         "BudgetDetailsView": .resets,
-        // The open iPhone Duo's month pane before any month exists.
-        "ContentUnavailableView": .resets,
+        // What stands beside a list still loading, on the open iPhone Duo.
+        "BudgetDetailsSkeletonView": .resets,
+        "SavingsGoalDetailSkeletonView": .resets,
+        "TemplateDetailsSkeletonView": .resets,
         "TemplateListView": .resets,
         "TemplateDetailsView": .resets,
         "BudgetLineDetailPage": .resets,

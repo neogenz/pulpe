@@ -46,8 +46,8 @@ struct BudgetDetailsScreenState: Equatable {
     let hero: HeroState
     let rollover: RolloverInfo?
 
-    /// Sections in canonical order (income → saving → expense). Empty kinds
-    /// are dropped so the view never renders a header without rows.
+    /// Sections in canonical order (income → saving → expense), each with its unplanned
+    /// movements. Empty kinds are dropped so the view never renders a header without rows.
     let sections: [Section]
 
     /// One section per separated account, after the budget's own (PUL-389): its rows pass the same
@@ -55,7 +55,7 @@ struct BudgetDetailsScreenState: Equatable {
     let separated: [SeparatedSection]
 
     /// Free (unallocated) transactions matching the current checked + search
-    /// filters, in source order.
+    /// filters, in source order. Also listed inside `sections`, by kind.
     let free: [FreeTransactionItem]
 
     let kindCounts: BudgetLineKindCounts
@@ -143,12 +143,12 @@ struct BudgetDetailsScreenState: Equatable {
 
     // MARK: - Nested
 
-    /// Hero block payload. Carries `month` / `year` (not `timeElapsedPercentage`)
-    /// so the projector stays independent of `UserSettingsStore.payDayOfMonth`
-    /// — the view computes the elapsed percentage itself from the env-injected
-    /// pay day, which keeps the projection layer pure of user-settings reads.
+    /// Hero block payload. Carries `month` / `year` and nothing computed from the pay day,
+    /// so the projection layer never reads `UserSettingsStore`.
     struct HeroState: Equatable {
         let metrics: BudgetFormulas.Metrics
+        /// Expenses beyond their forecasts plus those filed on none: the gauge's ochre end.
+        var overrun: Decimal = 0
         /// Calendar month the budget covers, when known.
         let month: Int?
         /// Calendar year the budget covers, when known.
@@ -189,7 +189,10 @@ struct BudgetDetailsScreenState: Equatable {
     struct Section: Identifiable, Equatable {
         let kind: TransactionKind
         let items: [LineItem]
-        /// What the header states on the right: each row's shown amount, max(planned, spent).
+        /// Movements of this kind filed on no forecast, listed after the forecasts (V2 `Imprévu`).
+        var free: [FreeTransactionItem] = []
+        /// The month's total for this kind, as the gauge's legend writes it: a filter or a search
+        /// hides rows without changing it.
         var total: Decimal = 0
         var id: TransactionKind { kind }
     }

@@ -172,14 +172,16 @@ final class BudgetDataStore {
         recomputeMetrics()
     }
 
-    /// Apply a server snapshot only if no optimistic local mutation has landed
-    /// since `generation` was captured — i.e. the snapshot isn't stale (PUL-257).
-    /// Returns `true` when applied, `false` when dropped. Callers capture
-    /// `mutationGeneration` before their async fetch and pass it back here so a
-    /// reload that finishes after a concurrent mutation can't silently revert it.
+    /// Callers capture `mutationGeneration` before their fetch: a snapshot older than a local
+    /// mutation is dropped, `false`, or it would silently revert it (PUL-257). Its report still
+    /// counts: the months before set it, never a tap on this one.
     @discardableResult
     func applyDetails(_ details: BudgetDetails, ifGenerationMatches generation: Int) -> Bool {
-        guard mutationGeneration == generation else { return false }
+        guard mutationGeneration == generation else {
+            if budget?.id == details.budget.id { budget = details.budget }
+            recomputeMetrics()
+            return false
+        }
         applyDetails(details)
         return true
     }
@@ -274,11 +276,11 @@ final class BudgetDataStore {
         cachedRealizedMetrics = nil
     }
 
-    /// Fired at the end of every successful `syncCache()` — the single choke
-    /// point all mutations go through (loads use `applyDetails` instead). Lets
-    /// the coordinator invalidate app-scoped stores (e.g. `BudgetListStore`)
-    /// without this State layer knowing about them (PUL-270).
+    /// Fired by every `syncCache()` and once the server has moved a row to the next month. Lets
+    /// the coordinator invalidate app-scoped stores without this layer knowing them (PUL-270).
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
+    /// The budget list's last invalidation this month caused itself.
+    @ObservationIgnored var ownInvalidation: Int?
 
     /// Sync current in-memory state to the detail cache so popping back and
     /// re-entering doesn't flash stale data after an optimistic mutation.

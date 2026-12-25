@@ -1,5 +1,24 @@
 import SwiftUI
 
+extension DynamicTypeSize {
+    /// A name then its amount, side by side; the amount under the name at accessibility sizes, where
+    /// the column it leaves breaks « Report de novembre » letter by letter.
+    func rowLayout(
+        _ alignment: VerticalAlignment = .center, spacing: CGFloat = DesignTokens.Spacing.md
+    ) -> AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+
+    /// For a short label and a value that can be long (« Vers », then an account's name): the value then
+    /// fills the row. With the label filling it instead, the value never gets more than half.
+    var rowValueAlignment: Alignment { isAccessibilitySize ? .leading : .trailing }
+
+    /// One line for a row's name, every line it needs at accessibility sizes.
+    var rowLineLimit: Int? { isAccessibilitySize ? nil : 1 }
+}
+
 /// The V2 ledger row (`row`): optional leading slot (usually a `PointCircle`), a 16pt
 /// semibold title with one 13pt `ink2` fact under it, a trailing amount or slot, and a chevron
 /// when the row opens something. At least 60pt tall. No category icon, and a pointed row keeps
@@ -12,6 +31,8 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     var subtitleTint: Color = .textSecondary
     let leading: Leading
     let trailing: Trailing
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         title: String,
@@ -30,29 +51,33 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.md) {
             leading
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                Text(title)
-                    .font(PulpeTypography.rowTitle)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                    Text(title)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(dynamicTypeSize.rowLineLimit)
+                        .truncationMode(.tail)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(subtitleTint)
+                            .lineLimit(dynamicTypeSize.rowLineLimit)
+                            .truncationMode(.tail)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                trailing
+                    .font(PulpeTypography.rowAmount)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
-                    .truncationMode(.tail)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(subtitleTint)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            trailing
-                .font(PulpeTypography.rowAmount)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
 
             if showsChevron {
                 RowChevron()
@@ -94,7 +119,7 @@ extension PulpeListRow where Leading == EmptyView {
         Divider().overlay(Color.outlineVariant)
         PulpeListRow(
             title: "Loyer",
-            subtitle: "Mensuel · pointé le 31 oct.",
+            subtitle: "Chaque mois · pointé le 31 oct.",
             leading: { PointCircle(isPointed: true, isSyncing: false) {} },
             trailing: { Text("1'850.00") }
         )

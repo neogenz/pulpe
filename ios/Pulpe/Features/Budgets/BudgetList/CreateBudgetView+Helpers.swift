@@ -3,22 +3,29 @@ import SwiftUI
 /// A row of the month sheets' form card (V2 `frow`): the field's name, its value, and a
 /// chevron when the row opens a picker.
 struct BudgetFormValueRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let title: String
     let value: String
     var emphasizesValue = true
     var showsChevron = true
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout(spacing: DesignTokens.Spacing.xs)
         HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            Text(value)
-                .font(emphasizesValue ? PulpeTypography.rowTitle : PulpeTypography.rowTitleRegular)
-                .foregroundStyle(emphasizesValue ? Color.textPrimary : Color.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
+            layout {
+                Text(title)
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textPrimary)
+                // Either one can be the long one: a model's name, a period's dates.
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: DesignTokens.Spacing.xs) }
+                Text(value)
+                    .font(emphasizesValue ? PulpeTypography.rowTitle : PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(emphasizesValue ? Color.textPrimary : Color.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if showsChevron {
                 RowChevron()
             }

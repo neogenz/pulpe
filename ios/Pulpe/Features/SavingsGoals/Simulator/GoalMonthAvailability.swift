@@ -19,7 +19,7 @@ struct GoalMonthAvailability: Equatable {
     }
 
     static func title(month: Int) -> String {
-        AppLocale.string("Ton disponible de \(Formatters.monthNameInText(for: month))")
+        ReportWording.availableTitle(of: month)
     }
 
     /// ponytail: one template fetch per sheet opening; move it to a store if more sheets need it.

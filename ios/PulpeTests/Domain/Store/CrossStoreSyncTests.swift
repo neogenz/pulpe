@@ -149,7 +149,9 @@ struct BudgetListStoreCacheInvalidationTests {
         mockService.stubbedSparse = sparseBudgets(september: "-2096.80", october: "39.18")
         store.invalidateCache()
         #expect(store.invalidationGeneration == 1)
-        #expect(BudgetListRefreshPolicy.shouldLoadAfterInvalidation(selectedTab: .budgets, pathCount: 0))
+        #expect(BudgetListRefreshPolicy.shouldLoadAfterInvalidation(
+            selectedTab: .budgets, pathCount: 0, isBesideMonth: false
+        ))
         await store.loadIfNeeded()
 
         #expect(mockService.getBudgetsSparseCallCount == 2)
@@ -403,7 +405,7 @@ struct BudgetDetailsAdjacentCacheTests {
         cache.store(budgetId: "budget-next", budget: nextBudget, budgetLines: [], transactions: [])
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         #expect(cache.get(budgetId: "budget-prev") == nil)

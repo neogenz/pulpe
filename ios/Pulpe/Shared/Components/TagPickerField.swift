@@ -53,7 +53,7 @@ struct TagPickerField: View {
                     .font(.caption)
                     .foregroundStyle(Color.onSurfaceVariant)
             }
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         }
         .contentShape(Rectangle())
         .plainPressedButtonStyle()
@@ -100,7 +100,8 @@ struct TagPickerField: View {
     }
 
     static func summary(selectedNames: [String], selectionCount: Int) -> String {
-        guard selectionCount > 0 else { return AppLocale.string("Aucun tag") }
+        // The row already says « Tags »: the empty value is one word (V2 `Modele-ligne`).
+        guard selectionCount > 0 else { return AppLocale.string("Aucun") }
         guard !selectedNames.isEmpty else {
             // Plural variations live in the catalog, one rule set per language —
             // a `== 1` ternary only ever encodes the French rule.
@@ -208,8 +209,7 @@ private struct TagPickerSheet: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Tags")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Tags")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Terminé") { dismiss() }
@@ -228,7 +228,11 @@ private struct TagPickerSheet: View {
                     .foregroundStyle(Color.onSurfaceVariant)
                     .accessibilityHidden(true)
 
-                TextField("Rechercher ou créer un tag", text: $query)
+                TextField(
+                    "Rechercher ou créer un tag",
+                    text: $query,
+                    prompt: Text("Rechercher ou créer un tag").foregroundStyle(Color.textTertiary)
+                )
                     .textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled()
                     .submitLabel(.done)

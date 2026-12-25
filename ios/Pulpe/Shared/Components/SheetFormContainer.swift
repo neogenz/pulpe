@@ -17,34 +17,27 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
     let isLoading: Bool
     var focus: FocusState<Field?>.Binding
     var focusOrder: [Field]
+    /// Drops the keyboard toolbar, under which iOS can lay the button: scrolling closes the keyboard.
+    var hasPinnedButton = false
+    var detents: Set<PresentationDetent> = [.large]
     @ViewBuilder let content: Content
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: DesignTokens.Spacing.xxl) {
-                        content
-                    }
-                    .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.top, DesignTokens.Spacing.lg)
-                    .padding(.bottom, DesignTokens.Spacing.xl)
+            ScrollView {
+                VStack(spacing: DesignTokens.SheetForm.blockSpacing) {
+                    content
                 }
-                // A field tagged `.id(field)` is brought back into view when the bottom inset grows:
-                // the keyboard toolbar lands after the focus, and on a short screen a pinned bottom
-                // button then covers the field being typed into.
-                .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { old, new in
-                    guard new > old, let field = focus.wrappedValue else { return }
-                    // An explicit anchor: without one, a field under the button still counts as visible.
-                    withAnimation(DesignTokens.Animation.smoothEaseInOut) { proxy.scrollTo(field, anchor: .center) }
-                }
+                .padding(.horizontal, DesignTokens.Spacing.xl)
+                .padding(.top, DesignTokens.SheetForm.topInset)
+                .padding(.bottom, DesignTokens.Spacing.xl)
             }
+            .keepsFocusedFieldVisible(focus)
             .contentMargins(.bottom, DesignTokens.Spacing.xxl, for: .scrollContent)
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(hasPinnedButton ? .immediately : .interactively)
             .background(Color.sheetBackground)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -52,13 +45,13 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
             }
             .loadingOverlay(isLoading)
             .dismissKeyboardOnTap()
-            .keyboardFieldNavigation(focus: focus, order: focusOrder)
+            .keyboardFieldNavigation(focus: focus, order: hasPinnedButton ? [] : focusOrder)
             // Focused as the sheet appears, so the keyboard rises with it in one movement. A
             // delayed focus raised it mid-slide and swept the bottom button across the form.
             .onAppear {
                 if let first = focusOrder.first { focus.wrappedValue = first }
             }
         }
-        .standardSheetPresentation()
+        .standardSheetPresentation(detents: detents)
     }
 }

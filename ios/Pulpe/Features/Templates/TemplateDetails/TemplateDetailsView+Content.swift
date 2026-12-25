@@ -5,14 +5,7 @@ extension TemplateDetailsView {
         let split = TemplatePresentation.Split(lines: viewModel.lines)
         return ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(
-                    title: template.name,
-                    subtitle: TemplatePresentation.detailSubtitle(
-                        template: template,
-                        usedBudgetCount: viewModel.usedBudgetCount
-                    )
-                )
-                heroCard(split)
+                hero(split)
                     .padding(.horizontal, DesignTokens.Spacing.lg)
 
                 lineSection(title: AppLocale.string("Revenus"), lines: viewModel.incomeLines, kind: .income)
@@ -20,7 +13,7 @@ extension TemplateDetailsView {
                 lineSection(title: AppLocale.string("Épargne"), lines: viewModel.savingLines, kind: .saving)
                 ForEach(viewModel.separatedSections) { separatedSection($0) }
 
-                webBanner
+                webFootnote
                     .padding(.horizontal, DesignTokens.Spacing.lg)
                 deleteSection
                     .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -35,35 +28,21 @@ extension TemplateDetailsView {
 
     // MARK: - Hero
 
-    /// What the model leaves to spend at the start of a month (V2 `Modele`): the figure,
-    /// the sentence that says what it is, then where the money goes.
-    private func heroCard(_ split: TemplatePresentation.Split) -> some View {
+    /// What the model leaves to spend at the start of a month (V2 `Modele`), flat on the paper as
+    /// the month's figure is: highlighted, what it is, then where the money goes.
+    private func hero(_ split: TemplatePresentation.Split) -> some View {
         let currency = userSettingsStore.currency
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Disponible de départ")
-                    .font(PulpeTypography.labelMedium)
-                    .foregroundStyle(Color.textSecondary)
-                (Text(verbatim: split.available.asAmount(for: currency))
-                    .font(PulpeTypography.heroAmount)
-                    .tracking(DesignTokens.Tracking.hero)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.heroCurrencySuffix)
-                    .foregroundStyle(Color.textTertiary))
-                    .monospacedDigit()
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .lineLimit(1)
-                    .foregroundStyle(split.available < 0 ? Color.financialOverBudget : Color.textPrimary)
-                    .sensitiveAmount()
-                    .accessibilityIdentifier("templateDetailsHeroAmount")
-                Text("""
-                    Ce que ce modèle laisse à dépenser sur \(split.income.asAmount(for: currency)) de revenus, \
-                    avant le report du mois précédent.
-                    """)
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(Color.textSecondary)
-                    .sensitiveAmount()
-            }
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            HeroAmount(
+                amount: split.available,
+                currency: currency,
+                isHighlighted: true,
+                accessibilityIdentifier: "templateDetailsHeroAmount"
+            )
+            Text("Disponible de départ, hors report")
+                .font(PulpeTypography.subheadline)
+                .foregroundStyle(Color.textSecondary)
+                .frame(minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
             AvailableSplit(
                 expenses: split.expenses,
                 savings: split.savings,
@@ -71,9 +50,9 @@ extension TemplateDetailsView {
                 currency: currency
             )
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
+        .padding(.top, DesignTokens.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
     }
 
     // MARK: - Lines
@@ -101,9 +80,10 @@ extension TemplateDetailsView {
 
     /// A separated account's lines: edited like the others, never counted in the totals above.
     private func separatedSection(_ section: SeparatedTemplateLines) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+        let headerLayout = dynamicTypeSize.rowLayout(.firstTextBaseline, spacing: DesignTokens.Spacing.sm)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                headerLayout {
                     Text(section.accountName)
                         .font(PulpeTypography.sectionTitle)
                         .foregroundStyle(Color.textPrimary)
@@ -113,6 +93,7 @@ extension TemplateDetailsView {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             VStack(spacing: DesignTokens.Spacing.none) {
@@ -130,20 +111,30 @@ extension TemplateDetailsView {
         .accessibilityIdentifier("separatedTemplateSection-\(section.accountId)")
     }
 
-    // MARK: - Web banner and delete
+    // MARK: - Web footnote and delete
 
     /// Adding or removing a line stays on the web: the page says so where it matters.
-    private var webBanner: some View {
-        InfoBanner(style: .neutral, systemImage: "laptopcomputer") {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Ici tu modifies les lignes existantes. Pour en ajouter ou en retirer, passe par l'app web.")
-                Button("Ouvrir l'app web") { openURL(AppURLs.webappBudgetTemplates) }
-                    .textLinkButtonStyle()
-                    .font(PulpeTypography.labelLarge)
-                    .foregroundStyle(Color.pulpePrimary)
-                    .accessibilityIdentifier("templateOpenWebButton")
-            }
+    private var webFootnote: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs))
+        return layout {
+            Text("Ajouter ou retirer une ligne se fait sur l'app web.")
+                .foregroundStyle(Color.textSecondary)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .lineLimit(dynamicTypeSize >= .xxxLarge ? nil : 1)
+            Button("Ouvrir") { openURL(AppURLs.webappBudgetTemplates) }
+                .textLinkButtonStyle()
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.pulpePrimary)
+                .fixedSize()
+                .expandedTapArea()
+                .accessibilityLabel(AppLocale.string("Ouvrir l'app web"))
+                .accessibilityIdentifier("templateOpenWebButton")
         }
+        .font(PulpeTypography.captionRegular)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 
     private var deleteSection: some View {

@@ -12,17 +12,16 @@ extension GoalPlanApplyRecapSheet {
         return "\(name) \(String(month.year))"
     }
 
-    /// « cible franchie » on the month whose cumulative crosses the target, the running total
-    /// on the last row.
+    /// « cible franchie » on the month whose cumulative crosses the target, « échéance · 6'700 au
+    /// total » on the deadline's.
     static func rowCaption(
-        for index: Int,
-        in changes: [SavingsPlanCalculator.SimulatedMonth],
+        for change: SavingsPlanCalculator.SimulatedMonth,
+        deadlineMonthId: Int?,
         targetAmount: Decimal?,
         currency: SupportedCurrency
     ) -> String? {
-        let change = changes[index]
-        if index == changes.count - 1, changes.count > 1 {
-            return AppLocale.string("\(change.simulatedCumulative.asAmount(for: currency)) au total")
+        if change.id == deadlineMonthId {
+            return AppLocale.string("échéance · \(change.simulatedCumulative.asAmount(for: currency)) au total")
         }
         guard let targetAmount,
               change.simulatedCumulative >= targetAmount,
@@ -69,11 +68,31 @@ extension GoalPlanApplyRecapSheet {
                 impact: MovementImpact(before: before, after: before - step, lineBefore: nil, lineAfter: nil),
                 currency: currency,
                 tone: .neutral,
-                note: last.map {
-                    AppLocale.string("Même effet chaque mois jusqu'en \(Formatters.monthNameInText(for: $0.month)).")
-                },
+                note: Self.impactNote(
+                    changes: changes,
+                    until: last?.month,
+                    currentMonth: BudgetPeriodCalculator.periodForDate(
+                        Date(), payDayOfMonth: userSettingsStore.payDayOfMonth
+                    ).month
+                ),
                 noteHasAmount: false
             )
         }
+    }
+
+    /// « Même effet chaque mois jusqu'en juin. Novembre ne bouge pas. »: the second sentence
+    /// when the plan leaves the current month untouched, so the reader knows this month is safe.
+    static func impactNote(
+        changes: [SavingsPlanCalculator.SimulatedMonth], until lastMonth: Int?, currentMonth: Int
+    ) -> String? {
+        let sameEffect = lastMonth.map {
+            AppLocale.string("Même effet chaque mois jusqu'en \(Formatters.monthNameInText(for: $0)).")
+        }
+        let touchesCurrent = changes.contains { $0.month.state == .current }
+        let untouched = touchesCurrent || changes.isEmpty
+            ? nil
+            : AppLocale.string("\(Formatters.monthName(for: currentMonth)) ne bouge pas.")
+        let sentences = [sameEffect, untouched].compactMap(\.self)
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 }

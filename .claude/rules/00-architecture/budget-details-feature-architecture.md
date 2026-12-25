@@ -54,7 +54,7 @@ If only 1-2 of these are true, simpler `@Observable` view model in the view file
 | `BudgetFormulas.calculateConsumption(...)` inside `ForEach` row builder | O(N×M) per body re-eval | Pre-compute `consumptionByLineId` in projector; row receives `Consumption` value via input |
 | Computed `var displayedSections: [...]` in VM (recomputed per access) | Re-runs on every body re-eval | Projector caches the result; view reads `screenState.sections` |
 | `@Environment(UserSettingsStore.self)` inside `BudgetLineMixedRow` | Broad observation fan-out — store changes invalidate every row | `let currency: SupportedCurrency` passed via init |
-| `appState.budgetPath.append(...)` in `BudgetDetailsView` | Couples view to global state shape; deeplink writes race with view writes | `router.push(.lineDetail(lineId:))` |
+| `appState.budgetPath.append(...)` in `BudgetDetailsView` | Couples view to global state shape; deeplink writes race with view writes | `router.push(.lineDetail(lineId:page:))` |
 | `Task.sleep(for: .milliseconds(150))` inline in view body | Magic timing, no respect for animation lifecycle | `AutoPopView(graceMs: DesignTokens.Animation.autoPopGraceMs) { … }` |
 | `private extension BudgetLineDetailPage { @ViewBuilder func heroSection(...) }` | Blows up file size; sub-views can't be previewed independently | Dedicated `struct BudgetLineHeroSection: View` with own `#Preview` |
 | `// swiftlint:disable file_length` | Hides the actual problem (file too large) | Split the file; use stores/projector/coordinator |

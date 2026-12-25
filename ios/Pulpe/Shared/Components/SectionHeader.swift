@@ -25,8 +25,10 @@ struct SectionHeader: View {
     /// Identifier for the link button, when a screen's tests need to reach it by
     /// name. The header composes the a11y label itself, so this only names the node.
     var linkAccessibilityIdentifier: String?
-    /// The link's glyph: a chevron right goes somewhere, a chevron down unfolds in place.
-    var linkSystemImage = "chevron.right"
+    /// The link's glyph: a chevron right goes somewhere, a chevron down unfolds in place, none opens a form.
+    var linkSystemImage: String? = "chevron.right"
+    /// A « + » reads before what it adds (« + Ajouter »); a chevron after where it goes.
+    private var linkGlyphLeads: Bool { linkSystemImage == "plus" }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -51,6 +53,8 @@ struct SectionHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Cards sit at the page's margin; words sit a little inside, on the page title's edge.
+        .padding(.horizontal, DesignTokens.Spacing.xs)
     }
 
     private var titleBlock: some View {
@@ -58,6 +62,7 @@ struct SectionHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(PulpeTypography.sectionTitle)
+                    .keepsWordsWhole(in: title)
                     .foregroundStyle(Color.textPrimary)
                 if let count {
                     Text(" · \(count)")
@@ -89,8 +94,9 @@ struct SectionHeader: View {
     @ViewBuilder
     private var trailingAmountText: some View {
         if let trailingAmount {
+            // In the amounts' face, like the rows under it (V2 `.sec-h .amt`).
             Text(trailingAmount)
-                .font(PulpeTypography.bodyLarge)
+                .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
                 .contentTransition(.numericText())
@@ -99,13 +105,20 @@ struct SectionHeader: View {
     }
 
     @ViewBuilder
+    private var linkGlyph: some View {
+        if let linkSystemImage {
+            Image(systemName: linkSystemImage).font(PulpeTypography.metricLabel)
+        }
+    }
+
+    @ViewBuilder
     private var linkButton: some View {
         if let link {
             Button(action: link.action) {
                 HStack(spacing: DesignTokens.Spacing.xxs) {
+                    if linkGlyphLeads { linkGlyph }
                     Text(link.label)
-                    Image(systemName: linkSystemImage)
-                        .font(PulpeTypography.metricLabel)
+                    if !linkGlyphLeads { linkGlyph }
                 }
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.pulpePrimary)

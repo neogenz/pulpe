@@ -14,18 +14,17 @@ struct LanguageSettingView: View {
     @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
-        Section {
-            languagePicker
-            systemLanguageLink
-        } header: {
-            SettingsSectionHeader(text: AppLocale.string("Langue"))
-        } footer: {
-            Text("""
+        SettingsGroup(
+            header: AppLocale.string("Langue"),
+            footer: AppLocale.string("""
                 Face ID, photos et partage suivent la langue d'iOS. \
                 Changer de langue redémarre Pulpe.
                 """)
+        ) {
+            languagePicker
+            FormRowDivider()
+            systemLanguageLink
         }
-        .listRowSettingsBackground()
     }
 
     // MARK: - Language Picker
@@ -41,19 +40,19 @@ struct LanguageSettingView: View {
         } label: {
             ViewThatFits(in: .horizontal) {
                 HStack {
-                    Text("Langue de l'app").font(PulpeTypography.listRowTitle)
+                    Text("Langue de l'app").font(PulpeTypography.rowTitle)
                     Spacer(minLength: DesignTokens.Spacing.md)
                     selectedLanguage
                 }
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    Text("Langue de l'app").font(PulpeTypography.listRowTitle)
+                    Text("Langue de l'app").font(PulpeTypography.rowTitle)
                     selectedLanguage
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: DesignTokens.TapTarget.minimum)
         .contentShape(Rectangle())
         .buttonStyle(.plain)
         .accessibilityIdentifier("languageSettingPicker")
@@ -101,17 +100,8 @@ struct LanguageSettingView: View {
             openURL(url)
             #endif
         } label: {
-            HStack {
-                Text("Réglages de langue d'iOS")
-                    .font(PulpeTypography.listRowTitle)
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(PulpeTypography.caption)
-                    .foregroundStyle(Color.textTertiary)
-                    .accessibilityHidden(true)
-            }
+            SettingsRow(title: AppLocale.string("Réglages de langue d'iOS"), isExternal: true)
         }
-        .frame(minHeight: DesignTokens.TapTarget.minimum)
         .contentShape(Rectangle())
         .buttonStyle(.plain)
         .accessibilityIdentifier("systemLanguageLink")

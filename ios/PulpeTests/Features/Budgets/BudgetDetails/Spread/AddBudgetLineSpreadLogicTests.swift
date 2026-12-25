@@ -19,6 +19,12 @@ struct AddBudgetLineSpreadLogicTests {
     /// A fixed idempotency key for the wiring tests that don't assert it specifically.
     private static let testGroupId = "a3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 
+    @Test
+    func spreadRangeCaption_elidesBeforeAVowelMonth() {
+        #expect(AddBudgetLineSheet.spreadRangeCaption(from: "avril", to: "juin").hasPrefix("D'avril à juin."))
+        #expect(AddBudgetLineSheet.spreadRangeCaption(from: "mai", to: "août").hasPrefix("De mai à août."))
+    }
+
     // MARK: - buildCreate: per-month amount + one month ref per selected month, same-currency
 
     @Test

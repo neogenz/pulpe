@@ -13,31 +13,19 @@ struct NotificationPrimeSheet: View {
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
-            Spacer(minLength: 0)
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: DesignTokens.Spacing.xl) {
+                    Spacer(minLength: 0)
+                    pitch
+                    Spacer(minLength: 0)
+                }
+                ScrollView {
+                    pitch.frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
 
-            Image(systemName: "bell.badge")
-                .font(.largeTitle)
-                .foregroundStyle(Color.pulpePrimary)
-
-            Text("Je te fais signe ?")
-                .font(PulpeTypography.stepTitle)
-                .foregroundStyle(Color.textPrimary)
-                .multilineTextAlignment(.center)
-
-            // One literal, not two joined by `+`: a concatenation binds the verbatim `Text`
-            // overload, so neither half ever reaches the string catalog.
-            Text("""
-                Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois. \
-                C'est tout : jamais de spam, et tu coupes quand tu veux.
-                """)
-                .font(PulpeTypography.bodyLarge)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 0)
-
-            VStack(spacing: DesignTokens.Spacing.md) {
+            VStack(spacing: DesignTokens.Spacing.sm) {
                 Button("Activer les rappels") {
                     onEnable()
                     dismiss()
@@ -45,11 +33,37 @@ struct NotificationPrimeSheet: View {
                 .primaryButtonStyle()
 
                 Button("Plus tard") { dismiss() }
-                    .textLinkButtonStyle()
+                    .sheetDismissLinkStyle()
             }
+            // The labels whole first: the text scrolls in what is left.
+            .layoutPriority(1)
         }
-        .padding(DesignTokens.Spacing.xxl)
+        .padding(DesignTokens.Spacing.xl)
         .standardSheetPresentation(detents: [.medium, .large])
+    }
+
+    private var pitch: some View {
+        VStack(spacing: DesignTokens.Spacing.compactGap) {
+            Image(systemName: "bell")
+                .font(.system(size: DesignTokens.Control.emptyGlyph, weight: .regular))
+                .foregroundStyle(Color.accentInk)
+                .frame(width: DesignTokens.IconSize.statusDisc, height: DesignTokens.IconSize.statusDisc)
+                .background(Color.accentWash, in: Circle())
+                .accessibilityHidden(true)
+
+            Text("Je te fais signe ?")
+                .font(PulpeTypography.statusTitle)
+                .foregroundStyle(Color.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois.")
+                .font(PulpeTypography.bodyLarge)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DesignTokens.Spacing.xxl)
+        }
     }
 }
 

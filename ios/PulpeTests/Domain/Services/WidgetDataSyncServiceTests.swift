@@ -155,8 +155,8 @@ struct WidgetDataSyncContentTests {
 
         #expect(result.items.map(\.id) == ["free", "allocated", "income", "expense"])
         #expect(result.items.map(\.origin) == [.movement, .movement, .forecast, .forecast])
-        // 2 movements + income + expense + planned withdrawal + the separated line.
-        #expect(result.count == 6)
+        // 2 movements + income + expense + the separated line: a planned withdrawal is never pointed.
+        #expect(result.count == 5)
     }
 
     @Test func toPoint_keepsFiveItemsButCountsAll() throws {

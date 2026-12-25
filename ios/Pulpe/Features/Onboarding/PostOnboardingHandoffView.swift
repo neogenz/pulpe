@@ -19,113 +19,123 @@ struct PostOnboardingHandoffView: View {
     @State private var hasOpenedWidgetHelp = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                        Text("Une dernière chose")
+                            .font(PulpeTypography.brandTitle)
+                            .foregroundStyle(Color.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(highlighting: AppLocale.attributed("Ton budget reste juste avec **deux gestes**."))
+                            .font(PulpeTypography.callout)
+                            .foregroundStyle(Color.textSecondary)
+                            .textRenderer(
+                                TextHighlightRenderer(fontName: UIFont.preferredFont(forTextStyle: .callout).fontName)
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.bottom, DesignTokens.Spacing.xxl)
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Image(systemName: "checklist")
-                    .font(PulpeTypography.title2)
-                    .foregroundStyle(Color.heroSurface)
-                    .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
-                    .background(Color.heroAccentPositive, in: Circle())
-                    .accessibilityHidden(true)
-
-                Text("Une dernière chose")
-                    .font(PulpeTypography.entryTitle)
-                    .foregroundStyle(Color.heroInk)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text("Ton budget est une prévision. Voici comment le garder juste.")
-                    .font(PulpeTypography.onboardingSubtitle)
-                    .foregroundStyle(Color.heroInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(spacing: DesignTokens.Spacing.md) {
-                handoffCard(
-                    icon: "plus",
-                    title: AppLocale.string("Ajoute ce que tu dépenses"),
-                    message: AppLocale.string(
-                        "Le + vert, sur chaque écran. Dis dans quelle prévision ça tombe, ou que c'est un imprévu."
-                    )
-                )
-                handoffCard(
-                    icon: "checkmark",
-                    title: AppLocale.string("Pointe ce qui est passé"),
-                    message: AppLocale.string(
-                        "Quand la dépense apparaît sur ton compte, touche le rond. Ton disponible reste juste."
-                    )
-                )
-                handoffCard(
-                    icon: "lock.rectangle.on.rectangle",
-                    title: AppLocale.string("Garde-le sous les yeux"),
-                    message: AppLocale.string("Le widget d'écran verrouillé montre ton disponible sans ouvrir l'app.")
-                )
-                Button("Voir les widgets") {
-                    showWidgetHelp = true
-                    hasOpenedWidgetHelp = true
+                    tip(
+                        title: AppLocale.string("Ajoute ce que tu dépenses"),
+                        message: AppLocale.string("Le + vert, sur chaque écran.")
+                    ) {
+                        Image(systemName: "plus")
+                            .font(PulpeTypography.title3)
+                            .foregroundStyle(Color.textOnPrimary)
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                            .background(Color.pulpePrimary, in: Circle())
+                    }
+                    Divider().overlay(Color.outlineVariant)
+                    tip(
+                        title: AppLocale.string("Pointe ce qui est passé"),
+                        message: AppLocale.string("Touche le rond quand c'est sur ton compte.")
+                    ) {
+                        HandTick()
+                            .handMarkStroke()
+                            .frame(
+                                width: DesignTokens.HandMarks.tickLessonSize,
+                                height: DesignTokens.HandMarks.tickLessonSize
+                            )
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                    }
+                    Divider().overlay(Color.outlineVariant)
+                    tip(
+                        title: AppLocale.string("Garde-le sous les yeux"),
+                        message: AppLocale.string("Ton disponible sur l'écran verrouillé.")
+                    ) {
+                        Image(systemName: "rectangle.portrait.topthird.inset.filled")
+                            .font(PulpeTypography.labelLarge)
+                            .foregroundStyle(Color.textSecondary)
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                            .background(Color.sunk, in: Circle())
+                    } link: {
+                        Button("Voir les widgets") {
+                            showWidgetHelp = true
+                            hasOpenedWidgetHelp = true
+                        }
+                        .font(PulpeTypography.labelLarge)
+                        .foregroundStyle(Color.pulpePrimary)
+                        .textLinkButtonStyle()
+                        .frame(minHeight: DesignTokens.TapTarget.minimum)
+                    }
                 }
-                    .font(PulpeTypography.labelLarge)
-                    .foregroundStyle(Color.heroAccentPositive)
-                    .frame(minHeight: DesignTokens.TapTarget.minimum)
-                    .contentShape(Rectangle())
             }
-
-            Spacer(minLength: 0)
+            .scrollBounceBehavior(.basedOnSize)
 
             Button {
                 AnalyticsService.captureOnboardingHandoffCompleted(widgetHelpOpened: hasOpenedWidgetHelp)
                 onContinue()
             } label: {
-                Text("Ouvrir mon mois")
-                    .font(PulpeTypography.buttonPrimary)
-                    .foregroundStyle(Color.heroSurface)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: DesignTokens.FrameHeight.button)
-                    .background(Color.heroAccentPositive, in: Capsule())
-                    .contentShape(Capsule())
+                Text("C'est parti")
             }
-            .plainPressedButtonStyle()
+            .primaryButtonStyle(isEnabled: true)
+            .padding(.top, DesignTokens.Spacing.md)
             .accessibilityHint("Ferme cet écran et ouvre ton mois en cours")
         }
         .padding(.horizontal, DesignTokens.Spacing.xxl)
-        .padding(.vertical, DesignTokens.Spacing.xxxl)
+        .padding(.top, DesignTokens.Spacing.xxxl)
+        .padding(.bottom, DesignTokens.Spacing.md)
         .frame(maxWidth: DesignTokens.Entry.columnMaxWidth, maxHeight: .infinity, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .background { EntryZoneBackground() }
-        .environment(\.colorScheme, .dark)
+        .background(Color.appBackground.ignoresSafeArea())
         .sheet(isPresented: $showWidgetHelp) { WidgetInstructionsSheet() }
     }
 
-    private func handoffCard(icon: String, title: String, message: String) -> some View {
-        HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-            Image(systemName: icon)
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.heroSurface)
-                .frame(width: DesignTokens.IconSize.compact, height: DesignTokens.IconSize.compact)
-                .background(Color.heroAccentPositive, in: Circle())
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text(title)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.heroInk)
-                Text(message)
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(Color.heroInkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    /// One habit: its mark, what to do and where (V2 `ob-tip`), the rows split by a rule, no card.
+    private func tip<Icon: View, Link: View>(
+        title: String,
+        message: String,
+        @ViewBuilder icon: () -> Icon,
+        @ViewBuilder link: () -> Link = { EmptyView() }
+    ) -> some View {
+        HStack(alignment: .top, spacing: DesignTokens.Spacing.lg) {
+            icon().accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    Text(title)
+                        .font(PulpeTypography.cardTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(message)
+                        .font(PulpeTypography.subheadline)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                link()
             }
         }
-        .padding(DesignTokens.Spacing.lg)
+        .padding(.vertical, DesignTokens.Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.heroTile, in: .rect(cornerRadius: DesignTokens.CornerRadius.surface))
-        .accessibilityElement(children: .combine)
     }
 }
 
 /// The tabs with the handoff over them, once, for a user who JUST finished onboarding and
-/// hasn't seen it. Over the tabs rather than in a cover: a cover slid up over the light home,
-/// while this follows the forest loader without a frame of the home showing.
+/// hasn't seen it. Over the tabs rather than in a cover: a cover slid up over the home,
+/// while this follows the paper loader without a frame of the home showing.
 struct PostOnboardingHandoffHost<Content: View>: View {
     @Environment(AppState.self) private var appState
     @ViewBuilder let content: () -> Content
@@ -196,21 +206,20 @@ private struct WidgetInstructionsSheet: View {
     PostOnboardingHandoffView(onContinue: {})
 }
 
-/// Bridges the preview's CTA and the handoff while the first budget is created: the same
-/// forest surface, so the climax doesn't drop to a light loader for seconds.
+/// Bridges the preview's CTA and the handoff while the first budget is created, on the same
+/// paper as both, so the end of the flow doesn't flash another surface for seconds.
 struct BudgetCreationLoadingView: View {
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             ProgressView()
-                .tint(Color.heroInk)
+                .tint(Color.textSecondary)
                 .controlSize(.large)
             Text("Je prépare ton budget…")
                 .font(PulpeTypography.onboardingSubtitle)
-                .foregroundStyle(Color.heroInkSecondary)
+                .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { EntryZoneBackground() }
-        .environment(\.colorScheme, .dark)
+        .background(Color.appBackground.ignoresSafeArea())
         .accessibilityElement(children: .combine)
     }
 }

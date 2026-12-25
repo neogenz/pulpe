@@ -6,12 +6,14 @@ struct MaintenanceView: View {
 
     var body: some View {
         StatusScreen(
-            systemImage: "wrench.and.screwdriver",
+            systemImage: "wrench.adjustable",
             title: AppLocale.string("Maintenance en cours"),
             message: AppLocale.string(
-                "J'améliore Pulpe. Tes données sont en sécurité, réessaie dans quelques instants."
+                "J'améliore Pulpe. Tes données sont bien au chaud, réessaie dans quelques instants."
             ),
-            primary: .init(title: AppLocale.string("Réessayer"), isBusy: isChecking) {
+            primary: .init(
+                title: AppLocale.string("Réessayer"), systemImage: "arrow.clockwise", isBusy: isChecking
+            ) {
                 guard !isChecking else { return }
                 Task { await checkAndRetry() }
             }

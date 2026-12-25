@@ -11,11 +11,17 @@ struct CreateBudgetView: View {
     @State private var showCreateTemplate = false
     @State private var showsMonthPicker = false
 
-    init(month: Int, year: Int, existingPeriods: Set<BudgetPeriod> = [], onCreate: @escaping (Budget) -> Void) {
+    init(
+        month: Int,
+        year: Int,
+        existingPeriods: Set<BudgetPeriod> = [],
+        templateService: any TemplateServicing = TemplateService.shared,
+        onCreate: @escaping (Budget) -> Void
+    ) {
         self.onCreate = onCreate
-        self._viewModel = State(
-            initialValue: CreateBudgetViewModel(month: month, year: year, existingPeriods: existingPeriods)
-        )
+        self._viewModel = State(initialValue: CreateBudgetViewModel(
+            month: month, year: year, existingPeriods: existingPeriods, templateService: templateService
+        ))
     }
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -33,14 +39,14 @@ struct CreateBudgetView: View {
                             before: nil,
                             after: balance,
                             currency: currency,
-                            note: AppLocale.string(
-                                "Plus le report du mois précédent. Ton disponible actuel ne change pas."
+                            note: ReportWording.newMonthCarryOverNote(
+                                month: viewModel.period.month, year: viewModel.period.year
                             ),
                             noteHasAmount: false
                         )
                     }
 
-                    if let error = viewModel.error {
+                    if let error = viewModel.error, viewModel.templatesError == nil {
                         ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
                             viewModel.error = nil
                         }
@@ -61,8 +67,7 @@ struct CreateBudgetView: View {
                     Task { await createBudget() }
                 }
             }
-            .localizedNavigationTitle("Nouveau mois")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Nouveau mois")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -78,11 +83,10 @@ struct CreateBudgetView: View {
             }
         }
         .sheet(isPresented: $showsMonthPicker) {
-            let firstYear = Calendar.current.component(.year, from: Date())
             MonthYearPickerSheet(
                 title: AppLocale.string("Mois"),
                 initial: viewModel.period,
-                yearRange: min(firstYear, viewModel.period.year)...(firstYear + AppConfiguration.maxBudgetYearsAhead)
+                yearRange: viewModel.yearRange
             ) { viewModel.period = $0 }
         }
     }
@@ -93,7 +97,7 @@ struct CreateBudgetView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             periodRows
             if viewModel.periodAlreadyExists {
-                Text(AppLocale.string("Un budget existe déjà pour cette période — choisis un autre mois"))
+                Text(AppLocale.string("Un budget existe déjà pour cette période, choisis un autre mois"))
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.xs)
@@ -111,8 +115,8 @@ struct CreateBudgetView: View {
             FormRowDivider()
             BudgetFormValueRow(
                 title: AppLocale.string("Période"),
-                // The month page's own subtitle: « 25 oct. au 24 nov. ».
-                value: BudgetDetailsView.periodSubtitle(
+                // V2 « Nouveau mois »: the dates and the year, no countdown to cut it.
+                value: BudgetDetailsView.periodRangeWithYear(
                     month: viewModel.period.month,
                     year: viewModel.period.year,
                     payDayOfMonth: userSettingsStore.payDayOfMonth
@@ -133,7 +137,9 @@ struct CreateBudgetView: View {
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .accessibilityAddTraits(.isHeader)
 
-            if viewModel.isLoadingTemplates && viewModel.templates.isEmpty {
+            if let error = viewModel.templatesError {
+                RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+            } else if viewModel.isLoadingTemplates && viewModel.templates.isEmpty {
                 SkeletonShape(height: DesignTokens.ListRow.minHeight * 2, cornerRadius: DesignTokens.CornerRadius.card)
                     .shimmering()
             } else if viewModel.templates.isEmpty {
@@ -210,6 +216,8 @@ struct CreateBudgetView: View {
 /// One template to start from: its name, « Par défaut · 11 lignes », the disponible it
 /// opens with, and a check on the chosen one.
 struct TemplateChoiceRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let template: BudgetTemplate
     let subtitle: String?
     let balance: Decimal?
@@ -217,31 +225,38 @@ struct TemplateChoiceRow: View {
     let isSelected: Bool
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(template.name)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    Text(template.name)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(dynamicTypeSize.rowLineLimit)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                            .lineLimit(dynamicTypeSize.rowLineLimit)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let balance {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
-                    Text(verbatim: balance.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(balance < 0 ? Color.financialOverBudget : Color.textPrimary)
-                        .lineLimit(1)
-                        .sensitiveAmount()
-                    Text("disponible")
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+                if let balance {
+                    VStack(
+                        alignment: dynamicTypeSize.rowValueAlignment.horizontal,
+                        spacing: DesignTokens.Spacing.xxs
+                    ) {
+                        Text(verbatim: balance.asAmount(for: currency))
+                            .font(PulpeTypography.rowAmount)
+                            .foregroundStyle(balance < 0 ? Color.financialOverBudget : Color.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(DesignTokens.TextScale.floor)
+                            .sensitiveAmount()
+                        Text("disponible")
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
             }
 
@@ -266,21 +281,38 @@ final class CreateBudgetViewModel {
 
     private(set) var templates: [BudgetTemplate] = []
     private(set) var templateTotals: [String: BudgetFormulas.TemplateTotals] = [:]
+    /// Missing for a template whose lines could not be read.
+    private(set) var templateLines: [String: [TemplateLine]] = [:]
+    /// Separated accounts included, unlike `templateLines`: what the row says under the template's name.
     private(set) var templateLineCounts: [String: Int] = [:]
     var selectedTemplateId: String?
 
-    private(set) var isLoadingTemplates = false
+    /// True before the first read too: a page must not say « no template » as it opens.
+    private(set) var isLoadingTemplates = true
+    /// Once the server has answered: a failed read says nothing about how many there are.
+    private var hasReadTemplates = false
     private(set) var isCreating = false
     var error: Error?
 
-    private let templateService = TemplateService.shared
+    private let templateService: any TemplateServicing
     private let budgetService = BudgetService.shared
 
     private let existingPeriods: Set<BudgetPeriod>
+    /// From the year of the month first offered, still last year's in early January before the pay day.
+    let yearRange: ClosedRange<Int>
 
-    init(month: Int, year: Int, existingPeriods: Set<BudgetPeriod> = []) {
+    init(
+        month: Int,
+        year: Int,
+        existingPeriods: Set<BudgetPeriod> = [],
+        templateService: any TemplateServicing = TemplateService.shared,
+        now: Date = Date()
+    ) {
         self.period = BudgetPeriod(month: month, year: year)
+        let thisYear = Calendar.current.component(.year, from: now)
+        self.yearRange = min(thisYear, year)...(thisYear + AppConfiguration.maxBudgetYearsAhead)
         self.existingPeriods = existingPeriods
+        self.templateService = templateService
     }
 
     var monthYearFormatted: String {
@@ -292,44 +324,58 @@ final class CreateBudgetViewModel {
         selectedTemplateId.flatMap { templateTotals[$0]?.balance }
     }
 
+    var hasNoTemplate: Bool { hasReadTemplates && templates.isEmpty }
+
+    /// Set while there is nothing to pick from because of it.
+    var templatesError: Error? { hasReadTemplates || isLoadingTemplates ? nil : error }
+
     var periodAlreadyExists: Bool { existingPeriods.contains(period) }
 
     var canCreate: Bool {
-        selectedTemplateId != nil && !periodAlreadyExists && !isCreating && !isLoadingTemplates
+        selectedTemplateId != nil && !periodAlreadyExists && !isCreating
     }
 
     func loadTemplates() async {
         isLoadingTemplates = true
+        error = nil
+        let choiceBefore = selectedTemplateId
 
         do {
-            templates = try await templateService.getAllTemplates()
+            templates = try await templateService.getAllTemplates().defaultFirst
+            hasReadTemplates = true
 
-            // Load totals for each template in parallel
-            await withTaskGroup(of: (String, BudgetFormulas.TemplateTotals?, Int?).self) { group in
+            // Load each template's lines in parallel
+            await withTaskGroup(of: (String, TemplateLinesResponse?).self) { group in
                 for template in templates {
                     group.addTask {
-                        let lines = try? await self.templateService.getTemplateLines(templateId: template.id)
-                        let totals = lines.map { BudgetFormulas.calculateTemplateTotals(lines: $0) }
-                        return (template.id, totals, lines?.count)
+                        (template.id, try? await self.templateService.getTemplateLinesBySide(templateId: template.id))
                     }
                 }
-                for await (id, totals, count) in group {
-                    if let totals { self.templateTotals[id] = totals }
-                    if let count { self.templateLineCounts[id] = count }
+                for await (id, sides) in group {
+                    guard let sides else { continue }
+                    self.templateLines[id] = sides.data
+                    self.templateLineCounts[id] = sides.lineCount
+                    self.templateTotals[id] = BudgetFormulas.calculateTemplateTotals(lines: sides.data)
                 }
             }
 
-            // Auto-select default template
-            if let defaultTemplate = templates.first(where: { $0.isDefaultTemplate }) {
-                selectedTemplateId = defaultTemplate.id
-            } else if let first = templates.first {
-                selectedTemplateId = first.id
+            // Lines cut short: choosing the template now would show it without its figures.
+            try Task.checkCancellation()
+
+            // A row tapped while the lines came in is the user's choice.
+            if selectedTemplateId == choiceBefore {
+                selectedTemplateId = (templates.first(where: \.isDefaultTemplate) ?? templates.first)?.id
             }
         } catch {
-            self.error = error
+            if !Task.isCancelled {
+                self.error = error
+                // Without one to show, « none » no longer holds: the page says what failed instead.
+                hasReadTemplates = templates.contains { $0.id == selectedTemplateId }
+            }
         }
 
-        isLoadingTemplates = false
+        // Cancelled, another read has taken over or will when the page comes back: it ends the loading.
+        if !Task.isCancelled { isLoadingTemplates = false }
     }
 
     func createBudget() async -> Budget? {

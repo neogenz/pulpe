@@ -8,6 +8,7 @@ struct SuggestionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var appState
     @Environment(\.suggestionDependencies) private var dependencies
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focusedField: Field?
     @State private var viewModel = SuggestionViewModel()
     @State private var submitSuccessTrigger = false
@@ -25,7 +26,7 @@ struct SuggestionSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
 
-            categoryChips
+            SuggestionCategoryChips(selection: viewModel.category) { viewModel.toggle($0) }
             messageField
 
             if let error = viewModel.errorMessage {
@@ -47,55 +48,64 @@ struct SuggestionSheet: View {
         .onAppear { viewModel.dependencies = dependencies }
     }
 
-    private var categoryChips: some View {
-        ChipFlowLayout {
-            ForEach(SuggestionCategory.allCases) { category in
-                let isSelected = viewModel.category == category
-                Button {
-                    viewModel.toggle(category)
-                } label: {
-                    PulpeChip(label: category.title, style: isSelected ? .selected : .outlined)
-                }
-                .plainPressedButtonStyle()
-                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityIdentifier("suggestionCategory.\(category.rawValue)")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sensoryFeedback(.selection, trigger: viewModel.category)
-    }
-
     private var messageField: some View {
-        TextField(
-            AppLocale.string("Écris-moi, je lis tout"),
+        let hint = AppLocale.string("Écris-moi, je lis tout")
+        return TextField(
+            hint,
             text: Binding(
                 get: { viewModel.message },
                 set: { viewModel.updateMessage($0) }
             ),
+            prompt: Text(hint).foregroundStyle(Color.textTertiary),
             axis: .vertical
         )
-        .lineLimit(5...10)
+        // Taller than the room over the keyboard, it would hide the line being written.
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3...4 : 5...10)
         .font(PulpeTypography.bodyLarge)
         .textFieldStyle(.plain)
         .padding(DesignTokens.Spacing.lg)
-        .background(Color.inputBackgroundSoft)
-        .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
+        .pulpeInputFrame(isFocused: focusedField == .message)
         .contentShape(.interaction, Rectangle())
         .onTapGesture { focusedField = .message }
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-        }
         .focused($focusedField, equals: .message)
         .accessibilityLabel(AppLocale.string("Ton message"))
         .accessibilityIdentifier("suggestionMessage")
+        .id(Field.message)
     }
 
     private func send() async {
+        // The keyboard covers the error banner at the larger text sizes.
+        focusedField = nil
         guard await viewModel.send() else { return }
         submitSuccessTrigger.toggle()
         appState.toastManager.show(AppLocale.string("Merci ! Ton message est bien arrivé. Je te réponds par e-mail."))
         dismiss()
+    }
+}
+
+struct SuggestionCategoryChips: View {
+    let selection: SuggestionCategory?
+    let onToggle: (SuggestionCategory) -> Void
+
+    var body: some View {
+        ChipFlowLayout {
+            ForEach(SuggestionCategory.allCases) { category in
+                let isSelected = selection == category
+                Button { onToggle(category) } label: { chip(for: category, isSelected: isSelected) }
+                    .plainPressedButtonStyle()
+                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("suggestionCategory.\(category.rawValue)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func chip(for category: SuggestionCategory, isSelected: Bool) -> some View {
+        var chip = PulpeChip(label: category.title, style: isSelected ? .selected : .outlined)
+        // The check would widen the chip: the last one went to the next line, and the field moved down.
+        chip.marksSelection = false
+        return chip
     }
 }
 

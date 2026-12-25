@@ -6,9 +6,8 @@ enum ReconcileAccountField: Hashable {
     case amount(UUID)
 }
 
-/// One account of step 1. A « Mon patrimoine » item shows its side as a fixed label; a free row
-/// names itself and picks « J'ai » or « Je dois ». The amount sits on its own line so no
-/// figure shares a line with a name.
+/// One account of step 1. A « Mon patrimoine » item shows its name, with « Je dois » under a debt;
+/// a free row names itself and picks « J'ai » or « Je dois ».
 struct ReconcileAccountRow: View {
     let flow: ReconcileAccountsFlow
     let account: AccountReconciliation.Account
@@ -39,31 +38,22 @@ struct ReconcileAccountRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            if let asset {
-                // Stacked at accessibility sizes, so a long name wraps instead of losing its tail;
-                // the tag and ✕ stay together on the line below.
-                if dynamicTypeSize.isAccessibilitySize {
-                    assetName(asset)
-                    HStack(spacing: DesignTokens.Spacing.md) {
-                        sideTag
-                        Spacer(minLength: 0)
-                        removeButton
-                    }
-                } else {
-                    HStack(spacing: DesignTokens.Spacing.md) {
-                        assetName(asset)
-                        sideTag
-                        removeButton
-                    }
+            // The name on the left, the amount on the right (V2 « Comparer avec mes comptes »);
+            // stacked at accessibility sizes, where a long name would leave the amount no room.
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: DesignTokens.Spacing.md) {
+                    nameBlock
+                    removeButton
                 }
+                amountField
             } else {
                 HStack(spacing: DesignTokens.Spacing.md) {
-                    nameField
+                    nameBlock
+                    amountField
                     removeButton
                 }
             }
             if asset == nil { sidePicker }
-            amountLine
             if isInvalid {
                 Text("Chiffres et 2 décimales au plus")
                     .font(PulpeTypography.captionRegular)
@@ -79,6 +69,26 @@ struct ReconcileAccountRow: View {
         .padding(.vertical, DesignTokens.Spacing.md)
     }
 
+    @ViewBuilder
+    private var nameBlock: some View {
+        if let asset {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                assetName(asset)
+                if account.isOwed {
+                    Text("Je dois")
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
+            // A named account has one field: touching its name starts the balance too.
+            .contentShape(.interaction, Rectangle())
+            .onTapGesture { focus.wrappedValue = .amount(account.id) }
+        } else {
+            nameField
+        }
+    }
+
     private func assetName(_ asset: Asset) -> some View {
         Text(asset.name)
             .font(PulpeTypography.rowTitle)
@@ -86,20 +96,6 @@ struct ReconcileAccountRow: View {
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The fixed side of a Mon patrimoine item: a small tag, not a control.
-    private var sideTag: some View {
-        let isOwed = account.isOwed
-        let color = isOwed ? Color.financialOverBudget : Color.pulpePrimary
-        return (isOwed ? Text("Je dois") : Text("J'ai"))
-            .font(PulpeTypography.captionRegular.weight(.semibold))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, DesignTokens.Spacing.sm)
-            .padding(.vertical, DesignTokens.Spacing.xxs)
-            .background(color.opacity(DesignTokens.Opacity.badgeBackground), in: Capsule())
     }
 
     private func caption(_ text: String) -> some View {
@@ -110,7 +106,11 @@ struct ReconcileAccountRow: View {
     }
 
     private var nameField: some View {
-        TextField(AppLocale.string("Nom du compte"), text: row.label)
+        TextField(
+            AppLocale.string("Nom du compte"),
+            text: row.label,
+            prompt: Text("Nom du compte").foregroundStyle(Color.textTertiary)
+        )
             .font(PulpeTypography.rowTitle)
             .foregroundStyle(Color.textPrimary)
             .focused(focus, equals: .label(account.id))
@@ -141,39 +141,55 @@ struct ReconcileAccountRow: View {
 
     // MARK: - Balance
 
-    private var amountLine: some View {
-        let isFocused = focus.wrappedValue == .amount(account.id)
-        return HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(verbatim: currency.symbol)
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
+    /// A typed balance as the app writes amounts; unreadable text stays as typed, so the error has its cause.
+    static func groupedText(_ text: String, currency: SupportedCurrency) -> String {
+        guard case .valid(let cents) = AccountReconciliation.parseAmount(text) else { return text }
+        return AccountReconciliation.amount(cents: cents).asMinusSignedAmount(for: currency)
+    }
+
+    /// Raw while it is typed, grouped once the field is left: « 2911.50 » becomes « 2'911.50 ».
+    private var displayedAmount: Binding<String> {
+        let isTyping = focus.wrappedValue == .amount(account.id)
+        return Binding(
+            get: {
+                isTyping ? row.wrappedValue.amountText
+                    : Self.groupedText(row.wrappedValue.amountText, currency: currency)
+            },
+            set: { typed in
+                // The first key can land before the field drops its grouped text.
+                let separator = Formatters.amountFormatter(for: currency).groupingSeparator ?? ""
+                row.wrappedValue.amountText = typed.replacingOccurrences(of: separator, with: "")
+            }
+        )
+    }
+
+    /// The balance without a frame: the green caret marks the field, the error turns it red.
+    private var amountField: some View {
+        HStack(spacing: DesignTokens.Spacing.none) {
             // A pasted « -800 » already carries its sign: no second one in front.
             let typed = account.amountText.trimmingCharacters(in: .whitespacesAndNewlines)
             if account.isOwed, !typed.hasPrefix("-"), !typed.hasPrefix("\u{2212}") {
                 Text(verbatim: "\u{2212}")
             }
-            TextField(Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00", text: row.amountText)
-                .keyboardType(.decimalPad)
-                .lineLimit(1)
-                .focused(focus, equals: .amount(account.id))
-                .accessibilityLabel(AppLocale.string("Solde du compte \(number)"))
-                // The value only, as the web: the field and its symbol stay readable.
-                .sensitiveAmount()
+            TextField(
+                "",
+                text: displayedAmount,
+                prompt: Text(verbatim: Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00")
+                    .foregroundStyle(Color.textTertiary)
+            )
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
+            .fixedSize()
+            .tint(Color.pulpePrimary)
+            .focused(focus, equals: .amount(account.id))
+            .accessibilityLabel(AppLocale.string("Solde du compte \(number)"))
+            // The value only, as the web: the field stays readable.
+            .sensitiveAmount()
         }
         .font(PulpeTypography.impactAmount)
-        .foregroundStyle(Color.textPrimary)
-        .padding(.horizontal, DesignTokens.Spacing.md)
-        .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
-        .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
-                .strokeBorder(
-                    isInvalid ? Color.errorPrimary : isFocused ? Color.pulpePrimary : Color.outline,
-                    lineWidth: isFocused || isInvalid
-                        ? DesignTokens.Control.inputFocusBorder
-                        : DesignTokens.BorderWidth.thin
-                )
-        }
+        .foregroundStyle(isInvalid ? Color.errorPrimary : Color.textPrimary)
+        .frame(minHeight: DesignTokens.TapTarget.minimum)
         .contentShape(.interaction, Rectangle())
         .onTapGesture { focus.wrappedValue = .amount(account.id) }
     }

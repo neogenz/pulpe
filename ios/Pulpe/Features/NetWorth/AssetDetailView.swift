@@ -5,6 +5,7 @@ import SwiftUI
 /// here: values, effects and order come from `GET /v1/assets/:id/history`.
 struct AssetDetailView: View {
     @Environment(AssetStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: AssetHistoryModel
     @State private var isEditing = false
     @State private var transferTarget: TransferTarget?
@@ -29,9 +30,7 @@ struct AssetDetailView: View {
                 loaded(asset)
             }
         }
-        .navigationTitle(model.asset?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader(verbatim: model.asset?.name ?? "")
         .pulpeBackground()
         // Runs on every appearance: a movement unchecked in the budget is gone on return (CA8).
         .task { await model.load() }
@@ -67,30 +66,32 @@ struct AssetDetailView: View {
 
     private func summary(_ asset: Asset) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(asset.latestValue.netWorthSigned(asset.currency, showsPlus: false))
-                .font(PulpeTypography.amountHero)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .sensitiveAmount()
-            if let projection = model.monthEndProjection {
-                Text(projection.label(currency: asset.currency))
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                HeroAmount(amount: asset.latestValue, currency: asset.currency, size: .compact)
+                if let projection = model.monthEndProjection {
+                    Text(projection.label(currency: asset.currency))
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityLabel(projection.accessibilityLabel(currency: asset.currency))
+                        .sensitiveAmount()
+                }
+                Text(asset.lastEntryCaption())
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .accessibilityLabel(projection.accessibilityLabel(currency: asset.currency))
                     .sensitiveAmount()
             }
-            Text(asset.lastEntryCaption())
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-                .sensitiveAmount()
+            // Words sit on the page title's edge; the buttons keep the cards'.
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             actions(asset)
         }
     }
 
     /// « Noter un virement » sits beside « Modifier » where the shared rule offers it (PUL-393).
     private func actions(_ asset: Asset) -> some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.md))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
+        return layout {
             Button(AppLocale.string("Modifier")) { isEditing = true }
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("assetDetailEdit")
@@ -109,6 +110,7 @@ struct AssetDetailView: View {
                 Text(AppLocale.string("Tu n'as rien pointé depuis ta saisie du \(dayLabel(entryDate))."))
                     .font(PulpeTypography.bannerText)
                     .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
             }
             LazyVStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(model.entries) { entry in

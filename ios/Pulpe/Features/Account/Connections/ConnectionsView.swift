@@ -9,58 +9,53 @@ struct ConnectionsView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             if store.isLoading {
+                header
                 LoadingView(message: AppLocale.string("Chargement de tes connexions..."))
             } else if let error = store.error {
+                header
                 ErrorView(error: error) {
                     await store.load()
                 }
-            } else if store.connections.isEmpty {
-                PulpeEmptyState(
-                    systemImage: "link",
-                    title: AppLocale.string("Aucun assistant branché"),
-                    message: AppLocale.string(
-                        """
-                        Tu peux brancher Pulpe dans ChatGPT ou Claude pour gérer ton budget \
-                        en parlant. Rien n'est partagé tant que tu n'as rien autorisé.
-                        """
-                    )
-                )
             } else {
-                connectionsList
+                connectionsPage
             }
         }
-        .localizedNavigationTitle("Connexions")
-        .navigationBarTitleDisplayMode(.inline)
+        .background { Color.appBackground.ignoresSafeArea() }
+        .pageTitleInHeader("Connexions")
         .task {
             await store.load()
         }
     }
 
-    private var connectionsList: some View {
+    private var header: some View {
+        PageHeader(
+            title: AppLocale.string("Connexions"),
+            subtitle: store.connections.isEmpty
+                ? nil : AppLocale.string("Les assistants IA qui ont accès à ton budget")
+        )
+        .padding(.top, DesignTokens.Spacing.sm)
+    }
+
+    private var connectionsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(
-                    title: AppLocale.string("Connexions"),
-                    subtitle: AppLocale.string("Les assistants IA qui ont accès à ton budget")
-                )
+                header
+                if store.connections.isEmpty {
+                    PulpeEmptyState(
+                        systemImage: "link",
+                        title: AppLocale.string("Aucun assistant branché"),
+                        message: AppLocale.string(
+                            """
+                            Tu peux brancher Pulpe dans ChatGPT ou Claude pour gérer ton budget \
+                            en parlant. Rien n'est partagé tant que tu n'as rien autorisé.
+                            """
+                        )
+                    )
+                }
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    SettingsGroup(
-                        footer: AppLocale.string("Touche un assistant pour voir ce qu'il a fait ou lui couper l'accès.")
-                    ) {
-                        ForEach(store.connections) { connection in
-                            if connection.id != store.connections.first?.id {
-                                FormRowDivider()
-                            }
-                            NavigationLink {
-                                ConnectionDetailView(connection: connection, store: store)
-                            } label: {
-                                row(for: connection)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    if !store.connections.isEmpty { connectionsGroup }
                     InfoBanner(
                         .neutral,
                         systemImage: "info.circle",
@@ -72,11 +67,26 @@ struct ConnectionsView: View {
                 }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            .padding(.top, DesignTokens.Spacing.sm)
             .padding(.bottom, DesignTokens.Spacing.xxl)
         }
-        .background { Color.appBackground.ignoresSafeArea() }
-        .toolbar(removing: .title)
+    }
+
+    private var connectionsGroup: some View {
+        SettingsGroup(
+            footer: AppLocale.string("Touche un assistant pour voir ce qu'il a fait ou lui couper l'accès.")
+        ) {
+            ForEach(store.connections) { connection in
+                if connection.id != store.connections.first?.id {
+                    FormRowDivider()
+                }
+                NavigationLink {
+                    ConnectionDetailView(connection: connection, store: store)
+                } label: {
+                    row(for: connection)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private func row(for connection: MCPConnection) -> some View {

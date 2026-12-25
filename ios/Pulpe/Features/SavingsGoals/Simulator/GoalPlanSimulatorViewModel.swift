@@ -53,8 +53,9 @@ final class GoalPlanSimulatorViewModel {
             .map(\.plannedAmount)
             .max() ?? 0
         let ceilingBase = max(progress.required ?? 0, progress.pace, openPlannedMax)
-        let doubled = NSDecimalNumber(decimal: ceilingBase * 2).doubleValue
-        sliderMax = max(100, (doubled / 100).rounded(.up) * 100)
+        let highestShortcut = GoalPlanSimulatorSheet.quickAmounts(for: progress).last?.amount ?? 0
+        let ceiling = NSDecimalNumber(decimal: max(ceilingBase * 2, highestShortcut)).doubleValue
+        sliderMax = max(100, (ceiling / 100).rounded(.up) * 100)
 
         draft = (try? SavingsPlanCalculator.simulate(
             timeline: progress.months,

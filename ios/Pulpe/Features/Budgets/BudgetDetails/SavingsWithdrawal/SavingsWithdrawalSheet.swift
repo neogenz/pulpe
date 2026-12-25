@@ -105,9 +105,10 @@ struct SavingsWithdrawalSheet: View {
                     planCard
                     if let impact {
                         ImpactBlock(
-                            title: AppLocale.string("Ton disponible de \(monthInText)"),
+                            title: ReportWording.availableTitle(of: monthM.month),
                             impact: impact,
-                            currency: userSettingsStore.currency
+                            currency: userSettingsStore.currency,
+                            tone: .neutral
                         )
                     }
                 }
@@ -118,8 +119,7 @@ struct SavingsWithdrawalSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .pulpeBackground()
             .pulpeStickyBottomCTA { ctaStack }
-            .localizedNavigationTitle("Couvrir avec mon épargne")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Couvrir avec mon épargne")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton().disabled(isSubmitting)
@@ -228,7 +228,7 @@ struct SavingsWithdrawalSheet: View {
                 Button(AppLocale.string("Plutôt lisser \(spreadInstead.name)")) {
                     onSpreadInstead(spreadInstead)
                 }
-                .textLinkButtonStyle()
+                .sheetDismissLinkStyle()
                 .disabled(isSubmitting)
                 .frame(maxWidth: .infinity)
             }

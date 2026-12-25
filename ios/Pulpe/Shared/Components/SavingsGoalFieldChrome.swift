@@ -25,18 +25,19 @@ func savingsGoalFieldSurface(
         HStack(spacing: DesignTokens.Spacing.sm) {
             content()
         }
-        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
     }
 }
 
 /// The label of a goal `Menu`: the chosen goal on a soft surface, or, as a row,
 /// the field title on the left and the chosen goal with a chevron on the right.
-@ViewBuilder
+@MainActor @ViewBuilder
 func savingsGoalMenuLabel(
     style: FormRowStyle,
     title: String,
     value: String,
-    isPlaceholder: Bool
+    isPlaceholder: Bool,
+    isValueSensitive: Bool = false
 ) -> some View {
     let valueColor = isPlaceholder ? Color.onSurfaceVariant : Color.textPrimary
     switch style {
@@ -44,13 +45,16 @@ func savingsGoalMenuLabel(
         savingsGoalFieldSurface {
             Text(value)
                 .foregroundStyle(valueColor)
+                .sensitiveAmount(isValueSensitive)
             Spacer()
             Image(systemName: "chevron.up.chevron.down")
                 .font(.caption)
                 .foregroundStyle(Color.onSurfaceVariant)
         }
     case .row:
-        MenuRowLabel(title: title, value: value, valueColor: valueColor)
+        MenuRowLabel(
+            title: title, value: value, valueColor: valueColor, isValueSensitive: isValueSensitive
+        )
     }
 }
 
@@ -60,6 +64,7 @@ private struct MenuRowLabel: View {
     let title: String
     let value: String
     let valueColor: Color
+    let isValueSensitive: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -67,7 +72,7 @@ private struct MenuRowLabel: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     titleText
-                    valueText
+                    valueText.sensitiveAmount(isValueSensitive)
                 }
                 // A Menu label centers wrapped lines by default.
                 .multilineTextAlignment(.leading)
@@ -75,7 +80,7 @@ private struct MenuRowLabel: View {
             } else {
                 titleText
                 Spacer()
-                valueText.lineLimit(1)
+                valueText.lineLimit(1).sensitiveAmount(isValueSensitive)
             }
             Image(systemName: "chevron.right")
                 .font(.caption)

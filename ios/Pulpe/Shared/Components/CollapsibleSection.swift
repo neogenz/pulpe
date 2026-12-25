@@ -25,6 +25,7 @@ struct CollapsibleSection<Content: View>: View {
                         .foregroundStyle(Color.textSecondary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
+                .padding(.horizontal, DesignTokens.Spacing.xs)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
                 .contentShape(Rectangle())
             }

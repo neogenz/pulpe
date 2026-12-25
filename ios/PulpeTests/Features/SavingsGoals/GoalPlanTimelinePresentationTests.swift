@@ -230,11 +230,15 @@ struct GoalPlanTimelinePresentationTests {
 
         #expect(item.primaryAmount == 200)
         #expect(item.contextLabel(currency: .chf) == context)
-        #expect(item.accessibilityLabel(currency: .chf).contains(withdrawal.name))
-        #expect(item.accessibilityLabel(currency: .chf).contains("Partiellement réalisé"))
-        #expect(item.accessibilityLabel(currency: .chf).contains("prévu \(Decimal(500).asCurrency(.chf))"))
-        #expect(item.accessibilityLabel(currency: .chf).contains("réalisé \(Decimal(300).asCurrency(.chf))"))
-        #expect(item.accessibilityLabel(currency: .chf).contains("reste \(Decimal(200).asCurrency(.chf))"))
+        let spoken = item.accessibilityLabel(currency: .chf, amountsHidden: false)
+        #expect(spoken.contains(withdrawal.name))
+        #expect(spoken.contains("Partiellement réalisé"))
+        #expect(spoken.contains("prévu \(Decimal(500).asCurrency(.chf))"))
+        #expect(spoken.contains("réalisé \(Decimal(300).asCurrency(.chf))"))
+        #expect(spoken.contains("reste \(Decimal(200).asCurrency(.chf))"))
+        // With the eye off, VoiceOver keeps the name, the month and the status, no figure.
+        #expect(item.accessibilityLabel(currency: .chf, amountsHidden: true)
+            == "\(withdrawal.name), \(item.periodLabel), \(item.statusLabel)")
         #expect(item.accessibilityHint == "Ouvre le budget")
     }
 
@@ -250,7 +254,7 @@ struct GoalPlanTimelinePresentationTests {
 
         #expect(items.map(\.id) == ["plan-only-plan-august", "linked-line-budget-september"])
         #expect(items.first?.accessibilityHint == nil)
-        #expect(items.first?.accessibilityLabel(currency: .chf).contains("hors budget") == true)
+        #expect(items.first?.accessibilityLabel(currency: .chf, amountsHidden: false).contains("hors budget") == true)
     }
 
     @Test("A realized planned withdrawal keeps its planned amount visible and states that nothing remains")
@@ -261,7 +265,8 @@ struct GoalPlanTimelinePresentationTests {
         let item = try #require(GoalWithdrawals.plannedItems(planned: [withdrawal], planOnly: []).first)
 
         #expect(item.primaryAmount == 500)
-        #expect(item.accessibilityLabel(currency: .chf).contains("reste \(Decimal(0).asCurrency(.chf))"))
+        let spoken = item.accessibilityLabel(currency: .chf, amountsHidden: false)
+        #expect(spoken.contains("reste \(Decimal(0).asCurrency(.chf))"))
     }
 
     private func makeWithdrawalMonth(

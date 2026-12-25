@@ -16,6 +16,7 @@ struct BudgetMovementSheet: View {
     @Environment(BudgetDetailsRouter.self) private var router
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(AppState.self) private var appState
+    @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.dismiss) private var dismiss
 
     private var editedTransaction: Transaction? {
@@ -23,7 +24,11 @@ struct BudgetMovementSheet: View {
     }
 
     private var toastContext: ToastContext {
-        ToastContext(toastManager: appState.toastManager, presentationCurrency: userSettingsStore.currency)
+        ToastContext(
+            toastManager: appState.toastManager,
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
+        )
     }
 
     var body: some View {
@@ -55,9 +60,9 @@ struct BudgetMovementSheet: View {
 
     private var editActions: MovementSheetEditActions {
         MovementSheetEditActions(
-            save: { id, data in
+            save: { id, data, isChecked in
                 // Local apply is synchronous on return; the background reload converges the rest.
-                _ = try await coordinator.updateTransaction(id: id, data: data)
+                try await coordinator.saveEditedTransaction(id: id, data: data, isChecked: isChecked)
                 Task { await coordinator.dispatch(.reloadCurrentBudget) }
             },
             delete: { tx in

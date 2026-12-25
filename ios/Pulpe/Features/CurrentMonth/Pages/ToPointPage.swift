@@ -9,6 +9,7 @@ struct ToPointPage: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(ToastManager.self) private var toastManager
     @Environment(\.requestEditMovement) private var requestEditMovement
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The pointed balance when the page opened: shown struck through once pointing moved it.
     @State private var openingBalance: Decimal?
     /// Ids pointed from this page; their rows stay until it is left.
@@ -26,9 +27,11 @@ struct ToPointPage: View {
 
     /// In the order the home summarises them: learned pointing days first.
     private var lines: [BudgetLine] {
-        store.orderedForChecking(
-            store.budgetLines.filter { !($0.isRollover ?? false) && (!$0.isChecked || pointedHere.contains($0.id)) }
-        )
+        store.orderedForChecking(Self.lines(in: store.budgetLines, pointedHere: pointedHere))
+    }
+
+    static func lines(in lines: [BudgetLine], pointedHere: Set<String>) -> [BudgetLine] {
+        lines.filter { $0.canBePointed && (!$0.isChecked || pointedHere.contains($0.id)) }
     }
 
     private var lineNames: [String: String] {
@@ -38,11 +41,7 @@ struct ToPointPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(
-                    title: AppLocale.string("À pointer"),
-                    subtitle: AppLocale.string("Pointe ce qui est déjà passé sur ton compte.")
-                )
-                balanceCard
+                balanceBlock
                 if !movements.isEmpty { movementsSection }
                 if !lines.isEmpty { linesSection }
                 let groups = separatedGroups
@@ -53,9 +52,7 @@ struct ToPointPage: View {
         }
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(Tab.currentMonth.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .barTitle("À pointer")
         .trackScreen("ToPoint")
         .onAppear {
             if openingBalance == nil { openingBalance = balance }
@@ -64,15 +61,17 @@ struct ToPointPage: View {
         .sheet(isPresented: $isReconciling) { CurrentMonthReconcileSheet() }
     }
 
+    private var headerLayout: AnyLayout { dynamicTypeSize.rowLayout(.firstTextBaseline) }
+
     // MARK: - Balance
 
-    private var balanceCard: some View {
+    private var balanceBlock: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline) {
+            headerLayout {
                 Text("Ton solde pointé")
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button { isReconciling = true } label: {
                     HStack(spacing: DesignTokens.Spacing.xxs) {
                         Text("Comparer")
@@ -83,40 +82,51 @@ struct ToPointPage: View {
                     .expandedTapArea()
                 }
                 .textLinkButtonStyle()
+                .layoutPriority(1)
                 .accessibilityIdentifier("toPointCompare")
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                (Text(verbatim: balance.asAmount(for: currency))
-                    .font(PulpeTypography.bigAmount)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.bigCurrencySuffix)
-                    .foregroundStyle(Color.textTertiary))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .foregroundStyle(Color.textPrimary)
-                    .contentTransition(.numericText())
-                    .accessibilityIdentifier("toPointBalance")
-                if let openingBalance, openingBalance != balance {
-                    Text(verbatim: openingBalance.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(Color.textTertiary)
-                        .strikethrough()
-                        .transition(.opacity)
+            // Side by side while both fit whole; a longer balance takes the row and shrinks to it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+                    balanceFigure.fixedSize(horizontal: true, vertical: false)
+                    openingFigure
+                }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    balanceFigure
+                    openingFigure
                 }
             }
-            .sensitiveAmount()
             .animation(DesignTokens.Animation.smoothEaseInOut, value: balance)
 
             Text("Il bouge à chaque pointage. Ton disponible à dépenser, lui, ne change pas.")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
         }
-        .padding(DesignTokens.Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+    }
+
+    private var balanceFigure: some View {
+        HeroAmount(
+            amount: balance,
+            currency: currency,
+            isHighlighted: true,
+            size: .compact,
+            accessibilityIdentifier: "toPointBalance"
+        )
+    }
+
+    @ViewBuilder
+    private var openingFigure: some View {
+        if let openingBalance, openingBalance != balance {
+            Text(verbatim: openingBalance.asAmount(for: currency))
+                .font(PulpeTypography.rowAmount)
+                .foregroundStyle(Color.textTertiary)
+                .strikethrough()
+                .sensitiveAmount()
+                .transition(.opacity)
+        }
     }
 
     // MARK: - Sections
@@ -164,7 +174,7 @@ struct ToPointPage: View {
         section(
             title: AppLocale.string("Prévisions du mois"),
             trailing: "\(lines.count)",
-            caption: AppLocale.string("Pointe-les dès que le prélèvement est passé")
+            caption: nil
         ) {
             ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                 if index > 0 { rowDivider }
@@ -200,8 +210,7 @@ struct ToPointPage: View {
             let movements = section.transactions
                 .filter { !$0.isChecked || pointedHere.contains($0.id) }
                 .sorted { $0.transactionDate > $1.transactionDate }
-            let lines = section.budgetLines
-                .filter { !($0.isRollover ?? false) && (!$0.isChecked || pointedHere.contains($0.id)) }
+            let lines = Self.lines(in: section.budgetLines, pointedHere: pointedHere)
             guard !movements.isEmpty || !lines.isEmpty else { return nil }
             return SeparatedGroup(
                 name: section.accountName, accountId: section.accountId, movements: movements, lines: lines
@@ -242,11 +251,11 @@ struct ToPointPage: View {
             .frame(maxWidth: .infinity)
             .padding(DesignTokens.Spacing.xxl)
             .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface))
-            .padding(.horizontal, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     private var rowDivider: some View {
-        Divider().overlay(Color.outlineVariant).padding(.leading, DesignTokens.ListRow.dividerInset)
+        LedgerRowDivider()
     }
 
     private func section<Content: View>(
@@ -257,12 +266,13 @@ struct ToPointPage: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline) {
+                headerLayout {
                     Text(title)
                         .font(PulpeTypography.sectionTitle)
+                        .keepsWordsWhole(in: title)
                         .foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(trailing)
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
@@ -278,7 +288,7 @@ struct ToPointPage: View {
 
             MovementCard { content() }
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     // MARK: - Actions

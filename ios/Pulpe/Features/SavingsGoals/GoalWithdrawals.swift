@@ -113,9 +113,10 @@ enum GoalWithdrawals {
 
         /// Comma-joined independent segments, each its own key: the destination
         /// segment only exists off-budget, and no language has to reorder them.
-        func accessibilityLabel(currency: SupportedCurrency) -> String {
+        func accessibilityLabel(currency: SupportedCurrency, amountsHidden: Bool) -> String {
             var parts = ["\(name), \(periodLabel), \(statusLabel)"]
             if isPlanOnly { parts.append(AppLocale.string("hors budget")) }
+            guard !amountsHidden else { return parts.joined(separator: ", ") }
             parts.append(AppLocale.string("prévu \(plannedAmount.asCurrency(currency))"))
             parts.append(AppLocale.string("réalisé \(realizedAmount.asCurrency(currency))"))
             parts.append(AppLocale.string("reste \(remainingAmount.asCurrency(currency))"))

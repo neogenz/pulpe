@@ -128,7 +128,7 @@ enum MonthRecapFindings {
 
         let monthName = Formatters.monthNameInText(for: month)
         let pointed = transactions.count(where: \.isChecked)
-        let waiting = transactions.count { !$0.isChecked } + lines.count { !$0.isChecked }
+        let waiting = transactions.count { !$0.isChecked } + lines.count { !$0.isChecked && $0.canBePointed }
         if waiting == 0, pointed > 0 {
             findings.append(Finding(
                 title: AppLocale.string("Tout est pointé"),

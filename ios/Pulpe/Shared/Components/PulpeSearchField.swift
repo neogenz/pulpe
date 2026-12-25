@@ -11,7 +11,8 @@ struct PulpeSearchField: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Color.textTertiary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text)
+            // The system's own placeholder grey is unreadable on the white capsule.
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.textTertiary))
                 .font(PulpeTypography.bodyLarge)
                 .submitLabel(.search)
                 .autocorrectionDisabled()

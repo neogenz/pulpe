@@ -993,13 +993,13 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 ### 12.10 Écran de confidentialité (app switcher)
 
-**Workflow** : Être authentifié > Ouvrir le sélecteur d'apps (app switcher)
+**Workflow** : Être authentifié > Quitter l'app > Ouvrir le sélecteur d'apps (app switcher)
 
 **Critères** :
-- Un écran opaque avec le logo Pulpe recouvre le contenu sensible
-- Aucun montant financier n'est visible dans l'aperçu de l'app switcher
+- Un voile flou recouvre l'écran : les formes se devinent, aucun montant ne se lit dans l'aperçu de l'app switcher, même à la plus grande taille de texte
 - L'écran disparaît quand l'app revient au premier plan
-- Activé quand `scenePhase != .active` ET (`authenticated` OU `needsPinEntry`)
+- Activé quand l'app passe en arrière-plan (`scenePhase == .background`) ET (`authenticated` OU `needsPinEntry`)
+- Une notification, le centre de contrôle ou le sélecteur d'apps ouvert directement depuis Pulpe ne l'activent pas : l'écran reste lisible
 
 ### 12.11 Déconnexion avec biométrie activée
 

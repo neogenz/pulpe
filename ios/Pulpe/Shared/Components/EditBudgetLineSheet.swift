@@ -12,6 +12,7 @@ struct EditBudgetLineSheet: View {
     let onUpdate: (BudgetLine) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ToastManager.self) private var toastManager
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
@@ -86,10 +87,11 @@ struct EditBudgetLineSheet: View {
 
     var body: some View {
         SheetFormContainer(
-            title: kind.editBudgetLineTitle,
+            title: AppLocale.string("Modifier la prévision"),
             isLoading: isLoading,
             focus: $focusedField,
-            focusOrder: [.amount, .description]
+            focusOrder: [.amount, .description],
+            hasPinnedButton: true
         ) {
             if userSettingsStore.showCurrencySelector && isAlternateCurrency {
                 CurrencyAmountPicker(
@@ -111,7 +113,7 @@ struct EditBudgetLineSheet: View {
                 exchangeRate: budgetLine.exchangeRate
             )
             // The amount above, then its name, its nature, and the details.
-            FormCard { descriptionField }
+            descriptionField.id(AmountDescriptionField.description)
             KindToggle(selection: $kind)
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 FormCard {
@@ -144,9 +146,9 @@ struct EditBudgetLineSheet: View {
             AccountPickerField(selection: $accountId, kind: kind, link: linkedAssetId, counterpartId: frozenOriginId)
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: impact.title(currency: userSettingsStore.currency),
+                    title: impact.forecastTitle(month: budgetPeriod?.month, currency: userSettingsStore.currency),
                     impact: impact.figures,
-                    currency: userSettingsStore.currency,
+                    currency: userSettingsStore.currency, tone: .neutral,
                     note: impact.note(currency: userSettingsStore.currency),
                     separatedNote: assetStore.separatedAccountNote(
                         for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
@@ -159,22 +161,15 @@ struct EditBudgetLineSheet: View {
             if let source = budgetLine.savingsGoalSource {
                 FormCard {
                     SavingsGoalSourceLabel(source: source)
-                        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
                 }
             }
 
             if budgetLine.kind == .income, let drawnAssetId = budgetLine.assetId {
                 DrawnFromAssetCard(assetId: drawnAssetId)
             }
-
-            if let error {
-                ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                    self.error = nil
-                }
-            }
-
-            saveButton
         }
+        .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { saveButton } }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task { await loadTemplateAmount() }
         .onChange(of: kind) { oldKind, newKind in
@@ -238,11 +233,10 @@ struct EditBudgetLineSheet: View {
         FormTextField(
             hint: kind.descriptionPlaceholder,
             text: $name,
-            label: AppLocale.string("Description"),
+            label: nil,
             accessibilityLabel: AppLocale.string("Description de la prévision"),
             focusBinding: $focusedField,
             field: .description,
-            style: .row,
             onSubmit: {
                 guard canSubmit else { return }
                 Task { await updateBudgetLine() }
@@ -365,20 +359,23 @@ struct EditBudgetLineSheet: View {
 extension EditBudgetLineSheet {
     /// The frequency belongs to the model: shown, locked.
     private var frequencyRow: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text("Fréquence")
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
-            Text(budgetLine.recurrence.label)
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textSecondary)
+        let layout = dynamicTypeSize.rowLayout()
+        return HStack(spacing: DesignTokens.Spacing.sm) {
+            layout {
+                Text("Fréquence")
+                    .font(PulpeTypography.body)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(budgetLine.recurrence.label)
+                    .font(PulpeTypography.body)
+                    .foregroundStyle(Color.textSecondary)
+            }
             Image(systemName: "lock")
                 .font(PulpeTypography.metricMini)
                 .foregroundStyle(Color.textSecondary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         .accessibilityElement(children: .combine)
     }
 }
@@ -431,7 +428,9 @@ private struct DrawnFromAssetCard: View {
                     FormCard {
                         Text(AppLocale.string("Pris sur \(name)"))
                             .font(PulpeTypography.bodyLarge)
-                            .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+                            .frame(
+                                maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading
+                            )
                     }
                 }
             }

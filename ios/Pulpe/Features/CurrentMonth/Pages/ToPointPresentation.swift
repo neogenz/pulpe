@@ -25,7 +25,9 @@ enum ToPointPresentation {
             return LineFact(text: AppLocale.string("Reste \(left)"), isOverrun: false, hasAmount: true)
         }
         let rhythm = line.spreadGroupId != nil ? PendingWording.spread : line.recurrence.label
-        let text = line.kind == .saving ? AppLocale.string("Épargne · \(rhythm)") : rhythm
+        // First letter only: German keeps its noun capitals (« jeden Monat »).
+        let inSentence = rhythm.prefix(1).lowercased() + rhythm.dropFirst()
+        let text = line.kind == .saving ? AppLocale.string("Épargne · \(inSentence)") : rhythm
         return LineFact(text: text, isOverrun: false)
     }
 
@@ -34,11 +36,24 @@ enum ToPointPresentation {
         pointedHere.contains(id) && isChecked
     }
 
-    /// "Courses · pointé à l'instant", "Hors prévision · Aujourd'hui": where the movement was
-    /// counted, then when it was noted, or that it was just pointed.
-    static func movementFact(for transaction: Transaction, lineName: String?, pointedNow: Bool) -> String {
-        let place = lineName ?? PendingWording.unplanned
-        let tail = pointedNow ? AppLocale.string("pointé à l'instant") : transaction.transactionDate.relativeFormatted
-        return "\(place) · \(tail)"
+    /// "Courses à l’instant", "Imprévu · aujourd'hui", "Épargne · 5 déc.": where the movement
+    /// was counted, then that it was just pointed, or when it was noted.
+    static func movementFact(
+        for transaction: Transaction,
+        lineName: String?,
+        pointedNow: Bool,
+        calendar: Calendar = .current
+    ) -> String {
+        let place = MovementRowPresentation.subtitle(for: transaction, lineName: lineName) ?? PendingWording.unplanned
+        if pointedNow { return AppLocale.string("\(place) à l’instant") }
+        let date = transaction.transactionDate
+        let when = if calendar.isDateInToday(date) {
+            AppLocale.string("aujourd'hui")
+        } else if calendar.isDateInYesterday(date) {
+            AppLocale.string("hier")
+        } else {
+            Formatters.dayMonthLabel(for: date, abbreviated: true)
+        }
+        return "\(place) · \(when)"
     }
 }

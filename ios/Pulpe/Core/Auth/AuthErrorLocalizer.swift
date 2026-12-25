@@ -32,8 +32,8 @@ enum AuthErrorLocalizer {
         ),
         "email_exists": (.userAlreadyRegistered, "Cet email est déjà utilisé. Tu as peut-être déjà un compte ?"),
         "email_not_confirmed": (.emailNotConfirmed, "Confirme ton email pour continuer — vérifie ta boîte mail"),
-        "session_expired": (.sessionExpired, "Ta session a expiré — reconnecte-toi"),
-        "session_not_found": (.sessionExpired, "Ta session a expiré — reconnecte-toi"),
+        "session_expired": (.sessionExpired, "Ta session a expiré, reconnecte-toi"),
+        "session_not_found": (.sessionExpired, "Ta session a expiré, reconnecte-toi"),
         "user_not_found": (.userNotFound, "Compte introuvable — vérifie ton email"),
         "over_email_send_rate_limit": (.rateLimited, "Trop d'emails envoyés — patiente quelques minutes"),
         "over_request_rate_limit": (.rateLimited, "Trop de tentatives — patiente quelques minutes"),
@@ -60,8 +60,8 @@ enum AuthErrorLocalizer {
         "User not found": (.userNotFound, "Compte introuvable — vérifie ton email"),
         "Email link is invalid or has expired": (.sessionExpired, "Ce lien a expiré — demande-en un nouveau"),
         "Token has expired or is invalid": (.sessionExpired, "Ce lien a expiré — demande-en un nouveau"),
-        "Session not found": (.sessionExpired, "Ta session a expiré — reconnecte-toi"),
-        "Session expired": (.sessionExpired, "Ta session a expiré — reconnecte-toi"),
+        "Session not found": (.sessionExpired, "Ta session a expiré, reconnecte-toi"),
+        "Session expired": (.sessionExpired, "Ta session a expiré, reconnecte-toi"),
         "Network request failed": (.network, "Problème de connexion — vérifie ton réseau"),
         "A user with this email address has already been registered": (
             .userAlreadyRegistered, "Cet email est déjà utilisé. Tu as peut-être déjà un compte ?"
@@ -175,16 +175,16 @@ enum AuthErrorLocalizer {
         .invalidCredentials: "E-mail ou mot de passe incorrect. Vérifie-les, ou choisis un nouveau mot de passe.",
         .rateLimited: "Trop de tentatives — patiente quelques minutes",
         .emailNotConfirmed: "Confirme ton email pour continuer — vérifie ta boîte mail",
-        .network: "Connexion impossible — vérifie ta connexion internet",
+        .network: "Connexion impossible, vérifie ta connexion internet",
         .userNotFound: "Compte introuvable — vérifie ton email",
         .userAlreadyRegistered: "Cet email est déjà utilisé. Tu as peut-être déjà un compte ?",
         .weakPassword: "Ce mot de passe est trop prévisible — essaie une combinaison moins courante",
         .samePassword: "Le nouveau mot de passe doit être différent de l'ancien",
-        .sessionExpired: "Ta session a expiré — reconnecte-toi",
+        .sessionExpired: "Ta session a expiré, reconnecte-toi",
         .reauthenticationNeeded: "Tu dois te reconnecter avant de modifier ton mot de passe",
         .userBanned: "Ton compte est en cours de suppression.",
         .emptyFirstName: AuthServiceError.emptyFirstNamePrompt,
-        .unknown: "Quelque chose n'a pas fonctionné — réessaie",
+        .unknown: "Quelque chose n'a pas fonctionné, réessaie",
     ]
 
     /// The message to show for `error`, in an explicit language.
@@ -211,6 +211,6 @@ enum AuthErrorLocalizer {
 
         // Fall back to kind-based message
         let kind = classify(error)
-        return kindMessages[kind] ?? "Quelque chose n'a pas fonctionné — réessaie"
+        return kindMessages[kind] ?? "Quelque chose n'a pas fonctionné, réessaie"
     }
 }

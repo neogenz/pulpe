@@ -151,14 +151,14 @@ struct EffectAnnouncementTests {
         )
     }
 
-    @Test("CA27: the edit block opens with the verdict, never a month title")
-    func ca27_editTitleIsTheVerdict() async {
+    @Test("CA27: an edit that moves an account keeps the verdict as its title, not the month")
+    func ca27_editMovingAnAccountKeepsTheVerdict() async {
         let line = Self.menuisier()
         let impact = BudgetLineEditImpact.compute(
             ledger: await Self.ledger(sectionLines: [line]), line: line, amount: 5000, kind: .expense,
             place: (accountId: "courant", assetId: nil)
         )
-        #expect(impact.title(currency: .chf) == "Ton disponible baisse de \(amount(5000))")
+        #expect(impact.forecastTitle(month: 11, currency: .chf) == "Ton disponible baisse de \(amount(5000))")
         #expect(impact.figures.before == 6000 && impact.figures.after == 1000)
         #expect(impact.figures.accounts.map(\.name) == ["Compte courant", "Chantier Dupont"])
     }

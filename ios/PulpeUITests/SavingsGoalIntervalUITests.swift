@@ -75,7 +75,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         let name = app.textFields["savingsGoalNameField"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap()
-        name.typeText("Coussin de sécurité")
+        app.enter("Coussin de sécurité", in: name)
         app.buttons["keyboardDismissButton"].tap()
 
         let create = app.buttons["savingsGoalFormSubmit"]
@@ -129,7 +129,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         let name = app.textFields["savingsGoalNameField"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap()
-        name.typeText("Projet accessible")
+        app.enter("Projet accessible", in: name)
         app.buttons["keyboardDismissButton"].tap()
 
         let create = app.buttons["savingsGoalFormSubmit"]
@@ -147,6 +147,25 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         attachScreenshot("ios-detail-full-light-accessibility3")
         adjust.tap()
         XCTAssertTrue(app.scrollViews["goalPlanSimulatorRoot"].waitForExistence(timeout: 10))
+    }
+
+    /// With a keyboard toolbar, iOS lays the pinned button under it.
+    func testSimulatorButtonStaysAboveTheKeyboard() throws {
+        launch("UITEST_SAVINGS_GOAL_DETAIL_FULL")
+
+        let adjust = app.buttons["savingsGoalAdjustPlanButton"]
+        XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+        adjust.tap()
+        let amount = app.textFields["Montant mensuel"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        let keyboard = try app.openKeyboard(on: amount)
+        attachScreenshot("ios-simulator-keyboard-light-large")
+        XCTAssertFalse(app.buttons["keyboardDismissButton"].exists)
+        XCTAssertLessThanOrEqual(button(startingWith: "Appliquer").frame.maxY, keyboard.frame.minY)
+
+        let caption = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Chaque mois")).firstMatch
+        caption.press(forDuration: 0.05, thenDragTo: app.buttons["Fermer"])
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     }
 
     func testDeadlineReconciliationCancelWritesNothing() {

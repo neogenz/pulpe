@@ -3,7 +3,7 @@ import SwiftUI
 /// Sheet for adding a new budget line (prévision) — hero amount layout
 struct AddBudgetLineSheet: View {
     let budgetId: String
-    /// The model behind the budget. `nil`, a closed month or a withdrawal origin turns "Mensuel" off.
+    /// The model behind the budget. `nil`, a closed month or a withdrawal origin turns "Chaque mois" off.
     let templateId: String?
     /// The month as it stands, to judge what the new prévision does to the disponible.
     let ledger: MonthLedger?
@@ -14,6 +14,7 @@ struct AddBudgetLineSheet: View {
     let onTemplateLineAdded: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) var budgetListStore
@@ -149,10 +150,11 @@ struct AddBudgetLineSheet: View {
                 focus: $focusedField,
                 field: .amount,
                 hint: amountCaption,
-                currency: inputCurrency
+                currency: inputCurrency,
+                caption: amountCaption
             )
 
-            FormCard { descriptionField }
+            descriptionField
 
             whenSection
 
@@ -205,11 +207,10 @@ struct AddBudgetLineSheet: View {
         FormTextField(
             hint: kind.descriptionPlaceholder,
             text: $name,
-            label: AppLocale.string("Description"),
+            label: nil,
             accessibilityLabel: AppLocale.string("Description de la prévision"),
             focusBinding: $focusedField,
             field: .description,
-            style: .row,
             onSubmit: {
                 guard canSubmit else { return }
                 Task { await submit() }

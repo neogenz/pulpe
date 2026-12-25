@@ -20,7 +20,7 @@ enum DomainErrorLocalizer {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost:
-                return "Connexion impossible — vérifie ta connexion internet"
+                return "Connexion impossible, vérifie ta connexion internet"
             case .cannotFindHost, .badURL:
                 return "Cette ressource n'existe plus — rafraîchis la page"
             default:
@@ -34,6 +34,6 @@ enum DomainErrorLocalizer {
         }
 
         // Generic fallback - still follows the pattern
-        return "Quelque chose n'a pas fonctionné — réessaie"
+        return "Quelque chose n'a pas fonctionné, réessaie"
     }
 }

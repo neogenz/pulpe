@@ -46,9 +46,12 @@ struct UpdateScene: View {
 
     private var savingsLine: some View {
         let status: LocalizedStringKey = timeline.isSettled ? "Pointé" : "À pointer"
-        let shape = RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
         return HStack(spacing: DesignTokens.Spacing.md) {
-            checkbox
+            PointingMark(
+                isPointed: timeline.isSettled,
+                ringAnimation: timeline.animation(at: Beat.check),
+                tickAnimation: timeline.animation(at: Beat.check)
+            )
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text("netWorth.intro.sample.savings")
                     .font(PulpeTypography.bodyLarge)
@@ -66,31 +69,8 @@ struct UpdateScene: View {
                 .minimumScaleFactor(DesignTokens.TextScale.compact)
         }
         .padding(DesignTokens.Spacing.md)
-        .background(Color.sunk, in: shape)
-        .overlay {
-            shape.strokeBorder(
-                timeline.isSettled ? Color.pulpePrimary : Color.outlineVariant,
-                lineWidth: DesignTokens.BorderWidth.medium
-            )
-        }
+        .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input))
         .animation(timeline.animation(at: Beat.check), value: isPlaying)
-    }
-
-    private var checkbox: some View {
-        let shape = RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
-        return shape
-            .strokeBorder(Color.textSecondary, lineWidth: DesignTokens.BorderWidth.medium)
-            .frame(width: Layout.checkbox, height: Layout.checkbox)
-            .overlay {
-                shape.fill(Color.pulpePrimary)
-                    .overlay {
-                        Image(systemName: "checkmark")
-                            .font(PulpeTypography.labelLarge)
-                            .foregroundStyle(Color.textOnPrimary)
-                    }
-                    .opacity(timeline.isSettled ? 1 : 0)
-                    .scaleEffect(timeline.isSettled ? 1 : DesignTokens.Animation.settleScale)
-            }
     }
 
     // MARK: Wire between the line and the accounts
@@ -103,7 +83,7 @@ struct UpdateScene: View {
             // The label sits between the stem and the fork, never on them, so a long caption hides no line.
             VStack(spacing: DesignTokens.Spacing.xxs) {
                 Text("Mon patrimoine")
-                    .font(PulpeTypography.labelLargeBold)
+                    .font(PulpeTypography.labelLarge)
                     .foregroundStyle(timeline.isSettled ? Color.accentInk : Color.textSecondary)
                     .animation(timeline.animation(at: Beat.stem), value: isPlaying)
                 Text(subtitle)
@@ -129,7 +109,6 @@ struct UpdateScene: View {
     }
 
     fileprivate enum Layout {
-        static let checkbox: CGFloat = 24
         static let wire: CGFloat = 2
         static let sign: CGFloat = 22
         static let cardGap = DesignTokens.Spacing.md
@@ -193,7 +172,7 @@ private struct AccountCard: View {
             )
             .overlay(alignment: .bottomTrailing) {
                 Text(verbatim: sign)
-                    .font(PulpeTypography.labelLargeBold)
+                    .font(PulpeTypography.labelLarge)
                     .foregroundStyle(isGain ? Color.textOnPrimary : Color.sunk)
                     .frame(width: UpdateScene.Layout.sign, height: UpdateScene.Layout.sign)
                     .background(isGain ? Color.pulpePrimary : Color.textSecondary, in: Circle())
@@ -206,21 +185,12 @@ private struct AccountCard: View {
             .animation(timeline.animation(at: Beat.signs), value: isPlaying)
     }
 
-    /// No currency: the balance just above shows it. The loss is outlined rather than filled grey, which
-    /// would vanish on the dark card.
+    /// No currency: the balance just above shows it.
     private var tag: some View {
         Text(verbatim: sign + Sample.savingsLine.asAmount(for: currency))
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.legendAmount)
             .foregroundStyle(isGain ? Color.accentInk : Color.textPrimary)
             .lineLimit(1)
-            .padding(.horizontal, DesignTokens.Spacing.sm)
-            .padding(.vertical, DesignTokens.Spacing.xxs)
-            .background(isGain ? Color.accentWash : Color.clear, in: Capsule())
-            .overlay {
-                if !isGain {
-                    Capsule().strokeBorder(Color.textSecondary, lineWidth: DesignTokens.BorderWidth.thin)
-                }
-            }
             .opacity(timeline.isSettled ? 1 : 0)
             .scaleEffect(timeline.isSettled ? 1 : DesignTokens.Animation.settleScale)
             .animation(timeline.animation(at: Beat.tags), value: isPlaying)

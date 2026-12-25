@@ -119,6 +119,11 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
         months.contains { $0.isContributionEligible && $0.isLocked }
     }
 
+    /// The month « échéance » is written on. The server's list runs past it when a withdrawal is planned later.
+    var deadlineMonthId: Int? {
+        targetDate == nil ? nil : months.last(where: \.isContributionEligible)?.id
+    }
+
     // MARK: - Init
 
     /// Memberwise init kept explicit (a custom `init(from:)` would otherwise
