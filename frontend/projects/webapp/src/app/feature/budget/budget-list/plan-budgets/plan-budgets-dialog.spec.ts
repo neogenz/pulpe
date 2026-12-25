@@ -1,18 +1,11 @@
 import {
   Component,
-  input,
-  output,
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  MAT_DIALOG_DATA,
-  MatDialog,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDatepickerInput } from '@angular/material/datepicker';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -21,17 +14,12 @@ import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type {
   BudgetGenerateResponse,
-  BudgetTemplate,
   SupportedCurrency,
   SupportedLocale,
 } from 'pulpe-shared';
 import { BUDGET_MAX_YEAR, BUDGET_MIN_YEAR } from 'pulpe-shared';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import {
-  TemplateStore,
-  type TemplateTotals,
-} from '../create-budget/services/template-store';
-import { type TemplateViewModel } from '../create-budget/template-view-model';
+import { TemplateStore } from '../create-budget/services/template-store';
 import { TemplatesList } from '../create-budget/templates-list';
 import { PlanBudgetsDialog } from './plan-budgets-dialog';
 
@@ -46,16 +34,7 @@ const response: BudgetGenerateResponse = {
   // The rows of the real list have a « Détails » button without a type.
   template: '<button>Détails</button>',
 })
-class MockTemplatesList {
-  readonly templates = input<TemplateViewModel[]>([]);
-  readonly selectedTemplateId = input<string | null>(null);
-  readonly isLoading = input(false);
-  readonly hasError = input(false);
-  readonly currency = input<SupportedCurrency>('CHF');
-  readonly templateSelected = output<string>();
-  readonly templateDetailsRequested = output<TemplateViewModel>();
-  readonly retryRequested = output<void>();
-}
+class MockTemplatesList {}
 
 describe('PlanBudgetsDialog', () => {
   let component: PlanBudgetsDialog;
@@ -63,32 +42,15 @@ describe('PlanBudgetsDialog', () => {
   const close = vi.fn();
   const dialogRef = { close, disableClose: false };
   const generateBudgets = vi.fn();
-  const loadTemplateLines = vi.fn();
-  const dialogOpen = vi.fn();
-  const snackBarOpen = vi.fn();
   const selectedTemplateId = signal<string | null>(TEMPLATE_ID);
 
   beforeEach(async () => {
     close.mockClear();
     generateBudgets.mockReset().mockResolvedValue(response);
-    loadTemplateLines.mockReset().mockResolvedValue([]);
-    dialogOpen.mockReset();
-    snackBarOpen.mockReset();
     dialogRef.disableClose = false;
     selectedTemplateId.set(TEMPLATE_ID);
 
-    const templateStore = {
-      templates: signal<BudgetTemplate[]>([]),
-      sortedTemplates: signal<BudgetTemplate[]>([]),
-      selectedTemplateId,
-      templateTotalsMap: signal<Record<string, TemplateTotals>>({}),
-      isLoading: signal(false),
-      error: signal<unknown>(undefined),
-      generateBudgets,
-      selectTemplate: vi.fn(),
-      reloadTemplates: vi.fn(),
-      loadTemplateLines,
-    };
+    const templateStore = { selectedTemplateId, generateBudgets };
 
     await TestBed.configureTestingModule({
       imports: [PlanBudgetsDialog, MockTemplatesList, NoopAnimationsModule],
@@ -108,8 +70,6 @@ describe('PlanBudgetsDialog', () => {
           useValue: { currentPeriod: { month: 9, year: 2026 } },
         },
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MatDialog, useValue: { open: dialogOpen } },
-        { provide: MatSnackBar, useValue: { open: snackBarOpen } },
         {
           provide: ApiErrorLocalizer,
           useValue: { localizeApiError: () => 'Erreur localisée' },
@@ -254,23 +214,5 @@ describe('PlanBudgetsDialog', () => {
 
     expect(close).not.toHaveBeenCalled();
     expect(component['submissionError']()).toBe('Erreur localisée');
-  });
-
-  it('reports a template details loading failure without opening the dialog', async () => {
-    loadTemplateLines.mockRejectedValueOnce(new Error('Network failure'));
-
-    await component['showTemplateDetails']({
-      template: { id: TEMPLATE_ID } as BudgetTemplate,
-      income: 0,
-      expenses: 0,
-      netBalance: 0,
-      loading: false,
-    });
-
-    expect(dialogOpen).not.toHaveBeenCalled();
-    expect(snackBarOpen).toHaveBeenCalledWith('Erreur localisée', 'Fermer', {
-      duration: 8000,
-      panelClass: ['pulpe-snackbar-error'],
-    });
   });
 });

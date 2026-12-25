@@ -11,7 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { setTestInput } from '@app/testing/signal-test-utils';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TemplateListItem } from './template-list-item';
-import { type TemplateViewModel } from './template-view-model';
+import { type TemplateViewModel } from './services/template-store';
 
 const templateViewModel: TemplateViewModel = {
   template: {

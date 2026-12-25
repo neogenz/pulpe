@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { type TemplateLine } from 'pulpe-shared';
 import { TemplateStore } from './template-store';
 import { BudgetApi } from '@core/budget/budget-api';
@@ -124,12 +124,6 @@ describe('TemplateStore', () => {
       expect(store.selectedTemplateId()).toBe('template1');
     });
 
-    it('should clear selection', () => {
-      store.selectTemplate('template1');
-      store.clearSelection();
-      expect(store.selectedTemplateId()).toBeNull();
-    });
-
     it('should auto-select default template once templates are loaded', async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -196,29 +190,72 @@ describe('TemplateStore', () => {
     });
   });
 
-  describe('template totals loading', () => {
-    it('should load totals for multiple templates', async () => {
-      await store.loadTemplateTotals(['template1', 'template2']);
+  describe('templates to choose from', () => {
+    it('should put the default first, then the newest, whatever the cached order', async () => {
+      const newest = {
+        ...mockTemplates[1],
+        id: 'template3',
+        createdAt: '2024-01-03T00:00:00Z',
+      };
+      budgetTemplatesApiMock.getAll$ = vi.fn().mockReturnValue(
+        of({
+          data: [mockTemplates[1], mockTemplates[0], newest],
+          success: true,
+        }),
+      );
 
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledTimes(2);
-      expect(store.templateTotalsMap()['template1']).toBeDefined();
-      expect(store.templateTotalsMap()['template2']).toBeDefined();
+      await vi.waitFor(() =>
+        expect(store.templates().map(({ template }) => template.id)).toEqual([
+          'template1',
+          'template3',
+          'template2',
+        ]),
+      );
     });
 
-    it('should skip already loaded templates', async () => {
-      await store.loadTemplateTotals(['template1']);
-      vi.clearAllMocks();
+    it('should wait for the lines, then count savings as expenses', async () => {
+      const lines$ = new Subject<{ data: TemplateLine[]; success: true }>();
+      budgetTemplatesApiMock.getTemplateTransactions$ = vi
+        .fn()
+        .mockReturnValue(lines$);
+      await vi.waitFor(() => expect(lines$.observed).toBe(true));
 
-      await store.loadTemplateTotals(['template1', 'template2']);
+      expect(store.templates()[0]).toMatchObject({ income: 0, loading: true });
 
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledTimes(1);
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledWith('template2');
+      const saving: TemplateLine = {
+        ...mockTemplateLines[1],
+        id: 'line3',
+        kind: 'saving',
+        amount: 500,
+      };
+      lines$.next({ data: [...mockTemplateLines, saving], success: true });
+      lines$.complete();
+
+      await vi.waitFor(() =>
+        expect(store.templates()[0]).toMatchObject({
+          income: 5000,
+          expenses: 2000,
+          netBalance: 3000,
+          loading: false,
+        }),
+      );
+    });
+
+    it('should not ask again for the lines of a template it already totalled', async () => {
+      const linesOf = budgetTemplatesApiMock.getTemplateTransactions$;
+      await vi.waitFor(() =>
+        expect(store.templates().at(-1)).toMatchObject({ loading: false }),
+      );
+      expect(linesOf).toHaveBeenCalledTimes(2);
+
+      TestBed.inject(MoneyCache).written();
+      store.reloadTemplates();
+      await vi.waitFor(() =>
+        expect(budgetTemplatesApiMock.getAll$).toHaveBeenCalledTimes(2),
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(linesOf).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -272,31 +309,6 @@ describe('TemplateStore', () => {
       expect(result.data.skippedMonths).toHaveLength(1);
       expect(budgetApiMock.generateBudgets$).toHaveBeenCalledWith(data);
       expect(areAged()).toBe(true);
-    });
-  });
-
-  describe('computed values', () => {
-    it('should compute selected template', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      store.selectTemplate('template1');
-      const selected = store.selectedTemplate();
-
-      expect(selected).toEqual(mockTemplates[0]);
-    });
-
-    it('should return null when no template selected', () => {
-      const selected = store.selectedTemplate();
-      expect(selected).toBeNull();
-    });
-
-    it('should compute sorted templates with default first', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const sorted = store.sortedTemplates();
-
-      expect(sorted[0].isDefault).toBe(true);
-      expect(sorted[0].id).toBe('template1');
     });
   });
 });

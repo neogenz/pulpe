@@ -1,293 +1,119 @@
 import { describe, it, expect } from 'vitest';
-import {
-  buildCalendarYears,
-  mapToCalendarYear,
-  resolveSelectedYearIndex,
-} from './budget-list.mapper';
 import type { Budget } from 'pulpe-shared';
-import type { CalendarYear } from '@ui/calendar/calendar-types';
-import type { BudgetPlaceholder } from './budget-list.mapper';
+import { createMockBudget } from '@app/testing/mock-factories';
+import { buildCalendarYears } from './budget-list.mapper';
 
 const LOCALE = 'fr-CH';
+const CURRENT_YEAR = 2026;
 
-function createBudget(month: number, year: number): Budget {
-  return {
-    id: `budget-${year}-${month}`,
-    userId: 'user1',
-    month,
-    year,
-    description: `Budget ${month}/${year}`,
-    endingBalance: 1000,
-    templateId: 'template-1',
-    createdAt: '2025-01-01',
-    updatedAt: '2025-01-01',
-  };
+function build(
+  budgets: Budget[],
+  payDayOfMonth: number | null = null,
+  locale = LOCALE,
+) {
+  return buildCalendarYears(budgets, CURRENT_YEAR, payDayOfMonth, locale);
 }
 
-function fullYearPlaceholders(year: number): BudgetPlaceholder[] {
-  return Array.from({ length: 12 }, (_, i) => ({ month: i + 1, year }));
+/** The month of the current year, among the 12 that are always there. */
+function monthOf(
+  month: number,
+  budget: Partial<Budget> | null,
+  payDayOfMonth: number | null = null,
+  locale = LOCALE,
+) {
+  const budgets = budget
+    ? [
+        createMockBudget({
+          id: 'budget-1',
+          month,
+          year: CURRENT_YEAR,
+          ...budget,
+        }),
+      ]
+    : [];
+  return build(budgets, payDayOfMonth, locale)[0].months[month - 1];
 }
-
-describe('mapToCalendarYear', () => {
-  it('should map empty budgets array to calendar year', () => {
-    const result = mapToCalendarYear(2025, [], LOCALE);
-
-    expect(result).toEqual({
-      year: 2025,
-      months: [],
-    });
-  });
-
-  it('should map budget with all properties to calendar month', () => {
-    const budget: Budget = {
-      id: 'budget-1',
-      month: 1,
-      year: 2025,
-      description: 'January budget',
-      templateId: 'template-1',
-      endingBalance: 1500.5,
-      createdAt: '2025-01-01',
-      updatedAt: '2025-01-01',
-    };
-
-    const result = mapToCalendarYear(2025, [budget], LOCALE);
-
-    expect(result.year).toBe(2025);
-    expect(result.months).toHaveLength(1);
-    expect(result.months[0]).toEqual({
-      id: 'budget-1',
-      month: 1,
-      year: 2025,
-      hasContent: true,
-      value: 1500.5,
-      displayName: 'janvier 2025',
-      period: undefined,
-      status: 'positive',
-    });
-  });
-
-  it('should map budget with null endingBalance to undefined value', () => {
-    const budget: Budget = {
-      id: 'budget-2',
-      month: 3,
-      year: 2025,
-      description: 'March budget',
-      templateId: 'template-1',
-      endingBalance: null,
-      createdAt: '2025-03-01',
-      updatedAt: '2025-03-01',
-    };
-
-    const result = mapToCalendarYear(2025, [budget], LOCALE);
-
-    expect(result.months[0].value).toBeUndefined();
-  });
-
-  it('should map placeholder to empty calendar month', () => {
-    const placeholder: BudgetPlaceholder = {
-      month: 6,
-      year: 2025,
-    };
-
-    const result = mapToCalendarYear(2025, [placeholder], LOCALE);
-
-    expect(result.months).toHaveLength(1);
-    expect(result.months[0]).toEqual({
-      id: expect.any(String),
-      month: 6,
-      year: 2025,
-      hasContent: false,
-      displayName: 'juin 2025',
-    });
-  });
-
-  it('should map mixed budgets and placeholders', () => {
-    const budget: Budget = {
-      id: 'budget-3',
-      month: 2,
-      year: 2025,
-      description: 'February budget',
-      templateId: 'template-1',
-      endingBalance: 2000,
-      createdAt: '2025-02-01',
-      updatedAt: '2025-02-01',
-    };
-
-    const placeholder: BudgetPlaceholder = {
-      month: 4,
-      year: 2025,
-    };
-
-    const result = mapToCalendarYear(2025, [budget, placeholder], LOCALE);
-
-    expect(result.months).toHaveLength(2);
-    expect(result.months[0].hasContent).toBe(true);
-    expect(result.months[0].value).toBe(2000);
-    expect(result.months[1].hasContent).toBe(false);
-    expect(result.months[1].value).toBeUndefined();
-  });
-
-  it('should format display names in French with correct month names', () => {
-    const budgets: BudgetPlaceholder[] = [
-      { month: 1, year: 2025 },
-      { month: 7, year: 2025 },
-      { month: 12, year: 2025 },
-    ];
-
-    const result = mapToCalendarYear(2025, budgets, LOCALE);
-
-    expect(result.months[0].displayName).toBe('janvier 2025');
-    expect(result.months[1].displayName).toBe('juillet 2025');
-    expect(result.months[2].displayName).toBe('décembre 2025');
-  });
-
-  it('should format display names in the locale it is given', () => {
-    const budgets: BudgetPlaceholder[] = [
-      { month: 1, year: 2025 },
-      { month: 12, year: 2025 },
-    ];
-
-    const result = mapToCalendarYear(2025, budgets, 'de-CH');
-
-    expect(result.months[0].displayName).toBe('Januar 2025');
-    expect(result.months[1].displayName).toBe('Dezember 2025');
-  });
-
-  it('should handle year 2024 correctly', () => {
-    const budget: Budget = {
-      id: 'budget-2024',
-      month: 2,
-      year: 2024,
-      description: 'February 2024 budget',
-      templateId: 'template-1',
-      endingBalance: 1000,
-      createdAt: '2024-02-01',
-      updatedAt: '2024-02-01',
-    };
-
-    const result = mapToCalendarYear(2024, [budget], LOCALE);
-
-    expect(result.year).toBe(2024);
-    expect(result.months[0].year).toBe(2024);
-    expect(result.months[0].displayName).toBe('février 2024');
-  });
-});
 
 describe('buildCalendarYears', () => {
-  const CURRENT_YEAR = 2026;
+  it('should return 8 years with 12 empty months when no budgets exist', () => {
+    const result = build([]);
 
-  it('should return 8 years with empty months when no budgets exist', () => {
-    const result = buildCalendarYears(new Map(), null, CURRENT_YEAR, LOCALE);
+    expect(result.map(({ year }) => year)).toEqual([
+      2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033,
+    ]);
+    for (const { months } of result) {
+      expect(months.map(({ month }) => month)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      ]);
+      expect(months.every(({ hasContent }) => !hasContent)).toBe(true);
+    }
+  });
 
-    expect(result).toHaveLength(8);
-    expect(result[0].year).toBe(CURRENT_YEAR);
-    expect(result[7].year).toBe(CURRENT_YEAR + 7);
-    result.forEach((calendarYear) => {
-      expect(calendarYear.months).toHaveLength(12);
-      calendarYear.months.forEach((month) => {
-        expect(month.hasContent).toBe(false);
-      });
+  it('should add the other years that hold a budget, once each and in order', () => {
+    const result = build([
+      createMockBudget({ month: 3, year: CURRENT_YEAR + 10 }),
+      createMockBudget({ month: 6, year: CURRENT_YEAR + 1 }),
+      createMockBudget({ month: 7, year: CURRENT_YEAR - 2 }),
+      createMockBudget({ month: 1, year: CURRENT_YEAR - 2 }),
+    ]);
+
+    expect(result.map(({ year }) => year)).toEqual([
+      2024, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2036,
+    ]);
+    expect(
+      result[0].months
+        .filter(({ hasContent }) => hasContent)
+        .map(({ month }) => month),
+    ).toEqual([1, 7]);
+  });
+
+  it('should put a budget on its month', () => {
+    expect(monthOf(1, { remaining: undefined, endingBalance: 1500.5 })).toEqual(
+      {
+        id: 'budget-1',
+        month: 1,
+        year: CURRENT_YEAR,
+        hasContent: true,
+        value: 1500.5,
+        displayName: 'janvier 2026',
+        period: undefined,
+        status: 'positive',
+      },
+    );
+  });
+
+  it('should leave the other months to be created', () => {
+    expect(monthOf(6, null)).toEqual({
+      id: '6-2026',
+      month: 6,
+      year: CURRENT_YEAR,
+      hasContent: false,
+      value: undefined,
+      displayName: 'juin 2026',
+      period: undefined,
+      status: 'neutral',
     });
   });
 
-  it('should include past years with existing budgets', () => {
-    const pastYear = CURRENT_YEAR - 2;
-    const budgets = new Map<number, (Budget | BudgetPlaceholder)[]>([
-      [pastYear, fullYearPlaceholders(pastYear)],
-    ]);
-
-    const result = buildCalendarYears(budgets, null, CURRENT_YEAR, LOCALE);
-
-    expect(result[0].year).toBe(pastYear);
-    expect(result).toHaveLength(9);
+  it.each([
+    [{ remaining: 12, endingBalance: -5 }, 12, 'positive'],
+    [{ remaining: -12, endingBalance: 5 }, -12, 'negative'],
+    [{ remaining: 0, endingBalance: 5 }, 0, 'neutral'],
+    [{ remaining: undefined, endingBalance: -5 }, -5, 'negative'],
+    [{ remaining: undefined, endingBalance: null }, undefined, 'neutral'],
+  ])('should show %o as %s, %s', (budget, value, status) => {
+    expect(monthOf(3, budget)).toMatchObject({ value, status });
   });
 
-  it('should merge existing years with future years without duplicates', () => {
-    const budgets = new Map<number, (Budget | BudgetPlaceholder)[]>([
-      [CURRENT_YEAR, [createBudget(3, CURRENT_YEAR)]],
-      [CURRENT_YEAR + 1, [createBudget(6, CURRENT_YEAR + 1)]],
-    ]);
-
-    const result = buildCalendarYears(budgets, null, CURRENT_YEAR, LOCALE);
-
-    const years = result.map((cy) => cy.year);
-    const uniqueYears = [...new Set(years)];
-    expect(years).toEqual(uniqueYears);
-    expect(result).toHaveLength(8);
+  it('should name the months in the locale it is given', () => {
+    expect(monthOf(12, null).displayName).toBe('décembre 2026');
+    expect(monthOf(12, null, null, 'de-CH').displayName).toBe('Dezember 2026');
   });
 
-  it('should sort years ascending', () => {
-    const budgets = new Map<number, (Budget | BudgetPlaceholder)[]>([
-      [CURRENT_YEAR + 10, fullYearPlaceholders(CURRENT_YEAR + 10)],
-      [CURRENT_YEAR - 1, fullYearPlaceholders(CURRENT_YEAR - 1)],
-    ]);
-
-    const result = buildCalendarYears(budgets, null, CURRENT_YEAR, LOCALE);
-
-    const years = result.map((cy) => cy.year);
-    expect(years).toEqual([...years].sort((a, b) => a - b));
-  });
-
-  it('should use existing budgets data for years that have them', () => {
-    const budget = createBudget(3, CURRENT_YEAR);
-    const budgets = new Map<number, (Budget | BudgetPlaceholder)[]>([
-      [CURRENT_YEAR, [budget]],
-    ]);
-
-    const result = buildCalendarYears(budgets, null, CURRENT_YEAR, LOCALE);
-
-    const currentYearResult = result.find((cy) => cy.year === CURRENT_YEAR)!;
-    expect(currentYearResult.months).toHaveLength(1);
-    expect(currentYearResult.months[0].hasContent).toBe(true);
-    expect(currentYearResult.months[0].id).toBe(budget.id);
-  });
-
-  it('should create 12 empty months for years without existing budgets', () => {
-    const result = buildCalendarYears(new Map(), null, CURRENT_YEAR, LOCALE);
-
-    const futureYear = result.find((cy) => cy.year === CURRENT_YEAR + 3)!;
-    expect(futureYear.months).toHaveLength(12);
-    futureYear.months.forEach((month, index) => {
-      expect(month.hasContent).toBe(false);
-      expect(month.month).toBe(index + 1);
-    });
-  });
-
-  it('should pass payDayOfMonth through to calendar year mapping', () => {
-    const budget = createBudget(3, CURRENT_YEAR);
-    const budgets = new Map<number, (Budget | BudgetPlaceholder)[]>([
-      [CURRENT_YEAR, [budget]],
-    ]);
-
-    const result = buildCalendarYears(budgets, 25, CURRENT_YEAR, LOCALE);
-
-    const currentYearResult = result.find((cy) => cy.year === CURRENT_YEAR)!;
-    expect(currentYearResult.months[0].period).toBeDefined();
-  });
-});
-
-describe('resolveSelectedYearIndex', () => {
-  const years = [
-    { year: 2024 },
-    { year: 2025 },
-    { year: 2026 },
-  ] as CalendarYear[];
-
-  it('should return 0 when selectedYear is null', () => {
-    expect(resolveSelectedYearIndex(null, years)).toBe(0);
-  });
-
-  it('should return 0 when calendarYears is empty', () => {
-    expect(resolveSelectedYearIndex(2025, [])).toBe(0);
-  });
-
-  it('should return the index of the selected year', () => {
-    expect(resolveSelectedYearIndex(2024, years)).toBe(0);
-    expect(resolveSelectedYearIndex(2025, years)).toBe(1);
-    expect(resolveSelectedYearIndex(2026, years)).toBe(2);
-  });
-
-  it('should return 0 when selected year is not found', () => {
-    expect(resolveSelectedYearIndex(2030, years)).toBe(0);
+  it('should say which days a month covers only with a pay day', () => {
+    expect(monthOf(3, {}, null).period).toBeUndefined();
+    expect(monthOf(3, {}, 1).period).toBeUndefined();
+    expect(monthOf(3, {}, 25).period).toBeDefined();
+    expect(monthOf(3, null, 25).period).toBeDefined();
   });
 });

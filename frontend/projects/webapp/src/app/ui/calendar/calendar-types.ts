@@ -61,17 +61,3 @@ export interface MonthTileLabels {
   /** Aria-label for empty months (e.g., "créer un budget"). */
   createBudgetAriaLabel: string;
 }
-
-export function createEmptyCalendarMonth(
-  month: number,
-  year: number,
-  displayName: string,
-): CalendarMonth {
-  return {
-    id: `${month}-${year}`,
-    month,
-    year,
-    displayName,
-    hasContent: false,
-  };
-}

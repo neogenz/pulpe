@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { type TemplateViewModel } from './template-view-model';
+import { type TemplateViewModel } from './services/template-store';
 import { Amount } from '@ui/amount/amount';
 
 @Component({

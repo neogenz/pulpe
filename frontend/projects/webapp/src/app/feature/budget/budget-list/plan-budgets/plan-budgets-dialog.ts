@@ -13,14 +13,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Toasts } from '@core/toasts/toasts';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { getMonthYearDateFormats } from '@core/date/date-display-formats';
 import { UserSettingsStore } from '@core/user-settings';
@@ -31,8 +29,6 @@ import {
   type BudgetGenerateResponse,
   type BudgetPeriod,
 } from 'pulpe-shared';
-import { TemplateDetailsDialog } from '../create-budget/template-details-dialog';
-import { type TemplateViewModel } from '../create-budget/template-view-model';
 import { TemplatesList } from '../create-budget/templates-list';
 import { TemplateStore } from '../create-budget/services/template-store';
 import {
@@ -135,16 +131,7 @@ export interface PlanBudgetsDialogData {
           <h3 class="text-title-medium text-primary mb-2">
             {{ 'budget.modelSelection' | transloco }}
           </h3>
-          <pulpe-templates-list
-            [templates]="templateViewModels()"
-            [selectedTemplateId]="templateStore.selectedTemplateId()"
-            [isLoading]="templateStore.isLoading()"
-            [hasError]="!!templateStore.error()"
-            [currency]="currency()"
-            (templateSelected)="templateStore.selectTemplate($event)"
-            (templateDetailsRequested)="showTemplateDetails($event)"
-            (retryRequested)="templateStore.reloadTemplates()"
-          />
+          <pulpe-templates-list />
         </section>
 
         <p class="text-body-medium text-on-surface-variant">
@@ -200,12 +187,8 @@ export class PlanBudgetsDialog {
     inject<MatDialogRef<PlanBudgetsDialog, BudgetGenerateResponse>>(
       MatDialogRef,
     );
-  readonly #dialog = inject(MatDialog);
-  readonly #toasts = inject(Toasts);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
-  readonly #userSettings = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
-  protected readonly currency = this.#userSettings.currency;
   protected readonly minDate = new Date(BUDGET_MIN_YEAR, 0, 1);
   protected readonly maxDate = new Date(BUDGET_MAX_YEAR, 11, 1);
   protected readonly submissionError = signal<string | null>(null);
@@ -235,19 +218,6 @@ export class PlanBudgetsDialog {
       !this.planForm().submitting(),
   );
 
-  protected readonly templateViewModels = computed((): TemplateViewModel[] => {
-    const totals = this.templateStore.templateTotalsMap();
-    return this.templateStore.sortedTemplates().map((template) => ({
-      template,
-      income: totals[template.id]?.income ?? 0,
-      expenses:
-        (totals[template.id]?.expenses ?? 0) +
-        (totals[template.id]?.savings ?? 0),
-      netBalance: totals[template.id]?.netBalance ?? 0,
-      loading: !totals[template.id],
-    }));
-  });
-
   protected onMonthSelected(
     period: FieldTree<Date>,
     date: Date,
@@ -255,27 +225,6 @@ export class PlanBudgetsDialog {
   ): void {
     period().value.set(new Date(date.getFullYear(), date.getMonth(), 1));
     picker.close();
-  }
-
-  protected async showTemplateDetails(
-    viewModel: TemplateViewModel,
-  ): Promise<void> {
-    try {
-      this.#dialog.open(TemplateDetailsDialog, {
-        data: {
-          template: viewModel.template,
-          templateLines: await this.templateStore.loadTemplateLines(
-            viewModel.template.id,
-          ),
-        },
-        width: '600px',
-        maxWidth: '95vw',
-        maxHeight: '85vh',
-        autoFocus: 'first-tabbable',
-      });
-    } catch (error) {
-      this.#toasts.error(error, { duration: 8000 });
-    }
   }
 
   protected async submit(): Promise<void> {

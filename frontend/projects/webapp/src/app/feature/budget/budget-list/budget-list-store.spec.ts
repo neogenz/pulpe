@@ -261,100 +261,6 @@ describe('BudgetListStore', () => {
     });
   });
 
-  describe('plannedYears', () => {
-    it('should return empty array when no budgets exist', async () => {
-      await vi.waitFor(() => {
-        expect(store.plannedYears()).toEqual([]);
-      });
-    });
-
-    it('should return sorted unique years from budgets', async () => {
-      budgetApiMock.getAllBudgets$ = vi
-        .fn()
-        .mockReturnValue(
-          of([
-            createMockBudget({ year: 2026, month: 3, id: 'b1' }),
-            createMockBudget({ year: 2025, month: 1, id: 'b2' }),
-            createMockBudget({ year: 2026, month: 7, id: 'b3' }),
-            createMockBudget({ year: 2024, month: 12, id: 'b4' }),
-          ]),
-        );
-      store.budgets.reload();
-
-      await vi.waitFor(() => {
-        expect(store.plannedYears()).toEqual([2024, 2025, 2026]);
-      });
-    });
-  });
-
-  describe('plannedBudgetsGroupedByYears', () => {
-    it('should group budgets by year with months sorted descending', async () => {
-      budgetApiMock.getAllBudgets$ = vi
-        .fn()
-        .mockReturnValue(
-          of([
-            createMockBudget({ year: 2025, month: 1, id: 'b1' }),
-            createMockBudget({ year: 2025, month: 6, id: 'b2' }),
-            createMockBudget({ year: 2025, month: 3, id: 'b3' }),
-          ]),
-        );
-      store.budgets.reload();
-
-      await vi.waitFor(() => {
-        const grouped = store.plannedBudgetsGroupedByYears();
-        const months = grouped.get(2025)!.map((b) => b.month);
-        expect(months).toEqual([6, 3, 1]);
-      });
-    });
-
-    it('should separate budgets into their respective years', async () => {
-      budgetApiMock.getAllBudgets$ = vi
-        .fn()
-        .mockReturnValue(
-          of([
-            createMockBudget({ year: 2025, month: 3, id: 'b1' }),
-            createMockBudget({ year: 2026, month: 1, id: 'b2' }),
-          ]),
-        );
-      store.budgets.reload();
-
-      await vi.waitFor(() => {
-        const grouped = store.plannedBudgetsGroupedByYears();
-        expect(grouped.has(2025)).toBe(true);
-        expect(grouped.has(2026)).toBe(true);
-        expect(grouped.get(2025)!).toHaveLength(1);
-        expect(grouped.get(2026)!).toHaveLength(1);
-      });
-    });
-  });
-
-  describe('allMonthsGroupedByYears', () => {
-    it('should fill all 12 months per year with placeholders for missing months', async () => {
-      budgetApiMock.getAllBudgets$ = vi
-        .fn()
-        .mockReturnValue(
-          of([
-            createMockBudget({ year: 2025, month: 3, id: 'b1' }),
-            createMockBudget({ year: 2025, month: 7, id: 'b2' }),
-          ]),
-        );
-      store.budgets.reload();
-
-      await vi.waitFor(() => {
-        const grouped = store.allMonthsGroupedByYears();
-        const year2025 = grouped.get(2025)!;
-        expect(year2025).toHaveLength(12);
-        // Month 3 (index 2) should be a Budget (has 'id')
-        expect('id' in year2025[2]).toBe(true);
-        // Month 7 (index 6) should be a Budget
-        expect('id' in year2025[6]).toBe(true);
-        // Month 1 (index 0) should be a placeholder
-        expect('id' in year2025[0]).toBe(false);
-        expect(year2025[0]).toEqual({ month: 1, year: 2025 });
-      });
-    });
-  });
-
   describe('selectedYear', () => {
     const thisYear = new Date().getFullYear();
 
@@ -388,12 +294,14 @@ describe('BudgetListStore', () => {
       await vi.waitFor(() => {
         expect(store.selectedYear()).toBe(2020);
       });
+      expect(store.calendarYears()[store.selectedYearIndex()].year).toBe(2020);
     });
 
-    it('should be null when no budgets exist', async () => {
+    it('should be null, on the first year shown, when no budgets exist', async () => {
       await vi.waitFor(() => {
         expect(store.selectedYear()).toBeNull();
       });
+      expect(store.selectedYearIndex()).toBe(0);
     });
   });
 
@@ -414,8 +322,11 @@ describe('BudgetListStore', () => {
         expect(store.selectedYear()).toBe(thisYear);
       });
 
+      expect(store.selectedYearIndex()).toBe(1);
+
       store.setSelectedYear(thisYear - 1);
       expect(store.selectedYear()).toBe(thisYear - 1);
+      expect(store.selectedYearIndex()).toBe(0);
 
       // Leaving the section destroys the store; coming back creates a new one.
       const nextVisit = TestBed.runInInjectionContext(

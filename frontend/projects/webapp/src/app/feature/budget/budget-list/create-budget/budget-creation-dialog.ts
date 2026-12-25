@@ -11,7 +11,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
-  MatDialog,
   MatDialogModule,
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -23,8 +22,6 @@ import { Toasts } from '@core/toasts/toasts';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
 import { startOfMonth } from 'date-fns';
 import { TemplatesList } from './templates-list';
-import { type TemplateViewModel } from './template-view-model';
-import { TemplateDetailsDialog } from './template-details-dialog';
 import { TemplateStore } from './services/template-store';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -118,17 +115,7 @@ const DESCRIPTION_MAX_LENGTH = 100;
             {{ 'budget.modelSelection' | transloco }}
           </h3>
 
-          <!-- Templates List Component -->
-          <pulpe-templates-list
-            [templates]="templateViewModels()"
-            [selectedTemplateId]="templateStore.selectedTemplateId()"
-            [isLoading]="templateStore.isLoading()"
-            [hasError]="!!templateStore.error()"
-            [currency]="currency()"
-            (templateSelected)="onTemplateSelect($event)"
-            (templateDetailsRequested)="showTemplateDetails($event)"
-            (retryRequested)="templateStore.reloadTemplates()"
-          />
+          <pulpe-templates-list />
         </section>
       </form>
     </mat-dialog-content>
@@ -148,7 +135,7 @@ const DESCRIPTION_MAX_LENGTH = 100;
         matButton="filled"
         [disabled]="
           budgetForm().invalid() ||
-          !templateStore.selectedTemplate() ||
+          !templateStore.selectedTemplateId() ||
           budgetForm().submitting()
         "
         (click)="onCreateBudget()"
@@ -173,45 +160,18 @@ const DESCRIPTION_MAX_LENGTH = 100;
 })
 export class CreateBudgetDialogComponent {
   readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialogComponent>);
-  readonly #dialog = inject(MatDialog);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
-  protected readonly currency = this.#userSettingsStore.currency;
   protected readonly monthYearHintSeparator = computed(
-    () => getDateDisplayFormats(this.currency()).separator,
+    () => getDateDisplayFormats(this.#userSettingsStore.currency()).separator,
   );
   readonly #data = inject<BudgetCreationDialogData | null>(MAT_DIALOG_DATA, {
     optional: true,
   });
 
   protected readonly maxDescriptionLength = DESCRIPTION_MAX_LENGTH;
-
-  // Computed template view models for UI
-  readonly templateViewModels = computed((): TemplateViewModel[] => {
-    const templates = this.templateStore.templates();
-    const totalsMap = this.templateStore.templateTotalsMap();
-
-    // Transform templates to view models
-    const viewModels = templates.map((template): TemplateViewModel => {
-      const totals = totalsMap[template.id];
-      return {
-        template,
-        income: totals?.income || 0,
-        expenses: (totals?.expenses || 0) + (totals?.savings || 0), // Combine for display as per SPECS
-        netBalance: totals?.netBalance || 0,
-        loading: !totals,
-      };
-    });
-
-    // Sort to put default template first
-    return viewModels.toSorted((a, b) => {
-      if (a.template.isDefault && !b.template.isDefault) return -1;
-      if (!a.template.isDefault && b.template.isDefault) return 1;
-      return 0;
-    });
-  });
 
   readonly budgetForm = form(
     signal({ monthYear: this.#getInitialDate(), description: '' }),
@@ -238,30 +198,6 @@ export class CreateBudgetDialogComponent {
   ): void {
     this.budgetForm.monthYear().value.set(startOfMonth(normalizedMonthAndYear));
     datePicker.close();
-  }
-
-  onTemplateSelect(templateId: string): void {
-    this.templateStore.selectTemplate(templateId);
-  }
-
-  async showTemplateDetails(
-    templateViewModel: TemplateViewModel,
-  ): Promise<void> {
-    const template = templateViewModel.template;
-    const templateLines = await this.templateStore.loadTemplateLines(
-      template.id,
-    );
-
-    this.#dialog.open(TemplateDetailsDialog, {
-      data: {
-        template,
-        templateLines,
-      },
-      width: '600px',
-      maxWidth: '95vw',
-      maxHeight: '85vh',
-      autoFocus: 'first-tabbable',
-    });
   }
 
   async onCreateBudget(): Promise<void> {

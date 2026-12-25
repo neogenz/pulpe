@@ -1,134 +1,139 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { type BudgetTemplate } from 'pulpe-shared';
-import { TemplatesList } from './templates-list';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { UserSettingsStore } from '@core/user-settings';
+import {
+  TemplateStore,
+  type TemplateViewModel,
+} from './services/template-store';
+import { TemplateDetailsDialog } from './template-details-dialog';
+import { TemplatesList } from './templates-list';
 
-describe('TemplatesList', () => {
-  let component: TemplatesList;
-  let fixture: ComponentFixture<TemplatesList>;
-
-  const createTestTemplate = (
-    overrides: Partial<BudgetTemplate> = {},
-  ): BudgetTemplate => ({
-    id: 'template-1',
-    name: 'Test Template',
-    description: 'A test template',
+const viewModelOf = (
+  id: string,
+  name: string,
+  description: string,
+): TemplateViewModel => ({
+  template: {
+    id,
+    name,
+    description,
     isDefault: false,
-    userId: 'user-123',
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
-    ...overrides,
-  });
+  },
+  income: 0,
+  expenses: 0,
+  netBalance: 0,
+  loading: false,
+});
 
-  const viewModelOf = (overrides: Partial<BudgetTemplate> = {}) => ({
-    template: createTestTemplate(overrides),
-    income: 0,
-    expenses: 0,
-    netBalance: 0,
-    loading: false,
-  });
+const summer = viewModelOf('a', 'Été', 'Vacances');
+const winter = viewModelOf('b', 'Hiver', 'Chauffage');
+
+describe('TemplatesList', () => {
+  let fixture: ComponentFixture<TemplatesList>;
+  const templates = signal<TemplateViewModel[]>([]);
+  const isLoading = signal(false);
+  const error = signal<unknown>(undefined);
+  const store = {
+    templates,
+    isLoading,
+    error,
+    selectedTemplateId: signal<string | null>('a'),
+    selectTemplate: vi.fn(),
+    reloadTemplates: vi.fn(),
+    loadTemplateLines: vi.fn(),
+  };
+  const openDialog = vi.fn();
+  const openSnackBar = vi.fn();
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [NoopAnimationsModule],
+    vi.clearAllMocks();
+    templates.set([summer, winter]);
+    isLoading.set(false);
+    error.set(undefined);
+    store.loadTemplateLines.mockReset().mockResolvedValue([]);
+
+    TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
+        { provide: TemplateStore, useValue: store },
+        { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
+        { provide: MatDialog, useValue: { open: openDialog } },
+        { provide: MatSnackBar, useValue: { open: openSnackBar } },
+        {
+          provide: ApiErrorLocalizer,
+          useValue: { localizeApiError: () => 'Erreur localisée' },
+        },
       ],
-    }).compileComponents();
-
+    });
     fixture = TestBed.createComponent(TemplatesList);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
-  describe('Component Initialization', () => {
-    it('should create', () => {
-      expect(component).toBeTruthy();
-    });
+  const query = <T extends HTMLElement>(selector: string) =>
+    fixture.nativeElement.querySelector(selector) as T;
+  const cards = () => [
+    ...fixture.nativeElement.querySelectorAll('pulpe-template-list-item'),
+  ];
 
-    it('should initialize with default inputs', () => {
-      expect(component.templates()).toEqual([]);
-      expect(component.selectedTemplateId()).toBeNull();
-      expect(component.isLoading()).toBe(false);
-      expect(component.hasError()).toBe(false);
-    });
+  it('should keep the templates whose name or description matches, once typing pauses', async () => {
+    const search = query<HTMLInputElement>('pulpe-search-bar input');
+    search.value = ' VACANCES ';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(cards()).toHaveLength(2);
+    await vi.waitFor(() => expect(cards()).toHaveLength(1));
+    expect(cards()[0].textContent).toContain('Été');
   });
 
-  describe('Template Filtering', () => {
-    it('should keep the templates whose name or description matches, once typing pauses', async () => {
-      fixture.componentRef.setInput('templates', [
-        viewModelOf({ id: 'a', name: 'Été', description: 'Vacances' }),
-        viewModelOf({ id: 'b', name: 'Hiver', description: 'Chauffage' }),
-      ]);
-      const search: HTMLInputElement = fixture.nativeElement.querySelector(
-        'pulpe-search-bar input',
-      );
-      search.value = ' VACANCES ';
-      search.dispatchEvent(new Event('input'));
+  it('should select the template of the card the user presses', () => {
+    query('[data-testid="template-card-b"] mat-card').click();
 
-      expect(component.filteredTemplates()).toHaveLength(2);
-      await vi.waitFor(() =>
-        expect(
-          component.filteredTemplates().map(({ template }) => template.id),
-        ).toEqual(['a']),
-      );
-    });
-
-    it('should handle empty template list', () => {
-      // Default state should be empty
-      expect(component.filteredTemplates().length).toBe(0);
-    });
+    expect(store.selectTemplate).toHaveBeenCalledExactlyOnceWith('b');
   });
 
-  describe('Component Logic', () => {
-    it('should handle input signals correctly', () => {
-      // Test default values
-      expect(component.templates()).toEqual([]);
-      expect(component.selectedTemplateId()).toBeNull();
-      expect(component.isLoading()).toBe(false);
-      expect(component.hasError()).toBe(false);
-    });
+  it('should offer to try again when the templates cannot load', async () => {
+    error.set(new Error('Network failure'));
+    await fixture.whenStable();
 
-    it('should emit retry event when called', () => {
-      const retryRequestedSpy = vi.spyOn(component.retryRequested, 'emit');
+    expect(cards()).toHaveLength(0);
+    query('.template-list button').click();
 
-      component.retryRequested.emit();
+    expect(store.reloadTemplates).toHaveBeenCalledOnce();
+  });
 
-      expect(retryRequestedSpy).toHaveBeenCalled();
-    });
+  it('should show the lines of a template without selecting it', async () => {
+    query('[data-testid="template-card-b"] button').click();
+    await fixture.whenStable();
 
-    it('should render search field', () => {
-      expect(
-        fixture.nativeElement.querySelector('pulpe-search-bar input'),
-      ).toBeTruthy();
+    expect(store.loadTemplateLines).toHaveBeenCalledWith('b');
+    expect(store.selectTemplate).not.toHaveBeenCalled();
+    expect(openDialog).toHaveBeenCalledWith(TemplateDetailsDialog, {
+      data: { template: winter.template, templateLines: [] },
+      width: '600px',
+      maxWidth: '95vw',
+      maxHeight: '85vh',
+      autoFocus: 'first-tabbable',
     });
   });
 
-  describe('Event Emissions', () => {
-    it('should emit templateSelected when template is selected', () => {
-      const templateSelectedSpy = vi.spyOn(component.templateSelected, 'emit');
-      const templateId = 'template-123';
+  it('should report lines that cannot load without opening the details', async () => {
+    store.loadTemplateLines.mockRejectedValue(new Error('Network failure'));
 
-      component.onTemplateSelect(templateId);
+    query('[data-testid="template-card-b"] button').click();
+    await fixture.whenStable();
 
-      expect(templateSelectedSpy).toHaveBeenCalledWith(templateId);
-    });
-
-    it('should emit templateDetailsRequested when details are requested', () => {
-      const templateDetailsRequestedSpy = vi.spyOn(
-        component.templateDetailsRequested,
-        'emit',
-      );
-      const templateViewModel = viewModelOf();
-
-      component.onShowDetails(templateViewModel);
-
-      expect(templateDetailsRequestedSpy).toHaveBeenCalledWith(
-        templateViewModel,
-      );
+    expect(openDialog).not.toHaveBeenCalled();
+    expect(openSnackBar).toHaveBeenCalledWith('Erreur localisée', 'Fermer', {
+      duration: 8000,
+      panelClass: ['pulpe-snackbar-error'],
     });
   });
 });

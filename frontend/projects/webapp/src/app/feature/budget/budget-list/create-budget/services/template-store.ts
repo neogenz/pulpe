@@ -13,6 +13,7 @@ import {
   type BudgetCreate,
   type BudgetGenerate,
   type BudgetGenerateResponse,
+  type BudgetTemplate,
   type TemplateLine,
   BudgetFormulas,
   type Budget,
@@ -25,11 +26,22 @@ import {
 import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 
-export interface TemplateTotals {
+interface TemplateTotals {
   income: number;
+  /** Savings included: money put aside is money that leaves the month. */
   expenses: number;
-  savings: number;
   netBalance: number;
+}
+
+export interface TemplateViewModel extends TemplateTotals {
+  template: BudgetTemplate;
+  loading: boolean;
+}
+
+export function calculateTemplateTotals(lines: TemplateLine[]): TemplateTotals {
+  const income = BudgetFormulas.calculateTotalIncome(lines);
+  const expenses = BudgetFormulas.calculateTotalExpenses(lines);
+  return { income, expenses, netBalance: income - expenses };
 }
 
 @Service({ autoProvided: false })
@@ -41,48 +53,39 @@ export class TemplateStore {
 
   readonly #templatesResource = injectTemplateListResource();
 
-  readonly #selectedId = linkedSignal<string | null>(() => {
-    const all = this.templates();
-    if (all.length === 0) return null;
-    const defaultTemplate = all.find((t) => t.isDefault);
-    if (defaultTemplate) return defaultTemplate.id;
-    return (
-      all.toSorted(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )[0]?.id ?? null
-    );
-  });
-  readonly #templateTotalsMap = signal<Record<string, TemplateTotals>>({});
+  // Sorted here because a template just created is added at the end of the cached list.
+  readonly #sortedTemplates = computed(() =>
+    (this.#templatesResource.value() ?? []).toSorted(
+      (a, b) =>
+        Number(b.isDefault ?? false) - Number(a.isDefault ?? false) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    ),
+  );
+  readonly #selectedId = linkedSignal<string | null>(
+    () => this.#sortedTemplates()[0]?.id ?? null,
+  );
+  readonly #totals = signal<Record<string, TemplateTotals>>({});
 
-  readonly templates = computed(() => this.#templatesResource.value() ?? []);
   readonly selectedTemplateId = this.#selectedId.asReadonly();
   readonly isLoading = this.#templatesResource.isInitialLoading;
-  readonly hasValue = computed(() => this.templates().length > 0);
   readonly error = this.#templatesResource.error;
-  readonly templateTotalsMap = this.#templateTotalsMap.asReadonly();
-
-  readonly selectedTemplate = computed(() => {
-    const id = this.#selectedId();
-    if (!id) return null;
-    return this.templates().find((t) => t.id === id) || null;
-  });
-
-  readonly sortedTemplates = computed(() => {
-    const templates = this.templates();
-    return templates.toSorted((a, b) => {
-      if (a.isDefault && !b.isDefault) return -1;
-      if (!a.isDefault && b.isDefault) return 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-  });
+  readonly templates = computed<TemplateViewModel[]>(() =>
+    this.#sortedTemplates().map((template) => {
+      const totals = this.#totals()[template.id];
+      return {
+        template,
+        income: totals?.income ?? 0,
+        expenses: totals?.expenses ?? 0,
+        netBalance: totals?.netBalance ?? 0,
+        loading: !totals,
+      };
+    }),
+  );
 
   constructor() {
     effect(() => {
-      const templates = this.templates();
-      if (!templates.length) return;
-      const ids = templates.map((t) => t.id);
-      untracked(() => this.loadTemplateTotals(ids));
+      const ids = this.#sortedTemplates().map(({ id }) => id);
+      untracked(() => this.#loadTotals(ids));
     });
   }
 
@@ -103,26 +106,18 @@ export class TemplateStore {
     return lines;
   }
 
-  async loadTemplateTotals(templateIds: string[]): Promise<void> {
-    const current = this.#templateTotalsMap();
-    const toLoad = templateIds.filter((id) => !current[id]);
-    if (toLoad.length === 0) return;
-
+  async #loadTotals(templateIds: string[]): Promise<void> {
+    const toLoad = templateIds.filter((id) => !this.#totals()[id]);
     try {
-      const results = await Promise.all(
-        toLoad.map(async (id) => ({
+      const totals = await Promise.all(
+        toLoad.map(async (id) => [
           id,
-          lines: await this.loadTemplateLines(id),
-        })),
+          calculateTemplateTotals(await this.loadTemplateLines(id)),
+        ]),
       );
-
-      const newTotals = Object.fromEntries(
-        results.map(({ id, lines }) => [id, this.#calculateTotals(lines)]),
-      );
-
-      this.#templateTotalsMap.update((current) => ({
+      this.#totals.update((current) => ({
         ...current,
-        ...newTotals,
+        ...Object.fromEntries(totals),
       }));
     } catch (error: unknown) {
       this.#logger.error('Failed to load template totals', error);
@@ -131,10 +126,6 @@ export class TemplateStore {
 
   selectTemplate(templateId: string): void {
     this.#selectedId.set(templateId);
-  }
-
-  clearSelection(): void {
-    this.#selectedId.set(null);
   }
 
   reloadTemplates(): void {
@@ -151,16 +142,5 @@ export class TemplateStore {
     const result = await firstValueFrom(this.#budgetApi.generateBudgets$(data));
     this.#cache.written();
     return result;
-  }
-
-  #calculateTotals(lines: TemplateLine[]): TemplateTotals {
-    const income = BudgetFormulas.calculateTotalIncome(lines, []);
-    const totalExpenses = BudgetFormulas.calculateTotalExpenses(lines, []);
-    return {
-      income,
-      expenses: BudgetFormulas.calculateTotalExpenseOnly(lines, []),
-      savings: BudgetFormulas.calculateTotalSavings(lines, []),
-      netBalance: income - totalExpenses,
-    };
   }
 }
