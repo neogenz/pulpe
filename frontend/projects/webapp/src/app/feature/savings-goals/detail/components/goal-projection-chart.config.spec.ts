@@ -325,7 +325,11 @@ describe('buildGoalProjectionChartData', () => {
 
 describe('buildGoalProjectionChartOptions', () => {
   it('keeps the timeline sparse and hides the vertical accounting axis', () => {
-    const options = buildGoalProjectionChartOptions(theme);
+    const options = buildGoalProjectionChartOptions({
+      theme,
+      amountsHidden: false,
+      currency: 'CHF',
+    });
 
     expect(options?.scales?.['x']?.grid?.display).toBe(false);
     expect(options?.scales?.['y']?.display).toBe(false);

@@ -1,12 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import {
-  afterRenderEffect,
-  Component,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Chart, LinearScale, type ChartData } from 'chart.js';
 import {
@@ -21,11 +13,11 @@ import type { NetWorth } from 'pulpe-shared';
 import {
   CHART_FONT_FAMILY,
   formatCurrencyForAria,
+  injectThemeColors,
   resolveChartAnimation,
   resolveColors,
 } from '@core/chart/chart-theme';
 import { AppCurrencyPipe } from '@core/currency';
-import { ThemeService } from '@core/theme';
 import {
   buildNetWorthSankey,
   type SankeyNodeKind,
@@ -125,42 +117,27 @@ const LABEL_HEIGHT = 32;
   `,
 })
 export class NetWorthSankey {
-  readonly #doc = inject(DOCUMENT);
   readonly #transloco = inject(TranslocoService);
-  readonly #themeService = inject(ThemeService);
 
   readonly netWorth = input.required<NetWorth>();
 
   protected readonly chartType = 'sankey' as const;
-  protected readonly theme = signal<{
-    primary: string;
-    amber: string;
-    text: string;
-  } | null>(null);
+  protected readonly theme = injectThemeColors((doc) =>
+    resolveColors(
+      {
+        primary: 'var(--pulpe-financial-savings)',
+        amber: 'var(--pulpe-amber)',
+        text: 'var(--mat-sys-on-surface)',
+      },
+      doc,
+    ),
+  );
 
   readonly #sankey = computed(() => buildNetWorthSankey(this.netWorth()));
   protected readonly hasFlows = computed(() => this.#sankey().flows.length > 0);
   protected readonly isNetPositive = computed(
     () => this.netWorth().totals.net > 0,
   );
-
-  constructor() {
-    // The canvas cannot read CSS variables: resolve them again whenever the
-    // theme flips, after the render that applied the new theme class.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.theme.set(
-        resolveColors(
-          {
-            primary: 'var(--pulpe-financial-savings)',
-            amber: 'var(--pulpe-amber)',
-            text: 'var(--mat-sys-on-surface)',
-          },
-          this.#doc,
-        ),
-      );
-    });
-  }
 
   protected readonly chartData = computed<
     ChartData<'sankey', SankeyDataPoint[]>

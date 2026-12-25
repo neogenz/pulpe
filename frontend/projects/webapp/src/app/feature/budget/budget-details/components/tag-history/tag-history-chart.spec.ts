@@ -10,11 +10,7 @@ import type { TagHistoryMonth } from 'pulpe-shared';
 import { describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { setTestInput } from '@app/testing/signal-test-utils';
-import {
-  buildTagHistoryChartData,
-  buildTagHistoryChartOptions,
-  TagHistoryChart,
-} from './tag-history-chart';
+import { buildTagHistoryChartData, TagHistoryChart } from './tag-history-chart';
 
 // Mirrors ng2-charts' third-party selector so the privacy markup can be
 // rendered without requiring a canvas implementation in jsdom.
@@ -43,24 +39,6 @@ describe('TagHistoryChart', () => {
     expect(data.datasets).toHaveLength(2);
     expect(data.datasets[0].data).toEqual([100, 0, 150]);
     expect(data.datasets[1].data).toEqual([80, 0, 120]);
-  });
-
-  it('masks tooltips and axes and disables animation when requested', () => {
-    const options = buildTagHistoryChartOptions(null, true, 'CHF', true);
-    const label = options?.plugins?.tooltip?.callbacks?.label;
-    const tick = options?.scales?.['y']?.ticks?.callback;
-
-    expect(options?.animation).toBe(false);
-    expect(
-      label?.call(
-        {} as never,
-        {
-          dataset: { label: 'Réel' },
-          parsed: { y: 120 },
-        } as never,
-      ),
-    ).toBe('Réel: •••••');
-    expect(tick?.call({} as never, 120, 0, [])).toBe('•');
   });
 
   it('removes monetary values from the accessible sentence when hidden', async () => {

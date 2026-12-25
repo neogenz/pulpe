@@ -2,17 +2,14 @@ import type { ChartConfiguration } from 'chart.js';
 import type {
   SavingsGoalPlanMonth,
   SavingsPlanSimulationResult,
-  SupportedCurrency,
 } from 'pulpe-shared';
 import {
   type ChartThemeColors,
   colorWithAlpha,
   formatShortMonth,
-  formatCurrency,
-  CHART_FONT_FAMILY,
+  moneyChartOptions,
+  type MoneyChartStyle,
 } from '@core/chart/chart-theme';
-
-export const MASKED_VALUE = '•••••';
 
 export interface GoalProjectionChartLabels {
   target: string;
@@ -33,67 +30,30 @@ export interface GoalProjectionChartInput {
 }
 
 export function buildGoalProjectionChartOptions(
-  theme: ChartThemeColors | null,
-  amountsHidden = false,
-  currency: SupportedCurrency = 'CHF',
-  reducedMotion = false,
+  style: MoneyChartStyle,
 ): ChartConfiguration['options'] {
-  const tickColor = theme?.tickColor || undefined;
-  const tooltipBg = theme?.tooltipBg || undefined;
-
+  const options = moneyChartOptions({ ...style, hasLargeTooltip: true });
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: reducedMotion ? false : undefined,
+    ...options,
     interaction: { mode: 'index', intersect: false },
     layout: { padding: { top: 8, right: 16, left: 4 } },
     elements: {
       line: { cubicInterpolationMode: 'monotone', borderWidth: 2 },
       point: { radius: 0, hoverRadius: 4 },
     },
-    plugins: {
-      legend: {
-        display: false,
-      },
-      tooltip: {
-        backgroundColor: tooltipBg,
-        padding: 12,
-        titleFont: { size: 14, family: CHART_FONT_FAMILY },
-        bodyFont: { size: 14, family: CHART_FONT_FAMILY, weight: 'bold' },
-        displayColors: true,
-        callbacks: {
-          label: function (context: {
-            dataset: { label?: string };
-            parsed: { y: number | null };
-          }) {
-            let label = context.dataset.label || '';
-            if (label) label += ': ';
-            if (context.parsed.y !== null) {
-              label += amountsHidden
-                ? MASKED_VALUE
-                : formatCurrency(context.parsed.y, currency);
-            }
-            return label;
-          },
-        },
-      },
-    },
+    plugins: { ...options.plugins, legend: { display: false } },
     scales: {
       x: {
         border: { display: false },
         grid: { display: false, drawTicks: false },
         ticks: {
-          font: { family: CHART_FONT_FAMILY, size: 11 },
-          color: tickColor,
+          ...options.scales.x.ticks,
           maxRotation: 0,
           autoSkipPadding: 12,
           padding: 8,
         },
       },
-      y: {
-        display: false,
-        grid: { display: false },
-      },
+      y: { display: false },
     },
   };
 }

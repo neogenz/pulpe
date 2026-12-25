@@ -1,7 +1,4 @@
-import { DOCUMENT } from '@angular/common';
 import {
-  afterNextRender,
-  afterRenderEffect,
   Component,
   computed,
   inject,
@@ -9,7 +6,6 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { Plugin } from 'chart.js';
 import { TranslocoService } from '@jsverse/transloco';
@@ -19,11 +15,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import {
-  type ChartThemeColors,
-  formatCurrency,
-  resolveChartThemeColors,
-} from '@core/chart/chart-theme';
+import { formatCurrency, injectChartTheme } from '@core/chart/chart-theme';
 import {
   buildGoalProjectionChartData,
   buildGoalProjectionChartOptions,
@@ -135,8 +127,6 @@ import {
   `,
 })
 export class GoalProjectionChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #transloco = inject(TranslocoService);
@@ -148,8 +138,7 @@ export class GoalProjectionChart {
   readonly confirmed = input.required<number>();
   readonly projected = input.required<number>();
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-  readonly #reducedMotion = signal(false);
+  readonly #theme = injectChartTheme();
   protected readonly isThemeResolved = computed(() => this.#theme() !== null);
   readonly #hiddenSeries = signal<ReadonlySet<GoalProjectionSeries>>(new Set());
 
@@ -167,28 +156,12 @@ export class GoalProjectionChart {
     'savingsGoals.plan.chartCurrentPeriod',
   );
 
-  constructor() {
-    afterNextRender(() => {
-      this.#reducedMotion.set(
-        this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
-          .matches ?? false,
-      );
-    });
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
-
   readonly chartOptions = computed(() =>
-    buildGoalProjectionChartOptions(
-      this.#theme(),
-      this.#amountsVisibility.amountsHidden(),
-      this.currency(),
-      this.#reducedMotion(),
-    ),
+    buildGoalProjectionChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.currency(),
+    }),
   );
 
   readonly chartData = computed(() => {

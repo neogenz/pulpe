@@ -8,13 +8,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
+import { MASKED_VALUE } from '@core/chart/chart-theme';
 import { TagApi } from '@core/tag';
 import { StateCard } from '@ui/state-card/state-card';
 import type { SupportedCurrency, Tag, TagHistoryMonths } from 'pulpe-shared';
 import { TagHistoryChart } from './tag-history-chart';
 import { Amount } from '@ui/amount/amount';
-
-const MASKED_VALUE = '•••••';
 
 export interface TagHistoryDialogData {
   tags: readonly Tag[];

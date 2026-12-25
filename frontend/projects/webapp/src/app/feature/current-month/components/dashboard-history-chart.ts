@@ -1,33 +1,25 @@
 import {
-  afterRenderEffect,
   Component,
   computed,
   inject,
   input,
   LOCALE_ID,
   output,
-  signal,
 } from '@angular/core';
 import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
 import {
-  type ChartThemeColors,
-  resolveChartThemeColors,
   colorWithAlpha,
-  formatShortMonth,
-  formatCurrency,
   formatCurrencyForAria,
-  CHART_FONT_FAMILY,
-  resolveChartAnimation,
-  formatAxisTick,
+  formatShortMonth,
+  injectChartTheme,
+  moneyChartOptions,
 } from '@core/chart/chart-theme';
 
 @Component({
@@ -97,8 +89,6 @@ import {
   `,
 })
 export class DashboardHistoryChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
@@ -122,16 +112,7 @@ export class DashboardHistoryChart {
     'currentMonth.historyAvgIncomeLabel',
   );
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-
-  constructor() {
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
+  readonly #theme = injectChartTheme();
 
   readonly hasData = computed(
     () => this.#theme() !== null && this.history().length > 0,
@@ -237,95 +218,19 @@ export class DashboardHistoryChart {
   });
 
   readonly chartOptions = computed<ChartConfiguration['options']>(() => {
-    const theme = this.#theme();
-    const isHidden = this.#amountsVisibility.amountsHidden();
-    const currency = this.#userSettings.currency();
-    const tickColor = theme?.tickColor || undefined;
-    const gridColor = theme?.gridColor || undefined;
-    const tooltipBg = theme?.tooltipBg || undefined;
-
+    const options = moneyChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.#userSettings.currency(),
+      tickSize: 12,
+    });
+    const { x, y } = options.scales;
     return {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: resolveChartAnimation(),
-      plugins: {
-        legend: {
-          display: true,
-          position: 'top',
-          align: 'end',
-          labels: {
-            usePointStyle: true,
-            boxWidth: 8,
-            boxHeight: 8,
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-        tooltip: {
-          mode: 'index',
-          intersect: false,
-          backgroundColor: tooltipBg,
-          titleFont: { family: CHART_FONT_FAMILY },
-          bodyFont: { family: CHART_FONT_FAMILY },
-          callbacks: {
-            label: (context) => {
-              let label = context.dataset.label || '';
-              if (label) {
-                label += ': ';
-              }
-              if (context.parsed.y !== null) {
-                label += isHidden
-                  ? '•••••'
-                  : formatCurrency(context.parsed.y, currency);
-              }
-              return label;
-            },
-          },
-        },
-      },
+      ...options,
+      interaction: { mode: 'index', intersect: false },
       scales: {
-        x: {
-          display: true,
-          grid: {
-            display: false,
-          },
-          border: {
-            display: false,
-          },
-          ticks: {
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-        y: {
-          display: true,
-          grid: {
-            color: gridColor,
-          },
-          border: {
-            display: false,
-            dash: [4, 4],
-          },
-          ticks: {
-            callback: (value) => {
-              if (isHidden) return '•';
-              if (typeof value !== 'number') return value;
-              return formatAxisTick(value, currency);
-            },
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-      },
-      interaction: {
-        intersect: false,
-        mode: 'index',
+        x: { ...x, border: { display: false } },
+        y: { ...y, border: { display: false, dash: [4, 4] } },
       },
     };
   });

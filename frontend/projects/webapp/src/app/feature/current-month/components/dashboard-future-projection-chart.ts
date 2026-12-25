@@ -1,14 +1,11 @@
 import {
-  afterRenderEffect,
   Component,
   computed,
   inject,
   input,
   LOCALE_ID,
   output,
-  signal,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { UserSettingsStore } from '@core/user-settings';
@@ -16,15 +13,13 @@ import { StateCard } from '@ui/state-card/state-card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { ChartType } from 'chart.js';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
 import {
-  type ChartThemeColors,
-  resolveChartThemeColors,
-  formatShortMonth,
   formatCurrencyForAria,
+  formatShortMonth,
+  injectChartTheme,
 } from '@core/chart/chart-theme';
 import {
   buildProjectionChartOptions,
@@ -143,8 +138,6 @@ import {
   `,
 })
 export class DashboardFutureProjectionChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
@@ -161,16 +154,7 @@ export class DashboardFutureProjectionChart {
     'currentMonth.projectionCumulatedSavingsLabel',
   );
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-
-  constructor() {
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
+  readonly #theme = injectChartTheme();
 
   readonly hasData = computed(() => {
     const data = this.forecasts();
@@ -201,11 +185,11 @@ export class DashboardFutureProjectionChart {
   readonly chartType: ChartType = 'line';
 
   readonly chartOptions = computed(() =>
-    buildProjectionChartOptions(
-      this.#theme(),
-      this.#amountsVisibility.amountsHidden(),
-      this.#userSettings.currency(),
-    ),
+    buildProjectionChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.#userSettings.currency(),
+    }),
   );
 
   readonly chartData = computed(() =>

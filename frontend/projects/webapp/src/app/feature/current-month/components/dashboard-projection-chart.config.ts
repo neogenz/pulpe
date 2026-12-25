@@ -1,106 +1,21 @@
 import type { Chart, ChartConfiguration } from 'chart.js';
-import type { SupportedCurrency } from 'pulpe-shared';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
 import {
   type ChartThemeColors,
   colorWithAlpha,
   formatShortMonth,
-  formatCurrency,
-  CHART_FONT_FAMILY,
-  resolveChartAnimation,
-  formatAxisTick,
+  moneyChartOptions,
+  type MoneyChartStyle,
 } from '@core/chart/chart-theme';
 
 export function buildProjectionChartOptions(
-  theme: ChartThemeColors | null,
-  amountsHidden = false,
-  currency: SupportedCurrency = 'CHF',
+  style: MoneyChartStyle,
 ): ChartConfiguration['options'] {
-  const tickColor = theme?.tickColor || undefined;
-  const gridColor = theme?.gridColor || undefined;
-  const tooltipBg = theme?.tooltipBg || undefined;
-
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: resolveChartAnimation(),
+    ...moneyChartOptions({ ...style, hasLargeTooltip: true }),
     elements: {
-      line: {
-        tension: 0.4,
-        borderWidth: 3,
-      },
-      point: {
-        radius: 4,
-        hoverRadius: 6,
-      },
-    },
-    plugins: {
-      legend: {
-        display: true,
-        position: 'top',
-        align: 'end',
-        labels: {
-          usePointStyle: true,
-          boxWidth: 8,
-          boxHeight: 8,
-          font: { family: CHART_FONT_FAMILY },
-          color: tickColor,
-        },
-      },
-      tooltip: {
-        backgroundColor: tooltipBg,
-        padding: 12,
-        titleFont: { size: 14, family: CHART_FONT_FAMILY },
-        bodyFont: { size: 14, family: CHART_FONT_FAMILY, weight: 'bold' },
-        displayColors: true,
-        callbacks: {
-          label: function (context: {
-            dataset: { label?: string };
-            parsed: { y: number | null };
-          }) {
-            let label = context.dataset.label || '';
-            if (label) {
-              label += ': ';
-            }
-            if (context.parsed.y !== null) {
-              label += amountsHidden
-                ? '•••••'
-                : formatCurrency(context.parsed.y, currency);
-            }
-            return label;
-          },
-        },
-      },
-    },
-    scales: {
-      x: {
-        grid: {
-          display: false,
-        },
-        ticks: {
-          font: {
-            family: CHART_FONT_FAMILY,
-            size: 11,
-          },
-          color: tickColor,
-        },
-      },
-      y: {
-        grid: {
-          color: gridColor,
-        },
-        ticks: {
-          font: {
-            family: CHART_FONT_FAMILY,
-            size: 11,
-          },
-          color: tickColor,
-          callback: function (value: string | number) {
-            if (amountsHidden) return '•';
-            return formatAxisTick(Number(value), currency);
-          },
-        },
-      },
+      line: { tension: 0.4, borderWidth: 3 },
+      point: { radius: 4, hoverRadius: 6 },
     },
   };
 }
