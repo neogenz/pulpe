@@ -383,6 +383,18 @@ describe('full budget list', () => {
     ]);
   });
 
+  it('gives the same totals as the sparse list', async () => {
+    addWinterMonths();
+    addSeparatedMovements('2026-02');
+    addLine('2026-01', { kind: 'saving', amount: 'enc:7' });
+    const totals = (
+      await sparseList({ fields: 'totalIncome,totalExpenses,totalSavings' })
+    ).map(({ id: _id, ...month }) => month);
+
+    expect(totals[0].totalSavings).toBe(7);
+    expect(await fullList()).toMatchObject(totals);
+  });
+
   it.each([
     ['prévision', addLine],
     ['movement', addTransaction],
@@ -401,6 +413,11 @@ describe('full budget list', () => {
       ]);
       expect(warn.mock.calls.map(([context]) => context.budgetId)).toEqual([
         '2026-02',
+      ]);
+      expect(budgets.map((b) => 'totalExpenses' in b)).toEqual([
+        true,
+        false,
+        true,
       ]);
     },
   );
@@ -432,6 +449,7 @@ describe('full budget list', () => {
     const budgets = await fullList();
 
     expect(budgets.map((b) => cents(b.remaining))).toEqual([1000, 2000, 3000]);
+    expect(budgets[0]).not.toHaveProperty('totalIncome');
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });

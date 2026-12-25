@@ -111,6 +111,12 @@ export const budgetSchema = z.object({
   // totalExpenses inclut les savings via la logique d'enveloppe
   // Correspond au "Disponible CHF" de la barre de progression
   remaining: z.number().optional(),
+  // The month's totals without the rollover, in the full list of budgets only;
+  // totalExpenses includes the savings. Absent, never 0, when an amount of the
+  // month could not be read or the server is older.
+  totalIncome: z.number().optional(),
+  totalExpenses: z.number().optional(),
+  totalSavings: z.number().optional(),
   // previousBudgetId : Budget source du rollover pour traçabilité
   previousBudgetId: z.uuid().nullable().optional(),
   createdAt: z.iso.datetime({ offset: true }),

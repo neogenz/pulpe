@@ -6,7 +6,7 @@ import { BudgetFormulas } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   Budget,
-  BudgetWithRemaining,
+  ListedBudget,
   MonthMovements,
 } from '../domain/budget.entity';
 
@@ -19,7 +19,7 @@ export class FindAllBudgetsUseCase {
   ) {}
 
   /** Every month, newest first. The stored balance answers for a month whose movements cannot be read. */
-  async execute(user: AuthenticatedUser): Promise<BudgetWithRemaining[]> {
+  async execute(user: AuthenticatedUser): Promise<ListedBudget[]> {
     const [budgets, movements] = await Promise.all([
       this.repo.fetchBudgets(),
       this.repo.fetchMonthMovements().catch((error: unknown) => {
@@ -37,29 +37,38 @@ export class FindAllBudgetsUseCase {
 
     return budgets.map((budget) => {
       const { rollover } = BudgetFormulas.calculateRollover(budgets, budget.id);
-      const balance = this.#currentBalance(budget, movements.get(budget.id));
-      return { ...budget, remaining: balance + rollover };
+      const totals = this.#totalsOf(budget, movements.get(budget.id));
+      return {
+        ...budget,
+        remaining:
+          (totals?.endingBalance ?? budget.endingBalance ?? 0) + rollover,
+        ...(totals && {
+          totalIncome: totals.totalIncome,
+          totalExpenses: totals.totalExpenses,
+          totalSavings: totals.totalSavings,
+        }),
+      };
     });
   }
 
-  #currentBalance(budget: Budget, month?: MonthMovements): number {
-    if (month && !month.hasUnreadableAmount) {
+  /** `undefined` when an amount is missing: a partial total would be shown as the real one. */
+  #totalsOf(budget: Budget, month?: MonthMovements) {
+    if (!month) return undefined;
+    if (!month.hasUnreadableAmount) {
       return BudgetFormulas.calculateAllMetrics(
         month.budgetLines,
         month.transactions,
-      ).endingBalance;
-    }
-    if (month) {
-      this.logger.warn(
-        {
-          budgetId: budget.id,
-          month: budget.month,
-          year: budget.year,
-          operation: 'enrichBudgetsWithRemaining',
-        },
-        'Used the stored ending balance: an amount of this month could not be decrypted',
       );
     }
-    return budget.endingBalance ?? 0;
+    this.logger.warn(
+      {
+        budgetId: budget.id,
+        month: budget.month,
+        year: budget.year,
+        operation: 'enrichBudgetsWithRemaining',
+      },
+      'Used the stored ending balance: an amount of this month could not be decrypted',
+    );
+    return undefined;
   }
 }

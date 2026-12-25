@@ -62,11 +62,12 @@ export interface EarlierSeparatedMonth {
   separatedAccounts: SeparatedAccountSection[];
 }
 
-/**
- * Domain composite — `Budget` enriched with the rolling computed `remaining` value
- * (used by `find-all-budgets` to return the dashboard list).
- */
-export type BudgetWithRemaining = Budget & { remaining: number };
+/** A month of the full list; its totals are absent when one of its amounts could not be read. */
+export type ListedBudget = Budget &
+  Pick<BudgetMonthSummary, 'remaining'> &
+  Partial<
+    Pick<BudgetMonthSummary, 'totalIncome' | 'totalExpenses' | 'totalSavings'>
+  >;
 
 /**
  * Domain composite — `Budget` plus full relations and rollover/previousBudgetId.
