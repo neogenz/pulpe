@@ -9,7 +9,7 @@ Prérequis : Xcode, XcodeGen et un simulateur iOS compatible.
 
 ```bash
 cd ios
-xcodegen generate
+xcodegen generate --use-cache
 open Pulpe.xcodeproj
 ```
 

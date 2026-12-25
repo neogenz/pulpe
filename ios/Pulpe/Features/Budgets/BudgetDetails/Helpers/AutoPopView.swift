@@ -6,11 +6,8 @@ import SwiftUI
 /// freshly-pushed page), then re-checks `isStillEmpty` and dismisses if
 /// still empty.
 ///
-/// Centralises the `Task.sleep`-based autopop pattern previously duplicated
-/// across `BudgetLineDetailPage` and
-/// `MovementSheet`. The grace window comes from
-/// `DesignTokens.Animation.autoPopGraceMs` so the timing is configurable
-/// from one place.
+/// The grace window comes from `DesignTokens.Animation.autoPopGraceMs` so the
+/// timing is configurable from one place.
 struct AutoPopView: View {
     let isStillEmpty: () -> Bool
 

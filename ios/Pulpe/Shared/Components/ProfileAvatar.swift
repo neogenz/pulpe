@@ -5,8 +5,7 @@ import SwiftUI
 /// glyph. The fallback also shows while the photo loads, so the avatar is never blank.
 ///
 /// The caller owns the shadow — the dashboard button carries one, the account header
-/// sits flat on the sheet. Defaults reproduce the dashboard avatar; the account header
-/// overrides the four visual inputs.
+/// sits flat on the sheet.
 struct ProfileAvatar: View {
     let firstName: String?
     let email: String?

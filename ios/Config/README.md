@@ -27,6 +27,10 @@ Each environment file includes its optional `*.secrets.xcconfig` using:
 - `API_BASE_URL`
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
+- `POSTHOG_API_KEY`
+- `POSTHOG_HOST`
+- `POSTHOG_ENABLED`
+- `POSTHOG_SESSION_REPLAY_ENABLED`
 
 ## Never put in iOS config
 

@@ -31,7 +31,7 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 - **Files**: `App/Navigation/DeepLinkHandler.swift`, `App/Navigation/DeepLinkDestination.swift`
 
 ### StartupCoordinator (Actor)
-- **Owns**: Single-flight auth resolution (a second `start` cancels the first), startup timeout
+- **Owns**: The cold start: maintenance check, session validation, post-auth destination. Single-flight (a second `start` cancels the first), with a startup timeout
 - **Purpose**: Prevents race conditions during cold-start authentication
 - **Key method**: `start(context:)`
 - **Timeout**: 30 seconds default (`defaultTimeout`), configurable via init for testing
@@ -53,10 +53,10 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 - **File**: `App/Auth/OnboardingBootstrapper.swift`
 
 ### SessionLifecycleCoordinator
-- **Owns**: Cold start biometric/regular session validation, background lock state (`backgroundDate`), foreground session restoration (`isRestoringSession`)
-- **Called by**: `AppState.checkAuthState()`, `AppState.handleEnterBackground()`, `AppState.handleEnterForeground()`, `AppState.loginWithBiometric()`
-- **Key methods**: `attemptBiometricSessionValidation()`, `attemptRegularSessionValidation()`, `handleEnterBackground()`, `handleEnterForeground(authState:)`
-- **Returns**: Typed result enums (`ColdStartResult`, `ForegroundResult`) for AppState to map into state transitions
+- **Owns**: Background lock state (`backgroundDate`), foreground session restoration (`isRestoringSession`)
+- **Called by**: `AppState.handleEnterBackground()`, `AppState.prepareForForeground()`, `AppState.handleEnterForeground()`
+- **Key methods**: `handleEnterBackground()`, `handleEnterForeground(authState:)`
+- **Returns**: `ForegroundResult`, which AppState maps into state transitions
 - **File**: `App/Auth/SessionLifecycleCoordinator.swift`
 
 ### AppRuntimeCoordinator (`@Observable @MainActor`)
@@ -68,7 +68,7 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 ### SessionDataResetting (Protocol)
 - **Owns**: Atomic reset of feature stores during session teardown
 - **Purpose**: Makes `resetSession()` transactional — stores reset inside AppState, not reactively from the view
-- **Production impl**: `LiveSessionDataResetter` (resets `CurrentMonthStore`, `BudgetListStore`, `DashboardStore`)
+- **Production impl**: `LiveSessionDataResetter`; its `resetStores()` is the list of what a sign-out empties
 - **File**: `App/SessionDataResetting.swift`
 - **Injected**: Set on `AppState.sessionDataResetter` in `PulpeApp.init()` after store creation
 
@@ -83,23 +83,6 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 - `.recoveryInitiated` and `.recoveryCancelled`: `startRecovery()`, `cancelRecovery()`
 - `.maintenanceDetected` (a 503 answer): shows the maintenance screen from any authentication screen, and does nothing on the main screen, so a 503 mid-session never ejects the user
 - every other event goes through `AppFlowEventQueue`, one at a time, in order (`handleAsyncEvent(_:)`)
-
-### Race Condition Prevention
-Before the event queue, concurrent events could cause state inconsistencies:
-```
-// BEFORE (fire-and-forget Tasks)
-Task { await handleAsyncEvent(.logoutRequested) }  // starts logout
-Task { await handleAsyncEvent(.recoveryCompleted) }  // starts recovery completion
-// Both run concurrently → undefined final state
-```
-
-With the event queue:
-```
-// AFTER (serialized queue)
-eventQueue.enqueue(.logoutRequested)    // queued first
-eventQueue.enqueue(.recoveryCompleted)  // queued second, waits for logout
-// Logout completes, then recovery completes → deterministic final state
-```
 
 ## Startup Timeout
 
@@ -187,37 +170,9 @@ All transitions into `authenticated` go through `enterAuthenticated(context:)`:
 
 ## AuthCompletionContext
 
-Each call site that transitions to `authenticated` passes a typed context. This context is used for:
-- Debug logging (written to `Logger.auth`)
-- Passing a `reason` string to `BiometricManager.enable(source:reason:)`
+Each call site that transitions to `authenticated` passes a typed context (`AppState.AuthCompletionContext`). Its raw value goes to `Logger.auth` and is the `reason` of `BiometricManager.enable(source:reason:)`.
 
-| Case | Raw value | Trigger |
-|------|-----------|---------|
-| `.pinSetup` | `pin_setup` | User completes first-time PIN setup |
-| `.pinEntry` | `pin_entry` | User enters correct PIN at login |
-| `.pinRecovery` | `pin_recovery` | User completes PIN recovery flow |
-| `.recoveryKeyConflict` | `recovery_key_conflict` | Recovery key conflict resolved |
-| `.recoveryKeyError` | `recovery_key_error` | Recovery key error dismissed |
-| `.recoveryKeyDeclined` | `recovery_key_declined` | User declines recovery key consent |
-| `.recoveryKeyPresented` | `recovery_key_presented` | User acknowledges recovery key presentation |
-| `.directAuthenticated` | `direct_authenticated` | `resolvePostAuth` routes directly to authenticated (no PIN/recovery flow) |
-
-### `allowsAutomaticEnrollment` property
-
-Each context declares whether it is eligible to trigger the automatic Face ID enrollment prompt:
-
-| Case | `allowsAutomaticEnrollment` |
-|------|---------------------------|
-| `.pinSetup` | `true` |
-| `.pinEntry` | `true` |
-| `.pinRecovery` | `true` |
-| `.recoveryKeyConflict` | `true` |
-| `.recoveryKeyError` | `true` |
-| `.recoveryKeyDeclined` | `true` |
-| `.recoveryKeyPresented` | `true` |
-| `.directAuthenticated` | `false` |
-
-Only `.directAuthenticated` returns `false`, blocking automatic enrollment for the direct biometric login path (where the user just authenticated via Face ID, so prompting again would be redundant).
+Its `allowsAutomaticEnrollment` says whether the automatic Face ID prompt may follow. Only `.directAuthenticated` returns `false`: on the direct biometric login path the user just authenticated via Face ID, so prompting again would be redundant.
 
 ## RecoveryFlowState
 
