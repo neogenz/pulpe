@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { type MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Tag } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { TagStore } from '@core/tag';
 import { TagPicker } from './tag-picker';
 
@@ -34,7 +32,7 @@ describe('TagPicker', () => {
     const testForm = TestBed.runInInjectionContext(() => form(model));
     fixture = TestBed.createComponent(TagPicker);
     component = fixture.componentInstance;
-    setTestInput(component.control, testForm.tagIds);
+    fixture.componentRef.setInput('control', testForm.tagIds);
     fixture.detectChanges();
   }
 
@@ -43,8 +41,6 @@ describe('TagPicker', () => {
     TestBed.configureTestingModule({
       imports: [TagPicker],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: TagStore, useValue: tagStore },
         { provide: MatSnackBar, useValue: { open: () => undefined } },
       ],

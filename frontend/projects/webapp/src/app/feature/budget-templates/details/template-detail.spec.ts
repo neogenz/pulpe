@@ -4,7 +4,6 @@ import localeDeCH from '@angular/common/locales/de-CH';
 import { TestBed } from '@angular/core/testing';
 import {
   ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
   signal,
   computed,
   Component,
@@ -40,7 +39,6 @@ import {
   createMockBudgetTemplate,
   createMockTemplateLine,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 registerLocaleData(localeDeCH, 'de-CH');
 
@@ -204,8 +202,6 @@ describe('TemplateDetail', () => {
       imports: [TemplateDetail],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         provideRouter([]),
         TransactionLabelPipe,
         { provide: TemplateDetailsStore, useValue: mockStore },

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import {
   HttpClient,
   HttpHeaders,
@@ -30,7 +29,6 @@ describe('httpErrorInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
         provideHttpClientTesting(),
         { provide: PostHogService, useValue: { captureException } },

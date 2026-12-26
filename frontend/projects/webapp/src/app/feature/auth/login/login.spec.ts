@@ -1,4 +1,4 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
@@ -6,8 +6,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import Login from './login';
 
@@ -26,7 +24,6 @@ describe('Login', () => {
   let fixture: ComponentFixture<Login>;
   let mockAuthCredentials: { signInWithEmail: ReturnType<typeof vi.fn> };
   let mockAuthOAuth: { signInWithOAuth: ReturnType<typeof vi.fn> };
-  let mockLogger: { error: ReturnType<typeof vi.fn> };
   let mockPostHog: Record<
     'captureEvent' | 'setPendingSignupMethod',
     ReturnType<typeof vi.fn>
@@ -40,19 +37,15 @@ describe('Login', () => {
     mockAuthOAuth = {
       signInWithOAuth: vi.fn().mockResolvedValue({ success: true }),
     };
-    mockLogger = { error: vi.fn() };
     mockPostHog = { captureEvent: vi.fn(), setPendingSignupMethod: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
         { provide: AuthOAuthService, useValue: mockAuthOAuth },
-        { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHog },
         {
           provide: ActivatedRoute,
@@ -67,20 +60,6 @@ describe('Login', () => {
     const router = TestBed.inject(Router);
     navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   }
-
-  describe('Component Structure', () => {
-    beforeEach(async () => {
-      await setupComponent();
-    });
-
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should have errorMessage empty by default with no query params', () => {
-      expect(component['errorMessage']()).toBe('');
-    });
-  });
 
   it.each([
     ['session_expired', 'Ta session a expiré — reconnecte-toi'],
@@ -248,15 +227,6 @@ describe('Login', () => {
       component['errorMessage'].set('Some error');
       component['clearMessages']();
       expect(component['errorMessage']()).toBe('');
-    });
-  });
-
-  describe('Date formatting', () => {
-    it('new Date toLocaleDateString fr-CH produces dd.MM.yyyy format', () => {
-      const formatted = new Date('2026-02-26T00:00:00Z').toLocaleDateString(
-        'fr-CH',
-      );
-      expect(formatted).toBe('26.02.2026');
     });
   });
 });

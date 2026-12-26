@@ -1,6 +1,6 @@
 import { formatNumber } from '@angular/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ANALYTICS_EVENTS,
@@ -8,7 +8,6 @@ import {
   type ReconcileGuideOutcome,
 } from 'pulpe-shared';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { ReconcileGuide } from './reconcile-guide';
@@ -18,8 +17,6 @@ function setup(source: GuideSource = 'auto') {
   TestBed.configureTestingModule({
     imports: [ReconcileGuide],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: PostHogService, useValue: postHog },
       { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
     ],

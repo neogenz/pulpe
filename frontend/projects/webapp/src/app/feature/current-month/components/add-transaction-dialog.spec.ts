@@ -1,8 +1,4 @@
-import {
-  ApplicationRef,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -19,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject } from 'rxjs';
 import type { SupportedCurrency } from 'pulpe-shared';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { TagStore } from '@core/tag';
@@ -32,6 +27,7 @@ import {
   AddTransactionForm,
   type TransactionFormData,
 } from './add-transaction-form';
+import { settled } from '@app/testing/settled';
 
 const FRAMES = ['bottom sheet', 'dialog'] as const;
 
@@ -60,8 +56,6 @@ async function configure(
   TestBed.configureTestingModule({
     imports: [AddTransactionDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       frame === 'dialog'
         ? { provide: MatDialogRef, useValue: ref }
         : { provide: MatBottomSheetRef, useValue: ref },
@@ -125,8 +119,6 @@ async function configure(
 async function openThroughMaterial() {
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       {
         provide: UserSettingsStore,
         useValue: {
@@ -148,7 +140,7 @@ async function openThroughMaterial() {
       effectMonth: () => null,
     } satisfies AddTransactionDialogData,
   });
-  await TestBed.inject(ApplicationRef).whenStable();
+  await settled();
   TestBed.tick();
 
   return document.querySelector('mat-bottom-sheet-container') as HTMLElement;

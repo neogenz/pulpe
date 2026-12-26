@@ -69,66 +69,20 @@ describe('updateTaggedEntity', () => {
     ).resolves.toEqual(row);
   });
 
-  it('should map the stable parent error to the entity 404', async () => {
-    const error = { code: 'P0001', message: 'Budget line not found' };
+  it.each([
+    ['P0001', 'Budget line not found', 'ERR_BUDGET_LINE_NOT_FOUND'],
+    ['23503', 'tag rejected', 'ERR_TAG_NOT_FOUND'],
+    ['42501', 'tag rejected', 'ERR_TAG_NOT_FOUND'],
+    ['23505', 'duplicate', 'ERR_BUDGET_LINE_ALREADY_EXISTS'],
+    ['P0001', 'Savings goal access denied', 'ERR_SAVINGS_GOAL_NOT_FOUND'],
+    // An arbitrated deadlock is a conflict that the client replays.
+    ['40P01', 'deadlock detected', 'ERR_CONCURRENT_MODIFICATION'],
+    ['08006', 'connection lost', 'ERR_BUDGET_LINE_UPDATE_FAILED'],
+  ])('should map %s « %s » to %s', async (code, message, expected) => {
+    const error = { code, message };
     await expect(
       updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_NOT_FOUND',
-      cause: error,
-    });
-  });
-
-  for (const code of ['23503', '42501']) {
-    it(`should map ${code} to TAG_NOT_FOUND`, async () => {
-      const error = { code, message: 'tag rejected' };
-      await expect(
-        updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-      ).rejects.toMatchObject({
-        code: 'ERR_TAG_NOT_FOUND',
-        cause: error,
-      });
-    });
-  }
-
-  it('should preserve duplicate conflicts', async () => {
-    const error = { code: '23505', message: 'duplicate' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_ALREADY_EXISTS',
-      cause: error,
-    });
-  });
-
-  it('should preserve savings-goal access errors', async () => {
-    const error = { code: 'P0001', message: 'Savings goal access denied' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_SAVINGS_GOAL_NOT_FOUND',
-      cause: error,
-    });
-  });
-
-  it('should map an arbitrated deadlock to a conflict the client replays', async () => {
-    const error = { code: '40P01', message: 'deadlock detected' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_CONCURRENT_MODIFICATION',
-      cause: error,
-    });
-  });
-
-  it('should map unexpected errors to the repository fallback', async () => {
-    const error = { code: '08006', message: 'connection lost' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_UPDATE_FAILED',
-      cause: error,
-    });
+    ).rejects.toMatchObject({ code: expected, cause: error });
   });
 });
 

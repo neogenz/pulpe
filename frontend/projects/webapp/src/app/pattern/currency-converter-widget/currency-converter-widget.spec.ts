@@ -1,10 +1,8 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { CurrencyConverterService } from '@core/currency';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { CurrencyConverterWidget } from './currency-converter-widget';
 import { CURRENCY_METADATA } from 'pulpe-shared';
@@ -22,19 +20,13 @@ const SEL = {
   errRequired: '[data-testid="converter-amount-required-error"]',
 } as const;
 
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 interface MockConverter {
   fetchRate: ReturnType<typeof vi.fn>;
   convert: ReturnType<typeof vi.fn>;
 }
 
 function providers(mock: MockConverter) {
-  return [
-    provideZonelessChangeDetection(),
-    ...provideTranslocoForTest(),
-    { provide: CurrencyConverterService, useValue: mock },
-  ];
+  return [{ provide: CurrencyConverterService, useValue: mock }];
 }
 
 function createMockConverter(
@@ -75,9 +67,11 @@ async function flushUi(fixture: ComponentFixture<unknown>): Promise<void> {
 })
 class CurrencyConverterHostSameStatic {}
 
-function bindChfEur(widget: CurrencyConverterWidget): void {
-  setTestInput(widget.savedCurrency, 'CHF');
-  setTestInput(widget.draftCurrency, 'EUR');
+function bindChfEur({
+  componentRef,
+}: ComponentFixture<CurrencyConverterWidget>): void {
+  componentRef.setInput('savedCurrency', 'CHF');
+  componentRef.setInput('draftCurrency', 'EUR');
 }
 
 describe('CurrencyConverterWidget', () => {
@@ -93,7 +87,7 @@ describe('CurrencyConverterWidget', () => {
       }).compileComponents();
 
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
     });
@@ -108,7 +102,7 @@ describe('CurrencyConverterWidget', () => {
     it('should show converted amount and call convert with the fetched rate', async () => {
       mock.fetchRate.mockResolvedValue({ rate: 1.1 });
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       await flushUi(fixture);
@@ -125,7 +119,7 @@ describe('CurrencyConverterWidget', () => {
     it('should show rate info when a cross-currency rate is available', async () => {
       mock.fetchRate.mockResolvedValue({ rate: 1.23456 });
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       await flushUi(fixture);
@@ -144,7 +138,7 @@ describe('CurrencyConverterWidget', () => {
       mock.fetchRate.mockReturnValue(pending);
 
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       TestBed.flushEffects();
@@ -164,7 +158,7 @@ describe('CurrencyConverterWidget', () => {
       mock.fetchRate.mockRejectedValueOnce(new Error('network'));
 
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       await flushUi(fixture);
@@ -229,8 +223,7 @@ describe('CurrencyConverterWidget', () => {
       }).compileComponents();
 
       const fixture = TestBed.createComponent(CurrencyConverterWidget);
-      const w = fixture.componentInstance;
-      bindChfEur(w);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       await flushUi(fixture);
@@ -238,8 +231,8 @@ describe('CurrencyConverterWidget', () => {
       expect(mock.fetchRate).toHaveBeenCalledWith('CHF', 'EUR');
       mock.fetchRate.mockClear();
 
-      setTestInput(w.savedCurrency, 'EUR');
-      setTestInput(w.draftCurrency, 'CHF');
+      fixture.componentRef.setInput('savedCurrency', 'EUR');
+      fixture.componentRef.setInput('draftCurrency', 'CHF');
       TestBed.flushEffects();
       fixture.detectChanges();
       await flushUi(fixture);
@@ -262,7 +255,7 @@ describe('CurrencyConverterWidget', () => {
       }).compileComponents();
 
       fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       w = fixture.componentInstance;
@@ -324,19 +317,10 @@ describe('CurrencyConverterWidget', () => {
   describe('in-flight fetch supersession', () => {
     it('should apply the latest resolved rate when an older fetch finishes later', async () => {
       const mock = createMockConverter();
-      const order: number[] = [];
-
-      mock.fetchRate.mockImplementation(
-        async (base: string, target: string) => {
-          if (base === 'CHF' && target === 'EUR') {
-            order.push(1);
-            await delay(40);
-            return { rate: 2.0 };
-          }
-          order.push(2);
-          return { rate: 9.0 };
-        },
-      );
+      let answerOlder!: (rate: { rate: number }) => void;
+      mock.fetchRate
+        .mockReturnValueOnce(new Promise((resolve) => (answerOlder = resolve)))
+        .mockResolvedValueOnce({ rate: 9 });
 
       await TestBed.configureTestingModule({
         imports: [CurrencyConverterWidget],
@@ -344,7 +328,7 @@ describe('CurrencyConverterWidget', () => {
       }).compileComponents();
 
       const fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
+      bindChfEur(fixture);
       TestBed.flushEffects();
       fixture.detectChanges();
       TestBed.flushEffects();
@@ -356,9 +340,16 @@ describe('CurrencyConverterWidget', () => {
       swap.click();
       await flushUi(fixture);
 
-      expect(order).toEqual([1, 2]);
-      expect(mock.convert).toHaveBeenCalledWith(100, 9.0);
+      expect(mock.fetchRate.mock.calls).toEqual([
+        ['CHF', 'EUR'],
+        ['EUR', 'CHF'],
+      ]);
 
+      answerOlder({ rate: 2 });
+      await flushUi(fixture);
+
+      expect(mock.convert).toHaveBeenLastCalledWith(100, 9);
+      expect(mock.convert).not.toHaveBeenCalledWith(100, 2);
       expect(fixture.nativeElement.querySelector(SEL.rateError)).toBeNull();
       expect(fixture.nativeElement.querySelector(SEL.result)).not.toBeNull();
     });

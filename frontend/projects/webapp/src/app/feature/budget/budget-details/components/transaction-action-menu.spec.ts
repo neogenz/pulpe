@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { describe, expect, it } from 'vitest';
 import { createMockTransaction } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { buildViewData } from '../view-models/budget-item-data-builder';
 import { isDataRow } from '../view-models/table-items.view-model';
 import { ActionsCell } from './budget-table/cells/actions-cell';
@@ -14,9 +12,6 @@ async function openMenu(
   place: 'card' | 'table',
   checkedAt: string | null = null,
 ) {
-  TestBed.configureTestingModule({
-    providers: [provideZonelessChangeDetection(), ...provideTranslocoForTest()],
-  });
   const [item] = buildViewData({
     budgetLines: [],
     transactions: [

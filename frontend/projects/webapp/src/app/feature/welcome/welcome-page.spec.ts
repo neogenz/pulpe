@@ -3,10 +3,8 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { RouterModule } from '@angular/router';
 import { ANIMATION_MODULE_TYPE, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import WelcomePage from './welcome-page';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AuthOAuthService } from '@core/auth';
 import { DemoInitializerService } from '@core/demo/demo-initializer.service';
-import { Logger } from '@core/logging/logger';
 import { TurnstileService } from '@core/turnstile';
 import { PostHogService } from '@core/analytics/posthog';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
@@ -17,12 +15,6 @@ describe('WelcomePage', () => {
   let mockDemoInitializer: {
     startDemoSession: Mock;
     isInitializing: ReturnType<typeof signal<boolean>>;
-  };
-  let mockLogger: {
-    debug: Mock;
-    info: Mock;
-    warn: Mock;
-    error: Mock;
   };
   let mockTurnstileService: {
     isProcessing: ReturnType<typeof signal<boolean>>;
@@ -47,13 +39,6 @@ describe('WelcomePage', () => {
       isInitializing: signal(false),
     };
 
-    mockLogger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
-
     mockTurnstileService = {
       isProcessing: signal(false),
       shouldRender: signal(false),
@@ -75,9 +60,7 @@ describe('WelcomePage', () => {
       imports: [WelcomePage, RouterModule.forRoot([])],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        ...provideTranslocoForTest(),
         { provide: DemoInitializerService, useValue: mockDemoInitializer },
-        { provide: Logger, useValue: mockLogger },
         { provide: AuthOAuthService, useValue: authOAuth },
         { provide: TurnstileService, useValue: mockTurnstileService },
         { provide: PostHogService, useValue: mockPostHogService },
@@ -88,10 +71,6 @@ describe('WelcomePage', () => {
     fixture = TestBed.createComponent(WelcomePage);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  it('should instantiate welcome page component', () => {
-    expect(component).toBeTruthy();
   });
 
   describe('template', () => {
@@ -140,17 +119,17 @@ describe('WelcomePage', () => {
       expect(loadingButton).toBeTruthy();
       expect(loadingButton.textContent).toContain('Essayer sans compte');
     });
-
-    it('should have login link', () => {
-      const loginLink = fixture.nativeElement.querySelector(
-        '[data-testid="demo-link"]',
-      ) as HTMLElement;
-
-      expect(loginLink).toBeTruthy();
-    });
   });
 
   describe('startDemoMode', () => {
+    function shownError(): string {
+      fixture.detectChanges();
+      return (
+        fixture.nativeElement.querySelector('pulpe-error-alert span')
+          ?.textContent ?? ''
+      );
+    }
+
     it('should call turnstile service startVerification', () => {
       component.startDemoMode();
 
@@ -158,9 +137,18 @@ describe('WelcomePage', () => {
     });
 
     it('should clear error message when starting demo', () => {
+      mockTurnstileService.startVerification.mockImplementationOnce(
+        (
+          _widget: unknown,
+          _onToken: unknown,
+          onError: (message: string) => void,
+        ) => onError('La vérification de sécurité a échoué — réessaie'),
+      );
       component.startDemoMode();
+      expect(shownError()).toContain('La vérification de sécurité a échoué');
 
-      expect(mockTurnstileService.startVerification).toHaveBeenCalled();
+      component.startDemoMode();
+      expect(shownError()).toBe('');
     });
 
     it('should handle demo initialization error', async () => {
@@ -176,11 +164,8 @@ describe('WelcomePage', () => {
 
       component.startDemoMode();
       await fixture.whenStable();
-      fixture.detectChanges();
 
-      const errorAlert =
-        fixture.nativeElement.querySelector('pulpe-error-alert');
-      expect(errorAlert).toBeTruthy();
+      expect(shownError()).toBe('Le mode démo ne démarre pas — réessaie');
     });
 
     it('should call demoInitializer when token is received', async () => {
@@ -212,11 +197,10 @@ describe('WelcomePage', () => {
       );
 
       component.startDemoMode();
-      fixture.detectChanges();
 
-      const errorAlert =
-        fixture.nativeElement.querySelector('pulpe-error-alert');
-      expect(errorAlert).toBeTruthy();
+      expect(shownError()).toBe(
+        'La vérification de sécurité a échoué — réessaie',
+      );
     });
   });
 

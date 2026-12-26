@@ -1,15 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { PulpeBreadcrumb } from './breadcrumb';
 
 describe('PulpeBreadcrumb', () => {
   const render = (labels: string[]): HTMLElement => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(PulpeBreadcrumb);
-    setTestInput(
-      fixture.componentInstance.items,
+    fixture.componentRef.setInput(
+      'items',
       labels.map((label) => ({ label, url: `/${label}` })),
     );
     fixture.detectChanges();

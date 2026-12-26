@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EditTransactionForm } from './edit-transaction-form';
@@ -8,8 +8,6 @@ import { StorageService } from '@core/storage/storage.service';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { CurrencyConverterService } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { SupportedCurrency } from 'pulpe-shared';
 
 /**
@@ -48,8 +46,6 @@ function makeStorageServiceMock(
 
 function baseProviders(currency: SupportedCurrency) {
   return [
-    provideZonelessChangeDetection(),
-    ...provideTranslocoForTest(),
     ...provideLocale(),
     { provide: StorageService, useValue: makeStorageServiceMock(currency) },
     {
@@ -64,15 +60,6 @@ function baseProviders(currency: SupportedCurrency) {
       useValue: {
         convertWithMetadata: () =>
           Promise.resolve({ convertedAmount: 0, metadata: null }),
-      },
-    },
-    {
-      provide: Logger,
-      useValue: {
-        info: vi.fn(),
-        debug: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
       },
     },
   ];

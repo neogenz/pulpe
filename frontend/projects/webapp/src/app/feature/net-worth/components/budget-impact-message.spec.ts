@@ -1,12 +1,7 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AssetBudgetImpact, SupportedCurrency } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 // eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
 import fr from '../../../../../public/i18n/fr.json';
@@ -35,8 +30,6 @@ describe('injectBudgetImpactMessage', () => {
     currency.set('CHF');
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         { provide: UserSettingsStore, useValue: { currency } },
       ],

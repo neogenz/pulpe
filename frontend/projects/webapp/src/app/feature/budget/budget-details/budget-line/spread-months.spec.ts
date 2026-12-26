@@ -1,4 +1,4 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ describe('injectSpreadMonths', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         {
           provide: UserSettingsStore,

@@ -1,8 +1,4 @@
-import {
-  EnvironmentInjector,
-  provideZonelessChangeDetection,
-  runInInjectionContext,
-} from '@angular/core';
+import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { SupportedLocale } from 'pulpe-shared';
@@ -17,7 +13,6 @@ function configureWithPersisted(
 ): void {
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       {
         provide: StorageService,
         useValue: {
@@ -66,9 +61,6 @@ describe('localeIdFactory', () => {
         updatedAt: new Date().toISOString(),
       }),
     );
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
 
     expect(resolveLocale()).toBe('fr-CH');
   });

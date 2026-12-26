@@ -1,8 +1,7 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -60,8 +59,6 @@ describe('TemplatesList', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: TemplateStore, useValue: store },
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
         { provide: MatDialog, useValue: { open: openDialog } },

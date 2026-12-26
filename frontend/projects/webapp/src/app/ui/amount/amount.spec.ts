@@ -1,12 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { Amount } from './amount';
 
 function render(value: number) {
-  TestBed.configureTestingModule({
-    providers: [provideZonelessChangeDetection()],
-  });
   const fixture = TestBed.createComponent(Amount);
   fixture.componentRef.setInput('value', value);
   fixture.componentRef.setInput('currency', 'CHF');

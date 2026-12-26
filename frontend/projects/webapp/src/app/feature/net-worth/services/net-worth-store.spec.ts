@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
-import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
+import { API_ERROR_CODES, type Asset } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
@@ -10,40 +10,26 @@ import { TransactionApi } from '@core/transaction/transaction-api';
 import { MoneyCache } from '@core/cache/money-cache';
 import { UserSettingsStore } from '@core/user-settings';
 import { NetWorthStore } from './net-worth-store';
+import { settled } from '@app/testing/settled';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const ASSET_ID = '22222222-2222-4222-8222-222222222222';
 const NEW_CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 
-function makeAsset(overrides: Partial<Asset> = {}): Asset {
-  return {
+const makeAsset = (overrides: Partial<Asset> = {}) =>
+  buildAsset({
     id: ASSET_ID,
     categoryId: CHECKING,
     name: 'UBS',
-    currency: 'CHF',
-    direction: 'own',
     inPulpe: true,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 1000,
     latestValue: 1000,
-    latestRecordedAt: '2026-11-03T10:00:00.000Z',
     convertedValue: 1000,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
-const netWorth: NetWorth = {
-  totals: {
-    baseCurrency: 'CHF',
-    gross: 1000,
-    debts: 0,
-    net: 1000,
-    incomplete: false,
-  },
-  categories: [{ id: CHECKING, name: 'Comptes', total: 1000 }],
-  assets: [
+const netWorth = buildNetWorth(
+  [
     makeAsset(),
     makeAsset({
       id: '44444444-4444-4444-8444-444444444444',
@@ -51,10 +37,9 @@ const netWorth: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
-  rates: {},
-};
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  { gross: 1000, net: 1000 },
+  [{ id: CHECKING, name: 'Comptes', total: 1000 }],
+);
 
 describe('NetWorthStore', () => {
   /** Whether the accounts, the months and the templates have all to be read again. */
@@ -108,7 +93,6 @@ describe('NetWorthStore', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         NetWorthStore,
         { provide: AssetApi, useValue: api },
         { provide: TransactionApi, useValue: transactionApi },
@@ -127,7 +111,7 @@ describe('NetWorthStore', () => {
   });
 
   it('exposes the API figures untouched and splits active from archived assets', async () => {
-    await settle();
+    await settled();
 
     expect(store.totals()).toEqual(netWorth.totals);
     expect(store.categories()).toEqual(netWorth.categories);
@@ -146,8 +130,9 @@ describe('NetWorthStore', () => {
         data: { ...netWorth, categories: [], assets: [] },
       }),
     );
-    await settle();
+    await settled();
 
+    expect(api['getNetWorth$']).toHaveBeenCalledOnce();
     expect(store.isEmpty()).toBe(true);
   });
 
@@ -237,7 +222,7 @@ describe('NetWorthStore', () => {
   });
 
   it('reuses a Type that no element shows any more instead of creating a duplicate', async () => {
-    await settle();
+    await settled();
 
     await store.saveAsset(ASSET_ID, {
       category: { kind: 'starter', name: 'comptes' },

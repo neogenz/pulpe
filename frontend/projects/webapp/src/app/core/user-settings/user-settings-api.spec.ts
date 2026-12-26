@@ -1,26 +1,13 @@
-import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
+import { API_URL, provideApiForTest } from '@app/testing/api-testing';
 import { UserSettingsApi } from './user-settings-api';
 
 describe('UserSettingsApi', () => {
   it('schedules the deletion of the account', async () => {
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: () => 'http://localhost:3000/api/v1' },
-        },
-      ],
+      providers: [provideApiForTest()],
     });
     const answer = {
       success: true,
@@ -32,7 +19,7 @@ describe('UserSettingsApi', () => {
     TestBed.inject(HttpTestingController)
       .expectOne({
         method: 'DELETE',
-        url: 'http://localhost:3000/api/v1/users/account',
+        url: `${API_URL}/users/account`,
       })
       .flush(answer);
 

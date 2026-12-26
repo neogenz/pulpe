@@ -1,12 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, signal, type Provider } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
+  buildAsset,
   CHANTIER_DUPONT,
   COMPTE_COMMUN,
   COMPTE_COURANT,
@@ -23,7 +19,6 @@ import {
   MatDialogModule,
 } from '@angular/material/dialog';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
@@ -84,8 +79,6 @@ function configureDialog(
     imports: [EditBudgetLineDialog, MatDialogModule],
     providers: [
       { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       {
         provide: MAT_DIALOG_DATA,
@@ -429,22 +422,13 @@ describe('EditBudgetLineDialog — asset link', () => {
 describe('EditBudgetLineDialog — income drawn from an asset', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  const livret: Asset = {
+  const livret = buildAsset({
     id: ASSET_ID,
-    categoryId: '00000000-0000-4000-8000-0000000000c1',
     name: 'Livret',
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 3_000,
     latestValue: 3_000,
-    latestRecordedAt: '2026-11-01T08:00:00.000Z',
     convertedValue: 3_000,
-    suggestion: null,
-  };
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  });
 
   const open = async (line: BudgetLine, isEnabled = true) => {
     const postHog = createMockPostHogService();
@@ -480,7 +464,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
       metadata: null,
     });
     context.fixture.detectChanges();
-    await settle();
+    await context.fixture.whenStable();
     context.fixture.detectChanges();
     return context;
   };

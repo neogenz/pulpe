@@ -4,6 +4,7 @@ import type {
   SavingsPlanSimulatedMonth,
   SavingsPlanSimulationResult,
 } from 'pulpe-shared';
+import { createMockPlanMonth } from '@app/testing/mock-factories';
 import type { ChartDataset } from 'chart.js';
 import type { ChartThemeColors } from '@core/chart/chart-theme';
 import {
@@ -28,22 +29,18 @@ const labels = {
   projection: 'Projection planifiée',
 };
 
-function makeMonth(
-  overrides: Partial<SavingsGoalPlanMonth> = {},
-): SavingsGoalPlanMonth {
-  return {
+/** A month gone by that went as planned. */
+const makeMonth = (overrides: Partial<SavingsGoalPlanMonth> = {}) =>
+  createMockPlanMonth({
     month: 1,
-    year: 2026,
     state: 'past',
     isLocked: true,
     plannedAmount: 100,
     confirmedAmount: 100,
-    plannedCumulative: 100,
     confirmedCumulative: 100,
     lines: [],
     ...overrides,
-  };
-}
+  });
 
 const months: SavingsGoalPlanMonth[] = [
   makeMonth({

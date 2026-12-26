@@ -6,7 +6,6 @@ import {
   output,
   signal,
   LOCALE_ID,
-  provideZonelessChangeDetection,
   type Type,
 } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -15,7 +14,6 @@ import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslocoService } from '@jsverse/transloco';
 import {
   formatBudgetPeriod,
   type BudgetDeletionImpact,
@@ -23,7 +21,6 @@ import {
 } from 'pulpe-shared';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
 import BudgetDetailsPage from './budget-details-page';
@@ -50,7 +47,6 @@ describe('BudgetDetailsPage — localized budget period', () => {
     (locale) => {
       TestBed.configureTestingModule({
         providers: [
-          provideZonelessChangeDetection(),
           {
             provide: BudgetDetailsStore,
             useValue: {
@@ -88,7 +84,6 @@ describe('BudgetDetailsPage — localized budget period', () => {
           },
           { provide: BudgetDetailsDialogService, useValue: {} },
           { provide: MatSnackBar, useValue: {} },
-          { provide: TranslocoService, useValue: {} },
         ],
       });
 
@@ -163,6 +158,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   let fixture: ComponentFixture<BudgetDetailsPage>;
   let isViewedMonthFuture: ReturnType<typeof signal<boolean>>;
   let isViewingCurrentPeriod: ReturnType<typeof signal<boolean>>;
+  const isStale = signal(false);
   let store: {
     deletionImpact: ReturnType<typeof vi.fn>;
     deleteMonth: ReturnType<typeof vi.fn>;
@@ -220,9 +216,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
 
     await TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
-        ...provideTranslocoForTest(),
         {
           provide: PostHogService,
           useValue: {
@@ -251,10 +245,6 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
             clearDynamicBreadcrumb: () => undefined,
           },
         },
-        {
-          provide: LoadingIndicator,
-          useValue: { setLoading: () => undefined },
-        },
       ],
     })
       .overrideComponent(BudgetDetailsPage, {
@@ -266,7 +256,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                 ...store,
                 isInitialLoading: signal(false),
                 error: signal(undefined),
-                isStale: signal(false),
+                isStale,
                 budgetDetails: signal({
                   ...createMockBudget({
                     id: budgetId,
@@ -436,6 +426,19 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   };
 
   beforeEach(() => setup());
+
+  it('shows the loading bar while the month on screen is out of date', async () => {
+    const { isLoading } = TestBed.inject(LoadingIndicator);
+    expect(isLoading()).toBe(false);
+
+    isStale.set(true);
+    await fixture.whenStable();
+    expect(isLoading()).toBe(true);
+
+    isStale.set(false);
+    await fixture.whenStable();
+    expect(isLoading()).toBe(false);
+  });
 
   describe('menu', () => {
     it('should offer the menu on a future month', () => {

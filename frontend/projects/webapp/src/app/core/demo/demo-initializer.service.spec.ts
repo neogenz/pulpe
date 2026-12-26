@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DemoInitializerService } from './demo-initializer.service';
@@ -10,8 +9,6 @@ import { AuthSessionService } from '../auth/auth-session.service';
 import { ApiClient } from '../api/api-client';
 import { ApiError } from '../api/api-error';
 import { ROUTES } from '../routing/routes-constants';
-import { Logger } from '../logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('DemoInitializerService', () => {
   let service: DemoInitializerService;
@@ -57,22 +54,13 @@ describe('DemoInitializerService', () => {
 
     mockClientKeyService = { setDirectKey: vi.fn(), clear: vi.fn() };
 
-    const mockLogger = {
-      info: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
-
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         DemoInitializerService,
         { provide: ApiClient, useValue: mockApi },
         { provide: Router, useValue: mockRouter },
         { provide: AuthSessionService, useValue: mockAuthSessionService },
         { provide: ClientKeyService, useValue: mockClientKeyService },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 

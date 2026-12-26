@@ -5,7 +5,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { CurrencyConverterService } from '../conversion/currency-converter.service';
@@ -58,7 +57,6 @@ describe('AmountFormSubmitter', () => {
     });
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         { provide: MatSnackBar, useValue: { open: openSnackBar } },
         { provide: Logger, useValue: logger },
         {

@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import type {
   SavingsGoalContribution,
-  SavingsGoalPlanMonth,
   SavingsGoalPlannedWithdrawal,
   SavingsGoalWithdrawal,
   SavingsPlanSimulatedMonth,
   Transaction,
 } from 'pulpe-shared';
+import {
+  createMockPlanMonth,
+  createMockTransaction,
+} from '@app/testing/mock-factories';
 import {
   buildGoalMonthTimeline,
   type GoalMonthEntry,
@@ -17,30 +20,6 @@ import {
 
 const LINE_ID = '11111111-1111-4111-8111-111111111111';
 const BUDGET_ID = '00000000-0000-4000-8000-000000000100';
-
-function makeMonth(
-  overrides: Partial<SavingsGoalPlanMonth> = {},
-): SavingsGoalPlanMonth {
-  return {
-    month: 3,
-    year: 2026,
-    state: 'future',
-    isLocked: false,
-    plannedAmount: 450,
-    confirmedAmount: 0,
-    plannedCumulative: 450,
-    confirmedCumulative: 0,
-    lines: [
-      {
-        budgetLineId: LINE_ID,
-        amount: 450,
-        checkedAt: null,
-        isManuallyAdjusted: false,
-      },
-    ],
-    ...overrides,
-  };
-}
 
 function makeInput(
   overrides: Partial<GoalMonthTimelineInput> = {},
@@ -59,11 +38,8 @@ function makeInput(
   };
 }
 
-function makeTransaction(
-  amount: number,
-  checkedAt: string | null = null,
-): Transaction {
-  return {
+const makeTransaction = (amount: number, checkedAt: string | null = null) =>
+  createMockTransaction({
     id: crypto.randomUUID(),
     budgetId: BUDGET_ID,
     budgetLineId: LINE_ID,
@@ -71,11 +47,8 @@ function makeTransaction(
     amount,
     kind: 'saving',
     transactionDate: '2026-03-10T10:00:00.000Z',
-    createdAt: '2026-03-10T10:00:00.000Z',
-    updatedAt: '2026-03-10T10:00:00.000Z',
     checkedAt,
-  } as Transaction;
-}
+  });
 
 function makeContribution(
   transactions: Transaction[],
@@ -132,7 +105,7 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             projectedCumulative: 3100,
             remainingPlannedWithdrawalAmount: 500,
           }),
@@ -150,7 +123,7 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             state: 'past',
             projectedCumulative: 3100,
             remainingPlannedWithdrawalAmount: 0,
@@ -166,7 +139,7 @@ describe('buildGoalMonthTimeline', () => {
 
   it('should fall back to the planned cumulative on a payload without a projection', () => {
     const { entries } = buildGoalMonthTimeline(
-      makeInput({ months: [makeMonth({ plannedCumulative: 3600 })] }),
+      makeInput({ months: [createMockPlanMonth({ plannedCumulative: 3600 })] }),
     );
 
     expect(months(entries)[0].balance).toBe(3600);
@@ -181,7 +154,7 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             projectedCumulative: 1000,
             remainingPlannedWithdrawalAmount: 200,
           }),
@@ -201,7 +174,10 @@ describe('buildGoalMonthTimeline', () => {
   it('should list a free withdrawal at the period of its date', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
-        months: [makeMonth({ month: 3 }), makeMonth({ month: 4 })],
+        months: [
+          createMockPlanMonth({ month: 3 }),
+          createMockPlanMonth({ month: 4 }),
+        ],
         withdrawals: [
           makeRealized({ transactionDate: '2026-03-20T10:00:00Z' }),
         ],
@@ -227,7 +203,7 @@ describe('buildGoalMonthTimeline', () => {
   });
 
   it('should let the withdrawal rows replace the month that only exists for its withdrawal', () => {
-    const closed = makeMonth({
+    const closed = createMockPlanMonth({
       month: 8,
       isContributionEligible: false,
       plannedAmount: 0,
@@ -258,13 +234,13 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             month: 7,
             isContributionEligible: false,
             plannedAmount: 0,
             lines: [],
           }),
-          makeMonth({ month: 9 }),
+          createMockPlanMonth({ month: 9 }),
         ],
       }),
     );
@@ -276,7 +252,7 @@ describe('buildGoalMonthTimeline', () => {
     const checkedAt = '2026-03-20T10:00:00.000Z';
     const { entries } = buildGoalMonthTimeline(
       makeInput({
-        months: [makeMonth()],
+        months: [createMockPlanMonth()],
         contributions: [
           makeContribution([
             makeTransaction(200, checkedAt),
@@ -295,7 +271,7 @@ describe('buildGoalMonthTimeline', () => {
   it('should leave Réel empty while no movement of the month is pointed', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
-        months: [makeMonth()],
+        months: [createMockPlanMonth()],
         contributions: [makeContribution([makeTransaction(150)])],
       }),
     );
@@ -308,7 +284,7 @@ describe('buildGoalMonthTimeline', () => {
     const checkedAt = '2026-03-20T10:00:00.000Z';
     const { entries } = buildGoalMonthTimeline(
       makeInput({
-        months: [makeMonth()],
+        months: [createMockPlanMonth()],
         contributions: [
           { ...makeContribution([]), checkedAt },
           { ...makeContribution([makeTransaction(500, checkedAt)]), checkedAt },
@@ -330,10 +306,14 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({ month: 2, state: 'past', lines: [checkedLine] }),
-          makeMonth({ month: 3, state: 'current' }),
-          makeMonth({ month: 4 }),
-          makeMonth({ month: 5 }),
+          createMockPlanMonth({
+            month: 2,
+            state: 'past',
+            lines: [checkedLine],
+          }),
+          createMockPlanMonth({ month: 3, state: 'current' }),
+          createMockPlanMonth({ month: 4 }),
+          createMockPlanMonth({ month: 5 }),
         ],
         contributions: [makeContribution([makeTransaction(100)], 5)],
       }),
@@ -358,20 +338,25 @@ describe('buildGoalMonthTimeline', () => {
     const { entries, gapCount } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             month: 3,
             hasBudget: true,
             isProvisionable: true,
             ...empty,
           }),
-          makeMonth({
+          createMockPlanMonth({
             month: 4,
             hasBudget: true,
             isProvisionable: false,
             ...empty,
           }),
-          makeMonth({ month: 5, hasBudget: false, ...empty }),
-          makeMonth({ month: 6, state: 'current', hasBudget: false, ...empty }),
+          createMockPlanMonth({ month: 5, hasBudget: false, ...empty }),
+          createMockPlanMonth({
+            month: 6,
+            state: 'current',
+            hasBudget: false,
+            ...empty,
+          }),
         ],
       }),
     );
@@ -391,7 +376,7 @@ describe('buildGoalMonthTimeline', () => {
       makeInput({
         canRepair: false,
         months: [
-          makeMonth({
+          createMockPlanMonth({
             hasBudget: true,
             isProvisionable: true,
             plannedAmount: 0,
@@ -408,7 +393,7 @@ describe('buildGoalMonthTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({
+          createMockPlanMonth({
             plannedWithdrawalAmount: 500,
             planLinkedWithdrawalAmount: 200,
             planWithdrawalDestination: 'linked_income',
@@ -435,7 +420,7 @@ describe('buildGoalMonthTimeline', () => {
   });
 
   it('should follow the sandbox and hide withdrawals and réel while simulating', () => {
-    const month = makeMonth({ projectedCumulative: 3100 });
+    const month = createMockPlanMonth({ projectedCumulative: 3100 });
     const simulated = {
       ...month,
       simulatedAmount: 600,
@@ -465,8 +450,8 @@ describe('buildGoalMonthTimeline', () => {
       makeInput({
         isWithdrawalsLoading: true,
         months: [
-          makeMonth({ month: 3, plannedWithdrawalAmount: 500 }),
-          makeMonth({ month: 4 }),
+          createMockPlanMonth({ month: 3, plannedWithdrawalAmount: 500 }),
+          createMockPlanMonth({ month: 4 }),
         ],
       }),
     );
@@ -492,7 +477,7 @@ describe('windowGoalTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [1, 2, 3, 4, 5, 6].map((month) =>
-          makeMonth({ month, isLocked: month <= 2 }),
+          createMockPlanMonth({ month, isLocked: month <= 2 }),
         ),
         withdrawals: [
           makeRealized({ transactionDate: '2026-01-10T10:00:00Z' }),
@@ -516,7 +501,7 @@ describe('windowGoalTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [1, 2, 3, 4, 5, 6].map((month) =>
-          makeMonth({ month, isLocked: month === 1 }),
+          createMockPlanMonth({ month, isLocked: month === 1 }),
         ),
         withdrawals: [
           makeRealized({ transactionDate: '2025-12-10T10:00:00Z' }),
@@ -533,10 +518,10 @@ describe('windowGoalTimeline', () => {
     const { entries } = buildGoalMonthTimeline(
       makeInput({
         months: [
-          makeMonth({ month: 11, year: 2026 }),
-          makeMonth({ month: 12, year: 2026 }),
-          makeMonth({ month: 1, year: 2027 }),
-          makeMonth({ month: 2, year: 2027 }),
+          createMockPlanMonth({ month: 11, year: 2026 }),
+          createMockPlanMonth({ month: 12, year: 2026 }),
+          createMockPlanMonth({ month: 1, year: 2027 }),
+          createMockPlanMonth({ month: 2, year: 2027 }),
         ],
       }),
     );

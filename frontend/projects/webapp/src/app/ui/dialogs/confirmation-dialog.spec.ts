@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -24,7 +23,6 @@ async function render(data: ConfirmationDialogData) {
   TestBed.configureTestingModule({
     imports: [ConfirmationDialog],
     providers: [
-      provideZonelessChangeDetection(),
       ...provideTranslocoForTest({ en }),
       { provide: MatDialogRef, useValue: { close } },
       { provide: MAT_DIALOG_DATA, useValue: data },

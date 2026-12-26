@@ -134,7 +134,7 @@ module.exports = tseslint.config(
         {
           type: "test-config",
           mode: "file",
-          pattern: "projects/**/test-setup.ts",
+          pattern: "projects/**/test-{setup,providers}.ts",
         },
         {
           type: "e2e-config",
@@ -329,7 +329,8 @@ module.exports = tseslint.config(
               // `testing` for the stubs the suite needs installed before any
               // spec runs — the pinned browser language, whose only other home
               // would be a copy of itself inside test-setup.ts.
-              allow: [{ to: { type: "testing" } }],
+              // `core` for the Logger that the common providers replace.
+              allow: [{ to: { type: ["testing", "core"] } }],
             },
             {
               from: { type: "e2e" },
@@ -337,7 +338,8 @@ module.exports = tseslint.config(
             },
             {
               from: { type: "testing" },
-              allow: [{ to: { type: "shared" } }],
+              // `core` for the configuration that `api-testing.ts` replaces.
+              allow: [{ to: { type: ["shared", "core"] } }],
             },
             {
               from: { type: "script" },

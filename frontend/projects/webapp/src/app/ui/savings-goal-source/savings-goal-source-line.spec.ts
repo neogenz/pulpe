@@ -1,11 +1,6 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { SavingsGoalSourceLine } from './savings-goal-source-line';
 
 const LONG_NAME =
@@ -13,7 +8,6 @@ const LONG_NAME =
 
 describe('SavingsGoalSourceLine', () => {
   let fixture: ComponentFixture<SavingsGoalSourceLine>;
-  let component: SavingsGoalSourceLine;
 
   const render = (): HTMLElement | null =>
     fixture.nativeElement.querySelector(
@@ -25,18 +19,15 @@ describe('SavingsGoalSourceLine', () => {
       imports: [SavingsGoalSourceLine],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
       ],
     });
 
     fixture = TestBed.createComponent(SavingsGoalSourceLine);
-    component = fixture.componentInstance;
   });
 
   it('names the goal an active link points to', () => {
-    setTestInput(component.goalId, 'goal-1');
-    setTestInput(component.goalName, 'Maison');
+    fixture.componentRef.setInput('goalId', 'goal-1');
+    fixture.componentRef.setInput('goalName', 'Maison');
     fixture.detectChanges();
 
     const line = render()!;
@@ -46,8 +37,8 @@ describe('SavingsGoalSourceLine', () => {
   });
 
   it('keeps a deleted goal readable and neutral rather than erroneous', () => {
-    setTestInput(component.goalId, null);
-    setTestInput(component.goalName, 'Maison');
+    fixture.componentRef.setInput('goalId', null);
+    fixture.componentRef.setInput('goalName', 'Maison');
     fixture.detectChanges();
 
     const line = render()!;
@@ -65,8 +56,8 @@ describe('SavingsGoalSourceLine', () => {
   // accessible name at all. The visible text IS the name; only the icon
   // ligature ("savings") has to stay out of it.
   it('exposes the origin as text rather than behind a label ARIA ignores', () => {
-    setTestInput(component.goalId, 'goal-1');
-    setTestInput(component.goalName, 'Maison');
+    fixture.componentRef.setInput('goalId', 'goal-1');
+    fixture.componentRef.setInput('goalName', 'Maison');
     fixture.detectChanges();
 
     const line = render()!;
@@ -80,8 +71,8 @@ describe('SavingsGoalSourceLine', () => {
   });
 
   it('ellipses a long name in a compact list but keeps it whole for assistive tech', () => {
-    setTestInput(component.goalId, 'goal-1');
-    setTestInput(component.goalName, LONG_NAME);
+    fixture.componentRef.setInput('goalId', 'goal-1');
+    fixture.componentRef.setInput('goalName', LONG_NAME);
     fixture.detectChanges();
 
     const line = render()!;
@@ -90,9 +81,9 @@ describe('SavingsGoalSourceLine', () => {
   });
 
   it('shows the whole name in the detail variant', () => {
-    setTestInput(component.goalId, 'goal-1');
-    setTestInput(component.goalName, LONG_NAME);
-    setTestInput(component.variant, 'detail');
+    fixture.componentRef.setInput('goalId', 'goal-1');
+    fixture.componentRef.setInput('goalName', LONG_NAME);
+    fixture.componentRef.setInput('variant', 'detail');
     fixture.detectChanges();
 
     const line = render()!;
@@ -101,8 +92,8 @@ describe('SavingsGoalSourceLine', () => {
   });
 
   it('renders nothing without a name', () => {
-    setTestInput(component.goalId, null);
-    setTestInput(component.goalName, null);
+    fixture.componentRef.setInput('goalId', null);
+    fixture.componentRef.setInput('goalName', null);
     fixture.detectChanges();
 
     expect(render()).toBeNull();

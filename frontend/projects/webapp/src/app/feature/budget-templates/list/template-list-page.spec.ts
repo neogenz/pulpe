@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
@@ -7,7 +6,6 @@ import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { MoneyCache } from '@core/cache/money-cache';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { createMockBudgetTemplate } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import TemplateListPage from './template-list-page';
 
@@ -15,9 +13,7 @@ describe('TemplateListPage', () => {
   async function render(getAll$: () => unknown) {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         BudgetTemplatesStore,
         {
           provide: BudgetTemplatesApi,

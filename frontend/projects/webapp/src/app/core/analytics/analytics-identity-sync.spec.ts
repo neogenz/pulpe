@@ -1,13 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import type { UserSettings } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  createMockLogger,
-  createMockPostHogService,
-} from '../../testing/mock-posthog';
+import { createMockPostHogService } from '../../testing/mock-posthog';
 import { AuthStore } from '../auth/auth-store';
-import { Logger } from '../logging/logger';
 import { UserSettingsStore } from '../user-settings/user-settings-store';
 import { AnalyticsIdentitySync } from './analytics-identity-sync';
 import { PostHogService } from './posthog';
@@ -51,7 +47,6 @@ describe('AnalyticsIdentitySync', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: AuthStore,
@@ -63,7 +58,6 @@ describe('AnalyticsIdentitySync', () => {
             isDemo,
           },
         },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: UserSettingsStore,
           useValue: { settings, locale: () => settings()?.locale ?? 'fr' },

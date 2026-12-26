@@ -4,10 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { DeleteAccountDialog } from './delete-account-dialog';
-import { Logger } from '@core/logging/logger';
 import { AuthSessionService, AuthStore } from '@core/auth';
 import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 const deriveClientKeyMock = vi.fn();
 
@@ -17,7 +15,6 @@ describe('DeleteAccountDialog', () => {
   let mockAuthSession: { verifyPassword: Mock };
   let mockAuthStore: { isOAuthOnly: ReturnType<typeof signal<boolean>> };
   let mockEncryptionApi: { getSalt$: Mock; validateKey$: Mock };
-  let mockLogger: { debug: Mock; info: Mock; warn: Mock; error: Mock };
 
   function setup(isOAuth: boolean) {
     deriveClientKeyMock.mockReset();
@@ -28,23 +25,15 @@ describe('DeleteAccountDialog', () => {
       getSalt$: vi.fn(),
       validateKey$: vi.fn(),
     };
-    mockLogger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         DeleteAccountDialog,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeyMock },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 
@@ -54,14 +43,6 @@ describe('DeleteAccountDialog', () => {
   describe('OAuth user', () => {
     beforeEach(() => {
       setup(true);
-    });
-
-    it('should expose isOAuthOnly as true', () => {
-      expect(component['isOAuthOnly']()).toBe(true);
-    });
-
-    it('should have vault code form control', () => {
-      expect(component['vaultCodeForm'].vaultCode).toBeTruthy();
     });
 
     it('should have invalid vault code form when empty', () => {
@@ -75,9 +56,7 @@ describe('DeleteAccountDialog', () => {
 
     it('should reject non-numeric vault code', () => {
       component['vaultCodeForm']().value.set({ vaultCode: 'abcd' });
-      expect(
-        component['vaultCodeForm'].vaultCode().getError('pattern'),
-      ).toBeDefined();
+      expect(component['vaultCodeForm']().valid()).toBe(false);
     });
 
     it('should close dialog with true on correct vault code', async () => {
@@ -140,18 +119,6 @@ describe('DeleteAccountDialog', () => {
   describe('Email user', () => {
     beforeEach(() => {
       setup(false);
-    });
-
-    it('should expose isOAuthOnly as false', () => {
-      expect(component['isOAuthOnly']()).toBe(false);
-    });
-
-    it('should have password form control', () => {
-      expect(component['deleteForm'].password).toBeTruthy();
-    });
-
-    it('should have invalid password form when empty', () => {
-      expect(component['deleteForm']().valid()).toBe(false);
     });
 
     it.each(['', 'short'])(

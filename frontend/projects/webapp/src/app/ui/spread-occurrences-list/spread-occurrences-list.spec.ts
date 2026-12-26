@@ -1,12 +1,8 @@
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SpreadOccurrence, SupportedCurrency } from 'pulpe-shared';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { SpreadOccurrencesList } from './spread-occurrences-list';
 import type {
@@ -56,19 +52,13 @@ function viewModel(
 
 describe('SpreadOccurrencesList', () => {
   let fixture: ComponentFixture<SpreadOccurrencesList>;
-  let component: SpreadOccurrencesList;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SpreadOccurrencesList],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SpreadOccurrencesList);
-    component = fixture.componentInstance;
   });
 
   const render = (inputs: {
@@ -78,12 +68,15 @@ describe('SpreadOccurrencesList', () => {
     locale?: string;
     isCurrentPeriod?: boolean;
   }): HTMLElement => {
-    setTestInput(component.occurrences, inputs.occurrences);
-    setTestInput(component.tracker, inputs.tracker);
-    setTestInput(component.currency, inputs.currency ?? 'EUR');
-    setTestInput(component.locale, inputs.locale ?? 'fr-FR');
+    fixture.componentRef.setInput('occurrences', inputs.occurrences);
+    fixture.componentRef.setInput('tracker', inputs.tracker);
+    fixture.componentRef.setInput('currency', inputs.currency ?? 'EUR');
+    fixture.componentRef.setInput('locale', inputs.locale ?? 'fr-FR');
     if ('isCurrentPeriod' in inputs) {
-      setTestInput(component.isCurrentPeriod, inputs.isCurrentPeriod ?? false);
+      fixture.componentRef.setInput(
+        'isCurrentPeriod',
+        inputs.isCurrentPeriod ?? false,
+      );
     }
     TestBed.flushEffects();
     fixture.detectChanges();

@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import {
   buildComparison,
-  type Asset,
   type ComparisonInput,
   type SeparatedAccountMovements,
 } from 'pulpe-shared';
@@ -13,7 +12,7 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
 import { money, ReconcileCompareStep } from './reconcile-compare-step';
 
 const ASSURANCE = createMockBudgetLine({
@@ -51,25 +50,22 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
 
 // PUL-391: the bank holds 25 000, Pulpe has 5 000 checked, and Chantier
 // Dupont (20 000) sits on the same bank account.
-const CHANTIER = {
+const CHANTIER = buildAsset({
   id: 'chantier',
   name: 'Chantier Dupont',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
   separatedFromBudget: true,
-  archivedAt: null,
   latestValue: 20_000,
   recordedValue: 20_000,
-  latestRecordedAt: '2026-11-01T08:00:00.000Z',
-} as Asset;
-const COMMUN = {
-  ...CHANTIER,
+  convertedValue: 20_000,
+});
+const COMMUN = buildAsset({
   id: 'commun',
   name: 'Compte commun',
+  separatedFromBudget: true,
   latestValue: 3_000,
   recordedValue: 3_000,
-} as Asset;
+  convertedValue: 3_000,
+});
 const CARRELEUR = createMockTransaction({
   id: 'tx-carreleur',
   name: 'Carreleur',
@@ -99,11 +95,7 @@ const SIX_THOUSAND_MORE = { onAccountsCents: 705_000 };
 describe('ReconcileCompareStep', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     });
   });
 
@@ -524,7 +516,7 @@ describe('ReconcileCompareStep', () => {
   });
 
   it('should show the same lines in « Pareil des deux côtés », an overdraft added back', async () => {
-    const overdrawn = { ...CHANTIER, latestValue: -500 } as Asset;
+    const overdrawn = { ...CHANTIER, latestValue: -500 };
     const { text } = await render(
       input({
         ...SEPARATED,
@@ -570,11 +562,7 @@ describe('the gap equals a separated account (PUL-391)', () => {
   describe('on screen', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({
-        providers: [
-          provideZonelessChangeDetection(),
-          ...provideTranslocoForTest(),
-          { provide: LOCALE_ID, useValue: 'fr-CH' },
-        ],
+        providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
       });
     });
 
@@ -660,11 +648,7 @@ describe('earlier months of a chosen account (PUL-391)', () => {
   describe('on screen', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({
-        providers: [
-          provideZonelessChangeDetection(),
-          ...provideTranslocoForTest(),
-          { provide: LOCALE_ID, useValue: 'fr-CH' },
-        ],
+        providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
       });
     });
 

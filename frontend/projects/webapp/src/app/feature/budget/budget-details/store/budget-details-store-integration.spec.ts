@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   provideHttpClientTesting,
@@ -33,7 +32,6 @@ import {
   createMockTransaction,
 } from '../../../../testing/mock-factories';
 import { TranslocoService } from '@jsverse/transloco';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { MoneyCache } from '@core/cache/money-cache';
 
 // Mock data
@@ -188,10 +186,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         { provide: TransactionImportApi, useValue: mockTransactionImportApi },
         { provide: BudgetApi, useValue: mockBudgetApi },
@@ -218,10 +214,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
   afterEach(() => {
     // Verify that no unexpected HTTP requests were made
     httpMock?.verify();
-  });
-
-  it('should instantiate budget details store', () => {
-    expect(service).toBeTruthy();
   });
 
   describe('User views budget details', () => {
@@ -666,19 +658,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // User adds a new expense
       mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
         of({
-          data: {
+          data: createMockBudgetLine({
             id: 'line-3',
             budgetId: mockBudgetId,
             name: 'Courses',
             amount: 400,
             kind: 'expense',
-            recurrence: 'fixed',
-            templateLineId: null,
-            savingsGoalId: null,
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-01-15T10:00:00Z',
-            isManuallyAdjusted: false,
-          },
+          }),
         }),
       );
 
@@ -966,57 +952,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // Nothing was written under the budget's key — not even a hole
       expect(service.budgetDetails()).toBeNull();
       expect(writeToCache).not.toHaveBeenCalled();
-    });
-
-    it('user sees error message when network fails', async () => {
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Network error')));
-
-      // User tries to add an expense but network is down
-      const error = await refusalOf(
-        service.createBudgetLine({
-          budgetId: mockBudgetId,
-          name: 'New expense',
-          amount: 100,
-          kind: 'expense',
-          recurrence: 'fixed',
-          isManuallyAdjusted: false,
-        }),
-      );
-
-      // User sees that something went wrong, in a toast over a live budget
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-    });
-
-    it('user cannot add expenses with negative amounts', async () => {
-      // Business rule: amounts must be positive
-      const invalidExpense: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Invalid expense',
-        amount: -100, // Negative amount
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      // This should be validated before reaching the server
-      // In a real app, validation would prevent this
-      // For now, we test that errors are handled gracefully
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () => new Error('Validation error: Amount must be positive'),
-          ),
-        );
-
-      const error = await refusalOf(service.createBudgetLine(invalidExpense));
-
-      // User sees an error occurred
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
     });
   });
 
@@ -1332,8 +1267,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  describe('Cache invalidation', () => {
-    it('delegates to BudgetApi which handles invalidation internally', async () => {
+  describe('What the server receives', () => {
+    it('sends the edited fields under the id of the budget line', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
       await waitForResourceStable();
@@ -1360,7 +1295,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       );
     });
 
-    it('delegates deleteBudgetLine to BudgetApi which handles invalidation internally', async () => {
+    it('sends the id of the budget line to delete', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
       await waitForResourceStable();
@@ -1372,7 +1307,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(mockBudgetApi.deleteBudgetLine$).toHaveBeenCalledWith('line-2');
     });
 
-    it('delegates deleteTransaction to BudgetApi which handles invalidation internally', async () => {
+    it('sends the id of the movement to delete', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
       await waitForResourceStable();

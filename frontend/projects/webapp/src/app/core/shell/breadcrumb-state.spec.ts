@@ -1,9 +1,8 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BreadcrumbState } from './breadcrumb-state';
 
 @Component({ template: '' })
@@ -13,8 +12,6 @@ describe('BreadcrumbState', () => {
   it('follows the active route, skips empty children and takes the dynamic label', async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         provideRouter([
           {
             path: 'budget',

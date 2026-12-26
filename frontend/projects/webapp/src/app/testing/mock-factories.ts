@@ -4,6 +4,10 @@ import type {
   Budget,
   BudgetTemplate,
   TemplateLine,
+  SavingsGoal,
+  SavingsGoalDeletionImpact,
+  SavingsGoalPlanMonth,
+  SavingsGoalProgress,
   SeparatedAccountMovements,
 } from 'pulpe-shared';
 
@@ -133,6 +137,109 @@ export function createMockTemplateLine(
   overrides?: Partial<TemplateLine>,
 ): TemplateLine {
   return { ...defaultTemplateLine, ...overrides };
+}
+
+/** On track: 900 set aside out of 3000, a third of the way. */
+export function createMockSavingsGoalProgress(
+  overrides?: Partial<SavingsGoalProgress>,
+): SavingsGoalProgress {
+  return {
+    goalId: 'goal-1',
+    status: 'ACTIVE',
+    startDate: null,
+    targetAmount: 3000,
+    targetDate: '2027-08-01',
+    plannedCumulative: 1200,
+    plannedProjection: 1200,
+    confirmed: 900,
+    initialAmount: 0,
+    achievementPercent: 30,
+    monthsElapsed: 3,
+    monthsRemaining: 12,
+    isOverdue: false,
+    pace: 400,
+    confirmedPace: 300,
+    required: 175,
+    projected: 4500,
+    paceStatus: 'on_track',
+    suggestCompletion: false,
+    linkedLineCount: 2,
+    cumulativeGap: 300,
+    estimatedCompletion: { month: 6, year: 2027 },
+    months: [],
+    originalTargetAmount: null,
+    originalCurrency: null,
+    targetCurrency: null,
+    exchangeRate: null,
+    ...overrides,
+  };
+}
+
+export function createMockSavingsGoal(
+  overrides?: Partial<SavingsGoal>,
+): SavingsGoal {
+  return {
+    id: 'goal-1',
+    userId: 'user-1',
+    name: 'Vacances été 2027',
+    startDate: null,
+    targetAmount: 3000,
+    targetDate: '2027-08-01',
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A month to come that one forecast of the goal fills. */
+export function createMockPlanMonth({
+  plannedAmount = 450,
+  ...overrides
+}: Partial<SavingsGoalPlanMonth> = {}): SavingsGoalPlanMonth {
+  return {
+    month: 3,
+    year: 2026,
+    state: 'future',
+    isLocked: false,
+    plannedAmount,
+    confirmedAmount: 0,
+    plannedCumulative: plannedAmount,
+    confirmedCumulative: 0,
+    lines: [
+      {
+        budgetLineId: '11111111-1111-4111-8111-111111111111',
+        amount: plannedAmount,
+        checkedAt: null,
+        isManuallyAdjusted: false,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** What deleting a goal without any link would touch: nothing. */
+export function createMockDeletionImpact(
+  goalId = 'goal-1',
+): SavingsGoalDeletionImpact {
+  return {
+    goalId,
+    summary: {
+      templateLineCount: 0,
+      templateLineTotal: 0,
+      budgetCount: 0,
+      budgetLineCount: 0,
+      budgetLineTotal: 0,
+      transactionCount: 0,
+      transactionTotal: 0,
+      withdrawalCount: 0,
+      withdrawalTotal: 0,
+    },
+    templateLines: [],
+    budgets: [],
+    withdrawals: [],
+    revision: { templateLines: [], budgetLines: [], transactions: [] },
+  };
 }
 
 // ============================================================================

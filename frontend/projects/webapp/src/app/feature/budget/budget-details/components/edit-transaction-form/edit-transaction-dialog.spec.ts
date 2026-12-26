@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MatDialogRef,
@@ -7,18 +6,13 @@ import {
   MatDialogModule,
 } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { provideLocale } from '@core/locale';
 import { StorageService } from '@core/storage/storage.service';
-import { Logger } from '@core/logging/logger';
 import { CurrencyConverterService } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
-import {
-  API_ERROR_CODES,
-  type Transaction,
-  type TransactionUpdate,
-} from 'pulpe-shared';
+import { API_ERROR_CODES, type TransactionUpdate } from 'pulpe-shared';
+import { createMockTransaction } from '@app/testing/mock-factories';
 import { ApiError } from '@core/api/api-error';
 import {
   EditTransactionDialog,
@@ -34,30 +28,6 @@ const mockStorageService: Partial<StorageService> = {
   set: vi.fn(),
   remove: vi.fn(),
 };
-
-const mockLogger = {
-  info: vi.fn(),
-  debug: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-};
-
-function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
-    id: 'tx-1',
-    budgetId: 'b-1',
-    budgetLineId: null,
-    name: 'Loyer',
-    amount: 1200,
-    kind: 'expense',
-    transactionDate: new Date().toISOString(),
-    tagIds: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    checkedAt: null,
-    ...overrides,
-  } as Transaction;
-}
 
 const UPDATE: TransactionUpdate = {
   name: 'Loyer',
@@ -79,19 +49,20 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
   TestBed.configureTestingModule({
     imports: [EditTransactionDialog, MatDialogModule],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       provideRouter([]),
       ...provideLocale(),
       { provide: StorageService, useValue: mockStorageService },
-      { provide: Logger, useValue: mockLogger },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
       { provide: MatDialogRef, useValue: dialogRef },
       {
         provide: MAT_DIALOG_DATA,
         useValue: {
-          transaction: makeTransaction(),
+          transaction: createMockTransaction({
+            name: 'Loyer',
+            amount: 1200,
+            transactionDate: new Date().toISOString(),
+          }),
           minDate: new Date(2026, 0, 1),
           maxDate: new Date(2026, 0, 31),
           submit,

@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -10,6 +6,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import type { Asset, AssetHistoryTransfer, Budget } from 'pulpe-shared';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMockBudget,
+  createMockBudgetLine,
+} from '@app/testing/mock-factories';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   buildAsset,
@@ -22,7 +22,6 @@ import {
   REVOLUT_TRANSFER,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi, type BudgetDetailsViewModel } from '@core/budget';
@@ -36,42 +35,29 @@ import {
 } from './transfer-form-dialog';
 
 const NOW = new Date('2026-11-12T09:00:00.000Z');
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const TRANSFER_ID = '00000000-0000-4000-8000-0000000000f9';
 const NOVEMBER_BUDGET_ID = '00000000-0000-4000-8000-000000000b11';
 
-const NOVEMBER_BUDGET: Budget = {
+const NOVEMBER_BUDGET = createMockBudget({
   id: NOVEMBER_BUDGET_ID,
   month: 11,
   year: 2026,
   description: 'Novembre 2026',
-  userId: 'user-1',
-  templateId: 'template-1',
   endingBalance: 3_000,
   rollover: 0,
-  createdAt: NOW.toISOString(),
-  updatedAt: NOW.toISOString(),
-};
+});
 
 const NOVEMBER_DETAILS: BudgetDetailsViewModel = {
   ...NOVEMBER_BUDGET,
   budgetLines: [
-    {
+    createMockBudgetLine({
       id: 'line-income',
       budgetId: NOVEMBER_BUDGET_ID,
-      templateLineId: null,
-      savingsGoalId: null,
       name: 'Salaire',
       amount: 6_000,
       kind: 'income',
-      recurrence: 'fixed',
-      isManuallyAdjusted: false,
-      checkedAt: null,
       accountId: COMPTE_COURANT.id,
-      assetId: null,
-      createdAt: NOW.toISOString(),
-      updatedAt: NOW.toISOString(),
-    },
+    }),
   ],
   transactions: [],
   separatedAccounts: [],
@@ -163,9 +149,7 @@ describe('TransferFormDialog', () => {
     TestBed.configureTestingModule({
       imports: [TransferFormDialog],
       providers: [
-        provideZonelessChangeDetection(),
         provideNativeDateAdapter(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
         {
@@ -206,7 +190,7 @@ describe('TransferFormDialog', () => {
     });
     const fixture = TestBed.createComponent(TransferFormDialog);
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   }
@@ -244,7 +228,7 @@ describe('TransferFormDialog', () => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -257,21 +241,21 @@ describe('TransferFormDialog', () => {
       .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
       .click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     document
       .querySelector<HTMLElement>(
         `[data-testid="transfer-${field}-option-${accountId}"]`,
       )!
       .click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
   async function swap(fixture: ComponentFixture<unknown>): Promise<void> {
     byTestId(fixture, 'transfer-swap-button')!.click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -409,7 +393,7 @@ describe('TransferFormDialog', () => {
         .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       const options = plain(
         document.querySelector('.cdk-overlay-container')?.textContent,
       );
@@ -458,7 +442,7 @@ describe('TransferFormDialog', () => {
       await type(fixture, 'transfer-amount-input', '600');
       const tenth = new Date(2026, 10, 10);
       setDate(fixture, tenth);
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(effectLines(fixture)).toEqual([
@@ -606,7 +590,7 @@ describe('TransferFormDialog', () => {
 
       const past = new Date(2026, 10, 5);
       setDate(fixture, past);
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       submit(fixture).click();
@@ -745,7 +729,7 @@ describe('TransferFormDialog', () => {
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '100');
       setDate(fixture, new Date(2026, 9, 28));
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(text(fixture, 'movement-effect-month')).toBe(
@@ -772,7 +756,7 @@ describe('TransferFormDialog', () => {
 
       getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
       byTestId(fixture, 'transfer-budgets-retry-button')!.click();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'transfer-budgets-load-error')).toBeNull();

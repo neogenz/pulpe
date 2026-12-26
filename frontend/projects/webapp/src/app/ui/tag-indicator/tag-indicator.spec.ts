@@ -1,9 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { TagIndicator } from './tag-indicator';
 
@@ -14,10 +10,6 @@ describe('TagIndicator', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TagIndicator],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TagIndicator);
@@ -25,7 +17,7 @@ describe('TagIndicator', () => {
   });
 
   it('should not render anything when there are no tags', () => {
-    setTestInput(component.tagNames, []);
+    fixture.componentRef.setInput('tagNames', []);
     fixture.detectChanges();
 
     const icon = fixture.nativeElement.querySelector('mat-icon');
@@ -33,7 +25,7 @@ describe('TagIndicator', () => {
   });
 
   it('should render the tag glyph and the tag count when tags are present', () => {
-    setTestInput(component.tagNames, ['Courses', 'Loisirs', 'Voyage']);
+    fixture.componentRef.setInput('tagNames', ['Courses', 'Loisirs', 'Voyage']);
     fixture.detectChanges();
 
     const icon = fixture.nativeElement.querySelector('mat-icon');
@@ -44,14 +36,14 @@ describe('TagIndicator', () => {
   });
 
   it('should expose the tag names as a newline-joined tooltip', () => {
-    setTestInput(component.tagNames, ['Courses', 'Loisirs']);
+    fixture.componentRef.setInput('tagNames', ['Courses', 'Loisirs']);
     fixture.detectChanges();
 
     expect(component['tooltip']()).toBe('Courses\nLoisirs');
   });
 
   it('should expose the tooltip content to keyboard users', () => {
-    setTestInput(component.tagNames, ['Courses', 'Loisirs']);
+    fixture.componentRef.setInput('tagNames', ['Courses', 'Loisirs']);
     fixture.detectChanges();
 
     const pill: HTMLSpanElement | null =

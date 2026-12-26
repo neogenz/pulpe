@@ -68,17 +68,8 @@ export class MyService {
 
 ## Test Setup
 
-Always include `...provideTranslocoForTest()` in TestBed providers:
-
-```typescript
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
-TestBed.configureTestingModule({
-  providers: [
-    ...provideTranslocoForTest(),
-  ],
-});
-```
+Every spec already has the French catalogue, from `src/test-providers.ts`. Declare
+`...provideTranslocoForTest({ de })` only to test another language.
 
 ## JSON Structure
 

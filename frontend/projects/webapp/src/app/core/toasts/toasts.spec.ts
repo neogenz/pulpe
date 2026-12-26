@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { Toasts } from './toasts';
 
 describe('Toasts', () => {
@@ -12,10 +11,7 @@ describe('Toasts', () => {
   beforeEach(() => {
     open.mockClear();
     TestBed.configureTestingModule({
-      providers: [
-        provideTranslocoForTest(),
-        { provide: MatSnackBar, useValue: { open } },
-      ],
+      providers: [{ provide: MatSnackBar, useValue: { open } }],
     });
     toasts = TestBed.inject(Toasts);
   });

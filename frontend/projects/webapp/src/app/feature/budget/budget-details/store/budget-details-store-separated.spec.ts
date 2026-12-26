@@ -1,17 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudgetDetails,
   createMockBudgetLine,
@@ -87,10 +85,8 @@ describe('BudgetDetailsStore - separated accounts', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -108,7 +104,6 @@ describe('BudgetDetailsStore - separated accounts', () => {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },

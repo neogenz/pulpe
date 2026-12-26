@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
@@ -6,7 +5,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthSessionService } from '@core/auth';
 import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import ForgotPassword from './forgot-password';
 
@@ -31,9 +29,7 @@ describe('ForgotPassword', () => {
     await TestBed.configureTestingModule({
       imports: [ForgotPassword],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: Logger, useValue: mockLogger },
       ],
@@ -47,31 +43,6 @@ describe('ForgotPassword', () => {
       email: 'test@example.com',
     });
   }
-
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should have signal properties defined', () => {
-      expect(component['errorMessage']).toBeDefined();
-      expect(component['isSuccess']).toBeDefined();
-    });
-  });
-
-  describe('Default Values', () => {
-    it('should have isSubmitting false by default', () => {
-      expect(component['form']().submitting()).toBe(false);
-    });
-
-    it('should have errorMessage empty by default', () => {
-      expect(component['errorMessage']()).toBe('');
-    });
-
-    it('should have isSuccess false by default', () => {
-      expect(component['isSuccess']()).toBe(false);
-    });
-  });
 
   describe('Form Validation', () => {
     it.each([

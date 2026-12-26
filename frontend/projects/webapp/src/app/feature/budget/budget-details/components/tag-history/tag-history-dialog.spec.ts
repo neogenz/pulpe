@@ -1,12 +1,6 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  Component,
-  input,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, Component, input } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { TagApi } from '@core/tag';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
@@ -90,9 +84,7 @@ describe('TagHistoryDialog', () => {
       imports: [TagHistoryDialog],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
         provideCharts(withDefaultRegisterables()),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {

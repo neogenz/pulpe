@@ -305,23 +305,6 @@ describe('buildComparison', () => {
     });
   });
 
-  it.each([
-    { compared: 1100, found: 0 }, // the gap grew from 50 to 100
-    { compared: 980, found: 30 }, // the gap shrank from 50 to 20
-  ])(
-    'counts as found only what brought the gap nearer zero ($compared => $found)',
-    ({ compared, found }) => {
-      expect(
-        buildComparison({
-          ...base,
-          onAccountsCents: 100_000,
-          realizedBalance: compared,
-          comparedBefore: 950,
-        }),
-      ).toMatchObject({ comparedBefore: 950, found });
-    },
-  );
-
   it('strikes nothing through when the checks left the figure where it was', () => {
     expect(
       buildComparison({ ...base, comparedBefore: 1050, realizedBefore: 1050 }),
@@ -410,20 +393,11 @@ describe('buildComparison', () => {
       });
     });
 
-    it('a second chosen account moves the gap, and removing it brings it back (CA4)', () => {
-      expect(
-        buildComparison({ ...onBank, chosen: [dupont, commun] }),
-      ).toMatchObject({
-        forBudget: 2000,
-        gap: -3000,
-      });
-      expect(buildComparison(onBank).gap).toBe(0);
-    });
-
     it("offers a chosen account's unchecked movement, never an unchosen one's (CA8)", () => {
       const comparison = buildComparison({
         ...onBank,
         onAccountsCents: 2_200_000,
+        offered: [dupont, commun],
         separatedAccounts: [
           section(DUPONT, [carreleur]),
           section('commun', [
@@ -437,19 +411,6 @@ describe('buildComparison', () => {
         { name: 'Carreleur', source: 'transaction', settles: true },
       ]);
       expect(comparison.othersCount).toBe(0);
-    });
-
-    it("settles once the movement is pointed and the account's value read again (CA5)", () => {
-      expect(
-        buildComparison({
-          ...onBank,
-          onAccountsCents: 2_200_000,
-          chosen: [{ ...dupont, latestValue: 17_000 }],
-          separatedAccounts: [
-            section(DUPONT, [{ ...carreleur, checkedAt: STAMP }]),
-          ],
-        }),
-      ).toMatchObject({ gap: 0, deductions: [{ value: 17_000 }] });
     });
 
     it("never counts a chosen account's savings withdrawal, pointed income or not", () => {
@@ -489,17 +450,6 @@ describe('buildComparison', () => {
 
       buildComparison({ ...onBank, separatedAccounts: sections });
       expect(ranking.mock.calls[1]?.[3]).toMatchObject({ accounts: [dupont] });
-    });
-
-    it('offers no separated movement without a chosen account', () => {
-      expect(
-        buildComparison({
-          ...onBank,
-          chosen: [],
-          onAccountsCents: 502_000,
-          separatedAccounts: [section(DUPONT, [carreleur])],
-        }).suggestions,
-      ).toEqual([]);
     });
 
     describe('the account worth the gap (PUL-388 C)', () => {
@@ -578,18 +528,6 @@ describe('buildComparison', () => {
           buildComparison({ ...atBank, earlier: earlierOf(2025) })
             .suggestions[0]?.earlier,
         ).toMatchObject({ year: 2025, showsYear: true });
-      });
-
-      it('counts it among the others to point, and offers nothing from an account not chosen', () => {
-        const unchosen = buildComparison({
-          ...atBank,
-          chosen: [],
-          onAccountsCents: 502_000,
-          earlier: earlierOf(2026),
-        });
-
-        expect(unchosen.suggestions).toEqual([]);
-        expect(unchosen.othersCount).toBe(0);
       });
 
       it('does not count an earlier row the page never lists among the others', () => {

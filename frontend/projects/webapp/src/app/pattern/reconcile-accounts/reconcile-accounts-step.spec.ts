@@ -1,17 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import {
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AccountRow, Asset } from 'pulpe-shared';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ReconcileAccountsStep } from './reconcile-accounts-step';
 
 const FREE = { kind: 'free' } as const;
@@ -23,22 +19,8 @@ const row = (id: number, over: Partial<AccountRow> = {}): AccountRow => ({
   account: FREE,
   ...over,
 });
-const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
-  id,
-  categoryId: 'cat',
-  name: id,
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
-  recordedValue: 0,
-  latestValue: 0,
-  latestRecordedAt: '2026-11-01T00:00:00.000Z',
-  convertedValue: 0,
-  suggestion: null,
-  ...over,
-});
+const asset = (id: string, over: Partial<Asset> = {}) =>
+  buildAsset({ id, categoryId: 'cat', name: id, latestValue: 0, ...over });
 
 @Component({
   imports: [ReconcileAccountsStep],
@@ -63,8 +45,6 @@ describe('ReconcileAccountsStep', () => {
   const setup = async (rows: AccountRow[], offers: Asset[] = []) => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MatDialog,
           useValue: {

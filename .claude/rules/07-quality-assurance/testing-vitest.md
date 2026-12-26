@@ -30,6 +30,21 @@ now gets reached: `test-setup.ts` stubs the 2D canvas and `IntersectionObserver`
 reason. Expect the same for the next browser API a component touches from
 `afterNextRender`.
 
+## What every spec already has
+
+`src/test-providers.ts` (the `providersFile` of the `test` target) gives every TestBed the French
+catalogue and a silent `Logger`. Do not declare them again, nor `provideZonelessChangeDetection()`,
+which TestBed adds itself. A spec declares its own only for another language
+(`provideTranslocoForTest({ de })`) or to assert on the logger; its provider wins.
+
+Never sleep for a store to load. `await fixture.whenStable()`, or `await settled()`
+(`@app/testing/settled.ts`) without a fixture, returns once resources and effects are done. Neither
+returns while a mocked request stays open: wait for the loading state with `vi.waitFor` there.
+
+An `*-api.spec.ts` gives its routes to `testRoutes` (`@app/testing/api-testing.ts`): verb, path,
+body and a valid answer, through the real client. Data comes from `@app/testing/mock-factories.ts`
+and `net-worth-fixtures.ts`; a spec that needs its own defaults wraps a factory in one line.
+
 ## Mock through DI, never through the module
 
 The builder bundles first-party code with esbuild, so a call site is resolved to a direct
@@ -73,9 +88,6 @@ A token carries one function or one value. When the untestable part is a *set* o
 operations, the seam is a service — `FileDownloadService` (`core/file-download.ts`) holds
 `asJson` and `asExcel` for exactly that reason. A token holding an object with methods is a
 service written the long way round.
-
-`setTestInput()` in `@app/testing/signal-test-utils.ts` predates the AOT runner and still
-works; new specs do not need it.
 
 ## Resolve from the component injector, not TestBed root
 

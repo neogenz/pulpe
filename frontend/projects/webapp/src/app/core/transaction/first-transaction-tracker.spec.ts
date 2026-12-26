@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { PostHogService } from '@core/analytics/posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
@@ -14,7 +13,6 @@ describe('FirstTransactionTracker', () => {
   function setup(): FirstTransactionTracker {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: TransactionApi, useValue: transactionApi },
         { provide: PostHogService, useValue: postHog },
       ],

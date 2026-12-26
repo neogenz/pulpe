@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MatButtonToggleChange } from '@angular/material/button-toggle';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetTableCheckedFilter } from './budget-table-checked-filter';
 
 describe('BudgetTableCheckedFilter', () => {
@@ -17,19 +13,11 @@ describe('BudgetTableCheckedFilter', () => {
       imports: [BudgetTableCheckedFilter],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BudgetTableCheckedFilter);
     component = fixture.componentInstance;
-  });
-
-  it('should create', () => {
-    fixture.detectChanges();
-
-    expect(component).toBeTruthy();
   });
 
   it('should emit true when unchecked filter is selected', () => {

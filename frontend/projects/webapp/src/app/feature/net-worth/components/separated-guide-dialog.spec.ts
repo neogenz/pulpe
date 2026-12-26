@@ -1,25 +1,18 @@
 import { formatNumber } from '@angular/common';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
-import {
-  CURRENCY_METADATA,
-  ANALYTICS_EVENTS,
-  SEPARATED_GUIDE_SAMPLE,
-  separatedGuideFigures,
-} from 'pulpe-shared';
+import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   SeparatedGuideDialog,
   type SeparatedGuideDialogData,
   type SeparatedGuideResult,
 } from './separated-guide-dialog';
 
-const figures = separatedGuideFigures(SEPARATED_GUIDE_SAMPLE);
 const fmt = (value: number, currency: 'CHF' | 'EUR' = 'CHF') =>
   formatNumber(value, CURRENCY_METADATA[currency].numberLocale, '1.0-0');
 
@@ -53,8 +46,6 @@ describe('SeparatedGuideDialog', () => {
     TestBed.configureTestingModule({
       imports: [SeparatedGuideDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MatDialogRef,
           useValue: { close, afterClosed: () => closed },
@@ -160,7 +151,7 @@ describe('SeparatedGuideDialog', () => {
     await setup();
     await press('separated-guide-primary');
 
-    expect(swaps()).toEqual([[fmt(3000), fmt(figures.accountAfterRent)]]);
+    expect(swaps()).toEqual([[fmt(3000), fmt(1000)]]);
     expect(scene()).toContain(fmt(4000));
     expect(scene()).toContain('Ton disponible ne bouge pas');
     const rent = text(fixture.nativeElement.querySelector('.account .rent'));
@@ -175,8 +166,8 @@ describe('SeparatedGuideDialog', () => {
     await press('separated-guide-primary');
 
     expect(swaps()).toEqual([
-      [fmt(4000), fmt(figures.availableAfterShare)],
-      [fmt(figures.accountAfterRent), fmt(figures.accountAfterShare)],
+      [fmt(4000), fmt(3000)],
+      [fmt(1000), fmt(2000)],
     ]);
     expect(text(fixture.nativeElement.querySelector('.pill'))).toContain(
       `Ta part ${fmt(1000)}`,

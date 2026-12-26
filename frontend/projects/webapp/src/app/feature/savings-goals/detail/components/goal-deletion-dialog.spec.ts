@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -14,7 +10,6 @@ import type {
 } from 'pulpe-shared';
 import { vi } from 'vitest';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 import {
   GoalDeletionDialog,
@@ -120,8 +115,6 @@ describe('GoalDeletionDialog', () => {
     await TestBed.configureTestingModule({
       imports: [GoalDeletionDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {

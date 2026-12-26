@@ -1,13 +1,8 @@
-import {
-  Component,
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Asset } from 'pulpe-shared';
 import {
+  buildAsset,
   CHANTIER_LYON_TRANSFER,
   COMPTE_COURANT,
   CHANTIER_DUPONT,
@@ -23,21 +18,13 @@ import { UserSettingsStore } from '@core/user-settings';
 import { NetWorthStore } from '../services/net-worth-store';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
-const asset: Asset = {
-  id: '22222222-2222-4222-8222-222222222222',
-  categoryId: '11111111-1111-4111-8111-111111111111',
+const asset = buildAsset({
   name: 'UBS',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
   recordedValue: 1234.5,
   latestValue: 1234.5,
   latestRecordedAt: new Date().toISOString(),
   convertedValue: 1234.5,
-  suggestion: null,
-};
+});
 
 @Component({
   imports: [NetWorthAssetRow],
@@ -100,14 +87,12 @@ describe('NetWorthAssetRow', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
-        provideZonelessChangeDetection(),
         {
           provide: AssetApi,
           useValue: { getHistory$ },
         },
         { provide: NetWorthStore, useValue: store },
         { provide: UserSettingsStore, useValue: { defaultAccountId } },
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
       ],
     });

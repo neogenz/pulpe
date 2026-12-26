@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import {
   HttpClient,
   provideHttpClient,
@@ -47,7 +46,6 @@ describe('clientKeyInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(withInterceptors([clientKeyInterceptor])),
         provideHttpClientTesting(),
         {

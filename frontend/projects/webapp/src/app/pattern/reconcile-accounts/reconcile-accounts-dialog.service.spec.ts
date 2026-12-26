@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
@@ -9,6 +9,7 @@ import {
   type NetWorth,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
 
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
@@ -21,39 +22,16 @@ import {
 } from './reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from './reconcile-accounts-dialog.service';
 
-function makeAsset(overrides: Partial<Asset> = {}): Asset {
-  return {
+const makeAsset = (overrides: Partial<Asset> = {}) =>
+  buildAsset({
     id: '11111111-1111-4111-8111-111111111111',
-    categoryId: '99999999-9999-4999-8999-999999999999',
     name: 'Compte UBS',
-    currency: 'CHF',
-    direction: 'own',
     inPulpe: true,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 12000,
     latestValue: 12000,
-    latestRecordedAt: '2026-11-01T10:00:00.000Z',
     convertedValue: 12000,
-    suggestion: null,
     ...overrides,
-  };
-}
-
-function makeNetWorth(assets: Asset[]): NetWorth {
-  return {
-    totals: {
-      baseCurrency: 'CHF',
-      gross: 0,
-      debts: 0,
-      net: 0,
-      incomplete: false,
-    },
-    categories: [],
-    assets,
-    rates: {},
-  };
-}
+  });
 
 const UBS = makeAsset();
 
@@ -79,7 +57,6 @@ function setup(
 
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       { provide: MatDialog, useValue: dialog },
       { provide: BreakpointObserver, useValue: breakpoints },
       { provide: AssetApi, useValue: assetApi },
@@ -121,7 +98,7 @@ function setup(
     openedData,
     seed(assets: Asset[]) {
       assetApi.getNetWorth$.mockReturnValue(
-        of({ success: true, data: makeNetWorth(assets) }),
+        of({ success: true, data: buildNetWorth(assets) }),
       );
     },
   };
@@ -155,7 +132,7 @@ describe('ReconcileAccountsDialogService', () => {
 
     const opening = view.service.open(view.data);
     view.realized.set(null);
-    response.next({ success: true, data: makeNetWorth([UBS]) });
+    response.next({ success: true, data: buildNetWorth([UBS]) });
     response.complete();
     await opening;
 
@@ -286,7 +263,7 @@ describe('ReconcileAccountsDialogService', () => {
     await view.service.open(view.data);
     expect(view.dialog.open).not.toHaveBeenCalled();
 
-    response.next({ success: true, data: makeNetWorth([UBS]) });
+    response.next({ success: true, data: buildNetWorth([UBS]) });
     await opening;
 
     expect(view.dialog.open).toHaveBeenCalledTimes(1);

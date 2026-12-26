@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { DashboardMonthRecap } from './dashboard-month-recap';
 import type { MonthRecap } from '../services/dashboard-state';
 
@@ -24,11 +23,7 @@ describe('DashboardMonthRecap', () => {
   async function render(recap: MonthRecap) {
     await TestBed.configureTestingModule({
       imports: [DashboardMonthRecap],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DashboardMonthRecap);

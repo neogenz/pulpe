@@ -1,13 +1,12 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { of } from 'rxjs';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
+import type { MovementEffectMonth } from '@pattern/movement-effect/movement-effect-block';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -85,8 +84,6 @@ function configureForm({
   TestBed.configureTestingModule({
     imports: [AddTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: PostHogService, useValue: postHog },
@@ -551,7 +548,7 @@ describe('AddTransactionForm', () => {
         defaultAccountId: COMPTE_COURANT.id,
         assets: [COMPTE_COURANT, CHANTIER_DUPONT],
       });
-      setTestInput(component.effectMonth, {
+      fixture.componentRef.setInput('effectMonth', {
         ledger: {
           budgetLines: [
             createMockBudgetLine({
@@ -565,7 +562,7 @@ describe('AddTransactionForm', () => {
           rollover: 0,
         },
         sectionAccountIds: [CHANTIER_DUPONT.id],
-      });
+      } satisfies MovementEffectMonth);
       fixture.detectChanges();
       await fixture.whenStable();
       const lines = (testId: string) => {

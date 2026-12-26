@@ -1,5 +1,4 @@
 import { DOCUMENT } from '@angular/common';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +15,6 @@ describe('OPEN_LOGIN_PAGE', () => {
     reload.mockReset();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: DOCUMENT, useValue: { defaultView: page } },
         { provide: PAGE_RELOAD, useValue: reload },
       ],

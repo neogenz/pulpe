@@ -1,7 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CreateTemplateForm } from './create-template-form';
 
 describe('CreateTemplateForm', () => {
@@ -10,12 +8,6 @@ describe('CreateTemplateForm', () => {
 
   beforeEach(async () => {
     addTemplate.mockReset();
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
-    });
     fixture = TestBed.createComponent(CreateTemplateForm);
     fixture.componentRef.setInput('maxTemplates', 5);
     fixture.componentRef.setInput('existingTemplateNames', [' Mois Normal ']);

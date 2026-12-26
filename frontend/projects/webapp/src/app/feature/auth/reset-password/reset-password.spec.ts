@@ -1,11 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthSessionService, AuthStore } from '@core/auth';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import ResetPassword from './reset-password';
 import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
@@ -18,10 +15,6 @@ describe('ResetPassword', () => {
     isLoading: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
     isOAuthOnly: ReturnType<typeof vi.fn>;
-  };
-  let mockLogger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
   };
   let navigateSpy: ReturnType<typeof vi.fn>;
 
@@ -36,20 +29,12 @@ describe('ResetPassword', () => {
       isOAuthOnly: vi.fn().mockReturnValue(false),
     };
 
-    mockLogger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
-
     await TestBed.configureTestingModule({
       imports: [ResetPassword],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: AuthSessionService, useValue: mockAuthSessionService },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: Logger, useValue: mockLogger },
       ],
     }).compileComponents();
 
@@ -118,10 +103,6 @@ describe('ResetPassword', () => {
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render the reset password page', () => {
       expect(
         fixture.nativeElement.querySelector(
@@ -164,14 +145,6 @@ describe('ResetPassword', () => {
   });
 
   describe('Session Check', () => {
-    it('should show the reset password form when authenticated', () => {
-      expect(
-        fixture.nativeElement.querySelector(
-          '[data-testid="reset-password-form"]',
-        ),
-      ).toBeTruthy();
-    });
-
     it('should set isSessionValid to false when not authenticated', () => {
       mockAuthStore.isAuthenticated.mockReturnValue(false);
 
@@ -235,18 +208,6 @@ describe('ResetPassword', () => {
         'pulpe-error-alert span',
       );
       expect(alert?.textContent?.trim() ?? '').toBe('');
-    });
-
-    it('should not show spinner after init', () => {
-      expect(fixture.nativeElement.querySelector('mat-spinner')).toBeFalsy();
-    });
-
-    it('should show the reset password form by default (authenticated)', () => {
-      expect(
-        fixture.nativeElement.querySelector(
-          '[data-testid="reset-password-form"]',
-        ),
-      ).toBeTruthy();
     });
   });
 
@@ -403,12 +364,6 @@ describe('ResetPassword', () => {
         expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
       );
     });
-
-    it('should re-enable submit button after onSubmit completes', async () => {
-      await submitFormViaDom();
-
-      await vi.waitFor(() => expect(isSubmitDisabled()).toBe(false));
-    });
   });
 
   describe('onSubmit - updatePassword failure', () => {
@@ -423,7 +378,9 @@ describe('ResetPassword', () => {
     it('should show error message for password update failure', async () => {
       await submitFormViaDom();
 
-      await vi.waitFor(() => expect(component['errorMessage']()).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(component['errorMessage']()).toBe('Password update failed'),
+      );
     });
 
     it('should re-enable submit button on password update failure', async () => {

@@ -1,9 +1,4 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -20,7 +15,6 @@ import { type SupportedLocale } from 'pulpe-shared';
 import { By } from '@angular/platform-browser';
 
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
@@ -35,7 +29,6 @@ import {
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
 import { ROUTES } from '@core/routing';
 
@@ -57,10 +50,6 @@ describe('SettingsPage', () => {
   let mockPostHog: ReturnType<typeof createMockPostHogService>;
   let netWorthAssets: typeof TICKET_ASSETS;
   let mockSnackBar: { open: ReturnType<typeof vi.fn> };
-  let mockLogger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
   let mockAuthSession: { signOut: ReturnType<typeof vi.fn> };
   let clientKey: { clear: ReturnType<typeof vi.fn> };
   let openLoginPage: ReturnType<typeof vi.fn>;
@@ -100,11 +89,6 @@ describe('SettingsPage', () => {
       open: vi.fn(),
     };
 
-    mockLogger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
-
     mockAuthSession = {
       signOut: vi.fn().mockResolvedValue(undefined),
     };
@@ -124,9 +108,7 @@ describe('SettingsPage', () => {
     await TestBed.configureTestingModule({
       imports: [SettingsPage],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
         { provide: PostHogService, useValue: mockPostHog },
         {
@@ -137,7 +119,6 @@ describe('SettingsPage', () => {
         },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
-        { provide: Logger, useValue: mockLogger },
         {
           provide: Router,
           useValue: mockRouter,
@@ -617,9 +598,7 @@ describe('SettingsPage left with the browser Back button', () => {
   it('should keep the PIN change open, then show its new recovery key', async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        ...provideTranslocoForTest(),
         provideRouter(
           [
             { path: ROUTES.DASHBOARD, component: DashboardStub },
@@ -642,7 +621,6 @@ describe('SettingsPage left with the browser Back button', () => {
         },
         { provide: PostHogService, useValue: createMockPostHogService() },
         { provide: AssetApi, useValue: {} },
-        { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
         { provide: AuthSessionService, useValue: {} },
         {
           provide: AuthStore,

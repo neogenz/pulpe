@@ -1,11 +1,6 @@
-import {
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { StepGuide } from './step-guide';
 
 @Component({
@@ -75,10 +70,6 @@ describe('StepGuide', () => {
     });
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     });
     fixture = TestBed.createComponent(Host);
     host = fixture.nativeElement;

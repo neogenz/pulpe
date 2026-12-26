@@ -1,15 +1,9 @@
-import {
-  Directive,
-  Input,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { Directive, Input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { TagHistoryMonth } from 'pulpe-shared';
 import { describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { buildTagHistoryChartData, TagHistoryChart } from './tag-history-chart';
 
 // Mirrors ng2-charts' third-party selector so the privacy markup can be
@@ -44,10 +38,6 @@ describe('TagHistoryChart', () => {
   it('removes monetary values from the accessible sentence when hidden', async () => {
     await TestBed.configureTestingModule({
       imports: [TagHistoryChart],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     })
       .overrideComponent(TagHistoryChart, {
         remove: { imports: [BaseChartDirective] },
@@ -56,11 +46,11 @@ describe('TagHistoryChart', () => {
       .compileComponents();
     const fixture = TestBed.createComponent(TagHistoryChart);
     const component = fixture.componentInstance;
-    setTestInput(component.periods, periods);
-    setTestInput(component.selectedTagName, 'Courses');
-    setTestInput(component.currency, 'CHF');
-    setTestInput(component.totalActual, 200);
-    setTestInput(component.monthlyAverageActual, 66.67);
+    fixture.componentRef.setInput('periods', periods);
+    fixture.componentRef.setInput('selectedTagName', 'Courses');
+    fixture.componentRef.setInput('currency', 'CHF');
+    fixture.componentRef.setInput('totalActual', 200);
+    fixture.componentRef.setInput('monthlyAverageActual', 66.67);
     TestBed.inject(AmountsVisibilityService).toggle();
     fixture.detectChanges();
 

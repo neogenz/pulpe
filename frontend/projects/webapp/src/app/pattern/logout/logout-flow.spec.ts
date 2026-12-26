@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +19,6 @@ describe('LogoutFlow', () => {
     signOut.mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: AuthSessionService, useValue: { signOut } },
         { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
         { provide: MatDialog, useValue: { open } },

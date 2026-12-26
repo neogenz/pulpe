@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_BOTTOM_SHEET_DATA,
@@ -12,7 +11,6 @@ import {
 } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { TagStore } from '@core/tag';
@@ -65,9 +63,7 @@ function setup(
   TestBed.configureTestingModule({
     imports: [container, MatDialogModule],
     providers: [
-      provideZonelessChangeDetection(),
       provideNativeDateAdapter(),
-      ...provideTranslocoForTest(),
       {
         provide: CurrencyConverterService,
         useValue: { convertWithMetadata: vi.fn() },

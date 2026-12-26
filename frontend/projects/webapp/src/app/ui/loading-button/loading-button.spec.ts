@@ -1,109 +1,36 @@
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { describe, it, expect } from 'vitest';
 import { LoadingButton } from './loading-button';
 
 describe('LoadingButton', () => {
-  let component: LoadingButton;
-  let fixture: ComponentFixture<LoadingButton>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [LoadingButton],
-      providers: [provideZonelessChangeDetection()],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(LoadingButton);
+  function render(inputs: Record<string, unknown> = {}): HTMLButtonElement {
+    const fixture = TestBed.createComponent(LoadingButton);
     fixture.componentRef.setInput('loadingText', 'loading...');
-    component = fixture.componentInstance;
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('button');
+  }
+
+  it('submits its form by default', () => {
+    expect(render().type).toBe('submit');
   });
 
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should have loading input defined', () => {
-      expect(component.loading).toBeDefined();
-    });
-
-    it('should have disabled input defined', () => {
-      expect(component.disabled).toBeDefined();
-    });
-
-    it('should have variant input defined', () => {
-      expect(component.variant).toBeDefined();
-    });
-
-    it('should have type input defined', () => {
-      expect(component.type).toBeDefined();
-    });
-
-    it('should have loadingText input defined', () => {
-      expect(component.loadingText).toBeDefined();
-    });
-
-    it('should have icon input defined', () => {
-      expect(component.icon).toBeDefined();
-    });
-
-    it('should have testId input defined', () => {
-      expect(component.testId).toBeDefined();
-    });
-
-    it('should have fullWidth input defined', () => {
-      expect(component.fullWidth).toBeDefined();
-    });
+  it('submits the form it names when it sits outside it', () => {
+    expect(render({ form: 'my-form' }).getAttribute('form')).toBe('my-form');
   });
 
-  describe('Default Values', () => {
-    it('should have loading default to false', () => {
-      expect(component.loading()).toBe(false);
-    });
+  it('is closed and says what is going on while loading', () => {
+    const button = render({ loading: true });
 
-    it('should have disabled default to false', () => {
-      expect(component.disabled()).toBe(false);
-    });
-
-    it('should have variant default to filled', () => {
-      expect(component.variant()).toBe('filled');
-    });
-
-    it('should have type default to submit', () => {
-      expect(component.type()).toBe('submit');
-    });
-
-    it('should have fullWidth default to true', () => {
-      expect(component.fullWidth()).toBe(true);
-    });
-
-    it('should have icon undefined by default', () => {
-      expect(component.icon()).toBeUndefined();
-    });
-
-    it('should have testId undefined by default', () => {
-      expect(component.testId()).toBeUndefined();
-    });
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('loading...');
   });
 
-  describe('form attribute', () => {
-    it('should bind the form input on the inner button, for submit buttons outside their form', () => {
-      fixture.componentRef.setInput('form', 'my-form');
-      fixture.detectChanges();
-      const button = fixture.nativeElement.querySelector('button');
-      expect(button.getAttribute('form')).toBe('my-form');
-    });
-  });
-
-  describe('buttonClass method', () => {
-    it('should not set a height class, the 48px height comes from the pulpe-button-48 host class', () => {
-      const result = component['buttonClass']();
-      expect(result).not.toMatch(/\bh-/);
-    });
-
-    it('should include w-full when fullWidth is true (default)', () => {
-      const result = component['buttonClass']();
-      expect(result).toContain('w-full');
-    });
+  it('takes the full width, its 48px height being left to the host class', () => {
+    expect(render().classList).toContain('w-full');
+    expect(render().className).not.toMatch(/(^|\s)h-/);
+    expect(render({ fullWidth: false }).classList).not.toContain('w-full');
   });
 });

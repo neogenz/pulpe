@@ -1,31 +1,18 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { CurrencyConversionBadge } from './currency-conversion-badge';
 
 describe('CurrencyConversionBadge', () => {
   let fixture: ComponentFixture<CurrencyConversionBadge>;
-  let component: CurrencyConversionBadge;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CurrencyConversionBadge],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CurrencyConversionBadge);
-    component = fixture.componentInstance;
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
   });
 
   it('should not render when originalAmount is null', () => {
@@ -35,7 +22,7 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('should not render when originalCurrency is null', () => {
-    setTestInput(component.originalAmount, 100);
+    fixture.componentRef.setInput('originalAmount', 100);
     TestBed.flushEffects();
     fixture.detectChanges();
     const icon = fixture.nativeElement.querySelector('mat-icon');
@@ -43,8 +30,8 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('should render icon when conversion metadata is present', () => {
-    setTestInput(component.originalAmount, 100);
-    setTestInput(component.originalCurrency, 'EUR');
+    fixture.componentRef.setInput('originalAmount', 100);
+    fixture.componentRef.setInput('originalCurrency', 'EUR');
     TestBed.flushEffects();
     fixture.detectChanges();
     const icon = fixture.nativeElement.querySelector('mat-icon');
@@ -53,9 +40,9 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('should expose an aria-label on the pill derived from the formatted original amount', () => {
-    setTestInput(component.originalAmount, 100);
-    setTestInput(component.originalCurrency, 'EUR');
-    setTestInput(component.tooltipText, 'Converti depuis 100 EUR');
+    fixture.componentRef.setInput('originalAmount', 100);
+    fixture.componentRef.setInput('originalCurrency', 'EUR');
+    fixture.componentRef.setInput('tooltipText', 'Converti depuis 100 EUR');
     TestBed.flushEffects();
     fixture.detectChanges();
     const pill = fixture.nativeElement.querySelector('span[role="note"]');
@@ -65,8 +52,8 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('displays inline pill text containing the formatted original amount when conversion is present', async () => {
-    setTestInput(component.originalAmount, 42.5);
-    setTestInput(component.originalCurrency, 'EUR');
+    fixture.componentRef.setInput('originalAmount', 42.5);
+    fixture.componentRef.setInput('originalCurrency', 'EUR');
     TestBed.flushEffects();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -77,7 +64,7 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('pill is hidden when originalAmount is null', () => {
-    setTestInput(component.originalCurrency, 'EUR');
+    fixture.componentRef.setInput('originalCurrency', 'EUR');
     TestBed.flushEffects();
     fixture.detectChanges();
 
@@ -86,8 +73,8 @@ describe('CurrencyConversionBadge', () => {
   });
 
   it('formattedOriginalAmount uses CHF locale fr-CH for CHF currency', async () => {
-    setTestInput(component.originalAmount, 100);
-    setTestInput(component.originalCurrency, 'CHF');
+    fixture.componentRef.setInput('originalAmount', 100);
+    fixture.componentRef.setInput('originalCurrency', 'CHF');
     TestBed.flushEffects();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -106,15 +93,11 @@ describe('CurrencyConversionBadge fallback date', () => {
   ): Promise<HTMLElement | null> {
     await TestBed.configureTestingModule({
       imports: [CurrencyConversionBadge],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: locale },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: locale }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(CurrencyConversionBadge);
-    setTestInput(fixture.componentInstance.fallbackDate, isoDate);
+    fixture.componentRef.setInput('fallbackDate', isoDate);
     TestBed.flushEffects();
     fixture.detectChanges();
     await fixture.whenStable();

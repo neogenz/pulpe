@@ -1,10 +1,9 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { createClient, type Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '../analytics/posthog';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { ClientKeyService } from '../encryption/client-key.service';
@@ -38,8 +37,6 @@ describe('sign-out', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         { provide: Router, useValue: { navigate: vi.fn() } },
         {

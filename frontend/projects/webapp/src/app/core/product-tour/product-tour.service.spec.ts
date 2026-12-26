@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { DRIVER_FACTORY, ProductTourService } from './product-tour.service';
 import { AuthStore } from '@core/auth';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Config, DriveStep, Driver, DriverHook } from 'driver.js';
 
 const driverInstance = {
@@ -69,8 +68,6 @@ describe('ProductTourService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         ProductTourService,
         { provide: DRIVER_FACTORY, useValue: driverMocks.factory },
         { provide: AuthStore, useValue: mockAuthStore },

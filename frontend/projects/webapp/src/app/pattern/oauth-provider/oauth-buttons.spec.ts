@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AuthOAuthService } from '@core/auth';
 import { Logger } from '@core/logging/logger';
@@ -44,7 +43,6 @@ describe('OAuthButtons', () => {
     authOAuth.signInWithOAuth.mockResolvedValue({ success: true });
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         { provide: AuthOAuthService, useValue: authOAuth },
         { provide: Logger, useValue: logger },
         { provide: PostHogService, useValue: postHog },

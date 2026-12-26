@@ -1,13 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { z } from 'zod';
 import { API_RETRY_BASE_DELAY_MS, ApiClient } from './api-client';
 import { ApiError } from './api-error';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { Logger } from '../logging/logger';
 
 /**
  * Runs against the REAL backend that `provideHttpClient()` installs — no
@@ -30,21 +28,12 @@ const mockConfig = {
   backendApiUrl: vi.fn().mockReturnValue(TEST_BASE_URL),
 };
 
-const mockLogger = {
-  error: vi.fn(),
-  warn: vi.fn(),
-  info: vi.fn(),
-  debug: vi.fn(),
-};
-
 function setup() {
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       provideHttpClient(),
       ApiClient,
       { provide: ApplicationConfiguration, useValue: mockConfig },
-      { provide: Logger, useValue: mockLogger },
       { provide: API_RETRY_BASE_DELAY_MS, useValue: 0 },
     ],
   });

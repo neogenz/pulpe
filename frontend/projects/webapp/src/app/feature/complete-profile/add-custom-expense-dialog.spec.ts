@@ -1,8 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AddCustomExpenseDialog } from './add-custom-expense-dialog';
 
 describe('AddCustomExpenseDialog', () => {
@@ -13,8 +11,6 @@ describe('AddCustomExpenseDialog', () => {
     close = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: { currency: 'CHF' } },
       ],

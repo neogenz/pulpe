@@ -3,9 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ChangePasswordDialog } from './change-password-dialog';
-import { Logger } from '@core/logging/logger';
 import { AuthSessionService } from '@core/auth';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('ChangePasswordDialog', () => {
   let component: ChangePasswordDialog;
@@ -14,7 +12,6 @@ describe('ChangePasswordDialog', () => {
     verifyPassword: Mock;
     updatePassword: Mock;
   };
-  let mockLogger: { error: Mock };
 
   beforeEach(() => {
     mockDialogRef = { close: vi.fn() };
@@ -22,15 +19,12 @@ describe('ChangePasswordDialog', () => {
       verifyPassword: vi.fn(),
       updatePassword: vi.fn(),
     };
-    mockLogger = { error: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         ChangePasswordDialog,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: AuthSessionService, useValue: mockAuthSession },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 

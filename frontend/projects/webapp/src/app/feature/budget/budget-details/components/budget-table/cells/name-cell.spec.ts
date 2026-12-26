@@ -1,16 +1,10 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
@@ -45,8 +39,6 @@ describe('NameCell', () => {
       imports: [NameCell],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
         {
           provide: TagStore,
@@ -57,12 +49,12 @@ describe('NameCell', () => {
 
     fixture = TestBed.createComponent(NameCell);
     component = fixture.componentInstance;
-    setTestInput(component.line, linkedLine);
+    fixture.componentRef.setInput('line', linkedLine);
   });
 
   it('shows the current name and reacts to a cached rename', async () => {
-    setTestInput(
-      component.savingsGoalNameById,
+    fixture.componentRef.setInput(
+      'savingsGoalNameById',
       new Map([['goal-1', 'Vacances']]),
     );
     fixture.detectChanges();
@@ -75,8 +67,8 @@ describe('NameCell', () => {
       'savings',
     );
 
-    setTestInput(
-      component.savingsGoalNameById,
+    fixture.componentRef.setInput(
+      'savingsGoalNameById',
       new Map([['goal-1', 'Voyage au Japon']]),
     );
     await fixture.whenStable();
@@ -84,7 +76,7 @@ describe('NameCell', () => {
   });
 
   it('does not render an affordance for an unknown goal id', () => {
-    setTestInput(component.savingsGoalNameById, new Map());
+    fixture.componentRef.setInput('savingsGoalNameById', new Map());
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelector(
@@ -119,8 +111,8 @@ describe('NameCell', () => {
     });
 
     it('hands the whole active source down to the shared line', () => {
-      setTestInput(
-        component.line,
+      fixture.componentRef.setInput(
+        'line',
         sourcedIncome({
           sourceSavingsGoalId: 'goal-1',
           sourceSavingsGoalName: LONG_NAME,
@@ -137,8 +129,8 @@ describe('NameCell', () => {
     });
 
     it('reports a deleted goal as broken while keeping its last known name', () => {
-      setTestInput(
-        component.line,
+      fixture.componentRef.setInput(
+        'line',
         sourcedIncome({
           sourceSavingsGoalId: null,
           sourceSavingsGoalName: 'Maison',
@@ -150,7 +142,7 @@ describe('NameCell', () => {
     });
 
     it('renders nothing for an ordinary transaction', () => {
-      setTestInput(component.line, sourcedIncome({}));
+      fixture.componentRef.setInput('line', sourcedIncome({}));
       fixture.detectChanges();
 
       expect(component.source()).toBeNull();

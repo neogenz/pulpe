@@ -30,8 +30,6 @@ const templateLine = (
   updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
 });
 
-export const createMockSuccessResponse = () => ({ success: true, data: {} });
-
 export const MOCK_API_RESPONSES = {
   auth: {
     user: { id: TEST_CONFIG.USER.ID, email: TEST_CONFIG.USER.EMAIL },
@@ -65,5 +63,5 @@ export const MOCK_API_RESPONSES = {
       templateLine(TEST_UUIDS.LINE_5, 'Épargne', 500, 'saving'),
     ],
   } satisfies TemplateLineListResponse,
-  success: createMockSuccessResponse(),
+  success: { success: true, data: {} },
 } as const;

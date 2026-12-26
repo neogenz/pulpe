@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { MonthTile } from './month-tile';
 import { type CalendarMonth } from './calendar-types';
 
@@ -12,15 +11,11 @@ function render(month: Partial<CalendarMonth>) {
     displayName: 'Décembre 2026',
     hasContent: true,
     ...month,
-  });
+  } satisfies CalendarMonth);
   return fixture.whenStable().then(() => fixture.nativeElement as HTMLElement);
 }
 
 describe('MonthTile', () => {
-  beforeEach(() =>
-    TestBed.configureTestingModule({ providers: provideTranslocoForTest() }),
-  );
-
   it('invites to create the budget of an empty month', async () => {
     const el = await render({ hasContent: false });
 

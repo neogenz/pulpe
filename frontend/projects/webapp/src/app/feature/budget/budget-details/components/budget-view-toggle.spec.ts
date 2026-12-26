@@ -1,10 +1,6 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetViewToggle } from './budget-view-toggle';
 
 describe('BudgetViewToggle', () => {
@@ -13,8 +9,6 @@ describe('BudgetViewToggle', () => {
       imports: [BudgetViewToggle],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(BudgetViewToggle);

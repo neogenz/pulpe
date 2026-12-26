@@ -1,8 +1,4 @@
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type WritableSignal,
-} from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,9 +12,7 @@ import {
   EncryptionApi,
 } from '@core/encryption';
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { LogoutDialog } from '@ui/dialogs/logout-dialog';
@@ -32,12 +26,6 @@ describe('EnterVaultCode', () => {
   let mockEncryptionApi: {
     getSalt$: ReturnType<typeof vi.fn>;
     validateKey$: ReturnType<typeof vi.fn>;
-  };
-  let mockLogger: {
-    debug: ReturnType<typeof vi.fn>;
-    info: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
   };
   let mockPostHogService: { captureEvent: ReturnType<typeof vi.fn> };
   let logoutFlow: {
@@ -61,13 +49,6 @@ describe('EnterVaultCode', () => {
       validateKey$: vi.fn().mockReturnValue(of(undefined)),
     };
 
-    mockLogger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
-
     mockPostHogService = {
       captureEvent: vi.fn(),
     };
@@ -77,13 +58,10 @@ describe('EnterVaultCode', () => {
     await TestBed.configureTestingModule({
       imports: [EnterVaultCode],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
-        { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
         { provide: LogoutFlow, useValue: logoutFlow },
       ],

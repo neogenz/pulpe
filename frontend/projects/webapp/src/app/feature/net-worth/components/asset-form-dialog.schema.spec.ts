@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Asset, emptyAssetDraft } from 'pulpe-shared';
+import { emptyAssetDraft } from 'pulpe-shared';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
 import {
   type AssetFormModel,
   buildAssetCreate,
@@ -20,21 +21,14 @@ const model: AssetFormModel = {
   amount: 1200,
 };
 
-const asset: Asset = {
-  id: '22222222-2222-4222-8222-222222222222',
+const asset = buildAsset({
   categoryId: CHECKING,
   name: 'UBS',
   currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
   recordedValue: 1200,
   latestValue: 1200,
-  latestRecordedAt: '2026-11-03T10:00:00.000Z',
   convertedValue: 1200,
-  suggestion: null,
-};
+});
 
 const create = (change: Partial<AssetFormModel> = {}) =>
   buildAssetCreate({ ...model, ...change }, [], 'CHF');

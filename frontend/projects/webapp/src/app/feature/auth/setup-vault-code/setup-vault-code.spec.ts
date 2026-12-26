@@ -1,8 +1,4 @@
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type WritableSignal,
-} from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { MatDialog } from '@angular/material/dialog';
@@ -18,8 +14,6 @@ import {
   DERIVE_CLIENT_KEY,
   EncryptionApi,
 } from '@core/encryption';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
 import { LogoutFlow } from '@pattern/logout/logout-flow';
@@ -50,7 +44,6 @@ describe('SetupVaultCode', () => {
     regenerateRecoveryKey$: ReturnType<typeof vi.fn>;
   };
   let mockDialog: { open: ReturnType<typeof vi.fn> };
-  let mockLogger: { error: ReturnType<typeof vi.fn> };
   let mockPostHogService: { captureEvent: ReturnType<typeof vi.fn> };
   let mockDialogRef: { afterClosed: ReturnType<typeof vi.fn> };
   let navigateSpy: ReturnType<typeof vi.fn>;
@@ -92,10 +85,6 @@ describe('SetupVaultCode', () => {
       open: vi.fn().mockReturnValue(mockDialogRef),
     };
 
-    mockLogger = {
-      error: vi.fn(),
-    };
-
     mockPostHogService = {
       captureEvent: vi.fn(),
     };
@@ -103,9 +92,7 @@ describe('SetupVaultCode', () => {
     await TestBed.configureTestingModule({
       imports: [SetupVaultCode],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
         { provide: AuthSessionService, useValue: mockAuthSessionService },
         {
@@ -115,7 +102,6 @@ describe('SetupVaultCode', () => {
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: MatDialog, useValue: mockDialog },
-        { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
         { provide: LogoutFlow, useValue: logoutFlow },
       ],
@@ -136,11 +122,7 @@ describe('SetupVaultCode', () => {
     });
   }
 
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
+  describe('what the page says', () => {
     it('should warn that remembering the device keeps the key on it', () => {
       fixture.detectChanges();
 

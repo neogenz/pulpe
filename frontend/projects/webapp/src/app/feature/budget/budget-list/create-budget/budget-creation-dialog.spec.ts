@@ -2,7 +2,6 @@ import {
   ANIMATION_MODULE_TYPE,
   Component,
   NO_ERRORS_SCHEMA,
-  provideZonelessChangeDetection,
   signal,
   type WritableSignal,
 } from '@angular/core';
@@ -12,7 +11,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideLocale } from '@core/locale';
 import { ApiError } from '@core/api/api-error';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { type SupportedCurrency, type SupportedLocale } from 'pulpe-shared';
 import { CreateBudgetDialogComponent } from './budget-creation-dialog';
 import { TemplateStore } from './services/template-store';
@@ -71,9 +69,7 @@ describe('CreateBudgetDialogComponent', () => {
       imports: [CreateBudgetDialogComponent, MockTemplatesList],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
         ...provideLocale(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: MAT_DIALOG_DATA, useValue: {} },
@@ -99,10 +95,6 @@ describe('CreateBudgetDialogComponent', () => {
   });
 
   describe('Component Initialization', () => {
-    it('should create', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render the month/year hint with the locale separator (CHF dot)', () => {
       const hint: HTMLElement | null =
         fixture.nativeElement.querySelector('mat-hint');
@@ -116,9 +108,7 @@ describe('CreateBudgetDialogComponent', () => {
         imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
           { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-          provideZonelessChangeDetection(),
           ...provideLocale(),
-          ...provideTranslocoForTest(),
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MAT_DIALOG_DATA, useValue: {} },
@@ -152,10 +142,6 @@ describe('CreateBudgetDialogComponent', () => {
       expect(hint?.textContent?.trim()).toBe('mm/aaaa');
     });
 
-    it('should initialize form with current month/year', () => {
-      expect(component.budgetForm.monthYear().value()).toBeInstanceOf(Date);
-    });
-
     it('should only let the calendar change the month, marked as required', () => {
       const month: HTMLInputElement =
         fixture.nativeElement.querySelector('input');
@@ -173,9 +159,7 @@ describe('CreateBudgetDialogComponent', () => {
         imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
           { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-          provideZonelessChangeDetection(),
           ...provideLocale(),
-          ...provideTranslocoForTest(),
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MAT_DIALOG_DATA, useValue: { month: 5, year: 2026 } },

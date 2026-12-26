@@ -1,14 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  Component,
-  Input,
-} from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MaintenancePage from './maintenance-page';
 import { MaintenanceStatus } from '@core/maintenance';
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 // Mock LottieComponent to avoid loading lottie-web in tests
 @Component({
@@ -45,8 +40,6 @@ describe('MaintenancePage', () => {
     await TestBed.configureTestingModule({
       imports: [MaintenancePage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: MaintenanceStatus, useValue: mockMaintenanceStatus },
       ],
     })
@@ -68,23 +61,6 @@ describe('MaintenancePage', () => {
     });
   });
 
-  describe('initial state', () => {
-    it('should have isChecking set to false', () => {
-      expect(component['isChecking']()).toBe(false);
-    });
-
-    it('should have statusMessage set to empty string', () => {
-      expect(component['statusMessage']()).toBe('');
-    });
-
-    it('should have lottie options configured', () => {
-      const options = component['lottieOptions'] as Record<string, unknown>;
-      expect(options['path']).toBe('/lottie/maintenance-animation.json');
-      expect(options['loop']).toBe(true);
-      expect(options['autoplay']).toBe(true);
-    });
-  });
-
   describe('checkAndReload', () => {
     it('should set isChecking to true during API call', async () => {
       // Arrange
@@ -102,18 +78,20 @@ describe('MaintenancePage', () => {
       expect(component['isChecking']()).toBe(false);
     });
 
-    it('should clear statusMessage before checking', async () => {
+    it('should clear the previous message while checking', async () => {
       // Arrange
       component['statusMessage'].set('Previous message');
-      mockMaintenanceStatus.ask.mockResolvedValue(true);
+      let messageDuringCall: string | undefined;
+      mockMaintenanceStatus.ask.mockImplementation(() => {
+        messageDuringCall = component['statusMessage']();
+        return Promise.resolve(true);
+      });
 
       // Act
       await component['checkAndReload']();
 
-      // Assert - message should be set to maintenance message, not cleared
-      expect(component['statusMessage']()).toBe(
-        'Toujours en maintenance — réessaie dans un instant',
-      );
+      // Assert
+      expect(messageDuringCall).toBe('');
     });
 
     it('should redirect to home when maintenance mode is off', async () => {
@@ -152,17 +130,6 @@ describe('MaintenancePage', () => {
       expect(component['statusMessage']()).toBe(
         'Connexion difficile — réessaie dans un instant',
       );
-    });
-
-    it('should set isChecking to false after successful check', async () => {
-      // Arrange
-      mockMaintenanceStatus.ask.mockResolvedValue(true);
-
-      // Act
-      await component['checkAndReload']();
-
-      // Assert
-      expect(component['isChecking']()).toBe(false);
     });
 
     it('should set isChecking to false after failed check', async () => {

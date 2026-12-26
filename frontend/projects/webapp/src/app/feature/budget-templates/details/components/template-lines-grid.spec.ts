@@ -1,9 +1,11 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import type { TemplateLine, TransactionKind } from 'pulpe-shared';
+import type {
+  SeparatedTemplateLines,
+  TemplateLine,
+  TransactionKind,
+} from 'pulpe-shared';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
 import { TemplateLinesGrid } from './template-lines-grid';
 
 const makeLine = (
@@ -11,19 +13,7 @@ const makeLine = (
   kind: TransactionKind,
   name: string,
   amount: number,
-): TemplateLine => ({
-  id,
-  templateId: 'template-1',
-  savingsGoalId: null,
-  assetId: null,
-  name,
-  amount,
-  kind,
-  recurrence: 'fixed',
-  description: '',
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-});
+): TemplateLine => createMockTemplateLine({ id, kind, name, amount });
 
 describe('TemplateLinesGrid', () => {
   let fixture: ComponentFixture<TemplateLinesGrid>;
@@ -32,10 +22,6 @@ describe('TemplateLinesGrid', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TemplateLinesGrid],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TemplateLinesGrid);
@@ -43,14 +29,14 @@ describe('TemplateLinesGrid', () => {
   });
 
   it('renders a section titled by the account for separated lines', () => {
-    setTestInput(component.lines, []);
-    setTestInput(component.separatedAccounts, [
+    fixture.componentRef.setInput('lines', []);
+    fixture.componentRef.setInput('separatedAccounts', [
       {
         accountId: 'chantier',
         accountName: 'Chantier Dupont',
         lines: [makeLine('l1', 'expense', 'Assurance chantier', 200)],
       },
-    ]);
+    ] satisfies SeparatedTemplateLines[]);
     fixture.detectChanges();
 
     const section = fixture.nativeElement.querySelector(
@@ -60,25 +46,53 @@ describe('TemplateLinesGrid', () => {
     expect(section.textContent).toContain('Assurance chantier');
   });
 
-  describe('Component Structure', () => {
-    it('should create the component', () => {
-      expect(component).toBeTruthy();
-    });
+  it('should ask for a first line from the empty state', () => {
+    const added = vi.fn();
+    component.add.subscribe(added);
+    fixture.componentRef.setInput('lines', []);
+    fixture.detectChanges();
 
-    it('should default currency to CHF', () => {
-      expect(component.currency()).toBe('CHF');
-    });
+    fixture.nativeElement
+      .querySelector('[data-testid="template-empty-state-add"]')
+      .click();
 
-    it('should expose the savings goal name map', () => {
-      const names = new Map([['goal-1', 'Vacances']]);
-      setTestInput(component.savingsGoalNameById, names);
-      expect(component.savingsGoalNameById()).toBe(names);
+    expect(added).toHaveBeenCalledOnce();
+  });
+
+  it('should ask to edit or delete a line from its menu, and name its savings goal', () => {
+    const line = createMockTemplateLine({
+      id: 'line-42',
+      kind: 'saving',
+      savingsGoalId: 'goal-1',
     });
+    const edited = vi.fn();
+    const deleted = vi.fn();
+    component.edit.subscribe(edited);
+    component.delete.subscribe(deleted);
+    fixture.componentRef.setInput('lines', [line]);
+    fixture.componentRef.setInput(
+      'savingsGoalNameById',
+      new Map([['goal-1', 'Vacances']]),
+    );
+    fixture.detectChanges();
+    const press = (testId: string) => {
+      document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    press('template-line-menu-line-42');
+    press('edit-template-line-line-42');
+    press('template-line-menu-line-42');
+    press('delete-template-line-line-42');
+
+    expect(edited).toHaveBeenCalledExactlyOnceWith(line);
+    expect(deleted).toHaveBeenCalledExactlyOnceWith('line-42');
+    expect(fixture.nativeElement.textContent).toContain('Vacances');
   });
 
   describe('groupedLines', () => {
     it('should return empty array when lines is empty', () => {
-      setTestInput(component.lines, []);
+      fixture.componentRef.setInput('lines', []);
       expect(component['groupedLines']()).toEqual([]);
     });
 
@@ -88,7 +102,7 @@ describe('TemplateLinesGrid', () => {
         makeLine('2', 'expense', 'Loyer', 1500),
         makeLine('3', 'expense', 'Courses', 400),
       ];
-      setTestInput(component.lines, lines);
+      fixture.componentRef.setInput('lines', lines);
 
       const groups = component['groupedLines']();
 
@@ -104,7 +118,7 @@ describe('TemplateLinesGrid', () => {
         makeLine('2', 'expense', 'Loyer', 1500),
         makeLine('3', 'saving', '3ème pilier', 500),
       ];
-      setTestInput(component.lines, lines);
+      fixture.componentRef.setInput('lines', lines);
 
       const groups = component['groupedLines']();
 
@@ -122,7 +136,7 @@ describe('TemplateLinesGrid', () => {
         makeLine('2', 'saving', '3ème pilier', 500),
         makeLine('3', 'income', 'Salaire', 5000),
       ];
-      setTestInput(component.lines, lines);
+      fixture.componentRef.setInput('lines', lines);
 
       const groups = component['groupedLines']();
 
@@ -139,7 +153,7 @@ describe('TemplateLinesGrid', () => {
         makeLine('2', 'expense', 'Loyer', 1500),
         makeLine('3', 'saving', '3ème pilier', 500),
       ];
-      setTestInput(component.lines, lines);
+      fixture.componentRef.setInput('lines', lines);
 
       const groups = component['groupedLines']();
 
@@ -158,36 +172,6 @@ describe('TemplateLinesGrid', () => {
       expect(groups.find((g) => g.kind === 'expense')?.labelKey).toBe(
         'template.expensesGroupLabel',
       );
-    });
-  });
-
-  describe('Outputs', () => {
-    it('should emit add event on add.emit', () => {
-      const spy = vi.fn();
-      component.add.subscribe(spy);
-
-      component.add.emit();
-
-      expect(spy).toHaveBeenCalledOnce();
-    });
-
-    it('should emit edit event with line on edit.emit', () => {
-      const line = makeLine('1', 'income', 'Salaire', 5000);
-      const spy = vi.fn();
-      component.edit.subscribe(spy);
-
-      component.edit.emit(line);
-
-      expect(spy).toHaveBeenCalledWith(line);
-    });
-
-    it('should emit delete event with id on delete.emit', () => {
-      const spy = vi.fn();
-      component.delete.subscribe(spy);
-
-      component.delete.emit('line-42');
-
-      expect(spy).toHaveBeenCalledWith('line-42');
     });
   });
 });

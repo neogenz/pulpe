@@ -1,9 +1,8 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Asset, NetWorth, SupportedCurrency } from 'pulpe-shared';
 import { describe, expect, it } from 'vitest';
 import { COMPTE_COURANT } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { NetWorthFxNotes } from './net-worth-fx-notes';
 
 const account = (
@@ -18,11 +17,7 @@ async function notes(
   baseCurrency: SupportedCurrency = 'CHF',
 ) {
   TestBed.configureTestingModule({
-    providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
-      { provide: LOCALE_ID, useValue: 'fr-CH' },
-    ],
+    providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
   });
   const fixture = TestBed.createComponent(NetWorthFxNotes);
   fixture.componentRef.setInput('assets', assets);

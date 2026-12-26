@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -25,7 +21,6 @@ import {
   TRANSFER_ASSETS,
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
@@ -41,21 +36,16 @@ const categories: AssetCategory[] = [
   { id: CHECKING, name: 'Comptes', total: 0 },
 ];
 
-const asset: Asset = {
-  id: '22222222-2222-4222-8222-222222222222',
+const asset = buildAsset({
   categoryId: CHECKING,
   name: 'UBS',
   currency: 'EUR',
-  direction: 'own',
   inPulpe: true,
-  separatedFromBudget: false,
-  archivedAt: null,
   recordedValue: 1000,
   latestValue: 1000,
   latestRecordedAt: '2026-11-03T10:00:00.000Z',
   convertedValue: 950,
-  suggestion: null,
-};
+});
 
 describe('AssetFormDialog', () => {
   let dialogState = MatDialogState.OPEN;
@@ -80,8 +70,6 @@ describe('AssetFormDialog', () => {
     TestBed.configureTestingModule({
       imports: [AssetFormDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         {
           provide: MatDialogRef,
@@ -832,7 +820,6 @@ describe('AssetFormDialog', () => {
   });
 
   describe('funded creation (PUL-393)', () => {
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
     const budgetAccounts = [COMPTE_COURANT, ...TRANSFER_ASSETS.slice(1)];
 
     async function openFundedForm(
@@ -847,7 +834,7 @@ describe('AssetFormDialog', () => {
           .click();
       }
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
       return fixture;
     }
@@ -860,14 +847,14 @@ describe('AssetFormDialog', () => {
         .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       document
         .querySelector<HTMLElement>(
           `[data-testid="asset-funded-from-option-${id}"]`,
         )!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
     }
 
@@ -922,7 +909,7 @@ describe('AssetFormDialog', () => {
         .querySelectorAll<HTMLElement>('button')[1]
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
@@ -939,7 +926,7 @@ describe('AssetFormDialog', () => {
           latestValue: 3000,
         },
       });
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
@@ -974,7 +961,7 @@ describe('AssetFormDialog', () => {
 
         change(fixture);
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
 
         expect(byTestId(fixture, 'asset-funded-from-sentence')).toBeNull();
@@ -1017,7 +1004,7 @@ describe('AssetFormDialog', () => {
       ) => {
         radio(fixture, which).querySelector<HTMLElement>('input')!.click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
       };
       const pickOption = async (
@@ -1029,12 +1016,12 @@ describe('AssetFormDialog', () => {
           .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
           .click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         document
           .querySelector<HTMLElement>(`[data-testid="${optionTestId}"]`)!
           .click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
       };
       const sent = () => addAsset.mock.calls[0][0].asset;
@@ -1135,12 +1122,12 @@ describe('AssetFormDialog', () => {
           .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
           .click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         [...document.querySelectorAll<HTMLElement>('mat-option')]
           .find((option) => option.textContent?.trim() === 'Non')!
           .click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
 
         expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
@@ -1193,7 +1180,7 @@ describe('AssetFormDialog', () => {
 
           await change(fixture);
           fixture.detectChanges();
-          await settle();
+          await fixture.whenStable();
           fixture.detectChanges();
 
           expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
@@ -1211,7 +1198,7 @@ describe('AssetFormDialog', () => {
           .querySelector<HTMLElement>('button')!
           .click();
         fixture.detectChanges();
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
         await pickSource(fixture, LIVRET_EUR.id);
 
@@ -1231,7 +1218,7 @@ describe('AssetFormDialog', () => {
           assets: budgetAccounts,
           asset: { ...CHANTIER_DUPONT },
         });
-        await settle();
+        await fixture.whenStable();
         fixture.detectChanges();
 
         expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
@@ -1244,7 +1231,6 @@ describe('AssetFormDialog', () => {
   });
 
   describe('« Son argent est sur » and the bank balance (PUL-391)', () => {
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
     const squash = (text: string | null | undefined) =>
       (text ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
     const BUDGET_SIDE = [COMPTE_PRO, REVOLUT, COMPTE_COMMUN, CARTE_PRO];
@@ -1258,7 +1244,7 @@ describe('AssetFormDialog', () => {
         null,
         assets,
       );
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
       return fixture;
     }
@@ -1270,7 +1256,7 @@ describe('AssetFormDialog', () => {
         .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       return [...document.querySelectorAll('mat-option')].map(
         (option) => option.textContent?.trim() ?? '',
       );
@@ -1305,7 +1291,7 @@ describe('AssetFormDialog', () => {
         )!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       submitButton(fixture).click();
 
       expect(saveAsset).toHaveBeenCalledWith(CHANTIER_DUPONT.id, {
@@ -1326,7 +1312,7 @@ describe('AssetFormDialog', () => {
         .find((option) => option.textContent?.trim() === 'Aucun')!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       submitButton(fixture).click();
 
       expect(saveAsset).toHaveBeenLastCalledWith(CHANTIER_PORTE.id, {
@@ -1421,7 +1407,7 @@ describe('AssetFormDialog', () => {
           .click();
         fixture.detectChanges();
         submitButton(fixture).click();
-        await settle();
+        await fixture.whenStable();
 
         expect(saveAsset).toHaveBeenCalledWith(COMPTE_PRO.id, {
           updates: { separatedFromBudget: true },
@@ -1434,7 +1420,7 @@ describe('AssetFormDialog', () => {
             .querySelector<HTMLElement>('button')!
             .click();
           fixture.detectChanges();
-          await settle();
+          await fixture.whenStable();
           fixture.detectChanges();
         };
         const field = (fixture: ComponentFixture<AssetFormDialog>) =>
@@ -1466,7 +1452,7 @@ describe('AssetFormDialog', () => {
             'Valeur actuelle',
           );
           submitButton(fixture).click();
-          await settle();
+          await fixture.whenStable();
           expect(saveAsset).toHaveBeenCalledWith(COMPTE_PRO.id, {
             updates: { separatedFromBudget: true },
           });
@@ -1475,7 +1461,7 @@ describe('AssetFormDialog', () => {
           await toggle(fixture);
           expect(field(fixture)).toBe('25000');
           submitButton(fixture).click();
-          await settle();
+          await fixture.whenStable();
           expect(close).toHaveBeenCalledWith();
         });
 

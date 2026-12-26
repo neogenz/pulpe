@@ -8,7 +8,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -18,7 +18,6 @@ import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
 import { OPEN_LOGIN_PAGE } from './open-login-page';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('authInterceptor', () => {
   const BACKEND_URL = 'https://api.pulpe.ch';
@@ -66,8 +65,6 @@ describe('authInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthSessionService, useValue: mockAuthSession },

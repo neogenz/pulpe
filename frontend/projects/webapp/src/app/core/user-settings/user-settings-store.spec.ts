@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import {
-  ApplicationRef,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { UserSettingsStore } from './user-settings-store';
 import { UserSettingsApi } from './user-settings-api';
 import { STORAGE_KEYS } from '../storage/storage-keys';
@@ -14,6 +10,7 @@ import { AuthStore } from '../auth/auth-store';
 import { ClientKeyService } from '../encryption/client-key.service';
 import type { UserSettings } from 'pulpe-shared';
 import { DataCache } from 'ngx-ziflux';
+import { settled } from '@app/testing/settled';
 
 describe('UserSettingsStore', () => {
   let store: UserSettingsStore;
@@ -39,7 +36,6 @@ describe('UserSettingsStore', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
@@ -191,7 +187,7 @@ describe('UserSettingsStore', () => {
       await store.setDefaultAccount('acc-1');
       late.next({ data: mockSettings, success: true });
       late.complete();
-      await TestBed.inject(ApplicationRef).whenStable();
+      await settled();
 
       expect(store.defaultAccountId()).toBe('acc-1');
     });
@@ -250,7 +246,6 @@ describe('UserSettingsStore — loading conditions', () => {
   it('should fall back to the persisted currency snapshot while settings are not loaded', () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
@@ -288,7 +283,6 @@ describe('UserSettingsStore — loading conditions', () => {
   it('should fall back to the persisted language snapshot while settings are not loaded', () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
@@ -328,7 +322,6 @@ describe('UserSettingsStore — loading conditions', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
@@ -360,7 +353,7 @@ describe('UserSettingsStore — loading conditions', () => {
     });
 
     const store = TestBed.inject(UserSettingsStore);
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settled();
 
     expect(store.locale()).toBe('it');
     expect(set).toHaveBeenCalledWith(STORAGE_KEYS.SETTINGS_LANGUAGE, 'it');
@@ -371,7 +364,6 @@ describe('UserSettingsStore — loading conditions', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
@@ -407,7 +399,7 @@ describe('UserSettingsStore — loading conditions', () => {
     });
 
     const store = TestBed.inject(UserSettingsStore);
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settled();
 
     expect(store.locale()).toBe('de');
     expect(set).not.toHaveBeenCalledWith(
@@ -416,67 +408,40 @@ describe('UserSettingsStore — loading conditions', () => {
     );
   });
 
-  it('should not load settings when user is not authenticated', async () => {
-    const getSettingsSpy = vi.fn();
+  it.each([
+    ['signed out', false, true],
+    ['without the client key, outside the demo', true, false],
+  ])(
+    'should not load settings %s',
+    async (_, isAuthenticated, hasClientKey) => {
+      const getSettingsSpy = vi.fn();
 
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useFactory: () => ({
-            getSettings$: getSettingsSpy,
-            cache: new DataCache(),
-          }),
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(false) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(true) },
-        },
-      ],
-    });
+      TestBed.configureTestingModule({
+        providers: [
+          UserSettingsStore,
+          {
+            provide: UserSettingsApi,
+            useFactory: () => ({
+              getSettings$: getSettingsSpy,
+              cache: new DataCache(),
+            }),
+          },
+          {
+            provide: AuthStore,
+            useValue: { isAuthenticated: signal(isAuthenticated) },
+          },
+          {
+            provide: ClientKeyService,
+            useValue: { hasClientKey: signal(hasClientKey) },
+          },
+        ],
+      });
 
-    const store = TestBed.inject(UserSettingsStore);
-    await new Promise((r) => setTimeout(r, 50));
+      const store = TestBed.inject(UserSettingsStore);
+      await settled();
 
-    expect(store.settings()).toBeUndefined();
-    expect(getSettingsSpy).not.toHaveBeenCalled();
-  });
-
-  it('should not load when client key is missing and not in demo mode', async () => {
-    const getSettingsSpy = vi.fn();
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useFactory: () => ({
-            getSettings$: getSettingsSpy,
-            cache: new DataCache(),
-          }),
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(true) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(false) },
-        },
-      ],
-    });
-
-    const store = TestBed.inject(UserSettingsStore);
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(store.settings()).toBeUndefined();
-    expect(getSettingsSpy).not.toHaveBeenCalled();
-  });
+      expect(store.settings()).toBeUndefined();
+      expect(getSettingsSpy).not.toHaveBeenCalled();
+    },
+  );
 });

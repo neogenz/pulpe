@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
@@ -14,10 +14,8 @@ import {
 import { BudgetApi } from '@core/budget/budget-api';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { FileDownloadService } from '@core/file-download';
-import { Logger } from '@core/logging/logger';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import BudgetListPage from './budget-list-page';
 import { BudgetListStore } from './budget-list-store';
@@ -67,9 +65,7 @@ describe('BudgetListPage', () => {
       imports: [BudgetListPage],
       providers: [
         { provide: FileDownloadService, useValue: fileDownload },
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: BudgetListStore, useValue: mockStore },
         { provide: MatDialog, useValue: { open: dialogOpen } },
         {
@@ -77,7 +73,6 @@ describe('BudgetListPage', () => {
           useValue: { observe: () => of({ matches: isHandset }) },
         },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
-        { provide: Logger, useValue: { error: vi.fn() } },
         { provide: LoadingIndicator, useValue: { setLoading: vi.fn() } },
         {
           provide: ExcelExportService,
@@ -274,12 +269,9 @@ describe('BudgetListPage over its real store', () => {
       .mockReturnValue(NEVER);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         BudgetListStore,
         { provide: BudgetApi, useValue: { getAllBudgets$ } },
-        { provide: Logger, useValue: { error: vi.fn() } },
         { provide: ExcelExportService, useValue: {} },
         {
           provide: UserSettingsStore,

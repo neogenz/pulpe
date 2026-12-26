@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { createBudgetLineTableItem } from '../../view-models/budget-item-data-builder';
 import { BudgetGrid } from './budget-grid';
@@ -21,8 +20,6 @@ describe('BudgetGrid', () => {
     TestBed.configureTestingModule({
       imports: [BudgetGrid],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: MatDialog, useValue: { open: openDialog } },
         { provide: TagStore, useValue: { resolveNames: () => [] } },
         {

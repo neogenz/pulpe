@@ -16,7 +16,6 @@ import {
   type AuthSessionResult,
   type MockSupabaseClient,
 } from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('AuthCredentialsService', () => {
   let service: AuthCredentialsService;
@@ -56,7 +55,6 @@ describe('AuthCredentialsService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         AuthCredentialsService,
         { provide: AuthSessionService, useValue: mockSession },

@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -12,7 +12,6 @@ import { BudgetApi } from '@core/budget/budget-api';
 import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import SearchTransactionsDialogComponent from './search-transactions-dialog';
 
@@ -143,8 +142,6 @@ describe('SearchTransactionsDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SearchTransactionsDialogComponent],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: TransactionApi, useValue: mockTransactionApi },
         { provide: BudgetApi, useValue: mockBudgetApi },

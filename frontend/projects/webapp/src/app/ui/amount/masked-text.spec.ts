@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +12,6 @@ describe('MaskedText', () => {
           translocoConfig: { availableLangs: ['de'], defaultLang: 'de' },
         }),
       ],
-      providers: [provideZonelessChangeDetection()],
     });
     const fixture = TestBed.createComponent(MaskedText);
     fixture.componentRef.setInput('key', 'note');

@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -8,14 +8,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AuthStore } from '@core/auth/auth-store';
-import { Logger } from '@core/logging/logger';
 import { SuggestionApi } from '@core/suggestion/suggestion-api';
 import { UserSettingsStore } from '@core/user-settings/user-settings-store';
-import {
-  createMockLogger,
-  createMockPostHogService,
-} from '@app/testing/mock-posthog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { SuggestionDialog } from './suggestion-dialog';
 
 async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
@@ -26,11 +21,8 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
   TestBed.configureTestingModule({
     imports: [SuggestionDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: PostHogService, useValue: posthog },
       { provide: AuthStore, useValue: {} },
-      { provide: Logger, useValue: createMockLogger() },
       { provide: UserSettingsStore, useValue: { settings: signal(null) } },
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: { screen: '/budget/2026-12' } },

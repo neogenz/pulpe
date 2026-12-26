@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -33,8 +29,6 @@ import en from '../../../../../public/i18n/en.json';
 import { NetWorthDialogService } from '../services/net-worth-dialog.service';
 import { NetWorthStore } from '../services/net-worth-store';
 import AssetDetailPage from './asset-detail-page';
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('AssetDetailPage', () => {
   let fixture: ComponentFixture<AssetDetailPage>;
@@ -80,7 +74,7 @@ describe('AssetDetailPage', () => {
     fixture = TestBed.createComponent(AssetDetailPage);
     fixture.componentRef.setInput('id', id);
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -93,7 +87,6 @@ describe('AssetDetailPage', () => {
     await TestBed.configureTestingModule({
       imports: [AssetDetailPage],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
         ...provideTranslocoForTest({ de, en }),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
@@ -245,7 +238,7 @@ describe('AssetDetailPage', () => {
     await render();
 
     byTestId('asset-detail-edit-button')!.click();
-    await settle();
+    await fixture.whenStable();
 
     expect(dialogs.openEdit).toHaveBeenCalledWith(HISTORY_ACCOUNT);
   });
@@ -380,7 +373,7 @@ describe('AssetDetailPage', () => {
     );
     getHistory$.mockReturnValue(of(historyResponse()));
     byTestId('asset-detail-error')!.querySelector('button')!.click();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(rows()).toHaveLength(6);
@@ -517,7 +510,7 @@ describe('AssetDetailPage', () => {
       await render();
 
       byTestId('asset-detail-transfer-button')!.click();
-      await settle();
+      await fixture.whenStable();
 
       expect(dialogs.openTransfer).toHaveBeenCalledWith({
         fromId: HISTORY_ACCOUNT.id,
@@ -680,7 +673,7 @@ describe('AssetDetailPage', () => {
       await render(historyResponse({ entries }));
 
       transferRows()[0].click();
-      await settle();
+      await fixture.whenStable();
 
       const entry = entries[0];
       expect(dialogs.openTransfer).toHaveBeenCalledWith({

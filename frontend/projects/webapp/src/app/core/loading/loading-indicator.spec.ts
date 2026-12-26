@@ -1,8 +1,4 @@
-import {
-  provideZonelessChangeDetection,
-  Component,
-  signal,
-} from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { LoadingIndicator, trackLoading } from './loading-indicator';
@@ -18,9 +14,6 @@ class Page {
 
 describe('trackLoading', () => {
   it('shows the bar while the page loads, and clears it when the page goes', () => {
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
     const { isLoading } = TestBed.inject(LoadingIndicator);
     const page = TestBed.createComponent(Page);
     TestBed.tick();

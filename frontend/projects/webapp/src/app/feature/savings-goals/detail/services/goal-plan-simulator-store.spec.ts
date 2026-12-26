@@ -1,106 +1,87 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import type {
   SavingsGoal,
   SavingsGoalPlanMonth,
   SavingsGoalProgress,
 } from 'pulpe-shared';
+import {
+  createMockPlanMonth,
+  createMockSavingsGoal,
+  createMockSavingsGoalProgress,
+} from '@app/testing/mock-factories';
 import { GoalPlanSimulatorStore } from './goal-plan-simulator-store';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 
 const LINE_CURRENT = '11111111-1111-4111-8111-111111111111';
 const LINE_FUTURE = '22222222-2222-4222-8222-222222222222';
 
-function openMonth(
+const openMonth = (
   month: number,
   budgetLineId: string,
   amount: number,
   overrides: Partial<SavingsGoalPlanMonth> = {},
-): SavingsGoalPlanMonth {
-  return {
+) =>
+  createMockPlanMonth({
     month,
-    year: 2026,
     state: month === 6 ? 'current' : 'future',
-    isLocked: false,
     plannedAmount: amount,
-    confirmedAmount: 0,
-    plannedCumulative: amount,
-    confirmedCumulative: 0,
     lines: [
       { budgetLineId, amount, checkedAt: null, isManuallyAdjusted: false },
     ],
     ...overrides,
-  };
-}
+  });
 
-function makeProgress(
-  overrides: Partial<SavingsGoalProgress> = {},
-): SavingsGoalProgress {
-  return {
-    goalId: 'goal-1',
-    status: 'ACTIVE',
-    startDate: null,
+const makeProgress = (overrides: Partial<SavingsGoalProgress> = {}) =>
+  createMockSavingsGoalProgress({
     targetAmount: 800,
     targetDate: '2026-08-01',
     plannedCumulative: 400,
     plannedProjection: 400,
     confirmed: 0,
-    initialAmount: 0,
     achievementPercent: 0,
     monthsElapsed: 1,
     monthsRemaining: 2,
-    isOverdue: false,
-    pace: 400,
     confirmedPace: 0,
     required: 400,
     projected: 0,
-    paceStatus: 'on_track',
-    suggestCompletion: false,
-    linkedLineCount: 2,
     cumulativeGap: 400,
     estimatedCompletion: null,
     months: [
       openMonth(6, LINE_CURRENT, 200, { plannedCumulative: 200 }),
       openMonth(7, LINE_FUTURE, 200, { plannedCumulative: 400 }),
     ],
-    originalTargetAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
     ...overrides,
-  };
-}
-
-function makeGoal(): SavingsGoal {
-  return {
-    id: 'goal-1',
-    userId: 'user-1',
-    name: 'Vacances',
-    targetAmount: 800,
-    targetDate: '2026-08-01',
-    status: 'ACTIVE',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  } as SavingsGoal;
-}
+  });
 
 describe('GoalPlanSimulatorStore', () => {
   let store: GoalPlanSimulatorStore;
   const progressSig = signal<SavingsGoalProgress | null>(makeProgress());
-  const selectedGoalSig = signal<SavingsGoal | null>(makeGoal());
+  const selectedGoalSig = signal<SavingsGoal | null>(
+    createMockSavingsGoal({
+      name: 'Vacances',
+      targetAmount: 800,
+      targetDate: '2026-08-01',
+    }),
+  );
   const applyPlan = vi.fn().mockResolvedValue({
     updatedLines: [],
   });
 
   beforeEach(() => {
     progressSig.set(makeProgress());
-    selectedGoalSig.set(makeGoal());
+    selectedGoalSig.set(
+      createMockSavingsGoal({
+        name: 'Vacances',
+        targetAmount: 800,
+        targetDate: '2026-08-01',
+      }),
+    );
     applyPlan.mockClear();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         GoalPlanSimulatorStore,
         {
           provide: SavingsGoalStore,

@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,7 +10,6 @@ function setup() {
   const postVoid$ = vi.fn().mockReturnValue(of(undefined));
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       { provide: ApiClient, useValue: { postVoid$ } },
       { provide: CURRENT_APP_VERSION, useValue: '1.14.3' },
     ],

@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ThemeService } from '@core/theme/theme.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -63,9 +63,6 @@ describe('injectThemeColors', () => {
     class Host {
       readonly colors = injectThemeColors(resolve);
     }
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
     const theme = TestBed.inject(ThemeService);
     theme.forceTheme('light');
     const fixture = TestBed.createComponent(Host);

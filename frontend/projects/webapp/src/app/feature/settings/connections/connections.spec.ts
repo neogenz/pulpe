@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,7 +6,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { describe, it, expect, vi } from 'vitest';
 import { of } from 'rxjs';
 import type { McpActivity, McpConnection } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import Connections from './connections';
 import { ConnectionsStore } from './connections-store';
@@ -44,8 +43,6 @@ describe('Connections', () => {
     await TestBed.configureTestingModule({
       imports: [Connections],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: ApplicationConfiguration,
           useValue: { backendApiUrl },

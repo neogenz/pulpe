@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { UserSettingsStore } from '@core/user-settings';
 import { buildAsset } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { AssetFormDialog } from '../components/asset-form-dialog';
 import { DefaultAccountDialog } from '../components/default-account-dialog';
@@ -38,8 +33,6 @@ describe('NetWorthDialogService', () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         { provide: MatDialog, useValue: { open } },
         { provide: BreakpointObserver, useValue: { isMatched: () => false } },

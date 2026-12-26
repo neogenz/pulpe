@@ -6,9 +6,7 @@ import { of, throwError } from 'rxjs';
 
 import { ApiError } from '@core/api/api-error';
 import { EncryptionApi, ClientKeyService } from '@core/encryption';
-import { Logger } from '@core/logging/logger';
 import { StorageService } from '@core/storage/storage.service';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { DERIVE_CLIENT_KEY } from '@core/encryption/crypto.utils';
 import { ChangePinDialog } from './change-pin-dialog';
 
@@ -26,7 +24,6 @@ describe('ChangePinDialog', () => {
   };
   let mockClientKeyService: { setDirectKey: Mock };
   let mockStorage: { get: Mock };
-  let mockLogger: { error: Mock };
 
   beforeEach(() => {
     mockDialogRef = { close: vi.fn(), disableClose: false };
@@ -43,7 +40,6 @@ describe('ChangePinDialog', () => {
     };
     mockClientKeyService = { setDirectKey: vi.fn() };
     mockStorage = { get: vi.fn().mockReturnValue(null) };
-    mockLogger = { error: vi.fn() };
 
     mockedDeriveClientKey = vi
       .fn()
@@ -60,9 +56,7 @@ describe('ChangePinDialog', () => {
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: StorageService, useValue: mockStorage },
-        { provide: Logger, useValue: mockLogger },
         { provide: DERIVE_CLIENT_KEY, useValue: mockedDeriveClientKey },
-        ...provideTranslocoForTest(),
       ],
     });
 

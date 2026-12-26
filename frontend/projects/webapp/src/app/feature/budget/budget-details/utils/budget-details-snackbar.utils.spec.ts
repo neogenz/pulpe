@@ -6,7 +6,10 @@ import type {
   BudgetLineSpreadCreate,
   Transaction,
 } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import {
+  createMockBudgetLine,
+  createMockTransaction,
+} from '@app/testing/mock-factories';
 import {
   computeEnvelopeSnackbarMessage,
   computeSpreadSnackbarMessage,
@@ -16,41 +19,16 @@ import {
 
 const NOW = new Date().toISOString();
 
-function makeBudgetLine(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
-    id: 'bl-1',
-    budgetId: 'budget-1',
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: 'Courses',
-    amount: 408,
-    kind: 'expense',
-    recurrence: 'fixed',
-    isManuallyAdjusted: false,
-    checkedAt: NOW,
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...overrides,
-  };
-}
+const makeBudgetLine = (overrides: Partial<BudgetLine> = {}) =>
+  createMockBudgetLine({ amount: 408, checkedAt: NOW, ...overrides });
 
-function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
-    id: 'tx-1',
-    budgetId: 'budget-1',
-    budgetLineId: 'bl-1',
-    name: 'Migros',
+const makeTransaction = (overrides: Partial<Transaction> = {}) =>
+  createMockTransaction({
+    budgetLineId: 'budget-line-1',
     amount: 200,
-    kind: 'expense',
-    transactionDate: NOW,
-    tagIds: [],
-    createdAt: NOW,
-    updatedAt: NOW,
     checkedAt: NOW,
     ...overrides,
-  };
-}
+  });
 
 function createMockTransloco(): TranslocoService {
   return {
@@ -86,251 +64,108 @@ describe('computeEnvelopeSnackbarMessage', () => {
     expect(result).toBeNull();
   });
 
-  it('AC2 — returns a message when checked, without transactions', () => {
+  it.each([
+    ['AC2, AC3: nothing spent yet', [], 'Pointé · 408 CHF'],
+    ['AC2, AC3: 123 of 408 spent', [{ amount: 123 }], 'Pointé · 408 CHF'],
+    [
+      'AC3: exactly the envelope spent',
+      [{ amount: 200 }, { amount: 208 }],
+      'Pointé · 408 CHF',
+    ],
+    [
+      'AC3: 1574 of 408 spent',
+      [{ amount: 800 }, { amount: 774 }],
+      'Pointé · 1’574 CHF — 408 CHF prévus',
+    ],
+    [
+      'AC3: a few cents over the envelope',
+      [{ amount: 200.1 }, { amount: 208.2 }],
+      'Pointé · 408.30 CHF — 408 CHF prévus',
+    ],
+    [
+      'AC4: an income is not spending',
+      [{ amount: 200 }, { amount: 5000, kind: 'income' as const }],
+      'Pointé · 408 CHF',
+    ],
+  ])('says what was pointed — %s', (_, movements, message) => {
     const budgetLine = makeBudgetLine({ amount: 408 });
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [],
-      'CHF',
-      transloco,
+    const transactions = movements.map((movement, index) =>
+      makeTransaction({ id: `tx-${index}`, ...movement }),
     );
 
-    expect(result).toBe('Pointé · 408 CHF');
+    expect(
+      computeEnvelopeSnackbarMessage(
+        budgetLine.id,
+        [budgetLine],
+        transactions,
+        'CHF',
+        transloco,
+      ),
+    ).toBe(message);
   });
 
-  it('AC2 — returns a message when checked, with transactions', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const tx = makeTransaction({ amount: 200, checkedAt: NOW });
+  // The symbol, never the raw ISO code.
+  it.each([
+    ['over the envelope', 100, [150], 'Pointé · 150 € — 100 € prévus'],
+    ['within the envelope', 234, [], 'Pointé · 234 €'],
+  ])('CA3: writes euros with their symbol, %s', (_, amount, spent, message) => {
+    const budgetLine = makeBudgetLine({ amount });
 
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [tx],
-      'CHF',
-      transloco,
-    );
-
-    expect(result).not.toBeNull();
-  });
-
-  it('AC3 — displays consumed when consumed > envelope (1574 > 408)', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const transactions = [
-      makeTransaction({ id: 'tx-1', amount: 800, checkedAt: NOW }),
-      makeTransaction({ id: 'tx-2', amount: 774, checkedAt: NOW }),
-    ];
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      transactions,
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 1’574 CHF — 408 CHF prévus');
-  });
-
-  it('AC3 — counts an overrun of a few cents as over the envelope', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const transactions = [
-      makeTransaction({ id: 'tx-1', amount: 200.1, checkedAt: NOW }),
-      makeTransaction({ id: 'tx-2', amount: 208.2, checkedAt: NOW }),
-    ];
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      transactions,
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 408.30 CHF — 408 CHF prévus');
-  });
-
-  it('AC3 — displays envelope amount when consumed < envelope (123 < 408)', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const tx = makeTransaction({ amount: 123, checkedAt: NOW });
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [tx],
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 408 CHF');
-  });
-
-  it('AC3 — displays envelope amount when consumed = envelope (408 = 408)', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const transactions = [
-      makeTransaction({ id: 'tx-1', amount: 200, checkedAt: NOW }),
-      makeTransaction({ id: 'tx-2', amount: 208, checkedAt: NOW }),
-    ];
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      transactions,
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 408 CHF');
-  });
-
-  it('AC3 — displays envelope when consumed = 0', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [],
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 408 CHF');
-  });
-
-  it('CA3 — envelopeOver displays the EUR symbol, never the raw ISO code', () => {
-    const budgetLine = makeBudgetLine({ amount: 100 });
-    const tx = makeTransaction({ amount: 150, checkedAt: NOW });
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [tx],
-      'EUR',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 150 € — 100 € prévus');
-    expect(result).not.toContain('EUR');
-  });
-
-  it('CA3 — envelopeWithin displays the EUR symbol, never the raw ISO code', () => {
-    const budgetLine = makeBudgetLine({ amount: 234 });
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [],
-      'EUR',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 234 €');
-    expect(result).not.toContain('EUR');
+    expect(
+      computeEnvelopeSnackbarMessage(
+        budgetLine.id,
+        [budgetLine],
+        spent.map((amount) => makeTransaction({ amount })),
+        'EUR',
+        transloco,
+      ),
+    ).toBe(message);
   });
 
   it('announces the received amount when an income exceeds its plan', () => {
     const budgetLine = makeBudgetLine({ amount: 6000, kind: 'income' });
-    const tx = makeTransaction({
-      amount: 6200,
-      kind: 'income',
-      checkedAt: NOW,
-    });
 
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      [tx],
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 6’200 CHF — 6’000 CHF prévus');
-  });
-
-  it('AC4 — ignores income transactions in consumed calculation', () => {
-    const budgetLine = makeBudgetLine({ amount: 408 });
-    const transactions = [
-      makeTransaction({
-        id: 'tx-1',
-        amount: 200,
-        kind: 'expense',
-        checkedAt: NOW,
-      }),
-      makeTransaction({
-        id: 'tx-2',
-        amount: 5000,
-        kind: 'income',
-        checkedAt: NOW,
-      }),
-    ];
-
-    const result = computeEnvelopeSnackbarMessage(
-      budgetLine.id,
-      [budgetLine],
-      transactions,
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 408 CHF');
+    expect(
+      computeEnvelopeSnackbarMessage(
+        budgetLine.id,
+        [budgetLine],
+        [makeTransaction({ amount: 6200, kind: 'income' })],
+        'CHF',
+        transloco,
+      ),
+    ).toBe('Pointé · 6’200 CHF — 6’000 CHF prévus');
   });
 });
 
 describe('computeTransactionSnackbarMessage', () => {
   const transloco = createMockTransloco();
 
-  it('AC5 — returns null when checkedAt is null (unchecked)', () => {
-    const tx = makeTransaction({ checkedAt: null });
-
-    const result = computeTransactionSnackbarMessage(
-      tx.id,
-      [tx],
+  it.each([
+    ['AC5: nothing when unpointed', { checkedAt: null }, 'CHF', null],
+    [
+      'AC5: the amount when pointed',
+      { amount: 150 },
       'CHF',
-      transloco,
-    );
-
-    expect(result).toBeNull();
-  });
-
-  it('AC5 — returns a message when checked', () => {
-    const tx = makeTransaction({ amount: 150, checkedAt: NOW });
-
-    const result = computeTransactionSnackbarMessage(
-      tx.id,
-      [tx],
+      'Pointé · 150 CHF',
+    ],
+    [
+      'AC6: the absolute amount, with its cents',
+      { amount: -42.5 },
       'CHF',
-      transloco,
-    );
+      'Pointé · 42.50 CHF',
+    ],
+    ['CA3: euros with their symbol', { amount: 234 }, 'EUR', 'Pointé · 234 €'],
+  ] as const)('says %s', (_, movement, currency, message) => {
+    const transaction = makeTransaction(movement);
 
-    expect(result).not.toBeNull();
-  });
-
-  it('AC6 — keeps the cents of the absolute amount of the transaction', () => {
-    const tx = makeTransaction({ amount: -42.5, checkedAt: NOW });
-
-    const result = computeTransactionSnackbarMessage(
-      tx.id,
-      [tx],
-      'CHF',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 42.50 CHF');
-  });
-
-  it('CA3 — displays the EUR symbol, never the raw ISO code', () => {
-    const tx = makeTransaction({ amount: 234, checkedAt: NOW });
-
-    const result = computeTransactionSnackbarMessage(
-      tx.id,
-      [tx],
-      'EUR',
-      transloco,
-    );
-
-    expect(result).toBe('Pointé · 234 €');
-    expect(result).not.toContain('EUR');
+    expect(
+      computeTransactionSnackbarMessage(
+        transaction.id,
+        [transaction],
+        currency,
+        transloco,
+      ),
+    ).toBe(message);
   });
 });
 
@@ -341,9 +176,6 @@ describe('computeSpreadSnackbarMessage', () => {
   let transloco: TranslocoService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [...provideTranslocoForTest()],
-    });
     transloco = TestBed.inject(TranslocoService);
   });
 

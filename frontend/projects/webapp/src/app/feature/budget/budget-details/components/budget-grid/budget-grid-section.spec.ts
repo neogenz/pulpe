@@ -1,9 +1,4 @@
-import {
-  ANIMATION_MODULE_TYPE,
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
@@ -35,7 +30,6 @@ describe('BudgetGridSection', () => {
       imports: [HostComponent],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
         {
           provide: BudgetDetailsStore,
           useValue: {

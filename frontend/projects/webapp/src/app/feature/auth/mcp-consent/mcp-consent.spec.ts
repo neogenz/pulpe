@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -8,8 +8,6 @@ import {
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import McpConsent from './mcp-consent';
 import { McpConsentStore } from './mcp-consent-store';
 
@@ -43,22 +41,11 @@ describe('McpConsent', () => {
     await TestBed.configureTestingModule({
       imports: [McpConsent],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: { queryParamMap: convertToParamMap(queryParams) },
-          },
-        },
-        {
-          provide: Logger,
-          useValue: {
-            debug: vi.fn(),
-            info: vi.fn(),
-            warn: vi.fn(),
-            error: vi.fn(),
           },
         },
       ],

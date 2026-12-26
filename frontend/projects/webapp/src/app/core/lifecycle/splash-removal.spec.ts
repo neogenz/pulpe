@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import {
-  ApplicationInitStatus,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import {
   Router,
   NavigationEnd,
@@ -45,7 +41,6 @@ describe('provideSplashRemoval', () => {
   function setup(): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
         {
           provide: Router,

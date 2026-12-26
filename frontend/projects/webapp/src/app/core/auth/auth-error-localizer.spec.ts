@@ -6,7 +6,6 @@ import {
   type AuthError,
 } from '@supabase/supabase-js';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AuthErrorLocalizer } from './auth-error-localizer';
 
 describe('AuthErrorLocalizer', () => {
@@ -66,10 +65,6 @@ describe('AuthErrorLocalizer', () => {
       "Quelque chose n'a pas fonctionné — réessaie",
     ],
   ])('should explain %s', (_case, error, text) => {
-    TestBed.configureTestingModule({
-      providers: [...provideTranslocoForTest()],
-    });
-
     expect(TestBed.inject(AuthErrorLocalizer).localizeAuthError(error)).toBe(
       text,
     );

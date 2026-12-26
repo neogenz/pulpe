@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
   PendingTasks,
-  ApplicationRef,
   signal,
   type Signal,
   type WritableSignal,
@@ -26,7 +24,6 @@ import { RouterModule } from '@angular/router';
 import { Subject, EMPTY } from 'rxjs';
 import { FEATURE_FLAGS } from 'pulpe-shared';
 import { HttpClient } from '@angular/common/http';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '../core/analytics/posthog';
 import MainLayout from './main-layout';
@@ -41,6 +38,7 @@ import {
 import { FeedbackDialog } from './feedback-dialog';
 import { BreadcrumbState } from '../core/shell/breadcrumb-state';
 import { ROUTES } from '../core/routing/routes-constants';
+import { settled } from '@app/testing/settled';
 
 // Type for testing protected members (using unknown cast)
 type MainLayoutWithPrivates = MainLayout & {
@@ -197,8 +195,6 @@ describe('MainLayout', () => {
       ],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: LogoutFlow, useValue: logoutFlow },
         { provide: Router, useValue: mockRouter },
@@ -469,7 +465,7 @@ describe('MainLayout', () => {
       fixture.detectChanges();
       fixture.destroy();
       finishLoading();
-      await TestBed.inject(ApplicationRef).whenStable();
+      await settled();
       expect(mockDialog.open).not.toHaveBeenCalled();
     });
   });

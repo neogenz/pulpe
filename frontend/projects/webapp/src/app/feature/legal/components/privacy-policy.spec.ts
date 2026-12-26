@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -126,7 +125,6 @@ describe('PrivacyPolicyComponent', () => {
       TestBed.configureTestingModule({
         imports: [PrivacyPolicyComponent],
         providers: [
-          provideZonelessChangeDetection(),
           provideRouter([]),
           ...provideTranslocoForTest({ en, de, it: italian }),
         ],

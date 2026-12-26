@@ -2,7 +2,6 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudgetLine,
   createMockTransaction,
@@ -35,7 +34,6 @@ describe('BudgetDetailsDialogService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         BudgetDetailsDialogService,
         { provide: MatDialog, useValue: { open } },
         { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -72,7 +70,6 @@ describe('BudgetDetailsDialogService', () => {
     const open = vi.fn().mockReturnValue({ afterClosed: () => of(undefined) });
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         BudgetDetailsDialogService,
         { provide: MatDialog, useValue: { open } },
         { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -113,7 +110,6 @@ describe('BudgetDetailsDialogService', () => {
         .mockReturnValue({ afterClosed: () => of(undefined) });
       TestBed.configureTestingModule({
         providers: [
-          ...provideTranslocoForTest(),
           BudgetDetailsDialogService,
           { provide: MatDialog, useValue: { open } },
           { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -150,7 +146,6 @@ describe('BudgetDetailsDialogService', () => {
         .mockReturnValue({ afterClosed: () => of(undefined) });
       TestBed.configureTestingModule({
         providers: [
-          ...provideTranslocoForTest(),
           BudgetDetailsDialogService,
           { provide: MatDialog, useValue: { open } },
           { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -184,7 +179,6 @@ describe('BudgetDetailsDialogService', () => {
       const sheet = vi.fn(() => ({ afterDismissed: () => of(undefined) }));
       TestBed.configureTestingModule({
         providers: [
-          ...provideTranslocoForTest(),
           BudgetDetailsDialogService,
           { provide: MatDialog, useValue: { open: dialog } },
           { provide: MatBottomSheet, useValue: { open: sheet } },

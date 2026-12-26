@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { PreloadService } from './preload.service';
 import { AuthStore } from '../auth/auth-store';
@@ -31,7 +31,6 @@ function setup({
 
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       PreloadService,
       {
         provide: AuthStore,

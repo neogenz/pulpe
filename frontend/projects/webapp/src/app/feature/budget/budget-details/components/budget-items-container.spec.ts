@@ -5,12 +5,7 @@ import {
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ANIMATION_MODULE_TYPE,
-  computed,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, computed, signal } from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -21,7 +16,6 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudgetLine,
   createMockTransaction,
@@ -30,14 +24,10 @@ import {
   createMockTagStore,
   type MockTagStore,
 } from '@app/testing/tag-store.mock';
-import {
-  createMockLogger,
-  createMockPostHogService,
-} from '@app/testing/mock-posthog';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { TagStore } from '@core/tag';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { TransactionApi } from '@core/transaction/transaction-api';
@@ -213,8 +203,6 @@ function setupComponent(
     imports: [BudgetItemsContainer],
     providers: [
       { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: StorageService, useValue: mockStorageService },
       { provide: BudgetDetailsDialogService, useValue: mockDialogService },
       { provide: BudgetDetailsStore, useValue: mockStore },
@@ -226,7 +214,6 @@ function setupComponent(
           payDayOfMonth: signal(1),
         },
       },
-      { provide: Logger, useValue: { warn: vi.fn(), error: vi.fn() } },
       { provide: TagStore, useValue: mockTagStore },
       { provide: PostHogService, useValue: mockPostHog },
     ],
@@ -571,10 +558,6 @@ describe('BudgetItemsContainer — tag filter', () => {
   it('masks user-provided tag names from session replay', () => {
     TestBed.configureTestingModule({
       imports: [BudgetTagFilter],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     });
     const fixture = TestBed.createComponent(BudgetTagFilter);
     const inputNode = fixture.componentInstance.tags[SIGNAL];
@@ -595,11 +578,7 @@ describe('BudgetItemsContainer — tag filter', () => {
     };
     TestBed.configureTestingModule({
       imports: [BudgetTagFilter],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: MatDialog, useValue: dialog },
-      ],
+      providers: [{ provide: MatDialog, useValue: dialog }],
     });
     const fixture = TestBed.createComponent(BudgetTagFilter);
     fixture.componentRef.setInput('tags', [
@@ -1530,10 +1509,8 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
       imports: [BudgetItemsContainer],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         { provide: StorageService, useValue: envelopesStorageMock },
         { provide: BudgetDetailsStore, useValue: mockStore },
         { provide: BudgetDetailsDialogService, useValue: mockDialogService },
@@ -1545,7 +1522,6 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
             payDayOfMonth: signal(1),
           },
         },
-        { provide: Logger, useValue: createMockLogger() },
         { provide: PostHogService, useValue: createMockPostHogService() },
         {
           provide: ApplicationConfiguration,

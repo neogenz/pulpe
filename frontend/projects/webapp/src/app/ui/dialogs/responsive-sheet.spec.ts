@@ -4,7 +4,6 @@ import {
   createEnvironmentInjector,
   DestroyRef,
   EnvironmentInjector,
-  provideZonelessChangeDetection,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -41,7 +40,6 @@ function setup(isHandset: boolean) {
   const openDialog = vi.fn(() => ref);
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       { provide: MatBottomSheet, useValue: { open: openSheet } },
       { provide: MatDialog, useValue: { open: openDialog } },
       { provide: BreakpointObserver, useValue: { isMatched: () => isHandset } },

@@ -3,7 +3,6 @@ import {
   computed,
   input,
   output,
-  provideZonelessChangeDetection,
   signal,
   type Signal,
   type WritableSignal,
@@ -16,7 +15,6 @@ import { By } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Tag } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiError } from '@core/api/api-error';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
@@ -117,8 +115,6 @@ describe('TagsSettingsPage', () => {
     await TestBed.configureTestingModule({
       imports: [TagsSettingsPage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: TagStore, useValue: store },
         { provide: MatDialog, useValue: dialog },
         { provide: MatSnackBar, useValue: snackBar },

@@ -1,11 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { NameDialog, type NameDialogData } from './name-dialog';
 
 describe('NameDialog', () => {
@@ -19,9 +15,7 @@ describe('NameDialog', () => {
     TestBed.configureTestingModule({
       imports: [NameDialog],
       providers: [
-        provideZonelessChangeDetection(),
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: dialogRef },
         {
           provide: MAT_DIALOG_DATA,

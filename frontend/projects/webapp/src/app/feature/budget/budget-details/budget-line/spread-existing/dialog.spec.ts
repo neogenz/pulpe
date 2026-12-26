@@ -1,7 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { describe, expect, it, vi } from 'vitest';
 import { SpreadExistingDialog } from './dialog';
@@ -10,8 +8,6 @@ async function setup() {
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: { close } },
       {
         provide: MAT_DIALOG_DATA,

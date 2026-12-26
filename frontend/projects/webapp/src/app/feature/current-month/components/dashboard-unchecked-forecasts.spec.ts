@@ -1,14 +1,12 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { DashboardUncheckedForecasts } from './dashboard-unchecked-forecasts';
 import type { BudgetLine } from 'pulpe-shared';
 import type { BudgetLineConsumption } from '@core/budget/budget-line-consumption';
+import { createMockBudgetLine } from '@app/testing/mock-factories';
 import { FinancialKindDirective } from '@ui/financial-kind';
-import { setTestInput } from '../../../testing/signal-test-utils';
 import { StubFinancialKindDirective } from '../../../testing/stub-directives';
-import { provideTranslocoForTest } from '../../../testing/transloco-testing';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 
@@ -18,31 +16,13 @@ describe('DashboardUncheckedForecasts', () => {
   let component: DashboardUncheckedForecasts;
   let fixture: ComponentFixture<DashboardUncheckedForecasts>;
 
-  const mockForecasts: BudgetLine[] = [
-    {
-      id: '1',
-      budgetId: 'b1',
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: null,
-      name: 'Test Forecast',
-      amount: 100,
-      kind: 'expense',
-      recurrence: 'fixed',
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: '2025-01-01T00:00:00Z',
-      updatedAt: '2025-01-01T00:00:00Z',
-    },
+  const mockForecasts = [
+    createMockBudgetLine({ id: '1', name: 'Test Forecast', amount: 100 }),
   ];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardUncheckedForecasts],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     })
       .overrideComponent(DashboardUncheckedForecasts, {
         remove: { imports: [FinancialKindDirective] },
@@ -52,8 +32,8 @@ describe('DashboardUncheckedForecasts', () => {
 
     fixture = TestBed.createComponent(DashboardUncheckedForecasts);
     component = fixture.componentInstance;
-    setTestInput(component.forecasts, []);
-    setTestInput(component.totalCount, 0);
+    fixture.componentRef.setInput('forecasts', []);
+    fixture.componentRef.setInput('totalCount', 0);
   });
 
   it('titles the run of a separated account with its name', () => {
@@ -62,10 +42,10 @@ describe('DashboardUncheckedForecasts', () => {
       id: 'sep',
       name: 'Carreleur',
     };
-    setTestInput(component.forecasts, [mockForecasts[0], sep]);
-    setTestInput(component.totalCount, 2);
-    setTestInput(
-      component.separatedAccountNameByLineId,
+    fixture.componentRef.setInput('forecasts', [mockForecasts[0], sep]);
+    fixture.componentRef.setInput('totalCount', 2);
+    fixture.componentRef.setInput(
+      'separatedAccountNameByLineId',
       new Map([['sep', 'Chantier Dupont']]),
     );
     fixture.detectChanges();
@@ -77,15 +57,10 @@ describe('DashboardUncheckedForecasts', () => {
     expect(titles[0].nativeElement.textContent).toContain('Chantier Dupont');
   });
 
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
-
   it('should read the subtitle as progress against the month, not a bare backlog', () => {
-    setTestInput(component.forecasts, mockForecasts);
-    setTestInput(component.totalCount, 12);
-    setTestInput(component.showPointerHint, false);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
+    fixture.componentRef.setInput('totalCount', 12);
+    fixture.componentRef.setInput('showPointerHint', false);
     fixture.detectChanges();
 
     const subtitle = fixture.debugElement.query(By.css('h2 + p'));
@@ -98,9 +73,9 @@ describe('DashboardUncheckedForecasts', () => {
   // every 1st of the month for the life of the account. It now keys on whether
   // the user has ever pointed, which the page owns and persists.
   it('should keep the count for a user who has already pointed, whatever the month', () => {
-    setTestInput(component.forecasts, mockForecasts);
-    setTestInput(component.totalCount, mockForecasts.length);
-    setTestInput(component.showPointerHint, false);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
+    fixture.componentRef.setInput('totalCount', mockForecasts.length);
+    fixture.componentRef.setInput('showPointerHint', false);
     fixture.detectChanges();
 
     const subtitle = fixture.debugElement.query(By.css('h2 + p'));
@@ -120,8 +95,8 @@ describe('DashboardUncheckedForecasts', () => {
       ...mockForecasts[0],
       id: `forecast-${index}`,
     }));
-    setTestInput(component.forecasts, sixForecasts);
-    setTestInput(component.totalCount, sixForecasts.length);
+    fixture.componentRef.setInput('forecasts', sixForecasts);
+    fixture.componentRef.setInput('totalCount', sixForecasts.length);
     fixture.detectChanges();
 
     const hidden = fixture.nativeElement.querySelector(
@@ -135,8 +110,8 @@ describe('DashboardUncheckedForecasts', () => {
   // answer. At zero the count restates the list right below it, so the
   // definition takes its turn, until the first check proves it landed.
   it('should define the verb until the first forecast is checked', () => {
-    setTestInput(component.forecasts, mockForecasts);
-    setTestInput(component.totalCount, mockForecasts.length);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
+    fixture.componentRef.setInput('totalCount', mockForecasts.length);
     fixture.detectChanges();
 
     const hint = fixture.debugElement.query(
@@ -168,7 +143,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should display the reward once every forecast has been pointed', () => {
-    setTestInput(component.totalCount, 3);
+    fixture.componentRef.setInput('totalCount', 3);
     fixture.detectChanges();
 
     const messageEl = fixture.debugElement.query(
@@ -179,7 +154,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should display the list of forecasts when provided', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     // Check list item
@@ -191,7 +166,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should emit toggleCheck only when the radio button is clicked', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     let emittedId: string | undefined;
@@ -207,7 +182,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should not emit toggleCheck when the row text is clicked', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     let emitted = false;
@@ -222,7 +197,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should offer an independent check rather than a radio by default', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const toggle = fixture.debugElement.query(
@@ -236,7 +211,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should show check_circle filled icon while a forecast row is exiting after a click', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const radioButton = fixture.debugElement.query(
@@ -254,7 +229,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should keep the row visible as a ghost after click until the exit animation ends', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     // Click the radio — emit fires; in real flow the parent removes the
@@ -264,7 +239,7 @@ describe('DashboardUncheckedForecasts', () => {
     );
     radioButton.nativeElement.click();
 
-    setTestInput(component.forecasts, []);
+    fixture.componentRef.setInput('forecasts', []);
     fixture.detectChanges();
 
     let rows = fixture.debugElement.queryAll(By.css('.checking'));
@@ -285,7 +260,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should ignore animationend events from unrelated animations', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const radioButton = fixture.debugElement.query(
@@ -293,7 +268,7 @@ describe('DashboardUncheckedForecasts', () => {
     );
     radioButton.nativeElement.click();
 
-    setTestInput(component.forecasts, []);
+    fixture.componentRef.setInput('forecasts', []);
     fixture.detectChanges();
 
     const row = fixture.debugElement.query(By.css('.checking'))
@@ -309,7 +284,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should reset the checking state if the forecast reappears (rollback)', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const radioButton = fixture.debugElement.query(
@@ -318,9 +293,9 @@ describe('DashboardUncheckedForecasts', () => {
     radioButton.nativeElement.click();
 
     // Simulate optimistic-removal then rollback (mutation error)
-    setTestInput(component.forecasts, []);
+    fixture.componentRef.setInput('forecasts', []);
     fixture.detectChanges();
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const icon = fixture.debugElement
@@ -333,7 +308,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should display forecast amount without .00 when whole', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const amountEl = fixture.debugElement.query(
@@ -345,7 +320,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should display remaining from consumptions map without .00 when whole', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
 
     const consumptionsMap = new Map<string, BudgetLineConsumption>([
       [
@@ -359,7 +334,7 @@ describe('DashboardUncheckedForecasts', () => {
         },
       ],
     ]);
-    setTestInput(component.consumptions, consumptionsMap);
+    fixture.componentRef.setInput('consumptions', consumptionsMap);
     fixture.detectChanges();
 
     const amountEl = fixture.debugElement.query(
@@ -376,7 +351,7 @@ describe('DashboardUncheckedForecasts', () => {
   // untouched 100. The largest commitment in the household could appear as the
   // smallest row on the card that asks what is still to come.
   it('should name the plan behind a partly consumed envelope', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
 
     const consumptionsMap = new Map<string, BudgetLineConsumption>([
       [
@@ -390,7 +365,7 @@ describe('DashboardUncheckedForecasts', () => {
         },
       ],
     ]);
-    setTestInput(component.consumptions, consumptionsMap);
+    fixture.componentRef.setInput('consumptions', consumptionsMap);
     fixture.detectChanges();
 
     const plannedEl = fixture.debugElement.query(
@@ -414,9 +389,11 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should flag a plan that differs only by cents as partly consumed', () => {
-    setTestInput(component.forecasts, [{ ...mockForecasts[0], amount: 600 }]);
-    setTestInput(
-      component.consumptions,
+    fixture.componentRef.setInput('forecasts', [
+      { ...mockForecasts[0], amount: 600 },
+    ] satisfies BudgetLine[]);
+    fixture.componentRef.setInput(
+      'consumptions',
       new Map<string, BudgetLineConsumption>([
         [
           '1',
@@ -445,7 +422,7 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should keep an untouched forecast amount on a single centered line', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     const reservedLine = fixture.debugElement.query(
@@ -458,8 +435,8 @@ describe('DashboardUncheckedForecasts', () => {
   // subtitle fell through to the count: "0 sur 0 pointées", sitting above "Tout
   // est à jour", congratulating the user for work that never existed.
   it('should say nothing about progress when the month holds nothing pointable', () => {
-    setTestInput(component.forecasts, []);
-    setTestInput(component.totalCount, 0);
+    fixture.componentRef.setInput('forecasts', []);
+    fixture.componentRef.setInput('totalCount', 0);
     fixture.detectChanges();
 
     expect(
@@ -475,7 +452,7 @@ describe('DashboardUncheckedForecasts', () => {
   // toggle announce "Pointer Courses — -50 CHF". A negative expense is not a
   // quantity a reader of this list expects; zero says the true thing.
   it('should floor an over-consumed envelope at zero rather than show a negative', () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
 
     const consumptionsMap = new Map<string, BudgetLineConsumption>([
       [
@@ -489,7 +466,7 @@ describe('DashboardUncheckedForecasts', () => {
         },
       ],
     ]);
-    setTestInput(component.consumptions, consumptionsMap);
+    fixture.componentRef.setInput('consumptions', consumptionsMap);
     fixture.detectChanges();
 
     const amountEl = fixture.debugElement.query(
@@ -506,7 +483,7 @@ describe('DashboardUncheckedForecasts', () => {
       id: `line-${i}`,
       name: `Line ${i}`,
     }));
-    setTestInput(component.forecasts, lines);
+    fixture.componentRef.setInput('forecasts', lines);
     fixture.detectChanges();
 
     const buttons = fixture.debugElement.queryAll(
@@ -514,7 +491,7 @@ describe('DashboardUncheckedForecasts', () => {
     );
     buttons[4].nativeElement.click();
 
-    setTestInput(component.forecasts, [lines[0]]);
+    fixture.componentRef.setInput('forecasts', [lines[0]]);
     fixture.detectChanges();
 
     const rows = fixture.debugElement.queryAll(
@@ -527,7 +504,7 @@ describe('DashboardUncheckedForecasts', () => {
   it('should clear stuck ghosts via the safety timer when animationend never fires', async () => {
     vi.useFakeTimers();
     try {
-      setTestInput(component.forecasts, mockForecasts);
+      fixture.componentRef.setInput('forecasts', mockForecasts);
       fixture.detectChanges();
 
       const radioButton = fixture.debugElement.query(
@@ -535,7 +512,7 @@ describe('DashboardUncheckedForecasts', () => {
       );
       radioButton.nativeElement.click();
 
-      setTestInput(component.forecasts, []);
+      fixture.componentRef.setInput('forecasts', []);
       fixture.detectChanges();
 
       let rows = fixture.debugElement.queryAll(By.css('.checking'));
@@ -559,7 +536,7 @@ describe('DashboardUncheckedForecasts', () => {
       id: `line-${i}`,
       name: `Line ${i}`,
     }));
-    setTestInput(component.forecasts, lines);
+    fixture.componentRef.setInput('forecasts', lines);
     fixture.detectChanges();
 
     const buttons = fixture.debugElement.queryAll(
@@ -569,7 +546,7 @@ describe('DashboardUncheckedForecasts', () => {
     buttons[1].nativeElement.click();
     buttons[2].nativeElement.click();
 
-    setTestInput(component.forecasts, []);
+    fixture.componentRef.setInput('forecasts', []);
     fixture.detectChanges();
 
     const rows = fixture.debugElement.queryAll(
@@ -588,15 +565,15 @@ describe('DashboardUncheckedForecasts', () => {
       id: `line-${i}`,
       name: `Line ${i}`,
     }));
-    setTestInput(component.forecasts, lines);
+    fixture.componentRef.setInput('forecasts', lines);
     fixture.detectChanges();
 
     fixture.debugElement
       .queryAll(By.css('[data-testid="dashboard-forecasts-toggle"]'))[1]
       .nativeElement.click();
 
-    setTestInput(
-      component.forecasts,
+    fixture.componentRef.setInput(
+      'forecasts',
       lines.filter((line) => line.id !== 'line-1'),
     );
     fixture.detectChanges();
@@ -619,14 +596,14 @@ describe('DashboardUncheckedForecasts', () => {
   });
 
   it('should hand focus to the empty state once the last row is checked', async () => {
-    setTestInput(component.forecasts, mockForecasts);
+    fixture.componentRef.setInput('forecasts', mockForecasts);
     fixture.detectChanges();
 
     fixture.debugElement
       .query(By.css('[data-testid="dashboard-forecasts-toggle"]'))
       .nativeElement.click();
 
-    setTestInput(component.forecasts, []);
+    fixture.componentRef.setInput('forecasts', []);
     fixture.detectChanges();
 
     (

@@ -1,4 +1,4 @@
-import { ApplicationRef, linkedSignal, signal } from '@angular/core';
+import { linkedSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from './asset-api';
 import { injectMovementAccounts } from './movement-accounts';
+import { settled } from '@app/testing/settled';
 
 const movement = (kind: TransactionKind, assetId: string | null) => ({
   kind,
@@ -42,7 +43,7 @@ async function setup(hasCounterpart = true) {
       hasCounterpart: () => hasCounterpart,
     }),
   );
-  await TestBed.inject(ApplicationRef).whenStable();
+  await settled();
   return { stored, model, accounts };
 }
 

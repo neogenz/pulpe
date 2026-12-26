@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,7 +59,6 @@ describe('FeedbackPrompt.claimAutomaticPrompt', () => {
     const get$ = vi.fn(options.status);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: ApiClient, useValue: { get$ } },
         {
           provide: AuthStore,

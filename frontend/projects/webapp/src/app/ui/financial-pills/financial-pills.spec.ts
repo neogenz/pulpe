@@ -1,13 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { FinancialPills, type FinancialPillsTotals } from './financial-pills';
 
 describe('FinancialPills', () => {
   let fixture: ComponentFixture<FinancialPills>;
-  let component: FinancialPills;
 
   const totals: FinancialPillsTotals = {
     income: 5000,
@@ -18,39 +14,14 @@ describe('FinancialPills', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FinancialPills],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FinancialPills);
-    component = fixture.componentInstance;
-  });
-
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should default currency to CHF', () => {
-      expect(component.currency()).toBe('CHF');
-    });
   });
 
   describe('Rendering', () => {
-    it('should render the three pills with their expected testIds', () => {
-      setTestInput(component.totals, totals);
-      fixture.detectChanges();
-
-      const root: HTMLElement = fixture.nativeElement;
-      expect(root.querySelector('[data-testid="income-pill"]')).toBeTruthy();
-      expect(root.querySelector('[data-testid="expense-pill"]')).toBeTruthy();
-      expect(root.querySelector('[data-testid="savings-pill"]')).toBeTruthy();
-    });
-
     it('should expose the localized aria-label on the list', () => {
-      setTestInput(component.totals, totals);
+      fixture.componentRef.setInput('totals', totals);
       fixture.detectChanges();
 
       const list: HTMLElement =
@@ -60,7 +31,7 @@ describe('FinancialPills', () => {
     });
 
     it('should display each amount followed by the currency', () => {
-      setTestInput(component.totals, totals);
+      fixture.componentRef.setInput('totals', totals);
       fixture.detectChanges();
 
       const incomePill: HTMLElement = fixture.nativeElement.querySelector(
@@ -83,7 +54,10 @@ describe('FinancialPills', () => {
     });
 
     it('should show cents in full or not at all', () => {
-      setTestInput(component.totals, { ...totals, expenses: 6281.5 });
+      fixture.componentRef.setInput('totals', {
+        ...totals,
+        expenses: 6281.5,
+      } satisfies FinancialPillsTotals);
       fixture.detectChanges();
 
       const pills: HTMLElement = fixture.nativeElement;
@@ -94,8 +68,8 @@ describe('FinancialPills', () => {
     });
 
     it('should render the custom currency symbol when provided', () => {
-      setTestInput(component.totals, totals);
-      setTestInput(component.currency, 'EUR');
+      fixture.componentRef.setInput('totals', totals);
+      fixture.componentRef.setInput('currency', 'EUR');
       fixture.detectChanges();
 
       const incomePill: HTMLElement = fixture.nativeElement.querySelector(
@@ -106,7 +80,7 @@ describe('FinancialPills', () => {
     });
 
     it('should apply the ph-no-capture class on amount values for privacy', () => {
-      setTestInput(component.totals, totals);
+      fixture.componentRef.setInput('totals', totals);
       fixture.detectChanges();
 
       const phNodes = fixture.nativeElement.querySelectorAll('.ph-no-capture');

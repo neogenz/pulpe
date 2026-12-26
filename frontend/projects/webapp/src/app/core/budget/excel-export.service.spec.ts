@@ -14,7 +14,6 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ExcelExportService } from './excel-export.service';
 
 const CHF_FORMAT = '"CHF" #,##0.00';
@@ -50,7 +49,6 @@ describe('ExcelExportService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         // Pinned: the sheet header carries a month name straight out of CLDR,
         // and jsdom would otherwise resolve `LOCALE_ID` from its own `en-US`.
         { provide: LOCALE_ID, useValue: 'fr-CH' },

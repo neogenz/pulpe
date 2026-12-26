@@ -15,7 +15,6 @@ import {
   createMockSupabaseClient,
   type MockSupabaseClient,
 } from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('AuthOAuthService', () => {
   let service: AuthOAuthService;
@@ -50,7 +49,6 @@ describe('AuthOAuthService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         AuthOAuthService,
         { provide: AuthSessionService, useValue: mockSession },
         { provide: AuthStore, useValue: mockState },

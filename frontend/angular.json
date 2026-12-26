@@ -129,6 +129,7 @@
             "runner": "vitest",
             "runnerConfig": "vitest-base.config.ts",
             "setupFiles": ["projects/webapp/src/test-setup.ts"],
+            "providersFile": "projects/webapp/src/test-providers.ts",
             "coverageInclude": ["projects/webapp/src/**/*.ts"],
             "coverageExclude": [
               "projects/webapp/src/**/*.spec.ts",

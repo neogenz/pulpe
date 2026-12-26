@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
@@ -32,7 +32,6 @@ describe('LanguageService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         LanguageService,
         { provide: PostHogService, useValue: analytics },
         { provide: AuthStore, useValue: { isAuthenticated } },

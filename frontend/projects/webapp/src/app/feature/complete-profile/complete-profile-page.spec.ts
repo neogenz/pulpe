@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   EnvironmentInjector,
   LOCALE_ID,
-  provideZonelessChangeDetection,
   runInInjectionContext,
   signal,
 } from '@angular/core';
@@ -15,7 +14,6 @@ import CompleteProfilePage from './complete-profile-page';
 import { CompleteProfileStore } from './complete-profile-store';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '../../testing/transloco-testing';
 
 describe('CompleteProfilePage', () => {
   let updateCharge: ReturnType<typeof vi.fn>;
@@ -59,8 +57,6 @@ describe('CompleteProfilePage', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: CompleteProfileStore, useValue: mockStore },
         { provide: Router, useValue: {} },
         { provide: ViewportScroller, useValue: { scrollToPosition } },

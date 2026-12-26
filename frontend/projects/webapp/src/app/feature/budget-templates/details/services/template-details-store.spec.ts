@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError, type Observable } from 'rxjs';
 import type {
-  SavingsGoal,
   SeparatedTemplateLines,
   TemplateLine,
   TemplateLinesBulkOperationsResponse,
 } from 'pulpe-shared';
+import {
+  createMockSavingsGoal,
+  createMockTemplateLine,
+} from '@app/testing/mock-factories';
 import {
   TemplateDetailsStore,
   type BudgetTemplateDetailViewModel,
@@ -15,8 +17,8 @@ import {
 } from './template-details-store';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { Logger } from '@core/logging/logger';
 import { MoneyCache } from '@core/cache/money-cache';
+import { settled } from '@app/testing/settled';
 
 describe('TemplateDetailsStore', () => {
   let store: TemplateDetailsStore;
@@ -33,19 +35,13 @@ describe('TemplateDetailsStore', () => {
   };
 
   const mockTransactions = [
-    {
+    createMockTemplateLine({
       id: 'line-1',
-      templateId: 'template-1',
-      savingsGoalId: null,
-      assetId: null,
       name: 'Salary',
       amount: 3000,
-      kind: 'income' as const,
-      recurrence: 'fixed' as const,
+      kind: 'income',
       description: '',
-      createdAt: '2024-01-01T00:00:00.000Z',
-      updatedAt: '2024-01-01T00:00:00.000Z',
-    },
+    }),
   ];
 
   const mockDetailViewModel: BudgetTemplateDetailViewModel = {
@@ -54,19 +50,7 @@ describe('TemplateDetailsStore', () => {
     separatedAccounts: [],
   };
 
-  const mockGoals: SavingsGoal[] = [
-    {
-      id: 'goal-1',
-      userId: 'user-1',
-      name: 'Vacances',
-      startDate: null,
-      targetAmount: 3000,
-      targetDate: '2027-08-01',
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal,
-  ];
+  const mockGoals = [createMockSavingsGoal({ name: 'Vacances' })];
 
   beforeEach(() => {
     mockApi = {
@@ -92,7 +76,6 @@ describe('TemplateDetailsStore', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         TemplateDetailsStore,
         { provide: BudgetTemplatesApi, useValue: mockApi },
         { provide: SavingsGoalApi, useValue: mockSavingsGoalApi },
@@ -102,85 +85,34 @@ describe('TemplateDetailsStore', () => {
     store = TestBed.inject(TemplateDetailsStore);
   });
 
-  describe('initializeTemplateId', () => {
-    it('should trigger resource loading when template ID is set', async () => {
-      store.initializeTemplateId('template-1');
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(mockApi.getById$).toHaveBeenCalledWith('template-1');
-      expect(mockApi.getTemplateTransactions$).toHaveBeenCalledWith(
-        'template-1',
-      );
-    });
+  it('has nothing to show before a template is chosen', () => {
+    expect(store.isLoading()).toBe(false);
+    expect(store.hasValue()).toBe(false);
+    expect(store.templateDetails()).toBeNull();
+    expect(store.template()).toBeNull();
+    expect(store.templateLines()).toEqual([]);
   });
 
-  describe('reloadTemplateDetails', () => {
-    it('should call reload on the resource', async () => {
-      store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
+  it('loads the chosen template and its lines', async () => {
+    store.initializeTemplateId('template-1');
+    await settled();
 
-      (mockApi.getById$ as ReturnType<typeof vi.fn>).mockClear();
-      store.reloadTemplateDetails();
-    });
+    expect(mockApi.getById$).toHaveBeenCalledWith('template-1');
+    expect(mockApi.getTemplateTransactions$).toHaveBeenCalledWith('template-1');
+    expect(store.hasValue()).toBe(true);
+    expect(store.templateDetails()).toEqual(mockDetailViewModel);
+    expect(store.template()).toEqual(mockTemplate);
+    expect(store.templateLines()).toEqual(mockTransactions);
   });
 
-  describe('templateDetails', () => {
-    it('should return null when no data is loaded', () => {
-      expect(store.templateDetails()).toBeNull();
-    });
+  it('asks the server for the template again on reload', async () => {
+    store.initializeTemplateId('template-1');
+    await settled();
 
-    it('should return detail view model after loading', async () => {
-      store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    store.reloadTemplateDetails();
+    await settled();
 
-      expect(store.templateDetails()).toEqual(mockDetailViewModel);
-    });
-  });
-
-  describe('isLoading', () => {
-    it('should delegate to resource isInitialLoading', () => {
-      expect(store.isLoading()).toBe(false);
-    });
-  });
-
-  describe('hasValue', () => {
-    it('should return false when no data loaded', () => {
-      expect(store.hasValue()).toBe(false);
-    });
-
-    it('should return true after data is loaded', async () => {
-      store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(store.hasValue()).toBe(true);
-    });
-  });
-
-  describe('template', () => {
-    it('should return null when no details loaded', () => {
-      expect(store.template()).toBeNull();
-    });
-
-    it('should extract template from templateDetails', async () => {
-      store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(store.template()).toEqual(mockTemplate);
-    });
-  });
-
-  describe('templateLines', () => {
-    it('should return empty array when no details loaded', () => {
-      expect(store.templateLines()).toEqual([]);
-    });
-
-    it('should extract transactions from templateDetails', async () => {
-      store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(store.templateLines()).toEqual(mockTransactions);
-    });
+    expect(mockApi.getById$).toHaveBeenCalledTimes(2);
   });
 
   describe('separatedAccounts', () => {
@@ -207,7 +139,7 @@ describe('TemplateDetailsStore', () => {
         }),
       );
       store.initializeTemplateId('template-1');
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await settled();
 
       expect(store.separatedAccounts()).toEqual([section]);
       expect(store.totals().income).toBe(3000);
@@ -216,7 +148,7 @@ describe('TemplateDetailsStore', () => {
 
   describe('savingsGoalNameById', () => {
     it('loads the shared list once on a cold cache and maps names by id', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settled();
 
       expect(mockSavingsGoalApi.getAll$).toHaveBeenCalledOnce();
       expect(store.savingsGoalNameById()).toEqual(
@@ -225,27 +157,26 @@ describe('TemplateDetailsStore', () => {
     });
 
     it('does not request goals again when the shared cache is warm', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settled();
       (mockSavingsGoalApi.getAll$ as ReturnType<typeof vi.fn>).mockClear();
 
       const warmStore = TestBed.runInInjectionContext(
         () => new TemplateDetailsStore(),
       );
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settled();
 
       expect(mockSavingsGoalApi.getAll$).not.toHaveBeenCalled();
       expect(warmStore.savingsGoalNameById().get('goal-1')).toBe('Vacances');
     });
 
     it('reacts to a cached rename without an extra request', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settled();
       expect(mockSavingsGoalApi.getAll$).toHaveBeenCalledOnce();
 
       TestBed.inject(MoneyCache).set(
         ['savings-goals', 'list'],
         [{ ...mockGoals[0], name: 'Voyage au Japon' }],
       );
-      await Promise.resolve();
 
       expect(store.savingsGoalNameById().get('goal-1')).toBe('Voyage au Japon');
       expect(mockSavingsGoalApi.getAll$).toHaveBeenCalledOnce();
@@ -266,20 +197,15 @@ describe('TemplateDetailsStore line writes', () => {
   let getLines$: ReturnType<typeof vi.fn>;
   let bulk$: ReturnType<typeof vi.fn>;
 
-  const createLine = (overrides: Partial<TemplateLine> = {}): TemplateLine => ({
-    id: 'line-1',
-    templateId: TEMPLATE_ID,
-    savingsGoalId: null,
-    assetId: null,
-    name: 'Salary',
-    amount: 3000,
-    kind: 'income',
-    recurrence: 'fixed',
-    description: '',
-    createdAt: '2024-01-01T00:00:00.000Z',
-    updatedAt: '2024-01-01T00:00:00.000Z',
-    ...overrides,
-  });
+  const createLine = (overrides: Partial<TemplateLine> = {}) =>
+    createMockTemplateLine({
+      id: 'line-1',
+      templateId: TEMPLATE_ID,
+      name: 'Salary',
+      amount: 3000,
+      kind: 'income',
+      ...overrides,
+    });
 
   const answer = (
     data: Partial<TemplateLinesBulkOperationsResponse['data']>,
@@ -295,7 +221,6 @@ describe('TemplateDetailsStore line writes', () => {
       },
     });
 
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   const lineIds = () => store.templateLines().map((line) => line.id);
   const sent = (call: number) => bulk$.mock.calls[call][1];
 
@@ -309,7 +234,6 @@ describe('TemplateDetailsStore line writes', () => {
     bulk$ = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         TemplateDetailsStore,
         {
           provide: BudgetTemplatesApi,
@@ -324,12 +248,11 @@ describe('TemplateDetailsStore line writes', () => {
           provide: SavingsGoalApi,
           useValue: { getAll$: () => of({ data: [] }) },
         },
-        { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
       ],
     });
     store = TestBed.inject(TemplateDetailsStore);
     store.initializeTemplateId(TEMPLATE_ID);
-    await settle();
+    await settled();
   }
 
   it('shows a new line at once, then under the id the server gave it', async () => {
@@ -473,7 +396,7 @@ describe('TemplateDetailsStore line writes', () => {
       bulk$.mockReturnValue(throwError(() => new Error('boom')));
 
       await expect(write()).rejects.toThrow('boom');
-      await settle();
+      await settled();
 
       expect(getLines$).toHaveBeenCalledTimes(2);
       expect(store.templateLines()).toEqual([createLine()]);

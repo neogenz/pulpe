@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
@@ -7,7 +7,6 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   NetWorthIntroDialog,
   type NetWorthIntroDialogData,
@@ -35,8 +34,6 @@ describe('NetWorthIntroDialog', () => {
     TestBed.configureTestingModule({
       imports: [NetWorthIntroDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MatDialogRef,
           useValue: { close, afterClosed: () => closed },

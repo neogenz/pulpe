@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
@@ -14,7 +14,6 @@ import { TransactionImportApi } from '../transaction-import/transaction-import-a
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -22,7 +21,6 @@ import {
   createMockBudgetDetails,
   createMockBudgetLine,
 } from '../../../../testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 const mockBudgetId = 'budget-savings-withdrawal-test';
 
@@ -128,10 +126,8 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -151,7 +147,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },

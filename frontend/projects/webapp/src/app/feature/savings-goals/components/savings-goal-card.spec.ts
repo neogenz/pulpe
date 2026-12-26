@@ -1,24 +1,18 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SavingsGoal } from 'pulpe-shared';
+import { createMockSavingsGoal } from '@app/testing/mock-factories';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { SavingsGoalCard } from './savings-goal-card';
 
-const goal: SavingsGoal = {
-  id: 'goal-1',
-  userId: 'user-1',
+const goal = createMockSavingsGoal({
   name: 'Vacances privées 2027',
   startDate: null,
   targetAmount: 3000,
   targetDate: '2027-08-01',
-  status: 'ACTIVE',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
+});
 
 describe('SavingsGoalCard', () => {
   let fixture: ComponentFixture<SavingsGoalCard>;
@@ -27,9 +21,7 @@ describe('SavingsGoalCard', () => {
     await TestBed.configureTestingModule({
       imports: [SavingsGoalCard],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF') },
@@ -38,7 +30,7 @@ describe('SavingsGoalCard', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(SavingsGoalCard);
-    setTestInput(fixture.componentInstance.goal, goal);
+    fixture.componentRef.setInput('goal', goal);
     fixture.detectChanges();
     await fixture.whenStable();
   });
@@ -99,7 +91,10 @@ describe('SavingsGoalCard', () => {
   ])(
     'renders only the available fields with $label',
     async ({ overrides, hasTarget, hasDeadline }) => {
-      setTestInput(fixture.componentInstance.goal, { ...goal, ...overrides });
+      fixture.componentRef.setInput('goal', {
+        ...goal,
+        ...overrides,
+      } satisfies SavingsGoal);
       await fixture.whenStable();
 
       expect(
@@ -122,10 +117,10 @@ describe('SavingsGoalCard', () => {
       ),
     ).toBeNull();
 
-    setTestInput(fixture.componentInstance.goal, {
+    fixture.componentRef.setInput('goal', {
       ...goal,
       startDate: '2027-01-01',
-    });
+    } satisfies SavingsGoal);
     await fixture.whenStable();
 
     expect(

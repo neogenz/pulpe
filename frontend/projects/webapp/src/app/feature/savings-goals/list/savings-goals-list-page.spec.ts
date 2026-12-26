@@ -1,8 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiError } from '@core/api/api-error';
 import SavingsGoalsListPage from './savings-goals-list-page';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
@@ -35,8 +33,6 @@ describe('SavingsGoalsListPage', () => {
     await TestBed.configureTestingModule({
       imports: [SavingsGoalsListPage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: SavingsGoalStore, useValue: store },
         { provide: SavingsGoalsDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: snackBar },

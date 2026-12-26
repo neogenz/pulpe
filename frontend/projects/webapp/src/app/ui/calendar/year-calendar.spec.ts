@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { getBudgetPeriodForDate } from 'pulpe-shared';
 import { YearCalendar } from './year-calendar';
 import { type CalendarMonth } from './calendar-types';
@@ -32,7 +31,6 @@ describe('YearCalendar budget period classification', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
       imports: [YearCalendar],
-      providers: [...provideTranslocoForTest()],
     }),
   );
   afterEach(() => vi.useRealTimers());

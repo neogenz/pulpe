@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import {
   PageViewportScroller,
   SETTLE_TIMEOUT_MS,
@@ -57,7 +56,7 @@ describe('PageViewportScroller', () => {
     TestBed.configureTestingModule({
       // Fourni explicitement, comme `core.ts` le fait : la classe n'est pas
       // auto-provisionnée, et le spec doit passer par le même chemin que l'app.
-      providers: [provideZonelessChangeDetection(), PageViewportScroller],
+      providers: [PageViewportScroller],
     });
     scroller = TestBed.inject(PageViewportScroller);
   });

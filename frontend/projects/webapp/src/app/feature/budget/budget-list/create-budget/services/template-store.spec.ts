@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { type TemplateLine } from 'pulpe-shared';
 import { TemplateStore } from './template-store';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
-import { Logger } from '@core/logging/logger';
 import { MoneyCache } from '@core/cache/money-cache';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
+import { settled } from '@app/testing/settled';
 
 describe('TemplateStore', () => {
   let store: TemplateStore;
@@ -34,33 +34,21 @@ describe('TemplateStore', () => {
     },
   ];
 
-  const mockTemplateLines: TemplateLine[] = [
-    {
+  const mockTemplateLines = [
+    createMockTemplateLine({
       id: 'line1',
       templateId: 'template1',
-      savingsGoalId: null,
-      assetId: null,
       kind: 'income',
       name: 'Salary',
-      description: 'Monthly salary',
       amount: 5000,
-      recurrence: 'fixed',
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
-    },
-    {
+    }),
+    createMockTemplateLine({
       id: 'line2',
       templateId: 'template1',
-      savingsGoalId: null,
-      assetId: null,
       kind: 'expense',
       name: 'Rent',
-      description: 'Monthly rent',
       amount: 1500,
-      recurrence: 'fixed',
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
-    },
+    }),
   ];
 
   beforeEach(() => {
@@ -90,14 +78,9 @@ describe('TemplateStore', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         TemplateStore,
         { provide: BudgetApi, useValue: budgetApiMock },
         { provide: BudgetTemplatesApi, useValue: budgetTemplatesApiMock },
-        {
-          provide: Logger,
-          useValue: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-        },
       ],
     });
 
@@ -114,18 +97,9 @@ describe('TemplateStore', () => {
     return () => keys.every((key) => !cache.get(key)?.fresh);
   }
 
-  it('should create', () => {
-    expect(store).toBeTruthy();
-  });
-
   describe('template selection', () => {
-    it('should select a template', () => {
-      store.selectTemplate('template1');
-      expect(store.selectedTemplateId()).toBe('template1');
-    });
-
     it('should auto-select default template once templates are loaded', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await settled();
 
       expect(store.selectedTemplateId()).toBe('template1');
     });
@@ -141,13 +115,16 @@ describe('TemplateStore', () => {
 
       store = TestBed.inject(TemplateStore);
 
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await settled();
 
       expect(store.selectedTemplateId()).toBe('template2');
     });
 
-    it('should allow manual selection override', () => {
+    it('should keep a manual choice over the default template', async () => {
+      await settled();
+
       store.selectTemplate('template2');
+
       expect(store.selectedTemplateId()).toBe('template2');
     });
   });

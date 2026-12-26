@@ -1,14 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import {
-  ANIMATION_MODULE_TYPE,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatListOptionHarness } from '@angular/material/list/testing';
 import { describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetTagFilter } from './budget-tag-filter';
 
 describe('BudgetTagFilter', () => {
@@ -16,9 +12,7 @@ describe('BudgetTagFilter', () => {
     TestBed.configureTestingModule({
       imports: [BudgetTagFilter],
       providers: [
-        provideZonelessChangeDetection(),
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        ...provideTranslocoForTest(),
       ],
     });
     const fixture = TestBed.createComponent(BudgetTagFilter);

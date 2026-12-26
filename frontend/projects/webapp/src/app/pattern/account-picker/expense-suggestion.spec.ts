@@ -1,11 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   COMPTE_COMMUN,
@@ -23,8 +21,6 @@ describe('ExpenseSuggestion', () => {
     await TestBed.configureTestingModule({
       imports: [ExpenseSuggestion],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         { provide: UserSettingsStore, useValue: { currency: () => 'CHF' } },
         {

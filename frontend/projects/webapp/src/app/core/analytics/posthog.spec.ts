@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  computed,
-} from '@angular/core';
+import { signal, computed } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import type { CaptureResult } from 'posthog-js';
@@ -12,10 +8,8 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from './posthog';
 import { POSTHOG_PRIVACY_CONFIG } from './posthog-privacy-config';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { Logger } from '../logging/logger';
 import { StorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
-import { createMockLogger } from '../../testing/mock-posthog';
 
 let beforeSendHandler:
   | ((event: CaptureResult | null) => CaptureResult | null)
@@ -117,10 +111,8 @@ describe('PostHogService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         PostHogService,
         { provide: ApplicationConfiguration, useValue: mockAppConfig },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: Router,
           useValue: {
@@ -955,7 +947,6 @@ describe('PostHogService — Angular Router bootstrap', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([{ path: 'budgets/:id', children: [] }]),
         PostHogService,
         {
@@ -971,7 +962,6 @@ describe('PostHogService — Angular Router bootstrap', () => {
             })),
           },
         },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: StorageService,
           useValue: {
@@ -1010,13 +1000,11 @@ describe('PostHogService — dev feature-flag override', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         PostHogService,
         {
           provide: ApplicationConfiguration,
           useValue: { environment, postHogConfig: computed(() => null) },
         },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: StorageService,
           useValue: {

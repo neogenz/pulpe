@@ -1,9 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
   CHANTIER_DUPONT,
@@ -17,11 +13,11 @@ import {
 } from '@app/testing/net-worth-fixtures';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
 import { TemplateDetailsStore } from '../services/template-details-store';
@@ -43,19 +39,14 @@ const accountLabel = (root: HTMLElement) =>
     )?.textContent ?? ''
   ).trim();
 
-const baseLine: TemplateLine = {
+const baseLine = createMockTemplateLine({
   id: 'line-1',
-  templateId: 'template-1',
-  savingsGoalId: null,
-  assetId: null,
   name: 'Loyer',
   amount: 1500,
   kind: 'expense',
   recurrence: 'fixed',
   description: '',
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-};
+});
 
 const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
@@ -96,8 +87,6 @@ function setup(options: SetupOptions = {}): {
   TestBed.configureTestingModule({
     imports: [EditTemplateLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: UserSettingsStore, useValue: mockUserSettings },
@@ -121,10 +110,6 @@ describe('EditTemplateLineDialog', () => {
 
     beforeEach(() => {
       ({ component } = setup({ templateName: 'Mon modèle' }));
-    });
-
-    it('should create the component', () => {
-      expect(component).toBeTruthy();
     });
 
     it('should not be in edit mode', () => {
@@ -277,8 +262,6 @@ function setupWithCurrency(options: CurrencySetupOptions): {
   TestBed.configureTestingModule({
     imports: [EditTemplateLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: UserSettingsStore, useValue: settings },

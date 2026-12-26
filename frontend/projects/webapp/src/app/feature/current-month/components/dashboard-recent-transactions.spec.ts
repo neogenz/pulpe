@@ -1,35 +1,16 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, LOCALE_ID } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { DashboardRecentTransactions } from './dashboard-recent-transactions';
-import type { Transaction } from 'pulpe-shared';
-import { setTestInput } from '../../../testing/signal-test-utils';
+import { createMockTransaction } from '@app/testing/mock-factories';
 import { StubFinancialKindDirective } from '../../../testing/stub-directives';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import localeFR from '@angular/common/locales/fr';
 import { FinancialKindDirective } from '@ui/financial-kind';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 registerLocaleData(localeDE);
 registerLocaleData(localeFR);
-
-const createTransaction = (
-  overrides: Partial<Transaction> = {},
-): Transaction => ({
-  id: crypto.randomUUID(),
-  budgetId: 'budget-1',
-  budgetLineId: null,
-  name: 'Test Transaction',
-  amount: 50,
-  kind: 'expense',
-  transactionDate: '2026-02-15T12:00:00+01:00',
-  tagIds: [],
-  createdAt: '2026-02-01T00:00:00+01:00',
-  updatedAt: '2026-02-01T00:00:00+01:00',
-  checkedAt: null,
-  ...overrides,
-});
 
 describe('DashboardRecentTransactions', () => {
   let component: DashboardRecentTransactions;
@@ -38,11 +19,7 @@ describe('DashboardRecentTransactions', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardRecentTransactions],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'de-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'de-CH' }],
     })
       .overrideComponent(DashboardRecentTransactions, {
         remove: { imports: [FinancialKindDirective] },
@@ -52,21 +29,16 @@ describe('DashboardRecentTransactions', () => {
 
     fixture = TestBed.createComponent(DashboardRecentTransactions);
     component = fixture.componentInstance;
-    setTestInput(component.transactions, []);
-    setTestInput(component.totalCount, 0);
-  });
-
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
+    fixture.componentRef.setInput('transactions', []);
+    fixture.componentRef.setInput('totalCount', 0);
   });
 
   it('should count the whole month in the subtitle, not the rows it shows', () => {
-    setTestInput(component.transactions, [
-      createTransaction({ id: '1', name: 'Loyer', amount: 1200 }),
-      createTransaction({ id: '2', name: 'Courses', amount: 85.5 }),
+    fixture.componentRef.setInput('transactions', [
+      createMockTransaction({ id: '1', name: 'Loyer', amount: 1200 }),
+      createMockTransaction({ id: '2', name: 'Courses', amount: 85.5 }),
     ]);
-    setTestInput(component.totalCount, 30);
+    fixture.componentRef.setInput('totalCount', 30);
     fixture.detectChanges();
 
     const subtitle = fixture.debugElement.query(By.css('h2 + p'));
@@ -74,7 +46,7 @@ describe('DashboardRecentTransactions', () => {
   });
 
   it('should display the empty state when no transactions', () => {
-    setTestInput(component.transactions, []);
+    fixture.componentRef.setInput('transactions', []);
     fixture.detectChanges();
 
     const emptyState = fixture.debugElement.query(
@@ -88,24 +60,24 @@ describe('DashboardRecentTransactions', () => {
 
   it('should render transactions with correct names and amounts', () => {
     const transactions = [
-      createTransaction({ id: '1', name: 'Loyer', amount: 1200 }),
-      createTransaction({ id: '2', name: 'Courses', amount: 85.5 }),
-      createTransaction({
+      createMockTransaction({ id: '1', name: 'Loyer', amount: 1200 }),
+      createMockTransaction({ id: '2', name: 'Courses', amount: 85.5 }),
+      createMockTransaction({
         id: '3',
         name: 'Salaire',
         amount: 5000,
         kind: 'income',
       }),
-      createTransaction({
+      createMockTransaction({
         id: '4',
         name: 'Epargne vacances',
         amount: 200,
         kind: 'saving',
       }),
-      createTransaction({ id: '5', name: 'Abonnement', amount: 29.9 }),
+      createMockTransaction({ id: '5', name: 'Abonnement', amount: 29.9 }),
     ];
 
-    setTestInput(component.transactions, transactions);
+    fixture.componentRef.setInput('transactions', transactions);
     fixture.detectChanges();
 
     const nameElements = fixture.debugElement.queryAll(
@@ -130,12 +102,12 @@ describe('DashboardRecentTransactions', () => {
 
   it('should display correct icons for each transaction kind', () => {
     const transactions = [
-      createTransaction({ id: '1', kind: 'income', name: 'Salaire' }),
-      createTransaction({ id: '2', kind: 'expense', name: 'Courses' }),
-      createTransaction({ id: '3', kind: 'saving', name: 'Epargne' }),
+      createMockTransaction({ id: '1', kind: 'income', name: 'Salaire' }),
+      createMockTransaction({ id: '2', kind: 'expense', name: 'Courses' }),
+      createMockTransaction({ id: '3', kind: 'saving', name: 'Epargne' }),
     ];
 
-    setTestInput(component.transactions, transactions);
+    fixture.componentRef.setInput('transactions', transactions);
     fixture.detectChanges();
 
     // Select only icons inside the list container, not the header icon
@@ -154,7 +126,7 @@ describe('DashboardRecentTransactions', () => {
 
   it('should format amounts as CHF currency', () => {
     const transactions = [
-      createTransaction({
+      createMockTransaction({
         id: '1',
         name: 'Loyer',
         amount: 1234.56,
@@ -162,7 +134,7 @@ describe('DashboardRecentTransactions', () => {
       }),
     ];
 
-    setTestInput(component.transactions, transactions);
+    fixture.componentRef.setInput('transactions', transactions);
     fixture.detectChanges();
 
     const amountEl = fixture.debugElement.query(
@@ -174,19 +146,19 @@ describe('DashboardRecentTransactions', () => {
 
   it('should display amounts for each transaction kind', () => {
     const transactions = [
-      createTransaction({
+      createMockTransaction({
         id: '1',
         kind: 'income',
         name: 'Salaire',
         amount: 100,
       }),
-      createTransaction({
+      createMockTransaction({
         id: '2',
         kind: 'expense',
         name: 'Loyer',
         amount: 200,
       }),
-      createTransaction({
+      createMockTransaction({
         id: '3',
         kind: 'saving',
         name: 'Epargne',
@@ -194,7 +166,7 @@ describe('DashboardRecentTransactions', () => {
       }),
     ];
 
-    setTestInput(component.transactions, transactions);
+    fixture.componentRef.setInput('transactions', transactions);
     fixture.detectChanges();
 
     const amountElements = fixture.debugElement.queryAll(
@@ -207,8 +179,8 @@ describe('DashboardRecentTransactions', () => {
   });
 
   it('should emit viewBudget on "Voir les mouvements" click', () => {
-    setTestInput(component.transactions, [
-      createTransaction({ id: '1', name: 'A' }),
+    fixture.componentRef.setInput('transactions', [
+      createMockTransaction({ id: '1', name: 'A' }),
     ]);
     fixture.detectChanges();
 

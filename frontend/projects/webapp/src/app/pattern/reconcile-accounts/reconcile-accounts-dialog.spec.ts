@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -13,12 +9,12 @@ import {
   type Asset,
   type EarlierSeparatedMonth,
 } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
 
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
@@ -52,6 +48,7 @@ const ESSENCE = createMockTransaction({
 });
 const BUDGET_ID = '99999999-9999-4999-8999-999999999999';
 const PRIVATE_ACCOUNT_NAME = 'Compte Zébulon';
+const CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 const UBS_ID = '11111111-1111-4111-8111-111111111111';
 const POSTFINANCE_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -61,26 +58,19 @@ function daysAgo(days: number): string {
   return date.toISOString();
 }
 
-function linkedAsset(overrides: Partial<Asset>): Asset {
-  return {
+const linkedAsset = (overrides: Partial<Asset>) =>
+  buildAsset({
     id: UBS_ID,
-    categoryId: '33333333-3333-4333-8333-333333333333',
+    categoryId: CATEGORY_ID,
     name: 'Compte UBS',
-    currency: 'CHF',
-    direction: 'own',
     inPulpe: true,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 12000,
     latestValue: 12000,
     latestRecordedAt: daysAgo(3),
     convertedValue: 12000,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
-const CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 const REVOLUT_ID = '44444444-4444-4444-8444-444444444444';
 const UBS = linkedAsset({});
 const POSTFINANCE = linkedAsset({
@@ -106,18 +96,7 @@ const withSeparated = (ledger: SpecLedger): ReconcileLedger => ({
 
 const netWorthResponse = (assets: Asset[]) => ({
   success: true as const,
-  data: {
-    totals: {
-      baseCurrency: 'CHF' as const,
-      gross: 0,
-      debts: 0,
-      net: 0,
-      incomplete: false,
-    },
-    categories: [],
-    assets,
-    rates: {},
-  },
+  data: buildNetWorth(assets),
 });
 
 async function setup(
@@ -246,8 +225,6 @@ async function setup(
   TestBed.configureTestingModule({
     imports: [ReconcileAccountsDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: LOCALE_ID, useValue: 'fr-CH' },
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },

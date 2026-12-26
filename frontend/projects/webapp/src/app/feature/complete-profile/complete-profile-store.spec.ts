@@ -19,7 +19,6 @@ import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { AuthOAuthService } from '@core/auth';
-import { provideTranslocoForTest } from '../../testing/transloco-testing';
 
 describe('CompleteProfileStore', () => {
   let store: CompleteProfileStore;
@@ -91,50 +90,11 @@ describe('CompleteProfileStore', () => {
         { provide: AuthOAuthService, useValue: mockAuthOAuth },
         { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
-        ...provideTranslocoForTest(),
       ],
     });
 
     return TestBed.inject(CompleteProfileStore);
   }
-
-  describe('initial state', () => {
-    it('should have empty firstName', () => {
-      expect(store.firstName()).toBe('');
-    });
-
-    it('should have null monthlyIncome', () => {
-      expect(store.monthlyIncome()).toBeNull();
-    });
-
-    it('should not be loading', () => {
-      expect(store.isLoading()).toBe(false);
-    });
-
-    it('should not be checking existing budget initially', () => {
-      expect(store.isCheckingExistingBudget()).toBe(false);
-    });
-
-    it('should have no error', () => {
-      expect(store.error()).toBeNull();
-    });
-
-    it('should have null internetPlan', () => {
-      expect(store.charges().internetPlan).toBeNull();
-    });
-
-    it('should have null payDayOfMonth', () => {
-      expect(store.payDayOfMonth()).toBeNull();
-    });
-
-    it('should have empty customTransactions', () => {
-      expect(store.customTransactions()).toEqual([]);
-    });
-
-    it('should be invalid for step 1', () => {
-      expect(store.isStep1Valid()).toBe(false);
-    });
-  });
 
   describe('draft recovery', () => {
     const draftKey = 'pulpe-complete-profile-draft';

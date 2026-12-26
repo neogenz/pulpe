@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { effect, provideZonelessChangeDetection, signal } from '@angular/core';
+import { effect, signal } from '@angular/core';
 import { of, throwError, NEVER, Subject, type Observable } from 'rxjs';
 import { DashboardStore, DASHBOARD_NOW } from './dashboard-store';
 import {
@@ -16,66 +16,21 @@ import { PostHogService } from '@core/analytics/posthog';
 import { FirstTransactionTracker } from '@core/transaction';
 import { ApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Budget, BudgetLine, Transaction } from 'pulpe-shared';
-import { API_ERROR_CODES, BudgetFormulas } from 'pulpe-shared';
+import {
+  createMockBudget,
+  createMockBudgetLine,
+  createMockTransaction,
+} from '@app/testing/mock-factories';
+import { API_ERROR_CODES } from 'pulpe-shared';
 
 // ── Fixed date: June 15, 2025 ──
 const FIXED_DATE = new Date(2025, 5, 15);
 
-// ── Mock factories ──
-function createMockBudget(overrides: Partial<Budget> = {}): Budget {
-  return {
-    id: 'budget-1',
-    month: 6,
-    year: 2025,
-    description: '',
-    templateId: 'template-1',
-    endingBalance: 800,
-    rollover: 0,
-    remaining: 0,
-    previousBudgetId: null,
-    createdAt: '2025-06-01T00:00:00Z',
-    updatedAt: '2025-06-01T00:00:00Z',
-    ...overrides,
-  } as Budget;
-}
-
-function createMockBudgetLine(overrides: Partial<BudgetLine>): BudgetLine {
-  return {
-    id: 'line-1',
-    budgetId: 'budget-1',
-    templateLineId: null,
-    savingsGoalId: null,
-    name: 'Test Line',
-    amount: 100,
-    kind: 'expense',
-    recurrence: 'fixed',
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: '2025-06-01T00:00:00Z',
-    updatedAt: '2025-06-01T00:00:00Z',
-    ...overrides,
-  } as BudgetLine;
-}
-
-function createMockTransaction(overrides: Partial<Transaction>): Transaction {
-  return {
-    id: 'tx-1',
-    budgetId: 'budget-1',
-    budgetLineId: null,
-    name: 'Test Transaction',
-    amount: 50,
-    kind: 'expense',
-    transactionDate: '2025-06-10T00:00:00Z',
-    checkedAt: null,
-    tagIds: [],
-    createdAt: '2025-06-10T00:00:00Z',
-    updatedAt: '2025-06-10T00:00:00Z',
-    ...overrides,
-  } as Transaction;
-}
+/** The month of the fixed date. */
+const juneBudget = (overrides: Partial<Budget> = {}) =>
+  createMockBudget({ month: 6, year: 2025, endingBalance: 800, ...overrides });
 
 // ── Mock setup ──
 function createMocks() {
@@ -127,7 +82,7 @@ type BudgetApiMock = ReturnType<typeof createMocks>['budgetApi'];
 function serveMonth(
   budgetApi: BudgetApiMock,
   {
-    budget = createMockBudget(),
+    budget = juneBudget(),
     ...details
   }: Partial<BudgetDetailsViewModel> & { budget?: Budget },
 ): void {
@@ -157,8 +112,6 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
   TestBed.configureTestingModule({
     providers: [
       DashboardStore,
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: BudgetApi, useValue: mocks.budgetApi },
       { provide: TransactionApi, useValue: mocks.transactionApi },
       { provide: AssetApi, useValue: mocks.assetApi },
@@ -178,7 +131,7 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
 }
 
 async function setupWithBudgetAndWait(
-  budget = createMockBudget(),
+  budget = juneBudget(),
   budgetLines: BudgetLine[] = [],
   transactions: Transaction[] = [],
   now: Date = FIXED_DATE,
@@ -225,10 +178,9 @@ describe('DashboardStore - the month is found through the list', () => {
 
   it('should read only the month again after a check', async () => {
     const line = createMockBudgetLine({ id: 'line-a' });
-    const { store, budgetApi } = await setupWithBudgetAndWait(
-      createMockBudget(),
-      [line],
-    );
+    const { store, budgetApi } = await setupWithBudgetAndWait(juneBudget(), [
+      line,
+    ]);
     budgetApi.toggleBudgetLineCheck$.mockReturnValue(
       of({ data: { ...line, checkedAt: '2025-06-15T12:00:00Z' } }),
     );
@@ -246,10 +198,9 @@ describe('DashboardStore - the month is found through the list', () => {
 
   it('should keep the figures after a check on a page left open for a while', async () => {
     const line = createMockBudgetLine({ id: 'line-a' });
-    const { store, budgetApi } = await setupWithBudgetAndWait(
-      createMockBudget(),
-      [line],
-    );
+    const { store, budgetApi } = await setupWithBudgetAndWait(juneBudget(), [
+      line,
+    ]);
     const later = Date.now() + 20 * 60_000;
     vi.spyOn(Date, 'now').mockReturnValue(later);
     budgetApi.getAllBudgets$.mockReturnValue(NEVER);
@@ -268,13 +219,13 @@ describe('DashboardStore - the month is found through the list', () => {
   it('should find the month of the new period, created meanwhile on another device', async () => {
     const now = new Date(FIXED_DATE);
     const { store, budgetApi } = await setupWithBudgetAndWait(
-      createMockBudget(),
+      juneBudget(),
       [],
       [],
       now,
     );
     serveMonth(budgetApi, {
-      budget: createMockBudget({ id: 'july', month: 7 }),
+      budget: juneBudget({ id: 'july', month: 7 }),
     });
 
     now.setMonth(6);
@@ -293,7 +244,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('User can see their financial situation', () => {
     it('should compute totalAvailable as income + rollover', async () => {
-      const budget = createMockBudget({ rollover: 200 });
+      const budget = juneBudget({ rollover: 200 });
       const lines = [
         createMockBudgetLine({
           id: 'inc-1',
@@ -308,7 +259,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should compute totalExpenses using envelope logic', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lines = [
         createMockBudgetLine({
           id: 'exp-1',
@@ -331,13 +282,11 @@ describe('DashboardStore - Business Scenarios', () => {
       const { store } = await setupWithBudgetAndWait(budget, lines, txs);
 
       // Envelope: max(300, 100) = 300, free: 50 → total = 350
-      const expected = BudgetFormulas.calculateTotalExpenses(lines, txs);
-      expect(store.totalExpenses()).toBe(expected);
       expect(store.totalExpenses()).toBe(350);
     });
 
     it('should compute remaining as available - expenses', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({
           id: 'inc-1',
@@ -357,7 +306,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should return rollover from budget data', async () => {
-      const budget = createMockBudget({ rollover: -150 });
+      const budget = juneBudget({ rollover: -150 });
       const { store } = await setupWithBudgetAndWait(budget, [], []);
 
       expect(store.rolloverAmount()).toBe(-150);
@@ -374,11 +323,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should report isInitialLoading false when data is available', async () => {
-      const { store } = await setupWithBudgetAndWait(
-        createMockBudget(),
-        [],
-        [],
-      );
+      const { store } = await setupWithBudgetAndWait(juneBudget(), [], []);
 
       expect(store.budget()).not.toBeNull();
       expect(store.isInitialLoading()).toBe(false);
@@ -389,7 +334,7 @@ describe('DashboardStore - Business Scenarios', () => {
     const CHECKED_AT = '2025-06-02T08:00:00Z';
 
     it('should expose the realized position of the loaded month', async () => {
-      const budget = createMockBudget({ rollover: -120.5 });
+      const budget = juneBudget({ rollover: -120.5 });
       const lines = [
         createMockBudgetLine({
           id: 'salary',
@@ -438,7 +383,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should move the realized balance to the typed total once the adjustment is recorded', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({
           id: 'salary',
@@ -483,7 +428,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
     it('should keep an entry written to another month out of the loaded one', async () => {
       const { store, budgetApi, transactionApi } = await setupWithBudgetAndWait(
-        createMockBudget({ rollover: 0 }),
+        juneBudget({ rollover: 0 }),
         [],
         [],
       );
@@ -518,7 +463,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('User can manage transactions', () => {
     it('should add a transaction and update data', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const newTx = createMockTransaction({
         id: 'tx-new',
         name: 'Courses',
@@ -555,7 +500,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should put a movement created on a separated account in its section, outside the budget totals', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const section = {
         accountId: 'chantier',
         accountName: 'Chantier Dupont',
@@ -601,7 +546,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should keep sections in name order when a movement opens a new one', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const zeta = {
         accountId: 'zeta',
         accountName: 'Zeta',
@@ -657,7 +602,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should not insert the transaction when addTransaction fails', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const existingTx = createMockTransaction({ id: 'tx-existing' });
 
       const mocks = createMocks();
@@ -694,7 +639,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // income was NOT created. Thrown to the page, not kept in `error`, which the
     // dashboard renders as a full-screen "could not load" card.
     it('hands back the refusal of a withdrawal', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const refusal = new ApiError(
         'insufficient',
         API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
@@ -733,7 +678,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // was previously only removable from another page, so the id has to survive
     // the create for the undo to have anything to delete.
     it('should hand back the created id so the write can be undone', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const newTx = createMockTransaction({ id: 'tx-new', name: 'Courses' });
 
       const mocks = createMocks();
@@ -775,7 +720,7 @@ describe('DashboardStore - Business Scenarios', () => {
         });
         const mocks = createMocks();
         serveMonth(mocks.budgetApi, {
-          budget: createMockBudget(),
+          budget: juneBudget(),
           transactions: [],
           budgetLines: [],
           separatedAccounts: [
@@ -820,7 +765,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should put the transaction back when the undo fails', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const existingTx = createMockTransaction({ id: 'tx-existing' });
 
       const mocks = createMocks();
@@ -849,7 +794,7 @@ describe('DashboardStore - Business Scenarios', () => {
       const tx = createMockTransaction({ id: 'tx-point', checkedAt: null });
       const mocks = createMocks();
       serveMonth(mocks.budgetApi, {
-        budget: createMockBudget(),
+        budget: juneBudget(),
         transactions: [tx],
         budgetLines: [],
       });
@@ -893,7 +838,7 @@ describe('DashboardStore - Business Scenarios', () => {
       });
       const mocks = createMocks();
       serveMonth(mocks.budgetApi, {
-        budget: createMockBudget(),
+        budget: juneBudget(),
         transactions: [],
         budgetLines: [],
         separatedAccounts: [
@@ -948,7 +893,7 @@ describe('DashboardStore - Business Scenarios', () => {
       const tx = createMockTransaction({ id: 'tx-undo', checkedAt });
       const mocks = createMocks();
       serveMonth(mocks.budgetApi, {
-        budget: createMockBudget(),
+        budget: juneBudget(),
         transactions: [tx],
         budgetLines: [],
       });
@@ -1011,7 +956,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('Forecasts of a separated account to point', () => {
     it('lists them after the budget ones, counts them, and points them in their section', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const budgetLine = createMockBudgetLine({ id: 'line-budget' });
       const sepLine = createMockBudgetLine({
         id: 'line-sep',
@@ -1064,7 +1009,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('User can check budget lines', () => {
     it('should optimistically set checkedAt when checking unchecked line', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-check',
         checkedAt: null,
@@ -1095,7 +1040,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should be a no-op for already-checked items', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-already-checked',
         checkedAt: '2025-06-10T00:00:00Z',
@@ -1114,7 +1059,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should be a no-op for a tap on an item still being checked (dedup)', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-dedup',
         checkedAt: null,
@@ -1145,7 +1090,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should drop checked line from uncheckedForecasts immediately and ignore a second tap', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lines = [
         createMockBudgetLine({
           id: 'line-a',
@@ -1188,7 +1133,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should rollback on API error and accept a new tap', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-fail',
         checkedAt: null,
@@ -1226,7 +1171,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should handle two rapid calls for different items independently', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lines = [
         createMockBudgetLine({
           id: 'line-x',
@@ -1279,7 +1224,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should keep a check on screen, and refuse a second tap, when a refetch lands before its answer (PUL-148)', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lineA = createMockBudgetLine({
         id: 'line-a',
         recurrence: 'fixed',
@@ -1359,7 +1304,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('User can undo a check', () => {
     it('should clear checkedAt and put the line back in the unchecked list', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-undo',
         checkedAt: '2025-06-15T12:00:00Z',
@@ -1382,7 +1327,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should restore the original timestamp when the undo is refused', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-undo-fail',
         checkedAt: '2025-06-15T12:00:00Z',
@@ -1406,7 +1351,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should report failure rather than silence when there is nothing to undo', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const line = createMockBudgetLine({
         id: 'line-never-checked',
         checkedAt: null,
@@ -1430,7 +1375,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
   describe('Computed selectors', () => {
     it('should return recentTransactions sorted by date desc, limited to 5', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const txs = Array.from({ length: 8 }, (_, i) =>
         createMockTransaction({
           id: `tx-${i}`,
@@ -1448,7 +1393,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should filter uncheckedForecasts by recurrence and checkedAt', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lines = [
         createMockBudgetLine({
           id: 'fixed-unchecked',
@@ -1477,7 +1422,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should list outflow forecasts before income, largest first', async () => {
-      const budget = createMockBudget();
+      const budget = juneBudget();
       const lines = [
         createMockBudgetLine({
           id: 'salary',
@@ -1510,7 +1455,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should report the month within plan when nothing has gone beyond it', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 1000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 900 }),
@@ -1521,7 +1466,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should stay on-track when unplanned spending trails the elapsed month', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({
           id: 'inc-1',
@@ -1559,7 +1504,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // used to score the rent's full amount against 3% of elapsed month and turn
     // the hero amber. A pointed prévision is the plan being met, not a rhythm.
     it('should stay calm when a large forecast is pointed early in the month', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({
@@ -1584,7 +1529,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // moves the bar and the legend and leaves the verdict alone. Only the part
     // that runs past what the envelope reserved is the plan being exceeded.
     it('should count only the part of an envelope spent beyond its amount', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 2000 }),
         createMockBudgetLine({
@@ -1613,7 +1558,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should return tight when realized spending outruns the elapsed month past its tolerance', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({
           id: 'inc-1',
@@ -1652,7 +1597,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // month by definition. A flat 5 points made the card amber for doing the
     // one thing the product needs — recording.
     it('should not call the pace tight for one early-month debit', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 2000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 1000 }),
@@ -1686,7 +1631,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // goal progress alone left the whole 1'500 in the numerator and the card
     // said "tu dépenses plus vite que le mois ne passe" over money set aside.
     it('should draw no pace verdict from savings recorded as a free transaction', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 3000 }),
@@ -1720,7 +1665,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // "100" above an untouched 600 one rendering "600", and the cap at five then
     // hid rows by a size no longer printed anywhere.
     it('should order the forecasts by what each row still expects', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'rent', kind: 'expense', amount: 1500 }),
         createMockBudgetLine({ id: 'groceries', kind: 'expense', amount: 600 }),
@@ -1751,7 +1696,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // 3'947 "engagé", i.e. reserved and not yet spent. Pointing is the gesture
     // that says it happened; it has to move this number.
     it('should count a pointed forecast as spent, not as merely engaged', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({
@@ -1792,7 +1737,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // que le mois ne passe": funding an objective on the 3rd is not spending,
     // and the card turned amber for the one habit the product exists to build.
     it('should not call the pace tight for savings funded early', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 2000 }),
@@ -1831,7 +1776,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // "Dépensé 500" in the hero legend and "Tu as mis de côté 0 CHF sur 500
     // prévus" three blocks below it, on the same screen.
     it('should credit a recorded transfer to the savings it realizes', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'goal', kind: 'saving', amount: 500 }),
@@ -1860,7 +1805,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // reaches the same deficit without anything having gone wrong, and the card
     // has its own sentence for it.
     it('should separate a plan above the ceiling from spending that went past it', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const overCommitted = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 3600 }),
@@ -1914,7 +1859,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // "Rien de saisi ce mois" keyed on realized outflow, which counts neither
     // an income transaction nor an expense recorded and not yet pointed.
     it('should count an unpointed transaction as something the user recorded', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'exp-1', kind: 'expense', amount: 1000 }),
@@ -1943,7 +1888,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // the count: "0 sur 1 mise de côté" above "500 sur 500 prévus", over a bar
     // at 100%.
     it('should credit an unallocated transfer to the tally beside its amount', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'goal', kind: 'saving', amount: 500 }),
@@ -1971,7 +1916,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should not credit a transfer that covers none of the plan', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'goal', kind: 'saving', amount: 500 }),
@@ -1997,7 +1942,7 @@ describe('DashboardStore - Business Scenarios', () => {
     // The count credits a covered line, which is right for "mise de côté" and
     // wrong for "c'est fait": that line still waits in the list beside it.
     it('should not call the savings pointed when a covered line is unpointed', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({ id: 'inc-1', kind: 'income', amount: 5000 }),
         createMockBudgetLine({ id: 'goal', kind: 'saving', amount: 500 }),
@@ -2022,7 +1967,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should clamp budgetConsumedPercentage to [0, 100]', async () => {
-      const budget = createMockBudget({ rollover: 0 });
+      const budget = juneBudget({ rollover: 0 });
       const lines = [
         createMockBudgetLine({
           id: 'inc-1',
@@ -2042,11 +1987,7 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should compute timeElapsedPercentage from period dates', async () => {
-      const { store } = await setupWithBudgetAndWait(
-        createMockBudget(),
-        [],
-        [],
-      );
+      const { store } = await setupWithBudgetAndWait(juneBudget(), [], []);
 
       const elapsed = store.timeElapsedPercentage();
       // June 1–30 with current date June 15: ~47-48%
@@ -2095,69 +2036,27 @@ describe('DashboardStore - Pay Day Integration', () => {
     vi.clearAllMocks();
   });
 
-  it('should compute period as June 2025 with payDay=1', () => {
-    const { store } = setup();
-
-    expect(store.currentBudgetPeriod()).toEqual({ month: 6, year: 2025 });
-  });
-
-  it('should compute period with payDay=27 (2nd quinzaine)', () => {
+  it('should show February from 27 January with a pay day on the 27th', async () => {
+    const february = juneBudget({ id: 'february', month: 2 });
     const mocks = createMocks();
     mocks.userSettingsStore.payDayOfMonth.set(27);
-    const { store } = setup(mocks);
-
-    // June 15 with payDay=27: day < 27 → previous month → May
-    // quinzaine rule: payDay > 15 → +1 month → June 2025
-    expect(store.currentBudgetPeriod()).toEqual({ month: 6, year: 2025 });
-  });
-
-  it('should compute period with payDay=5 (1st quinzaine)', () => {
-    const mocks = createMocks();
-    mocks.userSettingsStore.payDayOfMonth.set(5);
-    const { store } = setup(mocks);
-
-    // June 15 with payDay=5: day >= 5 → June
-    // quinzaine rule: payDay <= 15 → no shift → June 2025
-    expect(store.currentBudgetPeriod()).toEqual({ month: 6, year: 2025 });
-  });
-
-  it('should fall back to calendar month with payDay=null', () => {
-    const mocks = createMocks();
-    mocks.userSettingsStore.payDayOfMonth.set(null);
-    const { store } = setup(mocks);
-
-    expect(store.currentBudgetPeriod()).toEqual({ month: 6, year: 2025 });
-  });
-
-  it('should compute correct periodDates for payDay=1', () => {
-    const { store } = setup();
-
-    const dates = store.periodDates();
-    expect(dates.startDate.getMonth()).toBe(5); // June (0-indexed)
-    expect(dates.startDate.getDate()).toBe(1);
-    expect(dates.endDate.getMonth()).toBe(5);
-    expect(dates.endDate.getDate()).toBe(30);
-  });
-
-  it('should ask for the month of the computed budget period', async () => {
-    const mocks = createMocks();
-    serveMonth(mocks.budgetApi, {});
+    serveMonth(mocks.budgetApi, { budget: february });
     mocks.budgetApi.getAllBudgets$.mockReturnValue(
       of([
-        createMockBudget({ id: 'last-year', year: 2024 }),
-        createMockBudget({ id: 'may', month: 5 }),
-        createMockBudget({ id: 'june' }),
+        juneBudget({ id: 'last-year', month: 2, year: 2024 }),
+        juneBudget({ id: 'january', month: 1 }),
+        february,
       ]),
     );
-    setup(mocks);
+    const { store } = setup(mocks, new Date(2025, 0, 28));
 
     TestBed.tick();
+    await vi.waitFor(() => expect(store.budget()?.id).toBe('february'));
 
-    await vi.waitFor(() => {
-      expect(mocks.budgetApi.getBudgetWithDetails$.mock.calls).toEqual([
-        ['june'],
-      ]);
-    });
+    expect(store.currentBudgetPeriod()).toEqual({ month: 2, year: 2025 });
+    expect(mocks.budgetApi.getBudgetWithDetails$.mock.calls).toEqual([
+      ['february'],
+    ]);
   });
 });
 
@@ -2167,65 +2066,31 @@ describe('DashboardStore - Savings', () => {
     vi.clearAllMocks();
   });
 
-  it('should compute totalSavingsPlanned from budget lines with kind=saving', async () => {
-    const budget = createMockBudget();
-    const lines = [
-      createMockBudgetLine({
-        id: 'sav-1',
-        kind: 'saving',
-        amount: 500,
-      }),
-      createMockBudgetLine({
-        id: 'sav-2',
-        kind: 'saving',
-        amount: 300,
-      }),
-      createMockBudgetLine({
-        id: 'exp-1',
-        kind: 'expense',
-        amount: 200,
-      }),
-    ];
-    const { store } = await setupWithBudgetAndWait(budget, lines, []);
-
-    expect(store.totalSavingsPlanned()).toBe(800);
-  });
-
-  it('should compute totalSavingsRealized from checked budget lines with kind=saving', async () => {
-    const budget = createMockBudget();
-    const lines = [
-      createMockBudgetLine({
-        id: 'sav-checked-1',
-        kind: 'saving',
-        amount: 200,
-        checkedAt: '2025-06-10T00:00:00Z',
-      }),
-      createMockBudgetLine({
-        id: 'sav-checked-2',
-        kind: 'saving',
-        amount: 100,
-        checkedAt: '2025-06-12T00:00:00Z',
-      }),
-      createMockBudgetLine({
-        id: 'sav-unchecked',
-        kind: 'saving',
-        amount: 300,
-        checkedAt: null,
-      }),
+  it('should plan every saving of the month and realize the checked ones', async () => {
+    const saving = (
+      id: string,
+      amount: number,
+      checkedAt: string | null = null,
+    ) => createMockBudgetLine({ id, kind: 'saving', amount, checkedAt });
+    const { store } = await setupWithBudgetAndWait(juneBudget(), [
+      saving('sav-1', 200, '2025-06-10T00:00:00Z'),
+      saving('sav-2', 100, '2025-06-12T00:00:00Z'),
+      saving('sav-3', 300),
       createMockBudgetLine({
         id: 'exp-checked',
-        kind: 'expense',
         amount: 500,
         checkedAt: '2025-06-01T00:00:00Z',
       }),
-    ];
-    const { store } = await setupWithBudgetAndWait(budget, lines, []);
+    ]);
 
+    expect(store.totalSavingsPlanned()).toBe(600);
     expect(store.totalSavingsRealized()).toBe(300);
+    expect(store.savingsTotalCount()).toBe(3);
+    expect(store.savingsCheckedCount()).toBe(2);
   });
 
   it('should return 0 for savings when none exist', async () => {
-    const budget = createMockBudget();
+    const budget = juneBudget();
     const lines = [
       createMockBudgetLine({
         id: 'exp-1',
@@ -2237,63 +2102,6 @@ describe('DashboardStore - Savings', () => {
 
     expect(store.totalSavingsPlanned()).toBe(0);
     expect(store.totalSavingsRealized()).toBe(0);
-  });
-
-  it('should compute savingsCheckedCount from checked saving lines', async () => {
-    const budget = createMockBudget();
-    const lines = [
-      createMockBudgetLine({
-        id: 'sav-1',
-        kind: 'saving',
-        amount: 200,
-        checkedAt: '2025-06-10T00:00:00Z',
-      }),
-      createMockBudgetLine({
-        id: 'sav-2',
-        kind: 'saving',
-        amount: 100,
-        checkedAt: null,
-      }),
-      createMockBudgetLine({
-        id: 'sav-3',
-        kind: 'saving',
-        amount: 300,
-        checkedAt: '2025-06-12T00:00:00Z',
-      }),
-      createMockBudgetLine({
-        id: 'exp-1',
-        kind: 'expense',
-        amount: 500,
-        checkedAt: '2025-06-01T00:00:00Z',
-      }),
-    ];
-    const { store } = await setupWithBudgetAndWait(budget, lines, []);
-
-    expect(store.savingsCheckedCount()).toBe(2);
-  });
-
-  it('should compute savingsTotalCount from all saving lines', async () => {
-    const budget = createMockBudget();
-    const lines = [
-      createMockBudgetLine({
-        id: 'sav-1',
-        kind: 'saving',
-        amount: 200,
-      }),
-      createMockBudgetLine({
-        id: 'sav-2',
-        kind: 'saving',
-        amount: 100,
-      }),
-      createMockBudgetLine({
-        id: 'exp-1',
-        kind: 'expense',
-        amount: 500,
-      }),
-    ];
-    const { store } = await setupWithBudgetAndWait(budget, lines, []);
-
-    expect(store.savingsTotalCount()).toBe(2);
   });
 });
 
@@ -2342,7 +2150,7 @@ describe('DashboardStore - Checking history', () => {
     async (day, expected) => {
       const mocks = createMocks();
       serveMonth(mocks.budgetApi, {
-        budget: createMockBudget(),
+        budget: juneBudget(),
         transactions: [],
         budgetLines: [
           createMockBudgetLine({ id: 'unknown', amount: 1000 }),
@@ -2462,7 +2270,7 @@ describe('DashboardStore - First transaction activation', () => {
       options.isAccountAwaiting,
     );
     serveMonth(mocks.budgetApi, {
-      budget: createMockBudget(),
+      budget: juneBudget(),
       transactions: options.transactions ?? [],
       budgetLines: [],
     });
@@ -2669,8 +2477,6 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
     TestBed.configureTestingModule({
       providers: [
         DashboardStore,
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: BudgetApi, useValue: mocks.budgetApi },
         { provide: TransactionApi, useValue: mocks.transactionApi },
         { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
@@ -2793,7 +2599,7 @@ describe('DashboardStore - Previous month recap', () => {
       income: number;
       expenses: number;
     }[],
-    budget = createMockBudget({ rollover: 300 }),
+    budget = juneBudget({ rollover: 300 }),
     now: Date = FIXED_DATE,
   ) {
     const mocks = createMocks();
@@ -2860,7 +2666,7 @@ describe('DashboardStore - Previous month recap', () => {
   it('should cross the year boundary in January', async () => {
     const { store } = await setupRecap(
       [{ id: 'dec', month: 12, year: 2024, income: 100, expenses: 50 }],
-      createMockBudget({ month: 1, year: 2025 }),
+      juneBudget({ month: 1, year: 2025 }),
       new Date(2025, 0, 15),
     );
 

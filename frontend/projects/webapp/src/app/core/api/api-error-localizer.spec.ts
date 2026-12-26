@@ -12,7 +12,6 @@ describe('ApiErrorLocalizer', () => {
   let localizer: ApiErrorLocalizer;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideTranslocoForTest()] });
     localizer = TestBed.inject(ApiErrorLocalizer);
   });
 

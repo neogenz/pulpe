@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { ListSettleDirective } from './list-settle.directive';
@@ -13,7 +13,6 @@ describe('ListSettleDirective', () => {
   it('mutes enter animations on first render, then lifts the mute', async () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideZonelessChangeDetection()],
     });
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.nativeElement as HTMLElement;

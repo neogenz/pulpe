@@ -8,7 +8,7 @@ import {
   type Mock,
 } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import {
   AuthRetryableFetchError,
   type AuthChangeEvent,
@@ -32,7 +32,6 @@ import {
   createMockSupabaseClient,
   type MockSupabaseClient,
 } from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 const buildJwt = (payload: Record<string, unknown>): string => {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -131,8 +130,6 @@ describe('AuthSessionService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         AuthSessionService,
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: ApplicationConfiguration, useValue: mockConfig },

@@ -8,7 +8,6 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { EncryptionApi } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import { API_ERROR_CODES } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { VerifyRecoveryKeyDialog } from './verify-recovery-key-dialog';
 
 describe('VerifyRecoveryKeyDialog', () => {
@@ -32,7 +31,6 @@ describe('VerifyRecoveryKeyDialog', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         VerifyRecoveryKeyDialog,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: EncryptionApi, useValue: mockEncryptionApi },

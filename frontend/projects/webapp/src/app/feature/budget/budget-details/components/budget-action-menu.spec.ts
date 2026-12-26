@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { describe, expect, it } from 'vitest';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { BudgetLine } from 'pulpe-shared';
 import { createBudgetLineTableItem } from '../view-models/budget-item-data-builder';
 import { BudgetActionMenu } from './budget-action-menu';
@@ -12,7 +10,6 @@ import { BudgetActionMenu } from './budget-action-menu';
 async function openMenu(budgetLine: Partial<BudgetLine>) {
   await TestBed.configureTestingModule({
     imports: [BudgetActionMenu],
-    providers: [provideZonelessChangeDetection(), ...provideTranslocoForTest()],
   }).compileComponents();
   const fixture = TestBed.createComponent(BudgetActionMenu);
   fixture.componentRef.setInput(

@@ -2,7 +2,6 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import PrivacyPolicyComponent from './privacy-policy';
 import TermsOfServiceComponent from './terms-of-service';
 
@@ -24,7 +23,7 @@ describe('LegalDocument', () => {
     ['terms of service', TermsOfServiceComponent, fr.legal.terms],
   ])('shows every text of the %s', async (_, page, catalog) => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), ...provideTranslocoForTest()],
+      providers: [provideRouter([])],
     });
     const fixture = TestBed.createComponent(page);
     await fixture.whenStable();

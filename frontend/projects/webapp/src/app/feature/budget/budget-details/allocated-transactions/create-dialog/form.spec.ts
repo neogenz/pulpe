@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { of } from 'rxjs';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -58,16 +56,14 @@ const setupForm = (
   TestBed.configureTestingModule({
     imports: [CreateAllocatedTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
       provideNativeDateAdapter(),
-      ...provideTranslocoForTest(),
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
     ],
   });
 
   const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-  setTestInput(fixture.componentInstance.data, data);
+  fixture.componentRef.setInput('data', data);
   fixture.detectChanges();
 
   const createdSpy = vi.fn<(tx: TransactionCreate) => void>();
@@ -97,9 +93,7 @@ const setupWithCurrency = ({
   TestBed.configureTestingModule({
     imports: [CreateAllocatedTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
       provideNativeDateAdapter(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
@@ -107,7 +101,7 @@ const setupWithCurrency = ({
   });
 
   const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-  setTestInput(fixture.componentInstance.data, createFormData());
+  fixture.componentRef.setInput('data', createFormData());
   fixture.detectChanges();
 
   const createdSpy = vi.fn<(tx: TransactionCreate) => void>();
@@ -548,9 +542,7 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
     TestBed.configureTestingModule({
       imports: [CreateAllocatedTransactionForm],
       providers: [
-        provideZonelessChangeDetection(),
         provideNativeDateAdapter(),
-        ...provideTranslocoForTest(),
         {
           provide: CurrencyConverterService,
           useValue: {
@@ -571,10 +563,10 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
     });
 
     const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-    setTestInput(fixture.componentInstance.data, {
+    fixture.componentRef.setInput('data', {
       ...createFormData({ kind: 'income', amount: 500 }),
       withdrawalRealization: realization,
-    });
+    } satisfies CreateAllocatedTransactionData);
     fixture.detectChanges();
 
     const createdSpy = vi.fn<(tx: TransactionCreate) => void>();

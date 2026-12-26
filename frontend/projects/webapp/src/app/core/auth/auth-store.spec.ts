@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import type { Session } from '@supabase/supabase-js';
 import { AuthStore } from './auth-store';
 
@@ -37,9 +36,6 @@ describe('AuthStore', () => {
     store.set({ phase: 'unauthenticated' });
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
     store = TestBed.inject(AuthStore);
   });
 

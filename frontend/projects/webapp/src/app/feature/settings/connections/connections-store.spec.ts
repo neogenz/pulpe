@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { McpApi } from '@core/mcp/mcp-api';
-import { Logger } from '@core/logging/logger';
 import { DataCache } from 'ngx-ziflux';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +24,6 @@ describe('ConnectionsStore cache wiring', () => {
     TestBed.configureTestingModule({
       providers: [
         ConnectionsStore,
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: McpApi,
           useFactory: () => ({

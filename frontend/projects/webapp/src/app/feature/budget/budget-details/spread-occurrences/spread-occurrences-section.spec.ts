@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { BudgetDetailsStore } from '../store/budget-details-store';
 import { SpreadOccurrencesSection } from './spread-occurrences-section';
@@ -26,7 +25,6 @@ describe('SpreadOccurrencesSection', () => {
     spreadOccurrencesError.set(null);
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
         {
           provide: BudgetDetailsStore,

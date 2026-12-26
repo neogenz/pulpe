@@ -1,8 +1,4 @@
-import {
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +18,6 @@ describe('CheckRewardDirective', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideZonelessChangeDetection()],
     });
   });
 

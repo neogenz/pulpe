@@ -3,9 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { RegenerateRecoveryKeyDialog } from './regenerate-recovery-key-dialog';
-import { Logger } from '@core/logging/logger';
 import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 const deriveClientKeyMock = vi.fn();
 
@@ -16,7 +14,6 @@ describe('RegenerateRecoveryKeyDialog', () => {
     getSalt$: Mock;
     validateKey$: Mock;
   };
-  let mockLogger: { debug: Mock; info: Mock; warn: Mock; error: Mock };
 
   beforeEach(() => {
     deriveClientKeyMock.mockReset();
@@ -25,21 +22,13 @@ describe('RegenerateRecoveryKeyDialog', () => {
       getSalt$: vi.fn(),
       validateKey$: vi.fn(),
     };
-    mockLogger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         RegenerateRecoveryKeyDialog,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeyMock },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 

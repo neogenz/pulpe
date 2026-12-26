@@ -1,8 +1,7 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { format } from 'date-fns';
 import { suggestedMonthlyContribution } from 'pulpe-shared';
@@ -26,9 +25,7 @@ describe('SavingsGoalFormDialog', () => {
     TestBed.configureTestingModule({
       imports: [SavingsGoalFormDialog],
       providers: [
-        provideZonelessChangeDetection(),
         provideNativeDateAdapter(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: {} },
         {

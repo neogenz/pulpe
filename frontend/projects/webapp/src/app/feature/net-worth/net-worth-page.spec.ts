@@ -1,11 +1,4 @@
-import {
-  Component,
-  computed,
-  input,
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, computed, input, LOCALE_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { By } from '@angular/platform-browser';
@@ -15,7 +8,7 @@ import { provideRouter, Router } from '@angular/router';
 import type { Asset, NetWorth } from 'pulpe-shared';
 import { BehaviorSubject, map, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
 import { ApiError } from '@core/api/api-error';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
@@ -30,23 +23,16 @@ import { NetWorthStore } from './services/net-worth-store';
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const LOANS = '22222222-2222-4222-8222-222222222222';
 
-function makeAsset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) {
-  return {
+const makeAsset = (overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) =>
+  buildAsset({
     categoryId: CHECKING,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
     latestValue: 0,
     latestRecordedAt: new Date().toISOString(),
     convertedValue: 0,
-    suggestion: null,
     ...overrides,
     // Nothing checked since the last entry unless a test says so.
     recordedValue: overrides.recordedValue ?? overrides.latestValue ?? 0,
-  } satisfies Asset;
-}
+  });
 
 const populated: NetWorth = {
   totals: {
@@ -66,14 +52,12 @@ const populated: NetWorth = {
       name: 'UBS',
       latestValue: 10_000,
       convertedValue: 10_000,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a2',
       name: 'Compte à découvert',
       latestValue: -300,
       convertedValue: -300,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a3',
@@ -82,14 +66,12 @@ const populated: NetWorth = {
       direction: 'owe',
       latestValue: 3000,
       convertedValue: 3000,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a4',
       name: 'Ancien compte',
       latestValue: 50,
       convertedValue: 50,
-      suggestion: null,
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
@@ -200,9 +182,7 @@ describe('NetWorthPage', () => {
     await TestBed.configureTestingModule({
       imports: [NetWorthPage],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: NetWorthStore, useValue: store },
         { provide: UserSettingsStore, useValue: settings },

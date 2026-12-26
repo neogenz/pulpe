@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CurrencyConverterService } from '@core/currency';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { SupportedCurrency, SupportedLocale } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -25,8 +23,6 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
   TestBed.configureTestingModule({
     imports: [SavingsWithdrawalDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       {
         provide: MAT_DIALOG_DATA,
         useValue: {
@@ -48,10 +44,6 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
       {
         provide: CurrencyConverterService,
         useValue: { convertWithMetadata },
-      },
-      {
-        provide: Logger,
-        useValue: { error: vi.fn(), warn: vi.fn() },
       },
     ],
   });

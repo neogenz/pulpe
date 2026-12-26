@@ -4,8 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Logger } from '../logging/logger';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ApplicationConfiguration } from './application-configuration';
 import type { ApplicationConfig } from './config.schema';
 
@@ -31,11 +30,7 @@ describe('ApplicationConfiguration', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: Logger, useValue: { error: vi.fn() } },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     service = TestBed.inject(ApplicationConfiguration);
     http = TestBed.inject(HttpTestingController);

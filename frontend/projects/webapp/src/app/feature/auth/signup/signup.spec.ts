@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { provideRouter, Router } from '@angular/router';
@@ -8,7 +7,6 @@ import { ANALYTICS_EVENTS, PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import Signup from './signup';
 
@@ -51,9 +49,7 @@ describe('Signup', () => {
     await TestBed.configureTestingModule({
       imports: [Signup],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
         { provide: AuthOAuthService, useValue: authOAuth },
         { provide: Logger, useValue: mockLogger },
@@ -75,11 +71,7 @@ describe('Signup', () => {
     });
   }
 
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
+  describe('what the page says', () => {
     it('should disclose the three onboarding stages with account active', () => {
       fixture.detectChanges();
 
@@ -102,16 +94,6 @@ describe('Signup', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).not.toContain('2 minutes');
-    });
-  });
-
-  describe('Default Values', () => {
-    it('should have isSubmitting false by default', () => {
-      expect(component['signupForm']().submitting()).toBe(false);
-    });
-
-    it('should have errorMessage empty by default', () => {
-      expect(component['errorMessage']()).toBe('');
     });
   });
 
