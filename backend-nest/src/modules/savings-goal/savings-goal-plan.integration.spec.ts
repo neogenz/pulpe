@@ -3,7 +3,7 @@
  *
  * The timeline/simulation formulas are unit-tested in shared
  * (savings-goal-plan.spec.ts); the RPC guards are pinned in
- * supabase/tests/apply_savings_goal_plan_guards.sql. This suite proves the SERVER
+ * supabase/tests/apply_savings_goal_plan_destinations.sql. This suite proves the SERVER
  * WIRING against real RLS + the `apply_savings_goal_plan_with_destinations` RPC:
  *   - progress `months[]` covers ancrage → cible with gap months, monotonic
  *     cumulatives and a locked past month;
