@@ -1,8 +1,8 @@
 import { describe, it, expect, mock } from 'bun:test';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { RemoveTransactionUseCase } from './remove-transaction.use-case';
 import type { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import {
   createMockPinoLogger,
   createMockAuthenticatedUser,
@@ -21,19 +21,14 @@ function build() {
       sourceSavingsGoalName: null,
     }),
     delete: mock().mockResolvedValue(undefined),
-    deleteWithdrawal: mock().mockResolvedValue(undefined),
-  };
-  const mockWithdrawalPolicy = {
-    runAgainstBalance: mock().mockImplementation((input) => input.write(3)),
   };
   const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
   const useCase = new RemoveTransactionUseCase(
     mockRepo as unknown as SupabaseTransactionRepository,
     mockBudget as unknown as RecalculateBudgetBalancesUseCase,
-    mockWithdrawalPolicy as unknown as SavingsGoalWithdrawalPolicyService,
     createMockPinoLogger(),
   );
-  return { mockRepo, mockWithdrawalPolicy, mockBudget, useCase };
+  return { mockRepo, mockBudget, useCase };
 }
 
 describe('RemoveTransactionUseCase', () => {
@@ -63,45 +58,29 @@ describe('RemoveTransactionUseCase', () => {
       useCase.execute('forecast-id', mockUser, { mustExist: true }),
     ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_NOT_FOUND' });
     expect(mockRepo.delete).not.toHaveBeenCalled();
-    expect(mockRepo.deleteWithdrawal).not.toHaveBeenCalled();
   });
 
-  describe('savings-goal withdrawal (PUL-329)', () => {
-    it('should return the stock under the revision, debiting nothing', async () => {
-      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
+  it.each([
+    ['goal-1', ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED],
+    // The goal is gone: the movement is an ordinary one again.
+    [null, ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND],
+  ])(
+    'should delete a movement taken from the goal %s and recalculate its month',
+    async (sourceSavingsGoalId, failure) => {
+      const { mockRepo, mockBudget, useCase } = build();
       mockRepo.findMutationContext.mockResolvedValueOnce({
         budgetId: 'budget-1',
         budgetLineId: null,
         kind: 'income',
         amount: 3500,
-        sourceSavingsGoalId: 'goal-1',
+        sourceSavingsGoalId,
         sourceSavingsGoalName: 'Maison',
       });
 
       await useCase.execute('txn-1', mockUser);
 
-      const [input] = mockWithdrawalPolicy.runAgainstBalance.mock.calls[0];
-      expect(input.goalId).toBe('goal-1');
-      expect(input.debit).toBe(0);
-      expect(mockRepo.deleteWithdrawal).toHaveBeenCalledWith('txn-1', 3);
-      expect(mockRepo.delete).not.toHaveBeenCalled();
-    });
-
-    it('should delete a broken link the ordinary way — no balance left to defend', async () => {
-      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
-      mockRepo.findMutationContext.mockResolvedValueOnce({
-        budgetId: 'budget-1',
-        budgetLineId: null,
-        kind: 'income',
-        amount: 3500,
-        sourceSavingsGoalId: null,
-        sourceSavingsGoalName: 'Maison',
-      });
-
-      await useCase.execute('txn-1', mockUser);
-
-      expect(mockWithdrawalPolicy.runAgainstBalance).not.toHaveBeenCalled();
-      expect(mockRepo.delete).toHaveBeenCalledWith('txn-1');
-    });
-  });
+      expect(mockRepo.delete).toHaveBeenCalledWith('txn-1', failure);
+      expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
+    },
+  );
 });

@@ -207,6 +207,7 @@ describe('UpdateSavingsGoalUseCase', () => {
       patch: { targetDate: '2030-03-15' },
       reconciliation: { mode: 'freeze', budgetLineIds: [] },
       expectedTargetDate: '2030-05-15',
+      minPeriodIndex: 2030 * 12 + 4,
     });
     expect(recalculate).toHaveBeenCalledWith([]);
   });

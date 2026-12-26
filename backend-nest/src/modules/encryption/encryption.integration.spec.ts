@@ -176,7 +176,6 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
         id: savingsGoalId,
         user_id: userId,
         name: 'Savings goal',
-        priority: 'HIGH',
         status: 'ACTIVE',
         target_amount: oldEncrypted.savingsGoal,
         target_date: '2026-12-31',

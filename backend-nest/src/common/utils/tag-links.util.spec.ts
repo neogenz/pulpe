@@ -1,21 +1,17 @@
 import { describe, expect, it } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
-import {
-  fetchTagIds,
-  replaceTagLinks,
-  updateTaggedEntity,
-} from './tag-links.util';
+import { pgError, row } from '@/test/fake-postgrest';
+import { linkTags, updateTaggedEntity } from './tag-links.util';
 
-describe('replaceTagLinks', () => {
+describe('linkTags', () => {
   const PARAMS = {
     entityId: 'transaction-1',
-    operation: 'updateTransaction',
+    operation: 'createTransaction',
     fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
   };
 
-  it('resolves when the RPC succeeds', async () => {
-    await replaceTagLinks(Promise.resolve({ error: null }), PARAMS);
+  it('resolves when the insert succeeds', async () => {
+    await linkTags(Promise.resolve({ error: null }), PARAMS);
   });
 
   it.each([
@@ -26,12 +22,12 @@ describe('replaceTagLinks', () => {
     const { error } = pgError(sqlState)();
 
     await expect(
-      replaceTagLinks(Promise.resolve({ error: error as never }), PARAMS),
+      linkTags(Promise.resolve({ error: error as never }), PARAMS),
     ).rejects.toMatchObject({
       code,
       cause: error,
       loggingContext: {
-        operation: 'updateTransaction',
+        operation: 'createTransaction',
         entityId: 'transaction-1',
       },
     });
@@ -78,32 +74,6 @@ describe('updateTaggedEntity', () => {
       code: 'ERR_CONCURRENT_MODIFICATION',
       details: { resource: 'budget_line' },
       cause: { code: '40P01' },
-    });
-  });
-});
-
-describe('fetchTagIds', () => {
-  const tagIdsOf = (read: ReturnType<typeof query>) =>
-    fetchTagIds(
-      fakeSupabase({ transaction_tag: [read] }).client,
-      { junctionTable: 'transaction_tag', fkColumn: 'transaction_id' },
-      'transaction-1',
-      'toggleCheck',
-      ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-    );
-
-  it('returns the tags linked to the entity', async () => {
-    const read = query(row([{ tag_id: 'tag-1' }, { tag_id: 'tag-2' }]));
-
-    expect(await tagIdsOf(read)).toEqual(['tag-1', 'tag-2']);
-    expect(read.argsOf('eq')).toEqual([['transaction_id', 'transaction-1']]);
-  });
-
-  it('answers a failed read with the error of the caller', async () => {
-    await expect(tagIdsOf(query(pgError('08006')))).rejects.toMatchObject({
-      code: 'ERR_TRANSACTION_UPDATE_FAILED',
-      cause: { code: '08006' },
-      loggingContext: { operation: 'toggleCheck' },
     });
   });
 });

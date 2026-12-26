@@ -13,7 +13,7 @@ function setup(respond: Parameters<typeof query>[0]) {
   const key = { builder, calls, argsOf };
   const { client } = fakeSupabase({
     user_encryption_key: [key, key],
-    'rpc:rekey_user_encrypted_data_with_asset_transfers': [key],
+    'rpc:rekey_user_encrypted_data': [key],
   });
   const repo = new SupabaseEncryptionKeyRepository(
     doubleOf<SupabaseService>({ getServiceRoleClient: () => client }),
@@ -218,28 +218,27 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
   describe('rekeyUserData', () => {
     const ID = '8a0f6c80-1234-4e5f-89ab-111111111111';
-    const payloads = {
-      p_budget_lines: [],
-      p_transactions: [],
-      p_template_lines: [],
-      p_savings_goals: [],
-      p_monthly_budgets: [],
-      p_plan_withdrawals: [{ id: ID, amount: 'plan' }],
-      p_asset_snapshots: [{ id: ID, value: 'snapshot' }],
-      p_asset_transfers: [{ id: ID, amount: 'transfer' }],
+    const payload = {
+      budget_line: [],
+      transaction: [],
+      template_line: [],
+      savings_goal: [],
+      monthly_budget: [],
+      savings_goal_plan_withdrawal: [{ id: ID, amount: 'plan' }],
+      asset_snapshot: [{ id: ID, value: 'snapshot' }],
+      asset_transfer: [{ id: ID, amount: 'transfer' }],
     };
 
-    it('sends every table, the starting amount and the new key check in one call', async () => {
+    it('sends every table and the new key check in one call', async () => {
       const { repo, argsOf } = setup(row(null));
 
-      await repo.rekeyUserData(USER_ID, payloads, 'starting', 'check-new');
+      await repo.rekeyUserData(USER_ID, payload, 'check-new');
 
       expect(argsOf('rpc')).toEqual([
         [
           {
-            ...payloads,
             p_user_id: USER_ID,
-            p_starting_amount: 'starting',
+            p_payload: payload,
             p_key_check: 'check-new',
           },
         ],
@@ -251,7 +250,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
       const { repo } = setup(pgError('P0001', message));
 
       await expect(
-        repo.rekeyUserData(USER_ID, payloads, null, 'check-new'),
+        repo.rekeyUserData(USER_ID, payload, 'check-new'),
       ).rejects.toMatchObject({
         code: 'ERR_ENCRYPTION_REKEY_FAILED',
         loggingContext: { userId: USER_ID, operation: 'rekey.rpc_failure' },

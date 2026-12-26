@@ -163,16 +163,16 @@ VALUES
 -- rythme vaut `plannedCumulative / monthsElapsed`, et `monthsElapsed` compte
 -- depuis la création. Un objectif créé aujourd'hui mais porteur de six mois de
 -- contributions afficherait tout le cumul comme cadence mensuelle.
-INSERT INTO public.savings_goal (id, user_id, name, target_amount, target_date, priority, status, created_at)
+INSERT INTO public.savings_goal (id, user_id, name, target_amount, target_date, status, created_at)
 VALUES
   ('aaaaaaaa-1111-1111-8111-111111111111', '11111111-1111-1111-8111-111111111111',
-   'Vacances Japon', 3000.00, (CURRENT_DATE + INTERVAL '8 months')::date, 'HIGH', 'ACTIVE',
+   'Vacances Japon', 3000.00, (CURRENT_DATE + INTERVAL '8 months')::date, 'ACTIVE',
    make_timestamptz(2026, 1, 5, 9, 0, 0)),
   ('aaaaaaaa-2222-2222-8222-222222222222', '11111111-1111-1111-8111-111111111111',
-   'MacBook Pro', 2500.00, (CURRENT_DATE + INTERVAL '4 months')::date, 'MEDIUM', 'ACTIVE',
+   'MacBook Pro', 2500.00, (CURRENT_DATE + INTERVAL '4 months')::date, 'ACTIVE',
    make_timestamptz(2026, 1, 5, 9, 0, 0)),
   ('aaaaaaaa-3333-3333-8333-333333333333', '11111111-1111-1111-8111-111111111111',
-   'Fond d''urgence', 5000.00, (CURRENT_DATE + INTERVAL '18 months')::date, 'HIGH', 'ACTIVE',
+   'Fond d''urgence', 5000.00, (CURRENT_DATE + INTERVAL '18 months')::date, 'ACTIVE',
    make_timestamptz(2026, 1, 5, 9, 0, 0));
 
 -- =====================================================

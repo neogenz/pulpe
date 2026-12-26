@@ -133,8 +133,24 @@ BEGIN
     RAISE EXCEPTION 'FAIL: invalid dual-source call inserted % line(s)', v_count;
   END IF;
 
+  -- A source with no month to write to would be deleted for nothing.
+  v_caught := false;
+  BEGIN
+    PERFORM public.create_budget_lines_spread(
+      p_spread_group_id := v_invalid_group_id,
+      p_source_budget_line_id := (
+        SELECT id FROM public.budget_line WHERE spread_group_id = v_first_group_id
+      )
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM LIKE '%Spread source provided with no target lines%';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'FAIL: a source without target lines was not refused';
+  END IF;
+
   -- Cross-user IDOR: a source owned by another user must be invisible to the
-  -- DELETE (AND EXISTS ... mb.user_id = v_uid). The target lines stay on the
+  -- DELETE (mb.user_id = v_uid). The target lines stay on the
   -- attacker's own budget so the budget-access guard passes and execution
   -- reaches the source-consumption guard. The call must raise 'Spread source
   -- unavailable', leave the victim's source row intact, and insert nothing.

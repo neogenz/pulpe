@@ -210,6 +210,7 @@ describeWithDatabase('Encryption E2E (local Supabase)', (db) => {
   it('denies a user JWT execution of the rekey RPC', async () => {
     const { error } = await user.client.rpc('rekey_user_encrypted_data', {
       p_user_id: user.id,
+      p_payload: {},
       p_key_check: 'bricked-by-attacker',
     });
 

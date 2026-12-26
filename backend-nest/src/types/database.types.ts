@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "asset": {
                   Row: {
-                    "archived_at": string | null,"category_id": string,"created_at": string,"currency": string,"direction": string,"holding_account_id": string | null,"id": string,"in_pulpe": boolean,"name": string,"separated_from_budget": boolean,"suggestion_dismissed_at": string | null,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"category_id": string,"created_at": string,"currency": string,"direction": string,"holding_account_id": string | null,"id": string,"in_pulpe": boolean,"name": string,"separated_from_budget": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"category_id": string,"created_at"?: string,"currency": string,"direction": string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name": string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id": string
+                    "archived_at"?: string | null,"category_id": string,"created_at"?: string,"currency": string,"direction": string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name": string,"separated_from_budget"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"currency"?: string,"direction"?: string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name"?: string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"currency"?: string,"direction"?: string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name"?: string,"separated_from_budget"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -301,14 +301,14 @@ isOneToOne: false
                   ]
                 },"savings_goal": {
                   Row: {
-                    "balance_revision": number,"created_at": string,"exchange_rate": number | null,"id": string,"initial_amount": string | null,"name": string,"original_currency": string | null,"original_target_amount": string | null,"priority": Database["public"]['Enums']["priority_level"] | null,"start_date": string | null,"status": Database["public"]['Enums']["savings_goal_status"],"target_amount": string | null,"target_currency": string | null,"target_date": string | null,"updated_at": string,"user_id": string
+                    "balance_revision": number,"created_at": string,"exchange_rate": number | null,"id": string,"initial_amount": string | null,"name": string,"original_currency": string | null,"original_target_amount": string | null,"start_date": string | null,"status": Database["public"]['Enums']["savings_goal_status"],"target_amount": string | null,"target_currency": string | null,"target_date": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name": string,"original_currency"?: string | null,"original_target_amount"?: string | null,"priority"?: Database["public"]['Enums']["priority_level"] | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id": string
+                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name": string,"original_currency"?: string | null,"original_target_amount"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name"?: string,"original_currency"?: string | null,"original_target_amount"?: string | null,"priority"?: Database["public"]['Enums']["priority_level"] | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name"?: string,"original_currency"?: string | null,"original_target_amount"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -635,87 +635,14 @@ isOneToOne: false
               "budget_id": string,"line_id": string
             }[]
                            },
-"apply_savings_goal_plan":
-{ Args: { "p_goal_id": string,"p_line_updates"?: Json,"p_min_period_index": number,"p_plan_withdrawals"?: Json }; Returns: {
-              "account_id": string | null,
-"amount": string | null,
-"asset_id": string | null,
-"budget_id": string,
-"checked_at": string | null,
-"created_at": string,
-"exchange_rate": number | null,
-"id": string,
-"is_manually_adjusted": boolean,
-"is_savings_goal_plan_adjustment": boolean,
-"kind": Database["public"]['Enums']["transaction_kind"],
-"name": string,
-"original_amount": string | null,
-"original_currency": string | null,
-"recurrence": Database["public"]['Enums']["transaction_recurrence"],
-"savings_goal_id": string | null,
-"savings_withdrawal_group_id": string | null,
-"source_savings_goal_id": string | null,
-"source_savings_goal_name": string | null,
-"spread_group_id": string | null,
-"target_currency": string | null,
-"template_line_id": string | null,
-"updated_at": string
-            }[]
-                          SetofOptions: {
-        from: "*"
-        to: "budget_line"
-        isOneToOne: false
-        isSetofReturn: true
-      } },
-"apply_savings_goal_plan_core":
-{ Args: { "p_goal_id": string,"p_line_updates"?: Json,"p_min_period_index": number,"p_plan_withdrawals"?: Json }; Returns: {
-              "account_id": string | null,
-"amount": string | null,
-"asset_id": string | null,
-"budget_id": string,
-"checked_at": string | null,
-"created_at": string,
-"exchange_rate": number | null,
-"id": string,
-"is_manually_adjusted": boolean,
-"is_savings_goal_plan_adjustment": boolean,
-"kind": Database["public"]['Enums']["transaction_kind"],
-"name": string,
-"original_amount": string | null,
-"original_currency": string | null,
-"recurrence": Database["public"]['Enums']["transaction_recurrence"],
-"savings_goal_id": string | null,
-"savings_withdrawal_group_id": string | null,
-"source_savings_goal_id": string | null,
-"source_savings_goal_name": string | null,
-"spread_group_id": string | null,
-"target_currency": string | null,
-"template_line_id": string | null,
-"updated_at": string
-            }[]
-                          SetofOptions: {
-        from: "*"
-        to: "budget_line"
-        isOneToOne: false
-        isSetofReturn: true
-      } },
 "apply_savings_goal_plan_with_destinations":
 { Args: { "p_expected_revision": number,"p_goal_id": string,"p_line_updates": Json,"p_min_period_index": number,"p_plan_withdrawals": Json }; Returns: Json
-                           },
-"apply_savings_goal_plan_with_destinations_core":
-{ Args: { "p_goal_id": string,"p_line_updates"?: Json,"p_min_period_index": number,"p_plan_withdrawals"?: Json }; Returns: Json
-                           },
-"apply_template_line_operations":
-{ Args: { "budget_ids"?: (string)[],"created_lines"?: Json,"delete_ids"?: (string)[],"template_id": string,"updated_lines"?: Json }; Returns: (string)[]
                            },
 "apply_template_line_operations_with_tags":
 { Args: { "p_budget_ids"?: (string)[],"p_created_lines"?: Json,"p_delete_ids"?: (string)[],"p_line_tag_pairs"?: Json,"p_template_id": string,"p_updated_lines"?: Json }; Returns: (string)[]
                            },
 "assert_savings_goal_withdrawal_tags":
 { Args: { "p_tag_ids": (string)[] }; Returns: undefined
-                           },
-"bulk_replace_template_line_tags_and_sync":
-{ Args: { "p_budget_ids": (string)[],"p_line_tag_pairs": Json }; Returns: undefined
                            },
 "bump_savings_goal_balance_revision":
 { Args: { "p_goal_ids": (string)[] }; Returns: undefined
@@ -760,7 +687,6 @@ isOneToOne: false
 "in_pulpe": boolean,
 "name": string,
 "separated_from_budget": boolean,
-"suggestion_dismissed_at": string | null,
 "updated_at": string,
 "user_id": string
             }
@@ -806,7 +732,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "create_budgets_from_template":
-{ Args: { "p_excluded_savings_goal_ids_by_period"?: Json,"p_periods": Json,"p_template_id": string,"p_user_id": string }; Returns: Json
+{ Args: { "p_excluded_savings_goal_ids_by_period"?: Json,"p_periods": Json,"p_skip_existing"?: boolean,"p_template_id": string,"p_user_id": string }; Returns: Json
                            },
 "create_savings_goal_withdrawal":
 { Args: { "p_expected_revision": number,"p_goal_id": string,"p_tag_ids"?: (string)[],"p_transaction": Json }; Returns: {
@@ -848,11 +774,6 @@ isOneToOne: false
 "get_savings_goal_deletion_impact":
 { Args: { "p_goal_id": string }; Returns: Json
                            },
-"list_asset_movements":
-{ Args: { "p_since": string }; Returns: {
-              "account_id": string,"amount": string,"asset_id": string,"budget_line_id": string,"checked_at": string,"id": string,"kind": Database["public"]['Enums']["transaction_kind"],"movement": string
-            }[]
-                           },
 "list_asset_movements_for":
 { Args: { "p_asset_id"?: string,"p_since": string }; Returns: {
               "account_id": string,"amount": string,"asset_id": string,"budget_line_id": string,"checked_at": string,"id": string,"kind": Database["public"]['Enums']["transaction_kind"],"movement": string,"name": string
@@ -880,28 +801,22 @@ isOneToOne: false
 { Args: { "p_budget_line_ids": (string)[],"p_expected_target_date": string,"p_goal_id": string,"p_mode": string,"p_patch": Json }; Returns: Json
                            },
 "rekey_user_encrypted_data":
-{ Args: { "p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_savings_goals"?: Json,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
+{ Args: { "p_key_check": string,"p_payload": Json,"p_user_id": string }; Returns: undefined
                            },
 "rekey_user_encrypted_data_core":
 { Args: { "p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_savings_goals"?: Json,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
                            },
-"rekey_user_encrypted_data_with_asset_snapshots":
-{ Args: { "p_asset_snapshots"?: Json,"p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_plan_withdrawals"?: Json,"p_savings_goals"?: Json,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
-                           },
 "rekey_user_encrypted_data_with_asset_transfers":
 { Args: { "p_asset_snapshots"?: Json,"p_asset_transfers"?: Json,"p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_plan_withdrawals"?: Json,"p_savings_goals"?: Json,"p_starting_amount"?: string,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
-                           },
-"rekey_user_encrypted_data_with_plan_withdrawals":
-{ Args: { "p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_plan_withdrawals"?: Json,"p_savings_goals"?: Json,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
                            },
 "rekey_user_encrypted_data_with_starting_amount":
 { Args: { "p_asset_snapshots"?: Json,"p_budget_lines"?: Json,"p_key_check"?: string,"p_monthly_budgets"?: Json,"p_plan_withdrawals"?: Json,"p_savings_goals"?: Json,"p_starting_amount"?: string,"p_template_lines"?: Json,"p_transactions"?: Json,"p_user_id": string }; Returns: undefined
                            },
+"release_savings_goal_lines":
+{ Args: { "p_budget_line_ids": (string)[],"p_expected_target_date"?: string,"p_goal_id": string,"p_goal_patch"?: Json,"p_min_period_index": number,"p_mode": string }; Returns: Json
+                           },
 "replace_budget_line_tags":
 { Args: { "p_budget_line_id": string,"p_tag_ids": (string)[] }; Returns: undefined
-                           },
-"replace_template_line_tags":
-{ Args: { "p_tag_ids": (string)[],"p_template_line_id": string }; Returns: undefined
                            },
 "replace_transaction_tags":
 { Args: { "p_tag_ids": (string)[],"p_transaction_id": string }; Returns: undefined
@@ -1081,7 +996,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "priority_level": "HIGH"|"MEDIUM"|"LOW","savings_goal_status": "ACTIVE"|"COMPLETED"|"PAUSED","transaction_kind": "income"|"expense"|"saving","transaction_recurrence": "fixed"|"one_off"
+            "savings_goal_status": "ACTIVE"|"COMPLETED"|"PAUSED","transaction_kind": "income"|"expense"|"saving","transaction_recurrence": "fixed"|"one_off"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1201,7 +1116,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "priority_level": ["HIGH", "MEDIUM", "LOW"],"savings_goal_status": ["ACTIVE", "COMPLETED", "PAUSED"],"transaction_kind": ["income", "expense", "saving"],"transaction_recurrence": ["fixed", "one_off"]
+            "savings_goal_status": ["ACTIVE", "COMPLETED", "PAUSED"],"transaction_kind": ["income", "expense", "saving"],"transaction_recurrence": ["fixed", "one_off"]
           }
         }
 } as const

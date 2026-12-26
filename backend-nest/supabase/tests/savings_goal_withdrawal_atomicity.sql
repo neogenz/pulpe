@@ -360,7 +360,6 @@ BEGIN
   ----------------------------------------------------------------------
   -- ASSERTION 10: deleting a withdrawal advances the revision
   ----------------------------------------------------------------------
-  -- The RPC no longer deletes transaction_tag itself; ON DELETE CASCADE does.
   -- Assert the links really were there first, or the check below is vacuous.
   SELECT count(*) INTO v_count
   FROM public.transaction_tag WHERE transaction_id = v_withdrawal_id;
@@ -369,7 +368,7 @@ BEGIN
   END IF;
 
   v_revision := v_next_revision;
-  PERFORM public.delete_savings_goal_withdrawal(v_withdrawal_id, v_revision);
+  DELETE FROM public.transaction WHERE id = v_withdrawal_id;
 
   SELECT count(*) INTO v_count
   FROM public.transaction WHERE id = v_withdrawal_id;
@@ -475,9 +474,8 @@ BEGIN
   ----------------------------------------------------------------------
   -- ASSERTION 13: the deletion preview announces exactly the expected keys
   ----------------------------------------------------------------------
-  -- The repository parses this payload through a strict schema, so a key the
-  -- function grows or loses breaks the endpoint outright. Pinning the contract
-  -- here makes that drift fail against the real function instead of in prod.
+  -- The backend of v0.67.0, still the rollback, parses this payload through a
+  -- strict schema: a key the function grows or loses breaks its endpoint.
   SELECT array_agg(key ORDER BY key)
   INTO v_impact_keys
   FROM jsonb_object_keys(public.get_savings_goal_deletion_impact(v_goal_id)) AS key;
@@ -582,30 +580,14 @@ BEGIN
   ----------------------------------------------------------------------
   -- ASSERTION 17: only your own withdrawal can be deleted
   ----------------------------------------------------------------------
-  -- Same three threats as the edit, but a bypass here destroys the row for good.
-  FOR v_probe_id IN
-    SELECT unnest(ARRAY[gen_random_uuid(), v_withdrawal_id, v_other_withdrawal_id])
-  LOOP
-    v_caught := NULL;
-    BEGIN
-      PERFORM public.delete_savings_goal_withdrawal(v_probe_id, v_revision);
-    EXCEPTION WHEN OTHERS THEN
-      v_caught := SQLERRM;
-    END;
-
-    IF v_caught IS DISTINCT FROM 'Savings goal withdrawal not found' THEN
-      RAISE EXCEPTION 'FAIL [17]: deletion accepted on % (%)',
-        v_probe_id, COALESCE(v_caught, 'no error');
-    END IF;
-  END LOOP;
-
-  SELECT count(*) INTO v_count
-  FROM public.transaction
-  WHERE id IN (v_withdrawal_id, v_other_withdrawal_id);
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION 'FAIL [17]: a refused deletion still removed a row (% left)', v_count;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  DELETE FROM public.transaction WHERE id = v_other_withdrawal_id;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  EXECUTE 'RESET ROLE';
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [17]: another user''s withdrawal was deleted';
   END IF;
-  RAISE NOTICE 'PASS [17] deletion refuses an unknown, an ordinary and a foreign row';
+  RAISE NOTICE 'PASS [17] deletion leaves the withdrawal of someone else alone';
 
   ----------------------------------------------------------------------
   -- ASSERTION 18: an edit cannot move a withdrawal into a foreign budget
@@ -685,7 +667,9 @@ BEGIN
 
   v_caught := NULL;
   BEGIN
-    PERFORM public.delete_savings_goal_withdrawal(v_probe_id, v_revision - 1);
+    PERFORM public.update_savings_goal_withdrawal(
+      v_probe_id, v_revision - 1, jsonb_build_object('name', 'Solde périmé')
+    );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM;
   END;
@@ -855,7 +839,9 @@ BEGIN
 
   v_caught := NULL;
   BEGIN
-    PERFORM public.delete_savings_goal_withdrawal(v_probe_id, v_revision - 1);
+    PERFORM public.update_savings_goal_withdrawal(
+      v_probe_id, v_revision - 1, jsonb_build_object('name', 'Solde périmé')
+    );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM;
   END;

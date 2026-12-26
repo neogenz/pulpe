@@ -1,8 +1,7 @@
 -- The read behind the value and the history of an asset (PUL-379):
 -- `list_asset_movements_for` filtered by asset returns only what can move that
--- asset, with the movement's name; without an asset it returns the same rows
--- as `list_asset_movements`; another user's asset returns nothing; anon cannot
--- execute it.
+-- asset, with the movement's name; without an asset it returns every movement
+-- of the caller; another user's asset returns nothing; anon cannot execute it.
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
@@ -128,22 +127,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: Revolut filter returned %', v_listed;
   END IF;
 
-  -- Without an asset: exactly the rows of `list_asset_movements`, both ways.
-  IF EXISTS (
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements_for(v_since)
-    EXCEPT ALL
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements(v_since)
-  ) OR EXISTS (
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements(v_since)
-    EXCEPT ALL
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements_for(v_since)
-  ) THEN
-    RAISE EXCEPTION 'FAIL: without an asset, the rows must equal list_asset_movements';
-  END IF;
+  -- Without an asset: the same seven, whatever they are linked to.
   IF (SELECT count(*) FROM public.list_asset_movements_for(v_since, NULL)) <> 7 THEN
     RAISE EXCEPTION 'FAIL: without an asset, every movement of the caller must be read';
   END IF;

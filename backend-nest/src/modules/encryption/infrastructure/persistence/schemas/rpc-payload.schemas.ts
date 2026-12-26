@@ -7,31 +7,27 @@ const lineAmounts = { amount: nullable, original_amount: nullable };
 /**
  * Every table whose amounts are encrypted with the key of the user. `scope` is
  * the column that ties a row to its owner: the user, or one of their months or
- * templates. A table missing here becomes unreadable at the next PIN change.
- * `user_reconciliation` holds one amount per user and travels on its own.
+ * templates. The SQL function `rekey_user_encrypted_data` holds the same list and
+ * refuses a payload that misses one of its tables.
  */
 export const ENCRYPTED_TABLES = [
   {
     table: 'budget_line',
-    rpcArg: 'p_budget_lines',
     scope: 'budget_id',
     columns: lineAmounts,
   },
   {
     table: 'transaction',
-    rpcArg: 'p_transactions',
     scope: 'budget_id',
     columns: lineAmounts,
   },
   {
     table: 'template_line',
-    rpcArg: 'p_template_lines',
     scope: 'template_id',
     columns: lineAmounts,
   },
   {
     table: 'savings_goal',
-    rpcArg: 'p_savings_goals',
     scope: 'user_id',
     columns: {
       target_amount: nullable,
@@ -41,25 +37,21 @@ export const ENCRYPTED_TABLES = [
   },
   {
     table: 'monthly_budget',
-    rpcArg: 'p_monthly_budgets',
     scope: 'user_id',
     columns: { ending_balance: nullable },
   },
   {
     table: 'savings_goal_plan_withdrawal',
-    rpcArg: 'p_plan_withdrawals',
     scope: 'user_id',
     columns: { amount: required },
   },
   {
     table: 'asset_snapshot',
-    rpcArg: 'p_asset_snapshots',
     scope: 'user_id',
     columns: { value: required },
   },
   {
     table: 'asset_transfer',
-    rpcArg: 'p_asset_transfers',
     scope: 'user_id',
     columns: { amount: required },
   },
@@ -68,20 +60,20 @@ export const ENCRYPTED_TABLES = [
 /** `id` and the encrypted columns of the table. */
 export type EncryptedRow = { id: string } & Record<string, string | null>;
 
-export type RekeyPayloads = Record<
-  (typeof ENCRYPTED_TABLES)[number]['rpcArg'],
+export type RekeyPayload = Record<
+  (typeof ENCRYPTED_TABLES)[number]['table'],
   EncryptedRow[]
 >;
 
 /**
- * Strict on purpose: `jsonb_to_recordset` ignores an unknown key and reads a
- * missing one as NULL, so a typo would erase the amounts without an error.
+ * Strict on purpose: the database ignores an unknown column and reads a missing
+ * one as NULL, so a typo would erase the amounts without an error.
  */
-export const rekeyPayloadsSchema = z.strictObject(
+export const rekeyPayloadSchema = z.strictObject(
   Object.fromEntries(
-    ENCRYPTED_TABLES.map(({ rpcArg, columns }) => [
-      rpcArg,
+    ENCRYPTED_TABLES.map(({ table, columns }) => [
+      table,
       z.array(z.strictObject({ id: z.uuid(), ...columns })),
     ]),
   ),
-) as unknown as z.ZodType<RekeyPayloads>;
+) as unknown as z.ZodType<RekeyPayload>;

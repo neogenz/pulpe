@@ -55,7 +55,7 @@ const planRefused = (
  * NO idempotency key (unlike the spread flow): this is an UPDATE-by-value, so a
  * retry re-writes the same amounts (fresh ciphertexts decrypting to the same
  * numbers) and re-sets the same flags → identical final state, idempotent
- * recalc. The advisory lock inside the RPC closes the double-tap race. The only
+ * recalc. The goal row the RPC locks closes the double-tap race. The only
  * hazard is a recalc that fails after the RPC committed; a retry re-applies and
  * re-recalculates (heals), mirroring the spread replay-heal rationale.
  */

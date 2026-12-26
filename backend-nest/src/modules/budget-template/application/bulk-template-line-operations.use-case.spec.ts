@@ -154,7 +154,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
   it('propagates a failure of the bulk RPC to the caller', async () => {
     const { mockRepo, mockBudgetRecalculation, bulk } = build();
 
-    const rpcError = new Error('RPC apply_template_line_operations failed');
+    const rpcError = new Error(
+      'RPC apply_template_line_operations_with_tags failed',
+    );
     mockRepo.bulkApplyTemplateLineOperations.mockRejectedValueOnce(rpcError);
 
     const payload: TemplateLinesBulkOperations = {
@@ -182,7 +184,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     };
 
     await expect(bulk(payload)).rejects.toThrow(
-      'RPC apply_template_line_operations failed',
+      'RPC apply_template_line_operations_with_tags failed',
     );
     expect(mockBudgetRecalculation.recalculate).not.toHaveBeenCalled();
   });

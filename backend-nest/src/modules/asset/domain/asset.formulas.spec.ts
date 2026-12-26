@@ -504,7 +504,7 @@ function courses(overrides: Partial<MovementLine> = {}): MovementLine {
 }
 
 describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
-  // CA10, CA12: `list_asset_movements` no longer returns a movement once it is
+  // CA10, CA12: `list_asset_movements_for` no longer returns a movement once it is
   // unchecked or deleted (movement_account_link.sql), so the value is this one.
   it('starts from the jeu d’essai, and is back to it once « Restaurant » is unchecked or deleted (CA10, CA12): Compte courant 5 000, gross 15 400, debts 8 000, net 7 400', () => {
     const result = compute(JEU_D_ESSAI);

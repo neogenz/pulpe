@@ -22,10 +22,7 @@ import {
 } from '@common/constants/error-definitions';
 import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
-import {
-  fetchAllPages,
-  POSTGREST_PAGE_SIZE,
-} from '@common/utils/postgrest-pagination';
+import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -42,7 +39,7 @@ import {
   toBudgetLineWithoutTags,
   toTransaction,
 } from '@common/utils/row-decoders';
-import type { Tables } from '../../../../types/database.types';
+import type { Database, Tables } from '../../../../types/database.types';
 import type {
   SavingsGoal,
   SavingsGoalContribution,
@@ -93,20 +90,18 @@ const RPC_FAILURES = {
   },
   applySavingsGoalGenerationStop: {
     raised: {
-      'Generation stop line already checked':
+      'Savings goal release conflict':
         ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
-      'Generation stop line manually adjusted':
-        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
-      'Generation stop line in past period':
-        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
-      'Generation stop line not linked':
+      'Savings goal line not linked':
         ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID,
     },
     fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_FAILED,
   },
   reconcileSavingsGoalTargetDate: {
     raised: {
-      'Savings goal reconciliation conflict':
+      'Savings goal release conflict':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
+      'Savings goal line not linked':
         ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
     },
     fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
@@ -153,26 +148,40 @@ const CONTRIBUTION_COLUMNS = `lines:budget_line!budget_line_savings_goal_id_fkey
     transactions:transaction!transaction_budget_line_id_fkey(*, transaction_tag(tag_id))
   )`;
 
-/**
- * The part of the deletion preview the repository works on, amounts encrypted;
- * `savingsGoalDeletionImpactSchema` checks the whole answer.
- */
-interface DeletionImpactPayload {
-  templateLines: { amount: string | null }[];
-  budgets: {
-    lines: {
-      lineId: string;
-      amount: string | null;
-      transactions: {
-        amount: string | null;
-        originalAmount: string | null;
-        originalCurrency: string | null;
-        targetCurrency: string | null;
-      }[];
-    }[];
-  }[];
-  withdrawals: { amount: string | null }[];
-}
+/** Each column under its name in the answer; the revision is read with the rows it certifies. */
+const DELETION_IMPACT_COLUMNS = `id,
+  templateLines:template_line!template_line_savings_goal_id_fkey(
+    lineId:id, name, amount, recurrence, updatedAt:updated_at,
+    template!inner(templateId:id, templateName:name)
+  ),
+  lines:budget_line!budget_line_savings_goal_id_fkey(
+    lineId:id, name, amount, recurrence, checkedAt:checked_at, updatedAt:updated_at,
+    account_id,
+    monthly_budget!inner(budgetId:id, month, year),
+    transactions:transaction!transaction_budget_line_id_fkey(
+      id, budgetId:budget_id, budgetLineId:budget_line_id, name, amount, kind,
+      transactionDate:transaction_date, checkedAt:checked_at,
+      createdAt:created_at, updatedAt:updated_at, originalAmount:original_amount,
+      originalCurrency:original_currency, targetCurrency:target_currency,
+      exchangeRate:exchange_rate
+    )
+  ),
+  withdrawals:transaction!transaction_source_savings_goal_id_fkey(
+    transactionId:id, budgetId:budget_id, name, amount,
+    transactionDate:transaction_date
+  )`;
+
+/** The database compares `updatedAt` as text: never go through a Date, which drops the microseconds. */
+const toRevision = (rows: { id: string; updatedAt: string }[]) =>
+  rows
+    .map(({ id, updatedAt }) => ({ id, updatedAt }))
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+
+type DeletionImpactRow = NonNullable<
+  Awaited<
+    ReturnType<SupabaseSavingsGoalRepository['selectDeletionImpact']>
+  >['data']
+>;
 
 type LedgerRow = QueryData<
   ReturnType<SupabaseSavingsGoalRepository['selectLedgers']>
@@ -334,45 +343,30 @@ export class SupabaseSavingsGoalRepository {
   }
 
   async getDeletionImpact(goalId: string): Promise<SavingsGoalDeletionImpact> {
-    const { data, error } = await this.supabaseProvider.client.rpc(
-      'get_savings_goal_deletion_impact',
-      { p_goal_id: goalId },
-    );
+    const context = {
+      operation: 'getSavingsGoalDeletionImpact',
+      entityId: goalId,
+    };
+    const { data, error } = await this.selectDeletionImpact(goalId);
 
     if (error || !data) {
-      const context = {
-        operation: 'getSavingsGoalDeletionImpact',
-        entityId: goalId,
-      };
-      throw isSavingsGoalLinkDenied(error)
-        ? queryFailed(
-            ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-            error,
-            context,
-            { id: goalId },
-          )
-        : queryFailed(
-            ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-            error,
-            context,
-          );
+      throw this.savingsGoalReadError(error, goalId, context);
     }
 
     try {
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-      return this.toDeletionImpact(
-        data as unknown as DeletionImpactPayload,
-        await this.findSeparatedLineIds(goalId),
-        dek,
+      const accounts = await fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
       );
+      return this.toDeletionImpact(data, separatedAccountIds(accounts), dek);
     } catch (error) {
       if (error instanceof BusinessException) throw error;
       throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
         error,
         {
-          operation: 'getSavingsGoalDeletionImpact',
-          entityId: goalId,
+          ...context,
           validationErrors:
             error instanceof ZodError ? error.issues : undefined,
         },
@@ -381,27 +375,29 @@ export class SupabaseSavingsGoalRepository {
     }
   }
 
-  /** The linked lines whose account is separated from the budget (PUL-388). */
-  private async findSeparatedLineIds(goalId: string): Promise<Set<string>> {
-    const supabase = this.supabaseProvider.client;
-    const [accounts, lines] = await Promise.all([
-      fetchSideAccounts(supabase, this.supabaseProvider.user.id),
-      fetchAllPages((from, to) =>
-        supabase
-          .from('budget_line')
-          .select('id, account_id')
-          .eq('savings_goal_id', goalId)
-          .not('account_id', 'is', null)
-          .order('id', { ascending: true })
-          .range(from, to),
-      ),
-    ]);
-    const separatedIds = separatedAccountIds(accounts);
-    return new Set(
-      lines
-        .filter((line) => line.account_id && separatedIds.has(line.account_id))
-        .map((line) => line.id),
-    );
+  private selectDeletionImpact(goalId: string) {
+    const newestFirst = { ascending: false };
+    return this.supabaseProvider.client
+      .from('savings_goal')
+      .select(DELETION_IMPACT_COLUMNS)
+      .eq('id', goalId)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .order('template(templateName)', { referencedTable: 'templateLines' })
+      .order('name', { referencedTable: 'templateLines' })
+      .order('id', { referencedTable: 'templateLines' })
+      .order('name', { referencedTable: 'lines' })
+      .order('id', { referencedTable: 'lines' })
+      .order('transaction_date', {
+        ...newestFirst,
+        referencedTable: 'lines.transactions',
+      })
+      .order('id', { referencedTable: 'lines.transactions' })
+      .order('transaction_date', {
+        ...newestFirst,
+        referencedTable: 'withdrawals',
+      })
+      .order('id', { referencedTable: 'withdrawals' })
+      .single();
   }
 
   async applyDeletion(
@@ -467,27 +463,35 @@ export class SupabaseSavingsGoalRepository {
       .eq('planned_withdrawals.kind', 'income');
   }
 
+  /**
+   * PostgREST cuts each embedded table at its page size without a word: a balance
+   * or a deletion preview made of part of the rows would be wrong.
+   */
+  private refuseCutRead(
+    operation: string,
+    goalId: string,
+    embeds: readonly (readonly unknown[])[],
+  ): void {
+    if (embeds.every((rows) => rows.length < POSTGREST_PAGE_SIZE)) return;
+    throw new BusinessException(
+      ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+      undefined,
+      {
+        operation,
+        entityId: goalId,
+        reason: 'more rows than one answer carries',
+      },
+    );
+  }
+
   private toLedger(row: LedgerRow, dek: Buffer): SavingsGoalLedger {
-    // PostgREST cuts each embedded table at its page size without a word, and a
-    // balance computed on part of the rows would be wrong.
-    const isCut = [
+    this.refuseCutRead('getSavingsGoalLedger', row.id, [
       row.lines,
       ...row.lines.map((line) => line.transactions),
       row.withdrawals,
       row.planned_withdrawals,
       row.plan_withdrawals,
-    ].some((rows) => rows.length >= POSTGREST_PAGE_SIZE);
-    if (isCut) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'getSavingsGoalLedger',
-          entityId: row.id,
-          reason: 'more rows than one answer carries',
-        },
-      );
-    }
+    ]);
 
     const decrypt = (amount: string | null) =>
       this.encryption.tryDecryptAmount(amount, dek, 0);
@@ -609,7 +613,7 @@ export class SupabaseSavingsGoalRepository {
    * repo possède le chiffrement + le mapping des erreurs P0001.
    *
    * `expectedRevision` est obligatoire : la RPC la compare sous le verrou de
-   * réalisation, donc l'omettre appliquerait un plan calculé sur un solde déjà
+   * l'objectif, donc l'omettre appliquerait un plan calculé sur un solde déjà
    * périmé.
    */
   async applyPlan(
@@ -686,11 +690,8 @@ export class SupabaseSavingsGoalRepository {
   }
 
   /**
-   * Applique la décision advisory d'arrêt de génération (PUL-285 CA5) via la
-   * RPC atomique `apply_savings_goal_generation_stop` : `freeze` délie +
-   * protège (`is_manually_adjusted`), `remove` supprime. Gardes CA9 en WHERE
-   * (non pointée, non ajustée, cycle courant ou futur) ; tout écart → RAISE →
-   * rollback total. Le repo possède le mapping des erreurs P0001.
+   * PUL-285 CA5: releases the listed future lines of a goal that stops. One line
+   * that is checked, adjusted by hand, past or not linked refuses them all.
    */
   async applyGenerationStop(
     goalId: string,
@@ -698,26 +699,22 @@ export class SupabaseSavingsGoalRepository {
     budgetLineIds: string[],
     minPeriodIndex: number,
   ): Promise<SavingsGoalGenerationStopResult> {
-    const { data, error } = await this.supabaseProvider.client.rpc(
-      'apply_savings_goal_generation_stop',
+    const released = await this.releaseLines(
+      'applySavingsGoalGenerationStop',
+      goalId,
       {
-        p_goal_id: goalId,
         p_mode: mode,
         p_budget_line_ids: budgetLineIds,
         p_min_period_index: minPeriodIndex,
       },
     );
-
-    if (error || !data) {
-      throw this.rpcFailure('applySavingsGoalGenerationStop', error, goalId);
-    }
-
     return {
-      affectedLineIds: data.map((row) => row.line_id),
-      touchedBudgetIds: [...new Set(data.map((row) => row.budget_id))],
+      affectedLineIds: released.affected_line_ids,
+      touchedBudgetIds: released.touched_budget_ids,
     };
   }
 
+  /** PUL-313: moves the date forward and releases every future line left after it. */
   async reconcileTargetDate(
     goalId: string,
     command: SavingsGoalTargetDateReconciliationCommand,
@@ -727,36 +724,56 @@ export class SupabaseSavingsGoalRepository {
       user.id,
       user.clientKey,
     );
-    const encryptedPatch = this.toUpdateRow(command.patch, encryptionKey);
     const patchPayload = parseRpcPayload(
       reconcileSavingsGoalTargetDatePatchSchema,
-      encryptedPatch,
+      this.toUpdateRow(command.patch, encryptionKey),
       ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
       { operation: 'reconcileSavingsGoalTargetDate.payload' },
     );
-
-    const { data, error } = await this.supabaseProvider.client.rpc(
-      'reconcile_savings_goal_target_date',
+    const released = await this.releaseLines(
+      'reconcileSavingsGoalTargetDate',
+      goalId,
       {
-        p_goal_id: goalId,
         p_mode: command.reconciliation.mode,
         p_budget_line_ids: command.reconciliation.budgetLineIds,
+        p_min_period_index: command.minPeriodIndex,
         p_expected_target_date: command.expectedTargetDate,
-        p_patch: patchPayload,
+        p_goal_patch: patchPayload,
       },
     );
-    const reply = data as unknown as {
-      goal: SavingsGoalRow;
-      touched_budget_ids: string[];
-    } | null;
-    if (error || !reply?.goal || !Array.isArray(reply.touched_budget_ids)) {
-      throw this.rpcFailure('reconcileSavingsGoalTargetDate', error, goalId);
-    }
     const dek = await this.encryption.getDekFor(user);
     return {
-      goal: this.toEntity(reply.goal, dek),
-      touchedBudgetIds: reply.touched_budget_ids,
+      goal: this.toEntity(released.goal, dek),
+      touchedBudgetIds: released.touched_budget_ids,
     };
+  }
+
+  private async releaseLines(
+    operation: keyof typeof RPC_FAILURES,
+    goalId: string,
+    args: Omit<
+      Database['public']['Functions']['release_savings_goal_lines']['Args'],
+      'p_goal_id'
+    >,
+  ) {
+    const { data, error } = await this.supabaseProvider.client.rpc(
+      'release_savings_goal_lines',
+      { p_goal_id: goalId, ...args },
+    );
+    const released = data as unknown as {
+      goal: SavingsGoalRow;
+      affected_line_ids: string[];
+      touched_budget_ids: string[];
+    } | null;
+    if (
+      error ||
+      !released?.goal ||
+      !Array.isArray(released.affected_line_ids) ||
+      !Array.isArray(released.touched_budget_ids)
+    ) {
+      throw this.rpcFailure(operation, error, goalId);
+    }
+    return released;
   }
 
   private rpcFailure(
@@ -808,47 +825,63 @@ export class SupabaseSavingsGoalRepository {
   }
 
   private toDeletionImpact(
-    raw: DeletionImpactPayload,
-    separatedLineIds: ReadonlySet<string>,
+    row: DeletionImpactRow,
+    separatedIds: ReadonlySet<string>,
     dek: Buffer,
   ): SavingsGoalDeletionImpact {
+    this.refuseCutRead('getSavingsGoalDeletionImpact', row.id, [
+      row.templateLines,
+      row.lines,
+      ...row.lines.map((line) => line.transactions),
+      row.withdrawals,
+    ]);
     const decrypt = <T extends { amount: string | null }>(row: T) => ({
       ...row,
       amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
     });
-    const templateLines = raw.templateLines.map(decrypt);
-    const budgets = raw.budgets.map((budget) => ({
-      ...budget,
-      lines: budget.lines.map((line) => ({
-        ...decrypt(line),
-        // A separated line frees no disponible when it is deleted.
-        separated: separatedLineIds.has(line.lineId),
-        transactions: line.transactions.map((transaction) => ({
-          ...decrypt(transaction),
-          originalAmount: transaction.originalAmount
-            ? this.encryption.tryDecryptAmount(
-                transaction.originalAmount,
-                dek,
-                null,
-              )
-            : null,
-          originalCurrency: parseCurrency(transaction.originalCurrency) ?? null,
-          targetCurrency: parseCurrency(transaction.targetCurrency) ?? null,
-          // L'aperçu de suppression ne projette que les transactions ALLOUÉES aux
-          // prévisions liées ; les retraits voyagent dans leur propre tableau, avec
-          // leur propre forme. Aucune de ces lignes ne porte donc d'origine.
-          sourceSavingsGoalId: null,
-          sourceSavingsGoalName: null,
-          tagIds: [],
-        })),
+    const templateLines = row.templateLines.map((line) => ({
+      ...decrypt(line),
+      ...line.template,
+    }));
+    const budgetLines = row.lines.map((line) => ({
+      ...decrypt(line),
+      // A separated line frees no disponible when it is deleted.
+      separated: line.account_id !== null && separatedIds.has(line.account_id),
+      transactions: line.transactions.map((transaction) => ({
+        ...decrypt(transaction),
+        originalAmount: transaction.originalAmount
+          ? this.encryption.tryDecryptAmount(
+              transaction.originalAmount,
+              dek,
+              null,
+            )
+          : null,
+        originalCurrency: parseCurrency(transaction.originalCurrency) ?? null,
+        targetCurrency: parseCurrency(transaction.targetCurrency) ?? null,
+        // L'aperçu de suppression ne projette que les transactions ALLOUÉES aux
+        // prévisions liées ; les retraits voyagent dans leur propre tableau, avec
+        // leur propre forme. Aucune de ces lignes ne porte donc d'origine.
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+        tagIds: [],
       })),
     }));
-    const withdrawals = raw.withdrawals.map(decrypt);
-    const budgetLines = budgets.flatMap((budget) => budget.lines);
+    const months = new Map(
+      row.lines.map(({ monthly_budget: month }) => [month.budgetId, month]),
+    );
+    const budgets = [...months.values()]
+      .sort((a, b) => a.year - b.year || a.month - b.month)
+      .map((month) => ({
+        ...month,
+        lines: budgetLines.filter(
+          (line) => line.monthly_budget.budgetId === month.budgetId,
+        ),
+      }));
+    const withdrawals = row.withdrawals.map(decrypt);
     const transactions = budgetLines.flatMap((line) => line.transactions);
 
     return savingsGoalDeletionImpactSchema.parse({
-      ...raw,
+      goalId: row.id,
       summary: {
         templateLineCount: templateLines.length,
         templateLineTotal: sumAmounts(templateLines),
@@ -863,6 +896,15 @@ export class SupabaseSavingsGoalRepository {
       templateLines,
       budgets,
       withdrawals,
+      revision: {
+        templateLines: toRevision(
+          templateLines.map((line) => ({ ...line, id: line.lineId })),
+        ),
+        budgetLines: toRevision(
+          budgetLines.map((line) => ({ ...line, id: line.lineId })),
+        ),
+        transactions: toRevision(transactions),
+      },
     });
   }
 

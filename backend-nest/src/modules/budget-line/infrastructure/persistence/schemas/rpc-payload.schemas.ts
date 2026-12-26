@@ -10,8 +10,7 @@ import {
 //
 // One item = one tranche → one budget_line row. `amount` / `original_amount`
 // are AES-256-GCM ciphertexts produced via ENCRYPTION_PORT (stored as-is by the
-// RPC — no SQL-side crypto). Matches the `jsonb_to_recordset(p_lines)` column
-// list in migration 20260619130000_create_budget_lines_spread_rpc.
+// RPC — no SQL-side crypto). The keys are the columns the SQL function reads.
 //
 // `.strict()` rejects extra keys so a typo can't silently NULL an encrypted
 // column (ADR-0007). `spread_group_id` is the shared RPC scalar param, NOT a

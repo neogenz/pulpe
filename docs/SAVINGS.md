@@ -425,9 +425,9 @@ dans la même transaction.
 
 Deux garanties se cumulent, et toutes deux comptent :
 
-- **Le verrou.** La RPC de plan prend le même verrou par objectif et le même
-  verrou de ligne qu'une réalisation de retrait. Un Réel ne peut donc pas
-  s'intercaler entre les suppressions et la recréation.
+- **Le verrou.** La RPC de plan verrouille d'abord la ligne de l'objectif, comme
+  une réalisation de retrait, une suppression ou un changement d'échéance. Un Réel
+  ne peut donc pas s'intercaler entre les suppressions et la recréation.
 - **La révision.** Le backend lit `balance_revision` dans la même requête SQL que
   les lignes dont il calcule le stock projeté (`findLedger`), et la RPC la
   recompare une fois le verrou obtenu.
@@ -435,13 +435,6 @@ Deux garanties se cumulent, et toutes deux comptent :
   déjà déplacé s'appliquerait quand même. La RPC à destinations exige donc la
   révision, et c'est son unique point d'entrée — aucune variante ne permet de
   l'omettre. Preuve : `supabase/tests/savings_goal_plan_concurrency.sql`.
-
-`apply_savings_goal_plan` subsiste comme wrapper legacy interne. Il prend le même
-verrou de réalisation, mais ne compare aucune révision et rejette donc tout
-retrait de plan. Son exécution n'est pas exposée aux clients API (`anon` et
-`authenticated`). Le seul point d'entrée utilisateur est la RPC à destinations
-à cinq arguments : elle exige la révision certifiée et la recompare une fois le
-verrou obtenu avant toute écriture.
 
 Le provisioning n'est pas sérialisé entre deux demandes indépendantes. Deux
 appareils ou onglets qui confirment au même instant sortent donc de cette

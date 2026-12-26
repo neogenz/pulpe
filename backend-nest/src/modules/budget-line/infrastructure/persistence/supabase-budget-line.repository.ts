@@ -284,7 +284,18 @@ export class SupabaseBudgetLineRepository {
 
     if (input.tagIds?.length) {
       try {
-        await this.replaceTagLinks(row.id, input.tagIds, 'createBudgetLine');
+        const links = input.tagIds.map((tagId) => ({
+          budget_line_id: row.id,
+          tag_id: tagId,
+        }));
+        await tagLinks.linkTags(
+          supabase.from('budget_line_tag').insert(links),
+          {
+            entityId: row.id,
+            operation: 'createBudgetLine',
+            fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
+          },
+        );
       } catch (linkError) {
         // Compensation: a line without its requested tags must not survive.
         const { error: cleanupError } = await supabase
@@ -310,22 +321,6 @@ export class SupabaseBudgetLineRepository {
       ...this.toEntity(row, dek),
       tagIds: input.tagIds ?? [],
     };
-  }
-
-  private async replaceTagLinks(
-    budgetLineId: string,
-    tagIds: string[],
-    operation: string,
-  ): Promise<void> {
-    const rpc = this.supabaseProvider.client.rpc('replace_budget_line_tags', {
-      p_budget_line_id: budgetLineId,
-      p_tag_ids: tagIds,
-    });
-    await tagLinks.replaceTagLinks(rpc, {
-      entityId: budgetLineId,
-      operation,
-      fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-    });
   }
 
   /**
@@ -714,6 +709,7 @@ export class SupabaseBudgetLineRepository {
       .rpc('toggle_budget_line_check', {
         p_budget_line_id: id,
       })
+      .select(BUDGET_LINE_WITH_TAGS_SELECT)
       .single();
 
     if (error || !data) {
@@ -728,22 +724,8 @@ export class SupabaseBudgetLineRepository {
       );
     }
 
-    const tagIds = await tagLinks.fetchTagIds(
-      supabase,
-      {
-        junctionTable: 'budget_line_tag',
-        fkColumn: 'budget_line_id',
-      },
-      id,
-      'toggleCheck',
-      ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-    );
-
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return {
-      ...this.toEntity(data, dek),
-      tagIds,
-    };
+    return this.toEntity(data, dek);
   }
 
   async checkUncheckedTransactionsRpc(

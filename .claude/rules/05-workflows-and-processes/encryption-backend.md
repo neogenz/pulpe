@@ -41,7 +41,6 @@ DEK is never stored — recalculated per request (with 5-min memory cache).
 | `monthly_budget` | `ending_balance` |
 | `savings_goal_plan_withdrawal` | `amount` |
 | `asset_snapshot` | `value` |
-| `user_reconciliation` | `starting_amount` |
 | `asset_transfer` | `amount` |
 
 `original_amount` / `original_target_amount` hold the multi-currency source amount; `exchange_rate`

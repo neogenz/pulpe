@@ -594,11 +594,12 @@ describe('SupabaseSavingsGoalRepository', () => {
           target_date: '2030-03-15',
           initial_amount: 'enc:250',
         },
+        affected_line_ids: [LINE_ID],
         touched_budget_ids: [BUDGET_ID],
       }),
     );
     const { repo } = setup({
-      'rpc:reconcile_savings_goal_target_date': [reconcile],
+      'rpc:release_savings_goal_lines': [reconcile],
     });
     const patch = {
       name: 'Maison proche',
@@ -611,6 +612,7 @@ describe('SupabaseSavingsGoalRepository', () => {
       patch,
       reconciliation: { mode: 'freeze', budgetLineIds: [LINE_ID] },
       expectedTargetDate: '2030-05-15',
+      minPeriodIndex: 24_364,
     });
 
     expect(reconcile.argsOf('rpc')).toEqual([
@@ -619,8 +621,9 @@ describe('SupabaseSavingsGoalRepository', () => {
           p_goal_id: GOAL_ID,
           p_mode: 'freeze',
           p_budget_line_ids: [LINE_ID],
+          p_min_period_index: 24_364,
           p_expected_target_date: '2030-05-15',
-          p_patch: {
+          p_goal_patch: {
             name: 'Maison proche',
             target_amount: 'enc:4000',
             target_date: '2030-03-15',
@@ -638,20 +641,24 @@ describe('SupabaseSavingsGoalRepository', () => {
   describe('deletion (PUL-319)', () => {
     const TRANSACTION_ID = '123e4567-e89b-42d3-a456-426614174004';
     const OTHER_LINE_ID = '123e4567-e89b-42d3-a456-426614174007';
+    const TEMPLATE_ID = '123e4567-e89b-42d3-a456-426614174008';
     const NOW = '2026-07-27T10:00:00+00:00';
     const REVISION = {
       templateLines: [],
       budgetLines: [{ id: LINE_ID, updatedAt: NOW }],
       transactions: [{ id: TRANSACTION_ID, updatedAt: NOW }],
     };
-    const line = (lineId: string, transactions: object[] = []) => ({
+    const line = (lineId: string, over: object = {}) => ({
       lineId,
       name: 'Épargne',
       amount: 'enc:500',
       recurrence: 'fixed',
       checkedAt: null,
       updatedAt: NOW,
-      transactions,
+      account_id: null,
+      monthly_budget: { budgetId: BUDGET_ID, month: 7, year: 2026 },
+      transactions: [],
+      ...over,
     });
     const withdrawal = {
       transactionId: '123e4567-e89b-42d3-a456-426614174005',
@@ -660,27 +667,20 @@ describe('SupabaseSavingsGoalRepository', () => {
       transactionDate: NOW,
       amount: 'enc:300',
     };
-    const preview = (over: object = {}) => ({
-      goalId: GOAL_ID,
-      templateLines: [],
-      budgets: [],
-      withdrawals: [],
-      revision: REVISION,
-      ...over,
-    });
-    const linesOf = (lines: object[]) => ({
-      budgets: [{ budgetId: BUDGET_ID, month: 7, year: 2026, lines }],
-    });
-    /** The reply of the RPC, and the two reads that tell the separated accounts. */
     const impactOf = (
-      reply: Parameters<typeof query>[0],
+      goal: object | Parameters<typeof query>[0],
       encryption: Partial<EncryptionPort> = {},
     ) => {
-      const lines = query(
-        row([
-          { id: LINE_ID, account_id: 'chantier' },
-          { id: OTHER_LINE_ID, account_id: 'courant' },
-        ]),
+      const read = query(
+        typeof goal === 'function'
+          ? (goal as Parameters<typeof query>[0])
+          : row({
+              id: GOAL_ID,
+              templateLines: [],
+              lines: [],
+              withdrawals: [],
+              ...goal,
+            }),
       );
       const accounts = query(
         row([
@@ -689,49 +689,49 @@ describe('SupabaseSavingsGoalRepository', () => {
         ]),
       );
       const { repo } = setup(
-        {
-          'rpc:get_savings_goal_deletion_impact': [query(reply)],
-          asset: [accounts],
-          budget_line: [lines],
-        },
+        { savings_goal: [read], asset: [accounts] },
         encryption,
       );
-      return { lines, accounts, impact: repo.getDeletionImpact(GOAL_ID) };
+      return { read, accounts, impact: repo.getDeletionImpact(GOAL_ID) };
     };
 
-    it('decrypts the complete preview and computes its totals', async () => {
-      const { impact } = impactOf(
-        row(
-          preview({
-            ...linesOf([
-              line(LINE_ID, [
-                {
-                  id: TRANSACTION_ID,
-                  budgetId: BUDGET_ID,
-                  budgetLineId: LINE_ID,
-                  name: 'Virement',
-                  amount: 'enc:200',
-                  kind: 'saving',
-                  transactionDate: NOW,
-                  checkedAt: null,
-                  createdAt: NOW,
-                  updatedAt: NOW,
-                  originalAmount: null,
-                  originalCurrency: null,
-                  targetCurrency: null,
-                  exchangeRate: null,
-                },
-              ]),
-            ]),
-            withdrawals: [withdrawal],
-          }),
-        ),
-      );
+    it('decrypts the complete preview, computes its totals and its revision', async () => {
+      const transaction = {
+        id: TRANSACTION_ID,
+        budgetId: BUDGET_ID,
+        budgetLineId: LINE_ID,
+        name: 'Virement',
+        amount: 'enc:200',
+        kind: 'saving' as const,
+        transactionDate: NOW,
+        checkedAt: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+        originalAmount: null,
+        originalCurrency: null,
+        targetCurrency: null,
+        exchangeRate: null,
+      };
+      const { read, impact } = impactOf({
+        templateLines: [
+          {
+            lineId: OTHER_LINE_ID,
+            name: 'Épargne du modèle',
+            amount: 'enc:450',
+            recurrence: 'fixed',
+            updatedAt: NOW,
+            template: { templateId: TEMPLATE_ID, templateName: 'Mois type' },
+          },
+        ],
+        lines: [line(LINE_ID, { transactions: [transaction] })],
+        withdrawals: [withdrawal],
+      });
 
-      expect(await impact).toMatchObject({
+      expect(await impact).toEqual({
+        goalId: GOAL_ID,
         summary: {
-          templateLineCount: 0,
-          templateLineTotal: 0,
+          templateLineCount: 1,
+          templateLineTotal: 450,
           budgetCount: 1,
           budgetLineCount: 1,
           budgetLineTotal: 500,
@@ -740,32 +740,96 @@ describe('SupabaseSavingsGoalRepository', () => {
           withdrawalCount: 1,
           withdrawalTotal: 300,
         },
-        budgets: [{ lines: [{ transactions: [{ amount: 200 }] }] }],
+        templateLines: [
+          {
+            templateId: TEMPLATE_ID,
+            templateName: 'Mois type',
+            lineId: OTHER_LINE_ID,
+            name: 'Épargne du modèle',
+            amount: 450,
+            recurrence: 'fixed',
+            updatedAt: NOW,
+          },
+        ],
+        budgets: [
+          {
+            budgetId: BUDGET_ID,
+            month: 7,
+            year: 2026,
+            lines: [
+              {
+                lineId: LINE_ID,
+                name: 'Épargne',
+                amount: 500,
+                recurrence: 'fixed',
+                checkedAt: null,
+                updatedAt: NOW,
+                separated: false,
+                transactions: [
+                  {
+                    ...transaction,
+                    amount: 200,
+                    sourceSavingsGoalId: null,
+                    sourceSavingsGoalName: null,
+                    tagIds: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
         withdrawals: [{ ...withdrawal, amount: 300 }],
-        revision: REVISION,
+        revision: {
+          ...REVISION,
+          templateLines: [{ id: OTHER_LINE_ID, updatedAt: NOW }],
+        },
       });
+      expect(read.argsOf('eq')).toEqual([
+        ['id', GOAL_ID],
+        ['user_id', 'user-1'],
+      ]);
+    });
+
+    it('groups the lines by month, the oldest first', async () => {
+      const { impact } = impactOf({
+        lines: [
+          line(LINE_ID, {
+            monthly_budget: { budgetId: BUDGET_ID, month: 1, year: 2027 },
+          }),
+          line(OTHER_LINE_ID, {
+            monthly_budget: { budgetId: GOAL_ID, month: 12, year: 2026 },
+          }),
+        ],
+      });
+
+      const { budgets } = await impact;
+
+      expect(
+        budgets.map(({ month, year, lines }) => [month, year, lines[0].lineId]),
+      ).toEqual([
+        [12, 2026, OTHER_LINE_ID],
+        [1, 2027, LINE_ID],
+      ]);
     });
 
     it('flags the lines on a separated account', async () => {
-      const { lines, accounts, impact } = impactOf(
-        row(preview(linesOf([line(LINE_ID), line(OTHER_LINE_ID)]))),
-      );
+      const { accounts, impact } = impactOf({
+        lines: [
+          line(LINE_ID, { account_id: 'chantier' }),
+          line(OTHER_LINE_ID, { account_id: 'courant' }),
+        ],
+      });
 
       const { budgets } = await impact;
 
       expect(budgets[0].lines.map((l) => l.separated)).toEqual([true, false]);
-      expect(lines.argsOf('eq')).toEqual([['savings_goal_id', GOAL_ID]]);
       expect(accounts.argsOf('eq')).toEqual([['user_id', 'user-1']]);
     });
 
     it('keeps the preview readable when one withdrawal amount cannot be decrypted', async () => {
-      const { impact } = impactOf(
-        row(
-          preview({
-            withdrawals: [withdrawal, { ...withdrawal, amount: null }],
-          }),
-        ),
-      );
+      const { impact } = impactOf({
+        withdrawals: [withdrawal, { ...withdrawal, amount: null }],
+      });
 
       const { withdrawals, summary } = await impact;
 
@@ -773,15 +837,12 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect(summary.withdrawalTotal).toBe(300);
     });
 
-    it('answers a foreign goal with SAVINGS_GOAL_NOT_FOUND and its id', async () => {
-      const { impact } = impactOf(
-        pgError('P0001', 'Savings goal access denied'),
-      );
+    it('answers a missing or foreign goal with SAVINGS_GOAL_NOT_FOUND and its id', async () => {
+      const { impact } = impactOf(pgError('PGRST116'));
 
       await expect(impact).rejects.toMatchObject({
         code: 'ERR_SAVINGS_GOAL_NOT_FOUND',
         message: expect.stringContaining(GOAL_ID),
-        cause: { code: 'P0001' },
         loggingContext: {
           operation: 'getSavingsGoalDeletionImpact',
           entityId: GOAL_ID,
@@ -798,25 +859,37 @@ describe('SupabaseSavingsGoalRepository', () => {
       });
     });
 
-    it('answers a key the SQL function grew without it, and names the one it lost', async () => {
-      const grown = impactOf(row(preview({ unexpectedKey: 'new' })));
-      expect(await grown.impact).not.toHaveProperty('unexpectedKey');
+    it('refuses to list a part of the lines when PostgREST has cut them', async () => {
+      const { impact } = impactOf({ lines: Array(1000).fill(line(LINE_ID)) });
 
-      const shrunk = impactOf(row(preview({ revision: undefined })));
-      const error = await shrunk.impact.catch((caught) => caught);
+      await expect(impact).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_FETCH_FAILED',
+      });
+    });
+
+    it('names the field a row lacks', async () => {
+      const { impact } = impactOf({
+        lines: [line(LINE_ID, { recurrence: undefined })],
+      });
+      const error = await impact.catch((caught) => caught);
 
       expect(error.code).toBe('ERR_SAVINGS_GOAL_FETCH_FAILED');
       expect(JSON.stringify(error.loggingContext.validationErrors)).toContain(
-        'revision',
+        'recurrence',
       );
     });
 
     it('lets a refused vault key reach the client under its own code', async () => {
-      const { impact } = impactOf(row(preview()), {
-        getDekFor: mock().mockRejectedValue(
-          new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
-        ),
-      });
+      const { impact } = impactOf(
+        {},
+        {
+          getDekFor: mock().mockRejectedValue(
+            new BusinessException(
+              ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
+            ),
+          ),
+        },
+      );
 
       await expect(impact).rejects.toMatchObject({
         code: 'ERR_ENCRYPTION_KEY_CHECK_FAILED',
@@ -910,13 +983,9 @@ describe('SupabaseSavingsGoalRepository', () => {
           conflict: 'ERR_CONCURRENT_MODIFICATION 409',
           fallback: 'ERR_SAVINGS_GOAL_GENERATION_STOP_FAILED 500',
           raised: {
-            'Generation stop line already checked':
+            'Savings goal release conflict':
               'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
-            'Generation stop line manually adjusted':
-              'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
-            'Generation stop line in past period':
-              'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
-            'Generation stop line not linked':
+            'Savings goal line not linked':
               'ERR_SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID 422',
           },
         },
@@ -929,7 +998,9 @@ describe('SupabaseSavingsGoalRepository', () => {
           conflict: 'ERR_CONCURRENT_MODIFICATION 409',
           fallback: 'ERR_SAVINGS_GOAL_RECONCILIATION_FAILED 500',
           raised: {
-            'Savings goal reconciliation conflict':
+            'Savings goal release conflict':
+              'ERR_SAVINGS_GOAL_RECONCILIATION_CONFLICT 409',
+            'Savings goal line not linked':
               'ERR_SAVINGS_GOAL_RECONCILIATION_CONFLICT 409',
           },
         },
@@ -938,6 +1009,7 @@ describe('SupabaseSavingsGoalRepository', () => {
             patch: { targetDate: '2030-03-15' },
             reconciliation: { mode: 'freeze', budgetLineIds: [LINE_ID] },
             expectedTargetDate: '2030-05-15',
+            minPeriodIndex: 24_364,
           }),
       ],
     ];
@@ -968,8 +1040,7 @@ describe('SupabaseSavingsGoalRepository', () => {
           const { repo } = setup({
             'rpc:apply_savings_goal_deletion': refused(),
             'rpc:apply_savings_goal_plan_with_destinations': refused(),
-            'rpc:apply_savings_goal_generation_stop': refused(),
-            'rpc:reconcile_savings_goal_target_date': refused(),
+            'rpc:release_savings_goal_lines': refused(),
           });
           const error: BusinessException = await call(repo).then(
             () => Promise.reject(new Error(`${message} was accepted`)),

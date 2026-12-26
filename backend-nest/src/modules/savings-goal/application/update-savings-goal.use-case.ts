@@ -18,7 +18,10 @@ import type {
   SavingsGoalLedger,
   SavingsGoalUpdatePatch,
 } from '../domain/savings-goal.entity';
-import { selectEligibleSavingsGoalFutureLines } from './get-savings-goal-future-lines.use-case';
+import {
+  firstReleasablePeriodIndex,
+  selectEligibleSavingsGoalFutureLines,
+} from './get-savings-goal-future-lines.use-case';
 
 @Injectable()
 export class UpdateSavingsGoalUseCase {
@@ -82,9 +85,10 @@ export class UpdateSavingsGoalUseCase {
     lines: SavingsGoalLedger['lines'],
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
+    const payDayOfMonth = user.payDayOfMonth ?? null;
     const candidates = selectEligibleSavingsGoalFutureLines(
       lines,
-      user.payDayOfMonth ?? null,
+      payDayOfMonth,
       patch.targetDate,
     );
     if (candidates.length > 0 && !reconciliation) {
@@ -106,6 +110,10 @@ export class UpdateSavingsGoalUseCase {
         budgetLineIds: [],
       },
       expectedTargetDate,
+      minPeriodIndex: firstReleasablePeriodIndex(
+        payDayOfMonth,
+        patch.targetDate,
+      ),
     });
 
     await recalculateAfterCommit(

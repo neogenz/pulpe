@@ -70,8 +70,7 @@ function keyRepository(initial: Partial<KeyRow> | null) {
     rekeyUserData: mock(
       async (
         _userId: string,
-        _payloads: Record<string, Record<string, string | null>[]>,
-        _startingAmount: string | null,
+        _payload: Record<string, Record<string, string | null>[]>,
         keyCheck: string,
       ) => write({ key_check: keyCheck }),
     ),
@@ -605,10 +604,6 @@ describe('AesGcmCryptoService', () => {
         { asset_transfer: [{ ...mine, amount: 'stored' }] },
       ],
       [
-        'a starting amount',
-        { user_reconciliation: [{ ...mine, starting_amount: 'stored' }] },
-      ],
-      [
         'the 1,001st month',
         {
           monthly_budget: Array.from({ length: 1_001 }, (_, index) => ({
@@ -990,7 +985,7 @@ describe('AesGcmCryptoService', () => {
         dataClient(tables),
       );
       expect(keys.rekeyUserData).toHaveBeenCalledTimes(1);
-      const [userId, payloads, startingAmount, storedKeyCheck] =
+      const [userId, payload, storedKeyCheck] =
         keys.rekeyUserData.mock.calls[0]!;
       expect(userId).toBe(USER);
       expect(storedKeyCheck).toBe(keyCheck);
@@ -998,9 +993,8 @@ describe('AesGcmCryptoService', () => {
       const read = (value: string | null) =>
         value && service.decryptAmount(value, newDek);
       return {
-        startingAmount: read(startingAmount),
         rows: Object.fromEntries(
-          Object.entries(payloads).map(([name, rows]) => [
+          Object.entries(payload).map(([name, rows]) => [
             name,
             rows.map(({ id, ...amounts }) =>
               Object.fromEntries([
@@ -1028,7 +1022,7 @@ describe('AesGcmCryptoService', () => {
         original_amount: null,
       };
 
-      const { rows, startingAmount, logged } = await rekeyed({
+      const { rows, logged } = await rekeyed({
         monthly_budget: [budget, { ...foreign, ending_balance: old(1) }],
         template: [template, foreign],
         budget_line: [
@@ -1088,18 +1082,14 @@ describe('AesGcmCryptoService', () => {
           },
           { ...foreign, amount: old(1) },
         ],
-        user_reconciliation: [
-          { user_id: 'another-user', starting_amount: old(1) },
-          { ...mine, starting_amount: old(3_100.25) },
-        ],
       });
 
       expect(rows).toEqual({
-        p_monthly_budgets: [{ id: uuid(1), ending_balance: 1 }],
-        p_budget_lines: [{ id: uuid(3), amount: 2, original_amount: 3 }],
-        p_transactions: [{ id: uuid(4), amount: 4, original_amount: null }],
-        p_template_lines: [{ id: uuid(5), amount: 5, original_amount: 6 }],
-        p_savings_goals: [
+        monthly_budget: [{ id: uuid(1), ending_balance: 1 }],
+        budget_line: [{ id: uuid(3), amount: 2, original_amount: 3 }],
+        transaction: [{ id: uuid(4), amount: 4, original_amount: null }],
+        template_line: [{ id: uuid(5), amount: 5, original_amount: 6 }],
+        savings_goal: [
           {
             id: uuid(6),
             target_amount: 7,
@@ -1107,14 +1097,13 @@ describe('AesGcmCryptoService', () => {
             initial_amount: 9,
           },
         ],
-        p_plan_withdrawals: [{ id: uuid(7), amount: 4_500 }],
-        p_asset_snapshots: [{ id: uuid(8), value: -12_500.5 }],
-        p_asset_transfers: [
+        savings_goal_plan_withdrawal: [{ id: uuid(7), amount: 4_500 }],
+        asset_snapshot: [{ id: uuid(8), value: -12_500.5 }],
+        asset_transfer: [
           { id: uuid(9), amount: 600 },
           { id: uuid(10), amount: 3_000.5 },
         ],
       });
-      expect(startingAmount).toBe(3_100.25);
       expect(logged).toEqual([
         {
           userId: USER,
@@ -1128,19 +1117,10 @@ describe('AesGcmCryptoService', () => {
             savings_goal_plan_withdrawal: 1,
             asset_snapshot: 1,
             asset_transfer: 2,
-            user_reconciliation: 1,
           },
         },
         'All user data re-encrypted',
       ]);
-    });
-
-    it('sends no starting amount when the user has none', async () => {
-      const { startingAmount } = await rekeyed({
-        user_reconciliation: [{ user_id: USER, starting_amount: null }],
-      });
-
-      expect(startingAmount).toBeNull();
     });
 
     const manyMonths = Array.from({ length: 1_001 }, (_, index) => ({
@@ -1152,7 +1132,7 @@ describe('AesGcmCryptoService', () => {
     it('moves the rows after the 1,000th too', async () => {
       const { rows } = await rekeyed({ monthly_budget: manyMonths });
 
-      expect(rows.p_monthly_budgets).toEqual(
+      expect(rows.monthly_budget).toEqual(
         manyMonths.map(({ id }, index) => ({ id, ending_balance: index })),
       );
     });
@@ -1166,12 +1146,6 @@ describe('AesGcmCryptoService', () => {
       [
         'an asset value',
         { asset_snapshot: [{ ...template, value: unreadable }] },
-      ],
-      [
-        'the starting amount',
-        {
-          user_reconciliation: [{ user_id: USER, starting_amount: unreadable }],
-        },
       ],
     ])(
       'writes nothing when %s does not open with the old key',

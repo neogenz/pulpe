@@ -26,7 +26,7 @@ import { DEMO_CLIENT_KEY_BUFFER } from '../../domain/encryption.constants';
 import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
 import {
   ENCRYPTED_TABLES,
-  rekeyPayloadsSchema,
+  rekeyPayloadSchema,
   type EncryptedRow,
 } from '../persistence/schemas/rpc-payload.schemas';
 import { ClsService } from 'nestjs-cls';
@@ -701,21 +701,18 @@ export class AesGcmCryptoService {
     newDek: Buffer,
     supabase: AuthenticatedSupabaseClient,
   ): Promise<string> {
-    const { tables, startingAmount } = await this.#readEncryptedData(
-      userId,
-      supabase,
-    );
+    const tables = await this.#readEncryptedData(userId, supabase);
     // Strict: one amount the old key does not open stops the rekey before any write.
     const rekey = (ciphertext: string | null | undefined) =>
       ciphertext
         ? this.encryptAmount(this.decryptAmount(ciphertext, oldDek), newDek)
         : null;
 
-    const payloads = parseRpcPayload(
-      rekeyPayloadsSchema,
+    const payload = parseRpcPayload(
+      rekeyPayloadSchema,
       Object.fromEntries(
-        tables.map(({ rpcArg, columns, rows }) => [
-          rpcArg,
+        tables.map(({ table, columns, rows }) => [
+          table,
           rows.map((row) => ({
             id: row.id,
             ...Object.fromEntries(columns.map((c) => [c, rekey(row[c])])),
@@ -727,23 +724,15 @@ export class AesGcmCryptoService {
     );
     const keyCheck = this.generateKeyCheck(newDek);
 
-    await this.#repository.rekeyUserData(
-      userId,
-      payloads,
-      rekey(startingAmount),
-      keyCheck,
-    );
+    await this.#repository.rekeyUserData(userId, payload, keyCheck);
 
     this.logger.info(
       {
         userId,
         operation: 'rekey.complete',
-        counts: {
-          ...Object.fromEntries(
-            tables.map(({ table, rows }) => [table, rows.length]),
-          ),
-          user_reconciliation: Number(!!startingAmount),
-        },
+        counts: Object.fromEntries(
+          tables.map(({ table, rows }) => [table, rows.length]),
+        ),
       },
       'All user data re-encrypted',
     );
@@ -755,15 +744,9 @@ export class AesGcmCryptoService {
     userId: string,
     supabase: AuthenticatedSupabaseClient,
   ): Promise<boolean> {
-    const { tables, startingAmount } = await this.#readEncryptedData(
-      userId,
-      supabase,
-    );
-    return (
-      startingAmount !== null ||
-      tables.some(({ columns, rows }) =>
-        rows.some((row) => columns.some((column) => row[column] !== null)),
-      )
+    const tables = await this.#readEncryptedData(userId, supabase);
+    return tables.some(({ columns, rows }) =>
+      rows.some((row) => columns.some((column) => row[column] !== null)),
     );
   }
 
@@ -793,40 +776,26 @@ export class AesGcmCryptoService {
       template_id: templateIds,
     };
 
-    const [tables, reconciliation] = await Promise.all([
-      Promise.all(
-        ENCRYPTED_TABLES.map(async ({ table, rpcArg, scope, columns }) => {
-          const names = Object.keys(columns);
-          const rows = await fetchRowsByParentIds(
-            scopes[scope],
-            (ids, from, to) =>
-              // A table name read from a list loses the row type.
-              supabase
-                .from(table as 'budget_line')
-                .select(['id', ...names].join(', '))
-                .in(scope, ids)
-                .order('id', { ascending: true })
-                .range(from, to) as unknown as PromiseLike<{
-                data: EncryptedRow[] | null;
-                error: unknown;
-              }>,
-          );
-          return { table, rpcArg, columns: names, rows };
-        }),
-      ),
-      fetchAllPages((from, to) =>
-        supabase
-          .from('user_reconciliation')
-          .select('starting_amount')
-          .eq('user_id', userId)
-          .order('user_id', { ascending: true })
-          .range(from, to),
-      ),
-    ]);
-    return {
-      tables,
-      startingAmount: reconciliation[0]?.starting_amount ?? null,
-    };
+    return Promise.all(
+      ENCRYPTED_TABLES.map(async ({ table, scope, columns }) => {
+        const names = Object.keys(columns);
+        const rows = await fetchRowsByParentIds(
+          scopes[scope],
+          (ids, from, to) =>
+            // A table name read from a list loses the row type.
+            supabase
+              .from(table as 'budget_line')
+              .select(['id', ...names].join(', '))
+              .in(scope, ids)
+              .order('id', { ascending: true })
+              .range(from, to) as unknown as PromiseLike<{
+              data: EncryptedRow[] | null;
+              error: unknown;
+            }>,
+        );
+        return { table, columns: names, rows };
+      }),
+    );
   }
 
   #invalidateUserDEKCache(userId: string): void {

@@ -262,12 +262,13 @@ BEGIN
     RAISE EXCEPTION 'FAIL: the copied expense must keep its account and its separated asset, found %', v_count;
   END IF;
 
-  -- ---------- 5. generate_budgets_from_template carries it over several months ----------
-  v_result := public.generate_budgets_from_template(
-    v_owner_id, v_template_id, 2, 2029, 3, '{}'::jsonb
+  -- ---------- 5. create_budgets_from_template carries it over several months ----------
+  v_result := public.create_budgets_from_template(
+    v_owner_id, v_template_id,
+    '[{"month":2,"year":2029,"description":""},{"month":3,"year":2029,"description":""},{"month":4,"year":2029,"description":""}]'
   );
-  SELECT array_agg(value::uuid) INTO v_budget_ids
-  FROM jsonb_array_elements_text(v_result -> 'created_budget_ids');
+  SELECT array_agg((budget ->> 'id')::uuid) INTO v_budget_ids
+  FROM jsonb_array_elements(v_result -> 'budgets') AS budget;
   IF coalesce(array_length(v_budget_ids, 1), 0) <> 3 THEN
     RAISE EXCEPTION 'FAIL: expected 3 generated budgets, got %', v_result;
   END IF;
@@ -287,12 +288,12 @@ BEGIN
 
   v_budget_ids := v_budget_ids || v_budget_id;
 
-  -- ---------- 6. apply_template_line_operations ----------
+  -- ---------- 6. apply_template_line_operations_with_tags ----------
   -- Create: the new line and its propagated copies carry the asset.
-  PERFORM public.apply_template_line_operations(
-    template_id := v_template_id,
-    budget_ids := v_budget_ids,
-    created_lines := jsonb_build_array(jsonb_build_object(
+  PERFORM public.apply_template_line_operations_with_tags(
+    p_template_id := v_template_id,
+    p_budget_ids := v_budget_ids,
+    p_created_lines := jsonb_build_array(jsonb_build_object(
       'id', v_new_line, 'name', 'New', 'amount', 'c', 'kind', 'saving',
       'recurrence', 'fixed', 'asset_id', v_livret_id
     ))
@@ -306,10 +307,10 @@ BEGIN
   END IF;
 
   -- Update without the asset_id key keeps the link on both sides.
-  PERFORM public.apply_template_line_operations(
-    template_id := v_template_id,
-    budget_ids := v_budget_ids,
-    updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_saving, 'name', 'Renamed'))
+  PERFORM public.apply_template_line_operations_with_tags(
+    p_template_id := v_template_id,
+    p_budget_ids := v_budget_ids,
+    p_updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_saving, 'name', 'Renamed'))
   );
   SELECT count(*) INTO v_count FROM public.budget_line
   WHERE template_line_id = v_line_saving AND name = 'Renamed' AND asset_id = v_livret_id;
@@ -320,10 +321,10 @@ BEGIN
   END IF;
 
   -- Update with a new asset, then with null.
-  PERFORM public.apply_template_line_operations(
-    template_id := v_template_id,
-    budget_ids := v_budget_ids,
-    updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_saving, 'asset_id', v_compte_id))
+  PERFORM public.apply_template_line_operations_with_tags(
+    p_template_id := v_template_id,
+    p_budget_ids := v_budget_ids,
+    p_updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_saving, 'asset_id', v_compte_id))
   );
   SELECT count(*) INTO v_count FROM public.budget_line
   WHERE template_line_id = v_line_saving AND asset_id = v_compte_id;
@@ -332,10 +333,10 @@ BEGIN
   THEN
     RAISE EXCEPTION 'FAIL: an updated asset must reach the template line and 4 budgets, found %', v_count;
   END IF;
-  PERFORM public.apply_template_line_operations(
-    template_id := v_template_id,
-    budget_ids := v_budget_ids,
-    updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_expense, 'asset_id', NULL))
+  PERFORM public.apply_template_line_operations_with_tags(
+    p_template_id := v_template_id,
+    p_budget_ids := v_budget_ids,
+    p_updated_lines := jsonb_build_array(jsonb_build_object('id', v_line_expense, 'asset_id', NULL))
   );
   SELECT count(*) INTO v_count FROM public.budget_line
   WHERE template_line_id = v_line_expense AND asset_id IS NULL;
@@ -347,19 +348,19 @@ BEGIN
 
   -- Another user's asset or a wrong direction aborts everything.
   PERFORM public.test_expect_refusal(format(
-    $f$SELECT public.apply_template_line_operations(
-         template_id := %L,
-         budget_ids := %L::uuid[],
-         created_lines := jsonb_build_array(jsonb_build_object(
+    $f$SELECT public.apply_template_line_operations_with_tags(
+         p_template_id := %L,
+         p_budget_ids := %L::uuid[],
+         p_created_lines := jsonb_build_array(jsonb_build_object(
            'id', gen_random_uuid(), 'name', 'x', 'amount', 'c', 'kind', 'saving',
            'recurrence', 'fixed', 'asset_id', %L))
        )$f$,
     v_template_id, v_budget_ids, v_other_asset_id), 'Asset access denied');
   PERFORM public.test_expect_refusal(format(
-    $f$SELECT public.apply_template_line_operations(
-         template_id := %L,
-         budget_ids := %L::uuid[],
-         created_lines := jsonb_build_array(jsonb_build_object(
+    $f$SELECT public.apply_template_line_operations_with_tags(
+         p_template_id := %L,
+         p_budget_ids := %L::uuid[],
+         p_created_lines := jsonb_build_array(jsonb_build_object(
            'id', gen_random_uuid(), 'name', 'x', 'amount', 'c', 'kind', 'saving',
            'recurrence', 'fixed', 'asset_id', %L))
        )$f$,
@@ -523,8 +524,8 @@ BEGIN
   -- an empty search_path and keep EXECUTE for authenticated and service_role.
   FOREACH v_signature IN ARRAY ARRAY[
     'public.create_budget_from_template(uuid,uuid,integer,integer,text,uuid[])',
-    'public.generate_budgets_from_template(uuid,uuid,integer,integer,integer,jsonb)',
-    'public.apply_template_line_operations(uuid,uuid[],uuid[],jsonb,jsonb)',
+    'public.create_budgets_from_template(uuid,uuid,jsonb,jsonb,boolean)',
+    'public.apply_template_line_operations_with_tags(uuid,uuid[],uuid[],jsonb,jsonb,jsonb)',
     'public.create_budget_lines_spread(uuid,jsonb,uuid,uuid)',
     'public.create_template_with_lines(uuid,text,text,boolean,jsonb)',
     'public.update_budget_line_with_tags(uuid,jsonb,uuid[])',

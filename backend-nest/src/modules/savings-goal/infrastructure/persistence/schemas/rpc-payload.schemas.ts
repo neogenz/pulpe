@@ -37,7 +37,7 @@ export const applySavingsGoalPlanWithdrawalListSchema = z.array(
   applySavingsGoalPlanWithdrawalSchema,
 );
 
-// reconcile_savings_goal_target_date (PUL-313) — le repository chiffre tous
+// release_savings_goal_lines, `p_goal_patch` (PUL-313) — le repository chiffre tous
 // les montants avant de franchir la frontière RPC. `target_date` est requis :
 // cette commande n'existe que pour une échéance non nulle avancée.
 export const reconcileSavingsGoalTargetDatePatchSchema = z

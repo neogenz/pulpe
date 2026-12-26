@@ -6,9 +6,7 @@ export const DEMO_RETENTION_HOURS = 24;
  *
  * `envelopeName` is the prévision Épargne feeding the goal — a reached goal is
  * fed by nothing. `monthsUntilTarget` is null for an open-ended plan and
- * negative for a deadline already behind us. `priority` is deliberately absent:
- * the savings-goal module never writes it, so seeding it would show the
- * prospect a state the app itself cannot produce.
+ * negative for a deadline already behind us.
  *
  * A funded goal's deadline must reach past the last seeded month: the
  * `enforce_savings_goal_line_link` trigger rejects a prévision linked beyond it,

@@ -16,8 +16,8 @@ export const createBudgetsFromTemplateResponseSchema = z.strictObject({
   budgets: z.array(createdBudgetSchema).min(1),
 });
 
-export const generateBudgetsFromTemplateResponseSchema = z.strictObject({
-  created_budget_ids: z.array(z.string().uuid()),
+export const createMissingBudgetsFromTemplateResponseSchema = z.strictObject({
+  budgets: z.array(createdBudgetSchema),
   skipped_months: z.array(
     z.strictObject({
       month: z.number().int().min(1).max(12),
@@ -26,11 +26,11 @@ export const generateBudgetsFromTemplateResponseSchema = z.strictObject({
   ),
 });
 
-const generatedBudgetIdsSchema = z.object({
-  created_budget_ids: z.array(z.string().uuid()),
+const createdBudgetIdsSchema = z.object({
+  budgets: z.array(z.object({ id: z.string().uuid() })),
 });
 
-export function extractGeneratedBudgetIds(data: unknown): string[] {
-  const result = generatedBudgetIdsSchema.safeParse(data);
-  return result.success ? result.data.created_budget_ids : [];
+export function extractCreatedBudgetIds(data: unknown): string[] {
+  const result = createdBudgetIdsSchema.safeParse(data);
+  return result.success ? result.data.budgets.map(({ id }) => id) : [];
 }

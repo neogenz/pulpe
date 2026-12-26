@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { RekeyPayloads } from './schemas/rpc-payload.schemas';
+import type { RekeyPayload } from './schemas/rpc-payload.schemas';
 
 /**
  * Every access uses the service role, which skips row level security: each
@@ -115,16 +115,14 @@ export class SupabaseEncryptionKeyRepository {
    */
   async rekeyUserData(
     userId: string,
-    payloads: RekeyPayloads,
-    startingAmount: string | null,
+    payload: RekeyPayload,
     keyCheck: string,
   ): Promise<void> {
     const { error } = await this.supabaseService
       .getServiceRoleClient()
-      .rpc('rekey_user_encrypted_data_with_asset_transfers', {
-        ...payloads,
+      .rpc('rekey_user_encrypted_data', {
         p_user_id: userId,
-        p_starting_amount: startingAmount ?? undefined,
+        p_payload: payload,
         p_key_check: keyCheck,
       });
 

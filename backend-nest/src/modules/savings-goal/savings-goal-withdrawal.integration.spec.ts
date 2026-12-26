@@ -84,6 +84,7 @@ describeWithDatabase(
       return {
         authUser,
         goalRepo,
+        txRepo,
         create: new CreateTransactionUseCase(
           txRepo,
           currencyStub,
@@ -100,12 +101,7 @@ describeWithDatabase(
           userRepoStub,
           logger,
         ),
-        remove: new RemoveTransactionUseCase(
-          txRepo,
-          recalcStub,
-          policy,
-          logger,
-        ),
+        remove: new RemoveTransactionUseCase(txRepo, recalcStub, logger),
         toggle: new ToggleTransactionCheckUseCase(txRepo, logger),
         progress: new GetSavingsGoalProgressUseCase(
           goalRepo,
@@ -264,6 +260,53 @@ describeWithDatabase(
       await suite.remove.execute(income.id, suite.authUser);
       expect(await confirmedOf(goalId)).toBe(10_000);
       expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
+    });
+
+    it('gives the money back once when two deletions race, and refuses a balance read before them', async () => {
+      const goalId = await seedGoal('Deux suppressions', 1_000);
+      const income = await withdraw(goalId, 400);
+      const { balanceRevision } = await suite.goalRepo.findLedger(goalId);
+
+      await Promise.all([
+        suite.remove.execute(income.id, suite.authUser),
+        suite.remove.execute(income.id, suite.authUser),
+      ]);
+
+      expect(await confirmedOf(goalId)).toBe(1_000);
+      await expect(
+        suite.txRepo.insertWithdrawal(
+          {
+            budgetId,
+            name: 'Solde périmé',
+            amount: 600,
+            kind: 'income',
+            transactionDate: new Date().toISOString(),
+            sourceSavingsGoalId: goalId,
+          },
+          balanceRevision,
+        ),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT.code,
+      });
+    });
+
+    it('answers the tags of the income it checks or edits', async () => {
+      const goalId = await seedGoal('Étiquettes', 1_000);
+      const income = await withdraw(goalId, 400);
+      const tagId = randomUUID();
+      await ok(
+        db.admin
+          .from('tag')
+          .insert({ id: tagId, user_id: userId, name: 'Toit' }),
+      );
+      const edit = (dto: Parameters<typeof suite.update.execute>[1]) =>
+        suite.update.execute(income.id, dto, suite.authUser);
+
+      expect((await edit({ tagIds: [tagId] })).tagIds).toEqual([tagId]);
+      expect((await edit({ name: 'Toiture' })).tagIds).toEqual([tagId]);
+      const checked = await suite.toggle.execute(income.id, suite.authUser);
+      expect(checked.tagIds).toEqual([tagId]);
+      expect((await edit({ tagIds: [] })).tagIds).toEqual([]);
     });
 
     it('leaves the stock alone when the income is checked or unchecked', async () => {

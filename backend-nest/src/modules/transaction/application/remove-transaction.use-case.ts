@@ -6,16 +6,13 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
-import type { TransactionMutationContext } from '../domain/transaction.entity';
 
 @Injectable()
 export class RemoveTransactionUseCase {
   constructor(
     private readonly repo: SupabaseTransactionRepository,
     private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
-    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyService,
     @InjectPinoLogger(RemoveTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -40,7 +37,14 @@ export class RemoveTransactionUseCase {
     }
     const budgetId = context?.budgetId ?? null;
 
-    await this.#deleteRow(id, context, user);
+    // A withdrawal needs no balance guard: its goal's stock is the sum of the
+    // rows, so the money comes back once whoever deletes it.
+    await this.repo.delete(
+      id,
+      context?.sourceSavingsGoalId
+        ? ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED
+        : ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+    );
 
     if (budgetId) {
       await recalculateAfterCommit(
@@ -56,30 +60,5 @@ export class RemoveTransactionUseCase {
       { transactionId: id, userId: user.id, operation: 'transaction.remove' },
       'Transaction deleted',
     );
-  }
-
-  /**
-   * Supprimer un retrait rend son montant au pot : la suppression passe donc
-   * par le même verrou que la création. `debit: 0` — rien n'est prélevé, mais
-   * la révision reste vérifiée, sinon deux suppressions concurrentes du même
-   * retrait le rendraient deux fois. Un lien CASSÉ (objectif supprimé) n'a
-   * plus de solde à défendre et repart par le chemin ordinaire.
-   */
-  async #deleteRow(
-    id: string,
-    context: TransactionMutationContext | null,
-    user: AuthenticatedUser,
-  ): Promise<void> {
-    if (!context?.sourceSavingsGoalId) {
-      await this.repo.delete(id);
-      return;
-    }
-    await this.withdrawalPolicy.runAgainstBalance({
-      goalId: context.sourceSavingsGoalId,
-      debit: 0,
-      user,
-      write: (expectedRevision) =>
-        this.repo.deleteWithdrawal(id, expectedRevision),
-    });
   }
 }

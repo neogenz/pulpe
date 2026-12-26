@@ -1,6 +1,6 @@
 /**
- * create_budgets_from_template — the spread path that provisions several
- * missing months in one transaction.
+ * create_budgets_from_template — several months in one transaction, for the
+ * spread and for the generation of the missing months.
  *
  * Exercises the real local Postgres (RLS + auth.uid()), not mocks.
  */
@@ -194,5 +194,37 @@ describeWithDatabase('create_budgets_from_template (RPC integration)', (db) => {
 
     expect(results.map((result) => result.error)).toEqual([null, null]);
     expect(await budgetsOf(user.id)).toHaveLength(24);
+  });
+
+  // In opposite orders, each call would wait for a month the other just created.
+  it('lets two concurrent batches fill the same months, each month created once', async () => {
+    const user = await makeUserWithTemplate();
+    const months = Array.from({ length: 12 }, (_, i) => period(i + 1, 2095));
+    const fill = (periods: typeof months) =>
+      user.client.rpc('create_budgets_from_template', {
+        p_user_id: user.id,
+        p_template_id: user.templateId,
+        p_periods: periods,
+        p_skip_existing: true,
+      });
+
+    const results = await Promise.all([
+      fill(months),
+      fill([...months].reverse()),
+    ]);
+
+    expect(results.map((result) => result.error)).toEqual([null, null]);
+    expect(await budgetsOf(user.id)).toHaveLength(12);
+    const sizes = results.map(({ data }) => {
+      const answer = data as {
+        budgets: unknown[];
+        skipped_months: unknown[];
+      };
+      return [answer.budgets.length, answer.skipped_months.length];
+    });
+    expect(sizes.sort((x, y) => x[0] - y[0])).toEqual([
+      [0, 12],
+      [12, 0],
+    ]);
   });
 });

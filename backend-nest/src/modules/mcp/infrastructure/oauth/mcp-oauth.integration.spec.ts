@@ -475,7 +475,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           'POST',
         ],
         [
-          '/rest/v1/rpc/reconcile_savings_goal_target_date',
+          '/rest/v1/rpc/release_savings_goal_lines',
           { p_user_id: owners[0].id },
           'POST',
         ],

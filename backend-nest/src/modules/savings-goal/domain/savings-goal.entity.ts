@@ -101,6 +101,8 @@ export interface SavingsGoalTargetDateReconciliationCommand {
     budgetLineIds: string[];
   };
   expectedTargetDate: string;
+  /** The first month whose lines the new date releases. */
+  minPeriodIndex: number;
 }
 
 export interface SavingsGoalTargetDateReconciliationResult {
@@ -117,7 +119,7 @@ export interface SavingsGoalDeletionResult {
  * Une mutation de retrait, décrite par son effet sur le stock plutôt que par
  * son verbe. Création : `debit` = montant, pas de `creditBack`. Édition :
  * `creditBack` = ancien montant, `debit` = nouveau (le disponible est donc
- * `confirmé + ancien`). Suppression : `debit` = 0.
+ * `confirmé + ancien`).
  *
  * `write` reçoit la révision de solde lue pendant la validation et la porte
  * jusqu'à la RPC, seule à pouvoir refuser une écriture devenue périmée : les

@@ -8,9 +8,8 @@ import {
 // ----------------------------------------------------------------------------
 // create_template_with_lines — p_lines JSONB item shape
 //
-// Matches SQL access `line->>'name' | 'amount' | 'kind' | 'recurrence' |
-// 'description' | 'original_amount' | 'original_currency' | 'target_currency'
-// | 'exchange_rate'` (see migration 20260427120000_create_template_with_lines_fx_columns).
+// The keys are the columns the SQL function reads; it ignores any other, so a
+// key missing here is a column written NULL.
 // `amount` + `original_amount` are AES-256-GCM ciphertexts produced through
 // ENCRYPTION_PORT. `exchange_rate` is a finite positive number or null.
 // ----------------------------------------------------------------------------
@@ -39,11 +38,8 @@ export const createTemplateLinesRpcPayloadSchema = z.array(
 );
 
 // ----------------------------------------------------------------------------
-// apply_template_line_operations — updated_lines / created_lines JSONB shape
+// apply_template_line_operations_with_tags — updated_lines / created_lines JSONB shape
 //
-// Matches SQL access `line->>'id' | 'name' | 'amount' | 'kind' | 'recurrence'
-// | 'original_amount' | 'original_currency' | 'target_currency' |
-// 'exchange_rate'` (see migration 20260417120000_rpcs_copy_currency_columns).
 // `amount` + `original_amount` are ciphertexts. `exchange_rate` is a finite
 // positive number or null.
 // ----------------------------------------------------------------------------
@@ -78,7 +74,7 @@ export const applyTemplateLineOperationsListSchema = z.array(
 );
 
 // ----------------------------------------------------------------------------
-// bulk_replace_template_line_tags_and_sync — p_line_tag_pairs JSONB shape
+// apply_template_line_operations_with_tags — p_line_tag_pairs JSONB shape
 // ----------------------------------------------------------------------------
 export const bulkReplaceTemplateLineTagsItemSchema = z
   .object({

@@ -4,15 +4,14 @@ import {
 } from '@common/constants/error-definitions';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 
-interface ReplaceTagLinksParams {
+interface LinkTagsParams {
   entityId: string;
   operation: string;
   fallbackErrorDef: ErrorDefinition;
 }
 
-interface AtomicTaggedUpdateParams extends ReplaceTagLinksParams {
+interface AtomicTaggedUpdateParams extends LinkTagsParams {
   /** Named to the client when a concurrent write wins. */
   resource: string;
   parentNotFoundMessage: string;
@@ -20,30 +19,20 @@ interface AtomicTaggedUpdateParams extends ReplaceTagLinksParams {
   duplicateErrorDef?: ErrorDefinition;
 }
 
-interface TagRpcError {
+interface TagWriteError {
   code?: string;
   message?: string;
 }
 
-type TagJunctionConfig =
-  | {
-      junctionTable: 'transaction_tag';
-      fkColumn: 'transaction_id';
-    }
-  | {
-      junctionTable: 'budget_line_tag';
-      fkColumn: 'budget_line_id';
-    };
-
 /** The tag does not exist, or belongs to someone else. */
-const isTagRefused = (error: TagRpcError): boolean =>
+const isTagRefused = (error: TagWriteError): boolean =>
   error.code === '23503' || error.code === '42501';
 
-export async function replaceTagLinks(
-  rpc: PromiseLike<{ error: TagRpcError | null }>,
-  { entityId, operation, fallbackErrorDef }: ReplaceTagLinksParams,
+export async function linkTags(
+  insert: PromiseLike<{ error: TagWriteError | null }>,
+  { entityId, operation, fallbackErrorDef }: LinkTagsParams,
 ): Promise<void> {
-  const { error } = await rpc;
+  const { error } = await insert;
 
   if (!error) return;
   const context = { operation, entityId };
@@ -53,7 +42,7 @@ export async function replaceTagLinks(
 }
 
 export async function updateTaggedEntity<Row>(
-  rpc: PromiseLike<{ data: Row | null; error: TagRpcError | null }>,
+  rpc: PromiseLike<{ data: Row | null; error: TagWriteError | null }>,
   params: AtomicTaggedUpdateParams,
 ): Promise<Row> {
   const { data, error } = await rpc;
@@ -84,23 +73,4 @@ export async function updateTaggedEntity<Row>(
     },
   );
   throw queryFailed(params.fallbackErrorDef, error, context, details);
-}
-
-export async function fetchTagIds(
-  supabase: AuthenticatedSupabaseClient,
-  config: TagJunctionConfig,
-  entityId: string,
-  operation: string,
-  fallbackErrorDef: ErrorDefinition,
-): Promise<string[]> {
-  const { data, error } = await supabase
-    .from(config.junctionTable)
-    .select('tag_id')
-    .eq(config.fkColumn, entityId);
-
-  if (error) {
-    throw queryFailed(fallbackErrorDef, error, { operation, entityId });
-  }
-
-  return ((data ?? []) as { tag_id: string }[]).map((link) => link.tag_id);
 }

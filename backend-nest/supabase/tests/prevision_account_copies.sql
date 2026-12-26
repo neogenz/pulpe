@@ -1,6 +1,6 @@
 -- The account of a prévision through every RPC that copies or rewrites its
 -- columns (PUL-378): `create_budget_from_template` (CA31),
--- `apply_template_line_operations` and its propagation (CA22),
+-- `apply_template_line_operations_with_tags` and its propagation (CA22),
 -- `create_budget_lines_spread` (CA23), `create_template_with_lines` and
 -- `update_template_line_with_tags`. Run as the owner (`authenticated`).
 -- Rolled back at the end.
@@ -73,7 +73,7 @@ BEGIN
   UPDATE public.budget_line SET is_manually_adjusted = true
   WHERE budget_id = v_dec AND template_line_id = v_loyer;
 
-  PERFORM public.apply_template_line_operations(
+  PERFORM public.apply_template_line_operations_with_tags(
     v_template_id,
     ARRAY[v_nov, v_dec],
     ARRAY[]::uuid[],
@@ -113,7 +113,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL [2e]: a created line must carry its account (% prévisions)', v_count;
   END IF;
   -- An explicit null clears it on the line and the prévisions that follow.
-  PERFORM public.apply_template_line_operations(
+  PERFORM public.apply_template_line_operations_with_tags(
     v_template_id, ARRAY[v_nov], ARRAY[]::uuid[],
     jsonb_build_array(jsonb_build_object('id', v_loyer, 'account_id', NULL)),
     '[]'::jsonb);
@@ -121,7 +121,7 @@ BEGIN
       WHERE budget_id = v_nov AND template_line_id = v_loyer) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL [2f]: an explicit null must clear the propagated account';
   END IF;
-  RAISE NOTICE 'PASS [2] apply_template_line_operations writes and propagates the account (CA22)';
+  RAISE NOTICE 'PASS [2] apply_template_line_operations_with_tags writes and propagates the account (CA22)';
 
   -- ---------- 3. CA23: each occurrence of a spread carries the account ----------
   INSERT INTO public.monthly_budget (id, user_id, template_id, month, year, description)

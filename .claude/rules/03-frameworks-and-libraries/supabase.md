@@ -125,14 +125,14 @@ copy table lists into rules.
 Prefer invoker rights plus RLS. When an atomic operation requires a privileged boundary, use
 `SECURITY DEFINER` with explicit authorization checks, an empty `search_path`, schema-qualified
 objects, and least-privilege grants. Follow ADR-0013 and a current hardened migration such as
-`backend-nest/supabase/migrations/20260808170000_harden_savings_goal_plan_concurrency_and_rekey.sql`;
+`backend-nest/supabase/migrations/20261225110000_savings_goal_plan_one_function.sql`;
 do not copy privileged function bodies from prose examples.
 
 Call from NestJS: `await supabase.rpc('function_name', { ...params })`
 
 ## RPC JSONB Parameters — Zod Required
 
-Supabase generate `Args` type of every RPC with `Json` (opaque, ≈ `any`) for JSONB params. Compiler can't catch key typo — and `jsonb_to_recordset` silently map unknown keys to NULL, corrupts encrypted columns without raising.
+Supabase generate `Args` type of every RPC with `Json` (opaque, ≈ `any`) for JSONB params. Compiler can't catch key typo — and `jsonb_populate_recordset` silently map unknown keys to NULL, corrupts encrypted columns without raising.
 
 **Rule:** any RPC with JSONB param containing ciphertexts MUST have strict Zod schema validating shape before `supabase.rpc(...)`.
 

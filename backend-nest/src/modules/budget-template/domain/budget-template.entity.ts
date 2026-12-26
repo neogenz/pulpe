@@ -67,7 +67,7 @@ export interface CreateTemplateWithLinesInput {
   lines: TemplateLineCreateInput[];
 }
 
-/** One line of `apply_template_line_operations`: a created line carries every field, an updated one what changes. */
+/** One line of `apply_template_line_operations_with_tags`: a created line carries every field, an updated one what changes. */
 export type TemplateLineRpcUpdate = TemplateLineUpdatePatch & {
   id: string;
   /** Budget occurrences skipped when this line is first propagated. */

@@ -161,7 +161,7 @@ BEGIN
   INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, account_id, asset_id)
   VALUES (v_budget_id, 'Épargne mensuelle', 'c', 'saving', 'fixed', v_compte_id, v_livret_id);
 
-  -- ---------- 3. list_asset_movements ----------
+  -- ---------- 3. list_asset_movements_for ----------
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, checked_at, account_id, asset_id)
   VALUES
     (v_line_after, v_budget_id, 'Checked after', 'c', 'expense', 'one_off', v_after, v_compte_id, NULL),
@@ -182,7 +182,7 @@ BEGIN
 
   SELECT array_agg(m.movement || ':' || m.id ORDER BY m.movement, m.id)
   INTO v_listed
-  FROM public.list_asset_movements(v_since) m;
+  FROM public.list_asset_movements_for(v_since) m;
 
   IF v_listed IS DISTINCT FROM (
     SELECT array_agg(x ORDER BY x) FROM unnest(ARRAY[
@@ -194,23 +194,23 @@ BEGIN
       'free:' || v_free_after
     ]) x
   ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements returned %', v_listed;
+    RAISE EXCEPTION 'FAIL: list_asset_movements_for returned %', v_listed;
   END IF;
 
   -- Each row carries what the formula reads.
   IF NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_real_before AND m.budget_line_id = v_line_real_after
       AND m.checked_at = v_before AND m.amount = 'c'
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_line_asset_after AND m.asset_id = v_livret_id
       AND m.account_id IS NULL AND m.kind = 'saving'
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_free_after AND m.account_id = v_compte_id
   ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements lost a column';
+    RAISE EXCEPTION 'FAIL: list_asset_movements_for lost a column';
   END IF;
 
   -- ---------- 4. CA46: freed movements take the account, in the same statement ----------
@@ -239,7 +239,7 @@ BEGIN
   END IF;
   -- The checked one is now a free movement on Revolut.
   IF NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.movement = 'free' AND m.id = v_courses_real_1 AND m.account_id = v_revolut_id
   ) THEN
     RAISE EXCEPTION 'FAIL: CA46 freed movement must be read as a free movement';
@@ -278,8 +278,7 @@ DECLARE
   v_owner_id uuid := current_setting('test.owner_id')::uuid;
   v_definition text;
 BEGIN
-  -- The guard is a hardened definer no API role can call; the read is invoker
-  -- rights with an empty search_path, closed to anon.
+  -- The guard is a hardened definer no API role can call.
   SELECT pg_get_functiondef(p.oid) INTO v_definition
   FROM pg_proc p
   WHERE p.oid = to_regprocedure('public.enforce_account_link()')
@@ -292,19 +291,6 @@ BEGIN
     OR has_function_privilege('anon', 'public.enforce_account_link()', 'EXECUTE')
   THEN
     RAISE EXCEPTION 'FAIL: the guard function must not be executable by API roles';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_proc p
-    WHERE p.oid = to_regprocedure('public.list_asset_movements(timestamptz)')
-      AND NOT p.prosecdef
-      AND 'search_path=""' = ANY(p.proconfig)
-  ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements must stay SECURITY INVOKER with an empty search_path';
-  END IF;
-  IF has_function_privilege('anon', 'public.list_asset_movements(timestamptz)', 'EXECUTE')
-    OR NOT has_function_privilege('authenticated', 'public.list_asset_movements(timestamptz)', 'EXECUTE')
-  THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements must be callable by authenticated only';
   END IF;
 
   -- A user deletion cascades through prévisions with an account and their

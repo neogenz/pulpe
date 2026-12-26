@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { ENCRYPTED_TABLES, rekeyPayloadsSchema } from './rpc-payload.schemas';
+import { ENCRYPTED_TABLES, rekeyPayloadSchema } from './rpc-payload.schemas';
 
 const CIPHERTEXT = 'A'.repeat(64);
 const ID = '8a0f6c80-1234-4e5f-89ab-111111111111';
@@ -7,65 +7,69 @@ const ID = '8a0f6c80-1234-4e5f-89ab-111111111111';
 // What the database function reads, written out by hand: comparing the list
 // with itself would prove nothing.
 const NULLABLE = {
-  p_budget_lines: ['amount', 'original_amount'],
-  p_transactions: ['amount', 'original_amount'],
-  p_template_lines: ['amount', 'original_amount'],
-  p_savings_goals: [
-    'target_amount',
-    'original_target_amount',
-    'initial_amount',
-  ],
-  p_monthly_budgets: ['ending_balance'],
+  budget_line: ['amount', 'original_amount'],
+  transaction: ['amount', 'original_amount'],
+  template_line: ['amount', 'original_amount'],
+  savings_goal: ['target_amount', 'original_target_amount', 'initial_amount'],
+  monthly_budget: ['ending_balance'],
 };
 const REQUIRED = {
-  p_plan_withdrawals: ['amount'],
-  p_asset_snapshots: ['value'],
-  p_asset_transfers: ['amount'],
+  savings_goal_plan_withdrawal: ['amount'],
+  asset_snapshot: ['value'],
+  asset_transfer: ['amount'],
 };
 const COLUMNS: Record<string, string[]> = { ...NULLABLE, ...REQUIRED };
-const EMPTY = Object.fromEntries(Object.keys(COLUMNS).map((arg) => [arg, []]));
+const EMPTY = Object.fromEntries(
+  Object.keys(COLUMNS).map((table) => [table, []]),
+);
 
 const accepts = (payload: object) =>
-  rekeyPayloadsSchema.safeParse({ ...EMPTY, ...payload }).success;
-const rowOf = (arg: string, value: unknown = CIPHERTEXT) => ({
+  rekeyPayloadSchema.safeParse({ ...EMPTY, ...payload }).success;
+const rowOf = (table: string, value: unknown = CIPHERTEXT) => ({
   id: ID,
-  ...Object.fromEntries(COLUMNS[arg]!.map((column) => [column, value])),
+  ...Object.fromEntries(COLUMNS[table]!.map((column) => [column, value])),
 });
 
-describe('rekeyPayloadsSchema', () => {
+describe('rekeyPayloadSchema', () => {
   it('covers each table once and takes empty lists', () => {
-    expect(ENCRYPTED_TABLES.map((entry) => entry.rpcArg).sort()).toEqual(
+    expect(ENCRYPTED_TABLES.map((entry) => entry.table).sort()).toEqual(
       Object.keys(COLUMNS).sort() as never,
     );
     expect(accepts({})).toBe(true);
-    expect(accepts({ p_unknown: [] })).toBe(false);
-    expect(rekeyPayloadsSchema.safeParse({}).success).toBe(false);
+    expect(accepts({ unknown_table: [] })).toBe(false);
+    expect(rekeyPayloadSchema.safeParse({}).success).toBe(false);
   });
 
-  describe.each(Object.keys(COLUMNS))('%s', (arg) => {
+  describe.each(Object.keys(COLUMNS))('%s', (table) => {
     it('takes the columns the database function reads, as ciphertexts', () => {
-      expect(accepts({ [arg]: [rowOf(arg)] })).toBe(true);
-      expect(accepts({ [arg]: [rowOf(arg, '')] })).toBe(false);
-      expect(accepts({ [arg]: [rowOf(arg, 1500)] })).toBe(false);
+      expect(accepts({ [table]: [rowOf(table)] })).toBe(true);
+      expect(accepts({ [table]: [rowOf(table, '')] })).toBe(false);
+      expect(accepts({ [table]: [rowOf(table, 1500)] })).toBe(false);
     });
 
     it('refuses a missing or an extra key, which SQL would read as NULL', () => {
-      expect(accepts({ [arg]: [{ ...rowOf(arg), ammount: 'x' }] })).toBe(false);
-      for (const column of COLUMNS[arg]!) {
-        const { [column]: _missing, ...row } = rowOf(arg) as Record<
+      expect(accepts({ [table]: [{ ...rowOf(table), ammount: 'x' }] })).toBe(
+        false,
+      );
+      for (const column of COLUMNS[table]!) {
+        const { [column]: _missing, ...row } = rowOf(table) as Record<
           string,
           unknown
         >;
-        expect(accepts({ [arg]: [row] })).toBe(false);
+        expect(accepts({ [table]: [row] })).toBe(false);
       }
     });
 
     it('refuses an id that is not a uuid', () => {
-      expect(accepts({ [arg]: [{ ...rowOf(arg), id: 'nope' }] })).toBe(false);
+      expect(accepts({ [table]: [{ ...rowOf(table), id: 'nope' }] })).toBe(
+        false,
+      );
     });
 
     it('takes a null amount only where the column is nullable', () => {
-      expect(accepts({ [arg]: [rowOf(arg, null)] })).toBe(arg in NULLABLE);
+      expect(accepts({ [table]: [rowOf(table, null)] })).toBe(
+        table in NULLABLE,
+      );
     });
   });
 });

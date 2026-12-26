@@ -204,14 +204,14 @@ describe('SupabaseBudgetRepository', () => {
     it('generates the missing months in one RPC, the goals read once', async () => {
       const generate = query(
         row({
-          created_budget_ids: [BUDGET_ID],
+          budgets: [created(BUDGET_ID, 10)],
           skipped_months: [{ month: 11, year: 2026 }],
         }),
       );
       const repo = setup(
         {
           savings_goal: [query(row([OVERDUE, FROM_NOVEMBER]))],
-          'rpc:generate_budgets_from_template': [generate],
+          'rpc:create_budgets_from_template': [generate],
         },
         27,
       );
@@ -227,13 +227,15 @@ describe('SupabaseBudgetRepository', () => {
           {
             p_user_id: 'user-1',
             p_template_id: TEMPLATE_ID,
-            p_start_month: 10,
-            p_start_year: 2026,
-            p_count: 2,
+            p_periods: [
+              { month: 10, year: 2026, description: 'Budget 10/2026' },
+              ...NOVEMBER.periods,
+            ],
             p_excluded_savings_goal_ids_by_period: {
               '10/2026': ['from-november'],
               '11/2026': ['overdue'],
             },
+            p_skip_existing: true,
           },
         ],
       ]);
@@ -245,13 +247,14 @@ describe('SupabaseBudgetRepository', () => {
       ['no list of skipped months', undefined, {}],
       ['an impossible month', [{ month: 13, year: 2026 }], {}],
       ['a key nobody expects', [], { extra: true }],
+      ['a budget without its fields', [], { budgets: [{ id: BUDGET_ID }] }],
     ])('refuses a generation answering %s', async (_, skipped, more) => {
       const repo = setup({
         savings_goal: [query()],
-        'rpc:generate_budgets_from_template': [
+        'rpc:create_budgets_from_template': [
           query(
             row({
-              created_budget_ids: [BUDGET_ID],
+              budgets: [created(BUDGET_ID, 10)],
               skipped_months: skipped,
               ...more,
             }),
@@ -270,7 +273,7 @@ describe('SupabaseBudgetRepository', () => {
     it('keeps the database error of a failed generation as its cause', async () => {
       const repo = setup({
         savings_goal: [query()],
-        'rpc:generate_budgets_from_template': [query(pgError('XX000'))],
+        'rpc:create_budgets_from_template': [query(pgError('XX000'))],
       });
 
       await expect(

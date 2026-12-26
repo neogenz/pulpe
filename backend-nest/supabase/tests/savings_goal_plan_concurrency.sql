@@ -1,7 +1,9 @@
--- Two real PostgreSQL sessions race a withdrawal realization and a plan
--- destination change from the same certified balance revision. Realization is
--- queued first behind the shared advisory lock; the plan must then fail its
--- revision CAS before deleting/replacing the realized forecast.
+-- Real PostgreSQL sessions queue on one goal, whose row is the only lock.
+--   1. A withdrawal realization, then a plan destination change, both from the
+--      same certified balance revision: the plan must fail its revision CAS
+--      before deleting or replacing the realized forecast.
+--   2. An earlier target date, then a plan, from the same revision: the date moves
+--      and the plan is refused, neither waiting for the other forever.
 
 CREATE EXTENSION IF NOT EXISTS dblink WITH SCHEMA extensions;
 
@@ -11,6 +13,7 @@ CREATE TEMP TABLE savings_goal_plan_concurrency_fixture (
   template_id uuid NOT NULL,
   budget_id uuid NOT NULL,
   line_id uuid NOT NULL,
+  saving_line_id uuid NOT NULL,
   transaction_id uuid NOT NULL
 ) ON COMMIT PRESERVE ROWS;
 
@@ -20,9 +23,28 @@ CREATE TEMP TABLE savings_goal_plan_concurrency_error (
 
 INSERT INTO savings_goal_plan_concurrency_fixture
 VALUES (
-  gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
+  gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
   gen_random_uuid(), gen_random_uuid(), gen_random_uuid()
 );
+
+-- Returns once the session waits for a lock another one holds.
+CREATE FUNCTION pg_temp.wait_until_queued(p_session text)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  FOR attempt IN 1..500 LOOP
+    IF EXISTS (
+      SELECT 1 FROM pg_stat_activity
+      WHERE application_name = p_session AND wait_event_type = 'Lock'
+    ) THEN
+      RETURN;
+    END IF;
+    PERFORM pg_sleep(0.01);
+  END LOOP;
+  RAISE EXCEPTION 'FAIL: % did not queue on the goal', p_session;
+END;
+$$;
 
 INSERT INTO auth.users (
   id, email, encrypted_password, instance_id, aud, role,
@@ -55,6 +77,11 @@ SELECT
   line_id, budget_id, 'Retrait — Maison', 'enc-forecast',
   'income', 'one_off', goal_id, true, true
 FROM savings_goal_plan_concurrency_fixture;
+INSERT INTO public.budget_line (
+  id, budget_id, name, amount, kind, recurrence, savings_goal_id
+)
+SELECT saving_line_id, budget_id, 'Épargne', 'enc-saving', 'saving', 'fixed', goal_id
+FROM savings_goal_plan_concurrency_fixture;
 
 DO $$
 DECLARE
@@ -70,20 +97,16 @@ DECLARE
   v_goal_id uuid;
   v_budget_id uuid;
   v_line_id uuid;
+  v_saving_line_id uuid;
   v_transaction_id uuid;
   v_revision bigint;
   v_result text;
   v_error text;
-  v_error_state text;
+  v_connection_name text;
   v_count integer;
-  v_realization_waiting boolean := false;
-  v_plan_waiting boolean := false;
-  v_definition text;
-  v_plan_lock_at integer;
-  v_goal_lock_at integer;
 BEGIN
-  SELECT user_id, goal_id, budget_id, line_id, transaction_id
-  INTO v_user_id, v_goal_id, v_budget_id, v_line_id, v_transaction_id
+  SELECT user_id, goal_id, budget_id, line_id, saving_line_id, transaction_id
+  INTO v_user_id, v_goal_id, v_budget_id, v_line_id, v_saving_line_id, v_transaction_id
   FROM savings_goal_plan_concurrency_fixture;
 
   v_connection := format(
@@ -94,21 +117,19 @@ BEGIN
   SELECT balance_revision INTO v_revision
   FROM public.savings_goal WHERE id = v_goal_id;
 
-  PERFORM extensions.dblink_connect(
-    'sg_plan_realize',
-    v_connection || ' application_name=sg_plan_realize'
-  );
-  PERFORM extensions.dblink_connect(
-    'sg_plan_apply',
-    v_connection || ' application_name=sg_plan_apply'
-  );
+  FOREACH v_connection_name IN ARRAY ARRAY[
+    'sg_plan_holder', 'sg_plan_realize', 'sg_plan_apply', 'sg_plan_date'
+  ] LOOP
+    PERFORM extensions.dblink_connect(
+      v_connection_name,
+      v_connection || ' application_name=' || v_connection_name
+    );
+  END LOOP;
 
-  -- Hold the exact lock both RPCs now use so their waiting state is observable
-  -- and the intended queue order is deterministic.
-  PERFORM pg_advisory_lock(
-    hashtext('savings_goal_withdrawal'),
-    hashtext(v_goal_id::text)
-  );
+  -- A third session holds the goal, so that both calls queue in a known order.
+  PERFORM extensions.dblink_exec('sg_plan_holder', format(
+    'BEGIN; UPDATE public.savings_goal SET name = name WHERE id = %L', v_goal_id
+  ));
 
   IF COALESCE(
     NULLIF(current_setting('test.savings_goal_plan_force_failure', true), '')::boolean,
@@ -146,18 +167,7 @@ BEGIN
     v_goal_id, v_revision, v_transaction_id, v_budget_id, v_line_id
   ));
 
-  FOR v_count IN 1..100 LOOP
-    SELECT EXISTS (
-      SELECT 1 FROM pg_stat_activity
-      WHERE application_name = 'sg_plan_realize'
-        AND wait_event = 'advisory'
-    ) INTO v_realization_waiting;
-    EXIT WHEN v_realization_waiting;
-    PERFORM pg_sleep(0.01);
-  END LOOP;
-  IF NOT v_realization_waiting THEN
-    RAISE EXCEPTION 'FAIL: realization did not reach the shared lock';
-  END IF;
+  PERFORM pg_temp.wait_until_queued('sg_plan_realize');
 
   PERFORM extensions.dblink_send_query('sg_plan_apply', format($plan$
     WITH claims AS (
@@ -185,23 +195,9 @@ BEGIN
     v_goal_id, 2030 * 12 + 6, v_revision
   ));
 
-  FOR v_count IN 1..100 LOOP
-    SELECT EXISTS (
-      SELECT 1 FROM pg_stat_activity
-      WHERE application_name = 'sg_plan_apply'
-        AND wait_event = 'advisory'
-    ) INTO v_plan_waiting;
-    EXIT WHEN v_plan_waiting;
-    PERFORM pg_sleep(0.01);
-  END LOOP;
-  IF NOT v_plan_waiting THEN
-    RAISE EXCEPTION 'FAIL: plan did not reach the shared lock';
-  END IF;
+  PERFORM pg_temp.wait_until_queued('sg_plan_apply');
 
-  PERFORM pg_advisory_unlock(
-    hashtext('savings_goal_withdrawal'),
-    hashtext(v_goal_id::text)
-  );
+  PERFORM extensions.dblink_exec('sg_plan_holder', 'COMMIT');
 
   SELECT id INTO v_result
   FROM extensions.dblink_get_result('sg_plan_realize') AS realized(id text);
@@ -239,65 +235,6 @@ BEGIN
     RAISE EXCEPTION 'FAIL: stale plan wrote a second withdrawal representation';
   END IF;
 
-  -- The historical wrapper remains available to rolling-deploy pods for line
-  -- updates. It must reject a withdrawal payload after a realization changed
-  -- the revision, because this signature carries no certified revision.
-  PERFORM extensions.dblink_connect(
-    'sg_plan_legacy',
-    v_connection || ' application_name=sg_plan_legacy'
-  );
-  v_error := NULL;
-  v_error_state := NULL;
-  BEGIN
-    PERFORM result
-    FROM extensions.dblink(
-      'sg_plan_legacy',
-      format($legacy$
-        WITH claims AS (
-          SELECT set_config(
-            'request.jwt.claims',
-            %L,
-            false
-          )
-        )
-        SELECT count(*)::text
-        FROM claims,
-        LATERAL public.apply_savings_goal_plan(
-          %L::uuid,
-          %s,
-          '[]'::jsonb,
-          jsonb_build_array(jsonb_build_object(
-            'month', 6,
-            'year', 2030,
-            'amount', 'enc-legacy-plan'
-          ))
-        );
-      $legacy$,
-        json_build_object('sub', v_user_id::text)::text,
-        v_goal_id, 2030 * 12 + 6
-      )
-    ) AS legacy(result text);
-  EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS
-      v_error = MESSAGE_TEXT,
-      v_error_state = RETURNED_SQLSTATE;
-  END;
-  IF v_error IS NULL THEN
-    RAISE EXCEPTION 'FAIL: legacy plan withdrawal was accepted';
-  END IF;
-  IF v_error_state <> 'P0001'
-     OR v_error NOT LIKE '%Legacy plan withdrawals require certified revision%' THEN
-    RAISE EXCEPTION 'FAIL: legacy plan withdrawal returned %: %',
-      v_error_state, v_error;
-  END IF;
-
-  SELECT count(*) INTO v_count
-  FROM public.savings_goal_plan_withdrawal w
-  WHERE w.savings_goal_id = v_goal_id AND w.month = 6 AND w.year = 2030;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'FAIL: rejected legacy call wrote a withdrawal representation';
-  END IF;
-
   -- The guard above only holds while every entry point on that name demands a
   -- revision. An overload without one would silently be picked by any caller
   -- that omits the argument.
@@ -311,58 +248,67 @@ BEGIN
     RAISE EXCEPTION 'FAIL: % plan destination entry point(s) skip the revision CAS', v_count;
   END IF;
 
-  -- Lock order. reconcile_savings_goal_target_date takes the plan advisory lock
-  -- before the goal row lock (20260726122000). Both plan entry points must take
-  -- their locks in that same order — plan lock, then withdrawal lock, then the
-  -- goal row — or two of these RPCs deadlock on one goal. A deadlock here is
-  -- arbitrated into a replayable 409, never silent, so this is asserted on the
-  -- installed definitions rather than raced.
-  FOR v_definition IN
-    -- Strip line comments: they name these very locks, and a comment must not
-    -- be able to pass or fail an assertion about executed statements.
-    SELECT regexp_replace(pg_get_functiondef(p.oid), '--[^\n]*', '', 'g')
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public'
-      AND p.proname IN (
-        'apply_savings_goal_plan',
-        'apply_savings_goal_plan_with_destinations'
-      )
-  LOOP
-    v_plan_lock_at := position('hashtext(''apply_savings_goal_plan'')' in v_definition);
-    v_goal_lock_at := LEAST(
-      NULLIF(position('hashtext(''savings_goal_withdrawal'')' in v_definition), 0),
-      NULLIF(position('lock_savings_goal_for_withdrawal' in v_definition), 0),
-      NULLIF(position('FOR UPDATE' in v_definition), 0)
-    );
-    IF v_plan_lock_at = 0 THEN
-      RAISE EXCEPTION 'FAIL: a plan entry point never takes the plan advisory lock';
-    END IF;
-    IF v_goal_lock_at IS NOT NULL AND v_plan_lock_at > v_goal_lock_at THEN
-      RAISE EXCEPTION 'FAIL: a plan entry point locks the goal before the plan lock';
-    END IF;
-  END LOOP;
+  -- ---------- 2. An earlier target date queued before a plan ----------
+  -- An asynchronous connection takes its next query once its last result is read.
+  PERFORM * FROM extensions.dblink_get_result('sg_plan_apply', false) AS done(result text);
+  SELECT balance_revision INTO v_revision
+  FROM public.savings_goal WHERE id = v_goal_id;
+  PERFORM extensions.dblink_exec('sg_plan_holder', format(
+    'BEGIN; UPDATE public.savings_goal SET name = name WHERE id = %L', v_goal_id
+  ));
+  PERFORM extensions.dblink_send_query('sg_plan_date', format($date$
+    WITH claims AS (
+      SELECT set_config('request.jwt.claims', %L, false)
+    )
+    SELECT public.release_savings_goal_lines(
+      %L::uuid, 'freeze', ARRAY[%L]::uuid[], %s, '2031-06-01',
+      '{"target_date": "2030-05-15"}'
+    )::text
+    FROM claims;
+  $date$,
+    json_build_object('sub', v_user_id::text)::text,
+    v_goal_id, v_saving_line_id, 2030 * 12 + 6
+  ));
+  PERFORM pg_temp.wait_until_queued('sg_plan_date');
+  PERFORM extensions.dblink_send_query('sg_plan_apply', format($plan$
+    WITH claims AS (
+      SELECT set_config('request.jwt.claims', %L, false)
+    )
+    SELECT public.apply_savings_goal_plan_with_destinations(
+      %L::uuid, %s,
+      jsonb_build_array(jsonb_build_object('budget_line_id', %L, 'amount', 'enc-plan')),
+      '[]'::jsonb, %s
+    )::text
+    FROM claims;
+  $plan$,
+    json_build_object('sub', v_user_id::text)::text,
+    v_goal_id, 2030 * 12 + 6, v_saving_line_id, v_revision
+  ));
+  PERFORM pg_temp.wait_until_queued('sg_plan_apply');
+  PERFORM extensions.dblink_exec('sg_plan_holder', 'COMMIT');
 
-  PERFORM extensions.dblink_disconnect('sg_plan_realize');
-  PERFORM extensions.dblink_disconnect('sg_plan_apply');
-  PERFORM extensions.dblink_disconnect('sg_plan_legacy');
+  SELECT result INTO v_result
+  FROM extensions.dblink_get_result('sg_plan_date') AS moved(result text);
+  IF v_result::jsonb -> 'affected_line_ids' <> jsonb_build_array(v_saving_line_id) THEN
+    RAISE EXCEPTION 'FAIL: the earlier date did not release the later line: %', v_result;
+  END IF;
+  PERFORM * FROM extensions.dblink_get_result('sg_plan_apply', false) AS applied(result text);
+  v_error := extensions.dblink_error_message('sg_plan_apply');
+  IF v_error NOT LIKE '%Savings goal balance changed%' THEN
+    RAISE EXCEPTION 'FAIL: the plan made before the date moved was not refused: %', v_error;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.budget_line
+    WHERE id = v_saving_line_id AND amount = 'enc-saving' AND savings_goal_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'FAIL: the refused plan changed a released line';
+  END IF;
+
+  PERFORM extensions.dblink_disconnect(name)
+  FROM unnest(extensions.dblink_get_connections()) AS name;
 EXCEPTION WHEN OTHERS THEN
-  PERFORM pg_advisory_unlock(
-    hashtext('savings_goal_withdrawal'),
-    hashtext(v_goal_id::text)
-  );
-  BEGIN
-    PERFORM extensions.dblink_disconnect('sg_plan_realize');
-  EXCEPTION WHEN OTHERS THEN NULL;
-  END;
-  BEGIN
-    PERFORM extensions.dblink_disconnect('sg_plan_apply');
-  EXCEPTION WHEN OTHERS THEN NULL;
-  END;
-  BEGIN
-    PERFORM extensions.dblink_disconnect('sg_plan_legacy');
-  EXCEPTION WHEN OTHERS THEN NULL;
-  END;
+  PERFORM extensions.dblink_disconnect(name)
+  FROM unnest(extensions.dblink_get_connections()) AS name;
   INSERT INTO savings_goal_plan_concurrency_error (message) VALUES (SQLERRM);
 END $$;
 

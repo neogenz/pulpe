@@ -34,33 +34,35 @@ export class GetSavingsGoalFutureLinesUseCase {
 }
 
 /**
- * Sélection pure partagée entre preview et PATCH. La borne proposée est
- * strictement exclusive : le cycle de l'échéance reste contributif.
+ * The first month whose lines a goal can release: the current one, or the one
+ * after the target date when it comes later. The month of the target date still
+ * contributes.
  */
+export function firstReleasablePeriodIndex(
+  payDayOfMonth: number | null,
+  targetDate?: string,
+): number {
+  const indexOf = (date: Date) =>
+    periodIndex(getBudgetPeriodForDate(date, payDayOfMonth));
+  const current = indexOf(new Date());
+  return targetDate === undefined
+    ? current
+    : Math.max(current, indexOf(parseIsoDateLocal(targetDate)) + 1);
+}
+
+/** Sélection pure partagée entre preview et PATCH. */
 export function selectEligibleSavingsGoalFutureLines(
   lines: LinkedSavingLine[],
   payDayOfMonth: number | null,
   targetDate?: string,
 ): LinkedSavingLine[] {
-  const minPeriodIndex = periodIndex(
-    getBudgetPeriodForDate(new Date(), payDayOfMonth),
-  );
-  const targetPeriodIndex =
-    targetDate === undefined
-      ? null
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(targetDate), payDayOfMonth),
-        );
-
+  const minPeriodIndex = firstReleasablePeriodIndex(payDayOfMonth, targetDate);
   return lines
-    .filter((line) => {
-      const linePeriodIndex = periodIndex(line);
-      return (
+    .filter(
+      (line) =>
         line.checkedAt == null &&
         line.isManuallyAdjusted !== true &&
-        linePeriodIndex >= minPeriodIndex &&
-        (targetPeriodIndex == null || linePeriodIndex > targetPeriodIndex)
-      );
-    })
+        periodIndex(line) >= minPeriodIndex,
+    )
     .sort((a, b) => periodIndex(a) - periodIndex(b));
 }

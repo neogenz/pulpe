@@ -7,17 +7,18 @@ DECLARE
   v_all_signatures constant text[] := ARRAY[
     'public.apply_savings_goal_deletion(uuid,text,jsonb)',
     'public.apply_savings_goal_generation_stop(uuid,text,uuid[],integer)',
-    'public.apply_savings_goal_plan(uuid,integer,jsonb,jsonb)',
     'public.apply_savings_goal_plan_with_destinations(uuid,integer,jsonb,jsonb,bigint)',
-    'public.apply_template_line_operations(uuid,uuid[],uuid[],jsonb,jsonb)',
+    'public.apply_template_line_operations_with_tags(uuid,uuid[],uuid[],jsonb,jsonb,jsonb)',
     'public.check_unchecked_transactions(uuid)',
     'public.create_budget_lines_spread(uuid,jsonb,uuid,uuid)',
+    'public.create_budgets_from_template(uuid,uuid,jsonb,jsonb,boolean)',
     'public.generate_budgets_from_template(uuid,uuid,integer,integer,integer,jsonb)',
     'public.create_savings_goal_withdrawal(uuid,bigint,jsonb,uuid[])',
     'public.create_template_with_lines(uuid,text,text,boolean,jsonb)',
     'public.delete_savings_goal_withdrawal(uuid,bigint)',
     'public.get_savings_goal_deletion_impact(uuid)',
     'public.reconcile_savings_goal_target_date(uuid,text,uuid[],date,jsonb)',
+    'public.release_savings_goal_lines(uuid,text,uuid[],integer,date,jsonb)',
     'public.toggle_budget_line_check(uuid)',
     'public.toggle_transaction_check(uuid)',
     'public.update_savings_goal_withdrawal(uuid,bigint,jsonb,uuid[])'
@@ -26,15 +27,17 @@ DECLARE
     'public.apply_savings_goal_deletion(uuid,text,jsonb)',
     'public.apply_savings_goal_generation_stop(uuid,text,uuid[],integer)',
     'public.apply_savings_goal_plan_with_destinations(uuid,integer,jsonb,jsonb,bigint)',
-    'public.apply_template_line_operations(uuid,uuid[],uuid[],jsonb,jsonb)',
+    'public.apply_template_line_operations_with_tags(uuid,uuid[],uuid[],jsonb,jsonb,jsonb)',
     'public.check_unchecked_transactions(uuid)',
     'public.create_budget_lines_spread(uuid,jsonb,uuid,uuid)',
+    'public.create_budgets_from_template(uuid,uuid,jsonb,jsonb,boolean)',
     'public.generate_budgets_from_template(uuid,uuid,integer,integer,integer,jsonb)',
     'public.create_savings_goal_withdrawal(uuid,bigint,jsonb,uuid[])',
     'public.create_template_with_lines(uuid,text,text,boolean,jsonb)',
     'public.delete_savings_goal_withdrawal(uuid,bigint)',
     'public.get_savings_goal_deletion_impact(uuid)',
     'public.reconcile_savings_goal_target_date(uuid,text,uuid[],date,jsonb)',
+    'public.release_savings_goal_lines(uuid,text,uuid[],integer,date,jsonb)',
     'public.toggle_budget_line_check(uuid)',
     'public.toggle_transaction_check(uuid)',
     'public.update_savings_goal_withdrawal(uuid,bigint,jsonb,uuid[])'
@@ -42,12 +45,14 @@ DECLARE
   v_invoker_signatures constant text[] := ARRAY[
     'public.apply_savings_goal_deletion(uuid,text,jsonb)',
     'public.apply_savings_goal_generation_stop(uuid,text,uuid[],integer)',
-    'public.apply_template_line_operations(uuid,uuid[],uuid[],jsonb,jsonb)',
+    'public.apply_template_line_operations_with_tags(uuid,uuid[],uuid[],jsonb,jsonb,jsonb)',
     'public.check_unchecked_transactions(uuid)',
     'public.create_budget_lines_spread(uuid,jsonb,uuid,uuid)',
+    'public.create_budgets_from_template(uuid,uuid,jsonb,jsonb,boolean)',
     'public.generate_budgets_from_template(uuid,uuid,integer,integer,integer,jsonb)',
     'public.create_template_with_lines(uuid,text,text,boolean,jsonb)',
     'public.get_savings_goal_deletion_impact(uuid)',
+    'public.release_savings_goal_lines(uuid,text,uuid[],integer,date,jsonb)',
     'public.toggle_budget_line_check(uuid)',
     'public.toggle_transaction_check(uuid)'
   ];
@@ -89,14 +94,6 @@ BEGIN
       RAISE EXCEPTION 'FAIL: authenticated cannot execute %', v_signature;
     END IF;
   END LOOP;
-
-  IF has_function_privilege(
-    'authenticated',
-    'public.apply_savings_goal_plan(uuid,integer,jsonb,jsonb)',
-    'EXECUTE'
-  ) THEN
-    RAISE EXCEPTION 'FAIL: authenticated can execute the legacy plan RPC';
-  END IF;
 END;
 $$;
 
@@ -168,8 +165,6 @@ DECLARE
   v_signature text;
 BEGIN
   FOREACH v_signature IN ARRAY ARRAY[
-    'public.apply_savings_goal_plan_core(uuid,integer,jsonb,jsonb)',
-    'public.apply_savings_goal_plan_with_destinations_core(uuid,integer,jsonb,jsonb)',
     'public.assert_savings_goal_withdrawal_tags(uuid[])',
     'public.lock_savings_goal_for_withdrawal(uuid,bigint)'
   ]
@@ -211,7 +206,6 @@ SET LOCAL ROLE authenticated;
 
 DO $$
 DECLARE
-  v_denied boolean := false;
   v_goal_id uuid := gen_random_uuid();
   v_message text;
   v_state text;
@@ -221,17 +215,6 @@ BEGIN
     json_build_object('sub', gen_random_uuid()::text)::text,
     true
   );
-
-  BEGIN
-    PERFORM public.apply_savings_goal_plan(
-      v_goal_id, 0, '[]'::jsonb, '[]'::jsonb
-    );
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_denied := true;
-  END;
-  IF NOT v_denied THEN
-    RAISE EXCEPTION 'FAIL: authenticated direct legacy call was not denied';
-  END IF;
 
   BEGIN
     PERFORM public.apply_savings_goal_plan_with_destinations(

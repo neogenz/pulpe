@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { aTransactionRow } from '@/test/builders';
 import { fakeEncryption } from '@/test/fake-encryption';
@@ -43,6 +44,8 @@ describe('SupabaseTransactionRepository', () => {
     // goal's, the reverse of the goal RPCs. The victim of that deadlock wrote
     // nothing: "not found" would tell the client its row vanished.
     ['delete', '40P01', 409, 'ERR_CONCURRENT_MODIFICATION'],
+    ['deleteWithdrawal', '42000', 500, 'ERR_TRANSACTION_DELETE_FAILED'],
+    ['deleteWithdrawal', '40P01', 409, 'ERR_CONCURRENT_MODIFICATION'],
     ['toggleCheck', '42000', 500, 'ERR_TRANSACTION_UPDATE_FAILED'],
     ['findMutationContext', '42000', 500, 'ERR_TRANSACTION_FETCH_FAILED'],
     // Only a missing row is "not found": a failed read must not refuse as 404.
@@ -61,6 +64,8 @@ describe('SupabaseTransactionRepository', () => {
         insert: () => repo.insert(CREATE),
         hasAnyTransaction: () => repo.hasAnyTransaction(),
         delete: () => repo.delete('txn-1'),
+        deleteWithdrawal: () =>
+          repo.delete('txn-1', ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED),
         toggleCheck: () => repo.toggleCheck('txn-1'),
         findMutationContext: () => repo.findMutationContext('txn-1'),
         readForecast: () => repo.fetchBudgetLineForAllocation('line-1'),
@@ -125,11 +130,11 @@ describe('SupabaseTransactionRepository', () => {
       ]);
     });
 
-    it('links the tags with the RPC that replaces them and returns them', async () => {
+    it('links the tags and returns them', async () => {
       const link = query(row(null));
       const { repo } = setup({
         transaction: [query(row(RESTAURANT))],
-        'rpc:replace_transaction_tags': [link],
+        transaction_tag: [link],
       });
 
       const created = await repo.insert({
@@ -137,8 +142,16 @@ describe('SupabaseTransactionRepository', () => {
         tagIds: ['tag-1', 'tag-2'],
       });
 
-      expect(link.argsOf('rpc')).toEqual([
-        [{ p_transaction_id: 'txn-1', p_tag_ids: ['tag-1', 'tag-2'] }],
+      expect(link.calls).toEqual([
+        [
+          'insert',
+          [
+            [
+              { transaction_id: 'txn-1', tag_id: 'tag-1' },
+              { transaction_id: 'txn-1', tag_id: 'tag-2' },
+            ],
+          ],
+        ],
       ]);
       expect(created.tagIds).toEqual(['tag-1', 'tag-2']);
     });
@@ -147,7 +160,7 @@ describe('SupabaseTransactionRepository', () => {
       const cleanup = query(row(null));
       const { repo, logger } = setup({
         transaction: [query(row(RESTAURANT)), cleanup],
-        'rpc:replace_transaction_tags': [query(pgError('23503'))],
+        transaction_tag: [query(pgError('23503'))],
       });
 
       await expect(
@@ -163,7 +176,7 @@ describe('SupabaseTransactionRepository', () => {
     it('warns when that deletion fails too, and still answers the tag error', async () => {
       const { repo, logger } = setup({
         transaction: [query(row(RESTAURANT)), query(pgError('08006'))],
-        'rpc:replace_transaction_tags': [query(pgError('23503'))],
+        transaction_tag: [query(pgError('23503'))],
       });
 
       await expect(
@@ -230,13 +243,11 @@ describe('SupabaseTransactionRepository', () => {
   });
 
   describe('toggleCheck', () => {
-    it('checks in one RPC, then reads the tags', async () => {
-      const toggle = query(row(RESTAURANT));
-      const tags = query(row([{ tag_id: 'tag-1' }]));
-      const { repo } = setup({
-        'rpc:toggle_transaction_check': [toggle],
-        transaction_tag: [tags],
-      });
+    it('checks the transaction and reads its tags in one RPC', async () => {
+      const toggle = query(
+        row({ ...RESTAURANT, transaction_tag: [{ tag_id: 'tag-1' }] }),
+      );
+      const { repo } = setup({ 'rpc:toggle_transaction_check': [toggle] });
 
       expect(await repo.toggleCheck('txn-1')).toMatchObject({
         id: 'txn-1',
@@ -244,7 +255,7 @@ describe('SupabaseTransactionRepository', () => {
         tagIds: ['tag-1'],
       });
       expect(toggle.argsOf('rpc')).toEqual([[{ p_transaction_id: 'txn-1' }]]);
-      expect(tags.argsOf('eq')).toEqual([['transaction_id', 'txn-1']]);
+      expect(toggle.argsOf('select')).toEqual([['*, transaction_tag(tag_id)']]);
     });
 
     it('answers 404 when the RPC says the transaction is missing or not ours', async () => {
@@ -567,10 +578,11 @@ describe('SupabaseTransactionRepository', () => {
     });
 
     it('is updated without the kind the edit form always sends, which its RPC refuses', async () => {
-      const update = query(row(RESTAURANT));
+      const update = query(
+        row({ ...RESTAURANT, transaction_tag: [{ tag_id: 'tag-1' }] }),
+      );
       const { repo } = setup({
         'rpc:update_savings_goal_withdrawal': [update],
-        transaction_tag: [query(row([{ tag_id: 'tag-1' }]))],
       });
 
       const updated = await repo.updateWithdrawal(
@@ -589,6 +601,18 @@ describe('SupabaseTransactionRepository', () => {
           },
         ],
       ]);
+    });
+
+    it('answers the tags it was given, not the ones it had', async () => {
+      const { repo } = setup({
+        'rpc:update_savings_goal_withdrawal': [
+          query(row({ ...RESTAURANT, transaction_tag: [{ tag_id: 'tag-1' }] })),
+        ],
+      });
+
+      const updated = await repo.updateWithdrawal('txn-1', { tagIds: [] }, 7);
+
+      expect(updated.tagIds).toEqual([]);
     });
   });
 

@@ -1,5 +1,5 @@
 /**
- * PUL-285 CA5 — apply_savings_goal_generation_stop on the real local Postgres.
+ * PUL-285 CA5, PUL-313 — release_savings_goal_lines on the real local Postgres.
  *   - freeze: unlinks the requested future lines and flags them
  *     is_manually_adjusted (RG-001 shield); the prévision survives.
  *   - remove: deletes the lines; attached transactions become free
@@ -22,6 +22,8 @@ const logger = createMockPinoLogger();
 
 // Budgets are seeded in 2099; month 4 is "past", months >= 5 are current/future.
 const MIN_PERIOD_INDEX = 2099 * 12 + 5;
+// A goal ending in June 2099 releases its lines from July on.
+const AFTER_TARGET_PERIOD_INDEX = 2099 * 12 + 7;
 
 interface SeededGoal {
   user: DatabaseUser;
@@ -108,14 +110,14 @@ describeWithDatabase(
       return id;
     }
 
-    describe('PUL-285 — apply_savings_goal_generation_stop', () => {
+    describe('PUL-285 — stopping a goal', () => {
       it('freeze unlinks the future lines and shields them from RG-001', async () => {
         const seed = await seedGoalWithBudgets([6, 7]);
         const lineJune = await seedLinkedLine(seed, 6);
         const lineJuly = await seedLinkedLine(seed, 7);
 
         const { data, error } = await seed.user.client.rpc(
-          'apply_savings_goal_generation_stop',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'freeze',
@@ -125,7 +127,12 @@ describeWithDatabase(
         );
 
         expect(error).toBeNull();
-        expect(data?.length).toBe(2);
+        expect(data).toMatchObject({
+          affected_line_ids: expect.arrayContaining([lineJune, lineJuly]),
+          touched_budget_ids: expect.arrayContaining([
+            ...seed.budgetIdByMonth.values(),
+          ]),
+        });
 
         const { data: lines } = await db.admin
           .from('budget_line')
@@ -156,7 +163,7 @@ describeWithDatabase(
         expect(transactionSeedError).toBeNull();
 
         const { data, error } = await seed.user.client.rpc(
-          'apply_savings_goal_generation_stop',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'remove',
@@ -166,7 +173,7 @@ describeWithDatabase(
         );
 
         expect(error).toBeNull();
-        expect(data?.length).toBe(1);
+        expect(data).toMatchObject({ affected_line_ids: [lineId] });
 
         const { data: removedLine } = await db.admin
           .from('budget_line')
@@ -183,28 +190,18 @@ describeWithDatabase(
       });
 
       it.each([
-        [
-          'checked',
-          { checkedAt: '2099-06-01T00:00:00Z' },
-          6,
-          'Generation stop line already checked',
-        ],
-        [
-          'manually adjusted',
-          { isManuallyAdjusted: true },
-          6,
-          'Generation stop line manually adjusted',
-        ],
-        ['past-period', {}, 4, 'Generation stop line in past period'],
+        ['checked', { checkedAt: '2099-06-01T00:00:00Z' }, 6],
+        ['manually adjusted', { isManuallyAdjusted: true }, 6],
+        ['past-period', {}, 4],
       ] as const)(
         'refuses a %s line and rolls back the whole batch',
-        async (_label, options, month, expectedMessage) => {
+        async (_label, options, month) => {
           const seed = await seedGoalWithBudgets([4, 6, 7]);
           const eligibleLine = await seedLinkedLine(seed, 7);
           const ineligibleLine = await seedLinkedLine(seed, month, options);
 
           const { error } = await seed.user.client.rpc(
-            'apply_savings_goal_generation_stop',
+            'release_savings_goal_lines',
             {
               p_goal_id: seed.goalId,
               p_mode: 'remove',
@@ -213,8 +210,9 @@ describeWithDatabase(
             },
           );
 
-          expect(error).not.toBeNull();
-          expect(error?.message ?? '').toContain(expectedMessage);
+          expect(error?.message ?? '').toContain(
+            'Savings goal release conflict',
+          );
 
           const { data: untouched } = await db.admin
             .from('budget_line')
@@ -234,7 +232,7 @@ describeWithDatabase(
         const lineId = await seedLinkedLine(seed, 6);
 
         const { error: foreignGoalError } = await attacker.client.rpc(
-          'apply_savings_goal_generation_stop',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'freeze',
@@ -247,7 +245,7 @@ describeWithDatabase(
         );
 
         const { error: notLinkedError } = await seed.user.client.rpc(
-          'apply_savings_goal_generation_stop',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'freeze',
@@ -256,12 +254,12 @@ describeWithDatabase(
           },
         );
         expect(notLinkedError?.message ?? '').toContain(
-          'Generation stop line not linked',
+          'Savings goal line not linked',
         );
       });
     });
 
-    describe('PUL-313 — reconcile_savings_goal_target_date', () => {
+    describe('PUL-313 — bringing the target date forward', () => {
       const targetDate = '2099-06-15';
       const expectedTargetDate = '2099-12-01';
 
@@ -285,13 +283,14 @@ describeWithDatabase(
         });
 
         const { data, error } = await seed.user.client.rpc(
-          'reconcile_savings_goal_target_date',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'freeze',
             p_budget_line_ids: [candidate],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
             p_expected_target_date: expectedTargetDate,
-            p_patch: {
+            p_goal_patch: {
               name: 'Maison proche',
               target_amount: 'enc:4000',
               target_date: targetDate,
@@ -340,13 +339,14 @@ describeWithDatabase(
         });
 
         const { error } = await seed.user.client.rpc(
-          'reconcile_savings_goal_target_date',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'remove',
             p_budget_line_ids: [candidate],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
             p_expected_target_date: expectedTargetDate,
-            p_patch: { target_date: targetDate },
+            p_goal_patch: { target_date: targetDate },
           },
         );
 
@@ -376,19 +376,18 @@ describeWithDatabase(
         const appearedAfterPreview = await seedLinkedLine(seed, 8);
 
         const { error } = await seed.user.client.rpc(
-          'reconcile_savings_goal_target_date',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'remove',
             p_budget_line_ids: [confirmed],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
             p_expected_target_date: expectedTargetDate,
-            p_patch: { target_date: targetDate },
+            p_goal_patch: { target_date: targetDate },
           },
         );
 
-        expect(error?.message ?? '').toContain(
-          'Savings goal reconciliation conflict',
-        );
+        expect(error?.message ?? '').toContain('Savings goal release conflict');
         const lines = await db.admin
           .from('budget_line')
           .select('id')
@@ -540,11 +539,15 @@ describeWithDatabase(
       });
 
       it.each([
-        ['foreign id', {}],
-        ['line became checked', { checkedAt: '2099-07-01T00:00:00Z' }],
+        ['foreign id', {}, 'Savings goal line not linked'],
+        [
+          'line became checked',
+          { checkedAt: '2099-07-01T00:00:00Z' },
+          'Savings goal release conflict',
+        ],
       ] as const)(
         'rolls back on %s between preview and confirmation',
-        async (_label, options) => {
+        async (_label, options, message) => {
           const seed = await seedGoalWithBudgets([7]);
           const lineId =
             'checkedAt' in options
@@ -552,19 +555,18 @@ describeWithDatabase(
               : crypto.randomUUID();
 
           const { error } = await seed.user.client.rpc(
-            'reconcile_savings_goal_target_date',
+            'release_savings_goal_lines',
             {
               p_goal_id: seed.goalId,
               p_mode: 'freeze',
               p_budget_line_ids: [lineId],
+              p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
               p_expected_target_date: expectedTargetDate,
-              p_patch: { target_date: targetDate },
+              p_goal_patch: { target_date: targetDate },
             },
           );
 
-          expect(error?.message ?? '').toContain(
-            'Savings goal reconciliation conflict',
-          );
+          expect(error?.message ?? '').toContain(message);
           const goal = await db.admin
             .from('savings_goal')
             .select('target_date')
@@ -590,13 +592,14 @@ describeWithDatabase(
         const candidate = await seedLinkedLine(seed, 7);
 
         const { error } = await seed.user.client.rpc(
-          'reconcile_savings_goal_target_date',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'freeze',
             p_budget_line_ids: [candidate],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
             p_expected_target_date: expectedTargetDate,
-            p_patch: {
+            p_goal_patch: {
               target_date: targetDate,
               status: 'INVALID',
             },
@@ -626,19 +629,18 @@ describeWithDatabase(
         const candidate = await seedLinkedLine(seed, 7);
 
         const { error } = await seed.user.client.rpc(
-          'reconcile_savings_goal_target_date',
+          'release_savings_goal_lines',
           {
             p_goal_id: seed.goalId,
             p_mode: 'remove',
             p_budget_line_ids: [candidate],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
             p_expected_target_date: '2099-11-01',
-            p_patch: { target_date: targetDate },
+            p_goal_patch: { target_date: targetDate },
           } as never,
         );
 
-        expect(error?.message ?? '').toContain(
-          'Savings goal reconciliation conflict',
-        );
+        expect(error?.message ?? '').toContain('Savings goal release conflict');
         const line = await db.admin
           .from('budget_line')
           .select('savings_goal_id')
@@ -651,6 +653,27 @@ describeWithDatabase(
           .eq('id', seed.goalId)
           .single();
         expect(goal.data?.target_date).toBe('2099-12-01');
+      });
+
+      it.each([
+        ['a field the user cannot edit', { balance_revision: 1 }],
+        ['a start after the target date', { start_date: '2099-11-01' }],
+      ])('refuses a patch with %s', async (_case, patch) => {
+        const seed = await seedGoalWithBudgets([7]);
+
+        const { error } = await seed.user.client.rpc(
+          'release_savings_goal_lines',
+          {
+            p_goal_id: seed.goalId,
+            p_mode: 'freeze',
+            p_budget_line_ids: [],
+            p_min_period_index: AFTER_TARGET_PERIOD_INDEX,
+            p_expected_target_date: '2099-12-01',
+            p_goal_patch: { target_date: targetDate, ...patch },
+          },
+        );
+
+        expect(error?.message).toContain('Savings goal release patch invalid');
       });
     });
   },

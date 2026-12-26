@@ -21,11 +21,7 @@ import {
 } from '@common/utils/row-decoders';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
-import {
-  fetchTagIds,
-  replaceTagLinks as replaceTagLinksWithRpc,
-  updateTaggedEntity,
-} from '@common/utils/tag-links.util';
+import { linkTags, updateTaggedEntity } from '@common/utils/tag-links.util';
 import type { TransactionKind, TransactionRecurrence } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -183,7 +179,15 @@ export class SupabaseTransactionRepository {
 
     if (input.tagIds?.length) {
       try {
-        await this.replaceTagLinks(row.id, input.tagIds, 'createTransaction');
+        const links = input.tagIds.map((tagId) => ({
+          transaction_id: row.id,
+          tag_id: tagId,
+        }));
+        await linkTags(supabase.from('transaction_tag').insert(links), {
+          entityId: row.id,
+          operation: 'createTransaction',
+          fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+        });
       } catch (linkError) {
         // Compensation: keep create atomic from the client's perspective —
         // a transaction without its requested tags must not survive a failed link.
@@ -278,29 +282,6 @@ export class SupabaseTransactionRepository {
   }
 
   /**
-   * Replace-set semantics: the provided tagIds become the transaction's exact
-   * tag set. The RPC runs delete + insert in one DB transaction, so a failed
-   * insert (deleted or foreign tag id) rolls back the delete and existing
-   * links survive. RLS on transaction_tag guards both directions (own
-   * transaction, own tag) — a foreign/unknown tag id surfaces as TAG_NOT_FOUND.
-   */
-  private async replaceTagLinks(
-    transactionId: string,
-    tagIds: string[],
-    operation: string,
-  ): Promise<void> {
-    const rpc = this.supabaseProvider.client.rpc('replace_transaction_tags', {
-      p_transaction_id: transactionId,
-      p_tag_ids: tagIds,
-    });
-    await replaceTagLinksWithRpc(rpc, {
-      entityId: transactionId,
-      operation,
-      fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-    });
-  }
-
-  /**
    * Atomic, race-guarded move of an unchecked free transaction to another
    * budget (PUL-22). The guard (`budget_id = :source AND budget_line_id IS NULL
    * AND checked_at IS NULL`) wins exactly once. Shifts `transaction_date` to the
@@ -340,7 +321,11 @@ export class SupabaseTransactionRepository {
     return this.toEntity(row, dek);
   }
 
-  async delete(id: string): Promise<void> {
+  /** `failure` is the answer when the database refuses for a reason of its own. */
+  async delete(
+    id: string,
+    failure: ErrorDefinition = ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+  ): Promise<void> {
     const supabase = this.supabaseProvider.client;
     const { error } = await supabase.from('transaction').delete().eq('id', id);
 
@@ -349,12 +334,7 @@ export class SupabaseTransactionRepository {
 
       throwIfRetryableConflict(error, 'transaction', loggingContext);
 
-      throw queryFailed(
-        ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-        error,
-        loggingContext,
-        { id },
-      );
+      throw queryFailed(failure, error, loggingContext, { id });
     }
   }
 
@@ -364,6 +344,7 @@ export class SupabaseTransactionRepository {
       .rpc('toggle_transaction_check', {
         p_transaction_id: id,
       })
+      .select(TRANSACTION_WITH_TAGS_SELECT)
       .single();
 
     if (error || !data) {
@@ -388,22 +369,8 @@ export class SupabaseTransactionRepository {
       });
     }
 
-    const tagIds = await fetchTagIds(
-      supabase,
-      {
-        junctionTable: 'transaction_tag',
-        fkColumn: 'transaction_id',
-      },
-      id,
-      'toggleCheck',
-      ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-    );
-
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return {
-      ...this.toEntity(data, dek),
-      tagIds,
-    };
+    return this.toEntity(data, dek);
   }
 
   /**
@@ -578,6 +545,7 @@ export class SupabaseTransactionRepository {
         p_patch: payload,
         ...(patch.tagIds !== undefined ? { p_tag_ids: patch.tagIds } : {}),
       })
+      .select(TRANSACTION_WITH_TAGS_SELECT)
       .single();
 
     if (error || !row) {
@@ -591,35 +559,8 @@ export class SupabaseTransactionRepository {
 
     const dek = await this.encryption.getDekFor(user);
     const entity = this.toEntity(row, dek);
-    return patch.tagIds !== undefined
-      ? { ...entity, tagIds: patch.tagIds }
-      : {
-          ...entity,
-          tagIds: await fetchTagIds(
-            this.supabaseProvider.client,
-            { junctionTable: 'transaction_tag', fkColumn: 'transaction_id' },
-            id,
-            'updateSavingsGoalWithdrawal',
-            ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-          ),
-        };
-  }
-
-  /** Supprime un retrait ACTIF ; le stock remonte du montant exact. */
-  async deleteWithdrawal(id: string, expectedRevision: number): Promise<void> {
-    const { error } = await this.supabaseProvider.client.rpc(
-      'delete_savings_goal_withdrawal',
-      { p_transaction_id: id, p_expected_revision: expectedRevision },
-    );
-
-    if (error) {
-      throw this.withdrawalRpcError(
-        error,
-        'deleteSavingsGoalWithdrawal',
-        ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
-        id,
-      );
-    }
+    // The statement that calls the RPC reads the tags as they were before it.
+    return { ...entity, tagIds: patch.tagIds ?? entity.tagIds };
   }
 
   private withdrawalRpcError(

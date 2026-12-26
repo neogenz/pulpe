@@ -219,11 +219,27 @@ describe('SupabaseBudgetLineRepository', () => {
       );
     });
 
+    it('links the tags and returns them', async () => {
+      const link = query(row(null));
+      const { repo } = setup({
+        budget_line: [query(row(RENT_ROW))],
+        budget_line_tag: [link],
+      });
+
+      expect(await repo.insert({ ...CREATE, tagIds: ['tag-1'] })).toEqual({
+        ...RENT,
+        tagIds: ['tag-1'],
+      });
+      expect(link.calls).toEqual([
+        ['insert', [[{ budget_line_id: 'line-1', tag_id: 'tag-1' }]]],
+      ]);
+    });
+
     it('deletes the line when a tag cannot be linked, and warns when that fails too', async () => {
       const cleanup = query(pgError('08006'));
       const { repo, logger } = setup({
         budget_line: [query(row(RENT_ROW)), cleanup],
-        'rpc:replace_budget_line_tags': [query(pgError('23503'))],
+        budget_line_tag: [query(pgError('23503'))],
       });
 
       await expect(
@@ -381,20 +397,18 @@ describe('SupabaseBudgetLineRepository', () => {
     });
   });
 
-  it('toggleCheckRpc checks in one RPC, then reads the tags', async () => {
-    const toggle = query(row(RENT_ROW));
-    const tags = query(row([{ tag_id: 'tag-1' }]));
-    const { repo } = setup({
-      'rpc:toggle_budget_line_check': [toggle],
-      budget_line_tag: [tags],
-    });
+  it('toggleCheckRpc checks the line and reads its tags in one RPC', async () => {
+    const toggle = query(
+      row({ ...RENT_ROW, budget_line_tag: [{ tag_id: 'tag-1' }] }),
+    );
+    const { repo } = setup({ 'rpc:toggle_budget_line_check': [toggle] });
 
     expect(await repo.toggleCheckRpc('line-1')).toEqual({
       ...RENT,
       tagIds: ['tag-1'],
     });
     expect(toggle.argsOf('rpc')).toEqual([[{ p_budget_line_id: 'line-1' }]]);
-    expect(tags.argsOf('eq')).toEqual([['budget_line_id', 'line-1']]);
+    expect(toggle.argsOf('select')).toEqual([['*, budget_line_tag(tag_id)']]);
   });
 
   describe('findBySpreadGroupId', () => {

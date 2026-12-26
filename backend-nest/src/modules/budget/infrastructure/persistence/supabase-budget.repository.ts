@@ -50,9 +50,9 @@ import type {
 } from '../../domain/drift-history';
 import type { BudgetDeletionLinkRows } from '../../domain/budget-deletion';
 import {
-  extractGeneratedBudgetIds,
   createBudgetsFromTemplateResponseSchema,
-  generateBudgetsFromTemplateResponseSchema,
+  createMissingBudgetsFromTemplateResponseSchema,
+  extractCreatedBudgetIds,
 } from '../../schemas/rpc-responses.schema';
 
 // An account of 4 800 movements has 5 pages: read one after another, the budget
@@ -577,19 +577,7 @@ export class SupabaseBudgetRepository {
   }): Promise<Budget[]> {
     if (input.periods.length === 0) return [];
 
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase.rpc('create_budgets_from_template', {
-      p_user_id: input.userId,
-      p_template_id: input.templateId,
-      p_periods: input.periods.map(({ month, year, description }) => ({
-        month,
-        year,
-        description,
-      })),
-      p_excluded_savings_goal_ids_by_period: await this.goalIdsExcludedByPeriod(
-        input.periods,
-      ),
-    });
+    const { data, error } = await this.#callCreateBudgets(input);
 
     if (error) {
       throw error;
@@ -613,25 +601,20 @@ export class SupabaseBudgetRepository {
     startYear: number;
     count: number;
   }): Promise<GenerateBudgetsAtomicallyResult> {
-    const targetMonths = computeTargetMonths(
-      input.startMonth,
-      input.startYear,
-      input.count,
-    );
-
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase.rpc(
-      'generate_budgets_from_template',
-      {
-        p_user_id: input.userId,
-        p_template_id: input.templateId,
-        p_start_month: input.startMonth,
-        p_start_year: input.startYear,
-        p_count: input.count,
-        p_excluded_savings_goal_ids_by_period:
-          await this.goalIdsExcludedByPeriod(targetMonths),
-      },
-    );
+    const { data, error } = await this.#callCreateBudgets({
+      userId: input.userId,
+      templateId: input.templateId,
+      periods: computeTargetMonths(
+        input.startMonth,
+        input.startYear,
+        input.count,
+      ).map(({ month, year }) => ({
+        month,
+        year,
+        description: `Budget ${month}/${year}`,
+      })),
+      skipExisting: true,
+    });
 
     if (error) {
       throw queryFailed(ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED, error, {
@@ -639,9 +622,9 @@ export class SupabaseBudgetRepository {
       });
     }
 
-    const createdBudgetIds = extractGeneratedBudgetIds(data);
+    const createdBudgetIds = extractCreatedBudgetIds(data);
     const result = parseRpcPayload(
-      generateBudgetsFromTemplateResponseSchema,
+      createMissingBudgetsFromTemplateResponseSchema,
       data,
       ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
       {
@@ -650,10 +633,28 @@ export class SupabaseBudgetRepository {
       },
       INVALID_RPC_RESULT,
     );
-    return {
-      createdBudgetIds: result.created_budget_ids,
-      skippedMonths: result.skipped_months,
-    };
+    return { createdBudgetIds, skippedMonths: result.skipped_months };
+  }
+
+  async #callCreateBudgets(input: {
+    userId: string;
+    templateId: string;
+    periods: (BudgetPeriod & { description: string })[];
+    skipExisting?: true;
+  }) {
+    return this.supabaseProvider.client.rpc('create_budgets_from_template', {
+      p_user_id: input.userId,
+      p_template_id: input.templateId,
+      p_periods: input.periods.map(({ month, year, description }) => ({
+        month,
+        year,
+        description,
+      })),
+      p_excluded_savings_goal_ids_by_period: await this.goalIdsExcludedByPeriod(
+        input.periods,
+      ),
+      p_skip_existing: input.skipExisting,
+    });
   }
 
   private async goalIdsExcludedByPeriod(
