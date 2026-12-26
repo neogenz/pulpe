@@ -14,6 +14,8 @@ import type {
 } from "pulpe-shared";
 
 import BudgetDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]";
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
@@ -592,40 +594,23 @@ jest.mock("./savings-withdrawal/withdrawal-gate", () => ({
   shouldOfferWithdrawal: (input: { available: number }) => input.available < 0,
 }));
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     id: "rent",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1200,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
-function transaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
+const transaction = (overrides: Partial<Transaction> = {}) =>
+  movement({
     id: "coffee",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Café",
     amount: 4,
-    kind: "expense",
     transactionDate: "2026-08-05T00:00:00.000Z",
-    checkedAt: null,
-    createdAt: "2026-08-05T00:00:00.000Z",
-    updatedAt: "2026-08-05T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 function readyDetails(): BudgetDetailsResponse["data"] {
   return {

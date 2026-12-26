@@ -1,6 +1,8 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
+import { API_ERROR_CODES } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { ApiError } from "@/core/api/api-error";
 import { RECOVERY_KEY_LENGTH } from "@/core/vault/recovery-key";
 import { verifyRecoveryKey } from "@/core/vault/vault-api";
 
@@ -13,8 +15,22 @@ jest.mock("@/core/vault/vault-api", () => ({ verifyRecoveryKey: jest.fn() }));
 
 const READY = "settings.security.verifyRecoveryReady";
 
-it("stops saying a key is ready once it was refused", async () => {
-  jest.mocked(verifyRecoveryKey).mockRejectedValue(new Error("refused"));
+const refusedAs = (code: string) => new ApiError("refused", code, 400, null);
+
+it.each([
+  [
+    "wrong",
+    refusedAs(API_ERROR_CODES.RECOVERY_KEY_INVALID),
+    "vault.recovery.rejected",
+  ],
+  [
+    "missing on the server",
+    refusedAs(API_ERROR_CODES.RECOVERY_KEY_NOT_CONFIGURED),
+    "vault.recovery.notConfigured",
+  ],
+  ["unreadable", new Error("refused"), "settings.security.recoveryError"],
+])("stops saying a key is ready once it was %s", async (_why, error, text) => {
+  jest.mocked(verifyRecoveryKey).mockRejectedValue(error);
   const view = await render(
     <PaperProvider>
       <VerifyRecoveryKeySheet onDismiss={jest.fn()} onVerified={jest.fn()} />
@@ -30,8 +46,6 @@ it("stops saying a key is ready once it was refused", async () => {
   await fireEvent.press(
     view.getByText("settings.security.verifyRecoveryAction"),
   );
-  await waitFor(() =>
-    expect(view.getByText("settings.security.recoveryError")).toBeTruthy(),
-  );
+  expect(await view.findByText(text)).toBeTruthy();
   expect(view.queryByText(READY)).toBeNull();
 });

@@ -402,7 +402,6 @@ export default function TemplateDetailScreen() {
       <ConfirmAlert
         isVisible={deletedLine !== null && isUsageReady}
         onDismiss={dismissLineDeletion}
-        dismissable={!removeLine.isPending}
         isBusy={removeLine.isPending}
         isDestructive
         title={t("templates.detail.deleteLineTitle")}
@@ -425,7 +424,6 @@ export default function TemplateDetailScreen() {
       <ConfirmAlert
         isVisible={isDeletingTemplate}
         onDismiss={dismissTemplateDeletion}
-        dismissable={!removeTemplate.isPending}
         isBusy={removeTemplate.isPending}
         isDestructive
         title={t("templates.detail.deleteTemplateTitle", {

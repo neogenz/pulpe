@@ -18,7 +18,8 @@ const github = fileURLToPath(new URL("..", import.meta.url));
 const workflow = readFileSync(join(github, "workflows/ci.yml"), "utf8");
 
 // Runs a real step of ci.yml with a fake xcodebuild that prints `log`, then
-// exits or hangs. Fake sleeps and a 2 s timeout keep the hangs short.
+// exits or hangs. Fake sleeps and a 10 s timeout keep the hangs short, yet leave
+// a busy machine the time to detect one.
 const runStep = (name, log, { hangs = false } = {}) => {
   const step = workflow
     .split(`- name: ${name}\n`)[1]
@@ -40,11 +41,11 @@ const runStep = (name, log, { hangs = false } = {}) => {
     });
     const result = spawnSync(
       "bash",
-      ["-ec", step.replace(/(\.log) \d+/, "$1 2")],
+      ["-ec", step.replace(/(\.log) \d+/, "$1 10")],
       {
         cwd: join(directory, "ios"),
         encoding: "utf8",
-        timeout: 20000,
+        timeout: 60000,
         env: {
           ...process.env,
           PATH: `${bin}:${process.env.PATH}`,

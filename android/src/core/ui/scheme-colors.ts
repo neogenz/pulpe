@@ -4,12 +4,8 @@ import { useTheme } from "react-native-paper";
 import { FINANCIAL_COLORS, SHEET_COLORS, V2_COLORS } from "@/core/ui/theme";
 
 /**
- * Which half of a two-scheme palette to read.
- *
- * `useColorScheme` can return `null` — the system has no preference yet — and
- * twenty screens each decided for themselves that this means light. That is the
- * right answer, but it was twenty chances to index a palette with `null` and
- * only be caught by someone switching their phone at the right moment.
+ * Which half of a two-scheme palette to read. `useColorScheme` returns `null`
+ * while the system has no preference yet: that means light.
  */
 export function useSchemeName(): "light" | "dark" {
   return useColorScheme() === "dark" ? "dark" : "light";

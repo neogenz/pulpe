@@ -162,8 +162,8 @@ export function RealizedBalanceSheet({
 /**
  * From the pointed balance to the « Disponible à dépenser » the budget shows.
  * What is still to go out is the rest of the gap, so the rows always add up. It
- * is never negative: the rollover cancels out, leaving totalExpenses −
- * realizedExpenses, and a pointed envelope never exceeds its envelope.
+ * is never negative: the rollover cancels out, leaving the planned expenses
+ * minus the pointed ones, and a pointed envelope never exceeds its envelope.
  */
 function BridgeCard({
   metrics,

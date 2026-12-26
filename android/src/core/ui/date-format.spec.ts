@@ -63,6 +63,15 @@ describe("localized day labels", () => {
     expect(formatDayMonth(new Date(2026, 7, 1), "de")).toBe("1. August");
   });
 
+  it.each([
+    ["fr", "30 nov. 2026"],
+    ["en", "Nov 30, 2026"],
+    ["de", "30. Nov. 2026"],
+    ["it", "30 nov 2026"],
+  ])("writes a full date the way %s does", (locale, date) => {
+    expect(formatIsoDate("2026-11-30", locale)).toBe(date);
+  });
+
   it("keeps the same ordinal on a full date", () => {
     expect(formatIsoDate("2027-05-01", "fr")).toBe("1er mai 2027");
     expect(formatIsoDate("2027-05-02", "fr")).toBe("2 mai 2027");

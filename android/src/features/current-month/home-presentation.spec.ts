@@ -1,5 +1,7 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
+import { movement } from "@/core/testing/movement";
+
 import {
   countMovements,
   driftNames,
@@ -15,21 +17,13 @@ import {
 const t = (key: string, options?: Record<string, unknown>) =>
   options === undefined ? key : `${key}:${JSON.stringify(options)}`;
 
-function movement(id: string, rest: Partial<Transaction> = {}): Transaction {
-  return {
+const spent = (id: string, rest: Partial<Transaction> = {}) =>
+  movement({
     id,
-    budgetId: "b",
-    budgetLineId: null,
     name: id,
-    amount: 10,
-    kind: "expense",
     transactionDate: "2026-08-11T09:00:00.000Z",
-    createdAt: "2026-08-11T09:00:00.000Z",
-    updatedAt: "2026-08-11T09:00:00.000Z",
-    checkedAt: null,
     ...rest,
-  };
-}
+  });
 
 describe("drift row", () => {
   it("counts the overruns and lists their names", () => {
@@ -84,13 +78,13 @@ describe("movement wording", () => {
   const now = new Date("2026-08-11T12:00:00.000Z");
 
   it("names the prévision, else « Épargne » or « Imprévu »", () => {
-    const saving = movement("s", { kind: "saving" });
+    const saving = spent("s", { kind: "saving" });
 
     expect(toPointMovementFact(t, "fr-CH", saving, undefined, false, now)).toBe(
       "home.movements.saving · aujourd'hui",
     );
     expect(
-      toPointMovementFact(t, "fr-CH", movement("e", {}), undefined, false, now),
+      toPointMovementFact(t, "fr-CH", spent("e", {}), undefined, false, now),
     ).toBe("budgets.detail.row.unplanned · aujourd'hui");
     expect(toPointMovementFact(t, "fr-CH", saving, "Courses", true, now)).toBe(
       "Courses home.toPoint.pointedNow",
@@ -98,7 +92,7 @@ describe("movement wording", () => {
   });
 
   it("reads an older day as a short date", () => {
-    const older = movement("o", {
+    const older = spent("o", {
       transactionDate: "2026-07-31T09:00:00.000Z",
     });
 
@@ -116,8 +110,8 @@ describe("movement wording", () => {
 
 describe("movements filter", () => {
   const all = [
-    movement("free"),
-    movement("planned", { budgetLineId: "l1", checkedAt: "2026-08-11" }),
+    spent("free"),
+    spent("planned", { budgetLineId: "l1", checkedAt: "2026-08-11" }),
   ];
   const lines = new Map([["l1", "Café du coin"]]);
 

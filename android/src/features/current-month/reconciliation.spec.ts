@@ -6,6 +6,7 @@ import {
 } from "pulpe-shared";
 
 import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import {
@@ -66,18 +67,12 @@ describe("buildComparison", () => {
     kind: "income",
     sourceSavingsGoalId: "goal-1",
   };
-  const essence: Transaction = {
+  const essence = movement({
     id: "t-essence",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Essence",
     amount: 60,
-    kind: "expense",
     transactionDate: STAMP,
-    checkedAt: null,
-    createdAt: STAMP,
-    updatedAt: STAMP,
-  };
+  });
   const base = {
     onAccountsCents: 95_000,
     realizedBalance: 1050,

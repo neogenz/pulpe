@@ -158,8 +158,9 @@ jest.mock(
   "@/features/budget-details/savings-withdrawal/withdrawal-gate",
   () => ({ shouldOfferWithdrawal: () => mockWithdrawal.isOffered }),
 );
+let mockLocale = "fr";
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({ locale: mockLocale, t: (key: string) => key }),
 }));
 jest.mock("@/core/ui/placeholder-screen", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
@@ -457,6 +458,7 @@ function readyMonth() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLocale = "fr";
   Object.assign(mockCurrentMonth, { status: "loading" });
   // A month already lived: the start card is asked for by its own test.
   mockBudgets.data = [{ id: "budget-0", month: 7, year: 2026 }];
@@ -477,12 +479,17 @@ it("renders loading, retryable failure and the no-budget view", async () => {
 
   Object.assign(mockCurrentMonth, { status: "failed", refresh: mockRefresh });
   await loading.rerender(<HomeScreen />);
+  expect(loading.getByText("home.states.loadErrorTitle")).toBeTruthy();
   await fireEvent.press(loading.getByText("common.retry"));
   expect(mockRefresh).toHaveBeenCalledTimes(1);
 
   Object.assign(mockCurrentMonth, { status: "empty", viewModel: null });
   await loading.rerender(<HomeScreen />);
   expect(loading.getByText("no-budget:août")).toBeTruthy();
+
+  mockLocale = "it";
+  await loading.rerender(<HomeScreen />);
+  expect(loading.getByText("no-budget:agosto")).toBeTruthy();
 });
 
 it("swaps « À faire » for the start card on a first, untouched month", async () => {

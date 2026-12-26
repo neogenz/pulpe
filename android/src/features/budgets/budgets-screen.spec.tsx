@@ -55,9 +55,10 @@ jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: { user: unknown }) => unknown) =>
     select({ user: null }),
 }));
+let mockLocale = "fr";
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
-    locale: "fr",
+    locale: mockLocale,
     t: (key: string, params?: Record<string, unknown>) =>
       params === undefined ? key : `${key}:${JSON.stringify(params)}`,
   }),
@@ -104,6 +105,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLocale = "fr";
   useAmountVisibility.setState({ areAmountsHidden: false });
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   Object.assign(mockBudgets, {
@@ -178,6 +180,28 @@ it("renders loading, retryable failure and empty creation states", async () => {
   expect(router.push).toHaveBeenCalledWith("/budget/create");
 });
 
+it("keeps the months it has when a refresh fails, but not without settings", async () => {
+  Object.assign(mockBudgets, { data: [budget(2026, 10)], isError: true });
+  const kept = await renderScreen();
+  expect(kept.getByText("Octobre")).toBeTruthy();
+  await kept.unmount();
+
+  Object.assign(mockSettings, { data: undefined, isError: true });
+  const view = await renderScreen();
+  expect(view.getByText("budgets.list.loadErrorTitle")).toBeTruthy();
+});
+
+it("names the months in the language of the app", async () => {
+  mockLocale = "de";
+  mockBudgets.data = [budget(2026, 10), budget(2026, 11)];
+  const view = await renderScreen();
+
+  expect(view.getByText("Oktober")).toBeTruthy();
+  expect(
+    view.getByText('budgets.list.nextFree:{"month":"Dezember 2026"}'),
+  ).toBeTruthy();
+});
+
 it("plans several months from the card that offers the next free one", async () => {
   mockBudgets.data = [budget(2026, 10)];
   const view = await renderScreen();
@@ -191,7 +215,9 @@ it("creates a budget from its FAB, over the list as over the empty state", async
   mockBudgets.data = [budget(2026, 10)];
   const view = await renderScreen();
 
-  await fireEvent.press(view.getByTestId("budgets-create"));
+  await fireEvent.press(
+    view.getByLabelText("budgets.list.createAccessibility"),
+  );
   expect(router.push).toHaveBeenCalledWith("/budget/create");
 
   mockBudgets.data = [];

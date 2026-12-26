@@ -1,9 +1,10 @@
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import type { BudgetLine } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 
 import { CatchUpSheet } from "./catch-up-sheet";
 
@@ -26,18 +27,7 @@ const line = (
   kind: BudgetLine["kind"] = "expense",
 ) => budgetLine({ id, budgetId: "b", name: id, amount, kind });
 
-const spent = {
-  id: "t",
-  budgetId: "b",
-  budgetLineId: "courses",
-  name: "t",
-  amount: 364.2,
-  kind: "expense",
-  transactionDate: "2026-11-05T10:00:00.000Z",
-  checkedAt: null,
-  createdAt: "2026-11-05T10:00:00.000Z",
-  updatedAt: "2026-11-05T10:00:00.000Z",
-} as Transaction;
+const spent = movement({ budgetLineId: "courses", amount: 364.2 });
 
 const ledger = {
   lines: [

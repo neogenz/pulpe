@@ -3,6 +3,7 @@ import {
   BudgetFormulas,
   type BudgetLine,
   type EffectItem,
+  flattenSections,
   moneyDifference,
   movementEffect,
   type SeparatedAccountMovements,
@@ -45,15 +46,10 @@ interface MonthDetails {
 
 /** The whole month, both sides, the way `movementEffect` reads it. */
 export function monthOf(details: MonthDetails): MonthLedger {
+  const flat = flattenSections(details);
   return {
-    lines: [
-      ...details.budgetLines,
-      ...details.separatedAccounts.flatMap((section) => section.budgetLines),
-    ],
-    transactions: [
-      ...details.transactions,
-      ...details.separatedAccounts.flatMap((section) => section.transactions),
-    ],
+    lines: flat.budgetLines,
+    transactions: flat.transactions,
     rollover: details.budget.rollover ?? 0,
     separatedIds: new Set(
       details.separatedAccounts.map((section) => section.accountId),

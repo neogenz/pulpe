@@ -4,6 +4,7 @@ import {
 } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import {
   COMPTE_COMMUN,
   COMPTE_COURANT,
@@ -260,6 +261,27 @@ it("updates an existing forecast without echoing untouched fields", async () => 
     "savingsGoalId",
   );
   expect(mockUpdate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+});
+
+it("keeps a withdrawal planned from a goal a Revenu, and its other fields editable", async () => {
+  const line = budgetLine({
+    name: "Old",
+    kind: "income",
+    sourceSavingsGoalId: "goal-1",
+  });
+  const view = await render(<BudgetLineSheet {...baseProps} line={line} />);
+  await fill(view, 500, "New");
+  await fireEvent.press(view.getByText("vocabulary.kind.expense"));
+  await fireEvent.press(view.getByText("budgets.mutations.save"));
+
+  expect(mockUpdate.mutate).toHaveBeenCalledWith(
+    {
+      id: "line-1",
+      name: "New",
+      amount: 500,
+    },
+    expect.any(Object),
+  );
 });
 
 it("closes the sheet before opening its linked savings goal", async () => {

@@ -4,6 +4,16 @@ import { PaperProvider } from "react-native-paper";
 import { TagPicker } from "./tag-picker";
 
 const mockCreate = jest.fn();
+const TAGS = [
+  { id: "tag-1", name: "Courses" },
+  { id: "tag-2", name: "Loisirs" },
+];
+const mockTags = {
+  data: TAGS as typeof TAGS | undefined,
+  isPending: false,
+  isError: false,
+  refetch: jest.fn(async () => undefined),
+};
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
@@ -13,15 +23,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("./tag-queries", () => ({
-  useTags: () => ({
-    data: [
-      { id: "tag-1", name: "Courses" },
-      { id: "tag-2", name: "Loisirs" },
-    ],
-    isPending: false,
-    isError: false,
-    refetch: jest.fn(),
-  }),
+  useTags: () => mockTags,
   useCreateTag: () => ({
     mutate: mockCreate,
     isPending: false,
@@ -39,7 +41,25 @@ function picker(onChange = jest.fn()) {
 
 const FIELD = "settings.tags.searchOrCreate";
 
-beforeEach(() => mockCreate.mockReset());
+beforeEach(() => {
+  mockCreate.mockReset();
+  mockTags.data = TAGS;
+  mockTags.isError = false;
+});
+
+it("asks to try again when the tags cannot be read, and keeps those it has", async () => {
+  mockTags.isError = true;
+  const kept = await picker();
+  expect(kept.getByText("Courses")).toBeTruthy();
+  await kept.unmount();
+
+  mockTags.data = undefined;
+  const view = await picker();
+  expect(view.getByText("settings.tags.loadError")).toBeTruthy();
+  expect(view.queryByLabelText(FIELD)).toBeNull();
+  await fireEvent.press(view.getByLabelText("common.retry"));
+  expect(mockTags.refetch).toHaveBeenCalledTimes(1);
+});
 
 it("narrows the row to the matches and picks one, clearing the field", async () => {
   const onChange = jest.fn();

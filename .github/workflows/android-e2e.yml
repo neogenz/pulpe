@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/android-e2e.yml
+      - .github/actions/setup-workspace/**
+      - .nvmrc
       - android/**
       - shared/**
       - package.json
@@ -20,8 +22,6 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: "24.22.1"
-  PNPM_VERSION: "10.12.1"
   MAESTRO_VERSION: "2.7.0"
   MAESTRO_SHA256: a4ccab6b604617e7aef6db4f885666056eabe5cfa32befaa3bc994041b8fcbb5
   MAESTRO_CLI_NO_ANALYTICS: "1"
@@ -44,20 +44,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Load preview build environment
         run: >-

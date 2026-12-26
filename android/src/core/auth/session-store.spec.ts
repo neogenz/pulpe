@@ -145,7 +145,6 @@ describe("session lifecycle", () => {
     mockIsRecoveryPending.mockReturnValue(false);
     useSessionStore.setState({
       status: "authenticated",
-      session: session("user-a"),
       user: session("user-a").user,
     });
   });
@@ -168,7 +167,6 @@ describe("session lifecycle", () => {
     expect(mockGetSession).toHaveBeenCalledTimes(2);
     expect(useSessionStore.getState()).toMatchObject({
       status: "authenticated",
-      session: restored,
       user: restored.user,
     });
     unsubscribe();
@@ -241,7 +239,7 @@ describe("session lifecycle", () => {
       data: { session: session("recovering-user") },
     });
     mockIsRecoveryPending.mockReturnValue(true);
-    useSessionStore.setState({ status: "loading", session: null, user: null });
+    useSessionStore.setState({ status: "loading", user: null });
 
     const unsubscribe = observeSession();
     await settle();
@@ -250,7 +248,7 @@ describe("session lifecycle", () => {
     expect(mockClearRecoveryPending).toHaveBeenCalled();
     expect(useSessionStore.getState()).toMatchObject({
       status: "unauthenticated",
-      session: null,
+      user: null,
     });
     unsubscribe();
   });
@@ -261,7 +259,7 @@ describe("session lifecycle", () => {
     });
     mockIsRecoveryPending.mockReturnValue(true);
     mockHasPersistedSession.mockResolvedValue(true);
-    useSessionStore.setState({ status: "loading", session: null, user: null });
+    useSessionStore.setState({ status: "loading", user: null });
 
     const unsubscribe = observeSession();
     await settle();
@@ -275,11 +273,7 @@ describe("session lifecycle", () => {
     try {
       const restored = session("late-user");
       mockGetSession.mockReturnValueOnce(new Promise(() => undefined));
-      useSessionStore.setState({
-        status: "loading",
-        session: null,
-        user: null,
-      });
+      useSessionStore.setState({ status: "loading", user: null });
 
       const unsubscribe = observeSession();
       await jest.advanceTimersByTimeAsync(10_000);
@@ -290,7 +284,7 @@ describe("session lifecycle", () => {
       await jest.advanceTimersByTimeAsync(0);
       expect(useSessionStore.getState()).toMatchObject({
         status: "authenticated",
-        session: restored,
+        user: restored.user,
       });
       unsubscribe();
     } finally {
@@ -304,7 +298,6 @@ describe("session lifecycle", () => {
     events.length = 0;
     useSessionStore.setState({
       status: "authenticated",
-      session: session("user-a"),
       user: session("user-a").user,
     });
     mockSignOutThisDevice.mockImplementationOnce(async () => {
@@ -368,7 +361,6 @@ describe("session lifecycle", () => {
   it("signs out cleanly when there was no reminder to cancel", async () => {
     useSessionStore.setState({
       status: "authenticated",
-      session: session("user-a"),
       user: session("user-a").user,
     });
     mockCancelReminder.mockRejectedValueOnce(new Error("not scheduled"));
@@ -391,7 +383,6 @@ describe("session lifecycle", () => {
     await settle();
     useSessionStore.setState({
       status: "authenticated",
-      session: session("user-a"),
       user: session("user-a").user,
     });
 
@@ -407,7 +398,6 @@ describe("session lifecycle", () => {
 
     expect(useSessionStore.getState()).toMatchObject({
       status: "authenticated",
-      session: nextSession,
       user: nextSession.user,
     });
     expect(mockQueryClear).toHaveBeenCalledTimes(1);

@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { PaperProvider } from "react-native-paper";
 
 import PreferencesScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences";
@@ -13,9 +14,10 @@ const mockCancelMonthly = jest.fn(async () => undefined);
 const mockWriteMonthly = jest.fn();
 const details = { budget: { month: 11, year: 2026 } };
 
-jest.mock("@/features/account/components/currency-choice", () => ({
-  CurrencyChoice: () => null,
-}));
+jest.mock("@/features/account/components/currency-choice", () => {
+  const { View } = jest.requireActual("react-native");
+  return { CurrencyChoice: () => <View testID="currency-choice" /> };
+});
 jest.mock("@/features/account/components/pay-day-sheet", () => ({
   PayDaySheet: () => null,
 }));
@@ -72,6 +74,19 @@ beforeEach(() => jest.clearAllMocks());
 
 const isOn = (view: Awaited<ReturnType<typeof render>>, label: string) =>
   view.getByLabelText(label).props.on;
+
+it("offers the currency, and the language on its own page", async () => {
+  const view = await render(
+    <PaperProvider>
+      <PreferencesScreen />
+    </PaperProvider>,
+  );
+
+  expect(view.getByTestId("currency-choice")).toBeTruthy();
+  expect(view.getByText("Français")).toBeTruthy();
+  await fireEvent.press(view.getByTestId("settings-language"));
+  expect(router.push).toHaveBeenCalledWith("/settings/language");
+});
 
 async function toggleRecap() {
   const view = await render(

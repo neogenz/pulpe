@@ -2,6 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   BudgetFormulas,
+  type BudgetPeriod,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   type BudgetSparse,
@@ -60,7 +61,6 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
   type BudgetTiming,
-  type Period,
   type YearCell,
   budgetsOfYear,
   budgetTiming,
@@ -137,7 +137,7 @@ export default function BudgetsScreen() {
     }
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
-  const currentPeriod = useMemo<Period | null>(
+  const currentPeriod = useMemo<BudgetPeriod | null>(
     () =>
       settings.data?.payDayOfMonth === undefined
         ? null

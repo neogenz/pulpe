@@ -9,9 +9,17 @@ const mockDelete = jest.fn();
 const mockMutation = () => ({
   mutate: jest.fn(),
   reset: jest.fn(),
-  isPending: false,
+  isPending: mockIsPending,
   isError: false,
 });
+let mockIsPending = false;
+const mockTags = {
+  data: undefined as { id: string; name: string }[] | undefined,
+  isPending: false,
+  isError: false,
+  isRefetching: false,
+  refetch: jest.fn(async () => undefined),
+};
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -29,13 +37,7 @@ jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock("@/features/tags/tag-queries", () => ({
-  useTags: () => ({
-    data: [{ id: "tag-1", name: "Vacances" }],
-    isPending: false,
-    isError: false,
-    isRefetching: false,
-    refetch: jest.fn(),
-  }),
+  useTags: () => mockTags,
   useCreateTag: () => ({ ...mockMutation(), mutate: mockCreate }),
   useRenameTag: () => ({ ...mockMutation(), mutate: mockRename }),
   useDeleteTag: () => ({ ...mockMutation(), mutate: mockDelete }),
@@ -50,7 +52,48 @@ function screen() {
 }
 
 beforeEach(() => {
-  mockRename.mockClear();
+  jest.clearAllMocks();
+  mockIsPending = false;
+  mockTags.data = [{ id: "tag-1", name: "Vacances" }];
+  mockTags.isError = false;
+});
+
+it("asks to try again when the tags cannot be read, and keeps those it has", async () => {
+  mockTags.isError = true;
+  const view = await render(screen());
+  expect(view.getByText("Vacances")).toBeTruthy();
+  expect(view.queryByText("settings.tags.loadError")).toBeNull();
+
+  mockTags.data = undefined;
+  await view.rerender(screen());
+  expect(view.getByText("settings.tags.loadError")).toBeTruthy();
+  await fireEvent.press(view.getByText("common.retry"));
+  expect(mockTags.refetch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the renamed tag on screen until the server has answered", async () => {
+  const view = await render(screen());
+  await fireEvent.press(view.getByLabelText("settings.tags.renameA11y"));
+
+  mockIsPending = true;
+  await view.rerender(screen());
+  expect(view.getByLabelText("common.close")).toBeDisabled();
+  await fireEvent.press(view.getByLabelText("common.close"));
+
+  expect(view.getByText("settings.tags.renameTitle")).toBeTruthy();
+});
+
+it("keeps the deletion on screen until the server has answered", async () => {
+  const view = await render(screen());
+  await fireEvent.press(view.getByLabelText("settings.tags.deleteA11y"));
+
+  mockIsPending = true;
+  await view.rerender(screen());
+  const cancel = view.getByRole("button", { name: "common.cancel" });
+  expect(cancel).toBeDisabled();
+  await fireEvent.press(cancel);
+
+  expect(view.getByText("settings.tags.deleteTitle")).toBeTruthy();
 });
 
 /**

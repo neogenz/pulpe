@@ -78,8 +78,6 @@ export interface PeriodProgress {
 /** What has actually been pointed, as against what the month planned. */
 export interface RealizedMetrics {
   realizedIncome: number;
-  /** Every checked outflow, savings transfers included. */
-  realizedExpenses: number;
   /** Checked outflows that are really *dépense* — the planned side's twin. */
   realizedSpending: number;
   realizedSavings: number;
@@ -270,7 +268,6 @@ function summarizeRealized(
 
   return {
     realizedIncome,
-    realizedExpenses,
     realizedSpending: realizedExpenses - realizedSavings,
     realizedSavings,
     realizedBalance: BudgetFormulas.calculateRealizedBalance(
