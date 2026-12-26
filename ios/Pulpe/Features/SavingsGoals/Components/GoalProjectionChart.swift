@@ -127,7 +127,7 @@ struct GoalProjectionChart: View {
 // MARK: - Series model + builders
 
 /// Pre-computed, index-based series for `GoalProjectionChart`. Building lives off
-/// the view body so the chart stays a pure renderer (reused read + simulation).
+/// the view body so the chart stays a pure renderer.
 struct GoalProjectionSeries: Equatable {
     private static let minimumTickSeparation = 3
 
@@ -182,65 +182,7 @@ struct GoalProjectionSeries: Equatable {
         return (low < 0 ? low - padding : low) ... (high + padding)
     }
 
-    /// Read mode: confirmed balance through the current month, then the planned
-    /// balance projection through the deadline.
-    static func read(from progress: SavingsGoalProgress) -> GoalProjectionSeries {
-        let months = progress.months
-        guard !months.isEmpty else { return .empty }
-
-        let currentIndex = months.firstIndex { $0.state == .current } ?? months.count - 1
-        let lastIndex = months.count - 1
-        let target = progress.targetAmount.map(double)
-        var confirmed = months.prefix(currentIndex + 1).enumerated()
-            .map { Point(index: $0.offset, value: double($0.element.confirmedCumulative)) }
-        confirmed[confirmed.count - 1] = Point(index: currentIndex, value: double(progress.confirmed))
-
-        let projected = progress.projected ?? progress.plannedProjection
-        var projection = [Point(index: currentIndex, value: double(progress.confirmed))]
-        if currentIndex == lastIndex {
-            projection[0] = Point(index: currentIndex, value: double(projected))
-        } else {
-            // `projectedCumulative` is the server's own end-of-month balance:
-            // confirmed acquired, remaining plan added, real AND announced
-            // withdrawals subtracted. The running sum below only ever adds
-            // contributions, so on its own a withdrawal month never dug into the
-            // curve — the line ran above the truth from that month on and the
-            // last point snapped down onto the API's endpoint. It survives as the
-            // fallback for a payload served before the field existed.
-            var cumulative = progress.confirmed
-            for index in currentIndex ... lastIndex {
-                cumulative += max(0, months[index].plannedAmount - months[index].confirmedAmount)
-                if index > currentIndex {
-                    projection.append(Point(
-                        index: index,
-                        value: double(months[index].projectedCumulative ?? cumulative)
-                    ))
-                }
-            }
-            // The endpoint stays in the same net family as every other point.
-            // `projected` collapses to `plannedProjection` on a goal with no
-            // target amount or no deadline, and that figure ignores retraits by
-            // design — closing a net curve with it made the line dip on the
-            // retrait month then climb back on the last one with no money
-            // moving. It now only closes a legacy curve, which has no net
-            // balance to close with; there the API still owns the endpoint and
-            // absorbs decimal rounding.
-            projection[projection.count - 1] = Point(
-                index: lastIndex,
-                value: double(months[lastIndex].projectedCumulative ?? projected)
-            )
-        }
-
-        let crossing = crossingPoint(in: line(confirmed: confirmed, projection: projection), target: target)
-        return GoalProjectionSeries(
-            confirmed: confirmed,
-            projection: projection,
-            target: target,
-            ticks: ticks(for: months, currentIndex: currentIndex, crossing: crossing?.index)
-        )
-    }
-
-    /// Simulation mode: Pointé unchanged, Projection follows the edited plan
+    /// Pointé unchanged, Projection follows the edited plan
     /// (`simulatedCumulative`) while the confirmed balance stays unchanged.
     static func simulation(
         from result: SavingsPlanCalculator.SimulationResult,
@@ -260,11 +202,10 @@ struct GoalProjectionSeries: Equatable {
         if currentIndex == lastIndex {
             projection[0] = Point(index: currentIndex, value: double(result.simulatedFinal))
         } else {
-            // Same rule as read mode: `simulatedCumulative` is the calculator's
-            // own end-of-month balance and already subtracts real and announced
-            // withdrawals, which a running sum of movements cannot see. It is
-            // also the figure each editable row displays, so the curve and the
-            // rows now quote one number instead of two.
+            // `simulatedCumulative` is the calculator's own end-of-month balance:
+            // it already subtracts real and announced withdrawals, which a running
+            // sum of movements cannot see, and it is the figure each editable row
+            // displays, so the curve and the rows quote one number.
             for index in (currentIndex + 1) ... lastIndex {
                 projection.append(Point(index: index, value: double(months[index].simulatedCumulative)))
             }
