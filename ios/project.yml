@@ -107,6 +107,10 @@ targets:
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.finance"
         INFOPLIST_KEY_CFBundleDisplayName: Pulpe
+      # Named by the App Store archive only: empty, Xcode picks the profile itself.
+      configs:
+        Prod:
+          PROVISIONING_PROFILE_SPECIFIER: "$(PULPE_APP_PROVISIONING_PROFILE_SPECIFIER)"
     info:
       path: Pulpe/Resources/Info.plist
       properties:
@@ -225,6 +229,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "Pulpe Widget"
         # The intent's network body is app-only: the extension only declares the button.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
+      configs:
+        Prod:
+          PROVISIONING_PROFILE_SPECIFIER: "$(PULPE_WIDGET_PROVISIONING_PROFILE_SPECIFIER)"
     info:
       path: PulpeWidget/Info.plist
       properties:

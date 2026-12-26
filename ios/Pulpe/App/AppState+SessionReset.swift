@@ -129,8 +129,9 @@ extension AppState {
     /// Called when APIClient detects an unrecoverable 401. AuthService.logout() was already
     /// called by APIClient — this method only resets local UI state.
     func handleSessionExpired() async {
-        authDebug("AUTH_SESSION_EXPIRED", "triggered isLoggingOut=\(isLoggingOut)")
-        guard !isLoggingOut else { return }
+        authDebug("AUTH_SESSION_EXPIRED", "triggered isLoggingOut=\(isLoggingOut) authState=\(authState)")
+        // The pages still on screen at sign-out read once more, without a token: that 401 expires nothing.
+        guard !isLoggingOut, authState != .unauthenticated else { return }
         await biometric.handleSessionExpired()
         await clientKeyManager.clearSession()
         resetSession(.sessionExpiry)
@@ -333,7 +334,8 @@ extension AppState {
 
         var errorMessage: String? {
             switch self {
-            case .sessionExpiry, .recoverySessionExpiry: AppLocale.string("Ta session a expiré, reconnecte-toi")
+            case .sessionExpiry, .recoverySessionExpiry, .backgroundSessionMissing:
+                AppLocale.string("Ta session a expiré, reconnecte-toi")
             default: nil
             }
         }

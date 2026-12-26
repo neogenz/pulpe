@@ -127,6 +127,23 @@ struct AppStateResetMatrixTests {
         #expect(sut.showPostAuthError == false, "\(scenario): showPostAuthError must be cleared")
     }
 
+    // MARK: - Session already closed
+
+    @Test func sessionExpiry_afterLogout_showsNoError() async {
+        let sut = AppState(
+            postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
+            biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
+            biometricCapability: { false },
+            performSignOut: { _ in }
+        )
+        await executeReset(sut, scenario: .userLogout)
+
+        // The 401 of a page that was still loading at sign-out.
+        await sut.handleSessionExpired()
+
+        #expect(sut.biometricError == nil)
+    }
+
     // MARK: - Manual Biometric Retry Flag
 
     @Test func sessionExpiry_resetsRecoveryFlowCoordinator() async {

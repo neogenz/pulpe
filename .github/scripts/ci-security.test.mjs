@@ -37,6 +37,7 @@ const productionFinalize = readOptional(
   ".github/workflows/production-finalize.yml",
 );
 const iosDistribution = read(".github/workflows/ios-distribute.yml");
+const iosProject = read("ios/project.yml");
 const workflowProof = read(".github/scripts/resolve-workflow-proof.mjs");
 const workflowProofTest = read(
   ".github/scripts/resolve-workflow-proof.test.mjs",
@@ -934,17 +935,13 @@ test("iOS archive uses the imported App Store profiles without automatic provisi
     archive,
     /CODE_SIGN_STYLE=Automatic|-allowProvisioningUpdates|-authenticationKey(?:Path|ID|IssuerID)/,
   );
-  const signing = iosDistribution.slice(
-    iosDistribution.indexOf("Configure manual App Store signing"),
-    iosDistribution.indexOf("Generate Xcode project"),
-  );
-  assert.match(signing, /PULPE_APP_PROVISIONING_PROFILE_SPECIFIER/);
-  assert.match(signing, /PULPE_WIDGET_PROVISIONING_PROFILE_SPECIFIER/);
-  assert.match(signing, /PROVISIONING_PROFILE_SPECIFIER/);
-  assert.ok(
-    iosDistribution.indexOf("Configure manual App Store signing") <
-      iosDistribution.indexOf("Generate Xcode project"),
-  );
+  for (const variable of [
+    "PULPE_APP_PROVISIONING_PROFILE_SPECIFIER",
+    "PULPE_WIDGET_PROVISIONING_PROFILE_SPECIFIER",
+  ])
+    assert.ok(
+      iosProject.includes(`PROVISIONING_PROFILE_SPECIFIER: "$(${variable})"`),
+    );
 });
 
 test("iOS distribution resumes the exact App Store build idempotently", () => {

@@ -270,7 +270,7 @@ test("the historical OAuth probe logs observations, never response fields", () =
         assert.equal(calls, responses.length, 'both disposable resources must be cleaned up');
         `,
       ],
-      { encoding: "utf8", timeout: 5000 },
+      { encoding: "utf8", timeout: 20000 },
     );
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(

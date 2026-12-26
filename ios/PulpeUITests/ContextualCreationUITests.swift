@@ -176,6 +176,30 @@ final class ContextualCreationUITests: XCTestCase {
         )
     }
 
+    /// A scroll that starts on the plot moves the page, at once or after a rest: the gesture that
+    /// reads the day under the finger once kept every touch for itself.
+    func testHomeChartLetsThePageScroll() {
+        launch("UITEST_CONTEXTUAL_CREATION_HOME", dynamicType: "large", marketingGain: true)
+
+        let chart = app.descendants(matching: .any)["home-balance-chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 10), app.debugDescription)
+        let finger = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        let pull = { (rest: TimeInterval, distance: CGFloat) in
+            finger.press(
+                forDuration: rest, thenDragTo: finger.withOffset(CGVector(dx: 0, dy: distance)),
+                withVelocity: .default, thenHoldForDuration: 0.1
+            )
+        }
+
+        let top = chart.frame.minY
+        pull(0.02, -120)
+        let scrolled = chart.frame.minY
+        XCTAssertLessThan(scrolled, top - 60, "La page n'a pas suivi un geste parti du graphique")
+
+        pull(0.4, 120)
+        XCTAssertGreaterThan(chart.frame.minY, scrolled + 60, "La page n'a pas suivi un doigt posé avant de glisser")
+    }
+
     /// Masking is a promise about the whole screen, and the screen speaks before it draws:
     /// a card that keeps its amount in its accessibility label hands back, out loud, exactly
     /// what the toggle was pressed to hide. (The drawn figures are blurred rather than

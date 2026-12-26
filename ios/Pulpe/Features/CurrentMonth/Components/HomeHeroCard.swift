@@ -27,7 +27,6 @@ struct HomeHeroCard: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.scenePhase) var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(HomeHeroFollowUp.storageKey) private var lastFollowUp = HomeHeroFollowUp.sentence
     @State private var tapTrigger = false

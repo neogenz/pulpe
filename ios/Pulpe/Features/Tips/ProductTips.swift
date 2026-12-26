@@ -46,6 +46,8 @@ enum ProductTips {
 
     // MARK: - Checking Tip
 
+    /// Over for good at the first tick: every control that ticks calls
+    /// `ProductTips.checking.invalidate(reason: .actionPerformed)`.
     struct CheckingTip: Tip {
         var id: String { "checking-point-control-v2" }
 
