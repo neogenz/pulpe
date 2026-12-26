@@ -199,6 +199,7 @@ Each transition method requires the exact source state before proceeding. If the
 | `completePinSetup()` | `.needsPinSetup` |
 | `completePinEntry()` | `.needsPinEntry` |
 | `completeRecovery()` | `.needsPinRecovery` |
+| `handleSessionExpired()` | any but `.unauthenticated` |
 
 This prevents stale or duplicate calls from triggering unexpected transitions.
 
