@@ -125,6 +125,7 @@ struct MovementsPage: View {
     // MARK: - Actions
 
     private func toggle(_ transaction: Transaction) {
+        ProductTips.checking.invalidate(reason: .actionPerformed)
         Task { await store.togglePointing(of: transaction, toasts: toastManager) }
     }
 

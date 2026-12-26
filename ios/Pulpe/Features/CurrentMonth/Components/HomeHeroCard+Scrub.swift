@@ -51,34 +51,25 @@ extension HomeHeroCard {
         reading.real ?? reading.estimate ?? reading.plan
     }
 
-    /// A short hold, then the finger drives the rule. A bare drag would take the page's
-    /// vertical scroll with it; a hold first keeps the two apart.
+    /// A short hold, then the finger drives the rule. The page keeps its vertical scroll.
     func scrubOverlay(proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             Rectangle()
                 .fill(.clear)
                 .contentShape(Rectangle())
                 .gesture(
-                    LongPressGesture(minimumDuration: DesignTokens.Chart.scrubHoldDuration)
-                        .sequenced(before: DragGesture(minimumDistance: 0))
-                        .onChanged { value in
-                            // The sequence reports the hold's success once with no drag yet;
-                            // reading a position there would flash the rule on pay day.
-                            guard case .second(true, .some(let drag)) = value,
-                                  let frame = proxy.plotFrame else { return }
-                            let x = drag.location.x - geometry[frame].origin.x
-                            // A drag fires many times per day column; only a new day is
-                            // worth a body pass and a tick.
-                            guard let day: Int = proxy.value(atX: x), day != scrubDay else { return }
-                            scrubDay = day
-                        }
-                        .onEnded { _ in scrubDay = nil }
+                    HoldToReadGesture(minimumDuration: DesignTokens.Chart.scrubHoldDuration) { location in
+                        guard let frame = proxy.plotFrame else { return }
+                        let x = location.x - geometry[frame].origin.x
+                        // A drag fires many times per day column; only a new day is
+                        // worth a body pass and a tick.
+                        guard let day: Int = proxy.value(atX: x), day != scrubDay else { return }
+                        scrubDay = day
+                    } onEnd: {
+                        scrubDay = nil
+                    }
                 )
-                // A sequence cut short (a cancelled touch, the page scrolling) never reaches
-                // `onEnded`; the rule must not stay latched and the labels hidden.
-                .onChange(of: scenePhase) { _, phase in
-                    if phase != .active { scrubDay = nil }
-                }
+                // Left mid-read for another tab, the plot must not come back still reading.
                 .onDisappear { scrubDay = nil }
         }
     }

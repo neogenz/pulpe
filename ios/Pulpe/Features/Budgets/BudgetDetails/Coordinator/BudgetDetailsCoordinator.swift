@@ -246,9 +246,9 @@ final class BudgetDetailsCoordinator {
         return hadFailure ? .partialTransactionFailure : .allChecked
     }
 
-    @discardableResult
     private func performToggleBudgetLine(_ line: BudgetLine) async -> Bool {
         guard !syncStore.isSyncing(lineId: line.id) else { return false }
+        ProductTips.checking.invalidate(reason: .actionPerformed)
 
         syncStore.markSyncing(lineId: line.id)
         defer { syncStore.clearSyncing(lineId: line.id) }
@@ -277,7 +277,6 @@ final class BudgetDetailsCoordinator {
     /// Toggle all unchecked transactions for a budget line in parallel.
     /// Returns `true` if at least one server call failed — the caller surfaces
     /// the error toast; this method only reconciles local state via reload.
-    @discardableResult
     private func checkAllAllocatedTransactions(for budgetLineId: String) async -> Bool {
         let unchecked = dataStore.storedTransactions.filter {
             $0.budgetLineId == budgetLineId && !$0.isChecked
@@ -323,6 +322,7 @@ final class BudgetDetailsCoordinator {
 
     private func toggleTransaction(_ transaction: Transaction) async {
         guard !syncStore.isSyncing(txId: transaction.id) else { return }
+        ProductTips.checking.invalidate(reason: .actionPerformed)
 
         syncStore.markSyncing(txId: transaction.id)
 

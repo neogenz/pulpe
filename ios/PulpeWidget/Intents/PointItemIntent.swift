@@ -29,6 +29,7 @@ struct PointItemIntent: LiveActivityIntent {
         #if !WIDGET_EXTENSION
         if let origin = WidgetToPointItem.Origin(rawValue: origin) {
             try await WidgetPointingService().point(id: itemId, origin: origin, checked: checked)
+            ProductTips.checking.invalidate(reason: .actionPerformed)
         }
         #endif
         return .result()

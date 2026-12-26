@@ -25,6 +25,7 @@ extension BudgetDetailsCoordinator {
         now: Date = .now
     ) async -> PlannedWithdrawalPointOutcome {
         guard !syncStore.isSyncing(lineId: line.id) else { return .handled }
+        ProductTips.checking.invalidate(reason: .actionPerformed)
         let realized = BudgetFormulas.calculateConsumption(for: line, transactions: dataStore.transactions).allocated
         guard !line.isPointed(allocated: realized) else { return unpointPlannedWithdrawal(line) }
 
