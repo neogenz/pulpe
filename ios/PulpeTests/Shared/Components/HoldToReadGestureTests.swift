@@ -10,8 +10,9 @@ struct HoldToReadGestureTests {
 
     private func startReading() {
         #expect(coordinator.gestureRecognizer(hold, shouldRecognizeSimultaneouslyWith: page.pan))
+        hold.fingerX = 200
         hold.state = .began
-        #expect(coordinator.reads(under: hold))
+        #expect(coordinator.followFinger(of: hold))
         hold.state = .changed
     }
 
@@ -23,21 +24,33 @@ struct HoldToReadGestureTests {
         #expect(!coordinator.gestureRecognizer(hold, shouldRecognizeSimultaneouslyWith: otherGesture))
     }
 
-    @Test func pageScrollingUnderTheFinger_endsTheReading() {
+    @Test(arguments: [UIGestureRecognizer.State.ended, .cancelled])
+    func fingerLiftedOrTouchTaken_endsTheReading(state: UIGestureRecognizer.State) {
         startReading()
-        page.pan.state = .began
+        hold.state = state
 
-        #expect(!coordinator.reads(under: hold))
+        #expect(!coordinator.followFinger(of: hold))
     }
 
-    @Test func fingerGoneSideways_keepsReadingAndDropsThePagesTouch() {
+    @Test(arguments: [UIGestureRecognizer.State.began, .changed])
+    func pageScrollingUnderTheFinger_endsTheReading(state: UIGestureRecognizer.State) {
         startReading()
-        hold.fingerX = hold.allowableMovement
-        #expect(coordinator.reads(under: hold))
+        page.pan.state = state
+
+        #expect(!coordinator.followFinger(of: hold))
+    }
+
+    @Test(arguments: [CGFloat(1), -1])
+    func fingerGoneSideways_keepsReadingAndDropsThePagesTouchOnce(direction: CGFloat) {
+        startReading()
+        hold.fingerX += direction * hold.allowableMovement
+        #expect(coordinator.followFinger(of: hold))
         #expect(page.pan.droppedTouches == 0)
 
-        hold.fingerX += 1
-        #expect(coordinator.reads(under: hold))
+        for _ in 1...2 {
+            hold.fingerX += direction
+            #expect(coordinator.followFinger(of: hold))
+        }
         #expect(page.pan.droppedTouches == 1)
         #expect(page.pan.isEnabled)
     }

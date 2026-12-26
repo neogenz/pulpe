@@ -25,7 +25,7 @@ struct HoldToReadGesture: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        if context.coordinator.reads(under: recognizer) {
+        if context.coordinator.followFinger(of: recognizer) {
             onRead(context.converter.localLocation)
         } else {
             onEnd()
@@ -38,7 +38,9 @@ struct HoldToReadGesture: UIGestureRecognizerRepresentable {
         private weak var pagePan: UIPanGestureRecognizer?
         private var holdX: CGFloat = 0
 
-        func reads(under hold: UILongPressGestureRecognizer) -> Bool {
+        /// `false` once the reading is over: finger lifted, touch cancelled, or page scrolling.
+        /// A finger gone sideways is taken from the page here.
+        func followFinger(of hold: UILongPressGestureRecognizer) -> Bool {
             guard hold.state == .began || hold.state == .changed else { return false }
             if pagePan?.state == .began || pagePan?.state == .changed { return false }
             let fingerX = hold.location(in: nil).x
