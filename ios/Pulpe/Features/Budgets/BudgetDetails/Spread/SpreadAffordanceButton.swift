@@ -11,7 +11,7 @@ struct SpreadAffordanceButton: View {
     var body: some View {
         ContextLinkRow(
             icon: "calendar",
-            iconTint: kind.color,
+            iconTint: .textSecondary,
             title: Self.title(for: kind),
             accessibilityLabel: Self.accessibilityLabel(for: kind),
             action: onTap

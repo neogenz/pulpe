@@ -55,16 +55,10 @@ struct ReconcileAccountsStepView: View {
         }
     }
 
+    /// V2 `Rapprochement`: the sheet's title already says the task, one label says what to type.
     private var header: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            Text("Étape 1 sur 2")
-                .font(PulpeTypography.metricLabel)
-                .foregroundStyle(Color.textSecondary)
-            Text("Combien as-tu aujourd'hui ?")
-                .font(PulpeTypography.stepTitle)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text("Tape ce que ta banque affiche aujourd'hui, compte par compte.")
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            Text("Ce que ta banque affiche aujourd'hui.")
                 .font(PulpeTypography.rowTitleRegular)
                 .foregroundStyle(Color.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
@@ -124,19 +118,19 @@ struct ReconcileAccountsStepView: View {
 
     // MARK: - Total
 
+    /// V2 `Rapprochement`: « En tout » sits on the page under the accounts, no card around it.
     private var totalCard: some View {
-        FormCard {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                totalFigures
-                if !flow.separatedAccounts.isEmpty { separatedQuestion }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, DesignTokens.Spacing.lg)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            totalFigures
+            if !flow.separatedAccounts.isEmpty { separatedQuestion }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DesignTokens.Spacing.lg + DesignTokens.Spacing.xs)
+        .padding(.vertical, DesignTokens.Spacing.sm)
     }
 
     private var totalFigures: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+        Group {
             // Stacked at accessibility sizes, so « En tout » never breaks beside the figure.
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
@@ -146,26 +140,17 @@ struct ReconcileAccountsStepView: View {
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: (flow.total ?? 0).asMinusSignedCurrency(currency))
+                Text(verbatim: (flow.total ?? 0).asMinusSignedAmount(for: currency))
                     .font(PulpeTypography.totalAmount)
                     // Muted until a figure reads, as on the web: a grey 0.00 is not a balance.
                     .foregroundStyle(flow.total == nil ? Color.textSecondary : Color.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .layoutPriority(1)
                     .sensitiveAmount()
+                    // The figure shows no symbol; VoiceOver still says the currency.
+                    .accessibilityLabel(Text(verbatim: (flow.total ?? 0).asMinusSignedCurrency(currency)))
                     .accessibilityIdentifier("reconcileTotal")
-            }
-            if flow.hasOwedRow, flow.total != nil {
-                let have = AccountReconciliation.amount(cents: flow.haveCents).asMinusSignedInlineCurrency(currency)
-                let owe = AccountReconciliation.amount(cents: flow.oweCents).asMinusSignedInlineCurrency(currency)
-                Text(AppLocale.string("\(have) − \(owe) que tu dois"))
-                    .font(PulpeTypography.captionRegular)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .sensitiveAmount()
-                    .accessibilityIdentifier("reconcileTotalDetail")
             }
         }
         .accessibilityElement(children: .combine)

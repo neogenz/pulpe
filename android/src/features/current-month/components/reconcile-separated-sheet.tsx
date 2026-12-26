@@ -1,8 +1,9 @@
 import type { Asset, SupportedCurrency } from "pulpe-shared";
 import { Pressable, StyleSheet } from "react-native";
-import { Button, Checkbox, Text, useTheme } from "react-native-paper";
+import { Checkbox, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
@@ -42,13 +43,9 @@ export function ReconcileSeparatedSheet({
       onDismiss={onDismiss}
       title={t("home.reconcile.separated.title")}
       footer={
-        <Button
-          mode="contained"
-          onPress={onDismiss}
-          testID="reconcile-separated-done"
-        >
+        <ActionButton onPress={onDismiss} testID="reconcile-separated-done">
           {t("home.reconcile.separated.done")}
-        </Button>
+        </ActionButton>
       }
     >
       <Text variant="bodyMedium" style={muted} textBreakStrategy="balanced">

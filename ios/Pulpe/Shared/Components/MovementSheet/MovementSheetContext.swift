@@ -33,7 +33,8 @@ struct MovementSheetContext {
 /// sheet itself never talks to a feature's coordinator.
 struct MovementSheetEditActions {
     /// Sends the PATCH and applies it locally. Throws so the sheet keeps its form on failure.
-    let save: (String, TransactionUpdate) async throws -> Void
+    /// `isChecked`: the state of « Déjà sur mon compte », which the PATCH cannot carry.
+    let save: (String, TransactionUpdate, _ isChecked: Bool) async throws -> Void
     let delete: (Transaction) -> Void
     /// `nil` where spreading a free movement has no sheet to open.
     let spread: ((Transaction) -> Void)?

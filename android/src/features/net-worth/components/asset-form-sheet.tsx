@@ -11,7 +11,6 @@ import {
 import { useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 import {
-  Button,
   RadioButton,
   Switch,
   Text,
@@ -21,6 +20,7 @@ import {
 
 import { isApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { AmountField } from "@/core/ui/amount-field";
@@ -371,18 +371,17 @@ export function AssetFormSheet({
             {failure !== null && (
               <FieldError visible>{failureMessage}</FieldError>
             )}
-            <Button
-              mode="contained"
+            <ActionButton
               onPress={() => void submit()}
               disabled={!isSubmittable}
               loading={isSaving}
             >
               {t(isEditing ? "netWorth.form.save" : "netWorth.form.create")}
-            </Button>
+            </ActionButton>
             {asset !== undefined && (
               <View style={styles.footerActions}>
-                <Button
-                  mode="text"
+                <ActionButton
+                  variant="text"
                   icon={
                     asset.archivedAt === null
                       ? "archive-outline"
@@ -396,16 +395,16 @@ export function AssetFormSheet({
                       ? "netWorth.archive"
                       : "netWorth.unarchive",
                   )}
-                </Button>
-                <Button
-                  mode="text"
+                </ActionButton>
+                <ActionButton
+                  variant="destructive"
+                  size="small"
                   icon="delete-outline"
-                  textColor={theme.colors.error}
                   disabled={isSaving}
                   onPress={() => onDelete(asset)}
                 >
                   {t("common.delete")}
-                </Button>
+                </ActionButton>
               </View>
             )}
           </>
@@ -497,15 +496,14 @@ export function AssetFormSheet({
                 {t("netWorth.form.separatedHint")}
               </Text>
             )}
-            <Button
-              mode="text"
-              compact
+            <ActionButton
+              variant="text"
               style={styles.guideLink}
               onPress={() => openGuide("help")}
               testID="separated-guide-link"
             >
               {t("netWorth.separatedGuide.help")}
-            </Button>
+            </ActionButton>
             {asksFunding && (
               <AccountField
                 testID="funded-from"

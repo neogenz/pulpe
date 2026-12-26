@@ -5,10 +5,12 @@ struct OnboardingFlow: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
     @State private var state: OnboardingState
     @State private var showPinSetup = false
     @State private var showExitConfirmation = false
+    /// Its own flag: the page under the PIN cover cannot present an alert.
+    @State private var showPinExitConfirmation = false
+    @State private var hasTopSafeArea = true
     @State private var hasEmittedResumed = false
     @State private var hasEmittedStarted = false
     /// One-shot guard for the welcome-back toast on silent session resume.
@@ -43,17 +45,14 @@ struct OnboardingFlow: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // Forest behind the step slide: the zone of every step is forest.
-                // The top bar sits on it, where each step's zone gradient starts.
-                Color.heroSurfaceTop
+                Color.appBackground
                     .ignoresSafeArea()
-                    .environment(\.colorScheme, .dark)
 
                 VStack(spacing: 0) {
                     if state.currentStep.showProgressBar {
-                        OnboardingTopBar(state: state, onBack: goBack, sheetColorScheme: colorScheme)
+                        OnboardingTopBar(state: state, onBack: goBack)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
-                            .environment(\.colorScheme, .dark)
+                            .padding(.top, hasTopSafeArea ? DesignTokens.Spacing.none : DesignTokens.Spacing.md)
                             .transition(.opacity)
                     }
                     // Step content — no TabView so swipe is impossible
@@ -65,6 +64,8 @@ struct OnboardingFlow: View {
                         .sensoryFeedback(.impact(weight: .light), trigger: state.currentStep)
                 }
             }
+            // The open iPhone Duo keeps its status column on the side: nothing pushes the bar down.
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.top > 0 } action: { hasTopSafeArea = $0 }
             .toolbar(.hidden, for: .navigationBar)
             .alert(
                 state.isAuthenticated ? "Recommencer l'inscription ?" : "Quitter l'inscription ?",
@@ -72,10 +73,7 @@ struct OnboardingFlow: View {
             ) {
                 Button("Rester", role: .cancel) { }
                 if state.isAuthenticated {
-                    Button("Recommencer", role: .destructive) {
-                        captureAbandoned(exitMethod: .restartButton)
-                        Task { await appState.abandonInProgressSignup() }
-                    }
+                    restartButton
                 } else {
                     Button("Quitter", role: .destructive) {
                         captureAbandoned(exitMethod: .quitButton)
@@ -117,8 +115,14 @@ struct OnboardingFlow: View {
                         state.saveToStorage()
                         showPinSetup = false
                     },
-                    onLogout: nil
+                    onLogout: { showPinExitConfirmation = true }
                 )
+                .alert("Recommencer l'inscription ?", isPresented: $showPinExitConfirmation) {
+                    Button("Rester", role: .cancel) { }
+                    restartButton
+                } message: {
+                    Text("Ton compte sera déconnecté et tout ce que tu as saisi sera effacé.")
+                }
             }
             .task {
                 // Cold-start resume landing directly on the budget preview with the
@@ -160,6 +164,13 @@ struct OnboardingFlow: View {
                     }
                 }
             }
+        }
+    }
+
+    private var restartButton: some View {
+        Button("Recommencer", role: .destructive) {
+            captureAbandoned(exitMethod: .restartButton)
+            Task { await appState.abandonInProgressSignup() }
         }
     }
 

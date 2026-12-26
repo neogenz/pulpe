@@ -7,27 +7,23 @@ import {
 } from "pulpe-shared";
 import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Appbar, Text, useTheme } from "react-native-paper";
 
 import { ApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount } from "@/core/ui/amount-format";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatMonthName } from "@/core/ui/date-format";
-import {
-  HeroAppBar,
-  HeroAppBarAction,
-  HeroFigure,
-  HeroZone,
-} from "@/core/ui/hero";
+import { formatAmount } from "@/core/ui/amount-format";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { LedgerSegment } from "@/core/ui/ledger";
+import { NavTitle } from "@/core/ui/nav-title";
 import { Notice } from "@/core/ui/notice";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SectionHeader } from "@/core/ui/section-header";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import {
   invalidateUserSettings,
   useUserSettings,
@@ -116,13 +112,14 @@ export default function AssetDetailScreen() {
   };
 
   const bar = (
-    <HeroAppBar
+    <NavTitle
       title={isNotFound ? "" : (asset?.name ?? "")}
       onBack={() => router.back()}
       backLabel={t("netWorth.detail.back")}
     >
       {asset !== undefined && !isNotFound && (
-        <HeroAppBarAction
+        <Appbar.Action
+          style={TOUCH_BOX}
           icon="pencil-outline"
           onPress={() => setEditing(true)}
           accessibilityLabel={t("common.edit")}
@@ -132,13 +129,14 @@ export default function AssetDetailScreen() {
         !isNotFound &&
         netWorth.data !== undefined &&
         offersTransfer(netWorth.data.assets, asset.id) && (
-          <HeroAppBarAction
+          <Appbar.Action
+            style={TOUCH_BOX}
             icon="swap-horizontal"
             onPress={() => setTransfer(true)}
             accessibilityLabel={t("netWorth.transfer.action")}
           />
         )}
-    </HeroAppBar>
+    </NavTitle>
   );
 
   let body;
@@ -184,16 +182,16 @@ export default function AssetDetailScreen() {
 
     const header = (
       <>
-        <HeroZone style={styles.hero}>
-          <HeroFigure
-            eyebrow={typeName}
-            amount={
-              asset.latestValue < 0
-                ? `−${formatAmount(-asset.latestValue, asset.currency)}`
-                : formatAmount(asset.latestValue, asset.currency)
-            }
-            currency={CURRENCY_METADATA[asset.currency].symbol}
-          />
+        <View style={styles.hero}>
+          <View
+            accessible
+            accessibilityLabel={`${typeName} ${formatAmount(asset.latestValue, asset.currency)} ${CURRENCY_METADATA[asset.currency].symbol}`}
+          >
+            <Text variant="labelLarge" style={{ color: hero.support }}>
+              {typeName}
+            </Text>
+            <HeroAmount value={asset.latestValue} currency={asset.currency} />
+          </View>
           {monthEnd && (
             <Text
               variant="bodyMedium"
@@ -212,7 +210,7 @@ export default function AssetDetailScreen() {
               date: entryDate,
             })}
           </Text>
-        </HeroZone>
+        </View>
         <View style={styles.section}>
           <SectionHeader title={t("netWorth.detail.history")} />
           {isUntouchedSinceEntry && (
@@ -334,7 +332,7 @@ export default function AssetDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  hero: { gap: SPACING.sm },
+  hero: { paddingHorizontal: SCREEN_PADDING, gap: SPACING.xs },
   section: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.lg,

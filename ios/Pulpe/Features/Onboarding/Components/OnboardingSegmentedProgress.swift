@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Segmented progress of the onboarding top bar: done = mint, now = white, to come = white 22%.
+/// Segmented progress of the onboarding top bar: done and now in ink, to come in the paper's beige.
 /// Takes the visible steps so the count matches what the user sees (social users skip two).
 struct OnboardingSegmentedProgress: View {
     let currentStep: OnboardingStep
@@ -21,8 +21,6 @@ struct OnboardingSegmentedProgress: View {
     }
 
     private func fill(for index: Int) -> Color {
-        if index < position { return .heroAccentPositive }
-        if index == position { return .heroInk }
-        return Color.heroInk.opacity(DesignTokens.Opacity.outlinePill)
+        index <= position ? .textPrimary : .outlineVariant
     }
 }

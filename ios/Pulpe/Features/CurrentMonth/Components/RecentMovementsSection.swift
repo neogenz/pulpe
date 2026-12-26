@@ -27,14 +27,9 @@ struct RecentMovementsSection: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             SectionHeader(
                 title: AppLocale.string("Derniers mouvements"),
-                link: transactions.isEmpty ? nil : (label: AppLocale.string("Tout voir"), action: onViewAll),
+                link: (label: AppLocale.string("Tout voir"), action: onViewAll),
                 linkAccessibilityIdentifier: "homeActivityViewAll"
             )
-            .padding(.horizontal, DesignTokens.Spacing.xs)
-
-            if groups.isEmpty {
-                emptyBlock
-            }
 
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -48,9 +43,7 @@ struct RecentMovementsSection: View {
                     MovementCard {
                         ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, transaction in
                             if index > 0 {
-                                Divider()
-                                    .overlay(Color.outlineVariant)
-                                    .padding(.leading, DesignTokens.ListRow.dividerInset)
+                                LedgerRowDivider()
                             }
                             MovementRow(
                                 transaction: transaction,
@@ -68,18 +61,5 @@ struct RecentMovementsSection: View {
         // `.contain` first: a bare identifier on the container overwrites every row's own.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("homeActivityCard")
-    }
-
-    /// A flat grey block, not a card: nothing here can be tapped yet, and the sentence says where
-    /// the first movement comes from.
-    private var emptyBlock: some View {
-        Text("Tes mouvements s'afficheront ici.\nLe bouton + sert à les ajouter.")
-            .font(PulpeTypography.bodyLarge)
-            .foregroundStyle(Color.textSecondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(DesignTokens.Spacing.xxl)
-            .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface))
-            .accessibilityIdentifier("homeActivityEmpty")
     }
 }

@@ -20,6 +20,24 @@ struct PayDaySettingViewModelTests {
         #expect(!vm.hasChanges)
     }
 
+    // MARK: - Period named under the setting
+
+    @Test("the sentence names the budget being lived, not the calendar month", arguments: [
+        (25, DateComponents(year: 2026, month: 12, day: 28), "Janvier", "25 déc.", "24 janv."),
+        (5, DateComponents(year: 2026, month: 12, day: 3), "Novembre", "5 nov.", "4 déc."),
+        (25, DateComponents(year: 2026, month: 11, day: 10), "Novembre", "25 oct.", "24 nov."),
+    ])
+    func payDayPeriod_isTheBudgetBeingLived(
+        payDay: Int, today: DateComponents, name: String, start: String, end: String
+    ) throws {
+        let now = try #require(Calendar.current.date(from: today))
+        #expect(PayDayPeriod.monthName(payDay: payDay, now: now) == name)
+        let bounds = try #require(PayDayPeriod.bounds(payDay: payDay, now: now))
+        #expect(bounds.start == start)
+        #expect(bounds.end == end)
+        #expect(PayDayPeriod.bounds(payDay: nil, now: now) == nil)
+    }
+
     // MARK: - selectDay
 
     @Test func selectDay_differentFromInitial_setsHasChanges() {
@@ -133,5 +151,30 @@ struct PayDaySettingViewModelTests {
 
     @Test func updatePayDay_validationLogic_rejectsNegative() {
         #expect(!isValidPayDay(-1))
+    }
+
+    // MARK: - Sync with the store
+
+    @Test func syncInitialDay_followsTheStoreUntilTheUserPicksADay() {
+        let vm = PayDaySettingViewModel(currentPayDay: nil)
+
+        vm.syncInitialDay(25)
+        #expect(vm.selectedDay == 25)
+        #expect(!vm.hasChanges)
+
+        vm.selectDay(27)
+        vm.syncInitialDay(10)
+        #expect(vm.selectedDay == 27, "a choice in progress is not overwritten")
+    }
+
+    @Test func save_sendsTheSelectedDay() async {
+        let service = MockUserSettingsService()
+        let vm = PayDaySettingViewModel(currentPayDay: nil)
+        vm.selectDay(27)
+
+        await vm.save(using: UserSettingsStore(service: service))
+
+        #expect(await service.lastUpdatePayload?.payDayOfMonth == 27)
+        #expect(!vm.isSaving)
     }
 }

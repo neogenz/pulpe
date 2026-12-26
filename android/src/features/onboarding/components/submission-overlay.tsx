@@ -1,8 +1,9 @@
-import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { SPACING } from "@/core/ui/theme";
+import { ActionButton } from "@/core/ui/action-button";
+import { BRAND_TYPE, SPACING } from "@/core/ui/theme";
 
 import {
   dismissSubmissionError,
@@ -32,29 +33,47 @@ export function SubmissionOverlay() {
           <ActivityIndicator
             accessibilityLabel={t("onboarding.submission.creating")}
           />
-          <Text variant="bodyMedium" style={styles.centered}>
+          <Text
+            style={[
+              styles.centered,
+              styles.message,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
             {t("onboarding.submission.progress")}
           </Text>
         </>
       ) : (
         <>
-          <Text variant="titleMedium" style={styles.centered}>
+          <Text
+            accessibilityRole="header"
+            style={[
+              BRAND_TYPE.emptyTitle,
+              styles.centered,
+              { color: theme.colors.onSurface },
+            ]}
+          >
             {t("onboarding.submission.failedTitle")}
           </Text>
           <Text
-            variant="bodyMedium"
-            style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}
+            style={[
+              styles.centered,
+              styles.message,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
           >
             {t("onboarding.submission.failedBody")}
           </Text>
-          <Button mode="contained" onPress={() => void submitOnboarding()}>
-            {t("common.retry")}
-          </Button>
-          {/* Nothing is lost by backing out: the answers are still in the
-              draft, and the code chosen a moment ago still opens the vault. */}
-          <Button onPress={dismissSubmissionError}>
-            {t("onboarding.submission.back")}
-          </Button>
+          <View style={styles.actions}>
+            <ActionButton onPress={() => void submitOnboarding()}>
+              {t("common.retry")}
+            </ActionButton>
+            {/* Nothing is lost by backing out: the answers are still in the
+                draft, and the code chosen a moment ago still opens the vault. */}
+            <ActionButton variant="text" onPress={dismissSubmissionError}>
+              {t("onboarding.submission.back")}
+            </ActionButton>
+          </View>
         </>
       )}
     </View>
@@ -74,4 +93,6 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   centered: { textAlign: "center" },
+  message: { fontSize: 16, lineHeight: 22 },
+  actions: { alignSelf: "stretch", gap: SPACING.sm },
 });

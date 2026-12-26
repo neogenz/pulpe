@@ -1,48 +1,45 @@
 import SwiftUI
 
+/// « Suivi du budget »: the pointed balance to hold against the bank, how it leads to the
+/// disponible, what is pointed of each kind, then the coming months. Same pieces as « Le calcul ».
 struct RealizedBalanceSheet: View {
     let metrics: BudgetFormulas.Metrics
     let realizedMetrics: BudgetFormulas.RealizedMetrics
     /// The month this sheet reads; the current period when nil.
     var period: BudgetPeriod?
-    /// "Comparer avec mes comptes", right under the balance it checks against the bank.
+    /// « Comparer avec mes comptes »: the pointed balance is what the bank should show.
     var onReconcile: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(UserSettingsStore.self) private var userSettingsStore
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    VStack(spacing: DesignTokens.Spacing.md) {
-                        CheckedBalanceCard(
-                            metrics: metrics,
-                            realizedMetrics: realizedMetrics,
-                            currency: userSettingsStore.currency
-                        )
-                        if let onReconcile {
-                            Button(action: onReconcile) {
-                                Label("Comparer avec mes comptes", systemImage: "building.columns")
-                            }
-                            .secondaryButtonStyle()
-                            .accessibilityIdentifier("reconcileAccountsButton")
-                        }
-                    }
-                    plannedSection
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                    RealizedBalanceFigures(
+                        metrics: metrics,
+                        realizedMetrics: realizedMetrics,
+                        currency: userSettingsStore.currency
+                    )
                     if let forecastStart {
                         ForecastSection(
                             forecasts: dashboardStore.balanceForecasts(from: forecastStart),
                             currency: userSettingsStore.currency
                         )
+                        .padding(.top, DesignTokens.Spacing.sm)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
-                .padding(.bottom, DesignTokens.Spacing.xxxl)
+                .padding(.bottom, DesignTokens.Spacing.xl)
+                if !dynamicTypeSize.pinsSheetActions { footer }
             }
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Suivi du budget")
-            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+                if dynamicTypeSize.pinsSheetActions { footer }
+            }
+            .barTitle("Suivi du budget")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -56,307 +53,161 @@ struct RealizedBalanceSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var footer: some View {
+        if let onReconcile {
+            Button(AppLocale.string("Comparer avec mes comptes"), action: onReconcile)
+                .secondaryButtonStyle()
+                .accessibilityIdentifier("reconcileAccountsButton")
+                .sheetFooter()
+        }
+    }
+
     /// "Les prochains mois" start at the month read here. A past month has none ahead.
     private var forecastStart: BudgetPeriod? {
         let current = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
         guard let period else { return current }
         return BudgetPeriodCalculator.comparePeriods(period, current) < 0 ? nil : period
     }
-
-    // MARK: - Planned vs Real
-
-    private var plannedSection: some View {
-        let currency = userSettingsStore.currency
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SectionHeader(title: AppLocale.string("Prévu et réel"))
-
-            KindTile(kind: .expense, title: "Dépenses") {
-                let spent = realizedMetrics.realizedSpending
-                let planned = metrics.totalExpenses - metrics.totalSavings
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                    tileAmount(spent, kind: .expense, font: PulpeTypography.amountDisplayLarge)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    Text("sur \(planned.asCurrency(currency)) prévus")
-                        .font(PulpeTypography.caption)
-                        .foregroundStyle(Color.textSecondary)
-                        .sensitiveAmount()
-                }
-                PlanBar(
-                    actual: spent,
-                    planned: planned,
-                    tint: .financialExpense,
-                    track: Color.financialExpense.opacity(DesignTokens.Opacity.secondary),
-                    height: DesignTokens.ProgressBar.flowBarHeight,
-                    showsOverrun: true
-                )
-                Group {
-                    if spent > planned {
-                        Text("+\((spent - planned).asCurrency(currency)) au-delà du prévu")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color.financialOverBudget)
-                    } else {
-                        Text("Encore \((planned - spent).asCurrency(currency)) de marge")
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .font(PulpeTypography.caption)
-                .sensitiveAmount()
-            }
-
-            HeroMetricTileRow {
-                KindTile(kind: .income, title: "Revenus") {
-                    let pending = metrics.totalIncome - realizedMetrics.realizedIncome
-                    tileAmount(realizedMetrics.realizedIncome, kind: .income, font: PulpeTypography.amountCard)
-                    Label {
-                        if pending > 0 {
-                            Text("\(pending.asCurrency(currency)) encore attendus")
-                        } else {
-                            Text("Tout est arrivé")
-                        }
-                    } icon: {
-                        Image(systemName: pending > 0 ? "clock" : "checkmark")
-                    }
-                    .font(PulpeTypography.caption)
-                    .foregroundStyle(Color.textSecondary)
-                    .sensitiveAmount()
-                }
-
-                KindTile(kind: .saving, title: "Épargne") {
-                    tileAmount(realizedMetrics.checkedSavingsAmount, kind: .saving, font: PulpeTypography.amountCard)
-                    PlanBar(
-                        actual: realizedMetrics.checkedSavingsAmount,
-                        planned: metrics.totalSavings,
-                        tint: .financialSavings,
-                        track: .surfaceContainerLowest,
-                        height: DesignTokens.ProgressBar.height,
-                        showsOverrun: false
-                    )
-                    Text("sur \(metrics.totalSavings.asCurrency(currency)) prévus")
-                        .font(PulpeTypography.caption)
-                        .foregroundStyle(Color.textSecondary)
-                        .sensitiveAmount()
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func tileAmount(_ amount: Decimal, kind: TransactionKind, font: Font) -> some View {
-        Text(amount.asCurrency(userSettingsStore.currency))
-            .font(font)
-            .foregroundStyle(kind.color)
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(DesignTokens.TextScale.floor)
-            .contentTransition(.numericText())
-            .sensitiveAmount()
-    }
 }
 
-// MARK: - Checked Balance Card
+// MARK: - Figures
 
-/// The pointed balance on the forest, and how much of the month is pointed: one dot per item.
-private struct CheckedBalanceCard: View {
+/// Everything above the coming months.
+struct RealizedBalanceFigures: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let metrics: BudgetFormulas.Metrics
     let realizedMetrics: BudgetFormulas.RealizedMetrics
     let currency: SupportedCurrency
 
-    private var checked: Int { realizedMetrics.checkedItemsCount }
-    private var total: Int { realizedMetrics.totalItemsCount }
+    private var presentation: RealizedBalancePresentation {
+        RealizedBalancePresentation(metrics: metrics, realizedMetrics: realizedMetrics)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            HeroFigure(
-                eyebrow: AppLocale.string("Solde pointé"),
-                amount: realizedMetrics.realizedBalance,
-                currency: currency,
-                alignment: .leading
-            )
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+            figure
+            formulaCard
+            pointedSection
+        }
+    }
 
-            sentence
-                .font(PulpeTypography.subheadline)
-                .foregroundStyle(Color.heroInkSecondary)
+    private var figure: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text("Solde pointé")
+                .font(PulpeTypography.metricLabel)
+                .foregroundStyle(Color.textSecondary)
+            HeroAmount(amount: realizedMetrics.realizedBalance, currency: currency, size: .compact)
+            Text("Ce que ton compte en banque devrait afficher, d'après ce que tu as pointé.")
+                .font(PulpeTypography.captionRegular)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
 
-            if total > 0 {
-                checkProgress
-                    .padding(.top, DesignTokens.Spacing.xs)
-                    .accessibilityHidden(true)
-                HStack {
-                    Text(AppLocale.attributed("**\(checked)** pointées"))
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    Text("**\(total - checked)** à pointer")
-                }
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.heroInkSecondary)
-                .monospacedDigit()
+    private var formulaCard: some View {
+        FormCard {
+            ForEach(presentation.rows, id: \.title) { row in
+                FormulaRow(
+                    title: row.title, caption: row.caption, captionCarriesAmount: false,
+                    amount: row.amount.asFormulaAmount(for: currency)
+                )
+                FormRowDivider()
             }
+            FormulaRow(
+                title: AppLocale.string("Disponible à dépenser"),
+                amount: metrics.remaining.asAmount(for: currency),
+                isTotal: true
+            )
+        }
+    }
 
-            if let bridge {
-                bridge
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.heroInkSecondary)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, DesignTokens.Spacing.md)
-                    .overlay(alignment: .top) {
-                        Rectangle()
-                            .fill(Color.heroInkSecondary.opacity(DesignTokens.Opacity.heroInkMuted))
-                            .frame(height: DesignTokens.BorderWidth.thin)
+    // MARK: - What is pointed
+
+    private var pointedSection: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            Text("Ce que tu as pointé")
+                .font(PulpeTypography.metricLabel)
+                .foregroundStyle(Color.textSecondary)
+                .padding(.leading, DesignTokens.Spacing.xs)
+                .accessibilityAddTraits(.isHeader)
+            FormCard {
+                kindRow(AppLocale.string("Dépenses"), amount: realizedMetrics.realizedSpending) {
+                    ForecastBar(
+                        progress: RealizedBalancePresentation.progress(
+                            realizedMetrics.realizedSpending, of: presentation.plannedSpending
+                        ),
+                        isOver: presentation.overrun > 0
+                    )
+                    Text("sur \(presentation.plannedSpending.asAmount(for: currency)) prévus")
+                    spendingMargin
+                }
+                FormRowDivider()
+                kindRow(AppLocale.string("Revenus"), amount: realizedMetrics.realizedIncome) {
+                    let pending = metrics.totalIncome - realizedMetrics.realizedIncome
+                    if pending > 0 {
+                        Text("\(pending.asAmount(for: currency)) encore attendus")
+                    } else {
+                        Text("Tout est arrivé")
                     }
+                }
+                FormRowDivider()
+                kindRow(AppLocale.string("Épargne"), amount: realizedMetrics.checkedSavingsAmount) {
+                    // Saving more than planned is not an overrun: the bar stops full, in ink.
+                    ForecastBar(
+                        progress: RealizedBalancePresentation.progress(
+                            realizedMetrics.checkedSavingsAmount, of: metrics.totalSavings
+                        ),
+                        isOver: false
+                    )
+                    Text("sur \(metrics.totalSavings.asAmount(for: currency)) prévus")
+                }
+            }
+        }
+    }
+
+    private var spendingMargin: some View {
+        let overrun = presentation.overrun
+        let margin = presentation.plannedSpending - realizedMetrics.realizedSpending
+        return Group {
+            if overrun > 0 {
+                Text("+\(overrun.asAmount(for: currency)) au-delà du prévu")
+                    .font(PulpeTypography.captionSemibold)
+                    .foregroundStyle(Color.financialOverBudget)
+            } else {
+                Text("Encore \(margin.asAmount(for: currency)) de marge")
+            }
+        }
+    }
+
+    private func kindRow(
+        _ title: String,
+        amount: Decimal,
+        @ViewBuilder details: () -> some View
+    ) -> some View {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+            layout {
+                Text(title)
+                    .font(PulpeTypography.rowTitle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(amount.asAmount(for: currency))
+                    .font(PulpeTypography.rowAmount)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .layoutPriority(1)
+                    .contentTransition(.numericText())
                     .sensitiveAmount()
             }
+            .foregroundStyle(Color.textPrimary)
+            details()
+                .font(PulpeTypography.captionRegular)
+                .foregroundStyle(Color.textSecondary)
+                .sensitiveAmount()
         }
-        .padding(DesignTokens.Spacing.xl)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [.heroSurfaceTop, .heroSurface], startPoint: .top, endPoint: .bottom),
-            in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.xl)
-        )
+        .padding(.vertical, DesignTokens.ListRow.verticalPadding)
         .accessibilityElement(children: .combine)
-    }
-
-    /// What the figure is for: the number to hold against the bank. A negative one needs no
-    /// warning of its own; the line below says what is still to come in.
-    private var sentence: Text {
-        Text("Ce que ton compte en banque devrait afficher, d'après ce que tu as pointé.")
-    }
-
-    /// From the pointed balance to the "Disponible à dépenser" budget details shows: plus what
-    /// is still to come in, minus what is still to go out. The outflow is the rest of the gap,
-    /// so the line always adds up to that figure. It is never negative: the rollover cancels
-    /// out, leaving totalExpenses − realizedExpenses, and a pointed envelope never exceeds
-    /// its envelope.
-    private var bridge: Text? {
-        let incoming = max(metrics.totalIncome - realizedMetrics.realizedIncome, 0)
-        let outgoing = realizedMetrics.realizedBalance + incoming - metrics.remaining
-        guard incoming > 0 || outgoing > 0 else { return nil }
-        var line = Text("\(figure(realizedMetrics.realizedBalance)) pointé")
-        if incoming > 0 {
-            line = line + Text(verbatim: " + ") + Text("\(figure(incoming)) à recevoir")
-        }
-        if outgoing > 0 {
-            line = line + Text(verbatim: " − ") + Text("\(figure(outgoing)) à venir")
-        }
-        let result = metrics.remaining < 0
-            ? Text("\(figure(-metrics.remaining)) de déficit")
-            : Text("\(figure(metrics.remaining)) disponible à dépenser")
-        return line + Text(verbatim: " = ") + result
-    }
-
-    /// Centimes always: rounded terms would stop adding up.
-    private func figure(_ amount: Decimal) -> Text {
-        Text(amount.asAmount(for: currency)).bold().foregroundStyle(Color.heroInk)
-    }
-
-    @ViewBuilder
-    private var checkProgress: some View {
-        if total > DesignTokens.Chart.checkDotLimit {
-            HeroProgressRow(
-                progress: Double(checked) / Double(total),
-                valueText: (Double(checked) / Double(total)).formatted(.percent.precision(.fractionLength(0)))
-            )
-        } else {
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: DesignTokens.Spacing.xs),
-                    count: DesignTokens.Chart.checkDotColumns
-                ),
-                alignment: .leading,
-                spacing: DesignTokens.Spacing.xs
-            ) {
-                ForEach(0..<total, id: \.self) { index in
-                    Circle()
-                        .fill(index < checked ? Color.heroAccentPositive : .clear)
-                        .overlay {
-                            if index >= checked {
-                                Circle().strokeBorder(
-                                    Color.heroInkSecondary.opacity(DesignTokens.Opacity.heroInkMuted),
-                                    lineWidth: DesignTokens.BorderWidth.medium
-                                )
-                            }
-                        }
-                        .aspectRatio(1, contentMode: .fit)
-                }
-            }
-            .animation(DesignTokens.Animation.gentleSpring, value: checked)
-        }
-    }
-}
-
-// MARK: - Kind Tile
-
-private struct KindTile<Content: View>: View {
-    let kind: TransactionKind
-    let title: LocalizedStringKey
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(spacing: DesignTokens.Spacing.compactGap) {
-                Image(systemName: kind.icon)
-                    .font(PulpeTypography.metricLabelBold)
-                    .foregroundStyle(kind.color)
-                    .frame(width: DesignTokens.IconSize.compact, height: DesignTokens.IconSize.compact)
-                    .background(Color.surfaceContainerLowest, in: Circle())
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(PulpeTypography.labelLarge)
-            }
-            content
-        }
-        .padding(DesignTokens.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            kind.color.opacity(DesignTokens.Opacity.badgeBackground),
-            in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-        )
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Plan Bar
-
-/// Real against plan. Past the plan, `showsOverrun` turns the bar into the whole real amount:
-/// the plan's share in the tint, the excess in `financialOverBudget`. Without it the bar stops full.
-private struct PlanBar: View {
-    let actual: Decimal
-    let planned: Decimal
-    let tint: Color
-    let track: Color
-    let height: CGFloat
-    let showsOverrun: Bool
-
-    private var isOverrun: Bool { showsOverrun && actual > planned }
-
-    private var fill: CGFloat {
-        let share = isOverrun ? planned / actual : planned > 0 ? actual / planned : 0
-        return CGFloat(min(max(NSDecimalNumber(decimal: share).doubleValue, 0), 1))
-    }
-
-    var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(isOverrun ? Color.financialOverBudget : track)
-                .clipShape(.rect(cornerRadius: height / 2))
-            ProgressBarShape(progress: fill)
-                .fill(tint)
-        }
-        .frame(height: height)
-        // The two ambers sit too close in dark mode to tell plan from excess: the tick does.
-        .overlay(alignment: .leading) {
-            if isOverrun {
-                GeometryReader { geometry in
-                    Rectangle()
-                        .fill(Color.textPrimary)
-                        .frame(width: DesignTokens.BorderWidth.thick)
-                        .offset(x: geometry.size.width * fill - DesignTokens.BorderWidth.thick / 2)
-                }
-            }
-        }
-        .animation(DesignTokens.Animation.gentleSpring, value: fill)
-        .accessibilityHidden(true)
     }
 }
 
@@ -396,7 +247,7 @@ private struct PlanBar: View {
     previewSheet(
         .init(totalIncome: 5000, totalExpenses: 5500, totalSavings: 200, available: 5000,
               endingBalance: -500, remaining: -500, rollover: 0),
-        .init(realizedIncome: 5000, realizedExpenses: 5600, realizedBalance: -600,
+        .init(realizedIncome: 5000, realizedExpenses: 5400, realizedBalance: -400,
               checkedItemsCount: 18, totalItemsCount: 20, checkedSavingsAmount: 200),
         forecasts: [-200, -650, 120, 480, 900, 1300]
     )

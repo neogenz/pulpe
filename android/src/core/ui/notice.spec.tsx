@@ -76,3 +76,39 @@ it("is a surface card in light and a lifted one in dark", async () => {
     StyleSheet.flatten(dark.getByTestId("notice").props.style).backgroundColor,
   ).toBe(MD3DarkTheme.colors.elevation.level3);
 });
+
+it("opens with a tick and a quiet line under the message when it confirms", async () => {
+  const view = await render(
+    <PaperProvider theme={MD3LightTheme}>
+      <Notice
+        visible
+        confirms
+        caption="Disponible : 1’248.50 → 1’268.50"
+        onDismiss={jest.fn()}
+        testID="notice"
+      >
+        Prévision supprimée
+      </Notice>
+    </PaperProvider>,
+  );
+
+  expect(view.getByText("Prévision supprimée")).toBeTruthy();
+  expect(view.getByText("Disponible : 1’248.50 → 1’268.50")).toBeTruthy();
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
+it("keeps a plain message free of the tick and the caption", async () => {
+  const view = await render(
+    <PaperProvider theme={MD3LightTheme}>
+      <Notice visible onDismiss={jest.fn()} testID="notice">
+        Prévision ajoutée
+      </Notice>
+    </PaperProvider>,
+  );
+
+  expect(
+    view.queryByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeNull();
+});

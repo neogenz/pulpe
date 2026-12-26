@@ -1,13 +1,12 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
 
-import { hapticSelection } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { HandTick } from "@/core/ui/hand-marks";
+import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { EMPHASIS, ICON_SIZE, RADIUS, TOUCH_TARGET } from "@/core/ui/theme";
+import { EMPHASIS, RADIUS, TOUCH_TARGET } from "@/core/ui/theme";
 
 /** `DesignTokens.Checkbox` on iOS: the same circle on every row. */
 const CIRCLE_SIZE = 28;
@@ -29,7 +28,7 @@ interface PointCircleProps {
 /**
  * The whole gesture of the app in one control — `PointCircle.swift`. To point,
  * an empty circle: a box still to tick, never tinted by the row's nature.
- * Pointed, a filled disc with a check.
+ * Pointed, the ring gives way to a hand-drawn tick, alone.
  *
  * Its own pressable rather than part of the row, so pointing never opens the
  * detail by accident and the screen reader announces two separate actions. The
@@ -41,11 +40,13 @@ export function PointCircle({
   label,
   onToggle,
 }: PointCircleProps) {
-  const theme = useTheme();
   const v2 = useV2Colors();
   const { t } = useTranslation();
   const ripple = useRipple({ radius: TOUCH_TARGET / 2 });
   const lastTapAt = useRef(0);
+  // The pen traces only a tick that appears under the finger: a row that
+  // scrolls in already pointed shows it drawn.
+  const [isTapped, setIsTapped] = useState(false);
 
   // Never disabled while a pointing is in flight: the server flips whatever it
   // holds, so a second deliberate tap — taking back a pointing made by
@@ -56,6 +57,8 @@ export function PointCircle({
     if (now - lastTapAt.current < DOUBLE_TAP_MS) return;
     lastTapAt.current = now;
     hapticSelection();
+    // Taking a pointing back is not a tick to trace.
+    setIsTapped(!isChecked);
     onToggle();
   }
 
@@ -68,25 +71,16 @@ export function PointCircle({
       accessibilityState={{ checked: isChecked, busy: isSyncing }}
       accessibilityLabel={`${t(`budgets.detail.filters.${isChecked ? "checked" : "unchecked"}`)} · ${label}`}
     >
-      <View
-        style={[
-          styles.circle,
-          isChecked
-            ? {
-                backgroundColor: theme.colors.primary,
-                borderColor: theme.colors.primary,
-              }
-            : { borderColor: v2.pointRing },
-        ]}
-      >
-        {isChecked && (
-          <MaterialCommunityIcons
-            name="check-bold"
-            size={ICON_SIZE.sm}
-            color={theme.colors.onPrimary}
-          />
-        )}
-      </View>
+      {isChecked ? (
+        <View style={styles.circle}>
+          <HandTick isTraced={isTapped} />
+        </View>
+      ) : (
+        <View
+          testID="point-ring"
+          style={[styles.circle, styles.ring, { borderColor: v2.pointRing }]}
+        />
+      )}
     </Pressable>
   );
 }
@@ -102,9 +96,8 @@ const styles = StyleSheet.create({
   circle: {
     width: CIRCLE_SIZE,
     height: CIRCLE_SIZE,
-    borderRadius: RADIUS.full,
-    borderWidth: RING_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
+  ring: { borderRadius: RADIUS.full, borderWidth: RING_WIDTH },
 });

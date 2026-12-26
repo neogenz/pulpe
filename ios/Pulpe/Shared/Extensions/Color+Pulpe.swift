@@ -19,18 +19,6 @@ extension Color {
     /// Wash behind an ocre label or banner (V2 `over-w`, #F6EBDB light, #3A2A10 dark).
     static let overWash = Color(light: Color(hex: 0xF6EBDB), dark: Color(hex: 0x3A2A10))
 
-    /// Coral (V2 `coral`, #C45028 light, #E8825A dark): a deficit tone, below the ocre in severity of mood.
-    static let coral = Color(light: Color(hex: 0xC45028), dark: Color(hex: 0xE8825A))
-
-    /// Map a `TransactionKind` to its semantic financial color.
-    static func financialColor(for kind: TransactionKind) -> Color {
-        switch kind {
-        case .income: financialIncome
-        case .expense: financialExpense
-        case .saving: financialSavings
-        }
-    }
-
     // MARK: - Brand Colors
 
     /// The one action colour (V2 `accent`, #006E25 light, #7EDB83 dark). Green acts, ink reads.
@@ -53,21 +41,32 @@ extension Color {
     static let primaryContainerDisabled = Color(light: Color(hex: 0xD6E8DC), dark: Color(hex: 0x2D3D31))
 
     // MARK: - App Background
-    // V2 `bg`: warm paper canvas. Light #F2F1EC. Dark #121611 (warm near-black, not pure #000).
-    static let appBackground = Color(light: Color(hex: 0xF2F1EC), dark: Color(hex: 0x121611))
+    // V2 `bg`: warm paper canvas. Light #F7F6F3. Dark #121611 (warm near-black, not pure #000).
+    static let appBackground = Color(light: Color(hex: 0xF7F6F3), dark: Color(hex: 0x121611))
 
     // MARK: - Sheet Background
-    // V2 `sheet`. Light #F6F5F1. Dark #111111 (darker than the card surface).
-    static let sheetBackground = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x111111))
+    // V2 `sheet`. Light #F6F5F1. Dark #121611, the paper, so a card still reads on a sheet.
+    static let sheetBackground = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x121611))
 
     /// V2 `sunk`: a recessed fill (segmented track, impact block, neutral banner, settings tile).
     /// Light #ECEAE4, dark #2A2826.
     static let sunk = Color(light: Color(hex: 0xECEAE4), dark: Color(hex: 0x2A2826))
 
+    /// A cell lifted out of a recessed grid (V2 `.p-cell.now`, `.p-cell.next`): white by day,
+    /// the line colour by night, where a card colour would sink back into the `sunk` cells.
+    static let raisedCell = Color(light: .white, dark: Color(hex: 0x3A3733))
+
+    /// The selected segment (V2 `.seg > button.on`): white by day, `line2` by night.
+    static let segmentThumb = Color(light: .white, dark: Color(hex: 0x4A4640))
+
+    /// A dialog floating over the dimmed screen (V2 `.alert`): paper by day, the card colour
+    /// by night, where paper would melt into the dimmed backdrop.
+    static let dialogSurface = Color(light: Color(hex: 0xF7F6F3), dark: Color(hex: 0x1A1816))
+
     // MARK: - Surface (V2: card = white, canvas = bg, sheet, sunk — ios/DESIGN.md §2)
 
     static let surface = Color(light: .white, dark: Color(hex: 0x1A1816))
-    static let surfaceContainerLowest = Color(light: .white, dark: Color(hex: 0x1E1C1A))
+    static let surfaceContainerLowest = Color(light: .white, dark: Color(hex: 0x1A1816))
     static let surfaceContainerLow = Color(light: Color(hex: 0xFCFAF7), dark: Color(hex: 0x1C1A18))
     static let surfaceContainer = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x201E1C))
     /// V2 `sunk` family: recessed fills on a card or the canvas.
@@ -105,6 +104,19 @@ extension Color {
     static let outlineVariant = Color(light: Color(hex: 0xE6E2DA), dark: Color(hex: 0x3A3733))
     /// V2 `ring`: the unpointed pointing circle's ring (#8F877C light, #8A837A dark), 3:1 on white.
     static let pointRing = Color(light: Color(hex: 0x8F877C), dark: Color(hex: 0x8A837A))
+    /// Ink of the hand-drawn tick (#0E3A1C light, #CFE8D6 dark), 3:1 on `appBackground`.
+    static let handMark = Color(light: Color(hex: 0x0E3A1C), dark: Color(hex: 0xCFE8D6))
+    /// What remains of the month on the two-tone gauge (#AAEC96 light, #3E8E52 dark).
+    static let gaugeRemaining = Color(light: Color(hex: 0xAAEC96), dark: Color(hex: 0x3E8E52))
+    /// The highlighter pass behind the one figure a screen marks (#C2F3B5 light, #2E6B3C dark).
+    static let highlight = Color(light: Color(hex: 0xC2F3B5), dark: Color(hex: 0x2E6B3C))
+    /// What the Home curve has spent so far, under its stroke: the highlighter at 62 % on paper
+    /// (#D6F4CD light, #1F3B27 dark).
+    static let chartArea = Color(light: Color(hex: 0xD6F4CD), dark: Color(hex: 0x1F3B27))
+    /// The same area once the month is short (#E3DFD5 light, #2A2826 dark).
+    static let chartAreaShort = Color(light: Color(hex: 0xE3DFD5), dark: Color(hex: 0x2A2826))
+    /// The date written on `chartArea` (#2C5136 light, #A6E6AA dark).
+    static let chartAreaInk = Color(light: Color(hex: 0x2C5136), dark: Color(hex: 0xA6E6AA))
 
     // MARK: - Destructive Colors (true red for irreversible actions)
 
@@ -200,17 +212,6 @@ extension Color {
     /// Deficit (Sunset Coral): warm peach → neutral warm
     static let dashboardGradientDeficit = Color(light: Color(hex: 0xFADCD0), dark: Color(hex: 0x201008))
 
-    // MARK: - Home Dashboard
-
-    /// Cast by the hero surface onto the content zone below it. In light mode the two
-    /// zones are close in value and would otherwise read as one flat plane, so the drop is
-    /// the whole depth cue; in dark mode the tonal jump already carries it and a black
-    /// shadow on a near-black canvas only muddies the edge.
-    static let homeZoneBoundaryShadow = Color(
-        light: .black.opacity(DesignTokens.Opacity.glow),
-        dark: .clear
-    )
-
     // MARK: - Hero Zone (ios/DESIGN.md §2 — constant brand-forest surface, never state-tinted)
     // Financial state lives in the verdict, a chip and the chart accent, never in the
     // surface color. Ratios measured in `HeroContrastTests`.
@@ -226,10 +227,9 @@ extension Color {
     /// Translucent tile fill on the hero — a tint, never a solid border.
     static var heroTile: Color { heroInk.opacity(DesignTokens.Opacity.heroTile) }
     /// State accents on the forest — the existing dark-mode palette, AA on `heroSurface`.
-    /// Positive 7.5:1, caution 5.9:1, deficit 5.2:1, info 4.9:1. Identical in both schemes.
+    /// Positive 7.5:1, caution 5.9:1, info 4.9:1. Identical in both schemes.
     static let heroAccentPositive = Color(hex: 0x7EDB83)
     static let heroAccentCaution = Color(hex: 0xE5A33A)
-    static let heroAccentDeficit = Color(hex: 0xF08A6A)
     static let heroAccentInfo = Color(hex: 0x5AA8E0)
 
     // MARK: - Row Card

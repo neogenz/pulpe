@@ -79,6 +79,7 @@ struct NetWorthAssetRow: View {
     /// The element new movements start on (PUL-378).
     var isDefault = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var nameMinWidth = DesignTokens.ListRow.nameMinWidth
 
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.xs) {
@@ -113,32 +114,30 @@ struct NetWorthAssetRow: View {
     private var content: some View {
         // The caption runs under the whole row: beside the amount, it would wrap.
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            // At accessibility sizes the amount goes under the name: beside it, it broke mid-number.
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    name
-                    amounts(alignment: .leading)
-                }
-            } else {
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-                    name
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    amounts(alignment: .trailing)
+            // Where the amount would break mid-number beside the name, it goes under it.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    nameOverAmounts
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
+                            name.frame(idealWidth: nameMinWidth, maxWidth: .infinity, alignment: .leading)
+                            amounts(alignment: .trailing).fixedSize()
+                        }
+                        nameOverAmounts
+                    }
                 }
             }
+            // Without it, the amounts take the name's second line.
+            .fixedSize(horizontal: false, vertical: true)
             Text(asset.metaLine(categoryName: categoryName))
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
                 .sensitiveAmount(asset.movedSinceEntry != nil)
-            if !asset.badges.isEmpty {
-                HStack(spacing: DesignTokens.Spacing.xs) {
-                    ForEach(asset.badges, id: \.self) { badge in
-                        if badge == .separated {
-                            SeparatedBadge()
-                        } else {
-                            PulpeChip(label: label(of: badge), style: .semantic(.financialOverBudget))
-                        }
-                    }
+            if isDefault || !asset.badges.isEmpty {
+                ChipFlowLayout(spacing: DesignTokens.Spacing.xs) {
+                    if isDefault { defaultBadge }
+                    ForEach(asset.badges, id: \.self) { badge(for: $0) }
                 }
                 .padding(.top, DesignTokens.Spacing.xs)
             }
@@ -149,12 +148,33 @@ struct NetWorthAssetRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var defaultChip: some View {
-        PulpeChip(label: AppLocale.string("Par défaut"), style: .tinted(surface: .accentWash, foreground: .accentInk))
-            .fixedSize()
+    @ViewBuilder
+    private func badge(for badge: NetWorthBadge) -> some View {
+        switch badge {
+        case .overdraft: FactChip(label: AppLocale.string("Découvert"), tone: .over)
+        case .excluded: FactChip(label: AppLocale.string("Hors total"))
+        case .separated: SeparatedBadge()
+        }
     }
 
-    /// Drawn over the open button, on the slot the name leaves for it (a button never holds a button):
+    private var defaultChip: some View {
+        FactChip(label: AppLocale.string("Par défaut"), tone: .accent).fixedSize()
+    }
+
+    @ViewBuilder
+    private var defaultBadge: some View {
+        if actions?.toggleDefault != nil, asset.opensDetail {
+            // Keeps the badge's place in the row; the real button is laid over the open button.
+            defaultChip
+                .hidden()
+                .accessibilityHidden(true)
+                .anchorPreference(key: DefaultBadgeSlot.self, value: .bounds) { $0 }
+        } else {
+            defaultChip
+        }
+    }
+
+    /// Drawn over the open button, on the slot the badges leave for it (a button never holds a button):
     /// it reopens the sheet in removal mode.
     private func defaultBadgeButton(_ toggle: @escaping () -> Void) -> some View {
         Button(action: toggle) { defaultChip }
@@ -166,23 +186,19 @@ struct NetWorthAssetRow: View {
             .accessibilityIdentifier("netWorthDefaultBadge")
     }
 
-    private var name: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
-            Text(asset.name)
-                .font(PulpeTypography.rowTitle)
-                .foregroundStyle(Color.textPrimary)
-            if isDefault {
-                if actions?.toggleDefault != nil, asset.opensDetail {
-                    // Keeps the badge's place beside the name; the real button is laid over the open button.
-                    defaultChip
-                        .hidden()
-                        .accessibilityHidden(true)
-                        .anchorPreference(key: DefaultBadgeSlot.self, value: .bounds) { $0 }
-                } else {
-                    defaultChip
-                }
-            }
+    private var nameOverAmounts: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            name
+            amounts(alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
         }
+    }
+
+    private var name: some View {
+        Text(asset.name)
+            .font(PulpeTypography.rowTitle)
+            .foregroundStyle(Color.textPrimary)
     }
 
     private func amounts(alignment: HorizontalAlignment) -> some View {
@@ -214,6 +230,7 @@ struct NetWorthAssetRow: View {
         } label: {
             NetWorthMenuLabel()
         }
+        .pulpeMenuContent()
         .accessibilityLabel(AppLocale.string("Actions pour \(asset.name)"))
         .accessibilityIdentifier("netWorthRowMenu")
     }
@@ -239,19 +256,7 @@ struct NetWorthAssetRow: View {
         case .unarchive:
             Button(AppLocale.string("Désarchiver"), systemImage: "tray.and.arrow.up", action: actions.toggleArchive)
         case .delete:
-            Button(role: .destructive, action: actions.delete) {
-                Text("Supprimer")
-                Text("Disparaît avec tout son historique.")
-                Image(systemName: "trash")
-            }
-        }
-    }
-
-    private func label(of badge: NetWorthBadge) -> String {
-        switch badge {
-        case .overdraft: AppLocale.string("Découvert")
-        case .excluded: AppLocale.string("Hors total")
-        case .separated: AppLocale.string("Séparé du budget")
+            DeleteMenuButton(subtitle: "Disparaît avec tout son historique.", onDelete: actions.delete)
         }
     }
 }

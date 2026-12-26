@@ -18,6 +18,8 @@ struct SheetCloseButton: View {
         Button("Fermer", systemImage: "xmark") {
             if let action { action() } else { dismiss() }
         }
+        // Ink, not the accent: closing is not the sheet's action (V2 sheet boards).
+        .tint(Color.textPrimary)
         .accessibilityIdentifier("sheetCloseButton")
     }
 }

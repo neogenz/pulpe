@@ -1,4 +1,6 @@
-import type { BudgetSparse } from "pulpe-shared";
+import { type BudgetSparse, periodIndex } from "pulpe-shared";
+
+import { PLANNING_HORIZON_MONTHS } from "./available-months";
 
 export interface BudgetYearSection {
   year: number;
@@ -164,34 +166,49 @@ export function budgetsOfYear(
     .sort((left, right) => (left.month ?? 0) - (right.month ?? 0));
 }
 
-export interface YearRecap {
-  /** What the year closes on: its last month's remaining, carry-overs included. */
-  closingBalance: number;
-  budgetedMonths: number;
-}
+export type YearCellState = "closed" | "current" | "ahead" | "none";
 
-export function yearRecap(yearBudgets: BudgetSparse[]): YearRecap {
-  return {
-    closingBalance: yearBudgets.at(-1)?.remaining ?? 0,
-    budgetedMonths: yearBudgets.length,
-  };
+export interface YearCell {
+  month: number;
+  /** Null for a month with no budget. */
+  budget: BudgetSparse | null;
+  state: YearCellState;
+  /** A month with no budget the creation form offers: today or later, within its horizon. */
+  canCreate: boolean;
 }
 
 /**
- * The first month still missing a budget from today on, in the year being
- * read — the one placeholder iOS draws so the next step is in the list rather
- * than behind a toolbar icon. Nothing for a year already behind us.
+ * The twelve months of a year as the grid draws them, January first: each one
+ * closed, in progress, ahead, or without a budget.
  */
-export function nextMissingMonth(
+export function yearCells(
   yearBudgets: BudgetSparse[],
   year: number,
   current: Period,
-): number | null {
-  if (year < current.year) return null;
-  const taken = new Set(yearBudgets.map((budget) => budget.month));
-  const first = year === current.year ? current.month : 1;
-  for (let month = first; month <= MONTHS_PER_YEAR; month += 1) {
-    if (!taken.has(month)) return month;
-  }
-  return null;
+): YearCell[] {
+  return Array.from({ length: MONTHS_PER_YEAR }, (_, index) => {
+    const month = index + 1;
+    const budget = yearBudgets.find((row) => row.month === month) ?? null;
+    if (budget === null) {
+      const monthsAhead = periodIndex({ month, year }) - periodIndex(current);
+      return {
+        month,
+        budget,
+        state: "none",
+        canCreate: monthsAhead >= 0 && monthsAhead < PLANNING_HORIZON_MONTHS,
+      };
+    }
+    const timing = budgetTiming(budget, current);
+    return {
+      month,
+      budget,
+      state:
+        timing === "past"
+          ? "closed"
+          : timing === "current"
+            ? "current"
+            : "ahead",
+      canCreate: false,
+    };
+  });
 }

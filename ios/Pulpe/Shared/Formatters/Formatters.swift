@@ -190,6 +190,7 @@ enum Formatters {
         static let monthYear = "MMMMyyyy"
         static let shortMonthYear = "MMMyyyy"
         static let dayMonth = "dMMMM"
+        static let shortDayMonth = "dMMM"
         static let dayMonthYear = "dMMMMyyyy"
         static let shortMonth = "MMM"
         static let month = "MMMM"
@@ -235,23 +236,35 @@ enum Formatters {
     /// It is grammar, not locale data: French writes "1er août", Italian "1º agosto".
     /// German needs no special case — its template already yields "1. August" — and
     /// English writes "August 1" in running text, so neither is touched here.
-    /// `withYear` appends the year: "5 juillet 2025", "1er août 2025".
+    /// `withYear` appends the year: "5 juillet 2025", "1er août 2025". `abbreviated` shortens
+    /// the month for a row or a list title: "5 juil.", "1er août".
     static func dayMonthLabel(
         for date: Date,
         in language: SupportedLocale = AppLocale.current,
-        withYear: Bool = false
+        withYear: Bool = false,
+        abbreviated: Bool = false
     ) -> String {
-        let dayAndMonth = dateFormatter(withYear ? Template.dayMonthYear : Template.dayMonth, in: language)
+        let dayTemplate = abbreviated ? Template.shortDayMonth : Template.dayMonth
+        let dayAndMonth = dateFormatter(withYear ? Template.dayMonthYear : dayTemplate, in: language)
             .string(from: date)
         guard Calendar.current.component(.day, from: date) == 1 else {
             return dayAndMonth
         }
-        let monthName = dateFormatter(withYear ? Template.monthYear : Template.month, in: language)
+        let monthTemplate = abbreviated ? Template.shortMonth : Template.month
+        let monthName = dateFormatter(withYear ? Template.monthYear : monthTemplate, in: language)
             .string(from: date)
         switch language {
         case .fr: return "1er \(monthName)"
         case .it: return "1º \(monthName)"
         case .de, .en: return dayAndMonth
         }
+    }
+
+    /// "25 oct. au 24 nov.": a budget period, from its first day to its last.
+    static func periodRange(month: Int, year: Int, payDayOfMonth: Int?) -> String {
+        let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        let start = dayMonthLabel(for: dates.startDate, abbreviated: true)
+        let end = dayMonthLabel(for: dates.endDate, abbreviated: true)
+        return AppLocale.string("\(start) au \(end)")
     }
 }

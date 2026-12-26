@@ -112,4 +112,12 @@ struct PulpeChipTests {
 
         _ = chip.body
     }
+
+    /// The two-column tiles of a Duo held upright leave less than « Échéance passée » asks for.
+    @Test func factChip_wrapsInANarrowTile_ratherThanLosingAWord() {
+        let host = UIHostingController(rootView: FactChip(label: "Échéance passée"))
+        let whole = host.sizeThatFits(in: CGSize(width: 300, height: 300))
+        let narrow = host.sizeThatFits(in: CGSize(width: whole.width - 20, height: 300))
+        #expect(narrow.height > whole.height)
+    }
 }

@@ -39,6 +39,17 @@ export function formatMonthName(
   return formatter.format(new Date(year, month - 1, 1));
 }
 
+/** `janv.`, `mars`: the month in the few letters a grid cell has room for. */
+export function formatMonthShort(
+  month: number,
+  year: number,
+  locale: string = DATE_LOCALE,
+): string {
+  return new Intl.DateTimeFormat(locale, { month: "short" }).format(
+    new Date(year, month - 1, 1),
+  );
+}
+
 /**
  * `Août 2026` — the month where it opens a line, year included. `Intl` hands
  * the name back lowercase, which reads as a typo at the start of a label.
@@ -62,6 +73,11 @@ export function ofMonth(monthName: string): string {
   return /^[aeiouâàéèêîôû]/i.test(monthName)
     ? `d'${monthName}`
     : `de ${monthName}`;
+}
+
+/** French elides « de » before a vowel; the other catalogs share both keys. */
+export function elidedKey(key: string, monthName: string): string {
+  return ofMonth(monthName).startsWith("d'") ? `${key}Elided` : key;
 }
 
 /**
@@ -103,6 +119,29 @@ export function formatDayMonth(
   return `${ordinal} ${month}`;
 }
 
+/** `25 oct.`, with the same ordinal as `formatDayMonth` on the first. */
+export function formatDayMonthShort(
+  date: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const language = locale.slice(0, 2).toLowerCase();
+  const ordinal = FIRST_DAY_ORDINALS[language];
+  const short = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+  }).format(date);
+  // The first reads « 1er » in French and « 1º » in Italian.
+  return date.getDate() === 1 && ordinal !== undefined
+    ? short.replace(/^1(?=\D)/, ordinal)
+    : short;
+}
+
+/** The day as a sentence writes it: `25`, but `1er` and `1º`. */
+export function formatDayNumber(day: number, locale: string): string {
+  const ordinal = FIRST_DAY_ORDINALS[locale.slice(0, 2).toLowerCase()];
+  return day === 1 && ordinal !== undefined ? ordinal : `${day}`;
+}
+
 const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
   fr: "1er",
   it: "1º",
@@ -117,13 +156,52 @@ export function formatRelativeDay(
   date: Date,
   now: Date,
   locale: string = DATE_LOCALE,
+  format: "long" | "short" = "long",
 ): string {
   const days = countDaysBetween(startOfDay(date), startOfDay(now));
   if (days === 0 || days === 1) {
     const language = locale.toLowerCase().split("-")[0];
     return (RELATIVE_DAY_LABELS[language] ?? RELATIVE_DAY_LABELS.fr)[days];
   }
-  return formatDayMonth(date, locale);
+  return format === "short"
+    ? formatDayMonthShort(date, locale)
+    : formatDayMonth(date, locale);
+}
+
+/** `Aujourd'hui, 3 nov.` on a day that has a name, the short date on any other. */
+export function formatNamedDayShort(
+  date: Date,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const short = formatDayMonthShort(date, locale);
+  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  if (days !== 0 && days !== 1) return short;
+  return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)}, ${short}`;
+}
+
+export function capitalizeFirst(text: string, locale: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+/**
+ * The heading of a day's group: `Aujourd'hui · 3 nov.`, `Hier · 2 nov.`, then
+ * the weekday, `Samedi 1er nov.`.
+ */
+export function formatDayHeading(
+  date: Date,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const short = formatDayMonthShort(date, locale);
+  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  if (days === 0 || days === 1) {
+    return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)} · ${short}`;
+  }
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
+    date,
+  );
+  return `${capitalizeFirst(weekday, locale)} ${short}`;
 }
 
 /**
@@ -164,6 +242,18 @@ export function formatInstantDay(
   locale: string = DATE_LOCALE,
 ): string {
   return formatIsoDate(toIsoDate(new Date(instant)), locale);
+}
+
+/** The same day without its year while that year is the current one. */
+export function formatInstantDayShort(
+  instant: string,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const date = new Date(instant);
+  return date.getFullYear() === now.getFullYear()
+    ? formatDayMonthShort(date, locale)
+    : formatInstantDay(instant, locale);
 }
 
 export function parseIsoDate(iso: string): Date {

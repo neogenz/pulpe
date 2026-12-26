@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, BackHandler, StyleSheet, View } from "react-native";
-import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { SubmissionOverlay } from "@/features/onboarding/components/submission-overlay";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
 import { Notice } from "@/core/ui/notice";
+import { ACTION_HEIGHT, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import {
   captureOnboardingAbandoned,
   isRunResumedFromDraft,
@@ -39,7 +41,7 @@ import { WelcomeStep } from "@/features/onboarding/steps/welcome-step";
  */
 export default function OnboardingRoute() {
   const router = useRouter();
-  const theme = useTheme();
+  const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
   const currentStep = useOnboardingStore((state) => state.currentStep);
   const isSubmitting = useSubmissionStore((state) => state.status !== "idle");
@@ -50,9 +52,8 @@ export default function OnboardingRoute() {
     isRunResumedFromDraft,
   );
 
-  // Paper's dialog rather than `Alert.alert`, which is the platform's own and
-  // came out in the platform's colours with shouted button labels — the one
-  // confirmation in the app that did not look like the app.
+  // The app's own alert rather than `Alert.alert`, which is the platform's own
+  // and came out in the platform's colours with shouted button labels.
   const confirmExit = useCallback(() => setExitConfirmed(true), []);
 
   function leaveFlow() {
@@ -121,29 +122,32 @@ export default function OnboardingRoute() {
       <Notice
         visible={isResumeNoticeVisible}
         onDismiss={() => setResumeNoticeVisible(false)}
+        // Above « Continuer », which the first step needs at once. The code step
+        // has no such button, and there the lifted notice would cover the pad.
+        wrapperStyle={
+          currentStep === "pinSetup"
+            ? undefined
+            : {
+                bottom:
+                  ACTION_HEIGHT.pill +
+                  SCREEN_PADDING +
+                  SPACING.sm +
+                  keyboardHeight,
+              }
+        }
       >
         {t("onboarding.resumed")}
       </Notice>
 
-      <Portal>
-        <Dialog
-          visible={isExitConfirmed}
-          onDismiss={() => setExitConfirmed(false)}
-        >
-          <Dialog.Title>{t("onboarding.exit.title")}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">{t("onboarding.exit.body")}</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setExitConfirmed(false)}>
-              {t("onboarding.exit.stay")}
-            </Button>
-            <Button textColor={theme.colors.error} onPress={leaveFlow}>
-              {t("onboarding.exit.leave")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ConfirmAlert
+        isVisible={isExitConfirmed}
+        onDismiss={() => setExitConfirmed(false)}
+        title={t("onboarding.exit.title")}
+        message={t("onboarding.exit.body")}
+        confirmLabel={t("onboarding.exit.leave")}
+        onConfirm={leaveFlow}
+        isDestructive
+      />
     </>
   );
 }

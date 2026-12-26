@@ -130,7 +130,7 @@ struct ResetPasswordFlowViewModelTests {
 
         // Then
         #expect(!viewModel.isCompleted)
-        #expect(viewModel.errorMessage == "Connexion impossible — vérifie ta connexion internet")
+        #expect(viewModel.errorMessage == "Connexion impossible, vérifie ta connexion internet")
     }
 
     @Test func submit_rateLimited_showsRateLimitError() async {
@@ -151,7 +151,7 @@ struct ResetPasswordFlowViewModelTests {
 
         // Then
         #expect(!viewModel.isCompleted)
-        #expect(viewModel.errorMessage == "Trop de tentatives — patiente un moment")
+        #expect(viewModel.errorMessage == "Trop de tentatives, patiente un moment")
     }
 
     @Test func cleanupFlag_isActiveAfterRecoverySessionAndInactiveAfterCompletion() async {

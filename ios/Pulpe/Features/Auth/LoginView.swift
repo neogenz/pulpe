@@ -4,11 +4,14 @@ import SwiftUI
 struct LoginView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = LoginViewModel()
     @State private var isAppeared = false
     @State private var forgotPasswordPresentation: ForgotPasswordPresentation?
     @FocusState private var focusedField: Field?
     @State private var submitSuccessTrigger = false
+    @State private var cardHeight: CGFloat = 0
+    @State private var fieldsHeight: CGFloat = 0
 
     var isPresented: Binding<Bool>?
     /// Email carried over from another screen; wins over the last used one.
@@ -22,21 +25,28 @@ struct LoginView: View {
         NavigationStack {
             VStack(spacing: DesignTokens.Spacing.none) {
                 zone
-                    .background { EntryZoneBackground() }
                     .environment(\.colorScheme, .dark)
+                    // After the forced dark mode, which is for the inks only: the forest follows the phone's.
+                    .background { EntryZoneBackground() }
 
                 ScrollViewReader { scrollProxy in
                     ScrollView {
                         VStack(spacing: DesignTokens.Spacing.xl) {
                             formSection
-                            createAccountSection
-                            termsFooter
+                            // Under the keyboard anyway; they would show cut above the pinned button.
+                            if !pinsLoginButton {
+                                createAccountSection
+                                termsFooter
+                            }
                         }
                         .padding(.horizontal, DesignTokens.Spacing.xl)
                         .padding(.vertical, DesignTokens.Spacing.xl)
                     }
+                    .keepsFocusedFieldVisible($focusedField)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
+                    .pulpeStickyBottomCTA { if pinsLoginButton { loginButton } }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                     // The card's fill runs under the home indicator and the side insets (the open
                     // iPhone Duo's status column); a clip on the view would stop it at the safe area
                     // and leave a forest strip with the zone's hard bottom edge showing.
@@ -61,7 +71,6 @@ struct LoginView: View {
             .toolbar(.hidden, for: .navigationBar)
             .trackScreen("Login")
             .sensoryFeedback(.success, trigger: submitSuccessTrigger)
-            .keyboardFieldNavigation(focus: $focusedField, order: [.email, .password])
             .dismissKeyboardOnTap()
             .sheet(item: $forgotPasswordPresentation) { _ in
                 ForgotPasswordSheet(initialEmail: viewModel.email) {
@@ -101,40 +110,74 @@ extension LoginView {
                 .plainPressedButtonStyle()
                 .accessibilityLabel("Retour")
             }
-            PulpeIcon(size: DesignTokens.IconSize.heroBadge)
-                .accessibilityHidden(true)
+            // The keyboard takes half the screen: the leaf and the subtitle leave « Se connecter » the room.
+            if focusedField == nil {
+                PulpeIcon(size: DesignTokens.IconSize.heroBadge)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 Text("Content de te revoir")
-                    .font(PulpeTypography.onboardingTitle)
+                    .font(PulpeTypography.authTitle)
+                    // Past this size the German « wiederzusehen » is wider than the screen and breaks mid-word.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .tracking(DesignTokens.Tracking.statusPage)
                     .foregroundStyle(Color.heroInk)
                     .accessibilityAddTraits(.isHeader)
-                Text("Connecte-toi pour retrouver ton budget.")
-                    .font(PulpeTypography.onboardingSubtitle)
-                    .foregroundStyle(Color.heroInkSecondary)
+                if focusedField == nil {
+                    Text("Connecte-toi pour retrouver ton budget.")
+                        .font(PulpeTypography.callout)
+                        .foregroundStyle(Color.heroInkSecondary)
+                        .transition(.opacity)
+                }
             }
+            // At accessibility sizes the zone ran short and cut the title to « Content de t… ».
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DesignTokens.Spacing.xl)
+        // Over the welcome it is a sheet: no status bar above, the back disc would touch its rounded top.
+        .padding(.top, isPresented == nil ? DesignTokens.Spacing.none : DesignTokens.Spacing.lg)
         .padding(.bottom, DesignTokens.Entry.cardRadius + DesignTokens.Spacing.lg)
+        .animation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut, value: focusedField == nil)
         .opacity(isAppeared ? 1 : 0)
         .animation(reduceMotion ? nil : DesignTokens.Animation.entranceSpring, value: isAppeared)
     }
 
     private var formSection: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
-            emailField
-            passwordField
-            forgotPasswordButton
-            loginButton
-            SocialLoginDivider()
-            SocialLoginSection {
-                appState.biometricError = nil
-                isPresented?.wrappedValue = false
+            VStack(spacing: DesignTokens.Spacing.xl) {
+                emailField.id(Field.email)
+                passwordField.id(Field.password)
+                forgotPasswordButton
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldsHeight = $0 }
+            if !pinsLoginButton {
+                loginButton.padding(.top, DesignTokens.Spacing.sm)
+                SocialLoginDivider()
+                SocialLoginSection {
+                    appState.biometricError = nil
+                    isPresented?.wrappedValue = false
+                }
             }
         }
         .opacity(isAppeared ? 1 : 0)
         .offset(y: isAppeared ? 0 : 20)
         .animation(reduceMotion ? nil : DesignTokens.Animation.entranceSpring.delay(0.2), value: isAppeared)
+    }
+
+    private var pinsLoginButton: Bool {
+        focusedField != nil && Self.pinsButton(cardHeight: cardHeight, fieldsHeight: fieldsHeight)
+    }
+
+    /// Whether the button leaves the form for the top of the keyboard: on a short screen (an iPhone
+    /// Duo, a 667pt iPhone) the keyboard would cover it. Not when it would leave no room for the
+    /// field being typed into, at the largest text sizes.
+    static func pinsButton(cardHeight: CGFloat, fieldsHeight: CGFloat) -> Bool {
+        let button = DesignTokens.FrameHeight.button
+        let inForm = DesignTokens.Spacing.xl * 2 + fieldsHeight + DesignTokens.Spacing.sm * 2 + button
+        let leftForFields = cardHeight - button - DesignTokens.Spacing.md * 2
+        return inForm > cardHeight && leftForFields > fieldsHeight / 3
     }
 
     private var loginError: String? { viewModel.errorMessage ?? appState.biometricError }
@@ -143,12 +186,11 @@ extension LoginView {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("E-mail")
                 .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .foregroundStyle(Color.textSecondary)
 
             AuthTextField(
                 prompt: AppLocale.string("Adresse e-mail"),
                 text: $viewModel.email,
-                isFilled: viewModel.isEmailValid,
                 focusBinding: $focusedField,
                 focusField: .email
             )
@@ -168,7 +210,7 @@ extension LoginView {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("Mot de passe")
                 .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton mot de passe"),
@@ -191,8 +233,8 @@ extension LoginView {
             }
 
             if let loginError {
-                Label(loginError, systemImage: "exclamationmark.circle.fill")
-                    .font(PulpeTypography.inputHelper)
+                Label(loginError, systemImage: "exclamationmark.circle")
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.errorPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .id("loginError")
@@ -212,7 +254,7 @@ extension LoginView {
             Button("Mot de passe oublié ?") {
                 forgotPasswordPresentation = ForgotPasswordPresentation()
             }
-            .font(PulpeTypography.labelMedium)
+            .font(PulpeTypography.labelLarge)
             .foregroundStyle(Color.pulpePrimary)
             .textLinkButtonStyle()
             .accessibilityIdentifier("forgotPasswordButton")
@@ -225,7 +267,6 @@ extension LoginView {
         } label: {
             if viewModel.isLoading {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Connexion en cours")
             } else {
                 Text("Se connecter")
@@ -235,11 +276,17 @@ extension LoginView {
         .disabled(!viewModel.canSubmit)
         .animation(.easeInOut(duration: DesignTokens.Animation.fast), value: viewModel.canSubmit)
         .accessibilityIdentifier("loginButton")
-        .padding(.top, DesignTokens.Spacing.sm)
+    }
+
+    /// One centred line, stacked at accessibility sizes where it would break its words.
+    private var footerLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xs))
     }
 
     private var termsFooter: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        footerLayout {
             Link("CGU", destination: AppURLs.terms)
                 .underline()
             Text("et")
@@ -252,7 +299,7 @@ extension LoginView {
     }
 
     private var createAccountSection: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        footerLayout {
             Text("Nouveau sur Pulpe ?")
                 .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.textSecondary)

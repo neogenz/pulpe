@@ -1,15 +1,19 @@
 import type { SupportedCurrency } from "pulpe-shared";
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Icon, ProgressBar, Text, useTheme } from "react-native-paper";
+import { ProgressBar, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { HandTick } from "@/core/ui/hand-marks";
 import { FormModal } from "@/core/ui/sheet";
 import {
   ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  ICON_SIZE,
   RADIUS,
   SPACING,
   TABULAR_DIGITS,
@@ -25,6 +29,8 @@ import { AmountButton, arrowed, money, signed } from "./reconcile-compare-step";
  * font, so a column that cannot hold it puts the pictures one under the other.
  */
 const SIDE_BY_SIDE_WIDTH = 172;
+/** The tick of a pointed sample, level with a line of body text. */
+const TICK_SIZE = 20;
 
 export type ReasonChoice = "addOwe" | "noteIncome" | "reviewAccounts" | "leave";
 
@@ -81,7 +87,6 @@ export function ReconcileReasonsSheet({
 }) {
   const theme = useTheme();
   const v2 = useV2Colors();
-  const financial = useFinancialColors();
   const { locale, t } = useTranslation();
   const fontScale = useWindowDimensions().fontScale;
   // A large font puts an amount under its name, as iOS does at accessibility sizes.
@@ -121,7 +126,7 @@ export function ReconcileReasonsSheet({
     </View>
   );
   // A line as a bank shows it: its name, where it stands, its amount.
-  const sample = (name: string, chip: string, amount: string, ink: string) => (
+  const sample = (name: string, chip: string, amount: string) => (
     <View
       style={[picture, !stacks && styles.row]}
       testID="reconcile-reason-sample"
@@ -135,7 +140,10 @@ export function ReconcileReasonsSheet({
           {chip}
         </Text>
       </View>
-      <Text variant="titleSmall" style={[TABULAR_DIGITS, { color: ink }]}>
+      <Text
+        variant="titleSmall"
+        style={[TABULAR_DIGITS, { color: theme.colors.onSurface }]}
+      >
         {amount}
       </Text>
     </View>
@@ -148,11 +156,7 @@ export function ReconcileReasonsSheet({
           <View style={half} testID="reconcile-card-picture">
             {caption("Pulpe")}
             <View style={styles.row}>
-              <Icon
-                source="checkbox-marked"
-                size={18}
-                color={theme.colors.primary}
-              />
+              <HandTick size={TICK_SIZE} />
               {/* Wraps rather than cuts: the sample reads whole on a phone. */}
               <Text variant="bodyMedium" style={styles.grow}>
                 {t("home.reconcile.reasons.cardSample")}
@@ -181,11 +185,7 @@ export function ReconcileReasonsSheet({
             testID="reconcile-reason-partly-spent-line"
           >
             <View style={[styles.row, !stacks && styles.fill]}>
-              <Icon
-                source="checkbox-marked"
-                size={18}
-                color={theme.colors.primary}
-              />
+              <HandTick size={TICK_SIZE} />
               <Text
                 variant="bodyMedium"
                 numberOfLines={stacks ? undefined : 1}
@@ -221,7 +221,7 @@ export function ReconcileReasonsSheet({
           </View>
         </View>
         <View style={styles.row}>
-          <Icon source="check-circle" size={24} color={theme.colors.primary} />
+          <HandTick size={ICON_SIZE.lg} />
           <Text variant="titleSmall">
             {t("home.reconcile.reasons.nothingToDo")}
           </Text>
@@ -241,7 +241,6 @@ export function ReconcileReasonsSheet({
           }),
           t("home.reconcile.reasons.notInPulpe"),
           signed(gap, currency),
-          financial.income,
         )}
         <AmountButton
           label={t("home.reconcile.compare.noteIncome", {
@@ -266,7 +265,6 @@ export function ReconcileReasonsSheet({
           t("home.reconcile.reasons.savingsSample"),
           t("home.reconcile.reasons.toRemove"),
           money(gap, currency),
-          theme.colors.onSurface,
         )}
         {outlined(t("home.reconcile.reasons.reviewAccounts"), "reviewAccounts")}
       </>
@@ -279,13 +277,15 @@ export function ReconcileReasonsSheet({
       onDismiss={onDismiss}
       // The sheet's name carries no amount; the heading under it says how much.
       title={t("home.reconcile.reasons.label")}
-      hasBodyHeading
     >
       <Text
-        variant="headlineSmall"
         accessibilityRole="header"
         textBreakStrategy="balanced"
-        style={TABULAR_DIGITS}
+        style={[
+          BRAND_TYPE.sheetHeading,
+          TABULAR_DIGITS,
+          { color: theme.colors.onSurface },
+        ]}
       >
         {t("home.reconcile.reasons.title", {
           // A plain space before the currency: at a large font it goes to the
@@ -298,20 +298,20 @@ export function ReconcileReasonsSheet({
           key={reason}
           style={[
             styles.card,
-            { backgroundColor: theme.colors.surfaceVariant },
+            { backgroundColor: theme.colors.surface, borderColor: v2.line },
           ]}
           testID={`reconcile-reason-${reason}`}
         >
           {bodies[reason]}
         </View>
       ))}
-      <Button
-        mode="text"
+      <ActionButton
+        variant="text"
         onPress={() => onChoose("leave")}
         contentStyle={styles.target}
       >
         {t("home.reconcile.compare.leaveAsIs")}
-      </Button>
+      </ActionButton>
     </FormModal>
   );
 }
@@ -325,7 +325,12 @@ function Question({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.md },
+  card: {
+    borderRadius: RADIUS.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: SPACING.md,
+    gap: SPACING.md,
+  },
   picture: { borderRadius: RADIUS.sm, padding: SPACING.md, gap: SPACING.xs },
   pictures: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },

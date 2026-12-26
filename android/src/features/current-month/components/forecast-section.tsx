@@ -12,7 +12,8 @@ import { Amount } from "@/core/ui/amount";
 import { formatCurrency, formatAmount } from "@/core/ui/amount-format";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
+import { SheetLabel } from "@/core/ui/sheet-parts";
 import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useBudgetList } from "@/features/budgets/budget-queries";
@@ -46,6 +47,7 @@ export function ForecastSection({
 }) {
   const { t, locale } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const settings = useUserSettings();
   const budgets = useBudgetList();
@@ -88,18 +90,18 @@ export function ForecastSection({
 
   return (
     <View style={styles.section}>
-      <Text variant="titleLarge">{t("home.realized.forecast.title")}</Text>
+      <SheetLabel>{t("home.realized.forecast.title")}</SheetLabel>
       {forecasts.length < 2 ||
       outlook === null ||
       selected === undefined ||
       lowest === undefined ? (
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <View style={[styles.card, cardSurface]}>
           <Text variant="bodyMedium" style={muted}>
             {t("home.realized.forecast.empty")}
           </Text>
         </View>
       ) : (
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <View style={[styles.card, cardSurface]}>
           <Text variant="titleMedium">
             {t(`home.realized.forecast.outlook.${outlook.kind}`, {
               month: monthName(outlook.forecast),
@@ -115,11 +117,18 @@ export function ForecastSection({
           <View style={styles.readout}>
             <Amount
               size="hero"
-              tone={selected.balance < 0 ? "overBudget" : "savings"}
+              tone={selected.balance < 0 ? "overBudget" : "neutral"}
             >
               {formatCurrency(selected.balance, currency)}
             </Amount>
-            <Text variant="bodySmall" style={muted}>
+            {/* A second line would push the bars down under the finger. */}
+            <Text
+              variant="bodySmall"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={muted}
+            >
               {selected === lowest
                 ? `${t("home.realized.forecast.endOf", { month: monthName(selected) })} · ${t("home.realized.forecast.tightestTag")}`
                 : t("home.realized.forecast.endOf", {
@@ -206,6 +215,9 @@ function Bars({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            // Six labels share the width: grown further, each shrinks by its own
+            // length and neighbours touch. The figure above reads any of them large.
+            maxFontSizeMultiplier={1.1}
             style={[TABULAR_DIGITS, { color: ink }, isSelected && styles.bold]}
           >
             {isShown ? label(forecast) : " "}
@@ -266,6 +278,7 @@ function Bars({
             <Text
               variant="bodySmall"
               numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
               style={[styles.month, { color: ink }, isSelected && styles.bold]}
             >
               {shortMonthName(forecast)}
@@ -288,14 +301,11 @@ function Bars({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: SPACING.sm, marginTop: SPACING.sm },
-  card: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.xs },
-  readout: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
-  },
+  section: { gap: SPACING.sm },
+  card: { borderRadius: RADIUS.formCard, padding: SPACING.md, gap: SPACING.xs },
+  // Always two lines: beside the figure, the longest caption alone would wrap
+  // and push the bars down under the finger.
+  readout: { marginTop: SPACING.sm },
   bars: { flexDirection: "row", marginTop: SPACING.md },
   column: { flex: 1, alignItems: "center" },
   side: { alignItems: "center", gap: SPACING.xxs },

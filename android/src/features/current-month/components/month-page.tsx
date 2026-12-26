@@ -10,12 +10,14 @@ import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
+import { NavTitle } from "@/core/ui/nav-title";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import { useCurrentMonth } from "../current-month-queries";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
+import { TOUCH_BOX } from "@/core/ui/theme";
 
 export interface LoadedMonth {
   budgetId: string;
@@ -28,6 +30,11 @@ export interface LoadedMonth {
 
 interface MonthPageProps {
   title: string;
+  /**
+   * The board's « grand titre » instead of the centred bar title, with the line
+   * the loaded month writes under it.
+   */
+  largeTitle?: { caption: (month: LoadedMonth) => string };
   children: (month: LoadedMonth) => ReactNode;
 }
 
@@ -36,7 +43,7 @@ interface MonthPageProps {
  * and the current month once it has loaded — the same cached queries the home
  * reads, so opening a page costs nothing extra.
  */
-export function MonthPage({ title, children }: MonthPageProps) {
+export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
   // Repaints the page when amounts are hidden or shown.
   useAmountMasking();
   const theme = useTheme();
@@ -50,15 +57,19 @@ export function MonthPage({ title, children }: MonthPageProps) {
     if (isEmpty) router.back();
   }, [isEmpty]);
 
-  const bar = (
-    <ScreenAppBar>
-      <Appbar.BackAction
-        onPress={() => router.back()}
-        accessibilityLabel={t("common.back")}
-      />
-      <Appbar.Content title={title} />
-    </ScreenAppBar>
-  );
+  const goBack = () => router.back();
+  const bar = (caption?: string) =>
+    largeTitle === undefined ? (
+      <NavTitle title={title} onBack={goBack} />
+    ) : (
+      <ScreenAppBar largeTitle={title} caption={caption}>
+        <Appbar.BackAction
+          style={TOUCH_BOX}
+          onPress={goBack}
+          accessibilityLabel={t("common.back")}
+        />
+      </ScreenAppBar>
+    );
 
   if (
     month.status !== "ready" ||
@@ -70,7 +81,7 @@ export function MonthPage({ title, children }: MonthPageProps) {
       <View
         style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        {bar}
+        {bar()}
         {month.status === "failed" ? (
           <PlaceholderScreen
             icon="cloud-off-outline"
@@ -91,21 +102,23 @@ export function MonthPage({ title, children }: MonthPageProps) {
     );
   }
 
+  const loaded: LoadedMonth = {
+    budgetId,
+    details,
+    viewModel,
+    currency: month.currency,
+    period: getBudgetPeriodDates(
+      details.budget.month,
+      details.budget.year,
+      month.payDayOfMonth,
+    ),
+    refresh: month.refresh,
+  };
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      {bar}
-      {children({
-        budgetId,
-        details,
-        viewModel,
-        currency: month.currency,
-        period: getBudgetPeriodDates(
-          details.budget.month,
-          details.budget.year,
-          month.payDayOfMonth,
-        ),
-        refresh: month.refresh,
-      })}
+      {bar(largeTitle?.caption(loaded))}
+      {children(loaded)}
     </View>
   );
 }

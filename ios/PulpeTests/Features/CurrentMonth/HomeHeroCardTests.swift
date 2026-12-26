@@ -15,7 +15,6 @@ struct HomeHeroCardTests {
         #expect(state.estimatedBalance == 800)
         #expect(state.variance == 350)
         #expect(state.verdict == .gain)
-        #expect(state.tone == .favorable)
 
         let onPlan = HeroVerdictPresentation(
             plannedBalance: 450,
@@ -82,24 +81,31 @@ struct HomeHeroCardTests {
         #expect(state.estimatedBalance == -3000)
         #expect(state.variance == -3450)
         #expect(state.verdict == .overrun)
-        #expect(state.tone == .deficit)
     }
 
     @MainActor
-    @Test func chartDomain_framesTheWholePlanSoDriftReadsAgainstTheMonth() {
-        // A burn-down is read against what the month had: the frame holds the plan's
-        // opening and its end, so 201 of drift on 9 000 planned is the near-flat line it is,
-        // and 1 767 is a visible departure from the dashed plan without filling the frame.
-        let quiet = trajectory(landing: [2_500, 2_400, 2_299], plannedOutflows: 9_000)
-        let quietDomain = HomeHeroCard.chartYDomain(for: quiet)
-        #expect(quietDomain.contains(11_500))
-        #expect(quietDomain.contains(2_299))
-        #expect(201.0 / (quietDomain.upperBound - quietDomain.lowerBound) < 0.05)
+    @Test func chartDomain_runsFromZeroToTheOpeningSoTheAreaIsWhatIsLeft() {
+        // V2 `Main`: zero sits on the bottom edge and pay day's amount near the top, under a
+        // tenth of sky, so the filled area under the stroke reads as what the month has left.
+        let month = trajectory(landing: [2_500, 2_400, 2_299], plannedOutflows: 9_000)
+        let domain = HomeHeroCard.chartYDomain(for: month)
+        #expect(domain.lowerBound == 0)
+        #expect(domain.upperBound == 11_500 + 11_500 * DesignTokens.HomeChart.topSlackRatio)
 
-        let loud = trajectory(landing: [2_500, 1_500, 733], plannedOutflows: 9_000)
-        let loudDomain = HomeHeroCard.chartYDomain(for: loud)
-        let loudShare = 1_767.0 / (loudDomain.upperBound - loudDomain.lowerBound)
-        #expect(loudShare > 0.1 && loudShare < 0.3)
+        // A month that goes below zero lowers the floor to its lowest drawn point, the dotted
+        // trend included.
+        let short = trajectory(landing: [100, 80, -40])
+        // Its trend lands at -55.56, below the -40 the real stroke reached.
+        #expect(HomeHeroCard.chartYDomain(for: short).lowerBound < -40)
+    }
+
+    /// Without its two figures the sentence only repeated the verdict above it.
+    @MainActor
+    @Test func rhythm_isSilentUnderThePrivacyMode() throws {
+        var drifting = trajectory(landing: [2_500, 2_400, 2_299], plannedOutflows: 9_000, totalDays: 31)
+        drifting.periodStart = try date(year: 2026, month: 12, day: 1)
+        #expect(HomeHeroCard.rhythmSentence(for: drifting, currency: .chf, amountsHidden: false) != nil)
+        #expect(HomeHeroCard.rhythmSentence(for: drifting, currency: .chf, amountsHidden: true) == nil)
     }
 
     @MainActor
@@ -143,41 +149,128 @@ struct HomeHeroCardTests {
     }
 
     @MainActor
-    @Test func chartLabel_speaksTheThreeStrokesAndHidesAmountsOnDemand() throws {
-        // 10 days in, 700 under plan, wide enough for the trend to get its figure.
-        let drifted = trajectory(
+    @Test func chartLabel_speaksPayDayTodayAndTheLandingAsTheBoardWritesThem() throws {
+        // Day 10 of 31 from 25 October: 11 500 on pay day, 10 800 left today.
+        var drifted = trajectory(
             landing: Array(repeating: Decimal(2_500), count: 10) + [1_800],
-            driftDate: try date(year: 2026, month: 7, day: 6),
             plannedOutflows: 9_000,
             totalDays: 31
         )
-
-        // The strokes in the order they are drawn: opening, plan's end, real today, trend.
-        let spoken = HomeHeroCard.chartAccessibilityLabel(
-            for: drifted,
-            currency: .chf,
-            amountsHidden: false
-        )
+        drifted.periodStart = try date(year: 2026, month: 10, day: 25)
+        let spoken = HomeHeroCard.chartAccessibilityLabel(for: drifted, currency: .chf, amountsHidden: false)
         #expect(spoken.hasPrefix(
-            "Disponible prévu 11’500 CHF. Prévu fin de période 2’500 CHF. Réel aujourd’hui 10’800 CHF."
+            "Ce qu’il te reste jour après jour : 11’500 à la paie du 25 octobre, 10’800 aujourd’hui, "
         ))
-        #expect(spoken.contains("Si tu continues, "))
+        #expect(spoken.hasSuffix(" estimés le 24 novembre."))
 
-        // A month on its plan has no trend to speak of.
-        let untouched = HomeHeroCard.chartAccessibilityLabel(
-            for: trajectory(landing: [1_000, 1_000]),
-            currency: .chf,
-            amountsHidden: false
+        // Pay day itself: nothing lived yet, so no « aujourd'hui »; the month still lands on
+        // what the plan keeps once its 9 000 have gone out.
+        var payDay = trajectory(landing: [2_500, 2_500], plannedOutflows: 9_000, totalDays: 31)
+        payDay.periodStart = try date(year: 2026, month: 10, day: 25)
+        #expect(
+            HomeHeroCard.chartAccessibilityLabel(for: payDay, currency: .chf, amountsHidden: false)
+                == "Ce qu’il te reste jour après jour : 11’500 à la paie du 25 octobre, 2’500 estimés le 24 novembre."
         )
-        #expect(!untouched.contains("Si tu continues"))
 
-        let masked = HomeHeroCard.chartAccessibilityLabel(
-            for: drifted,
-            currency: .chf,
-            amountsHidden: true
-        )
+        // Below zero is said with a minus, not dropped.
+        let short = trajectory(landing: [100, -40], totalDays: 31)
+        #expect(HomeHeroCard.chartAccessibilityLabel(for: short, currency: .chf, amountsHidden: false)
+            .contains("\u{2212}"))
+
+        let masked = HomeHeroCard.chartAccessibilityLabel(for: drifted, currency: .chf, amountsHidden: true)
         let leaksADigit = masked.contains(where: \.isNumber)
         #expect(!leaksADigit)
+    }
+
+    @MainActor
+    @Test func todayNote_goesWhereTheStrokesLeaveItRoom() {
+        func note(day: Int, balance: Decimal) -> HomeHeroCard.TodayNote {
+            HomeHeroCard.todayNote(
+                for: .init(day: day, balance: balance), in: 0.0 ... 100.0, today: day, totalDays: 30
+            )
+        }
+        // Mid-plot: above and to the right, as on the board.
+        #expect(note(day: 10, balance: 50) == .above)
+        // The second half, no room to the right: under the dot, or over a low one.
+        #expect(note(day: 15, balance: 50) == .above)
+        #expect(note(day: 16, balance: 60) == .belowLate)
+        #expect(note(day: 16, balance: 50) == .aboveLate)
+        #expect(note(day: 30, balance: 0) == .aboveLate)
+        // Near the top mid-month: under the dot, left of the dotted stroke that leaves rightwards.
+        #expect(note(day: 10, balance: 95) == .belowLeft)
+        #expect(note(day: 27, balance: 95) == .belowLate)
+        // Day 1, the dot on the plot's leading edge: under it and to its right.
+        #expect(note(day: 1, balance: 95) == .belowRight)
+    }
+
+    /// Lower, the late note met the lifted end date; shifted by an offset instead of an inset, the
+    /// first days' note left the screen by its first letter.
+    @Test func todayNote_underTheDotStaysOnScreenAndOffTheEndDate() {
+        #expect(HomeHeroCard.TodayNote.belowLate.offset.height < HomeHeroCard.TodayNote.belowLeft.offset.height)
+        for note in [HomeHeroCard.TodayNote.belowLeft, .belowLate] {
+            #expect(note.insets.leading == DesignTokens.HomeChart.dateInset)
+            #expect(note.offset.width == 0)
+        }
+    }
+
+    @Test func endDate_sitsWhereTheBoardsPutIt() {
+        let plot = CGSize(width: 390, height: 150)
+        func lift(from dot: CGPoint, landing: CGFloat) -> CGFloat {
+            HomeHeroCard.endDateLift(
+                size: CGSize(width: 50, height: 16), plot: plot, strokes: [dot, CGPoint(x: 390, y: landing)]
+            )
+        }
+        // `Main`: the dotted stroke lands high enough, the date stays at the bottom.
+        #expect(lift(from: CGPoint(x: 117, y: 46), landing: 121) == 0)
+        // `Accueil-a-combler`: it lands on the bottom edge, the date goes just above it.
+        #expect(abs(lift(from: CGPoint(x: 117, y: 76), landing: 149) - 15) < 2)
+        // A month falling in its last days: the date stays at the bottom, left of the fall.
+        #expect(lift(from: CGPoint(x: 365, y: 40), landing: 150) == 0)
+    }
+
+    @Test(arguments: [CGFloat(375), 402], [CGSize(width: 40, height: 16), CGSize(width: 62, height: 24)])
+    func endDate_neverTouchesAStroke(width: CGFloat, date: CGSize) {
+        let plot = CGSize(width: width, height: 150)
+        let right = width - DesignTokens.HomeChart.dateInset
+        for day in 1 ... 30 {
+            for dotY in stride(from: CGFloat(10), through: 150, by: 10) {
+                for landing in stride(from: CGFloat(10), through: 150, by: 10) {
+                    let dot = CGPoint(x: width * CGFloat(day) / 30, y: dotY)
+                    let strokes = [CGPoint(x: 0, y: 10), dot, CGPoint(x: width, y: landing)]
+
+                    let lift = HomeHeroCard.endDateLift(size: date, plot: plot, strokes: strokes)
+
+                    let bottom = plot.height - DesignTokens.HomeChart.dateBottomInset - lift
+                    let touches = stride(from: right - date.width, through: right, by: 1).contains { x in
+                        let (start, end) = x <= dot.x ? (strokes[0], dot) : (dot, strokes[2])
+                        let y = start.y + (end.y - start.y) * (x - start.x) / (end.x - start.x)
+                        return y > bottom - date.height && y < bottom
+                    }
+                    #expect(!touches, "day \(day), dot \(dotY), landing \(landing)")
+                }
+            }
+        }
+    }
+
+    @Test func onPlanSentence_highlightsOnlyItsVerdictInEveryLanguage() {
+        let fresh = HeroVerdictPresentation(plannedBalance: 2_500, estimatedBalance: 2_500)
+        #expect(highlighted(in: fresh.verdictSentence) == ["pile sur ton plan"])
+
+        let expected = ["de": "genau auf Plan", "en": "right on plan", "it": "perfettamente in linea col piano"]
+        for (language, run) in expected {
+            let sentence = AppLocale.attributed("Tu es **pile sur ton plan**.", locale: Locale(identifier: language))
+            #expect(highlighted(in: sentence) == [run], "\(language)")
+        }
+
+        // Any other verdict has nothing to mark.
+        let below = HeroVerdictPresentation(plannedBalance: 2_500, estimatedBalance: 1_800)
+        #expect(highlighted(in: below.verdictSentence).isEmpty)
+    }
+
+    private func highlighted(in sentence: AttributedString) -> [String] {
+        sentence.runs
+            .filter { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true }
+            .map { String(sentence[$0.range].characters) }
     }
 
     @Test func heroCopyDropsPlanVarianceAndDailyRateKpis() throws {

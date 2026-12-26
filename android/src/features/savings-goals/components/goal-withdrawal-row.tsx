@@ -3,7 +3,7 @@ import type { SupportedCurrency } from "pulpe-shared";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { LedgerRow } from "@/core/ui/ledger";
 
 interface GoalWithdrawalRowProps {
@@ -11,6 +11,8 @@ interface GoalWithdrawalRowProps {
   subtitle: string;
   amount: number;
   currency: SupportedCurrency;
+  /** Bare, as the section of a reached goal draws it. */
+  hidesCurrency?: boolean;
   /** Absent for a withdrawal that lives in the plan only. */
   budgetId: string | null;
 }
@@ -25,6 +27,7 @@ export function GoalWithdrawalRow({
   subtitle,
   amount,
   currency,
+  hidesCurrency = false,
   budgetId,
 }: GoalWithdrawalRowProps) {
   const { t } = useTranslation();
@@ -34,7 +37,9 @@ export function GoalWithdrawalRow({
       title={name}
       subtitle={subtitle}
       trailing={
-        <Amount size="row">{`−${formatCurrency(amount, currency)}`}</Amount>
+        <Amount size="row">
+          {`−${hidesCurrency ? formatAmount(amount, currency) : formatCurrency(amount, currency)}`}
+        </Amount>
       }
       onPress={
         budgetId === null ? undefined : () => router.push(`/budget/${budgetId}`)

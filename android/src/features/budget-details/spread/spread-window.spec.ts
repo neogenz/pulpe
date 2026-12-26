@@ -1,5 +1,4 @@
 import {
-  DEFAULT_SPREAD_LENGTH,
   MAX_SPREAD_MONTHS,
   periodKey,
   selectedPeriods,
@@ -13,7 +12,7 @@ const ANCHOR = { year: 2026, month: 11 };
 
 describe("spreadWindow", () => {
   it("walks forward from the anchor", () => {
-    const cells = spreadWindow(ANCHOR, DEFAULT_SPREAD_LENGTH, []);
+    const cells = spreadWindow(ANCHOR, 3, []);
 
     expect(cells.map(periodKey)).toEqual(["2026-11", "2026-12", "2027-1"]);
   });

@@ -186,19 +186,20 @@ needsPinRecovery
   └─▶ authenticated           (via enterAuthenticated(.pinRecovery))
 
 authenticated
-  └─▶ unauthenticated         (logout)
-  └─▶ loading                 (session expiry / maintenance)
+  └─▶ unauthenticated         (logout / session expiry)
+  └─▶ loading                 (maintenance found on return, after the lock delay)
 ```
 
 ### Strict precondition guards
 
-Each transition method requires the exact source state before proceeding. If the current state does not match, the call is a silent no-op (returns immediately):
+Each method below checks the source state before proceeding. If the current state does not match, the call is a silent no-op (returns immediately):
 
 | Method | Required `authState` |
 |--------|---------------------|
 | `completePinSetup()` | `.needsPinSetup` |
 | `completePinEntry()` | `.needsPinEntry` |
 | `completeRecovery()` | `.needsPinRecovery` |
+| `handleSessionExpired()` | any but `.unauthenticated` |
 
 This prevents stale or duplicate calls from triggering unexpected transitions.
 

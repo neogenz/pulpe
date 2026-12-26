@@ -1,4 +1,5 @@
 import {
+  skipToken,
   useMutation,
   useQueries,
   useQuery,
@@ -22,7 +23,7 @@ import {
   updateTemplate,
   updateTemplateLine,
 } from "./template-api";
-import { templateAvailable } from "./template-vm";
+import { templateAvailable, templateLineCount } from "./template-vm";
 
 export const templateKeys = {
   all: ["templates"] as const,
@@ -56,23 +57,33 @@ export function useTemplate(templateId: string) {
   });
 }
 
-export function useTemplateLines(templateId: string) {
+export function useTemplateLines(templateId: string | undefined) {
   const isUnlocked = useUnlocked();
 
   return useQuery({
-    queryKey: templateKeys.lines(templateId),
-    queryFn: () => fetchTemplateLines(templateId),
+    queryKey: templateKeys.lines(templateId ?? ""),
+    queryFn:
+      templateId === undefined
+        ? skipToken
+        : () => fetchTemplateLines(templateId),
     enabled: isUnlocked,
   });
 }
 
+export interface TemplateSummary {
+  /** What the model leaves to spend at the start of a month. */
+  available: number;
+  lineCount: number;
+}
+
 /**
- * What each model leaves to spend, by template id. One read of the lines per
- * model (the list is capped); a model whose lines fail to load has no entry.
+ * What each model leaves to spend and how many lines it holds, by template id.
+ * One read of the lines per model (the list is capped); a model whose lines
+ * fail to load has no entry.
  */
-export function useTemplateAvailables(
+export function useTemplateSummaries(
   templateIds: string[],
-): Map<string, number> {
+): Map<string, TemplateSummary> {
   const isUnlocked = useUnlocked();
   const results = useQueries({
     queries: templateIds.map((templateId) => ({
@@ -84,10 +95,18 @@ export function useTemplateAvailables(
 
   return new Map(
     templateIds.flatMap((templateId, index) => {
-      const lines = results[index]?.data?.lines;
-      return lines === undefined
+      const view = results[index]?.data;
+      return view === undefined
         ? []
-        : [[templateId, templateAvailable(lines)] as const];
+        : [
+            [
+              templateId,
+              {
+                available: templateAvailable(view.lines),
+                lineCount: templateLineCount(view),
+              },
+            ] as const,
+          ];
     }),
   );
 }

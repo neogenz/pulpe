@@ -266,7 +266,8 @@ export class GoalPlanSimulatorToolbar {
       return;
     }
     this.#clearInputRefusal();
-    if (this.store.hasVariableAmounts()) {
+    const perMonth = this.store.globalAmount();
+    if (perMonth === null) {
       this.announcement.set(
         this.#transloco.translate(
           'savingsGoals.simulate.redistributeVariableDone',
@@ -276,7 +277,7 @@ export class GoalPlanSimulatorToolbar {
     }
     this.announcement.set(
       this.#transloco.translate('savingsGoals.simulate.redistributeDone', {
-        perMonth: formatAppCurrency(result.perRemainingMonth, this.currency()),
+        perMonth: formatAppCurrency(perMonth, this.currency()),
       }),
     );
   }

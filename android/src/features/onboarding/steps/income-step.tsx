@@ -1,22 +1,22 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
-import { SPACING } from "@/core/ui/theme";
-
-import { AmountField } from "@/core/ui/amount-field";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { CurrencyPicker } from "../components/currency-picker";
-import { RunningTotal } from "../components/running-total";
+import { ActionButton } from "@/core/ui/action-button";
+import { AmountField } from "@/core/ui/amount-field";
+import { ICON_SIZE, LEGEND_LABEL, SPACING } from "@/core/ui/theme";
+
 import { StepScaffold } from "../components/step-scaffold";
 import { TransactionDialog } from "../components/transaction-dialog";
 import { TransactionList } from "../components/transaction-list";
-import { canProceed, totalIncome } from "../onboarding-selectors";
+import { canProceed } from "../onboarding-selectors";
 import {
   addCustomTransaction,
   goToNextStep,
+  removeCustomTransaction,
   replaceCustomTransaction,
-  selectCurrency,
   updateAnswers,
   useOnboardingStore,
 } from "../onboarding-store";
@@ -42,32 +42,35 @@ export function IncomeStep({ onExit }: { onExit: () => void }) {
       onContinue={goToNextStep}
       onExit={onExit}
     >
-      <View style={styles.block}>
-        <Text variant="labelLarge">{t("onboarding.income.currencyTitle")}</Text>
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("onboarding.income.currencyHint")}
-        </Text>
-        <CurrencyPicker selected={state.currency} onSelect={selectCurrency} />
+      <View style={styles.figure}>
+        <AmountField
+          label={t("onboarding.income.monthlyIncome")}
+          amount={state.monthlyIncome}
+          currency={state.currency}
+          onChange={(monthlyIncome) => updateAnswers({ monthlyIncome })}
+          variant="display"
+          autoFocus
+        />
       </View>
 
-      <AmountField
-        label={t("onboarding.income.monthlyIncome")}
-        placeholder="5000"
-        amount={state.monthlyIncome}
-        currency={state.currency}
-        onChange={(monthlyIncome) => updateAnswers({ monthlyIncome })}
-        autoFocus
-      />
-
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("onboarding.income.privacy")}
-      </Text>
+      <View style={styles.privacy}>
+        <MaterialCommunityIcons
+          name="lock-outline"
+          size={ICON_SIZE.xs + 2}
+          color={theme.colors.onSurfaceVariant}
+          importantForAccessibility="no"
+          style={styles.lock}
+        />
+        <Text
+          style={[
+            LEGEND_LABEL,
+            styles.privacyText,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {t("onboarding.income.privacy")}
+        </Text>
+      </View>
 
       <TransactionList
         title={t("onboarding.income.extraIncome")}
@@ -76,16 +79,14 @@ export function IncomeStep({ onExit }: { onExit: () => void }) {
         onEdit={(editing) => setDialog({ editing })}
       />
 
-      <Button icon="plus" onPress={() => setDialog({ editing: null })}>
+      <ActionButton
+        variant="text"
+        icon="plus"
+        onPress={() => setDialog({ editing: null })}
+        style={styles.add}
+      >
         {t("onboarding.income.addIncome")}
-      </Button>
-
-      <RunningTotal
-        label={t("onboarding.income.total")}
-        amount={totalIncome(state)}
-        accent="income"
-        currency={state.currency}
-      />
+      </ActionButton>
 
       {dialog !== null && (
         <TransactionDialog
@@ -98,6 +99,7 @@ export function IncomeStep({ onExit }: { onExit: () => void }) {
               ? addCustomTransaction
               : replaceCustomTransaction
           }
+          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>
@@ -105,5 +107,14 @@ export function IncomeStep({ onExit }: { onExit: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  block: { gap: SPACING.sm },
+  // The big figure sits on the question's gutter, a notch outside the fields'.
+  figure: { marginHorizontal: SPACING.xs },
+  privacy: {
+    flexDirection: "row",
+    gap: SPACING.sm - 2,
+    paddingHorizontal: SPACING.xs,
+  },
+  lock: { marginTop: SPACING.xs - 1 },
+  privacyText: { flex: 1 },
+  add: { alignSelf: "flex-start" },
 });

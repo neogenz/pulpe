@@ -32,9 +32,9 @@ struct ChangePasswordSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, DesignTokens.Spacing.sm)
 
-                    currentPasswordField
-                    newPasswordField
-                    confirmPasswordField
+                    currentPasswordField.id(Field.currentPassword)
+                    newPasswordField.id(Field.newPassword)
+                    confirmPasswordField.id(Field.confirmPassword)
 
                     if let error = viewModel.errorMessage {
                         ErrorBanner(message: error)
@@ -42,22 +42,16 @@ struct ChangePasswordSheet: View {
                 }
                 .padding(DesignTokens.Spacing.xl)
             }
+            .keepsFocusedFieldVisible($focusedField)
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                submitButton
-                    .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.vertical, DesignTokens.Spacing.md)
-                    .background(Color.sheetBackground)
-            }
-            .localizedNavigationTitle("Mot de passe")
-            .navigationBarTitleDisplayMode(.inline)
+            .pulpeStickyBottomCTA { submitButton }
+            .barTitle("Mot de passe")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
             }
             .background(Color.sheetBackground)
-            .keyboardFieldNavigation(focus: $focusedField, order: [.currentPassword, .newPassword, .confirmPassword])
             .dismissKeyboardOnTap()
         }
         .standardSheetPresentation()
@@ -77,7 +71,6 @@ struct ChangePasswordSheet: View {
         } label: {
             if viewModel.isSubmitting {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Mise à jour en cours")
             } else {
                 Text("Changer le mot de passe")
@@ -91,18 +84,19 @@ struct ChangePasswordSheet: View {
     private var currentPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Mot de passe actuel")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton mot de passe actuel"),
                 text: $viewModel.currentPassword,
                 isVisible: $showCurrentPassword,
-                systemImage: "lock",
                 focusBinding: $focusedField,
                 focusField: .currentPassword
             )
             .textContentType(.password)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .newPassword }
             .accessibilityIdentifier("changeCurrentPasswordInput")
         }
     }
@@ -110,18 +104,19 @@ struct ChangePasswordSheet: View {
     private var newPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Nouveau mot de passe")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton nouveau mot de passe"),
                 text: $viewModel.newPassword,
                 isVisible: $showNewPassword,
-                systemImage: "lock",
                 focusBinding: $focusedField,
                 focusField: .newPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .confirmPassword }
             .accessibilityIdentifier("changeNewPasswordInput")
 
             passwordRequirementsHint
@@ -136,19 +131,19 @@ struct ChangePasswordSheet: View {
     private var confirmPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Confirme le nouveau")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Confirme ton nouveau mot de passe"),
                 text: $viewModel.confirmPassword,
                 isVisible: $showConfirmPassword,
-                systemImage: "lock",
                 hasError: !viewModel.confirmPassword.isEmpty && !viewModel.isPasswordConfirmed,
                 focusBinding: $focusedField,
                 focusField: .confirmPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.done)
             .accessibilityIdentifier("changeConfirmPasswordInput")
 
             if !viewModel.confirmPassword.isEmpty {
@@ -194,7 +189,7 @@ final class ChangePasswordViewModel {
             } else if !isNewPasswordValid {
                 errorMessage = AppLocale.string("8 caractères minimum")
             } else if !isPasswordConfirmed {
-                errorMessage = AppLocale.string("Les mots de passe ne correspondent pas")
+                errorMessage = AppLocale.string("Les deux mots de passe ne correspondent pas.")
             }
             return
         }

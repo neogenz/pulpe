@@ -1,11 +1,13 @@
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Icon, useTheme } from "react-native-paper";
+import { Icon, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import {
   Beat,
@@ -36,6 +38,9 @@ import {
   type GuideScene,
   type GuideSource,
 } from "../reconcile-guide";
+
+/** A row's ring and tick, a little smaller for the sample. */
+const POINT_SIZE = 20;
 
 interface ReconcileGuideOptions {
   /** `null` while the guide is not showing. */
@@ -110,14 +115,14 @@ export function useReconcileGuidePage({
     onComplete: () => finish("completed"),
     // « Passer » on every scene, in the header like web and iOS.
     exit: (
-      <Button
-        mode="text"
+      <ActionButton
+        variant="text"
         onPress={() => finish("skipped")}
         contentStyle={styles.buttonContent}
         testID="reconcile-guide-skip"
       >
         {t(`${base}.skip`)}
-      </Button>
+      </ActionButton>
     ),
     scene: (step) => <Example scene={GUIDE_SCENES[step]} currency={currency} />,
     sceneBackground: ground,
@@ -254,11 +259,7 @@ function Example({
       </View>
       <Beat at={beats.matched} style={styles.center}>
         <View style={[styles.matched, { backgroundColor: v2.accentWash }]}>
-          <Icon
-            source="check-circle"
-            size={ICON_SIZE.sm}
-            color={v2.accentInk}
-          />
+          <Icon source="check" size={ICON_SIZE.sm} color={v2.accentInk} />
           <SampleText variant="labelLarge" style={{ color: v2.accentInk }}>
             {t("home.reconcile.guide.sample.matched")}
           </SampleText>
@@ -329,23 +330,11 @@ function SampleRow({
     <View style={styles.cardLine}>
       <View style={[styles.rule, { backgroundColor: theme.colors.outline }]} />
       <View style={styles.inline}>
-        <View
-          style={[
-            styles.circle,
-            {
-              borderColor: isChecked ? theme.colors.primary : v2.pointRing,
-              backgroundColor: isChecked ? theme.colors.primary : undefined,
-            },
-          ]}
-        >
-          {isChecked && (
-            <Icon
-              source="check"
-              size={ICON_SIZE.sm - 4}
-              color={theme.colors.onPrimary}
-            />
-          )}
-        </View>
+        {isChecked ? (
+          <HandTick size={POINT_SIZE} />
+        ) : (
+          <View style={[styles.ring, { borderColor: v2.pointRing }]} />
+        )}
         <SampleText variant="labelMedium" style={styles.shrink}>
           {name}
         </SampleText>
@@ -455,13 +444,11 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xxs,
   },
   digits: { fontVariant: ["tabular-nums"] },
-  circle: {
-    width: 20,
-    height: 20,
+  ring: {
+    width: POINT_SIZE,
+    height: POINT_SIZE,
     borderRadius: RADIUS.full,
     borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
   },
   buttonContent: { minHeight: TOUCH_TARGET },
 });

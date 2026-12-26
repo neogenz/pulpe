@@ -1050,13 +1050,13 @@ Après inscription :
 
 ### 12.10 Écran de confidentialité (app switcher)
 
-**Workflow** : Être authentifié > Ouvrir le sélecteur d'apps (app switcher)
+**Workflow** : Être authentifié > Quitter l'app > Ouvrir le sélecteur d'apps (app switcher)
 
 **Critères** :
-- Un écran opaque avec le logo Pulpe recouvre le contenu sensible
-- Aucun montant financier n'est visible dans l'aperçu de l'app switcher
+- Un voile flou recouvre l'écran : les formes se devinent, aucun montant ne se lit dans l'aperçu de l'app switcher
 - L'écran disparaît quand l'app revient au premier plan
-- Activé quand `scenePhase != .active` ET (`authenticated` OU `needsPinEntry`)
+- Activé quand l'app passe en arrière-plan (`scenePhase == .background`) ET (`authenticated` OU `needsPinEntry`)
+- Une notification, le centre de contrôle ou le sélecteur d'apps ouvert directement depuis Pulpe ne l'activent pas : l'écran reste lisible
 
 ### 12.11 Déconnexion avec biométrie activée
 
@@ -1076,6 +1076,7 @@ Après inscription :
 - Les tokens et le client key biométriques sont effacés
 - Face ID est désactivé jusqu'à une nouvelle activation après reconnexion
 - Au prochain lancement, aucune réentrée Face ID n'est possible (12.13)
+- Aucun message « Ta session a expiré » n'apparaît
 - Les données du widget sont effacées
 
 ### 12.12 Déconnexion sans biométrie
@@ -1090,6 +1091,7 @@ Après inscription :
 - `signOut(scope: .local)` est appelé → le refresh token est révoqué côté serveur
 - Tous les tokens et client keys sont effacés (y compris biométrique)
 - L'écran de login classique est affiché (si `hasReturningUser == true`, basé sur `last_used_email`), sinon l'onboarding
+- Aucun message « Ta session a expiré » n'apparaît
 - Les données du widget sont effacées
 
 ### 12.13 Reconnexion après déconnexion
@@ -1225,6 +1227,7 @@ Ce qui est **perdu** :
 - Si la clé client est périmée : l'utilisateur est renvoyé à l'écran PIN (pas le login)
 - Si le refresh token expire en cours de session (401 non-récupérable) : notification `.sessionExpired` → l'UI passe à `.unauthenticated` avec message d'erreur
 - Si le refresh token est expiré au cold start : `biometricError = "Ta session a expiré, connecte-toi avec ton mot de passe"` → écran de login
+- Si la session a disparu pendant l'absence (retour par Face ID) : `biometricError = "Ta session a expiré, reconnecte-toi"` → écran de login
 - Les tokens sont nettoyés automatiquement en cas d'expiration
 
 ### 12.21 Erreur réseau au lancement
@@ -1369,7 +1372,7 @@ Ce qui est **perdu** :
 | Face ID opt-in explicite | Alerte avec choix "Activer" / "Plus tard" | Pas d'activation silencieuse |
 | Face ID prompt unique | `LAContext` pré-authentifié réutilisé pour lire tokens + clé | Pas de double prompt |
 | Fallback Face ID → PIN | Automatique sur cancel/échec Face ID | L'utilisateur n'est jamais bloqué |
-| Privacy shield (app switcher) | `PrivacyShieldOverlay` opaque avec logo Pulpe | Aucun contenu sensible visible dans le multitâche |
+| Privacy shield (app switcher) | `PrivacyShieldOverlay` : voile flou, sans logo ni texte | Aucun montant lisible dans le multitâche une fois l'app quittée, même à la plus grande taille de texte |
 | Keychain protection niveau | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | Pas de sync iCloud, accessible uniquement appareil déverrouillé |
 | Biometric SecAccessControl | `.biometryCurrentSet` | Invalidé si les biométries de l'appareil changent |
 | Dérivation de clé | PBKDF2-SHA256, 600 000 itérations minimum | Conforme aux standards crypto modernes |

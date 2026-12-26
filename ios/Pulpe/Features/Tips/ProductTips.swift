@@ -46,6 +46,8 @@ enum ProductTips {
 
     // MARK: - Checking Tip
 
+    /// Over for good at the first tick: every control that ticks calls
+    /// `ProductTips.checking.invalidate(reason: .actionPerformed)`.
     struct CheckingTip: Tip {
         var id: String { "checking-point-control-v2" }
 
@@ -58,6 +60,7 @@ enum ProductTips {
                 Dès qu'un mouvement est passé sur ton compte, touche le rond devant sa ligne. \
                 Pulpe garde le fil de ce qui est réel.
                 """)
+                .foregroundStyle(Color.textSecondary)
         }
 
         var image: Image? {
@@ -87,6 +90,7 @@ enum ProductTips {
 
         var message: Text? {
             Text("Quand tu dépenses moins que prévu, Pulpe garde le montant prévu pour protéger ton budget.")
+                .foregroundStyle(Color.textSecondary)
         }
 
         var image: Image? {
@@ -121,6 +125,7 @@ enum ProductTips {
                 Un café, un plein, des courses : note-la dès qu'elle passe. \
                 Ton « disponible à dépenser » se met à jour aussitôt.
                 """)
+                .foregroundStyle(Color.textSecondary)
         }
 
         var image: Image? {

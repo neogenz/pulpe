@@ -41,9 +41,8 @@ struct ReconcileAccountsFlowTests {
         flow.accounts.append(.init(label: "Revolut", amountText: "1000.50"))
         flow.accounts.append(.init(label: "Carte", amountText: "800", isOwed: true))
 
-        #expect(flow.haveCents == 400_050)
-        #expect(flow.oweCents == 80_000)
         #expect(flow.totalCents == 320_050)
+        #expect(flow.oweCents == 80_000)
         #expect(flow.hasOwedRow)
     }
 

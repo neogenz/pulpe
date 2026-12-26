@@ -37,8 +37,7 @@ struct ReconcileAddAccountSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Ajouter un compte")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Ajouter un compte")
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton() } }
         }
         .standardSheetPresentation(detents: [.medium, .large])

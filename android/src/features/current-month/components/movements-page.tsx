@@ -3,12 +3,17 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Searchbar, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatMonthName, formatRelativeDay } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatDayHeading,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { LedgerCard } from "@/core/ui/ledger";
+import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { LEGEND_LABEL, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { groupByDay } from "../activity-window";
 import {
@@ -19,6 +24,7 @@ import {
 } from "../home-presentation";
 import { useMovementEditor } from "../use-movement-editor";
 import { usePointingNotice } from "../use-pointing-notice";
+import { MONTH_FAB_CLEARANCE, MonthAddFab } from "./month-add-fab";
 import { type LoadedMonth, MonthPage } from "./month-page";
 import { MovementRow } from "./movement-row";
 
@@ -27,10 +33,22 @@ import { MovementRow } from "./movement-row";
  * searchable, filtered by chips. The circle points, a tap opens the movement.
  */
 export function MovementsPage() {
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
 
   return (
-    <MonthPage title={t("home.movements.title")}>
+    <MonthPage
+      title={t("home.movements.title")}
+      largeTitle={{
+        caption: ({ details }) => {
+          const { budget, transactions } = details;
+          const name = formatMonthName(budget.month, budget.year, locale);
+          return t("home.movements.subtitle", {
+            month: capitalizeFirst(name, locale),
+            count: transactions.length,
+          });
+        },
+      }}
+    >
       {(month) => <Movements month={month} />}
     </MonthPage>
   );
@@ -40,6 +58,7 @@ function Movements({ month }: { month: LoadedMonth }) {
   const theme = useTheme();
   const v2 = useV2Colors();
   const { locale, t } = useTranslation();
+  const fab = useFabOnScroll();
   const pull = usePullToRefresh(() => month.refresh());
   const [filter, setFilter] = useState<MovementsFilter>("all");
   const [query, setQuery] = useState("");
@@ -50,7 +69,7 @@ function Movements({ month }: { month: LoadedMonth }) {
     month.period,
   );
 
-  const { transactions, budgetLines, budget } = month.details;
+  const { transactions, budgetLines } = month.details;
   const lineNames = new Map(budgetLines.map((line) => [line.id, line.name]));
   const days = groupByDay(
     filterMovements(filter, query, transactions, lineNames),
@@ -62,24 +81,21 @@ function Movements({ month }: { month: LoadedMonth }) {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        {...fab.scrollProps}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <Text
-          variant="bodyLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("home.movements.subtitle", {
-            month: formatMonthName(budget.month, budget.year, locale),
-            count: transactions.length,
-          })}
-        </Text>
-
         <Searchbar
           value={query}
           onChangeText={setQuery}
           placeholder={t("home.movements.search")}
+          placeholderTextColor={v2.ink3}
           searchAccessibilityLabel={t("home.movements.search")}
           clearAccessibilityLabel={t("common.clearText")}
+          style={[
+            styles.search,
+            { backgroundColor: theme.colors.surface, borderColor: v2.line2 },
+          ]}
+          inputStyle={styles.searchInput}
         />
 
         <View style={styles.chips}>
@@ -87,11 +103,15 @@ function Movements({ month }: { month: LoadedMonth }) {
             <FilterChip
               key={option}
               selected={filter === option}
+              hasCheck
+              count={
+                option === "all"
+                  ? undefined
+                  : countMovements(option, transactions)
+              }
               onPress={() => setFilter(option)}
             >
-              {option === "all"
-                ? t("home.movements.filter.all")
-                : `${t(`home.movements.filter.${option}`)} · ${countMovements(option, transactions)}`}
+              {t(`home.movements.filter.${option}`)}
             </FilterChip>
           ))}
         </View>
@@ -116,13 +136,16 @@ function Movements({ month }: { month: LoadedMonth }) {
           days.map((day) => (
             <View key={day.date.toISOString()} style={styles.day}>
               <Text
-                variant="labelLarge"
                 accessibilityRole="header"
-                style={{ color: theme.colors.onSurfaceVariant }}
+                style={[
+                  LEGEND_LABEL,
+                  styles.dayLabel,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
               >
-                {formatRelativeDay(day.date, now, locale)}
+                {formatDayHeading(day.date, now, locale)}
               </Text>
-              <LedgerCard>
+              <LedgerCard dividerInset={SPACING.md}>
                 {day.transactions.map((transaction) => (
                   <MovementRow
                     key={transaction.id}
@@ -133,6 +156,7 @@ function Movements({ month }: { month: LoadedMonth }) {
                         : lineNames.get(transaction.budgetLineId)
                     }
                     currency={month.currency}
+                    hasChevron
                     isSyncing={pointing.isPending({
                       source: "transaction",
                       sourceId: transaction.id,
@@ -155,6 +179,11 @@ function Movements({ month }: { month: LoadedMonth }) {
           ))
         )}
       </ScrollView>
+      <MonthAddFab
+        month={month}
+        isVisible={fab.isFabVisible}
+        isCovered={editor.isOpen}
+      />
       {pointing.element}
       {editor.element}
     </>
@@ -162,9 +191,21 @@ function Movements({ month }: { month: LoadedMonth }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: SPACING.md, gap: SPACING.md, paddingBottom: SPACING.xl },
+  content: {
+    padding: SPACING.md,
+    gap: SPACING.md,
+    paddingBottom: MONTH_FAB_CLEARANCE,
+  },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   day: { gap: SPACING.sm },
+  dayLabel: { fontWeight: "600", paddingHorizontal: SPACING.xs },
+  search: {
+    borderWidth: 1,
+    borderRadius: RADIUS.full,
+    elevation: 0,
+    minHeight: TOUCH_TARGET,
+  },
+  searchInput: { minHeight: TOUCH_TARGET },
   empty: { borderRadius: RADIUS.card, padding: SPACING.xl },
   emptyText: { textAlign: "center" },
 });

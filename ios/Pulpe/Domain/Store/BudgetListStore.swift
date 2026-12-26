@@ -14,6 +14,11 @@ final class BudgetListStore: StoreProtocol {
         error != nil && budgets.isEmpty
     }
 
+    /// Nothing to list yet, and not because there is nothing.
+    var isAwaitingFirstLoad: Bool {
+        !hasLoadedOnce && budgets.isEmpty && error == nil
+    }
+
     // MARK: - Cache Metadata
 
     private(set) var hasLoadedOnce = false
@@ -131,24 +136,15 @@ final class BudgetListStore: StoreProtocol {
         })
     }
 
-    var nextAvailableMonth: (month: Int, year: Int)? {
-        let calendar = Calendar.current
-        let now = Date()
-        let maxYearsAhead = AppConfiguration.maxBudgetYearsAhead
-
-        for monthOffset in 0..<(maxYearsAhead * 12) {
-            guard let date = calendar.date(byAdding: .month, value: monthOffset, to: now) else {
-                continue
-            }
-            let month = calendar.component(.month, from: date)
-            let year = calendar.component(.year, from: date)
-
-            let exists = budgets.contains { $0.month == month && $0.year == year }
-            if !exists {
-                return (month, year)
-            }
-        }
-        return nil
+    /// The first month without a budget, from the one being lived: the pay day sets it apart from the calendar's.
+    func nextAvailableMonth(on date: Date, payDayOfMonth: Int?) -> (month: Int, year: Int)? {
+        let lived = BudgetPeriodCalculator.periodForDate(date, payDayOfMonth: payDayOfMonth)
+        let first = BudgetPeriodCalculator.periodIndex(lived)
+        let taken = existingPeriods
+        return (first..<first + AppConfiguration.maxBudgetYearsAhead * 12).lazy
+            .map(BudgetPeriodCalculator.periodFromIndex)
+            .first { !taken.contains($0) }
+            .map { ($0.month, $0.year) }
     }
 
     func reset() {

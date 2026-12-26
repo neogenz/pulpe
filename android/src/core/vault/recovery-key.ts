@@ -25,6 +25,14 @@ export function formatRecoveryKey(input: string): string {
   return groups?.join("-") ?? stripped;
 }
 
+/**
+ * The key as a field shows it: a line may only break after a dash, or Android
+ * cuts a group in two. The mark is invisible and `stripRecoveryKey` drops it.
+ */
+export function wrapAtDashes(formatted: string): string {
+  return formatted.replaceAll("-", "-\u200B");
+}
+
 export function isCompleteRecoveryKey(input: string): boolean {
   return stripRecoveryKey(input).length === RECOVERY_KEY_LENGTH;
 }
@@ -34,5 +42,5 @@ export function isCompleteRecoveryKey(input: string): boolean {
  * worth showing as they type, rather than after a round trip.
  */
 export function hasInvalidRecoveryKeyCharacters(input: string): boolean {
-  return /[^A-Z2-7\-\s]/.test(input.toUpperCase());
+  return /[^A-Z2-7\-\s\u200B]/.test(input.toUpperCase());
 }

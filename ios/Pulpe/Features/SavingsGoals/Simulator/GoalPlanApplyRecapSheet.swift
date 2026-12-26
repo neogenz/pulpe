@@ -22,12 +22,16 @@ struct GoalPlanApplyRecapSheet: View {
     let currency: SupportedCurrency
     /// Names the goal in the banner about months created from the template.
     var goalName: String?
-    /// Marks the month whose cumulative crosses the target (« cible franchie »).
-    var targetAmount: Decimal?
+    /// The month the plan reaches the target in (« cible franchie »).
+    var attainedPeriod: BudgetPeriod?
+    /// The plan's last month, whether the changes reach it or not (« échéance »).
+    var deadlineMonthId: Int?
     /// Returns `true` on a successful write so the sheet can dismiss itself.
     let onConfirm: (GoalPlanWithdrawalDestinations) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(UserSettingsStore.self) var userSettingsStore
     @State private var isConfirming = false
     @Environment(BudgetListStore.self) var budgetListStore: BudgetListStore?
     @State var templateBalance: Decimal?
@@ -41,7 +45,8 @@ struct GoalPlanApplyRecapSheet: View {
         verdict: String,
         currency: SupportedCurrency,
         goalName: String? = nil,
-        targetAmount: Decimal? = nil,
+        attainedPeriod: BudgetPeriod? = nil,
+        deadlineMonthId: Int? = nil,
         onConfirm: @escaping (GoalPlanWithdrawalDestinations) async -> Bool
     ) {
         self.mode = mode
@@ -49,7 +54,8 @@ struct GoalPlanApplyRecapSheet: View {
         self.verdict = verdict
         self.currency = currency
         self.goalName = goalName
-        self.targetAmount = targetAmount
+        self.attainedPeriod = attainedPeriod
+        self.deadlineMonthId = deadlineMonthId
         self.onConfirm = onConfirm
         _withdrawalDestinations = State(
             initialValue: Self.initialWithdrawalDestinations(for: changes)
@@ -113,14 +119,13 @@ struct GoalPlanApplyRecapSheet: View {
         change.simulatedAmount < 0 && change.month.hasBudget
     }
 
+    /// The same step on months that follow each other: « chaque mois jusqu'en mars » covers no month left out.
     nonisolated static func hasUniformAdjustment(
-        _ changes: [SavingsPlanCalculator.SimulatedMonth]
+        _ changes: [SavingsPlanCalculator.SimulatedMonth], _ destinations: GoalPlanWithdrawalDestinations = [:]
     ) -> Bool {
         guard let first = changes.first else { return false }
-        let previousAmount = SavingsPlanCalculator.currentPlanMovement(first.month)
-        return changes.allSatisfy {
-            SavingsPlanCalculator.currentPlanMovement($0.month) == previousAmount
-                && $0.simulatedAmount == first.simulatedAmount
+        return zip(changes, first.month.id...).allSatisfy { change, monthId in
+            change.month.id == monthId && change.availableStep(destinations) == first.availableStep(destinations)
         }
     }
 
@@ -131,8 +136,16 @@ struct GoalPlanApplyRecapSheet: View {
 
     private var omittedChangeCount: Int { changes.count - listedChanges.count }
 
-    private var summary: String {
-        guard mode == .creation else {
+    /// « 7 prévisions Épargne à ajouter » when every change puts money aside on a month that held
+    /// nothing yet, as on creation; « 7 mois ajustés » once an amount is struck through or a month
+    /// takes a withdrawal.
+    nonisolated static func summary(
+        mode: GoalPlanApplyRecapMode, changes: [SavingsPlanCalculator.SimulatedMonth]
+    ) -> String {
+        let addsOnly = changes.allSatisfy {
+            SavingsPlanCalculator.currentPlanMovement($0.month) == 0 && $0.simulatedAmount > 0
+        }
+        guard mode == .creation || addsOnly else {
             return AppLocale.string("\(changes.count) mois ajustés")
         }
         return AppLocale.string("\(changes.count) prévisions Épargne à ajouter")
@@ -163,7 +176,7 @@ struct GoalPlanApplyRecapSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        Text(summary)
+                        Text(Self.summary(mode: mode, changes: changes))
                             .font(PulpeTypography.metricLabel)
                             .foregroundStyle(Color.textSecondary)
                             .padding(.horizontal, DesignTokens.Spacing.xs)
@@ -173,14 +186,24 @@ struct GoalPlanApplyRecapSheet: View {
                     impactCard
                 }
                 .padding(DesignTokens.Spacing.lg)
+                if !dynamicTypeSize.pinsSheetActions { confirmFooter }
             }
             .scrollContentBackground(.hidden)
             .background(Color.sheetBackground)
-            .localizedNavigationTitle(
-                mode == .creation ? "Ajouter les épargnes manquantes ?" : "On met ton plan à jour ?"
-            )
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) { confirmFooter }
+            .barTitle(mode == .creation ? "Ajouter les épargnes manquantes ?" : "On met ton plan à jour ?")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // From « Ajuster mon plan » the recap is a step back to it, not a close.
+                    if mode == .adjustment {
+                        Button("Retour", systemImage: "chevron.left") { dismiss() }
+                            .tint(Color.textPrimary)
+                            .disabled(isConfirming)
+                    } else {
+                        SheetCloseButton().disabled(isConfirming)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { if dynamicTypeSize.pinsSheetActions { confirmFooter } }
         }
         .standardSheetPresentation(detents: [.large])
         .task { templateBalance = await GoalMonthAvailability.loadTemplateBalance() }
@@ -190,7 +213,7 @@ struct GoalPlanApplyRecapSheet: View {
 private extension GoalPlanApplyRecapSheet {
     @ViewBuilder
     private var diffBlock: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             do {
                 ForEach(Array(listedChanges.enumerated()), id: \.element.id) { index, simMonth in
                     if index > 0 {
@@ -228,8 +251,7 @@ private extension GoalPlanApplyRecapSheet {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .font(PulpeTypography.rowAmount)
-        .monospacedDigit()
+        .font(PulpeTypography.lineAmount)
         .frame(minHeight: DesignTokens.TapTarget.minimum)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(diffRowAccessibilityLabel(simMonth))
@@ -252,7 +274,7 @@ private extension GoalPlanApplyRecapSheet {
                 .font(PulpeTypography.rowTitle)
                 .foregroundStyle(Color.textPrimary)
             if let caption = Self.rowCaption(
-                for: index, in: listedChanges, targetAmount: targetAmount, currency: currency
+                for: simMonth, deadlineMonthId: deadlineMonthId, attainedPeriod: attainedPeriod, currency: currency
             ) {
                 Text(caption)
                     .font(PulpeTypography.captionRegular)

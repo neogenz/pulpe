@@ -35,7 +35,7 @@ describe("final pre-main localization", () => {
     expect(presentation).not.toContain("localized");
     expect(presentation).not.toMatch(/Clé de récupération|Étape \$|Annuler/);
     expect(notice).toMatch(
-      /selectable\s+style=\{styles\.key\}\s*>\s*\{formatRecoveryKey\(recoveryKey\)\}/,
+      /selectable\s+style=\{\[styles\.key[^\]]*\]\}\s*>\s*\{keyText\}/,
     );
     expect(vault).toContain("bootstrapFailure: bootstrapFailureOf(error)");
     expect(vault).not.toContain("normalizeApiError");

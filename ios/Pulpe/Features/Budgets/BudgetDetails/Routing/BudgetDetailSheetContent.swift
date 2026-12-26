@@ -10,11 +10,13 @@ struct BudgetDetailSheetContent: View {
     @Environment(BudgetDetailsRouter.self) private var router
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(AppState.self) private var appState
+    @Environment(\.amountsHidden) private var amountsHidden
 
     private var toastContext: ToastContext {
         ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
     }
 
@@ -28,8 +30,6 @@ struct BudgetDetailSheetContent: View {
             BudgetMovementSheet(withdrawalStart: start)
         case .editBudgetLine(let line):
             editBudgetLineSheet(for: line)
-        case .previousBudget(let item):
-            PreviousBudgetSheet(budgetId: item.id)
         case .realizedBalance:
             BudgetDetailsRealizedBalanceSheet()
         case .spreadOccurrences(let spreadGroupId, let kind):

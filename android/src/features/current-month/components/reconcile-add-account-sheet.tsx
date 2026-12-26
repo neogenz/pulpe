@@ -5,6 +5,7 @@ import { Icon, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import type { AddableGroup, RowSide } from "../reconcile-account-links";
@@ -32,6 +33,7 @@ export function ReconcileAddAccountSheet({
   groups,
 }: ReconcileAddAccountSheetProps) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const ripple = useRipple();
   const { t } = useTranslation();
   const muted = { color: theme.colors.onSurfaceVariant };
@@ -58,7 +60,7 @@ export function ReconcileAddAccountSheet({
           testID={`reconcile-add-${side}`}
           style={[
             styles.option,
-            { backgroundColor: theme.colors.surfaceVariant },
+            { backgroundColor: theme.colors.surface, borderColor: v2.line },
           ]}
         >
           <Icon source={icon} size={24} color={theme.colors.primary} />
@@ -124,6 +126,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET + SPACING.md,
     padding: SPACING.md,
     borderRadius: RADIUS.card,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   block: { gap: SPACING.sm, marginTop: SPACING.sm },
   // Further from the first group than the groups are from each other, whose

@@ -1,3 +1,4 @@
+import fr from "@/core/i18n/catalogs/fr.json";
 import { captureEvent } from "@/core/observability/analytics";
 
 import {
@@ -41,6 +42,7 @@ import {
   useOnboardingStore,
 } from "./onboarding-store";
 import type { OnboardingTransaction } from "./onboarding-transaction";
+import { chargeSuggestions, savingSuggestions } from "./suggestions";
 
 /**
  * `draft-storage` is the seam over MMKV, which is a Nitro module with no jest
@@ -658,6 +660,22 @@ describe("funnel parity with iOS", () => {
       },
     ]);
     expect(timesCaptured("custom_transaction_added")).toBe(0);
+  });
+
+  it("sends the two French chips shortened since launch under their first name", () => {
+    const names = fr.onboarding.suggestions;
+    const groceries = chargeSuggestions(names)[0];
+    const retirement = savingSuggestions("CHF", names)[1];
+    expect([groceries.name, retirement.name]).toEqual(["Courses", "3e pilier"]);
+
+    toggleSuggestion(groceries);
+    toggleSuggestion(retirement);
+
+    expect(
+      captured.mock.calls
+        .filter(([name]) => name === "onboarding_suggestion_toggled")
+        .map(([, properties]) => properties?.suggestion_name),
+    ).toEqual(["Courses / alimentation", "3ème pilier"]);
   });
 
   it("reports a hand-added line and its removal without its name", () => {

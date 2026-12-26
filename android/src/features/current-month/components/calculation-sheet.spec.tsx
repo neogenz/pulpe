@@ -27,36 +27,65 @@ jest.mock("@/core/ui/amount-visibility", () => ({
   useAmountVisibility: (select: (state: object) => boolean) =>
     select({ areAmountsHidden: mockHidden }),
 }));
-jest.mock("@/core/ui/theme", () => ({ SPACING: { xs: 4, sm: 8, md: 16 } }));
+jest.mock("@/core/ui/theme", () => ({
+  BRAND_TYPE: { totalFigure: {} },
+  LEGEND_LABEL: {},
+  SPACING: { xs: 4, sm: 8, md: 16 },
+  TABULAR_DIGITS: {},
+}));
 jest.mock("@/core/ui/amount", () => {
   const { Text } = jest.requireActual("react-native");
   return { Amount: Text };
 });
-jest.mock("@/core/ui/ledger", () => {
+jest.mock("@/core/ui/sheet-parts", () => {
   const { Text, View } = jest.requireActual("react-native");
+  const Plain = ({ children }: { children: React.ReactNode }) => (
+    <Text>{children}</Text>
+  );
   return {
-    LedgerCard: View,
-    LedgerRow: ({
-      title,
-      subtitle,
+    FormCard: View,
+    FormRow: ({
+      label,
+      caption,
       trailing,
     }: {
-      title: string;
-      subtitle?: string;
+      label: string;
+      caption?: string;
       trailing: React.ReactNode;
     }) => (
       <View>
-        <Text>{title}</Text>
-        {subtitle !== undefined && <Text>{subtitle}</Text>}
+        <Text>{label}</Text>
+        {caption !== undefined && <Text>{caption}</Text>}
         {trailing}
       </View>
     ),
+    SheetLabel: Plain,
+    SheetCaption: Plain,
   };
 });
-jest.mock("@/core/ui/section-header", () => {
+jest.mock("@/core/ui/hero-amount", () => {
   const { Text } = jest.requireActual("react-native");
+  const { formatCurrency } = jest.requireActual("@/core/ui/amount-format");
   return {
-    SectionHeader: ({ title }: { title: string }) => <Text>{title}</Text>,
+    HeroAmount: ({ value, currency }: { value: number; currency: "CHF" }) => (
+      <Text>{formatCurrency(value, currency)}</Text>
+    ),
+  };
+});
+jest.mock("@/core/ui/action-button", () => {
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    ActionButton: ({
+      children,
+      onPress,
+    }: {
+      children: React.ReactNode;
+      onPress: () => void;
+    }) => (
+      <Pressable onPress={onPress}>
+        <Text>{children}</Text>
+      </Pressable>
+    ),
   };
 });
 jest.mock("@/core/ui/sheet", () => {
@@ -77,19 +106,8 @@ jest.mock("@/core/ui/sheet", () => {
   };
 });
 jest.mock("react-native-paper", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
+  const { Text } = jest.requireActual("react-native");
   return {
-    Button: ({
-      children,
-      onPress,
-    }: {
-      children: React.ReactNode;
-      onPress: () => void;
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    ),
     Text,
     useTheme: () => ({
       colors: {
@@ -180,7 +198,7 @@ it("writes the disponible as a formula that adds up to it", async () => {
     ["Salaire", "+6’000"],
     ["Report d'octobre", "+200"],
     ["Dépenses prévues", "−650"],
-    ["Hors prévision", "−120"],
+    ["Imprévus", "−120"],
     ["Épargne prévue", "−300"],
     ["Disponible à dépenser", "5’130"],
   ]) {

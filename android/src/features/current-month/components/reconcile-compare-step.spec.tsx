@@ -28,6 +28,10 @@ let mockAmountsHidden = false;
 jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => mockAmountsHidden,
 }));
+const mockTick = jest.fn((_props: { isTraced?: boolean }) => null);
+jest.mock("@/core/ui/hand-marks", () => ({
+  HandTick: (props: { isTraced?: boolean }) => mockTick(props),
+}));
 
 const STAMP = "2026-11-18T10:00:00.000Z";
 const assurance: BudgetLine = {
@@ -124,6 +128,24 @@ it("lists the happy path's suggestions in order, each with where it comes from",
     expect.objectContaining({ id: "t-essence", source: "transaction" }),
     1,
   );
+});
+
+it("draws the tick of a row tapped here, and only shows one ticked before the list came back", async () => {
+  const listed = buildComparison(happyPath);
+  const ticked = {
+    ...listed,
+    suggestions: listed.suggestions.map((row) => ({ ...row, isChecked: true })),
+  };
+  const { props, view: pending } = renderStep(listed);
+  const view = await pending;
+  await fireEvent.press(view.getAllByTestId("reconcile-suggestion")[1]);
+  mockTick.mockClear();
+  await view.rerender(<ReconcileCompareStep {...props} comparison={ticked} />);
+
+  expect(mockTick.mock.calls.map(([tick]) => tick.isTraced)).toEqual([
+    false,
+    true,
+  ]);
 });
 
 it("announces the stale-values warning to a screen reader", async () => {

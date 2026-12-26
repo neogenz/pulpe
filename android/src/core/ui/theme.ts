@@ -1,4 +1,4 @@
-import type { TextStyle } from "react-native";
+import { PixelRatio, type TextStyle } from "react-native";
 import {
   configureFonts,
   MD3DarkTheme,
@@ -34,10 +34,10 @@ const PALETTE = {
     tertiaryContainer: "#D2E4FF",
     onTertiaryContainer: "#001D36",
 
-    // The warm paper canvas iOS paints every screen with (V2 `bg`,
-    // `Color.appBackground`). Cards sit on it in `surface`, white, so a list
-    // reads as a stack of paper on a calm ground rather than grey slabs on grey.
-    background: "#F2F1EC",
+    // The paper of the « feutre hybride » boards. Cards sit on it in `surface`,
+    // white, so a list reads as a stack of paper on a calm ground rather than
+    // grey slabs on grey.
+    background: "#F7F6F3",
     onBackground: "#1A1C19",
     surface: "#FFFFFF",
     onSurface: "#1A1C19",
@@ -85,9 +85,9 @@ const PALETTE = {
     onTertiaryContainer: "#D2E4FF",
 
     background: "#121611",
-    onBackground: "#E5E2DD",
+    onBackground: "#F5F3EF",
     surface: "#1A1816",
-    onSurface: "#E5E2DD",
+    onSurface: "#F5F3EF",
     surfaceVariant: "#2A2826",
     onSurfaceVariant: "#C4BCB3",
 
@@ -122,10 +122,8 @@ export const FINANCIAL_COLORS = {
     overBudget: "#905800",
     /** Irreversible actions only — never over-budget feedback. */
     destructive: "#C62828",
-    /** The surface an irreversible action sits on, from `Color+Pulpe.swift`. */
-    destructiveContainer: "#FDECEA",
-    /** The home's "Ça dérive" bars and figures — `driftAccent` on iOS. */
-    drift: "#AA4522",
+    /** The pale red under an irreversible action, as the boards draw it. */
+    destructiveContainer: "#FBE7E6",
     /** An envelope past half its budget, before it overruns. */
     warning: "#8A6400",
   },
@@ -136,7 +134,6 @@ export const FINANCIAL_COLORS = {
     overBudget: "#E5A33A",
     destructive: "#FF6B6B",
     destructiveContainer: "#3A1818",
-    drift: "#E8825A",
     warning: "#FFD54F",
   },
 } as const;
@@ -153,47 +150,117 @@ export const SHEET_COLORS = {
 } as const;
 
 /**
+ * The forest of the entry screens, from the boards' `.oz`: a vertical fall from
+ * `top` to `bottom` with a pale green glow behind the middle. It is the same in
+ * both schemes, since it is already the dark end of the palette; `soft` is the
+ * text laid on it, `wash` what a secondary control is tinted with.
+ */
+export const ENTRY_COLORS = {
+  top: "#14512A",
+  bottom: "#0E3A1C",
+  glow: "#7EDB83",
+  /** The glow's strength at its centre, as the boards' `rgba(126, 219, 131, 0.20)`. */
+  glowAlpha: 0.2,
+  ink: "#FFFFFF",
+  soft: "#CFE8D6",
+  /** The link on the forest. */
+  link: "#7EDB83",
+  /** A tinted pill or disc on the forest: `rgba(255, 255, 255, 0.12)`. */
+  wash: "rgba(255, 255, 255, 0.12)",
+  rule: "rgba(255, 255, 255, 0.2)",
+  /** The empty track of the welcome ring. */
+  track: "rgba(255, 255, 255, 0.14)",
+  /** The charges arc of the welcome ring, on the forest. */
+  arcCharges: "#E5A33A",
+  /** A white card or pill laid on the forest, and the ink and the grey it carries. */
+  card: "#FFFFFF",
+  cardInk: "#1A1C19",
+  cardSoft: "#4A4540",
+  /** The green disc of a pointed sticker. */
+  pointed: "#006E25",
+  /** The other two discs: like their white card, the same in both schemes. */
+  rentWash: "#F6EBDB",
+  rentInk: "#B35800",
+  lockWash: "#E2F0E5",
+  lockInk: "#157038",
+  /** The leaf of the logo, and its vein. */
+  leaf: "#7EDB83",
+  vein: "#0E3A1C",
+} as const;
+
+/**
  * The V2 board tokens MD3 has no role for, from `Color+Pulpe.swift`. Green
  * acts, ink reads, ocre says « dépassé »: `accentWash` is the fill of a
  * selected chip or a secondary action, `sunk` a recessed block, `overWash` the
- * ground under an ocre label, `coral` a deficit, `pointRing` the ring of a
- * circle not pointed yet, `ink3` a placeholder or a struck-through figure.
+ * ground under an ocre label, `coral` a share of the net worth, `pointRing` the
+ * ring of a circle not pointed yet, `ink3` a placeholder or a struck-through
+ * figure.
  */
 export const V2_COLORS = {
   light: {
     accentWash: "#E2F0E5",
     accentInk: "#0B4F1E",
+    /** A pill that cannot be pressed yet; its label reads in the secondary ink. */
+    accentIdle: "#D6E8DC",
     sunk: "#ECEAE4",
     overWash: "#F6EBDB",
     coral: "#C45028",
     pointRing: "#8F877C",
     ink3: "#77706A",
+    /** The pen of the hand-drawn tick of a pointed row. */
+    handMark: "#0E3A1C",
+    /** What is left of the month in the two-tone gauge. */
+    gaugeRemaining: "#AAEC96",
+    /** The area under a balance curve, as the boards fill it on the paper. */
+    chartArea: "#D6F4CD",
+    /** The empty track of a goal's progress bar. */
+    goalTrack: "#E3DFD5",
+    /** The chosen segment of a picker, lifted off its track. */
+    segmentOn: "#FFFFFF",
+    /** The felt-tip band behind the one highlighted figure of a screen. */
+    highlight: "#C2F3B5",
     line: "#E6E2DA",
     line2: "#CFC8BC",
+    /** The surface of a centred alert, a shade lighter than a sheet's. */
+    alert: "#FAF9F6",
+    /** A month under way or to come in the year's grid. */
+    liveCell: "#FFFFFF",
+    /** The light edge of a card: only the dark page is too close to its cards to do without. */
+    cardRim: null,
   },
   dark: {
     accentWash: "#1F3B27",
     accentInk: "#A6E6AA",
+    accentIdle: "#2D3D31",
     sunk: "#2A2826",
     overWash: "#3A2A10",
     coral: "#E8825A",
     pointRing: "#8A837A",
     ink3: "#A39C94",
+    handMark: "#CFE8D6",
+    gaugeRemaining: "#3E8E52",
+    chartArea: "#1F3B27",
+    goalTrack: "#2A2826",
+    segmentOn: "#4A4640",
+    highlight: "#2E6B3C",
     line: "#3A3733",
     line2: "#4A4640",
+    alert: "#262321",
+    liveCell: "#3A3733",
+    cardRim: "#FFFFFF1A",
   },
 } as const;
 
 /**
  * The hero: since the V2 boards it is a white card on the canvas, not a forest.
- * Ink reads, green is the one accent, ocre says « dépassé » and coral a
- * deficit — the verdict is still read in the sentence and one accent, never in
- * the surface turning colour. `surfaceTop` is the canvas the app bar and the
- * hero's margin sit on; `surface` is the card.
+ * Ink reads, the state sentence included, green is the one accent, and ocre
+ * says « dépassé » or « à combler ». The surface never turns colour.
+ * `surfaceTop` is the canvas the app bar and the hero's margin sit on;
+ * `surface` is the card.
  */
 export const HERO_COLORS = {
   light: {
-    surfaceTop: "#F2F1EC",
+    surfaceTop: "#F7F6F3",
     surface: "#FFFFFF",
     ink: "#1A1C19",
     support: "#4A4540",
@@ -204,7 +271,6 @@ export const HERO_COLORS = {
     muted: "#77706A",
     positive: "#006E25",
     caution: "#905800",
-    deficit: "#C45028",
     info: "#0061A6",
   },
   dark: {
@@ -217,7 +283,6 @@ export const HERO_COLORS = {
     muted: "#A39C94",
     positive: "#7EDB83",
     caution: "#E5A33A",
-    deficit: "#E8825A",
     info: "#5AA8E0",
   },
 } as const;
@@ -242,8 +307,23 @@ export const SPACING = {
  */
 export const TOUCH_TARGET = 48;
 
+/**
+ * Paper draws its icon buttons 40 wide, and the 10 dp `hitSlop` it adds does not
+ * reach past the button's own parent on Android (a tap 6 dp outside the eye disc
+ * does nothing on the emulator). The box itself has to be 48, and so does the
+ * circle: Paper keeps the radius of its 40 dp button, which squares a disc off.
+ */
+export const TOUCH_BOX = {
+  width: TOUCH_TARGET,
+  height: TOUCH_TARGET,
+  borderRadius: TOUCH_TARGET / 2,
+} as const;
+
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;
+
+/** The tall pill every full-width action is drawn as, and its shorter text form. */
+export const ACTION_HEIGHT = { pill: 52, text: TOUCH_TARGET } as const;
 
 /**
  * How much of an accent a surface takes when tinted by it, as a hex alpha
@@ -260,11 +340,31 @@ export const TINT_ALPHA = { subtle: "14", surface: "1F", icon: "26" } as const;
  */
 export const ICON_SIZE = { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 } as const;
 
+/** The measures of the amount slider of a sheet: its rail, its thumb and the ring around it. */
+export const SLIDER = { rail: 6, thumb: 28, thumbRing: 2 } as const;
+
+/** The words of a legend, in the system face, around its Poppins figures. */
+export const LEGEND_LABEL = { fontSize: 13, lineHeight: 18 } as const;
+
+/** The one sentence a sheet answers with: « tu atteins ta cible dès mai ». */
+export const SHEET_VERDICT = {
+  fontSize: 17,
+  lineHeight: 24,
+  fontWeight: "600",
+} as const;
+
+/** The pen of the hand-drawn marks, from the validated `Coche` board. */
+export const HAND_MARKS = {
+  /** The tick, drawn a little smaller than the 28dp ring it replaces. */
+  tickSize: 26,
+  lineWidth: 2,
+} as const;
+
 /**
- * The only two opacities allowed to dim anything, and neither dims text that
+ * The only two opacities allowed to dim anything, and none dims text that
  * still has to be read: 0.72 laid over a whole card took its metadata to
  * 3.64:1. `pending` is worn for the length of a request, `disabled` by a
- * control with no contrast contract left to keep — M3's own value.
+ * control with no contrast contract left to keep, M3's own value.
  */
 export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
 
@@ -275,13 +375,6 @@ export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
  * perceptual duration Reanimated's `springify` takes, in milliseconds.
  */
 export const SPRING = { duration: 500, dampingRatio: 0.8 } as const;
-
-/**
- * The margin Paper hangs off every side of an `IconButton`. Subtract it from a
- * gutter to line the icon's *glyph* up with the text below it, rather than its
- * invisible box — otherwise the button sits six points proud of the column.
- */
-export const ICON_BUTTON_INSET = 6;
 
 /**
  * Letter-spacing for a label set in capitals. Capitals lose the word-shape the
@@ -303,12 +396,8 @@ export const SCREEN_PADDING = SPACING.md;
  * margin off every side, so a pencil and a bin together cost a hundred of the
  * three hundred and sixty a row has to give — enough to truncate the name while
  * the amount column is still half empty, and to make the row half again as tall
- * as the text in it. Pair it with `margin: 0` on the button's own style.
- *
- * The 36dp this renders is the drawing, not the target: Paper's `IconButton`
- * hands its `TouchableRipple` a 10dp `hitSlop` on Android, so the button answers
- * across 56 and clears `TOUCH_TARGET` without being widened. Passing a `hitSlop`
- * of your own here would replace that one and shrink the target.
+ * as the text in it. Pair it with `margin: 0` and `TOUCH_BOX` on the button's
+ * own style.
  */
 export const ROW_ACTION_ICON_SIZE = ICON_SIZE.md;
 
@@ -316,9 +405,17 @@ export const ROW_ACTION_ICON_SIZE = ICON_SIZE.md;
 export const RADIUS = {
   xs: 4,
   sm: 8,
-  card: 18,
+  /** A tile or a recessed block inside a card. */
+  tile: 16,
+  card: 22,
+  /** A toast, a shade tighter than a card. */
+  toast: 20,
+  /** A text field of a sheet, framed. */
+  field: 14,
+  /** The card of a sheet's rows. */
+  formCard: 18,
   md: 24,
-  /** The hero card and a toast: Material's extra-large shape. */
+  /** A large card on the page: Material's extra-large shape. */
   zone: 28,
   full: 999,
 } as const;
@@ -331,56 +428,422 @@ export const RADIUS = {
  */
 export const FAB_CLEARANCE = 96;
 
+/**
+ * The measures of a sheet's body, from the boards' `.sheet-b`, `.input`,
+ * `.frow` and `.impact`: its side gutter, the gap between blocks, a field's and
+ * a form row's floors.
+ */
+export const SHEET = {
+  gutter: 20,
+  gap: 18,
+  fieldHeight: 50,
+  rowHeight: 52,
+} as const;
+
+/**
+ * The measures of the boards' `.alert`: how far it sits from the screen's
+ * sides, its padding, the gap between its paragraphs and between its buttons.
+ */
+export const ALERT = {
+  inset: 45,
+  maxWidth: 360,
+  paddingTop: 22,
+  paddingHorizontal: 18,
+  paddingBottom: 14,
+  gap: 6,
+  actionsGap: 8,
+  actionsTop: 12,
+  /** What a screen's height leaves the text before it scrolls. */
+  bodyMaxHeight: 0.6,
+} as const;
+
 /** A ledger row: its disc column and its floor. */
 export const ROW = {
   disc: 36,
   minHeight: 56,
 } as const;
 
-/**
- * Manrope as one static file per weight, each its own family. Android matches a
- * custom family by name and weight, and a style asking the single variable file
- * for 800 fell back to Roboto: every figure was drawn in the system face.
- * Regenerate from the variable source with
- * `fonttools varLib.instancer Manrope.ttf wght=800 --update-name-table`.
- */
-export const DISPLAY_FAMILY = {
-  extraBold: "Manrope-ExtraBold",
-  bold: "Manrope-Bold",
+/** A row of a settings card, from the boards' `.row` and `.sico`. */
+export const SETTINGS_ROW = { minHeight: 60, square: 32, glyph: 18 } as const;
+
+/** The code pad as the boards draw it: round keys, the dots above them. */
+export const PIN_PAD = {
+  key: 78,
+  columnGap: 26,
+  rowGap: 16,
+  dot: 14,
+  dotGap: 18,
+  dotBorder: 2,
+} as const;
+
+/** The mark of the entry screens: a leaf, and the disc that holds an icon. */
+export const ENTRY = {
+  disc: 56,
+  /** A sticker of the welcome: its icon disc and its corners. */
+  stickerDisc: 30,
+  stickerRadius: 18,
 } as const;
 
 /**
- * The few brand roles MD3's scale has no slot for — `Typography.swift` on iOS.
- * Manrope carries the figures; every title, label, button and body line stays
- * on the system face, section titles included — they are chrome, and on iOS
- * they are SF Pro for the same reason.
+ * Poppins as one static file per weight, each its own family. Android matches a
+ * custom family by name and weight, and a style asking a single variable file
+ * for 800 fell back to Roboto: every figure was drawn in the system face. Expo
+ * SDK 57 does not read variable fonts, so each weight is its own `.ttf`, always
+ * used with `fontWeight: "normal"`.
+ */
+export const DISPLAY_FAMILY = {
+  medium: "Poppins-Medium",
+  semiBold: "Poppins-SemiBold",
+  bold: "Poppins-Bold",
+  extraBold: "Poppins-ExtraBold",
+} as const;
+
+/**
+ * The shortest line, over its size, that holds a Poppins « g » and « É »: under
+ * it Android cuts the foot of the last line. Figures have neither and go lower.
+ */
+export const DISPLAY_LINE_FLOOR = 1.26;
+
+/**
+ * The line of a role that writes words. With a larger system text, Android
+ * enlarges a 28 line less than the 21 title it holds and cuts the title's foot:
+ * the font's own line, left unset, grows with the letters.
+ *
+ * shortcut: read at launch, so a text size changed while Pulpe runs shows at
+ * the next one; read it on render if that is ever noticed.
+ */
+export function wordLine(lineHeight: number): number | undefined {
+  return PixelRatio.getFontScale() > 1 ? undefined : lineHeight;
+}
+
+/**
+ * How far the letters of a role are pulled together. From Android 14 on, the
+ * largest text setting doubles this small number but barely grows a 60 pt
+ * figure: left as it is, « 11 » merges into one shape. Divided by the setting,
+ * it stays the pull the boards draw. Read at launch, like `wordLine`.
+ */
+export function tracking(letterSpacing: number): number {
+  return letterSpacing / Math.max(PixelRatio.getFontScale(), 1);
+}
+
+/**
+ * The brand roles MD3's scale has no slot for, each measured on the validated
+ * boards (computed style, not by eye). Poppins carries titles and figures;
+ * everything else stays on the system face. Line heights run about 1.2 times
+ * the size: Poppins is tall, and a tighter box clips its figures.
  */
 export const BRAND_TYPE = {
-  /** The one number a hero exists to show. */
-  heroFigure: {
-    fontFamily: DISPLAY_FAMILY.extraBold,
-    fontSize: 44,
-    lineHeight: 52,
-    letterSpacing: -1,
-  },
   /** The currency set beside a hero figure, on the same baseline. */
   heroCurrency: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 22,
     lineHeight: 28,
   },
+  /** The question an onboarding step asks, under the top of the month. */
+  stepQuestion: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 26,
+    lineHeight: wordLine(33),
+    letterSpacing: tracking(-0.5),
+  },
+  /** « Une dernière chose »: the title of the screen that closes the onboarding. */
+  handoffTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 34,
+    lineHeight: wordLine(43),
+    letterSpacing: tracking(-0.9),
+  },
+  /** A tab's or a settings screen's large title. */
+  pageTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 34,
+    lineHeight: wordLine(43),
+    letterSpacing: tracking(-1.4),
+  },
+  /** « À faire », « Revenus »: the name of a section above its card. */
+  sectionTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 21,
+    lineHeight: wordLine(28),
+    letterSpacing: tracking(-0.5),
+  },
+  /** The title a sheet opens on: « Ton avis sur Pulpe ». */
+  sheetHeading: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 24,
+    lineHeight: wordLine(31),
+    letterSpacing: tracking(-0.3),
+  },
+  /** The title of a full-screen state: « Mise à jour requise », « Connexion impossible ». */
+  statusTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 28,
+    lineHeight: wordLine(36),
+    letterSpacing: tracking(-0.6),
+  },
+  /** The title of an empty-state card. */
+  emptyTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 20,
+    lineHeight: wordLine(27),
+    letterSpacing: tracking(-0.3),
+  },
+  /** The title of a top bar or a sheet. */
+  barTitle: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 17,
+    lineHeight: wordLine(22),
+    letterSpacing: tracking(-0.2),
+  },
+  /** A month's figure, its cents and its currency. */
+  monthFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 60,
+    lineHeight: 72,
+    letterSpacing: tracking(-2.8),
+  },
+  monthCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 32,
+    lineHeight: 40,
+    letterSpacing: tracking(-1.2),
+  },
+  monthCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  /** The Home's figure, its cents and its currency. */
+  homeFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 78,
+    lineHeight: 94,
+    letterSpacing: tracking(-3.1),
+  },
+  homeCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: tracking(-1.6),
+  },
+  homeCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  /** The pointed balance on « À pointer »: a figure under a label, not a hero. */
+  balanceFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: tracking(-1.2),
+  },
+  balanceCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 20,
+    lineHeight: 28,
+    letterSpacing: tracking(-0.8),
+  },
+  balanceCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  /** The figure on a goal or month tile. */
+  tileFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: tracking(-1.4),
+  },
+  /** The big amount typed in a sheet, as the boards' `.hero-num`. */
+  entryAmount: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 52,
+    lineHeight: 62,
+    letterSpacing: tracking(-2.6),
+  },
+  /** Its cents, 0.56 of the figure. */
+  entryCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 29,
+    lineHeight: 34,
+    letterSpacing: tracking(-1.2),
+  },
+  /** Its currency, 0.42 of the figure. */
+  entryCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  /** The one amount a sheet's slider moves. */
+  paceFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: tracking(-1.6),
+  },
+  /** « avant → après » of an impact block. */
+  impactFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 17,
+    lineHeight: 24,
+  },
+  /** An amount typed in a row of a form card, right-aligned. */
+  rowEntry: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 17,
+    lineHeight: 24,
+    letterSpacing: tracking(-0.3),
+  },
   /** A ledger row's amount, the one figure the row exists for. */
   rowAmount: {
-    fontFamily: DISPLAY_FAMILY.extraBold,
-    fontSize: 17,
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 16,
     lineHeight: 22,
+  },
+  /** The amount at the right of a choice row, over its « disponible ». */
+  choiceAmount: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  /** The closing figure of a sheet's card: the total the rows above add up to. */
+  totalFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  /** The sentence that says where the month stands, under the Home figure. */
+  verdict: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 20,
+    lineHeight: wordLine(28),
+    letterSpacing: tracking(-0.4),
+  },
+  /** A figure inside a recessed block: « 400 », « juil. 2027 ». */
+  midFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 22,
+    lineHeight: wordLine(28),
+    letterSpacing: tracking(-0.5),
+  },
+  /** The title of the goals introduction. */
+  introTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 30,
+    lineHeight: wordLine(38),
+    letterSpacing: tracking(-0.3),
+  },
+  /** The amount set aside in the sentence that opens the goals tab. */
+  totalMark: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 17,
+    lineHeight: 24,
+  },
+  /** The remaining amount in a cell of the year grid. */
+  gridFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  /** The figure that answers a state card: « fin décembre ». */
+  stateFigure: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: tracking(-0.3),
+  },
+  /** A figure inside a sentence of a card: « 530.77 par mois ». */
+  bodyFigure: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: tracking(-0.3),
+  },
+  /** A figure in a legend or under a gauge. */
+  legendFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  /** The note written beside a figure, like a margin remark. */
+  handNote: {
+    fontFamily: DISPLAY_FAMILY.medium,
+    fontSize: 15,
+    lineHeight: wordLine(19),
+  },
+  /** « Ton mois, prévu d'avance. » on the forest of the welcome. */
+  welcomeTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: wordLine(46),
+    letterSpacing: tracking(-0.6),
+  },
+  /** The name of the app beside its leaf. */
+  brandName: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 20,
+    lineHeight: wordLine(27),
+    letterSpacing: tracking(-0.4),
+  },
+  /** « Content de te revoir » on the header of the sign-in. */
+  signInTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 30,
+    lineHeight: wordLine(38),
+    letterSpacing: tracking(-0.6),
+  },
+  /** The figure at the centre of the welcome ring. */
+  ringFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 34,
+    lineHeight: 36,
+    letterSpacing: tracking(-1),
+  },
+  /** The figure on a sticker of the welcome. */
+  stickerFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  /** The title of a PIN step, of the recovery and of the greeting. */
+  pinTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 28,
+    lineHeight: wordLine(36),
+    letterSpacing: tracking(-0.3),
+  },
+  /** The title of a screen that says one thing: « Ce lien n'est plus valable ». */
+  noticeTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 24,
+    lineHeight: wordLine(31),
+    letterSpacing: tracking(-0.3),
+  },
+  /** « Ta clé de récupération ». */
+  keyTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 26,
+    lineHeight: wordLine(33),
+    letterSpacing: tracking(-0.3),
+  },
+  /** A digit of the code pad. */
+  pinKey: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 30,
+    lineHeight: 40,
   },
 } as const satisfies Record<string, TextStyle>;
 
 /**
- * Two families, per the Two-Family Rule. Manrope carries the brand on display
- * and headline sizes; everything that is chrome — titles, body, labels,
- * buttons — stays on the Android system font, which is what SF Pro is to iOS.
+ * Two families, per the Two-Family Rule. Poppins carries the brand on display
+ * and headline sizes; everything that is chrome — body, labels, buttons — stays
+ * on the Android system font, which is what SF Pro is to iOS.
+ *
+ * The system font is left unnamed: Paper calls it « sans-serif », and React
+ * Native draws a named system font in regular or bold only, so a text asking
+ * for 600 came out regular.
  */
 function pulpeFonts(base: MD3Theme["fonts"]): MD3Theme["fonts"] {
   const brandVariants = [
@@ -392,7 +855,12 @@ function pulpeFonts(base: MD3Theme["fonts"]): MD3Theme["fonts"] {
     "headlineSmall",
   ] as const;
 
-  const fonts = { ...base };
+  const fonts = Object.fromEntries(
+    Object.entries(base).map(([variant, font]) => [
+      variant,
+      { ...font, fontFamily: undefined },
+    ]),
+  ) as unknown as MD3Theme["fonts"];
   for (const variant of brandVariants) {
     fonts[variant] = {
       ...base[variant],
@@ -470,9 +938,8 @@ export const pulpeDarkTheme: MD3Theme = {
 };
 
 /**
- * Amounts use tabular figures everywhere, so digits stop wobbling between
- * updates — the Tabular Digits Rule. Applied through a style rather than a
- * component so it composes with whatever renders the amount.
+ * Tabular figures for the system face. Poppins has none, so this no longer
+ * steadies an amount drawn in it; it is kept until each caller is revisited.
  */
 export const TABULAR_DIGITS: TextStyle = {
   fontVariant: ["tabular-nums"],

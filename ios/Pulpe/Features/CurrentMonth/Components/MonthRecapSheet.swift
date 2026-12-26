@@ -17,6 +17,7 @@ struct MonthRecapSheet: View {
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var findings: [MonthRecapFindings.Finding] = []
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -46,12 +47,14 @@ struct MonthRecapSheet: View {
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, DesignTokens.Spacing.xl)
                 .animation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseOut, value: findings)
+                if !dynamicTypeSize.pinsSheetActions { actions }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { actions }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+                if dynamicTypeSize.pinsSheetActions { actions }
+            }
+            .barTitle(verbatim: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
@@ -77,15 +80,7 @@ struct MonthRecapSheet: View {
             Text(AppLocale.string("\(Formatters.monthName(for: recap.month)) est terminé"))
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            (Text(verbatim: recap.carriedOver.asAmount(for: currency))
-                .font(PulpeTypography.bigAmount)
-                + Text(verbatim: " \(currency.symbol)")
-                .font(PulpeTypography.bigCurrencySuffix)
-                .foregroundStyle(Color.textSecondary))
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .sensitiveAmount()
+            HeroAmount(amount: recap.carriedOver, currency: currency, alignment: .center, size: .compact)
             Text(AppLocale.string(
                 "reportés sur \(Formatters.monthNameInText(for: recap.openedMonth)), déjà comptés dans ton disponible"
             ))

@@ -1,12 +1,15 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
-import { Button, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { ActionButton } from "@/core/ui/action-button";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { FormModal } from "@/core/ui/sheet";
+import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
-/** An illustration, not an icon — deliberately off the `ICON_SIZE` ladder. */
-const ILLUSTRATION_SIZE = 40;
+/** The bell's disc on `Accueil-rappels`. */
+const DISC_SIZE = 56;
 
 interface NotificationPrimeSheetProps {
   isVisible: boolean;
@@ -26,55 +29,68 @@ export function NotificationPrimeSheet({
 }: NotificationPrimeSheetProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const v2 = useV2Colors();
 
   return (
-    <Portal>
-      <Modal
-        visible={isVisible}
-        onDismiss={onDismiss}
-        contentContainerStyle={[
-          styles.sheet,
-          { backgroundColor: theme.colors.surface },
-        ]}
-      >
-        <View accessibilityViewIsModal style={styles.content}>
+    <FormModal
+      isVisible={isVisible}
+      onDismiss={onDismiss}
+      showsCloseButton={false}
+      footer={
+        <View style={styles.actions}>
+          <ActionButton onPress={onEnable}>
+            {t("home.reminderPrime.enable")}
+          </ActionButton>
+          <ActionButton variant="text" onPress={onDismiss}>
+            {t("home.reminderPrime.later")}
+          </ActionButton>
+        </View>
+      }
+    >
+      <View style={styles.content}>
+        <View style={[styles.disc, { backgroundColor: v2.accentWash }]}>
           <MaterialCommunityIcons
-            name="bell-badge-outline"
-            size={ILLUSTRATION_SIZE}
-            color={theme.colors.primary}
+            name="bell-outline"
+            size={ICON_SIZE.xl}
+            color={v2.accentInk}
             accessible={false}
           />
-          <Text variant="headlineSmall" style={styles.centered}>
-            {t("home.reminderPrime.title")}
-          </Text>
-          <Text
-            variant="bodyLarge"
-            style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {t("home.reminderPrime.body")}
-          </Text>
-
-          <View style={styles.actions}>
-            <Button mode="contained" onPress={onEnable}>
-              {t("home.reminderPrime.enable")}
-            </Button>
-            <Button mode="text" onPress={onDismiss}>
-              {t("home.reminderPrime.later")}
-            </Button>
-          </View>
         </View>
-      </Modal>
-    </Portal>
+        <Text
+          accessibilityRole="header"
+          style={[
+            BRAND_TYPE.sectionTitle,
+            styles.centered,
+            { color: theme.colors.onSurface },
+          ]}
+        >
+          {t("home.reminderPrime.title")}
+        </Text>
+        <Text
+          variant="bodyLarge"
+          style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {t("home.reminderPrime.body")}
+        </Text>
+      </View>
+    </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { marginHorizontal: SPACING.md, borderRadius: RADIUS.md },
   content: {
-    padding: SPACING.xl,
-    gap: SPACING.md,
+    gap: SPACING.sm,
     alignItems: "center",
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+  },
+  disc: {
+    width: DISC_SIZE,
+    height: DISC_SIZE,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   centered: { textAlign: "center" },
-  actions: { alignSelf: "stretch", gap: SPACING.xs, marginTop: SPACING.md },
+  actions: { gap: SPACING.xs },
 });

@@ -16,20 +16,23 @@ import { create } from "zustand";
  */
 interface LandingPreference {
   prefersSignIn: boolean | null;
+  /** The address sign-in opens with: the one a sign-up found already taken. */
+  signInEmail: string;
 }
 
 export const useLandingPreference = create<LandingPreference>(() => ({
   prefersSignIn: null,
+  signInEmail: "",
 }));
 
-/** The pitch's "J'ai déjà un compte". */
-export function preferSignIn(): void {
-  useLandingPreference.setState({ prefersSignIn: true });
+/** The pitch's "J'ai déjà un compte", or an address that already has one. */
+export function preferSignIn(email = ""): void {
+  useLandingPreference.setState({ prefersSignIn: true, signInEmail: email });
 }
 
 /** Sign-in's "Créer un compte". */
 export function preferPitch(): void {
-  useLandingPreference.setState({ prefersSignIn: false });
+  useLandingPreference.setState({ prefersSignIn: false, signInEmail: "" });
 }
 
 /**
@@ -38,5 +41,5 @@ export function preferPitch(): void {
  * them to the pitch instead of the form they are coming back to.
  */
 export function forgetLandingPreference(): void {
-  useLandingPreference.setState({ prefersSignIn: null });
+  useLandingPreference.setState({ prefersSignIn: null, signInEmail: "" });
 }

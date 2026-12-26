@@ -147,13 +147,25 @@ jobs:
           disable-animations: true
           # Maestro output can contain evaluated credentials and PIN digits.
           # Keep it on the ephemeral runner; never publish debug artifacts.
+          # This action presses MENU as soon as the emulator boots. An app that
+          # answers too late gets a "not responding" window, which covered ours.
+          # Name that app, but never the reason: it can quote a PIN key.
           # Fold into one line: this action starts a separate shell per line.
           script: >-
             set -eu;
+            adb shell settings put global hide_error_dialogs 1;
+            list_anrs() {
+            adb shell dumpsys window 2> /dev/null
+            | sed -nE 's/.*mCurrentFocus=.*Application Not Responding: ([A-Za-z0-9._:]+).*/Android ANR window: \1/p' | head -n 1;
+            adb shell dumpsys activity exit-info 2> /dev/null
+            | awk '/^ *timestamp=/ { at = $1 " " $2 } /^ *process=.* reason=6 / { print "Android ANR:", $1, at }' | sort -u;
+            };
             adb shell settings put system font_scale 1.3;
             adb install -r android/android/app/build/outputs/apk/release/app-release.apk;
             adb shell pm clear app.pulpe.android;
             adb shell cmd locale set-app-locales app.pulpe.android --user current --locales fr-FR;
+            list_anrs;
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null;
             for flow in login-vault i18n check-operation add-operation vault-resume; do
             if [ "$flow" = vault-resume ]; then
             adb shell input keyevent KEYCODE_HOME;
@@ -175,6 +187,7 @@ jobs:
             ''|null*) echo 'Android focused window: NONE' ;;
             *) echo 'Android focused window: OTHER' ;;
             esac;
+            list_anrs;
             exit_reason=$(adb shell dumpsys activity exit-info app.pulpe.android 2>> "$RUNNER_TEMP/maestro-$flow.log" | sed -n 's/^ *process=app\.pulpe\.android reason=\([0-9][0-9]*\) .*/\1/p' | head -n 1);
             case "$exit_reason" in
             2) echo 'Android last app exit: SIGNALED' ;;

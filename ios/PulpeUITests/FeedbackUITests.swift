@@ -15,7 +15,11 @@ final class FeedbackUITests: XCTestCase {
     func testFormRemainsAccessibleAtAccessibilityDynamicType() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-\(Self.scenario)", "-AppleLanguages", "(fr)"]
+        // The sheet takes the phone's own text size, not the one the harness forces on the page.
+        app.launchArguments = [
+            "-\(Self.scenario)", "-AppleLanguages", "(fr)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+        ]
         app.launchEnvironment["UITEST_SCENARIO"] = Self.scenario
         app.launchEnvironment["UITEST_FEEDBACK"] = "1"
         app.launchEnvironment["UITEST_DYNAMIC_TYPE"] = "accessibility3"
@@ -44,22 +48,21 @@ final class FeedbackUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[label].exists, "Missing concrete feedback area \(label)")
         }
 
-        let comment = app.textFields["feedbackComment"]
-        for _ in 0..<4 {
-            app.swipeUp()
-        }
-        XCTAssertTrue(comment.isHittable, app.debugDescription)
-        XCTAssertEqual(comment.label, "Commentaire facultatif")
-        comment.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), app.debugDescription)
-        comment.typeText("Clair 😀 et utile")
-        XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
-        app.buttons["keyboardDismissButton"].tap()
-
         let submit = app.buttons["feedbackSubmit"]
+        let comment = app.textFields["feedbackComment"]
+        let keyboard = try openKeyboard(on: comment)
+        XCTAssertEqual(comment.label, "Commentaire facultatif")
+        app.enter("Clair 😀 et utile", in: comment)
+        // Closed before the audit, which would otherwise judge Apple's keyboard too.
+        app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
+
         scrollUntilHittable(submit)
         XCTAssertFalse(submit.isEnabled)
 
+        // The drag sent the form back to its top, and the audit only judges what is on screen.
+        scrollUntilHittable(comment)
         try app.performAccessibilityAudit(for: [
             .dynamicType,
             .hitRegion,
@@ -67,6 +70,14 @@ final class FeedbackUITests: XCTestCase {
             .textClipped,
             .trait,
         ])
+    }
+
+    private func openKeyboard(on comment: XCUIElement) throws -> XCUIElement {
+        for _ in 0..<4 {
+            app.swipeUp()
+        }
+        XCTAssertTrue(comment.isHittable, app.debugDescription)
+        return try app.openKeyboard(on: comment, at: CGVector(dx: 0.9, dy: 0.85))
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {

@@ -3,8 +3,8 @@ import { splitTotalPreserving } from "pulpe-shared";
 /** The backend's own ceiling on tranches (`MAX_SPREAD_TRANCHES`). */
 export const MAX_SPREAD_MONTHS = 36;
 const MONTHS_PER_YEAR = 12;
-/** Three months is the shape of the problem: a bill too big for one month. */
-export const DEFAULT_SPREAD_LENGTH = 3;
+/** Spreading over one month would be a no-op, so the endpoint refuses it. */
+export const MINIMUM_SPREAD_MONTHS = 2;
 
 export interface SpreadPeriod {
   year: number;

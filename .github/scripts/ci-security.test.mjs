@@ -37,6 +37,7 @@ const productionFinalize = readOptional(
   ".github/workflows/production-finalize.yml",
 );
 const iosDistribution = read(".github/workflows/ios-distribute.yml");
+const iosProject = read("ios/project.yml");
 const workflowProof = read(".github/scripts/resolve-workflow-proof.mjs");
 const workflowProofTest = read(
   ".github/scripts/resolve-workflow-proof.test.mjs",
@@ -934,17 +935,13 @@ test("iOS archive uses the imported App Store profiles without automatic provisi
     archive,
     /CODE_SIGN_STYLE=Automatic|-allowProvisioningUpdates|-authenticationKey(?:Path|ID|IssuerID)/,
   );
-  const signing = iosDistribution.slice(
-    iosDistribution.indexOf("Configure manual App Store signing"),
-    iosDistribution.indexOf("Generate Xcode project"),
-  );
-  assert.match(signing, /PULPE_APP_PROVISIONING_PROFILE_SPECIFIER/);
-  assert.match(signing, /PULPE_WIDGET_PROVISIONING_PROFILE_SPECIFIER/);
-  assert.match(signing, /PROVISIONING_PROFILE_SPECIFIER/);
-  assert.ok(
-    iosDistribution.indexOf("Configure manual App Store signing") <
-      iosDistribution.indexOf("Generate Xcode project"),
-  );
+  for (const variable of [
+    "PULPE_APP_PROVISIONING_PROFILE_SPECIFIER",
+    "PULPE_WIDGET_PROVISIONING_PROFILE_SPECIFIER",
+  ])
+    assert.ok(
+      iosProject.includes(`PROVISIONING_PROFILE_SPECIFIER: "$(${variable})"`),
+    );
 });
 
 test("iOS distribution resumes the exact App Store build idempotently", () => {
@@ -1383,6 +1380,15 @@ test("Android diagnostics identify failed flows without printing their output", 
   ].map((match) => match[1]);
   flows.push("vault-resume");
   assert.match(script, new RegExp(`for flow in ${flows.join(" ")}; do`));
+  const beforeFlows = script.slice(0, script.indexOf("for flow in"));
+  assert.match(
+    beforeFlows,
+    /adb shell settings put global hide_error_dialogs 1;/,
+  );
+  assert.match(
+    beforeFlows,
+    /adb shell am broadcast -a android\.intent\.action\.CLOSE_SYSTEM_DIALOGS /,
+  );
   const driverErrors = [
     [
       "MaestroDriverStartupException$AndroidDriverTimeoutException",
@@ -1486,6 +1492,11 @@ test("Android diagnostics identify failed flows without printing their output", 
             "shell pidof app.pulpe.android") echo private-test-marker; test "$FAIL_FLOW" != login-vault ;;
             "shell dumpsys activity activities") echo "topResumedActivity=app.pulpe.android/.MainActivity private-test-marker" ;;
             "shell dumpsys window") echo "  mCurrentFocus=$FOCUS" ;;
+            "shell dumpsys activity exit-info")
+              echo "          timestamp=2026-12-23 03:09:05.634 pid=1234 user=0"
+              echo "          process=com.example.launcher reason=6 (ANR) status=0"
+              echo "          description=private-test-marker keyCode=1234"
+              echo "          process=com.example.closed reason=10 (USER REQUESTED) status=0" ;;
             "shell dumpsys activity exit-info app.pulpe.android")
               echo "description=private-test-marker"
               test -z "$EXIT_REASON" || echo "    process=app.pulpe.android reason=$EXIT_REASON (private-test-marker) subreason=0 status=0" ;;
@@ -1517,6 +1528,17 @@ test("Android diagnostics identify failed flows without printing their output", 
       assert.doesNotMatch(
         result.stdout + result.stderr,
         /private-test-marker|1234/,
+      );
+      assert.doesNotMatch(result.stdout, /com\.example\.closed/);
+      // Read before the flows, then again once one of them has failed.
+      for (const part of result.stdout.split("::error::"))
+        assert.match(
+          part,
+          /^Android ANR: process=com\.example\.launcher timestamp=2026-12-23 03:09:05\.634$/m,
+        );
+      assert.equal(
+        result.stdout.includes("Android ANR window: app.pulpe.android\n"),
+        focus[1] === "ANR_DIALOG",
       );
       if (failedFlow) {
         assert.match(

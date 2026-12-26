@@ -3,10 +3,10 @@ import { i18n, translate } from "./i18n";
 
 describe("phase 9 savings goal planning localization", () => {
   it.each([
-    ["fr", "Simuler ton plan", "Tout supprimer"],
-    ["en", "Simulate your plan", "Delete everything"],
-    ["de", "Plan simulieren", "Alles löschen"],
-    ["it", "Simula il tuo piano", "Elimina tutto"],
+    ["fr", "Ajuster mon plan", "Tout supprimer"],
+    ["en", "Adjust my plan", "Delete everything"],
+    ["de", "Meinen Plan anpassen", "Alles löschen"],
+    ["it", "Regola il mio piano", "Elimina tutto"],
   ])(
     "resolves planning and destructive copy in %s",
     (locale, title, action) => {

@@ -1,7 +1,13 @@
 import { StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
-import { SPACING, TABULAR_DIGITS, TOUCH_TARGET } from "@/core/ui/theme";
+import {
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  SPACING,
+  TABULAR_DIGITS,
+  TOUCH_TARGET,
+} from "@/core/ui/theme";
 
 interface SectionHeaderProps {
   title: string;
@@ -9,6 +15,10 @@ interface SectionHeaderProps {
   count?: number;
   /** One amount under the title that sums the section up. */
   subtitle?: string;
+  /** The section's total, already formatted, aligned to the right of the title. */
+  total?: string;
+  /** A quiet word at the right of the title: `3 à pointer`, `8`. */
+  caption?: string;
   /** Where the section leads, named — `Tout voir`. */
   link?: {
     label: string;
@@ -23,14 +33,16 @@ interface SectionHeaderProps {
  * The Home Ledger Rule: a section names itself on the canvas, outside the card
  * that carries its rows, so the card's edge marks where its content starts.
  *
- * The rule is Pulpe's; the pieces are Android's. The title is chrome, so it is
- * MD3's `titleLarge` on the system face, and a Material text button keeps the
+ * The rule is Pulpe's; the pieces are Android's. The title is Poppins Bold 21,
+ * as the boards draw a section's name, and a Material text button keeps the
  * link tappable when its label is short.
  */
 export function SectionHeader({
   title,
   count,
   subtitle,
+  total,
+  caption,
   link,
 }: SectionHeaderProps) {
   const theme = useTheme();
@@ -39,9 +51,11 @@ export function SectionHeader({
     <View style={styles.header}>
       <View style={styles.titleBlock}>
         <Text
-          variant="titleLarge"
           accessibilityRole="header"
-          style={[styles.title, { color: theme.colors.onBackground }]}
+          style={[
+            BRAND_TYPE.sectionTitle,
+            { color: theme.colors.onBackground },
+          ]}
         >
           {title}
           {count !== undefined && (
@@ -64,6 +78,30 @@ export function SectionHeader({
           </Text>
         )}
       </View>
+      {total !== undefined && (
+        <Text
+          style={[
+            BRAND_TYPE.rowAmount,
+            TABULAR_DIGITS,
+            styles.total,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {total}
+        </Text>
+      )}
+      {caption !== undefined && (
+        <Text
+          style={[
+            LEGEND_LABEL,
+            TABULAR_DIGITS,
+            styles.total,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {caption}
+        </Text>
+      )}
       {link !== undefined && (
         <Button
           mode="text"
@@ -89,8 +127,17 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   titleBlock: { flexShrink: 1, gap: SPACING.xxs },
-  title: { fontWeight: "500" },
+  // Level with the title's baseline rather than the bottom of its taller line box.
+  total: { paddingBottom: SPACING.xxs },
   // The button's own padding would push its label off the content's right edge.
-  link: { minWidth: TOUCH_TARGET, marginRight: -SPACING.sm },
+  link: {
+    minWidth: TOUCH_TARGET,
+    marginRight: -SPACING.sm,
+    // Hangs the target's lower padding under the title, so the label sits on its line.
+    // An enlarged title is as tall as the target: nothing left to hang.
+    marginBottom:
+      -(TOUCH_TARGET - (BRAND_TYPE.sectionTitle.lineHeight ?? TOUCH_TARGET)) /
+      2,
+  },
   linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },
 });

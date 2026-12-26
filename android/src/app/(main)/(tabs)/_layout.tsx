@@ -2,7 +2,7 @@ import { Tabs, useRouter, useSegments } from "expo-router";
 import { useEffect, useRef } from "react";
 import { useTheme } from "react-native-paper";
 
-import { currentTab } from "@/core/navigation/tab-route";
+import { currentTab, isAccountPage } from "@/core/navigation/tab-route";
 import { NavigationBar } from "@/core/ui/navigation-bar";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
@@ -33,6 +33,7 @@ export default function TabsLayout() {
 
   // The tab name, never a label, and never a detail screen pushed inside it.
   const tab = currentTab(segments);
+  const hidesBar = isAccountPage(segments);
 
   useEffect(() => {
     if (shouldLeaveNetWorthTab(isNetWorthEnabled, tab)) {
@@ -51,14 +52,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => (
-        <NavigationBar
-          {...props}
-          state={
-            isNetWorthEnabled ? props.state : withoutNetWorthTab(props.state)
-          }
-        />
-      )}
+      tabBar={(props) =>
+        hidesBar ? null : (
+          <NavigationBar
+            {...props}
+            state={
+              isNetWorthEnabled ? props.state : withoutNetWorthTab(props.state)
+            }
+          />
+        )
+      }
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: theme.colors.background },

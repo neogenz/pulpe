@@ -57,13 +57,15 @@ struct GoalDeletionPresentation {
 }
 
 /// Exhaustive deletion preview (PUL-319). Summary and destructive action stay
-/// fixed while the impact list uses LazyVStack, including large histories.
+/// fixed while the impact list uses LazyVStack, including large histories; at accessibility
+/// sizes all three scroll together.
 struct GoalDeletionSheet: View {
     let goal: SavingsGoal
     let currency: SupportedCurrency
     let onDeleted: @MainActor (_ warning: String?) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(SavingsGoalStore.self) private var store
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
     @Environment(UserSettingsStore.self) private var userSettingsStore
@@ -85,8 +87,7 @@ struct GoalDeletionSheet: View {
                 }
             }
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Supprimer l'objectif")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Supprimer l'objectif")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
             }
@@ -112,7 +113,7 @@ struct GoalDeletionSheet: View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.title)
-                .foregroundStyle(Color.financialExpense)
+                .foregroundStyle(Color.textSecondary)
                 .accessibilityHidden(true)
             Text("Impossible de calculer l'impact. Rien n'a été supprimé.")
                 .font(PulpeTypography.bodyLarge)
@@ -136,45 +137,53 @@ struct GoalDeletionSheet: View {
 
 private extension GoalDeletionSheet {
     private func impactContent(_ impact: SavingsGoalDeletionImpact) -> some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Text("Vérifie tout ce qui est rattaché à « \(goal.name) » avant de choisir.")
-                    .font(PulpeTypography.listRowSubtitle)
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                summary(impact.summary)
+        VStack(spacing: DesignTokens.Spacing.xl) {
+            if dynamicTypeSize.pinsSheetActions {
+                overview(impact).padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            .padding(.horizontal, DesignTokens.Spacing.lg)
 
             impactList(impact)
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityLabel("Liste complète des éléments rattachés")
+                .scrollBounceBehavior(.basedOnSize)
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: DesignTokens.Spacing.xs) {
-                Button {
-                    Task { await applyDeletion() }
-                } label: {
-                    isApplying ? Text("Suppression…") : Text(confirmationLabel)
-                }
-                .destructiveButtonStyle()
-                .disabled(isApplying || presentation.command == nil)
-                .accessibilityLabel(confirmationLabel)
+        .safeAreaInset(edge: .bottom) { if dynamicTypeSize.pinsSheetActions { actions } }
+    }
 
-                Button("Annuler") { dismiss() }
-                    .sheetDismissLinkStyle()
-                    .disabled(isApplying)
-            }
-            .padding(.horizontal, DesignTokens.Spacing.lg)
-            .padding(.vertical, DesignTokens.Spacing.md)
-            .background(Color.sheetBackground)
+    private func overview(_ impact: SavingsGoalDeletionImpact) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+            Text("Vérifie tout ce qui est rattaché à « \(goal.name) » avant de choisir.")
+                .font(PulpeTypography.listRowSubtitle)
+                .foregroundStyle(Color.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            summary(impact.summary)
         }
+    }
+
+    private var actions: some View {
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            Button {
+                Task { await applyDeletion() }
+            } label: {
+                isApplying ? Text("Suppression…") : Text(confirmationLabel)
+            }
+            .destructiveButtonStyle()
+            .disabled(isApplying || presentation.command == nil)
+            .accessibilityLabel(confirmationLabel)
+
+            Button("Annuler") { dismiss() }
+                .sheetDismissLinkStyle()
+                .disabled(isApplying)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .padding(.vertical, DesignTokens.Spacing.md)
+        .background(Color.sheetBackground)
     }
 
     private func impactList(_ impact: SavingsGoalDeletionImpact) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                if !dynamicTypeSize.pinsSheetActions { overview(impact) }
+
                 selection(impact)
                 availabilityImpact
 
@@ -207,46 +216,8 @@ private extension GoalDeletionSheet {
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .padding(.bottom, DesignTokens.Spacing.xxl)
+            if !dynamicTypeSize.pinsSheetActions { actions }
         }
-    }
-
-    private func summary(_ summary: SavingsGoalDeletionSummary) -> some View {
-        let tiles = [
-            (AppLocale.string("Mois Type"), summary.templateLineCount, summary.templateLineTotal),
-            (AppLocale.string("Budgets"), summary.budgetLineCount, summary.budgetLineTotal),
-            (AppLocale.string("Mouvements"), summary.transactionCount, summary.transactionTotal)
-        ]
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                ForEach(tiles, id: \.0) { summaryCard(label: $0.0, count: $0.1, amount: $0.2) }
-            }
-            VStack(spacing: DesignTokens.Spacing.sm) {
-                ForEach(tiles, id: \.0) { summaryCard(label: $0.0, count: $0.1, amount: $0.2) }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Résumé de l'impact")
-    }
-
-    private func summaryCard(label: String, count: Int, amount: Decimal) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text(label)
-                .font(PulpeTypography.metricLabel)
-                .foregroundStyle(Color.textSecondary)
-                .lineLimit(2)
-            Text(String(count))
-                .font(PulpeTypography.totalAmount)
-                .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
-            Text(count == 0 ? AppLocale.string("aucun") : amount.asAmount(for: currency))
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-                .monospacedDigit()
-                .sensitiveAmount()
-        }
-        .padding(DesignTokens.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
     }
 }
 
@@ -318,7 +289,8 @@ private extension GoalDeletionSheet {
                         Les \(presentation.impact?.summary.budgetLineCount ?? 0) prévisions Épargne \
                         restent dans tes budgets, sans objectif.
                         """),
-                    noteHasAmount: false
+                    noteHasAmount: false,
+                    afterCaption: AppLocale.string("inchangé")
                 )
             } else {
                 ImpactBlock(
@@ -403,18 +375,9 @@ private extension GoalDeletionSheet {
 
             Divider()
 
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
-                Text("Total retiré")
-                    .font(PulpeTypography.listRowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                Text((-presentation.withdrawalTotal).asCurrency(currency))
-                    .font(PulpeTypography.metricLabelBold)
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
-                    .sensitiveAmount()
-            }
-            .accessibilityElement(children: .combine)
+            impactRow(
+                title: AppLocale.string("Total retiré"), subtitle: nil, amount: -presentation.withdrawalTotal
+            )
         }
         .padding(DesignTokens.Spacing.lg)
         .pulpeCardBackground()
@@ -426,7 +389,8 @@ private extension GoalDeletionSheet {
         amount: Decimal,
         isNested: Bool = false
     ) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return layout {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(isNested ? PulpeTypography.listRowSubtitle : PulpeTypography.listRowTitle)
@@ -437,10 +401,12 @@ private extension GoalDeletionSheet {
                         .foregroundStyle(Color.textSecondary)
                 }
             }
-            Spacer(minLength: DesignTokens.Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount.asCurrency(currency))
                 .font(PulpeTypography.metricLabelBold)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .monospacedDigit()
                 .sensitiveAmount()
         }

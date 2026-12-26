@@ -1,20 +1,30 @@
-import { useState } from "react";
+import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import type { SupportedCurrency } from "pulpe-shared";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { SPACING } from "@/core/ui/theme";
-
+import { ActionButton } from "@/core/ui/action-button";
 import { AmountField } from "@/core/ui/amount-field";
-import { RunningTotal } from "../components/running-total";
+import { FormCard } from "@/core/ui/sheet-parts";
+import { SHEET, SPACING } from "@/core/ui/theme";
+
+import { GroupFootnote, GroupLabel } from "../components/group-label";
+import { LineDisc } from "../components/line-disc";
+import { OnboardingMonthHero } from "../components/onboarding-month-hero";
 import { StepScaffold } from "../components/step-scaffold";
 import { SuggestionGrid } from "../components/suggestion-grid";
 import { TransactionDialog } from "../components/transaction-dialog";
 import { TransactionList } from "../components/transaction-list";
-import { totalCharges } from "../onboarding-selectors";
+import {
+  totalCharges,
+  totalIncome,
+  totalSavings,
+} from "../onboarding-selectors";
 import {
   addCustomTransaction,
   goToNextStep,
+  removeCustomTransaction,
   replaceCustomTransaction,
   updateAnswers,
   useOnboardingStore,
@@ -22,10 +32,61 @@ import {
 import type { OnboardingTransaction } from "../onboarding-transaction";
 import { chargeSuggestions } from "../suggestions";
 
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+/** One named amount of a group: its glyph, its name at the left, the bare figure at the right. */
+function ChargeLine({
+  icon,
+  label,
+  amount,
+  currency,
+  onChange,
+}: {
+  icon: IconName;
+  label: string;
+  amount: number | null;
+  currency: SupportedCurrency;
+  onChange: (amount: number | null) => void;
+}) {
+  return (
+    <View style={styles.line}>
+      <LineDisc name={icon} />
+      <View style={styles.field}>
+        <AmountField
+          label={label}
+          amount={amount}
+          currency={currency}
+          onChange={onChange}
+          variant="inline"
+        />
+      </View>
+    </View>
+  );
+}
+
+function ChargeGroup({
+  title,
+  footnote,
+  children,
+}: {
+  title: string;
+  footnote?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.group}>
+      <GroupLabel>{title}</GroupLabel>
+      <FormCard>{children}</FormCard>
+      {footnote !== undefined && <GroupFootnote>{footnote}</GroupFootnote>}
+    </View>
+  );
+}
+
 /**
- * The fixed charges, asked as named fields rather than a free-form list: the
- * five below cover most of what leaves an account every month, and a field with
- * a name attached is answered far more often than an empty "add a line".
+ * The fixed charges, asked as named lines rather than a free-form list: the
+ * five below cover most of what leaves an account every month, and a line with
+ * a name attached is answered far more often than an empty "add a line". The
+ * top of the month above them follows every figure typed.
  */
 export function ChargesStep({ onExit }: { onExit: () => void }) {
   const { t } = useTranslation();
@@ -41,62 +102,69 @@ export function ChargesStep({ onExit }: { onExit: () => void }) {
   return (
     <StepScaffold
       isCtaEnabled
+      hero={
+        <OnboardingMonthHero
+          income={totalIncome(state)}
+          charges={totalCharges(state)}
+          savings={totalSavings(state)}
+          currency={state.currency}
+        />
+      }
       title={t("onboarding.charges.title")}
       subtitle={t("onboarding.charges.subtitle")}
       onContinue={goToNextStep}
-      onSkip={goToNextStep}
       onExit={onExit}
     >
-      <View style={styles.section}>
-        <Text variant="labelLarge">{t("onboarding.charges.housing")}</Text>
-        <AmountField
+      <ChargeGroup title={t("onboarding.charges.housing")}>
+        <ChargeLine
+          icon="home-outline"
           label={t("onboarding.charges.rent")}
-          placeholder="1500"
           amount={state.housingCosts}
           currency={state.currency}
           onChange={(housingCosts) => updateAnswers({ housingCosts })}
         />
-      </View>
+      </ChargeGroup>
 
-      <View style={styles.section}>
-        <Text variant="labelLarge">{t("onboarding.charges.insurance")}</Text>
+      <ChargeGroup title={t("onboarding.charges.insurance")}>
         {/* Health insurance is a mandatory Swiss line and has no French
             equivalent worth asking about, so it follows the currency. */}
-        {state.currency === "CHF" && (
-          <AmountField
+        {state.currency === "CHF" ? (
+          <ChargeLine
+            icon="heart-pulse"
             label={t("onboarding.charges.healthInsurance")}
-            placeholder="400"
             amount={state.healthInsurance}
             currency={state.currency}
             onChange={(healthInsurance) => updateAnswers({ healthInsurance })}
           />
-        )}
-        <AmountField
+        ) : null}
+        <ChargeLine
+          icon="cellphone"
           label={t("onboarding.charges.phonePlan")}
-          placeholder="50"
           amount={state.phonePlan}
           currency={state.currency}
           onChange={(phonePlan) => updateAnswers({ phonePlan })}
         />
-      </View>
+      </ChargeGroup>
 
-      <View style={styles.section}>
-        <Text variant="labelLarge">{t("onboarding.charges.mobility")}</Text>
-        <AmountField
+      <ChargeGroup
+        title={t("onboarding.charges.mobility")}
+        footnote={t("onboarding.charges.mobilityHint")}
+      >
+        <ChargeLine
+          icon="train"
           label={t("onboarding.charges.transport")}
-          placeholder="100"
           amount={state.transportCosts}
           currency={state.currency}
           onChange={(transportCosts) => updateAnswers({ transportCosts })}
         />
-        <AmountField
+        <ChargeLine
+          icon="car-outline"
           label={t("onboarding.charges.leasingCredit")}
-          placeholder="300"
           amount={state.leasingCredit}
           currency={state.currency}
           onChange={(leasingCredit) => updateAnswers({ leasingCredit })}
         />
-      </View>
+      </ChargeGroup>
 
       <SuggestionGrid
         suggestions={chargeSuggestions({
@@ -114,16 +182,14 @@ export function ChargesStep({ onExit }: { onExit: () => void }) {
         onEdit={(editing) => setDialog({ editing })}
       />
 
-      <Button icon="plus" onPress={() => setDialog({ editing: null })}>
+      <ActionButton
+        variant="text"
+        icon="plus"
+        onPress={() => setDialog({ editing: null })}
+        style={styles.add}
+      >
         {t("onboarding.charges.addExpense")}
-      </Button>
-
-      <RunningTotal
-        label={t("onboarding.charges.total")}
-        amount={totalCharges(state)}
-        accent="expense"
-        currency={state.currency}
-      />
+      </ActionButton>
 
       {dialog !== null && (
         <TransactionDialog
@@ -136,6 +202,7 @@ export function ChargesStep({ onExit }: { onExit: () => void }) {
               ? addCustomTransaction
               : replaceCustomTransaction
           }
+          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>
@@ -143,5 +210,13 @@ export function ChargesStep({ onExit }: { onExit: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: SPACING.sm },
+  group: { gap: SPACING.xs },
+  line: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    minHeight: SHEET.rowHeight,
+  },
+  field: { flex: 1 },
+  add: { alignSelf: "flex-start" },
 });

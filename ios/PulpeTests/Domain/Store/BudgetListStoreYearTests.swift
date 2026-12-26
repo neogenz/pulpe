@@ -11,6 +11,22 @@ struct BudgetListStoreYearTests {
         BudgetListStore(initialBudgets: budgets)
     }
 
+    // MARK: - nextAvailableMonth
+
+    /// The accueil's month: paid on the 5th, 3 December is still November; paid on the 25th, 26 November is December.
+    @Test(arguments: [(5, "2026-12-03", 11), (25, "2026-11-26", 12)])
+    func nextAvailableMonth_startsFromTheMonthBeingLived(payDay: Int, today: String, month: Int) throws {
+        let date = try #require(SavingsGoalDateFormatter.parse(today))
+        let empty = makeStore(budgets: []).nextAvailableMonth(on: date, payDayOfMonth: payDay)
+        #expect(empty?.month == month)
+        #expect(empty?.year == 2026)
+
+        let taken = makeStore(budgets: [TestDataFactory.createBudgetSparse(id: "lived", month: month, year: 2026)])
+            .nextAvailableMonth(on: date, payDayOfMonth: payDay)
+        #expect(taken?.month == month % 12 + 1)
+        #expect(taken?.year == (month == 12 ? 2027 : 2026))
+    }
+
     // MARK: - availableYears
 
     @Test func availableYears_empty_returnsEmpty() {

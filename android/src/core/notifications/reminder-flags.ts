@@ -1,9 +1,10 @@
 import { createMMKV } from "react-native-mmkv";
 
 /**
- * Whether the priming sheet has been offered. Its own key rather than a
- * permission read: the system status is the same "undetermined" whether the
- * user declined our sheet or never saw it, and asking again would be nagging.
+ * Whether reminders were ever offered, by our sheet or by the system's prompt.
+ * Its own key rather than a permission read: the system answers the same thing
+ * to someone who was never asked and to someone who refused once, and asking
+ * again would be nagging.
  */
 const PRIMED_KEY = "pulpe-reminders-primed";
 

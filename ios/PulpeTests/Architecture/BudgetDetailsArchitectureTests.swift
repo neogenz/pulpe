@@ -293,7 +293,8 @@ struct BudgetDetailsArchitectureTests {
         // Every month keeps its footers: the floating « + » is hidden on a pushed month, so a
         // month that has not started would otherwise have no way to add (board 5's « + »).
         #expect(source.contains("onAdd: { router.present(.addBudgetLine(section.kind)) }"))
-        #expect(section.contains(#"SectionAddRow(title: AppLocale.string("Ajouter une prévision"), action: onAdd)"#))
+        #expect(section.contains(#"SectionAddRow(title: AppLocale.string("Ajouter"), action: onAdd)"#))
+        #expect(section.contains(#".accessibilityLabel(AppLocale.string("Ajouter une prévision à \(headerTitle)"))"#))
         // Comparing the accounts, switching month and deleting it: the "…" menu.
         #expect(menu.contains("router.present(.realizedBalance)"))
         #expect(menu.contains(#".accessibilityIdentifier("budgetTrackingButton")"#))

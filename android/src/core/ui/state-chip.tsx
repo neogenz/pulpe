@@ -9,6 +9,8 @@ interface StateChipProps {
   /** One colour carries both the wash and the ink — the meaning of the state. */
   tint: string;
   icon?: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  /** A wash the board paints itself, where the faint tint of `tint` is not it. */
+  wash?: string;
   /** One or two words. A chip names a state; it does not explain it. */
   children: ReactNode;
 }
@@ -18,10 +20,13 @@ interface StateChipProps {
  * `PulpeChip.semantic` on iOS. Not pressable: a chip that does something is a
  * `FilterChip`, and the two families must not look alike.
  */
-export function StateChip({ tint, icon, children }: StateChipProps) {
+export function StateChip({ tint, icon, wash, children }: StateChipProps) {
   return (
     <View
-      style={[styles.chip, { backgroundColor: `${tint}${TINT_ALPHA.surface}` }]}
+      style={[
+        styles.chip,
+        { backgroundColor: wash ?? `${tint}${TINT_ALPHA.surface}` },
+      ]}
     >
       {icon !== undefined && (
         <MaterialCommunityIcons name={icon} size={ICON_SIZE.sm} color={tint} />

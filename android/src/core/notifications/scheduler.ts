@@ -6,6 +6,7 @@ import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import { monthlyReminderDay } from "./monthly-reminder";
+import { writeRemindersPrimed } from "./reminder-flags";
 import {
   makeWeeklyRecap,
   nextRecapDate,
@@ -37,10 +38,15 @@ export function reminderOfNotification(
 const REMINDER_HOUR = 9;
 const REMINDER_MINUTE = 0;
 
-/** Android 13+ needs a runtime grant; below that the permission is implicit. */
-export async function isReminderPermissionUndecided(): Promise<boolean> {
+/**
+ * Whether the system would still show its prompt. Not read from `status`:
+ * Android 13+ keeps notifications off until the first ask, and the module
+ * reports that as « denied ». A first refusal looks the same here, which is
+ * why every ask goes on record in `requestReminderPermission`.
+ */
+export async function canStillAskReminderPermission(): Promise<boolean> {
   const permissions = await Notifications.getPermissionsAsync();
-  return permissions.status === Notifications.PermissionStatus.UNDETERMINED;
+  return !permissions.granted && permissions.canAskAgain;
 }
 
 /**
@@ -49,6 +55,8 @@ export async function isReminderPermissionUndecided(): Promise<boolean> {
  * feature permanently.
  */
 export async function requestReminderPermission(): Promise<boolean> {
+  // Whoever is asked from the preferences has answered too: the sheet stays shut.
+  writeRemindersPrimed();
   const permissions = await Notifications.requestPermissionsAsync();
   return permissions.granted;
 }

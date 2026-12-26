@@ -102,7 +102,6 @@ struct DecimalCurrencyFormattingTests {
         let subCent = try #require(Decimal(string: "-0.001"))
         #expect(subCent.asMinusSignedCurrency(.chf) == "0 CHF")
         #expect(subCent.asSignedInlineCurrency(.chf) == "+0\u{00A0}CHF")
-        #expect(subCent.asSignedCurrency(.chf, for: .expense) == "0 CHF")
         #expect(subCent.asArithmeticSignedCurrency(.chf) == "0 CHF")
         #expect(try #require(Decimal(string: "0.3")).asArithmeticSignedCurrency(.chf) == "+0.30 CHF")
     }

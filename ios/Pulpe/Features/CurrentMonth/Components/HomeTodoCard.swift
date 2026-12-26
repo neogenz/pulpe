@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// « À faire » (V2): what asks for a gesture. What is left to point, with the likeliest few
-/// pointable right here, the prévisions that ran past their plan, the month that just closed.
+/// « À faire » (V2): what asks for a gesture. The prévisions that ran past their plan first,
+/// then what is left to point with the likeliest few pointable right here, the month that just closed.
 /// Renders nothing when there is nothing to do, so the page does not spend a heading on an
 /// empty card.
 struct HomeTodoCard: View {
@@ -46,23 +46,31 @@ struct HomeTodoCard: View {
         let hasSeparatedToPoint = store.separatedUncheckedCount > 0
         let drifts = store.driftLines
         let recap = visibleRecap
-        if !unchecked.isEmpty || hasSeparatedToPoint || !drifts.isEmpty || recap != nil {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Text("À faire")
-                    .font(PulpeTypography.sectionTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
+        let hasActions = !unchecked.isEmpty || hasSeparatedToPoint || !drifts.isEmpty
+        if hasActions || recap != nil {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactGap) {
+                HomeTodoHeader(showsNote: hasActions)
 
                 VStack(spacing: DesignTokens.Spacing.none) {
+                    if !drifts.isEmpty {
+                        TodoRow(
+                            systemImage: "chart.line.uptrend.xyaxis",
+                            tone: .warning,
+                            title: HomeTodoPresentation.driftTitle(count: drifts.count),
+                            subtitle: HomeTodoPresentation.driftNames(drifts.map(\.line.name)),
+                            blursSubtitle: true,
+                            action: onCatchUp
+                        )
+                        .accessibilityIdentifier("homeTodoDrift")
+                    }
                     if !unchecked.isEmpty || hasSeparatedToPoint {
+                        divider(after: !drifts.isEmpty)
                         TodoRow(
                             systemImage: "checkmark.circle",
                             title: HomeTodoPresentation.toPointTitle(
                                 count: store.uncheckedCount,
                                 includesForecasts: store.uncheckedCount > uncheckedMovements
                             ),
-                            subtitle: AppLocale.string("Pointe ce qui est déjà passé sur ton compte."),
                             action: onPoint
                         )
                         .accessibilityIdentifier("homeTodoToPoint")
@@ -72,22 +80,8 @@ struct HomeTodoCard: View {
                                 .transition(.opacity)
                         }
                     }
-                    if !drifts.isEmpty {
-                        divider(after: !unchecked.isEmpty || hasSeparatedToPoint)
-                        TodoRow(
-                            systemImage: "chart.line.uptrend.xyaxis",
-                            tone: .warning,
-                            title: HomeTodoPresentation.driftTitle(names: drifts.map(\.line.name)),
-                            subtitle: HomeTodoPresentation.driftSubtitle(
-                                total: store.driftTotal, currency: userSettingsStore.currency
-                            ),
-                            blursSubtitle: true,
-                            action: onCatchUp
-                        )
-                        .accessibilityIdentifier("homeTodoDrift")
-                    }
                     if let recap {
-                        divider(after: !unchecked.isEmpty || !drifts.isEmpty)
+                        divider(after: !unchecked.isEmpty || hasSeparatedToPoint || !drifts.isEmpty)
                         TodoRow(
                             systemImage: "calendar.badge.checkmark",
                             title: AppLocale.string("\(Formatters.monthName(for: recap.month)) est terminé"),
@@ -162,6 +156,7 @@ struct HomeTodoCard: View {
             // The circle centred on the discs of the rows around it, the text on their titles.
             leadingInset: DesignTokens.Spacing.lg - discOverhang,
             textGap: DesignTokens.Spacing.md - discOverhang,
+            showsChevron: false,
             onToggle: { onPointItem(item) },
             onOpen: { onOpenItem(item) }
         )
@@ -169,11 +164,7 @@ struct HomeTodoCard: View {
 
     @ViewBuilder
     private func divider(after hasRowAbove: Bool) -> some View {
-        if hasRowAbove {
-            Divider()
-                .overlay(Color.outlineVariant)
-                .padding(.leading, DesignTokens.ListRow.dividerInset + DesignTokens.Spacing.md)
-        }
+        if hasRowAbove { TodoRowDivider() }
     }
 
     private func settleSheet() {

@@ -165,6 +165,18 @@ struct MonthRecapFindingsTests {
         #expect(findings.map(\.subtitle) == ["Rien de pointé en octobre"])
     }
 
+    @Test func announcedWithdrawal_neverWaitsToBePointed() {
+        var withdrawal = TestDataFactory.createBudgetLine(id: "withdrawal", kind: .income)
+        withdrawal.sourceSavingsGoalId = "goal"
+        let transactions = [TestDataFactory.createTransaction(id: "a", amount: 20, isChecked: true)]
+
+        let findings = MonthRecapFindings.make(
+            lines: [withdrawal], transactions: transactions, month: 9, currency: .chf
+        )
+
+        #expect(findings.map(\.title) == ["Tout est pointé"])
+    }
+
     @Test func emptyMonth_hasNothingToSay() {
         #expect(MonthRecapFindings.make(lines: [], transactions: [], month: 9, currency: .chf).isEmpty)
     }

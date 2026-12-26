@@ -9,6 +9,7 @@ struct NetWorthView: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var nameMinWidth = DesignTokens.ListRow.nameMinWidth
     @State private var showsArchived = false
     @AppStorage(NetWorthSections.collapsedStorageKey) private var collapsedGroupIds = ""
     @State private var form: FormTarget?
@@ -61,9 +62,7 @@ struct NetWorthView: View {
                 loaded(sections)
             }
         }
-        .navigationTitle(AppLocale.string("Mon patrimoine"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Mon patrimoine")
         .toolbar {
             if store.netWorth != nil {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -124,13 +123,22 @@ struct NetWorthView: View {
     }
 
     private var emptyScreen: some View {
-        PulpeEmptyState(
-            systemImage: "building.columns",
-            title: AppLocale.string("Ton patrimoine commence ici"),
-            message: AppLocale.string("Ajoute un compte, un livret ou une dette pour voir ta fortune nette du jour."),
-            actionTitle: AppLocale.string("Ajouter un avoir"),
-            action: { form = .create }
-        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                PageHeader(title: AppLocale.string("Mon patrimoine"))
+                EmptyStateCard(
+                    systemImage: "building.columns",
+                    title: AppLocale.string("Ton patrimoine commence ici"),
+                    message: AppLocale.string(
+                        "Ajoute un compte, un livret ou une dette pour voir ta fortune nette du jour."
+                    ),
+                    actionTitle: AppLocale.string("Ajouter un avoir")
+                ) { form = .create }
+                .padding(.horizontal, DesignTokens.Spacing.lg)
+            }
+            .padding(.vertical, DesignTokens.Spacing.sm)
+        }
+        .pulpeRootBottomInset()
     }
 
     private func loaded(_ sections: NetWorthSections) -> some View {
@@ -213,6 +221,7 @@ struct NetWorthView: View {
                 } label: {
                     NetWorthMenuLabel()
                 }
+                .pulpeMenuContent()
                 .accessibilityLabel(AppLocale.string("Actions pour \(group.name)"))
                 .accessibilityIdentifier("netWorthTypeMenu")
             } else {
@@ -222,27 +231,31 @@ struct NetWorthView: View {
         }
     }
 
-    /// At accessibility sizes the total goes under the name: beside it, both broke mid-word.
+    /// Where the total would break mid-number beside the name, it goes under it.
     @ViewBuilder
     private func groupTitle(_ group: NetWorthSections.Group, currency: SupportedCurrency) -> some View {
         let name = Text(group.name)
             .font(PulpeTypography.labelLarge)
             .foregroundStyle(Color.textPrimary)
         let total = Text(group.total.asCurrency(currency))
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.legendAmount)
             .foregroundStyle(Color.textSecondary)
-            .monospacedDigit()
             .sensitiveAmount()
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                name
-                total.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
-            }
-            Spacer(minLength: DesignTokens.Spacing.none)
-        } else {
+        let nameOverTotal = VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             name
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            total
+            total.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if dynamicTypeSize.isAccessibilitySize {
+            nameOverTotal
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DesignTokens.Spacing.md) {
+                    name.frame(idealWidth: nameMinWidth, maxWidth: .infinity, alignment: .leading)
+                    total.fixedSize()
+                }
+                nameOverTotal
+            }
         }
     }
 

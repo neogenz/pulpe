@@ -40,5 +40,17 @@ export function exceedsCents(input: string): boolean {
  * this, or a trailing separator would disappear as the user typed it.
  */
 export function seedAmountText(amount: number | null): string {
-  return amount === null ? "" : String(amount);
+  if (amount === null) return "";
+  return Number.isInteger(amount)
+    ? String(amount)
+    : amount.toFixed(MAX_DECIMALS);
+}
+
+/**
+ * The typed text with the Swiss thousands separator in its whole part:
+ * "1686.48" reads « 1’686.48 », the decimals left as typed.
+ */
+export function groupThousands(text: string): string {
+  const [, whole = text, rest = ""] = /^(\d*)(.*)$/.exec(text) ?? [];
+  return `${whole.replace(/\B(?=(\d{3})+$)/g, "’")}${rest}`;
 }

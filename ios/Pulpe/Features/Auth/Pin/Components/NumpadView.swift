@@ -7,10 +7,12 @@ struct NumpadView: View {
     var onBiometric: (() -> Void)?
     var isDisabled: Bool = false
 
+    @Environment(\.pinDensity) private var density
+
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.lg) {
+        VStack(spacing: density.gap(DesignTokens.Spacing.lg)) {
             ForEach(rows, id: \.self) { row in
-                HStack(spacing: DesignTokens.Spacing.xxl) {
+                HStack(spacing: DesignTokens.Numpad.columnGap) {
                     ForEach(row) { item in
                         numpadItem(item)
                     }
@@ -75,7 +77,7 @@ struct NumpadView: View {
 
         case .empty:
             Color.clear
-                .frame(width: DesignTokens.Numpad.buttonSize, height: DesignTokens.Numpad.buttonSize)
+                .frame(width: density.keySize, height: density.keySize)
         }
     }
 
@@ -116,6 +118,7 @@ private struct NumpadButton<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
+    @Environment(\.pinDensity) private var density
     @State private var feedbackTrigger = false
 
     var body: some View {
@@ -124,10 +127,16 @@ private struct NumpadButton<Label: View>: View {
             action()
         } label: {
             label()
-                .frame(width: DesignTokens.Numpad.buttonSize, height: DesignTokens.Numpad.buttonSize)
+                .frame(width: density.keySize, height: density.keySize)
                 .background {
                     if hasDisc {
-                        Circle().fill(Color.surface).shadow(DesignTokens.Shadow.subtle)
+                        Circle().fill(Color.surface)
+                            .pulpeSurfaceShadow()
+                            .overlay {
+                                Circle().strokeBorder(
+                                    Color.rowCardBorder, lineWidth: DesignTokens.BorderWidth.hairline
+                                )
+                            }
                     }
                 }
         }

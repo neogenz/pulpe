@@ -5,7 +5,7 @@ import SwiftUI
 #Preview("Budget Detail Hero — Flat") {
     ScrollView {
         VStack(spacing: DesignTokens.Spacing.xxl) {
-            // Comfortable with rollover
+            // In the plan, two forecasts overrun
             BudgetDetailHero(
                 metrics: .init(
                     totalIncome: 7500,
@@ -16,8 +16,8 @@ import SwiftUI
                     remaining: 4060,
                     rollover: 0
                 ),
-                rolloverAmount: 4060,
-                onRolloverTap: {}
+                overrun: 108.70,
+                note: "pour 21 jours"
             )
 
             // Tight: 80-100% used
@@ -33,7 +33,7 @@ import SwiftUI
                 )
             )
 
-            // Deficit with negative rollover
+            // Short month
             BudgetDetailHero(
                 metrics: .init(
                     totalIncome: 4121,
@@ -44,7 +44,7 @@ import SwiftUI
                     remaining: -1230,
                     rollover: 0
                 ),
-                rolloverAmount: -350
+                onCover: {}
             )
         }
         .padding(DesignTokens.Spacing.lg)

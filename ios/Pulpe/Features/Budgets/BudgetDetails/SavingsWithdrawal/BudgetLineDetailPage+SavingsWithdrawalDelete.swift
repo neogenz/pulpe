@@ -6,7 +6,8 @@ extension BudgetLineDetailPage {
     func dispatchDeleteSavingsWithdrawal(_ line: BudgetLine, scope: SavingsWithdrawalDeleteScope) {
         let context = ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
         Task { await coordinator.dispatch(.deleteSavingsWithdrawal(line: line, scope: scope, context)) }
     }

@@ -16,7 +16,7 @@ private struct SensitiveAmountModifier: ViewModifier {
     func body(content: Content) -> some View {
         let hidden = amountsHidden && applies
         content
-            .blur(radius: hidden ? 8 : 0)
+            .blur(radius: hidden ? DesignTokens.Blur.sensitiveAmount : 0)
             .accessibilityHidden(hidden)
             .animation(.easeInOut(duration: DesignTokens.Animation.fast), value: hidden)
     }
@@ -163,7 +163,7 @@ extension View {
     }
 
     /// Applied to an action menu's content so each row's SF Symbol matches its
-    /// own title colour. `MainTabView` tints the whole app `Color.pulpePrimary`,
+    /// own title colour. `PulpeApp` tints the whole app `Color.pulpePrimary`,
     /// and SwiftUI paints menu icons with that tint while leaving titles at the
     /// label colour — green pictos next to black text. A row that carries its
     /// own colour (`DeleteMenuButton`) overrides this with a nearer `.tint`.
@@ -254,8 +254,9 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
     @State private var contentHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content
-            .background(
+        // Scrolls once the largest text sizes make it taller than the screen, so its buttons stay reachable.
+        ScrollView {
+            content.background(
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: IntrinsicSheetContentHeightKey.self,
@@ -263,14 +264,16 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
                     )
                 }
             )
-            .onPreferenceChange(IntrinsicSheetContentHeightKey.self) { contentHeight = $0 }
-            // Fall back to a 1pt detent (effectively hidden) instead of `.medium`
-            // so the first frame doesn't flash to half-screen before the geometry
-            // preference resolves the intrinsic height.
-            .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.height(1)])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(DesignTokens.CornerRadius.xl)
-            .presentationBackground(Color.sheetBackground)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(IntrinsicSheetContentHeightKey.self) { contentHeight = $0 }
+        // Fall back to a 1pt detent (effectively hidden) instead of `.medium`
+        // so the first frame doesn't flash to half-screen before the geometry
+        // preference resolves the intrinsic height.
+        .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.height(1)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(DesignTokens.CornerRadius.xl)
+        .presentationBackground(Color.sheetBackground)
     }
 }
 
@@ -287,12 +290,6 @@ extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
-
-    /// Card background for a settings-screen `Section` — the `surfaceContainerLowest` tone
-    /// shared by Account, Preferences, Security, Tags and Currency.
-    func listRowSettingsBackground() -> some View {
-        listRowBackground(Color.surfaceContainerLowest)
-    }
 }
 
 // MARK: - Card Modifiers
@@ -305,6 +302,7 @@ private struct CardBackgroundModifier: ViewModifier {
         content
             .background(Color.surfaceContainerLowest, in: .rect(cornerRadius: cornerRadius))
             .clipShape(.rect(cornerRadius: cornerRadius))
+            .pulpeCardBorder(cornerRadius: cornerRadius)
     }
 }
 
@@ -326,7 +324,8 @@ private struct GlassEffectModifier: ViewModifier {
 }
 
 extension View {
-    /// Flat card background for content (white in light, dark gray in dark mode)
+    /// Flat card background for content (white in light, dark gray in dark mode, where the
+    /// hairline of `pulpeCardBorder` keeps it apart from the page).
     func pulpeCardBackground(cornerRadius: CGFloat = DesignTokens.CornerRadius.lg) -> some View {
         modifier(CardBackgroundModifier(cornerRadius: cornerRadius))
     }
@@ -351,17 +350,21 @@ extension View {
     /// from the page. Paired here because a card with no lift and a lift with no card
     /// are each half a boundary, and the call sites shouldn't have to remember both.
     /// The shadow carries the separation in light mode; it renders on nothing over
-    /// `appBackground`'s dark tone, so the border takes over there instead.
+    /// `appBackground`'s dark tone, where the card background's own border takes over.
     func pulpeRowCard(cornerRadius: CGFloat = DesignTokens.CornerRadius.card) -> some View {
         pulpeCardBackground(cornerRadius: cornerRadius)
             .shadow(DesignTokens.Shadow.subtle)
-            .pulpeCardBorder(cornerRadius: cornerRadius)
     }
 
     /// Bottom inset of a root tab screen's scrolling content: clears the tab bar and the
     /// floating add button so the last row is never hidden under them.
     func pulpeRootBottomInset() -> some View {
         contentMargins(.bottom, DesignTokens.Layout.rootBottomInset, for: .scrollContent)
+    }
+
+    /// For a root tab page that does not scroll: keeps its bottom button above the floating "+".
+    func clearsFloatingAddButton() -> some View {
+        safeAreaPadding(.bottom, DesignTokens.Control.fabTabBarGap + DesignTokens.Control.fab)
     }
 
     /// A root tab screen hides its navigation bar title, so iOS draws no scroll edge effect
@@ -440,22 +443,22 @@ private struct PulpeStickyBottomCTAModifier<CTA: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                stickyBottomCTAChrome
+                // A page whose button comes and goes passes nothing: padding nothing would still
+                // paint a patch of paper over the page.
+                Group(subviews: cta()) { subviews in
+                    if !subviews.isEmpty { chrome(subviews) }
+                }
             }
     }
 
-    private var stickyBottomCTAChrome: some View {
-        cta()
-            .padding(.horizontal, DesignTokens.Spacing.lg)
+    private func chrome(_ cta: some View) -> some View {
+        cta
+            // As wide as the cards above it, on the same paper: no rule cuts the sheet in two.
+            .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.vertical, DesignTokens.Spacing.md)
-            .background(alignment: .top) {
-                Rectangle()
-                    .fill(Color.appBackground)
-                    .ignoresSafeArea(edges: .bottom)
-                    .overlay(alignment: .top) {
-                        Divider()
-                    }
-            }
+            // Down under the keyboard too: the form scrolled under the button would show between the
+            // button and the keys.
+            .background(Color.appBackground.ignoresSafeArea(edges: .bottom))
     }
 }
 

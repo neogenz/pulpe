@@ -60,7 +60,7 @@ struct AuthErrorLocalizerTests {
         )
 
         // Then
-        #expect(message == "Connexion impossible — vérifie ta connexion internet")
+        #expect(message == "Connexion impossible, vérifie ta connexion internet")
     }
 
     @Test func classifyAuthServiceErrorSessionExpiredReturnsSessionExpired() {
@@ -72,7 +72,7 @@ struct AuthErrorLocalizerTests {
 
     @Test func localizeAuthServiceErrorSessionExpiredReturnsSessionExpiredMessage() {
         let message = AuthErrorLocalizer.localize(AuthServiceError.sessionExpired, in: AppLocale.uiLocale(for: .fr))
-        #expect(message == "Ta session a expiré — reconnecte-toi")
+        #expect(message == "Ta session a expiré, reconnecte-toi")
     }
 
     @Test func localizeAuthServiceErrorEmptyFirstNameReturnsPrompt() {

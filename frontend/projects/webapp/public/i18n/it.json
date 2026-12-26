@@ -1520,7 +1520,7 @@
       "redistribute": "Distribuisci sui mesi rimanenti",
       "redistributeHint": "Distribuisce l'importo che manca sui tuoi mesi aperti per raggiungere l'obiettivo.",
       "redistributeDone": "Distribuito — {{ perMonth }} al mese sui mesi aperti.",
-      "redistributeVariableDone": "Distribuito — gli importi variano leggermente da un mese all'altro.",
+      "redistributeVariableDone": "Distribuito — gli importi variano da un mese all'altro.",
       "redistributeNoop": "Nessun mese aperto da sistemare.",
       "revert": "Ripristina",
       "reverted": "Piano attuale ripristinato.",

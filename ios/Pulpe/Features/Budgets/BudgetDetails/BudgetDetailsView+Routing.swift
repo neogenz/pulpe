@@ -14,7 +14,8 @@ extension BudgetDetailsView {
     var toastContext: ToastContext {
         ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
     }
 
@@ -34,21 +35,33 @@ extension BudgetDetailsView {
             case .openRealizationForm:
                 router.present(.movement(lineId: line.id, transactionId: nil))
             case .openLineDetail:
-                router.push(.lineDetail(lineId: line.id))
+                openLine(line.id)
             }
         }
     }
 
+    var monthContext: BudgetMonthContext {
+        BudgetMonthContext(coordinator: coordinator, projector: projector, router: router)
+    }
+
+    func openLine(_ lineId: String) {
+        router.push(.lineDetail(lineId: lineId, page: monthContext))
+    }
+
+    /// Reads the route's own page, never this view's: it also resolves the lines of a month above.
     @ViewBuilder
     func pushDestination(for route: BudgetLinePushRoute) -> some View {
         switch route {
-        case .lineDetail(let lineId):
+        case .lineDetail(let lineId, let page):
             BudgetLineDetailPage(
                 lineId: lineId,
                 tagNamesById: tagStore.namesById,
-                onEditLine: { line in router.present(.editBudgetLine(line)) }
+                onEditLine: { line in page.router.present(.editBudgetLine(line)) }
             )
             .ignoresForeignKeyboardInset()
+            .environment(page.coordinator)
+            .environment(page.projector)
+            .environment(page.router)
         }
     }
 }

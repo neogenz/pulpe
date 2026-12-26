@@ -39,7 +39,6 @@ struct SpreadExistingSheet: View {
         )
     }
 
-    private var accentColor: Color { Color.financialColor(for: source.kind) }
     // Source kind drives the noun — a spread saving must read "épargne", not
     // "dépense" (same accord as the `disclosure` body and the additive flow).
     private var spreadTitle: String {
@@ -66,8 +65,7 @@ struct SpreadExistingSheet: View {
             .pulpeBackground()
             .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
             .pulpeStickyBottomCTA { submitButton }
-            .navigationTitle(spreadTitle)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: spreadTitle)
             .toolbar {
                 // Disabled during submit: the loading overlay covers SwiftUI
                 // content but not the UIKit nav bar, so without this the user
@@ -84,12 +82,12 @@ struct SpreadExistingSheet: View {
                 MonthYearPickerSheet(
                     title: AppLocale.string("Dernier mois"),
                     initial: BudgetPeriod(month: calculator.end.month, year: calculator.end.year),
-                    yearRange: yearRange,
-                    accentColor: accentColor
+                    yearRange: yearRange
                 ) { calculator.setEnd(SpreadMonth(year: $0.year, month: $0.month)) }
             }
         }
-        .standardSheetPresentation(detents: [.medium, .large])
+        // The months and what they do to the disponible are the point: a half sheet hid both.
+        .standardSheetPresentation(detents: [.large])
         // Block swipe-to-dismiss while the spread runs — same guard as the
         // disabled cancel button, closing the other path that could dismiss the
         // sheet mid-fan-out (parity with ConfirmPasswordSheet).
@@ -107,17 +105,7 @@ struct SpreadExistingSheet: View {
             Text(sourceLabel)
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                Text(source.total.asAmount(for: currency))
-                    .font(PulpeTypography.heroAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .lineLimit(1)
-                    .sensitiveAmount()
-                Text(currency.rawValue)
-                    .font(PulpeTypography.heroCurrencySuffix)
-                    .foregroundStyle(Color.textSecondary)
-            }
+            HeroAmount(amount: source.total, currency: currency, alignment: .center, size: .compact)
             Text("Le total ne change pas, il est réparti")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
@@ -135,13 +123,14 @@ struct SpreadExistingSheet: View {
                 Text("De")
                 Spacer()
                 Text(calculator.start.longName)
+                    .keepsWordsWhole(in: calculator.start.longName)
                     .foregroundStyle(Color.textSecondary)
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock")
                     .font(PulpeTypography.metricMini)
                     .foregroundStyle(Color.textTertiary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("De : \(calculator.start.longName)")
             FormRowDivider()
@@ -151,10 +140,11 @@ struct SpreadExistingSheet: View {
                     Spacer()
                     Text(calculator.end.longName)
                         .font(PulpeTypography.rowTitle)
+                        .keepsWordsWhole(in: calculator.end.longName)
                     RowChevron()
                 }
                 .foregroundStyle(Color.textPrimary)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
                 .contentShape(.rect)
             }
             .plainPressedButtonStyle()
@@ -234,13 +224,10 @@ struct SpreadExistingSheet: View {
                         share: share, on: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled)
                     )
                     ImpactBlock(
-                        title: impact.accounts.isEmpty
-                            ? AppLocale.string(
-                                "Ton disponible de \(Formatters.monthNameInText(for: calculator.start.month))"
-                            )
-                            : impact.title(currency: currency),
+                        title: impact.forecastTitle(month: calculator.start.month, currency: currency),
                         impact: impact,
                         currency: currency,
+                        tone: .neutral,
                         note: impactNote
                     )
                 }
@@ -250,7 +237,7 @@ struct SpreadExistingSheet: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 if let remainder = calculator.remainderMonthName(total: source.total) {
-                    Text("Le mois de \(remainder) porte quelques centimes de plus.")
+                    Text(ReportWording.spreadRemainderNote(of: remainder))
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

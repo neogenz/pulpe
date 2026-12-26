@@ -9,8 +9,8 @@ struct OnboardingConsentText: View {
 
     var body: some View {
         Text(underliningLinks)
-            .font(PulpeTypography.caption2)
-            .foregroundStyle(onForest ? Color.heroInkSecondary : Color.textTertiary)
+            .font(onForest ? PulpeTypography.caption2 : PulpeTypography.captionRegular)
+            .foregroundStyle(onForest ? Color.heroInkSecondary : Color.textSecondary)
             .multilineTextAlignment(onForest ? .center : .leading)
             .frame(maxWidth: .infinity, alignment: onForest ? .center : .leading)
             .tint(onForest ? Color.heroInk : Color.pulpePrimary)

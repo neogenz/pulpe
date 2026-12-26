@@ -106,7 +106,7 @@ struct SavingsPlanRealizationLockTests {
     /// A realization started on ONE month freezes that month, not the whole plan:
     /// mars, avril and juin stay valid redistribution targets.
     @Test("keeps redistributing the other months when one starts realizing")
-    func frozenMonth_doesNotDisableRedistribution() {
+    func frozenMonth_doesNotDisableRedistribution() throws {
         let timeline = [
             planMonth(month: 1, year: 2026, state: .past, isLocked: true, confirmedAmount: 500),
             planMonth(month: 2, year: 2026, state: .past, isLocked: true, confirmedAmount: 500),
@@ -121,7 +121,16 @@ struct SavingsPlanRealizationLockTests {
             targetAmount: 3000
         )
 
+        let simulation = try SavingsPlanCalculator.simulate(
+            timeline: timeline,
+            targetAmount: 3000,
+            adjustments: result.adjustments
+        )
+
         #expect(result.isDistributable)
+        // The 500 May still owes count: 2'000 to find, not 2'500.
+        #expect(result.remainingEffort == 2000)
+        #expect(simulation.simulatedFinal == 3000)
     }
 
     /// The month is frozen, not cancelled: its unpointed forecast is still due,

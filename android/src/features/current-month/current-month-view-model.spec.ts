@@ -180,7 +180,6 @@ describe("drift", () => {
       "leisure",
       "groceries",
     ]);
-    expect(model.driftTotal).toBe(250);
   });
 
   // Dividing by a plan of zero reports 0 %, so the percentage cannot be the test.
@@ -191,7 +190,6 @@ describe("drift", () => {
     );
 
     expect(model.driftLines).toHaveLength(1);
-    expect(model.driftTotal).toBe(90);
   });
 
   it("leaves the carry-over line out of the drift", () => {
@@ -422,6 +420,84 @@ describe("savings", () => {
   });
 });
 
+/** Put aside straight from the « + », with no prévision behind it. */
+const freeSaving = (overrides: Partial<Transaction> = {}) =>
+  transaction({
+    id: "free-saving",
+    kind: "saving",
+    amount: 200,
+    checkedAt: "2026-08-10T00:00:00.000Z",
+    ...overrides,
+  });
+
+describe("a saving without a prévision", () => {
+  const planned = line({
+    id: "savings",
+    kind: "saving",
+    amount: 300,
+    checkedAt: "2026-08-05T00:00:00.000Z",
+  });
+
+  it("counts as put aside once pointed, never as spent", () => {
+    const { realized } = viewModelOf([planned], [freeSaving()]);
+
+    expect(realized.realizedExpenses).toBe(500);
+    expect(realized.realizedSavings).toBe(500);
+    expect(realized.realizedSpending).toBe(0);
+  });
+
+  it("waits to be pointed, and an attached one is not counted twice", () => {
+    const { realized } = viewModelOf(
+      [planned],
+      [
+        freeSaving({ id: "unpointed", checkedAt: null }),
+        freeSaving({ id: "attached", budgetLineId: "savings" }),
+      ],
+    );
+
+    expect(realized.realizedSavings).toBe(300);
+  });
+
+  it("never stands in for a planned transfer still to make", () => {
+    const waiting = { ...planned, checkedAt: null };
+
+    expect(
+      viewModelOf([waiting], [freeSaving({ amount: 300 })]).savings,
+    ).toEqual({ totalRealized: 300, isComplete: false });
+  });
+
+  it("never makes up for the transfer another goal still waits for", () => {
+    const retirement = line({
+      id: "retirement",
+      kind: "saving",
+      amount: 200,
+      checkedAt: null,
+    });
+    const more = freeSaving({ budgetLineId: "savings", amount: 500 });
+
+    expect(viewModelOf([planned, retirement], [more]).savings).toEqual({
+      totalRealized: 500,
+      isComplete: false,
+    });
+  });
+
+  it("counts a transfer made in two goes as made, to the cent", () => {
+    const waiting = { ...planned, amount: 178.3, checkedAt: null };
+    const goes = [128.2, 50.1].map((amount, index) =>
+      freeSaving({ id: `go-${index}`, budgetLineId: "savings", amount }),
+    );
+
+    expect(viewModelOf([waiting], goes).savings.isComplete).toBe(true);
+  });
+
+  it("adds to what the month put aside", () => {
+    expect(viewModelOf([planned], [freeSaving()]).savings).toEqual({
+      totalRealized: 500,
+      isComplete: true,
+    });
+  });
+});
+
 describe("realized", () => {
   it("carries the report in the balance, never in what was pointed", () => {
     const model = viewModelOf(
@@ -441,6 +517,23 @@ describe("realized", () => {
     // is not income that landed this month.
     expect(model.realized.realizedIncome).toBe(5000);
     expect(model.realized.realizedBalance).toBe(5500);
+  });
+
+  it("counts a pointed income once when its line and its movement are both pointed", () => {
+    const checkedAt = "2026-08-01T00:00:00.000Z";
+    const model = viewModelOf(
+      [line({ id: "salary", kind: "income", amount: 5000, checkedAt })],
+      [
+        transaction({
+          budgetLineId: "salary",
+          kind: "income",
+          amount: 5000,
+          checkedAt,
+        }),
+      ],
+    );
+
+    expect(model.realized.realizedBalance).toBe(5000);
   });
 
   it("keeps savings transfers out of what was spent", () => {

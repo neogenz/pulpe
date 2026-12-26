@@ -10,7 +10,7 @@ struct SeparatedAccountCopyTests {
     @Test("CA29: an overrun of a separated prévision says where the surplus goes")
     func overrunSentence() {
         #expect(
-            BudgetLineHeroCard.separatedOverrunSentence(over: "500.00", account: "Chantier Dupont")
+            BudgetLineHero.separatedOverrunSentence(over: "500.00", account: "Chantier Dupont")
                 == "Ces 500.00 sortent de Chantier Dupont."
         )
     }

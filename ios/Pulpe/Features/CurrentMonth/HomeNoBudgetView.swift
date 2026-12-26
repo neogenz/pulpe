@@ -2,30 +2,35 @@ import SwiftUI
 
 /// The accueil of a month that has no budget yet (V2 `Accueil-vide`): a preview of the default
 /// template, then « Créer le budget de … » in one tap. Another template is one link away.
+/// The month and its period sit in the bar, which `CurrentMonthView` owns.
 struct HomeNoBudgetView: View {
     let month: Int
     let year: Int
-    let isCreationAvailable: Bool
+    /// Changes when a template may have been created: they are read again.
+    let templatesRevision: Int
     let onCreated: (Budget) -> Void
     let onPickOtherTemplate: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: CreateBudgetViewModel
-    @State private var templateLines: [TemplateLine] = []
 
     init(
         month: Int,
         year: Int,
-        isCreationAvailable: Bool,
+        templatesRevision: Int,
         onCreated: @escaping (Budget) -> Void,
-        onPickOtherTemplate: @escaping () -> Void
+        onPickOtherTemplate: @escaping () -> Void,
+        templateService: any TemplateServicing = TemplateService.shared
     ) {
         self.month = month
         self.year = year
-        self.isCreationAvailable = isCreationAvailable
+        self.templatesRevision = templatesRevision
         self.onCreated = onCreated
         self.onPickOtherTemplate = onPickOtherTemplate
-        _viewModel = State(initialValue: CreateBudgetViewModel(month: month, year: year))
+        _viewModel = State(initialValue: CreateBudgetViewModel(
+            month: month, year: year, templateService: templateService
+        ))
     }
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -38,59 +43,48 @@ struct HomeNoBudgetView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(title: Formatters.monthName(for: month).capitalized, subtitle: periodCaption)
-
-                VStack(spacing: DesignTokens.Spacing.xxl) {
-                    card
-                    VStack(spacing: DesignTokens.Spacing.sm) {
-                        Button(AppLocale.string("Créer le budget de \(monthName)")) {
+            VStack(spacing: DesignTokens.Spacing.lg) {
+                card
+                if let error = viewModel.templatesError {
+                    RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+                }
+                VStack(spacing: DesignTokens.Spacing.sm) {
+                    // Nothing to start from: neither a preview nor a button that could never be pressed.
+                    if !viewModel.hasNoTemplate {
+                        Button(ReportWording.createBudgetTitle(of: monthName)) {
                             Task {
                                 if let budget = await viewModel.createBudget() { onCreated(budget) }
                             }
                         }
-                        .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
-                        .disabled(!viewModel.canCreate || !isCreationAvailable)
+                        .primaryButtonStyle(isEnabled: viewModel.canCreate)
+                        .disabled(!viewModel.canCreate)
                         .accessibilityIdentifier("homeCreateBudgetButton")
+                    }
 
-                        Button("Partir d'un autre modèle", action: onPickOtherTemplate)
-                            .textLinkButtonStyle()
-                            .disabled(!isCreationAvailable)
-                            .accessibilityIdentifier("homeOtherTemplateButton")
-                    }
-                    if let error = viewModel.error {
-                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) { viewModel.error = nil }
-                    }
+                    Button("Partir d'un autre modèle", action: onPickOtherTemplate)
+                        .textLinkButtonStyle()
+                        .font(PulpeTypography.buttonPrimary)
+                        .foregroundStyle(Color.pulpePrimary)
+                        .frame(minHeight: DesignTokens.TapTarget.minimum)
+                        .accessibilityIdentifier("homeOtherTemplateButton")
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
+                if let error = viewModel.error, viewModel.templatesError == nil {
+                    ErrorBanner(message: DomainErrorLocalizer.localize(error)) { viewModel.error = nil }
+                }
             }
-            .padding(.top, DesignTokens.Spacing.sm)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.top, DesignTokens.Spacing.lg)
             .padding(.bottom, DesignTokens.Spacing.lg)
+            .frame(maxWidth: DesignTokens.Entry.columnMaxWidth)
+            .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .loadingOverlay(viewModel.isCreating, message: AppLocale.string("Création..."))
-        .task {
-            await viewModel.loadTemplates()
-            if let id = viewModel.selectedTemplateId {
-                templateLines = (try? await TemplateService.shared.getTemplateLines(templateId: id)) ?? []
-            }
-        }
-    }
-
-    /// "Du 25 nov. au 24 déc.": the period the budget would cover.
-    private var periodCaption: String {
-        let dates = BudgetPeriodCalculator.periodDates(
-            month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth
-        )
-        return AppLocale.string(
-            "Du \(Formatters.dayMonthLabel(for: dates.startDate)) au \(Formatters.dayMonthLabel(for: dates.endDate))"
-        )
+        .task(id: templatesRevision) { await viewModel.loadTemplates() }
     }
 
     private var card: some View {
-        let totals = BudgetFormulas.calculateTemplateTotals(lines: templateLines)
-        let savings = sum(.saving)
-        return VStack(spacing: DesignTokens.Spacing.lg) {
+        VStack(spacing: DesignTokens.Spacing.lg) {
             VStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: "calendar")
                     .font(PulpeTypography.sectionIcon)
@@ -103,56 +97,78 @@ struct HomeNoBudgetView: View {
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("Je pars de ton modèle : tu ajustes ce qui change, et c'est prêt.")
-                    .font(PulpeTypography.bannerText)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
             }
 
             if let template {
+                let nameLayout = dynamicTypeSize.rowLayout()
                 VStack(spacing: DesignTokens.Spacing.none) {
-                    HStack {
+                    nameLayout {
                         Text(template.name)
                             .font(PulpeTypography.rowTitle)
                             .foregroundStyle(Color.textPrimary)
-                        Spacer(minLength: DesignTokens.Spacing.sm)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if template.isDefaultTemplate {
-                            PulpeChip(label: AppLocale.string("Par défaut"), style: .muted)
-                                .allowsHitTesting(false)
+                            FactChip(label: AppLocale.string("Par défaut"))
                         }
                     }
                     .frame(minHeight: DesignTokens.ListRow.formRowHeight)
-                    totalRow(AppLocale.string("Revenus"), totals.totalIncome)
-                    totalRow(AppLocale.string("Dépenses prévues"), sum(.expense))
-                    totalRow(AppLocale.string("Épargne prévue"), savings)
-                    totalRow(AppLocale.string("Disponible à dépenser"), totals.balance, isBold: true)
+                    if let lines = viewModel.templateLines[template.id] { totalRows(of: lines) }
                 }
                 .transition(.opacity)
-            } else {
-                SkeletonShape(height: DesignTokens.Skeleton.lineHeight * 4).shimmering()
+            } else if !viewModel.hasNoTemplate, viewModel.templatesError == nil {
+                previewSkeleton
             }
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(DesignTokens.Spacing.xxl)
         .frame(maxWidth: .infinity)
         .pulpeSurfaceCard()
         .animation(DesignTokens.Animation.smoothEaseOut, value: template?.id)
     }
 
-    private func sum(_ kind: TransactionKind) -> Decimal {
-        templateLines.filter { $0.kind == kind }.reduce(Decimal.zero) { $0 + $1.amount }
+    /// The template's name over its four totals, so the button does not move once they are read.
+    private var previewSkeleton: some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            ForEach(0..<5) { row in
+                if row > 0 { Divider().overlay(Color.outlineVariant) }
+                HStack {
+                    SkeletonLine(font: PulpeTypography.rowTitle, width: DesignTokens.Skeleton.mediumTextWidth)
+                    Spacer(minLength: DesignTokens.Spacing.sm)
+                    if row > 0 {
+                        SkeletonLine(font: PulpeTypography.rowAmount, width: DesignTokens.Skeleton.numericWidth)
+                    }
+                }
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
+            }
+        }
+        .shimmering()
+    }
+
+    @ViewBuilder
+    private func totalRows(of lines: [TemplateLine]) -> some View {
+        let totals = BudgetFormulas.calculateTemplateTotals(lines: lines)
+        let sum = { (kind: TransactionKind) in
+            lines.filter { $0.kind == kind }.reduce(Decimal.zero) { $0 + $1.amount }
+        }
+        totalRow(AppLocale.string("Revenus"), totals.totalIncome)
+        totalRow(AppLocale.string("Dépenses prévues"), sum(.expense))
+        totalRow(AppLocale.string("Épargne prévue"), sum(.saving))
+        totalRow(AppLocale.string("Disponible à dépenser"), totals.balance, isBold: true)
     }
 
     private func totalRow(_ title: String, _ amount: Decimal, isBold: Bool = false) -> some View {
-        VStack(spacing: DesignTokens.Spacing.none) {
+        let layout = dynamicTypeSize.rowLayout()
+        return VStack(spacing: DesignTokens.Spacing.none) {
             Divider().overlay(Color.outlineVariant)
-            HStack {
+            layout {
                 Text(title)
                     .font(isBold ? PulpeTypography.rowTitle : PulpeTypography.bodyLarge)
                     .foregroundStyle(Color.textPrimary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(amount.asAmount(for: currency))
                     .font(PulpeTypography.rowAmount)
                     .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
             }
             .frame(minHeight: DesignTokens.ListRow.formRowHeight)

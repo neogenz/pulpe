@@ -558,6 +558,25 @@ describe('GoalPlanSimulatorStore', () => {
     expect(draft.isTargetMet).toBe(true);
   });
 
+  it('asks the other months only for what an open month does not hold yet', () => {
+    // 700 pointed in June for a target of 800: July only owes 100, not 400.
+    progressSig.set(
+      makeProgress({
+        months: [
+          openMonth(6, LINE_CURRENT, 200, { confirmedAmount: 700 }),
+          openMonth(7, LINE_FUTURE, 200),
+        ],
+      }),
+    );
+    store.enter();
+
+    expect(store.redistribute().perRemainingMonth).toBe(100);
+    expect(store.draft()?.simulatedFinal).toBe(800);
+    expect(store.hasVariableAmounts()).toBe(true);
+    // June already holds more than its share: its forecast is left alone.
+    expect(store.dirtyCount()).toBe(1);
+  });
+
   it('seeds simulateSavingsPlan with initialAmount (PUL-293): the verdict is reached earlier', () => {
     // Baseline (initialAmount 0): 200/mo over 2 months only reaches 400 of 800
     // → never met. Seeding 500 pushes June to 700 and July to 900 ≥ target.

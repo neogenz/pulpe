@@ -102,7 +102,8 @@ extension Date {
         return year == now.year && month == now.month
     }
 
-    /// Format as relative date (Aujourd'hui, Hier, Lundi, etc.)
+    /// « Aujourd'hui », « Hier », « Lundi » for a day already lived this week, else « 28 décembre »: a
+    /// day name alone would read as the one that has passed.
     var relativeFormatted: String {
         let calendar = Calendar.current
         let now = Date()
@@ -114,17 +115,15 @@ extension Date {
             return AppLocale.string("Hier")
         }
 
-        // Check if within this week (show day name)
         guard let startOfWeek = calendar.date(
             from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now)
         ) else {
             return dayMonthFormatted
         }
-        if self >= startOfWeek {
+        if self >= startOfWeek, self < now {
             return Formatters.weekday.string(from: self).capitalized
         }
 
-        // Otherwise show day month
         return dayMonthFormatted
     }
 }

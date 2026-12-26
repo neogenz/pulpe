@@ -8,13 +8,11 @@ export interface RingGeometry {
   charges: RingArc;
   savings: RingArc;
   rest: RingArc;
-  /** How much of a turn the spending runs past the income, 0 when it does not. */
-  overrun: number;
 }
 
 /**
  * The ring spans the income, or what is spent when that goes past it — so an
- * overrun still draws a full ring and the excess is what the coral arc says.
+ * overrun still draws a full ring.
  * Mirrors `OnboardingBudgetRing.swift`.
  */
 export function ringGeometry(
@@ -33,6 +31,5 @@ export function ringGeometry(
     charges: { start: 0, end: chargesEnd },
     savings: { start: chargesEnd, end: savingsEnd },
     rest: { start: savingsEnd, end: restEnd },
-    overrun: fraction(Math.max(0, charges + savings - income)),
   };
 }

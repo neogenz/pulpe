@@ -4,6 +4,17 @@ import SwiftUI
 import Testing
 
 struct BudgetListAccessibilityTests {
+    // MARK: - Year grid columns
+
+    @Test func yearGridColumns_defaultTextSize_keepsFour() {
+        #expect(YearMonthGrid.columns(for: .large) == 4)
+    }
+
+    @Test func yearGridColumns_accessibilityTextSize_dropsToTwo() {
+        #expect(YearMonthGrid.columns(for: .accessibility1) == 2)
+        #expect(YearMonthGrid.columns(for: .accessibility5) == 2)
+    }
+
     // MARK: - BudgetSparse.isCurrentMonth
 
     @Test func isCurrentMonthWithCurrentMonthAndYearReturnsTrue() {

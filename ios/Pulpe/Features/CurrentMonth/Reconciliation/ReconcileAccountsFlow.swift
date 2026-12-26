@@ -140,17 +140,14 @@ final class ReconcileAccountsFlow {
     /// Any balance typed, read or not: « 12. » has no total yet and is still worth keeping.
     var hasTypedBalance: Bool { accounts.contains { $0.amount != .blank } }
 
-    /// What I have, below zero when my accounts are overdrawn, and what I owe; the total is the first minus the second.
-    var haveCents: Int { cents(owed: false) }
-    var oweCents: Int { cents(owed: true) }
-    var hasOwedRow: Bool { accounts.contains(where: \.isOwed) }
-
-    private func cents(owed: Bool) -> Int {
-        accounts.filter { $0.isOwed == owed }.reduce(0) { sum, account in
+    /// What I owe across my accounts, counted positive; the total already has it taken off.
+    var oweCents: Int {
+        accounts.filter(\.isOwed).reduce(0) { sum, account in
             guard case .valid(let cents) = account.amount else { return sum }
-            return owed ? sum - cents : sum + cents
+            return sum - cents
         }
     }
+    var hasOwedRow: Bool { accounts.contains(where: \.isOwed) }
 
     // MARK: - Steps
 

@@ -12,10 +12,13 @@ struct UpdateAvailableSheet: View {
     var body: some View {
         StatusScreen(
             systemImage: "arrow.up.circle",
+            scale: .sheet,
             discSize: DesignTokens.Control.statusDiscCompact,
             title: AppLocale.string("Mise à jour disponible"),
-            message: AppLocale.string("Version \(version)") + "\n"
-                + AppLocale.string("Quelques améliorations t'attendent. Installe-les quand tu veux."),
+            caption: AppLocale.string("Version \(version)"),
+            message: AppLocale.string(
+                "Profite des dernières améliorations. Tu peux l'installer maintenant ou plus tard."
+            ),
             primary: .init(title: AppLocale.string("Mettre à jour")) {
                 onClose()
                 dismiss()

@@ -23,7 +23,9 @@ struct MainTabViewNavigationOwnershipTests {
         #expect(Tab.allCases.count == 5)
         #expect(source.components(separatedBy: "SwiftUI.Tab(").count == 6)
         #expect(source.contains("if featureFlags.isNetWorthEnabled {"))
-        #expect(source.contains(".tint(Color.pulpePrimary)"))
+        // On the tabs alone, login and onboarding drew the system's blue cursor.
+        let app = try Self.read("Pulpe", "App", "PulpeApp.swift")
+        #expect(app.components(separatedBy: ".tint(Color.pulpePrimary)").count == 3)
         #expect(!source.contains("toolbarVisibility(.hidden, for: .tabBar)"))
         #expect(!source.contains("floatingTabBar"))
         #expect(!source.contains("tabBarClearance"))

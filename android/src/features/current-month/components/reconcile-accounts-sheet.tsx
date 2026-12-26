@@ -11,7 +11,7 @@ import {
 } from "pulpe-shared";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
-import { Button, IconButton } from "react-native-paper";
+import { IconButton } from "react-native-paper";
 import { randomUUID } from "react-native-quick-crypto";
 
 import { hasClientKey } from "@/core/crypto/client-key-manager";
@@ -19,8 +19,9 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { Notice } from "@/core/ui/notice";
+import { ActionButton } from "@/core/ui/action-button";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { SPACING, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 import {
@@ -704,13 +705,9 @@ export function ReconcileAccountsSheet({
         {t("home.checking.pointFailure")}
       </Notice>
       {step === 1 ? (
-        <Button
-          mode="contained"
-          onPress={next}
-          disabled={summary.totalCents === null}
-        >
+        <ActionButton onPress={next} disabled={summary.totalCents === null}>
           {t("home.reconcile.accounts.compare")}
-        </Button>
+        </ActionButton>
       ) : (
         comparison !== null && (
           <ReconcileCompareActions
@@ -741,7 +738,6 @@ export function ReconcileAccountsSheet({
         isBusy={isBusy}
         // The guide has its own title; each step its own question below this name.
         title={guide === null ? t("home.reconcile.title") : undefined}
-        hasBodyHeading
         footer={guide === null ? footer : guide.footer}
         fillsHeight
         // Step 2 goes back to step 1 by its arrow; the scrim still leaves.
@@ -760,7 +756,7 @@ export function ReconcileAccountsSheet({
               }}
               accessibilityLabel={t("home.reconcile.guide.help")}
               testID="reconcile-guide-help"
-              style={styles.headerButton}
+              style={[styles.headerButton, TOUCH_BOX]}
             />
           )
         }

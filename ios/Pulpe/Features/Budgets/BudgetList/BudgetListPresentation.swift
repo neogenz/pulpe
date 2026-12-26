@@ -3,12 +3,11 @@ import Foundation
 /// The words and groupings of the yearly view and its two creation sheets, kept out of
 /// the views so they can be tested.
 enum BudgetListPresentation {
-    /// A year's months as they are lived: the one in progress, the ones ahead, the closed
-    /// ones newest first.
+    /// The rows under the year grid: the month in progress and the ones ahead. Closed months
+    /// live only in the grid.
     struct Sections: Equatable {
         var current: [BudgetSparse] = []
         var upcoming: [BudgetSparse] = []
-        var closed: [BudgetSparse] = []
     }
 
     static func sections(of budgets: [BudgetSparse], currentPeriod: BudgetPeriod) -> Sections {
@@ -21,38 +20,36 @@ enum BudgetListPresentation {
                 sections.current.append(budget)
             } else if index > currentIndex {
                 sections.upcoming.append(budget)
-            } else {
-                sections.closed.append(budget)
             }
         }
         sections.upcoming.sort { ($0.month ?? 0) < ($1.month ?? 0) }
-        sections.closed.sort { ($0.month ?? 0) > ($1.month ?? 0) }
         return sections
     }
 
-    /// « Chaque mois va du 25 au 24, ton jour de paie », only when the months do not follow
-    /// the calendar.
-    static func payDaySubtitle(payDayOfMonth: Int?) -> String? {
-        guard let payDay = payDayOfMonth, payDay > 1 else { return nil }
-        return AppLocale.string("Chaque mois va du \(payDay) au \(payDay - 1), ton jour de paie")
+    /// One cell of the year grid: the month, its budget when it has one, and where it sits
+    /// against the month being lived.
+    struct MonthCell: Identifiable, Equatable {
+        enum Timing { case past, current, ahead }
+
+        let month: Int
+        let year: Int
+        let budget: BudgetSparse?
+        let timing: Timing
+
+        var id: Int { month }
+        /// A month gone by without a budget stays as it is: nothing to open, too late to create.
+        var isInert: Bool { budget == nil && timing == .past }
     }
 
-    static func recapEyebrow(year: Int, isPastYear: Bool) -> String {
-        isPastYear
-            ? AppLocale.string("Bilan \(String(year))")
-            : AppLocale.string("Solde fin d'année \(String(year))")
-    }
-
-    /// What the year-end figure rests on, then how many months have their budget.
-    static func recapSentence(year: Int, budgetCount: Int, isPastYear: Bool) -> String {
-        if budgetCount == 0 {
-            return AppLocale.string("Aucun mois budgétisé. Commence dès maintenant.")
+    /// The twelve months of a year, January first, whether they have a budget or not.
+    static func monthCells(year: Int, budgets: [BudgetSparse], currentPeriod: BudgetPeriod) -> [MonthCell] {
+        let currentIndex = BudgetPeriodCalculator.periodIndex(currentPeriod)
+        return (1...12).map { month in
+            let index = BudgetPeriodCalculator.periodIndex(BudgetPeriod(month: month, year: year))
+            let timing: MonthCell.Timing = index == currentIndex ? .current : (index < currentIndex ? .past : .ahead)
+            let budget = budgets.first { $0.month == month && $0.year == year }
+            return MonthCell(month: month, year: year, budget: budget, timing: timing)
         }
-        let coverage = budgetCount >= 12
-            ? AppLocale.string("Les 12 mois de \(String(year)) ont leur budget.")
-            : AppLocale.string("\(budgetCount) mois sur 12 ont leur budget.")
-        guard !isPastYear else { return coverage }
-        return AppLocale.string("Estimé fin décembre, si la suite de l'année suit le plan.") + " " + coverage
     }
 
     /// The share of the month's money already planned out, as the budget page's hero

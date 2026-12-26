@@ -5,16 +5,28 @@ import {
   type TransactionKind,
 } from "pulpe-shared";
 import { useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
-import { Button, Divider, Text, useTheme } from "react-native-paper";
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { Divider, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { FieldError } from "@/core/ui/field-error";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
-import { FormModal } from "@/core/ui/sheet";
-import { ICON_SIZE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  ICON_SIZE,
+  LEGEND_LABEL,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 
 import type {
   DisponibleImpact,
@@ -59,6 +71,8 @@ export interface ImpactBlockContent {
   tone: ImpactTone;
   before?: number;
   after?: number;
+  /** « inchangé », beside a figure shown alone, in place of its currency. */
+  afterCaption?: string;
   note?: string;
   /** Explicit « hors budget » explanation when the primary account is separated. */
   separatedNote?: string;
@@ -80,11 +94,20 @@ export const TREND_ICONS = {
   neutral: "trending-neutral",
 } as const satisfies Record<ImpactTone, string>;
 
+/** A figure shown before and after draws its own trend; without both, the tone says it. */
+function trendOf(before?: number, after?: number): ImpactTone | null {
+  if (before === undefined || after === undefined) return null;
+  const change = moneyDifference(after, before);
+  if (change === 0) return "neutral";
+  return change > 0 ? "ok" : "over";
+}
+
 /**
  * What an action does to a figure, shown before the user validates, laid out like
  * the web's `movement-effect-block`: a grey trend icon before the sentence, then
  * under it the « before » in grey, an arrow, the « after » in bold. A neutral
- * block repeats no figure: its caption says nothing moves.
+ * block repeats no figure, its caption says nothing moves, unless the caller
+ * passes `after`: it is then shown alone with its `afterCaption`.
  */
 export function ImpactBlock({
   eyebrow,
@@ -93,6 +116,7 @@ export function ImpactBlock({
   tone,
   before,
   after,
+  afterCaption,
   note,
   separatedNote,
   countedAs,
@@ -132,9 +156,9 @@ export function ImpactBlock({
       width > current[column] ? { ...current, [column]: width } : current,
     );
   };
-  const fill =
-    tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
   const figureVariant = hasLabelTitle ? "titleMedium" : "bodyMedium";
+  // Side by side, a large text leaves the name a few letters.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
   return (
     <View
@@ -146,7 +170,9 @@ export function ImpactBlock({
           after === undefined
             ? null
             : before === undefined
-              ? formatAmount(after, currency)
+              ? [formatAmount(after, currency), afterCaption]
+                  .filter((part) => part !== undefined)
+                  .join(" ")
               : t("budgets.impact.figuresReading", {
                   before: formatAmount(before, currency),
                   after: formatAmount(after, currency),
@@ -171,7 +197,7 @@ export function ImpactBlock({
             : `${includedText(account.label, account.includedIn)}.`,
         ),
       ].join(accounts.length > 0 ? ". " : "")}
-      style={[styles.block, { backgroundColor: fill }]}
+      style={[styles.block, { backgroundColor: v2.sunk }]}
     >
       {eyebrow !== undefined && (
         <Text
@@ -183,7 +209,7 @@ export function ImpactBlock({
       )}
       <View style={styles.verdict}>
         <MaterialCommunityIcons
-          name={TREND_ICONS[tone]}
+          name={TREND_ICONS[trendOf(before, after) ?? tone]}
           size={ICON_SIZE.md}
           color={theme.colors.onSurfaceVariant}
         />
@@ -218,21 +244,25 @@ export function ImpactBlock({
           >
             {formatAmount(after, currency)}
           </Text>
+          {before === undefined && (
+            <Text
+              style={[
+                styles.currency,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              {afterCaption ?? currency}
+            </Text>
+          )}
         </View>
       )}
       {note !== undefined && (
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
+        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
           {note}
         </Text>
       )}
       {separatedNote !== undefined && (
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
+        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
           {separatedNote}
         </Text>
       )}
@@ -268,9 +298,9 @@ export function ImpactBlock({
           <View
             key={`${account.accountId}-${signature}`}
             testID={`impact-account-${account.accountId}`}
-            style={styles.accountRow}
+            style={stacks ? styles.accountStacked : styles.accountRow}
           >
-            <View style={styles.accountName}>
+            <View style={!stacks && styles.accountName}>
               <Text variant="bodyMedium">{account.label}</Text>
               {variation(account) !== null && (
                 <Text
@@ -284,7 +314,7 @@ export function ImpactBlock({
                 </Text>
               )}
             </View>
-            <View style={styles.accountFigures}>
+            <View style={stacks ? styles.figures : styles.accountFigures}>
               <Text
                 variant="bodyMedium"
                 onLayout={widen("before")}
@@ -411,9 +441,10 @@ interface ImpactConfirmSheetProps {
 
 /**
  * The one confirmation of a money action: a question, what it touches, what it
- * does to the disponible, then the choices — `ImpactConfirmSheet.swift`.
- * Postponing, deleting a prévision or a month all ask through it. It never
- * closes itself: the caller owns what happens once the act succeeds.
+ * does to the disponible, then the choices — `ImpactConfirmSheet.swift`, drawn
+ * as the boards draw it, a centred alert. Postponing, deleting a prévision or a
+ * month all ask through it. It never closes itself: the caller owns what
+ * happens once the act succeeds.
  */
 export function ImpactConfirmSheet({
   isVisible,
@@ -434,75 +465,26 @@ export function ImpactConfirmSheet({
   secondaryLabel,
   onSecondary,
 }: ImpactConfirmSheetProps) {
-  const theme = useTheme();
-  const financial = useFinancialColors();
-  const { t } = useTranslation();
-
   return (
-    <FormModal
+    <ConfirmAlert
       isVisible={isVisible}
       onDismiss={onDismiss}
-      isBusy={isBusy}
       title={title}
-      footer={
-        <>
-          {error !== null && <FieldError visible>{error}</FieldError>}
-          <Button
-            mode="contained"
-            buttonColor={isDestructive ? financial.destructive : undefined}
-            onPress={onConfirm}
-            disabled={confirmDisabled || isLoading || isBusy}
-            loading={isBusy}
-          >
-            {confirmLabel}
-          </Button>
-          {secondaryLabel !== undefined && (
-            <Button
-              mode="outlined"
-              onPress={onSecondary}
-              disabled={isLoading || isBusy}
-            >
-              {secondaryLabel}
-            </Button>
-          )}
-          <Button onPress={onDismiss} disabled={isBusy}>
-            {t("common.cancel")}
-          </Button>
-        </>
-      }
+      message={isLoading ? loadingLabel : message}
+      note={isLoading ? undefined : note}
+      isDestructive={isDestructive}
+      confirmLabel={confirmLabel}
+      onConfirm={onConfirm}
+      confirmDisabled={confirmDisabled || isLoading}
+      isBusy={isBusy}
+      error={error}
+      secondaryLabel={secondaryLabel}
+      onSecondary={onSecondary}
     >
-      {isLoading ? (
-        <Text
-          variant="bodyMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {loadingLabel}
-        </Text>
-      ) : (
-        <>
-          {message?.split("\n").map((paragraph, index) => (
-            <Text
-              key={index}
-              variant="bodyMedium"
-              style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {paragraph}
-            </Text>
-          ))}
-          {note !== undefined && (
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {note}
-            </Text>
-          )}
-          {impact !== undefined && (
-            <ImpactBlock {...impact} currency={currency} />
-          )}
-        </>
+      {!isLoading && impact !== undefined && (
+        <ImpactBlock {...impact} currency={currency} />
       )}
-    </FormModal>
+    </ConfirmAlert>
   );
 }
 
@@ -547,12 +529,18 @@ export function impactTitle(
 const styles = StyleSheet.create({
   block: {
     gap: SPACING.xs,
-    padding: SPACING.md,
-    borderRadius: RADIUS.card,
+    paddingVertical: SPACING.sm + SPACING.xs,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.tile,
   },
   verdict: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   verdictText: { flex: 1 },
-  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
+  figures: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: SPACING.xs,
+  },
   // Lined up under the sentence, past the trend icon.
   underVerdict: { marginStart: ICON_SIZE.md + SPACING.sm },
   divider: { marginVertical: SPACING.xs },
@@ -564,6 +552,7 @@ const styles = StyleSheet.create({
   },
   // Shrinks first: a long name wraps instead of pushing the figures off screen.
   accountName: { flex: 1, flexShrink: 1 },
+  accountStacked: { gap: SPACING.xxs },
   accountFigures: {
     flexDirection: "row",
     alignItems: "baseline",
@@ -572,4 +561,5 @@ const styles = StyleSheet.create({
   },
   accountAfter: { fontWeight: "700" },
   accountColumn: { textAlign: "right" },
+  currency: { ...BRAND_TYPE.heroCurrency, fontSize: 13, lineHeight: 18 },
 });

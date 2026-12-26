@@ -110,6 +110,8 @@ struct SavingsGoalPickerField: View {
     var withdrawalRefreshToken = 0
     /// Fires whenever the local checks agree the selection could be submitted.
     var onWithdrawalReadinessChange: (Bool) -> Void = { _ in }
+    /// What the goal would keep, for the caller's own sentence; `nil` while unknown.
+    var onWithdrawalRemainingChange: (Decimal?) -> Void = { _ in }
     /// `.row` drops the eyebrow and reads as one line of a `FormCard`.
     var style: FormRowStyle = .standalone
 
@@ -175,7 +177,8 @@ struct SavingsGoalPickerField: View {
                     withdrawalAmount: withdrawalAmount,
                     refreshToken: withdrawalRefreshToken,
                     style: style,
-                    onReadinessChange: onWithdrawalReadinessChange
+                    onReadinessChange: onWithdrawalReadinessChange,
+                    onRemainingChange: onWithdrawalRemainingChange
                 )
             case .plannedWithdrawal:
                 SavingsGoalPlannedWithdrawalPicker(
@@ -270,11 +273,14 @@ struct SavingsGoalPickerField: View {
 /// Presentation of the funded-goal choice. Owns its own fetch: the option list
 /// carries balances, which the goals cache does not.
 private struct SavingsGoalWithdrawalPicker: View {
+    @Environment(\.amountsHidden) private var amountsHidden
+
     @Binding var selection: String?
     let withdrawalAmount: Decimal?
     let refreshToken: Int
     let style: FormRowStyle
     let onReadinessChange: (Bool) -> Void
+    let onRemainingChange: (Decimal?) -> Void
 
     @Environment(SavingsGoalStore.self) private var store
     @State private var options: [SavingsGoalWithdrawalOption] = []
@@ -298,6 +304,9 @@ private struct SavingsGoalWithdrawalPicker: View {
         .onChange(of: state.isReady, initial: true) { _, isReady in
             onReadinessChange(isReady)
         }
+        .onChange(of: state.remainingAmount, initial: true) { _, remaining in
+            onRemainingChange(remaining)
+        }
     }
 
     @ViewBuilder
@@ -312,7 +321,7 @@ private struct SavingsGoalWithdrawalPicker: View {
                 .foregroundStyle(Color.onSurfaceVariant)
         } else {
             menuContent
-            preview
+            notes
         }
     }
 
@@ -337,38 +346,43 @@ private struct SavingsGoalWithdrawalPicker: View {
         } label: {
             savingsGoalMenuLabel(
                 style: style,
-                title: AppLocale.string("Objectif utilisé"),
-                value: state.selectedOption?.name ?? AppLocale.string("Choisis un objectif"),
-                isPlaceholder: state.selectedOption == nil
+                title: state.selectedOption?.name ?? AppLocale.string("Objectif utilisé"),
+                value: state.selectedOption.map(savedLabel) ?? AppLocale.string("Choisis un objectif"),
+                isPlaceholder: state.selectedOption == nil,
+                isValueSensitive: state.selectedOption != nil
             )
         }
         .accessibilityLabel("Objectif utilisé")
-        .accessibilityValue(state.selectedOption?.name ?? AppLocale.string("Aucun objectif choisi"))
+        .accessibilityValue(
+            state.selectedOption.map { amountsHidden ? $0.name : "\($0.name), \(savedLabel($0))" }
+                ?? AppLocale.string("Aucun objectif choisi")
+        )
+    }
+
+    private func savedLabel(_ option: SavingsGoalWithdrawalOption) -> String {
+        AppLocale.string("\(option.availableAmount.asAmount(for: option.currency)) épargnés")
     }
 
     @ViewBuilder
-    private var preview: some View {
-        if let selectedOption = state.selectedOption {
-            if let remainingAmount = state.remainingAmount {
-                Text(
-                    "\(selectedOption.name) · "
-                        + "\(selectedOption.availableAmount.asCurrency(selectedOption.currency)) → "
-                        + remainingAmount.asCurrency(selectedOption.currency)
-                )
-                .font(PulpeTypography.footnote)
-                .foregroundStyle(Color.onSurfaceVariant)
-                .sensitiveAmount()
-            }
-            if state.hasInsufficientBalance {
-                Text("Ce montant dépasse ce que contient l'objectif.")
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.destructivePrimary)
-            } else if selectedOption.status == .completed {
-                Text("Cet objectif reste atteint. Tu pourras le rouvrir depuis son détail.")
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.onSurfaceVariant)
-            }
+    private var notes: some View {
+        if state.hasInsufficientBalance {
+            note(AppLocale.string("Ce montant dépasse ce que contient l'objectif."), color: .destructivePrimary)
+        } else if state.selectedOption?.status == .completed {
+            note(
+                AppLocale.string("Cet objectif reste atteint. Tu pourras le rouvrir depuis son détail."),
+                color: .onSurfaceVariant
+            )
         }
+    }
+
+    /// Free text at the end of a `FormCard`, whose rows carry their own height: without the bottom
+    /// padding the card cuts it.
+    private func note(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(PulpeTypography.footnote)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, style == .row ? DesignTokens.Spacing.lg : DesignTokens.Spacing.none)
     }
 
     private func load() async {

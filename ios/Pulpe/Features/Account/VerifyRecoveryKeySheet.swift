@@ -25,11 +25,12 @@ struct VerifyRecoveryKeySheet: View {
                 Tape ta clé telle que tu l'as notée pour t'assurer qu'elle marche, \
                 avant d'en avoir besoin.
                 """)
-            .font(PulpeTypography.subheadline)
+            .font(PulpeTypography.callout)
             .foregroundStyle(Color.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             keyField
+            .id(FormField.recoveryKey)
             .onChange(of: recoveryKey) { _, newValue in
                 let stripped = String(
                     RecoveryKeyFormatter.strip(newValue)
@@ -45,12 +46,7 @@ struct VerifyRecoveryKeySheet: View {
                 ErrorBanner(message: errorMessage)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            verifyButton
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.vertical, DesignTokens.Spacing.md)
-                .background(Color.sheetBackground)
-        }
+        .pulpeStickyBottomCTA { verifyButton }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
     }
 
@@ -60,7 +56,6 @@ struct VerifyRecoveryKeySheet: View {
         } label: {
             if isVerifying {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Vérification en cours")
             } else {
                 Text("Vérifier")
@@ -76,11 +71,12 @@ struct VerifyRecoveryKeySheet: View {
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 Text("Clé de récupération")
-                    .font(PulpeTypography.labelLarge)
+                    .font(PulpeTypography.inputLabel)
                     .foregroundStyle(Color.textSecondary)
                 RecoveryKeyInputField(text: $recoveryKey, isFocused: $isKeyFocused, showsCounter: false)
+                    .focused($focusedField, equals: .recoveryKey)
                 Text("Tirets facultatifs. Elle sert seulement à cette vérification : je ne l'enregistre pas.")
-                    .font(PulpeTypography.caption)
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -69,6 +69,8 @@ enum GoalPlanMonthAvailability: Equatable {
 /// month and an editable one keep the same shape in the simulator's single card.
 /// Savings green + neutrals only (RG-002).
 struct GoalPlanMonthRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let month: SavingsGoalPlanMonth
     let amount: Decimal
     let cumulative: Decimal
@@ -135,8 +137,12 @@ struct GoalPlanMonthRow: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
+        let details = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(spacing: DesignTokens.Spacing.md) {
+            layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                     // `labelLarge` est déjà semibold : le mois courant se marque
                     // à la couleur, pas à une graisse qui n'aurait rien à ajouter.
@@ -144,7 +150,7 @@ struct GoalPlanMonthRow: View {
                         .font(PulpeTypography.labelLarge)
                         .foregroundStyle(isCurrentPeriod ? Color.financialSavings : Color.textPrimary)
 
-                    HStack(spacing: DesignTokens.Spacing.sm) {
+                    details {
                         if let availabilityIcon = availability.icon {
                             Label(availability.label, systemImage: availabilityIcon)
                                 .font(PulpeTypography.labelMedium)
@@ -180,8 +186,7 @@ struct GoalPlanMonthRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 amountView
             }
@@ -214,6 +219,9 @@ struct GoalPlanMonthRow: View {
                 .font(emphasizesAmount ? PulpeTypography.amountCard : PulpeTypography.amountMedium)
                 .monospacedDigit()
                 .foregroundStyle(isAdjusted ? Color.pulpePrimary : Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+                .layoutPriority(1)
                 .sensitiveAmount()
         }
     }

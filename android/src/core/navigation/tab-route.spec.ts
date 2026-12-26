@@ -1,4 +1,10 @@
-import { currentTab, screenName, tabGroupUnder, tabKey } from "./tab-route";
+import {
+  currentTab,
+  isAccountPage,
+  screenName,
+  tabGroupUnder,
+  tabKey,
+} from "./tab-route";
 
 describe("tabKey", () => {
   it("reads a tab group and its bare name the same way", () => {
@@ -24,6 +30,22 @@ describe("currentTab", () => {
   it("is undefined on a screen pushed over the bar", () => {
     expect(currentTab(["(main)", "budget", "create"])).toBeUndefined();
     expect(currentTab([])).toBeUndefined();
+  });
+});
+
+describe("isAccountPage", () => {
+  it("is true for account and its sub-pages, whichever tab opened them", () => {
+    expect(isAccountPage(["(main)", "(tabs)", "(home)", "settings"])).toBe(
+      true,
+    );
+    expect(
+      isAccountPage(["(main)", "(tabs)", "(budgets)", "settings", "security"]),
+    ).toBe(true);
+  });
+
+  it("is false for a tab root and for a screen pushed over the bar", () => {
+    expect(isAccountPage(["(main)", "(tabs)", "(home)", "home"])).toBe(false);
+    expect(isAccountPage(["(main)", "settings"])).toBe(false);
   });
 });
 

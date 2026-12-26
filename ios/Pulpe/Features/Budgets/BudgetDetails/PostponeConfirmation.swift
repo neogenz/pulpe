@@ -35,7 +35,8 @@ struct PostponeConfirmation: ViewModifier {
             line: line, budgetLines: dataStore.budgetLines,
             nextMonth: nextMonth, nextMonthRemaining: dataStore.nextMonthRemaining, currency: currency
         )
-        return .init(title: figures.title(currency: currency), figures: figures, note: note)
+        let title = figures.forecastTitle(month: dataStore.budget?.month, currency: currency)
+        return .init(title: title, figures: figures, note: note)
     }
 
     /// « Décembre reste à 1 200 : les 80 y arrivent avec le report. » Only a budget-side line
@@ -58,13 +59,13 @@ struct PostponeConfirmation: ViewModifier {
         return AppLocale.string("Reporter en \(nextMonth) ?")
     }
 
-    /// « Les 80 prévus pour Cadeau anniversaire quittent novembre et passent en décembre. »
+    /// « Les 80 de Cadeau anniversaire quittent novembre et sont prévus en décembre. »
     static func message(line: BudgetLine, month: Int?, nextMonth: String?, currency: SupportedCurrency) -> String? {
         guard let month, let nextMonth else { return nil }
         let amount = line.amount.asAmount(for: currency)
         let current = Formatters.monthNameInText(for: month)
         return AppLocale.string(
-            "Les \(amount) prévus pour \(line.name) quittent \(current) et passent en \(nextMonth)."
+            "Les \(amount) de \(line.name) quittent \(current) et sont prévus en \(nextMonth)."
         )
     }
 }

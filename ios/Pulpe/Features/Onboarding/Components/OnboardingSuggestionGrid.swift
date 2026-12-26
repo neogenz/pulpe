@@ -8,7 +8,7 @@ struct OnboardingSuggestionGrid: View {
     @Binding var toggleTrigger: Bool
 
     var body: some View {
-        OnboardingSectionHeader(title: AppLocale.string("Suggestions")) {
+        OnboardingSectionHeader(title: AppLocale.string("Suggestions"), titleOverCard: false) {
             ChipFlowLayout {
                 ForEach(suggestions, id: \.id) { suggestion in
                     let isSelected = state.isSuggestionSelected(suggestion)

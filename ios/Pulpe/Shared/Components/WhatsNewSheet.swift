@@ -13,10 +13,10 @@ struct WhatsNewSheet: View {
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.none) {
             ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxxl) {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
                     WhatsNewHeader(currentVersion: currentVersion)
 
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxxl) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                         ForEach(entries) { entry in
                             WhatsNewReleaseSection(
                                 entry: entry,
@@ -53,18 +53,23 @@ private struct WhatsNewHeader: View {
                     PulpeIcon(size: DesignTokens.IconSize.heroBadge)
                         .accessibilityHidden(true)
 
-                    headerCopy
+                    titleBlock
+                    subtitle
                 }
             } else {
-                ZStack(alignment: .topTrailing) {
-                    headerCopy
-                        .padding(
-                            .trailing,
-                            DesignTokens.IconSize.brand + DesignTokens.Spacing.md
-                        )
+                // The icon sits beside the title only; the subtitle runs the full width.
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    ZStack(alignment: .topTrailing) {
+                        titleBlock
+                            .padding(
+                                .trailing,
+                                DesignTokens.IconSize.brand + DesignTokens.Spacing.md
+                            )
 
-                    PulpeIcon(size: DesignTokens.IconSize.brand)
-                        .accessibilityHidden(true)
+                        PulpeIcon(size: DesignTokens.IconSize.brand)
+                            .accessibilityHidden(true)
+                    }
+                    subtitle
                 }
             }
         }
@@ -75,22 +80,26 @@ private struct WhatsNewHeader: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var headerCopy: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("Version \(currentVersion)")
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.textTertiary)
+                .font(PulpeTypography.captionSemibold)
+                .foregroundStyle(Color.textSecondary)
 
             Text(AppLocale.string("Nouveau\ndans Pulpe"))
-                .font(PulpeTypography.brandTitle)
+                .font(PulpeTypography.pageTitle)
+                .titleLineHeight(DesignTokens.TitleLineHeight.display)
+                .tracking(DesignTokens.Tracking.sheetDisplay)
                 .foregroundStyle(Color.textPrimary)
-
-            Text("Seulement ce qui compte vraiment pour toi.")
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var subtitle: some View {
+        Text("Seulement ce qui compte vraiment pour toi.")
+            .font(PulpeTypography.bannerText)
+            .foregroundStyle(Color.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -148,13 +157,13 @@ private struct WhatsNewNoteRow: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             if let title = note.title {
                 Text(title)
-                    .font(PulpeTypography.title3)
+                    .font(PulpeTypography.noteTitle)
                     .foregroundStyle(Color.textPrimary)
             }
 
             if let detail = note.detail {
                 Text(detail)
-                    .font(PulpeTypography.body)
+                    .font(PulpeTypography.bannerText)
                     .foregroundStyle(note.title == nil ? Color.textPrimary : Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

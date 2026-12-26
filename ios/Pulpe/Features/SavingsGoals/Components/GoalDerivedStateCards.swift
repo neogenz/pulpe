@@ -210,22 +210,32 @@ struct GoalDerivedStateCards: View {
 
     /// « Si tu reprends en novembre / 530.77 par mois jusqu'en décembre 2028 ».
     private var resumeFact: Text? {
-        guard let target = progress.targetAmount,
-              let deadline = progress.targetDateValue,
-              let monthly = SavingsPlanCalculator.suggestedMonthlyContribution(
-                  targetAmount: target,
-                  targetDate: deadline,
-                  payDayOfMonth: payDayOfMonth,
-                  initialAmount: progress.confirmed
-              ),
-              monthly > 0 else { return nil }
-        let parts = Calendar.current.dateComponents([.month, .year], from: deadline)
-        let end = GoalHeroPresentation.monthYear(month: parts.month ?? 1, year: parts.year ?? 0, capitalized: false)
-        let now = Formatters.monthNameInText(for: Calendar.current.component(.month, from: Date()))
+        guard let resume = GoalResumePace(progress: progress, payDayOfMonth: payDayOfMonth) else { return nil }
+        let end = GoalHeroPresentation.monthYear(
+            month: resume.deadline.month, year: resume.deadline.year, capitalized: false
+        )
+        let now = Formatters.monthNameInText(for: resume.start.month)
         return Text("Si tu reprends en \(now)")
             .font(PulpeTypography.caption)
             .foregroundStyle(Color.textSecondary)
             + Text(verbatim: "\n")
-            + Text("\(Text(monthly.asAmount(for: currency)).bold()) par mois jusqu'en \(end)")
+            + Text("\(Text(resume.monthly.asAmount(for: currency)).bold()) par mois jusqu'en \(end)")
+    }
+}
+
+/// What « Si tu reprends » promises: the pace the server works out, which knows when the goal starts.
+struct GoalResumePace: Equatable {
+    let monthly: Decimal
+    let start: BudgetPeriod
+    let deadline: BudgetPeriod
+
+    init?(progress: SavingsGoalProgress, payDayOfMonth: Int?, now: Date = Date()) {
+        guard let monthly = progress.required?.roundedUpToCent, monthly > 0,
+              let date = progress.targetDateValue else { return nil }
+        let parts = Calendar.current.dateComponents([.month, .year], from: date)
+        guard let month = parts.month, let year = parts.year else { return nil }
+        self.monthly = monthly
+        start = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDayOfMonth)
+        deadline = BudgetPeriod(month: month, year: year)
     }
 }

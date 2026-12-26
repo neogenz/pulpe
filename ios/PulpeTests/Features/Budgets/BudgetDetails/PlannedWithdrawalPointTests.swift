@@ -41,7 +41,7 @@ struct PlannedWithdrawalPointTests {
     }
 
     private func context(_ toastManager: ToastManager = ToastManager()) -> ToastContext {
-        ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
     }
 
     @Test("Point ON creates the pointed remainder, never checks the line")

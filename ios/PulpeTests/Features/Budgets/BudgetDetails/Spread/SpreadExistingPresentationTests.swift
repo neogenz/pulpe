@@ -64,6 +64,7 @@ struct SpreadExistingPresentationTests {
         #expect(BudgetDetailsView.daysUntilStart(month: 12, year: 2026, payDayOfMonth: nil, now: now) == 21)
         #expect(BudgetDetailsView.daysUntilStart(month: 11, year: 2026, payDayOfMonth: nil, now: now) == nil)
         let subtitle = BudgetDetailsView.periodSubtitle(month: 12, year: 2026, payDayOfMonth: nil, now: now)
-        #expect(subtitle.contains("21"))
+        // The dates alone: a countdown pushed the row's subtitle to a second line.
+        #expect(subtitle == "1er déc. au 31 déc.")
     }
 }

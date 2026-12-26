@@ -116,7 +116,7 @@ extension AddBudgetLineSheet {
             ),
             offersRepay: onRequestSavingsWithdrawal != nil,
             offersAsset: offersAsset,
-            tintColor: kind.color
+            tintColor: Color.pulpePrimary
         )
     }
 

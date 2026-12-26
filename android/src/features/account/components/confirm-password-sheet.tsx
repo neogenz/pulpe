@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { Button, TextInput } from "react-native-paper";
+import { StyleSheet, Text } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { isInvalidCredentials } from "@/core/auth/auth-error";
 import { verifyPassword } from "@/core/auth/supabase";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
-import { FieldError } from "@/core/ui/field-error";
+import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 
 /**
  * Stands between an unlocked session and an act only the account holder should
@@ -28,9 +32,11 @@ export function ConfirmPasswordSheet({
   /** Runs once the password checks out; its failure is shown here. */
   onConfirmed: () => Promise<void>;
 }) {
+  const theme = useTheme();
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isCredentialError, setCredentialError] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
 
   async function submit() {
@@ -38,10 +44,12 @@ export function ConfirmPasswordSheet({
 
     setSubmitting(true);
     setErrorMessage(null);
+    setCredentialError(false);
     try {
       await verifyPassword(email, password);
       await onConfirmed();
     } catch (error) {
+      setCredentialError(isInvalidCredentials(error));
       setErrorMessage(
         t(
           isInvalidCredentials(error)
@@ -60,37 +68,38 @@ export function ConfirmPasswordSheet({
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={title}
-      subtitle={message}
       footer={
-        <>
-          {errorMessage !== null && (
-            <FieldError visible>{errorMessage}</FieldError>
-          )}
-
-          <Button
-            mode="contained"
-            onPress={() => void submit()}
-            disabled={password.length === 0 || isSubmitting}
-            loading={isSubmitting}
-          >
-            {t("settings.security.confirmPasswordAction")}
-          </Button>
-          <Button mode="text" onPress={onDismiss} disabled={isSubmitting}>
-            {t("common.cancel")}
-          </Button>
-        </>
+        <ActionButton
+          onPress={() => void submit()}
+          disabled={password.length === 0 || isSubmitting}
+          loading={isSubmitting}
+        >
+          {t("settings.security.confirmPasswordAction")}
+        </ActionButton>
       }
     >
-      <TextInput
-        mode="outlined"
-        label={t("common.password")}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="current-password"
-        autoFocus
-      />
+      <Text style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+        {message}
+      </Text>
+
+      <FieldBlock>
+        <SheetLabel>{t("common.password")}</SheetLabel>
+        <SheetTextField
+          label={t("common.password")}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="current-password"
+          autoFocus
+          isInvalid={isCredentialError}
+        />
+        {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
+      </FieldBlock>
     </FormModal>
   );
 }
+
+const styles = StyleSheet.create({
+  intro: { fontSize: 16, lineHeight: 23 },
+});

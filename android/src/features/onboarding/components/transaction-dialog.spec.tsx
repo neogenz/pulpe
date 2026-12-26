@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { TransactionDialog } from "./transaction-dialog";
@@ -12,14 +12,27 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 // A host element carrying the props, so the spec can see where the field sits
 // and how it is set without loading the real input.
+let mockTypeAmount: (amount: number | null) => void = () => undefined;
 jest.mock("@/core/ui/amount-field", () => {
   const { View } = jest.requireActual("react-native");
   return {
-    AmountField: (props: { autoFocus?: boolean }) => (
-      <View testID="amount-field" autoFocus={props.autoFocus} />
-    ),
+    AmountField: (props: {
+      autoFocus?: boolean;
+      onChange: (amount: number | null) => void;
+    }) => {
+      mockTypeAmount = props.onChange;
+      return <View testID="amount-field" autoFocus={props.autoFocus} />;
+    },
   };
 });
+// The store reaches the notification scheduler through the session store,
+// which needs a native module no test can load.
+jest.mock("@/core/observability/analytics", () => ({
+  captureEvent: jest.fn(),
+}));
+jest.mock("@/core/observability/analytics-client", () =>
+  jest.requireMock("@/core/observability/analytics"),
+);
 // Mints ids through the native crypto binding, which no test can load.
 jest.mock("../onboarding-transaction", () => ({
   createCustomTransaction: jest.fn(),
@@ -83,4 +96,67 @@ it("leads with the amount, focused, before the name", async () => {
   expect(tree.indexOf('"amount-field"')).toBeLessThan(
     tree.indexOf('"onboarding.transaction.placeholder.expense"'),
   );
+});
+
+const SAVED_LINE = {
+  id: "line-1",
+  name: "Courses",
+  amount: 100,
+  type: "expense" as const,
+  expenseType: "fixed" as const,
+  isRecurring: true,
+};
+
+function showDialog(props: Partial<Parameters<typeof TransactionDialog>[0]>) {
+  return render(
+    <PaperProvider>
+      <TransactionDialog
+        kind="expense"
+        currency="CHF"
+        editing={null}
+        onDismiss={jest.fn()}
+        onSubmit={jest.fn()}
+        {...props}
+      />
+    </PaperProvider>,
+  );
+}
+
+/** It is the only way left to take a hand-entered line back out. */
+it("offers to delete only a line being edited, and closes after deleting it", async () => {
+  const onDelete = jest.fn();
+  const onDismiss = jest.fn();
+
+  const adding = await showDialog({ onDelete });
+  expect(adding.queryByText("onboarding.transaction.remove")).toBeNull();
+  await adding.unmount();
+
+  const editing = await showDialog({
+    editing: SAVED_LINE,
+    onDelete,
+    onDismiss,
+  });
+  await fireEvent.press(editing.getByText("onboarding.transaction.remove"));
+
+  expect(onDelete).toHaveBeenCalledWith("line-1");
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+});
+
+it("shows the impact block once an amount is typed, with the note only when adding", async () => {
+  const adding = await showDialog({});
+  expect(
+    adding.queryByText("onboarding.transaction.impact.expense"),
+  ).toBeNull();
+
+  await act(async () => mockTypeAmount(85));
+  expect(
+    adding.getByText("onboarding.transaction.impact.expense"),
+  ).toBeTruthy();
+  await adding.unmount();
+
+  const editing = await showDialog({ editing: SAVED_LINE });
+  expect(editing.getByText("budgets.detail.hero.available")).toBeTruthy();
+  expect(
+    editing.queryByText("onboarding.transaction.impact.expense"),
+  ).toBeNull();
 });

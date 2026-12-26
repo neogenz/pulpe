@@ -472,6 +472,7 @@ struct AppStateBackgroundLockTests {
         ) {
             sut.authState == .unauthenticated
         }
+        #expect(sut.biometricError != nil, "The login page must say why the user is back on it")
     }
 
     // MARK: - PUL-278: Transient Refresh Failure Must NOT Force Logout

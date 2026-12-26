@@ -27,7 +27,7 @@ struct BudgetDetailsToggleTransactionTests {
         home.populateForTesting(
             budget: TestDataFactory.createBudget(id: "home-budget"), budgetLines: [homeLine], transactions: [homeTx]
         )
-        let context = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        let context = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
         let checking = coord.reconciliationChecking(context, amountsHidden: false)
         #expect(checking.items.map(\.id) == ["tx-viewed-tx", "bl-viewed-line"])
         #expect(await checking.toggle(.transaction(homeTx)) == false)
@@ -54,7 +54,7 @@ struct BudgetDetailsToggleTransactionTests {
         await coord.dispatch(.addBudgetLine(line))
         let manager = ToastManager()
         let checking = coord.reconciliationChecking(
-            ToastContext(toastManager: manager, presentationCurrency: .chf), amountsHidden: hidden
+            ToastContext(toastManager: manager, presentationCurrency: .chf, amountsHidden: false), amountsHidden: hidden
         )
         #expect(await checking.toggle(.budgetLine(line)))
         let expected = hidden

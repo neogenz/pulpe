@@ -1,9 +1,9 @@
 import type { Asset } from "pulpe-shared";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { Beat, useReached } from "@/core/ui/step-guide";
 import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
@@ -30,45 +30,28 @@ export function DefaultAccountDialog({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  // Paper fades the dialog out after `request` turns null: the last one keeps its text until it is gone.
-  const [shown, setShown] = useState(request);
-  if (request !== null && request !== shown) setShown(request);
   return (
-    <Portal>
-      <Dialog visible={request !== null} onDismiss={onDismiss}>
-        <Dialog.Title>{t("netWorth.account.defaultLabel")}</Dialog.Title>
-        <Dialog.Content style={styles.content}>
-          {shown !== null && <MiniWindow name={shown.asset.name} />}
-          <Text variant="bodyMedium">
-            {t("netWorth.defaultDialog.explanation")}
-          </Text>
-        </Dialog.Content>
-        <Dialog.Actions style={styles.actions}>
-          <Button onPress={onDismiss} contentStyle={styles.target}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            mode="contained"
-            contentStyle={styles.target}
-            testID="default-account-confirm"
-            onPress={() => {
-              if (request !== null) onConfirm(request);
-              onDismiss();
-            }}
-          >
-            {t(
-              shown?.mode === "unset"
-                ? "netWorth.account.unsetDefault"
-                : "netWorth.defaultDialog.confirm",
-            )}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+    <ConfirmAlert
+      isVisible={request !== null}
+      onDismiss={onDismiss}
+      title={t("netWorth.account.defaultLabel")}
+      message={t("netWorth.defaultDialog.explanation")}
+      confirmLabel={t(
+        request?.mode === "unset"
+          ? "netWorth.account.unsetDefault"
+          : "netWorth.defaultDialog.confirm",
+      )}
+      onConfirm={() => {
+        if (request !== null) onConfirm(request);
+        onDismiss();
+      }}
+    >
+      {request !== null && <MiniWindow name={request.asset.name} />}
+    </ConfirmAlert>
   );
 }
 
-/** Decorative: the sentence below says the same thing. */
+/** Decorative: the sentence above says the same thing. */
 function MiniWindow({ name }: { name: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -129,7 +112,6 @@ function MiniWindow({ name }: { name: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: SPACING.md },
   window: {
     gap: SPACING.xs,
     borderWidth: 1,
@@ -143,6 +125,4 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.md,
   },
-  target: { minHeight: TOUCH_TARGET },
-  actions: { flexWrap: "wrap", gap: SPACING.xs },
 });

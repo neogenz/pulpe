@@ -33,7 +33,7 @@ describe("root provider order", () => {
 
   it("should keep the system gate above Paper portals", () => {
     expect(systemGate).toContain(
-      'import { Linking, Modal, StyleSheet, View } from "react-native"',
+      'import { Linking, Modal } from "react-native"',
     );
     expect(systemGate).toContain("onRequestClose={() => undefined}");
     expect(layout.indexOf("<SystemGateScreen")).toBeGreaterThan(

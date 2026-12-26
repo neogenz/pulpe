@@ -18,6 +18,8 @@ struct TemplateBudgetProjectionStores {
 
 struct TemplateDetailsView: View {
     let templateId: String
+    /// The name the list knows, for the bar until the model is read.
+    let listedName: String?
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
@@ -29,13 +31,19 @@ struct TemplateDetailsView: View {
     @Environment(ToastManager.self) private var toastManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) var openURL
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var viewModel: TemplateDetailsViewModel
     @State var selectedLineForEdit: TemplateLine?
     @State var showDeleteConfirmation = false
 
-    init(templateId: String) {
+    init(
+        templateId: String, listedName: String?, templateService: any TemplateServicing = TemplateService.shared
+    ) {
         self.templateId = templateId
-        self._viewModel = State(initialValue: TemplateDetailsViewModel(templateId: templateId))
+        self.listedName = listedName
+        self._viewModel = State(initialValue: TemplateDetailsViewModel(
+            templateId: templateId, templateService: templateService
+        ))
     }
 
     var body: some View {
@@ -55,10 +63,12 @@ struct TemplateDetailsView: View {
             }
         }
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.content)
-        .navigationTitle(viewModel.template?.name ?? AppLocale.string("Modèle"))
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states the model's name in its own header.
-        .toolbar(removing: .title)
+        // « Mois standard » over « Par défaut · 11 lignes », as a month's page names itself.
+        .barTitle(
+            verbatim: viewModel.template?.name ?? listedName ?? "",
+            caption: viewModel.template?.subtitle(lineCount: viewModel.allLines.count),
+            backTitle: viewModel.template?.name ?? AppLocale.string("Modèle")
+        )
         .pulpeBackground()
         // Both counters only grow, so their sum changes whenever either does: a deleted goal or an
         // account that changed side moves lines in or out of the template.
@@ -246,47 +256,18 @@ final class TemplateDetailsViewModel {
 
 // MARK: - Skeleton
 
-/// Same regions as the loaded page: the header, the hero card, a section and its card.
-private struct TemplateDetailsSkeletonView: View {
+/// Same regions as the loaded page: the figure and its bar, a section and its card.
+struct TemplateDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.longTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
+                PageHeroSkeleton()
+                    .padding(.top, DesignTokens.Spacing.sm)
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.shortTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.longTextWidth,
-                        height: DesignTokens.Skeleton.bodyHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
-                .padding(DesignTokens.Spacing.xl)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pulpeSurfaceCard()
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.shortTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
+                    SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                        .padding(.horizontal, DesignTokens.Spacing.xs)
                     VStack(spacing: DesignTokens.Spacing.none) {
                         ForEach(0..<3, id: \.self) { index in
                             if index > 0 { Divider().overlay(Color.outlineVariant) }
@@ -336,7 +317,7 @@ private struct TemplateDetailsSkeletonView: View {
 
 #Preview {
     NavigationStack {
-        TemplateDetailsView(templateId: "test")
+        TemplateDetailsView(templateId: "test", listedName: nil)
     }
     .environment(UserSettingsStore())
     .environment(BudgetListStore())

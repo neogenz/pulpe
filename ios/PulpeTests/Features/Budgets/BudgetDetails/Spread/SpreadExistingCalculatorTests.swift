@@ -106,7 +106,7 @@ struct SpreadExistingCalculatorTests {
 
     @Test func remainderMonthName_namesLastRemainderMonth() {
         let calc = make()  // [Juin, Juillet, Août], 100/3 → 1 cent on Juin
-        #expect(calc.remainderMonthName(total: 100) == "Juin")
+        #expect(calc.remainderMonthName(total: 100) == "juin")
     }
 
     @Test func remainderMonthName_nilForExactSplit() {

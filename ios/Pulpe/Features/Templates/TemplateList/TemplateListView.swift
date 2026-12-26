@@ -3,23 +3,25 @@ import SwiftUI
 struct TemplateListView: View {
     /// Set when a model opens beside the list (the open iPhone Duo) rather than on top of it.
     var selectedTemplateId: Binding<String?>?
+    /// Owned by the tab: the page beside the list has to know whether the models are still loading.
+    let viewModel: TemplateListViewModel
 
     @Environment(AppState.self) private var appState
     @Environment(UserSettingsStore.self) private var userSettingsStore
-    @State private var viewModel = TemplateListViewModel()
     @State private var showCreateTemplate = false
 
     private var isBesideDetail: Bool { selectedTemplateId != nil }
 
     var body: some View {
         Group {
-            if viewModel.isLoading && viewModel.templates.isEmpty {
-                TemplateListSkeletonView()
+            if viewModel.isAwaitingFirstLoad {
+                TemplateListSkeletonView(isBesideDetail: isBesideDetail)
                     .transition(.opacity)
             } else if let error = viewModel.error, viewModel.templates.isEmpty {
                 ErrorView(error: error) {
                     await viewModel.loadTemplates()
                 }
+                .clearsFloatingAddButton()
                 .transition(.opacity)
             } else if viewModel.templates.isEmpty {
                 emptyState
@@ -31,10 +33,11 @@ struct TemplateListView: View {
         }
         .trackScreen("TemplateList")
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.isLoading)
-        .localizedNavigationTitle("Modèles")
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states its name in its own header.
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Modèles")
+        .tabAccountItems(
+            isShown: !isBesideDetail && (viewModel.isAwaitingFirstLoad || !viewModel.templates.isEmpty),
+            showsAmountsToggle: !viewModel.templates.isEmpty
+        )
         .pulpeBackground()
         .sheet(isPresented: $showCreateTemplate) {
             CreateTemplateView { template in
@@ -71,11 +74,7 @@ struct TemplateListView: View {
     }
 
     private var header: some View {
-        PageHeader(
-            title: AppLocale.string("Modèles"),
-            subtitle: AppLocale.string("Le point de départ de chaque nouveau mois")
-        )
-        .padding(.top, DesignTokens.Spacing.sm)
+        PageHeader(title: AppLocale.string("Modèles"))
     }
 
     // MARK: - Empty
@@ -87,7 +86,6 @@ struct TemplateListView: View {
                 EmptyStateCard(
                     systemImage: "doc.text",
                     title: AppLocale.string("Pas encore de modèle"),
-                    message: AppLocale.string("Crée-en un pour préparer tes prochains budgets plus vite."),
                     actionTitle: AppLocale.string("Créer un modèle")
                 ) { showCreateTemplate = true }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -99,6 +97,7 @@ struct TemplateListView: View {
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.xl)
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
     }
@@ -108,15 +107,13 @@ struct TemplateListView: View {
     private var templateList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                if !isBesideDetail {
-                    header
-                }
+                header
                 rows
                 Text(TemplatePresentation.listFooter(
                     count: viewModel.templates.count,
                     limit: AppConfiguration.maxTemplates
                 ))
-                .font(PulpeTypography.caption)
+                .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
                 .padding(.horizontal, DesignTokens.Spacing.xl)
 
@@ -163,70 +160,53 @@ struct TemplateListView: View {
 
 // MARK: - Skeleton
 
-/// Same regions as `templateList`: the header, a card of three rows, so nothing shifts when
-/// the models land.
-private struct TemplateListSkeletonView: View {
+/// Same regions as `templateList`: the title, then three rows, so nothing shifts when the
+/// models land. The first model is the one opened beside the list, so its row is already lifted.
+struct TemplateListSkeletonView: View {
+    var isBesideDetail = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.mediumTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.top, DesignTokens.Spacing.sm)
-
-                VStack(spacing: DesignTokens.Spacing.none) {
-                    ForEach(0..<3, id: \.self) { index in
-                        if index > 0 { Divider().overlay(Color.outlineVariant) }
-                        row
+                PageHeader(title: AppLocale.string("Modèles"))
+                Group {
+                    if isBesideDetail {
+                        rows
+                    } else {
+                        rows.pulpeSurfaceCard().padding(.horizontal, DesignTokens.Spacing.lg)
                     }
                 }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-                .pulpeSurfaceCard()
-                .padding(.horizontal, DesignTokens.Spacing.lg)
+                .shimmering()
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
-        .shimmering()
         .pulpeBackground()
         .accessibilityLabel("Chargement des modèles")
+    }
+
+    private var rows: some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            ForEach(0..<3, id: \.self) { index in
+                if index > 0 { Divider().overlay(Color.outlineVariant) }
+                row.background { if isBesideDetail, index == 0 { PaneSelectionTile() } }
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     /// Same slots as `TemplateRow`: name over subtitle, the balance over its caption, the chevron.
     private var row: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.mediumTextWidth,
-                    height: DesignTokens.Skeleton.lineHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.longTextWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                SkeletonLine(font: PulpeTypography.rowTitle, width: DesignTokens.Skeleton.mediumTextWidth)
+                SkeletonLine(font: PulpeTypography.captionRegular, width: DesignTokens.Skeleton.longTextWidth)
             }
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.shortTextWidth,
-                    height: DesignTokens.Skeleton.lineHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.numericWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.dividerGap) {
+                SkeletonLine(font: PulpeTypography.rowAmount, width: DesignTokens.Skeleton.compactTextWidth)
+                SkeletonLine(font: PulpeTypography.captionRegular, width: DesignTokens.Skeleton.numericWidth)
             }
-            SkeletonShape(
-                width: DesignTokens.Spacing.xs,
-                height: DesignTokens.Spacing.md,
-                cornerRadius: DesignTokens.CornerRadius.xs
-            )
+            if !isBesideDetail { RowChevron().hidden() }
         }
         .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
         .frame(minHeight: DesignTokens.ListRow.minHeight)
@@ -245,6 +225,8 @@ struct TemplateRow: View {
     var isShownBesideList: Bool?
     let onTap: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         if let isShownBesideList {
             rowContent
@@ -259,33 +241,25 @@ struct TemplateRow: View {
     }
 
     private var rowContent: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        // At accessibility sizes the disponible goes under the name: beside it, the name, its tag
+        // and the line count were each cut to two letters.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let lineLimit = stacks ? nil : 1
+        return HStack(spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                 Text(template.name)
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                if let subtitle = template.subtitle(lineCount: summary?.lineCount) {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                }
+                    .lineLimit(lineLimit)
+                subtitle
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(lineLimit)
+                if stacks { availableBlock(alignment: .leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let available = summary?.available {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(verbatim: available.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(available < 0 ? Color.financialOverBudget : Color.textPrimary)
-                        .lineLimit(1)
-                        .sensitiveAmount()
-                    Text("disponible")
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
+            if !stacks { availableBlock(alignment: .trailing) }
 
             // A chevron promises a push; beside the page, the row only selects.
             if isShownBesideList == nil {
@@ -294,6 +268,41 @@ struct TemplateRow: View {
         }
         .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
         .frame(minHeight: DesignTokens.ListRow.minHeight)
+    }
+
+    @ViewBuilder
+    private func availableBlock(alignment: HorizontalAlignment) -> some View {
+        if let available = summary?.available {
+            VStack(alignment: alignment, spacing: DesignTokens.Spacing.dividerGap) {
+                Text(verbatim: available.asAmount(for: currency))
+                    .font(PulpeTypography.rowAmount)
+                    .foregroundStyle(available < 0 ? Color.financialOverBudget : Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .sensitiveAmount()
+                Text("disponible")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+    }
+
+    /// The default model wears its flag as a tag (V2 `.p-def`), then its line count.
+    @ViewBuilder
+    private var subtitle: some View {
+        if template.isDefaultTemplate {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap))
+                : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
+            layout {
+                FactChip(label: AppLocale.string("Par défaut"), tone: .accent)
+                if let lineCount = summary?.lineCount {
+                    Text("\(lineCount) lignes")
+                }
+            }
+        } else if let subtitle = template.subtitle(lineCount: summary?.lineCount) {
+            Text(subtitle)
+        }
     }
 }
 
@@ -312,8 +321,17 @@ final class TemplateListViewModel {
     private(set) var isLoading = false
     private(set) var error: Error?
 
-    private let templateService = TemplateService.shared
+    private let templateService: any TemplateServicing
     private var lastLoadTime: Date?
+
+    init(templateService: any TemplateServicing = TemplateService.shared) {
+        self.templateService = templateService
+    }
+
+    /// Nothing to list yet, and not because there is nothing.
+    var isAwaitingFirstLoad: Bool {
+        lastLoadTime == nil && templates.isEmpty && error == nil
+    }
 
     var isLimitReached: Bool {
         templates.count >= AppConfiguration.maxTemplates
@@ -344,10 +362,10 @@ final class TemplateListViewModel {
                 try await DesignTokens.Animation.ensureMinimumSkeletonTime(since: loadStart)
             }
 
-            templates = fetched
+            templates = fetched.defaultFirst
             summaries = fetchedSummaries
             lastLoadTime = Date()
-        } catch is CancellationError {
+        } catch where error.isCancellationOrURLCancellation {
             // Task was cancelled, don't update error state
         } catch {
             self.error = error
@@ -360,9 +378,11 @@ final class TemplateListViewModel {
         await withTaskGroup(of: (String, Summary?).self) { group in
             for template in templates {
                 group.addTask {
-                    let lines = try? await self.templateService.getTemplateLines(templateId: template.id)
-                    return (template.id, lines.map {
-                        Summary(lineCount: $0.count, available: TemplatePresentation.Split(lines: $0).available)
+                    let sides = try? await self.templateService.getTemplateLinesBySide(templateId: template.id)
+                    return (template.id, sides.map {
+                        Summary(
+                            lineCount: $0.lineCount, available: TemplatePresentation.Split(lines: $0.data).available
+                        )
                     })
                 }
             }
@@ -381,7 +401,7 @@ final class TemplateListViewModel {
 
 #Preview {
     NavigationStack {
-        TemplateListView()
+        TemplateListView(viewModel: TemplateListViewModel())
     }
     .environment(AppState())
     .environment(UserSettingsStore())

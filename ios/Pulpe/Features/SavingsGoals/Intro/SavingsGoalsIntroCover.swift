@@ -21,7 +21,38 @@ struct SavingsGoalsIntroCover: View {
                     .sheetDismissLinkStyle()
                     .accessibilityHint("Ferme l'introduction")
             }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
 
+            // A cover cannot be swiped away: at the largest text sizes the example scrolls between
+            // the two buttons, or neither can be reached and the page never closes.
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: DesignTokens.Spacing.xxl) {
+                    pitch
+                    Spacer(minLength: 0)
+                }
+                ScrollView { pitch }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+
+            Button("Créer mon objectif") {
+                AnalyticsService.shared.capture(.savingsGoalsIntroCompleted)
+                onComplete(true)
+            }
+            .primaryButtonStyle()
+            .padding(.horizontal, DesignTokens.Spacing.xl)
+        }
+        .padding(.bottom, DesignTokens.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pulpeBackground()
+        .trackScreen("SavingsGoals_Intro")
+        .onAppear {
+            AnalyticsService.shared.capture(.savingsGoalsIntroViewed)
+            hasAppeared = true
+        }
+    }
+
+    private var pitch: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
             IntroExampleGoalCard(currency: currency, filled: hasAppeared)
                 .opacity(hasAppeared ? 1 : 0)
                 .offset(y: hasAppeared || reduceMotion ? 0 : DesignTokens.Spacing.lg)
@@ -29,7 +60,7 @@ struct SavingsGoalsIntroCover: View {
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Text("Ce projet, tu vas l'atteindre")
-                    .font(PulpeTypography.onboardingTitle)
+                    .font(PulpeTypography.introTitle)
                     .foregroundStyle(Color.textPrimary)
                 Text("""
                     Voyage, appart, coussin de sécurité… donne-lui un montant et une date. Je calcule ce \
@@ -42,24 +73,8 @@ struct SavingsGoalsIntroCover: View {
             .accessibilityElement(children: .combine)
             .opacity(hasAppeared ? 1 : 0)
             .animation(entrance(step: 1), value: hasAppeared)
-
-            Spacer(minLength: 0)
-
-            Button("Créer mon objectif") {
-                AnalyticsService.shared.capture(.savingsGoalsIntroCompleted)
-                onComplete(true)
-            }
-            .primaryButtonStyle()
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.bottom, DesignTokens.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pulpeBackground()
-        .trackScreen("SavingsGoals_Intro")
-        .onAppear {
-            AnalyticsService.shared.capture(.savingsGoalsIntroViewed)
-            hasAppeared = true
-        }
     }
 
     /// Reduce Motion keeps a short fade, never a hard cut.
@@ -76,44 +91,46 @@ struct SavingsGoalsIntroCover: View {
 
 /// The example card: « Voyage » tagged « Exemple », 2'400 saved on 6'000, the bar
 /// that fills once the page shows, and the two grey tiles of a real goal.
-private struct IntroExampleGoalCard: View {
+struct IntroExampleGoalCard: View {
     let currency: SupportedCurrency
     let filled: Bool
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let saved: Decimal = 2400
     private let target: Decimal = 6000
     private let monthly: Decimal = 400
 
-    /// The deadline the figures imply: (6'000 − 2'400) / 400 = 9 months from now.
     private var deadline: String {
-        let date = Calendar.current.date(byAdding: .month, value: 9, to: .now) ?? .now
+        Self.deadline(from: .now)
+    }
+
+    /// The deadline the figures imply: (6'000 − 2'400) / 400 = 9 months, this one included.
+    static func deadline(from now: Date) -> String {
+        let date = Calendar.current.date(byAdding: .month, value: 8, to: now) ?? now
         return Formatters.shortMonthYear.string(from: date)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            HStack(alignment: .firstTextBaseline) {
+            let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+            layout {
                 Text("Voyage")
                     .font(PulpeTypography.cardTitle)
                     .foregroundStyle(Color.textPrimary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                GoalFactChip(label: AppLocale.string("Exemple"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FactChip(label: AppLocale.string("Exemple"))
             }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                (Text(verbatim: saved.asAmount(for: currency))
-                    .font(PulpeTypography.bigAmount)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.bigCurrencySuffix))
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
+                HeroAmount(amount: saved, currency: currency, isHighlighted: true, size: .compact)
                 Text("sur \(target.asAmount(for: currency))")
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
             }
 
-            GoalProgressTrack(fraction: filled ? 0.4 : 0)
+            GoalProgressTrack(fraction: filled ? 0.4 : 0, fill: .gaugeRemaining, track: .chartAreaShort)
                 .frame(height: DesignTokens.ProgressBar.thickHeight)
 
             HeroMetricTileRow {

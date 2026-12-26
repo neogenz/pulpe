@@ -1520,7 +1520,7 @@
       "redistribute": "Répartir sur les mois restants",
       "redistributeHint": "Répartit le montant restant sur tes mois ouverts pour atteindre ta cible.",
       "redistributeDone": "Réparti — {{ perMonth }} par mois sur les mois ouverts.",
-      "redistributeVariableDone": "Réparti — les montants varient légèrement selon les mois.",
+      "redistributeVariableDone": "Réparti — les montants varient selon les mois.",
       "redistributeNoop": "Aucun mois ouvert à réajuster.",
       "revert": "Réinitialiser",
       "reverted": "Plan actuel restauré.",

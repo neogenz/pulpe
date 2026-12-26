@@ -18,10 +18,15 @@ struct RecoveryKeyConsentDialog: View {
                     .transition(.opacity)
                     .accessibilityHidden(true)
 
-                card
-                    .transition(reduceMotion
-                        ? .opacity
-                        : .scale(scale: DesignTokens.Entry.dialogEntranceScale).combined(with: .opacity))
+                // At the largest text sizes the card is taller than the screen: it scrolls, or
+                // « Plus tard » stays out of reach and the app cannot be opened.
+                ViewThatFits(in: .vertical) {
+                    card
+                    ScrollView { card.frame(maxWidth: .infinity) }
+                }
+                .transition(reduceMotion
+                    ? .opacity
+                    : .scale(scale: DesignTokens.Entry.dialogEntranceScale).combined(with: .opacity))
             }
         }
         .animation(DesignTokens.Animation.smoothEaseOut, value: isPresented)
@@ -29,8 +34,8 @@ struct RecoveryKeyConsentDialog: View {
 
     private var card: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
-            Image(systemName: "key")
-                .font(PulpeTypography.labelLargeBold)
+            Image(systemName: "key.horizontal")
+                .font(.system(size: DesignTokens.Entry.dialogIconGlyph, weight: .semibold))
                 .foregroundStyle(Color.accentInk)
                 .frame(width: DesignTokens.Entry.dialogIconDisc, height: DesignTokens.Entry.dialogIconDisc)
                 .background(Color.accentWash, in: .circle)
@@ -39,6 +44,7 @@ struct RecoveryKeyConsentDialog: View {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text("Créer ta clé de récupération ?")
                     .font(PulpeTypography.cardTitle)
+                    .keepsWordsWhole(in: AppLocale.string("Créer ta clé de récupération ?"))
                     .foregroundStyle(Color.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Text("""
@@ -65,8 +71,12 @@ struct RecoveryKeyConsentDialog: View {
         .padding(.top, DesignTokens.Spacing.xl)
         .padding(.bottom, DesignTokens.Spacing.md)
         .frame(maxWidth: DesignTokens.Entry.dialogMaxWidth)
-        .background(Color.appBackground, in: .rect(cornerRadius: DesignTokens.CornerRadius.md))
-        .shadow(DesignTokens.Shadow.elevated)
+        .background {
+            // On the card's shape alone: on the whole card, the texts and the button cast it too.
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
+                .fill(Color.dialogSurface)
+                .shadow(DesignTokens.Shadow.elevated)
+        }
         .padding(.horizontal, DesignTokens.Spacing.xxl)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
