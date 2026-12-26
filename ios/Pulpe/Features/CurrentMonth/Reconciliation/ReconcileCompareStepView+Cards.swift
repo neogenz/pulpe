@@ -165,6 +165,7 @@ extension ReconcileCompareStepView {
 
     /// Checking and unchecking take the same path, so a refusal restores the row the same way.
     func toggle(_ suggestion: Suggestion, isChecked: Bool) async {
+        ProductTips.checking.invalidate(reason: .actionPerformed)
         _ = await flow.check(
             suggestion, checked: !isChecked, realizedBalance: realizedBalance,
             reloadSeparated: reloadSeparated, reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
