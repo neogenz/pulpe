@@ -19,7 +19,7 @@ struct ResolvePostAuthOrThrowTests {
     @Test("unauthenticatedSessionExpired throws sessionExpired AND leaves authState unauthenticated")
     func unauthenticatedSessionExpired_throwsAndUnauthenticatesUser() async throws {
         let resolver = StubResolver(destination: .unauthenticatedSessionExpired)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         await #expect(throws: AuthServiceError.sessionExpired) {
             try await sut.resolvePostAuthOrThrow(user: user)
@@ -33,7 +33,7 @@ struct ResolvePostAuthOrThrowTests {
     @Test("needsPinEntry routes to PIN entry without throwing")
     func needsPinEntry_doesNotThrow() async throws {
         let resolver = StubResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         try await sut.resolvePostAuthOrThrow(user: user)
 
@@ -43,7 +43,7 @@ struct ResolvePostAuthOrThrowTests {
     @Test("needsPinSetup with pendingOnboardingData routes to PIN setup without throwing")
     func needsPinSetup_withPendingOnboarding_doesNotThrow() async throws {
         let resolver = StubResolver(destination: .needsPinSetup)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
         sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
 
         try await sut.resolvePostAuthOrThrow(user: user)
@@ -54,7 +54,7 @@ struct ResolvePostAuthOrThrowTests {
     @Test("vaultCheckFailed routes to PIN entry without throwing (transient failure → safe fallback)")
     func vaultCheckFailed_doesNotThrow() async throws {
         let resolver = StubResolver(destination: .vaultCheckFailed)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         try await sut.resolvePostAuthOrThrow(user: user)
 

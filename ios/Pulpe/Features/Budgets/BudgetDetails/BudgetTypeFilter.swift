@@ -54,8 +54,8 @@ enum BudgetLineKindFilter: String, CaseIterable, Identifiable {
 
 // MARK: - Counts
 
-/// Per-état item counts displayed in the leading icon's contextual menu.
-/// Pre-computed by the view model AFTER the type filter so each option mirrors
+/// Per-état item counts displayed on the filter chips.
+/// Pre-computed by the projector AFTER the type filter so each option mirrors
 /// "what tapping this would show" given the current type filter.
 struct CheckedFilterCounts: Equatable {
     let unchecked: Int

@@ -40,12 +40,6 @@ extension MovementSheet {
         isEditing || (savingsOriginRule.isOffered && isFromSavings) || realization != nil
     }
 
-    var availableOnSelectedLine: Decimal? {
-        selectedLine.map {
-            BudgetFormulas.calculateConsumption(for: $0, transactions: context.allTransactions).available
-        }
-    }
-
     // MARK: - Question
 
     @ViewBuilder

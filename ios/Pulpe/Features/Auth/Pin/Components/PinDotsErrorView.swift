@@ -1,7 +1,6 @@
 import SwiftUI
 
 /// Composite view: PIN dots + optional error message with animated transition.
-/// Replaces duplicated VStack pattern across PinEntry, PinSetup, PinRecovery, and ChangePin views.
 struct PinDotsErrorView: View {
     let enteredCount: Int
     let maxDigits: Int

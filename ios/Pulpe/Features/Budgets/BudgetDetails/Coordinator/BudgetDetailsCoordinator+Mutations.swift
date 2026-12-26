@@ -224,7 +224,7 @@ extension BudgetDetailsCoordinator {
     /// source intact and the detail page open.
     func spreadBudgetLineFromExisting(
         lineId: String,
-        periods: [SpreadFromExistingPeriod],
+        periods: [BudgetPeriod],
         context: ToastContext
     ) async {
         syncStore.setLoading(true)
@@ -244,7 +244,7 @@ extension BudgetDetailsCoordinator {
     /// source is a transaction (removed locally), the N tranches are budget lines.
     func spreadTransactionFromExisting(
         txId: String,
-        periods: [SpreadFromExistingPeriod],
+        periods: [BudgetPeriod],
         context: ToastContext
     ) async {
         syncStore.setLoading(true)

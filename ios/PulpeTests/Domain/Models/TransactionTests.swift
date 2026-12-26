@@ -89,7 +89,7 @@ struct TransactionTests {
     @Test func amount_handlesCHFFormatting() throws {
         let decimalValue = try #require(Decimal(string: "1234.56"))
         let transaction = TestDataFactory.createTransaction(amount: decimalValue)
-        let formatted = transaction.amount.asCHF
+        let formatted = transaction.amount.asCurrency(.chf)
         // Swiss locale uses apostrophe as thousands separator (either ' or ')
         let hasThousandsSeparator = formatted.contains("1'234") || formatted.contains("1\u{2019}234")
         #expect(hasThousandsSeparator)

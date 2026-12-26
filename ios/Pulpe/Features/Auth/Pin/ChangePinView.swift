@@ -134,12 +134,12 @@ final class ChangePinViewModel {
     // MARK: - Public State
 
     private(set) var step: ChangePinStep = .enterOldPin
-    private(set) var digits: [Int] = []
-    private(set) var isError = false
-    private(set) var errorMessage: String?
-    private(set) var isProcessing = false
+    var digits: [Int] { entry.digits }
+    var isProcessing: Bool { entry.isSubmitting }
+    var isError: Bool { entry.isError }
+    var errorMessage: String? { entry.errorMessage }
+    var hapticError: Bool { entry.hapticError }
     private(set) var hapticSuccess = false
-    private(set) var hapticError = false
     private(set) var recoveryKey: String?
     private(set) var completedWithoutRecovery = false
 
@@ -155,16 +155,12 @@ final class ChangePinViewModel {
 
     var biometricEnabled = false
 
-    private var pinString: String {
-        digits.map(String.init).joined()
-    }
-
     // MARK: - Private
 
     private static let logger = Logger(subsystem: "com.pulpe.app", category: "ChangePinViewModel")
     private var oldClientKeyHex: String?
     private var cachedSalt: EncryptionSaltResponse?
-    private var errorResetTask: Task<Void, Never>?
+    private let entry = PinDigitEntry()
     private let cryptoService: any PinCryptoKeyDerivation
     private let encryptionAPI: any PinEncryptionChangePin
     private let clientKeyManager: any PinClientKeyStorage
@@ -184,27 +180,11 @@ final class ChangePinViewModel {
     // MARK: - Actions
 
     func appendDigit(_ digit: Int) {
-        guard digits.count < pinLength, !isProcessing, !isError else { return }
-        digits.append(digit)
-
-        guard digits.count == pinLength else { return }
-        // Locks the numpad for the whole auto-submission, settle beat included.
-        isProcessing = true
-        Task { await autoSubmit() }
+        entry.append(digit, submit: handlePinComplete)
     }
 
     func deleteLastDigit() {
-        guard !digits.isEmpty, !isProcessing else { return }
-        digits.removeLast()
-        clearError()
-    }
-
-    /// Lets the last dot land on screen before the step swaps or the error
-    /// fires — the beat the validate button used to provide.
-    private func autoSubmit() async {
-        defer { isProcessing = false }
-        try? await Task.sleep(for: DesignTokens.Animation.pinAutoSubmitSettle)
-        await handlePinComplete()
+        entry.deleteLast()
     }
 
     // MARK: - Flow
@@ -223,20 +203,18 @@ final class ChangePinViewModel {
     func goBack() {
         guard !isProcessing else { return }
         step = .enterOldPin
-        digits = []
+        entry.clear()
         oldClientKeyHex = nil
         cachedSalt = nil
-        clearError()
+        entry.clearError()
     }
 
     // MARK: - Old PIN Validation
 
     private func validateOldPin() async {
-        defer { isProcessing = false }
-
         do {
             let result = try await PinValidation.deriveValidateAndStore(
-                pin: pinString,
+                pin: entry.pin,
                 cryptoService: cryptoService,
                 encryptionAPI: encryptionAPI,
                 clientKeyManager: clientKeyManager
@@ -246,14 +224,14 @@ final class ChangePinViewModel {
             hapticSuccess.toggle()
             withAnimation(DesignTokens.Animation.stepTransition) {
                 step = .enterNewPin
-                digits = []
+                entry.clear()
             }
         } catch let error as APIError {
             handleAPIError(error)
         } catch let error as CryptoServiceError {
             handleCryptoError(error)
         } catch {
-            showError(AppLocale.string("Erreur inattendue, réessaie"))
+            entry.showError(AppLocale.string("Erreur inattendue, réessaie"))
         }
     }
 
@@ -263,21 +241,20 @@ final class ChangePinViewModel {
         guard let oldClientKeyHex, let cachedSalt else { return }
 
         step = .processing
-        defer { isProcessing = false }
 
         var newClientKeyHex: String?
 
         do {
             let result = try await PinValidation.derive(
-                pin: pinString,
+                pin: entry.pin,
                 cachedSalt: cachedSalt,
                 cryptoService: cryptoService
             )
 
             guard result.clientKeyHex != oldClientKeyHex else {
                 step = .enterNewPin
-                digits = []
-                showError(AppLocale.string("Le nouveau code doit être différent"))
+                entry.clear()
+                entry.showError(AppLocale.string("Le nouveau code doit être différent"))
                 return
             }
 
@@ -306,7 +283,7 @@ final class ChangePinViewModel {
             self.oldClientKeyHex = nil
             self.cachedSalt = nil
             step = .enterNewPin
-            showError(AppLocale.string("Erreur inattendue, réessaie"))
+            entry.showError(AppLocale.string("Erreur inattendue, réessaie"))
         }
     }
 
@@ -324,35 +301,16 @@ final class ChangePinViewModel {
 
     private func handleAPIError(_ error: APIError) {
         Self.logger.warning("API error during PIN change: \(String(describing: error))")
-        showError(error.pinValidationMessage)
+        entry.showError(error.pinValidationMessage)
     }
 
     private func handleCryptoError(_ error: CryptoServiceError) {
         Self.logger.error("Crypto error during PIN change: \(String(describing: error))")
-        showError(error.pinUserMessage)
-    }
-
-    private func showError(_ message: String) {
-        errorMessage = message
-        isError = true
-        digits = []
-        hapticError.toggle()
-
-        errorResetTask?.cancel()
-        errorResetTask = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            clearError()
-        }
+        entry.showError(error.pinUserMessage)
     }
 
     func clearRecoveryKey() {
         recoveryKey = nil
-    }
-
-    private func clearError() {
-        isError = false
-        errorMessage = nil
     }
 }
 

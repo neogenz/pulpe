@@ -7,9 +7,6 @@ enum SeparatedGuideStep: Int, CaseIterable {
     var next: SeparatedGuideStep? { Self(rawValue: rawValue + 1) }
 }
 
-/// Alias for the views the iOS redesign branch owns; to inline once it has merged.
-typealias SeparatedGuideSource = StepGuideSource
-
 /// How one opening of the guide ended.
 enum SeparatedGuideOutcome: StepGuideOutcome {
     /// « Compris », the last scene's button.

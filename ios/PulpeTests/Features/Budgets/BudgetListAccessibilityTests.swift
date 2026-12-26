@@ -19,7 +19,7 @@ struct BudgetListAccessibilityTests {
 
     @Test func chfPositiveAmountIncludesNoSign() {
         let amount: Decimal = 5158.70
-        let formatted = amount.asCHF
+        let formatted = amount.asCurrency(.chf)
 
         #expect(!formatted.hasPrefix("-"))
         #expect(formatted.contains("5"))
@@ -27,14 +27,14 @@ struct BudgetListAccessibilityTests {
 
     @Test func chfNegativeAmountIncludesMinusSign() {
         let amount: Decimal = -1970.90
-        let formatted = amount.asCHF
+        let formatted = amount.asCurrency(.chf)
 
         #expect(formatted.contains("-"))
     }
 
     @Test func chfZeroAmountFormatsCorrectly() {
         let amount: Decimal = 0
-        let formatted = amount.asCHF
+        let formatted = amount.asCurrency(.chf)
 
         #expect(!formatted.isEmpty)
     }
@@ -43,44 +43,6 @@ struct BudgetListAccessibilityTests {
         #expect(Decimal(5_000).asCurrency(.chf) == "5’000 CHF")
         #expect(Decimal(string: "0.05")?.asCurrency(.chf) == "0.05 CHF")
         #expect(Decimal(string: "0.05")?.asCurrency(.eur) == "0,05 €")
-    }
-
-    // MARK: - Date.isPast (used for month row styling)
-
-    @Test func isPastWithPastMonthReturnsTrue() {
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        // A month in the past
-        if currentMonth > 1 {
-            #expect(Date.isPast(month: currentMonth - 1, year: currentYear))
-        } else {
-            #expect(Date.isPast(month: 12, year: currentYear - 1))
-        }
-    }
-
-    @Test func isPastWithCurrentMonthReturnsFalse() {
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        #expect(!Date.isPast(month: currentMonth, year: currentYear))
-    }
-
-    @Test func isPastWithFutureMonthReturnsFalse() {
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        if currentMonth < 12 {
-            #expect(!Date.isPast(month: currentMonth + 1, year: currentYear))
-        } else {
-            #expect(!Date.isPast(month: 1, year: currentYear + 1))
-        }
     }
 
     // MARK: - Month row identifiers (The One Ledger Rule)
@@ -99,8 +61,8 @@ struct BudgetListAccessibilityTests {
         let response = BudgetGenerateResponse(
             budgets: [],
             skippedMonths: [
-                BudgetGenerateSkippedPeriod(month: 9, year: 2026),
-                BudgetGenerateSkippedPeriod(month: 10, year: 2026),
+                BudgetPeriod(month: 9, year: 2026),
+                BudgetPeriod(month: 10, year: 2026),
             ]
         )
         let message = BudgetGenerationResultAnnouncement.message(for: response)

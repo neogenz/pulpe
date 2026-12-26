@@ -14,13 +14,13 @@ struct AppStateLogoutTests {
         biometricEnabled: Bool = false,
         biometricCapability: @escaping @Sendable () -> Bool = { false }
     ) -> AppState {
-        AppState(
+        AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: destination),
             biometricPreferenceStore: biometricEnabled
                 ? AppStateTestFactory.biometricEnabledStore()
                 : AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: biometricCapability
-        )
+        ))
     }
 
     // MARK: - Basic Logout Tests

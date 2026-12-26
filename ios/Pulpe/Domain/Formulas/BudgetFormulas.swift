@@ -9,7 +9,7 @@ enum BudgetFormulas {
     // MARK: - Display Budget Lines
 
     /// Budget lines augmented with a virtual rollover line when rollover != 0.
-    /// Shared by CurrentMonthStore and BudgetDetailsViewModel.
+    /// Shared by CurrentMonthStore and BudgetDataStore.
     static func displayBudgetLines(base: [BudgetLine], budget: Budget?) -> [BudgetLine] {
         guard let budget, let rollover = budget.rollover, rollover != 0 else { return base }
         let rolloverLine = BudgetLine.rolloverLine(

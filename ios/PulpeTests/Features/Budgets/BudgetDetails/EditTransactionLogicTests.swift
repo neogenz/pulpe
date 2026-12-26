@@ -5,32 +5,6 @@ import Testing
 @Suite("EditTransactionLogic Tests")
 @MainActor
 struct EditTransactionLogicTests {
-    // MARK: - Form Validation Logic
-
-    struct FormCase: CustomTestStringConvertible {
-        let testDescription: String
-        var name = "Groceries"
-        var amount: Decimal? = 50
-        var isLoading = false
-        let isValid: Bool
-    }
-
-    @Test("The form can be sent with a name and an amount above zero, once loading ends", arguments: [
-        FormCase(testDescription: "valid inputs", isValid: true),
-        FormCase(testDescription: "empty name", name: "", isValid: false),
-        FormCase(testDescription: "whitespace-only name", name: "   ", isValid: false),
-        FormCase(testDescription: "zero amount", amount: 0, isValid: false),
-        FormCase(testDescription: "nil amount", amount: nil, isValid: false),
-        FormCase(testDescription: "negative amount", amount: -10, isValid: false),
-        FormCase(testDescription: "loading", isLoading: true, isValid: false),
-        FormCase(testDescription: "name with leading and trailing spaces", name: "  Groceries  ", isValid: true),
-    ])
-    func isFormValid(form: FormCase) {
-        let result = EditTransactionLogic.isFormValid(name: form.name, amount: form.amount, isLoading: form.isLoading)
-
-        #expect(result == form.isValid)
-    }
-
     // MARK: - Savings-goal origin invariants (PUL-329)
 
     /// The origin is set once, at creation, and the server rejects a kind change

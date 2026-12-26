@@ -13,20 +13,20 @@ struct AppFlowEventRoutingTests {
 
     /// Creates an AppState that is still loading.
     private func makeSUT() -> AppState {
-        AppState(
+        AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
     }
 
     /// Creates an AppState that is fully authenticated.
     private func makeAuthenticatedSUT() async -> AppState {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
         return sut
@@ -34,11 +34,11 @@ struct AppFlowEventRoutingTests {
 
     /// Creates an AppState in locked (needsPinEntry) state.
     private func makeLockedSUT() async -> AppState {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         return sut
     }

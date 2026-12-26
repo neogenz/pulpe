@@ -13,7 +13,7 @@ struct AppStateModalBiometricInteractionTests {
         destination: PostAuthDestination = .needsPinEntry(needsRecoveryKeyConsent: false),
         onAuthenticate: (@Sendable () async throws -> Void)? = nil
     ) -> AppState {
-        AppState(
+        AppState(dependencies: .init(
             postAuthResolver: ModalStubResolver(destination: destination),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: false),
@@ -22,7 +22,7 @@ struct AppStateModalBiometricInteractionTests {
             biometricCapability: { true },
             biometricAuthenticate: onAuthenticate ?? { },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
     }
 
     // MARK: - Test 1: Single prompt after PIN entry
@@ -87,7 +87,7 @@ struct AppStateModalBiometricInteractionTests {
     @Test("Double rapid enterAuthenticated calls produce exactly one biometric authenticate call")
     func doubleTrigger_coalescedByInflightGuard() async throws {
         let spy = SlowModalAuthSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: ModalStubResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: false),
@@ -96,7 +96,7 @@ struct AppStateModalBiometricInteractionTests {
             biometricCapability: { true },
             biometricAuthenticate: { await spy.recordAndWait() },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         await sut.resolvePostAuth(user: user)
         try #require(sut.authState == .needsPinEntry)

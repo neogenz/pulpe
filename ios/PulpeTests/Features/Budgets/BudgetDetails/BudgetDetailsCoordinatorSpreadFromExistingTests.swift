@@ -10,8 +10,8 @@ import Testing
 struct SpreadFromExistingCoordinatorTests {
     private let budgetId = "test-budget"
 
-    private func period(_ month: Int) -> SpreadFromExistingPeriod {
-        SpreadFromExistingPeriod(year: 2026, month: month)
+    private func period(_ month: Int) -> BudgetPeriod {
+        BudgetPeriod(month: month, year: 2026)
     }
 
     private func toast() -> (ToastManager, ToastContext) {

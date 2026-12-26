@@ -1106,16 +1106,16 @@ Ce qui est **perdu** :
 **Workflow** : Réglages > Compte > Désactiver Face ID
 
 **Détail technique** :
-1. `authService.clearBiometricTokens()` → efface `biometric_access_token`, `biometric_refresh_token`, `biometric_client_key`
+1. `enrollmentPolicy.markUserExplicitlyDisabled()` → retient le refus de l'utilisateur
 2. `clientKeyManager.disableBiometric()` → efface `biometric_client_key` du Keychain
 3. `biometricEnabled = false` → persisté dans le Keychain via `BiometricPreferenceStore`
 
 **Critères** :
-- Les tokens biométriques et le client key biométrique sont effacés du keychain
+- Le client key biométrique est effacé du keychain
 - Au prochain lancement, le PIN est demandé (pas de Face ID)
 - Au prochain background lock : seul le PIN sera demandé
 - Le bouton Face ID disparaît du numpad PinEntryView
-- L'alerte d'activation peut réapparaître après la prochaine saisie de PIN
+- L'alerte d'activation ne réapparaît plus d'elle-même : Face ID se réactive depuis les réglages
 
 ### 12.18 Code PIN oublié — recovery (RG-007)
 
@@ -1139,10 +1139,10 @@ Ce qui est **perdu** :
 3. `AuthService.beginPasswordRecovery(from: url)` crée une session de recovery Supabase
 4. `AuthService.updatePassword(newPassword)` met à jour le mot de passe
 5. `completePasswordResetFlow()` :
-   a. `authService.logout()` → révoque les tokens
-   b. `clearBiometricTokens()` → nettoie tout le Keychain biométrique
-   c. `clientKeyManager.clearAll()` → efface toutes les clés (cache + régulier + biométrique)
-   d. `biometricEnabled = false`
+   a. `authService.logout(scope: .global)` → révoque toutes les sessions
+   b. `biometric.disable()` → efface `biometric_client_key` et passe `biometricEnabled` à `false`
+   c. `clientKeyManager.clearSession()` → efface le client key (cache + Keychain)
+   d. `resetSession(.passwordReset)` → vide les stores et ramène à l'écran de login
 
 **Critères** :
 - Si l'utilisateur est déjà authentifié et clique un deep link reset password : le deep link est ignoré silencieusement (pas de logout surprise)
@@ -1161,7 +1161,7 @@ Ce qui est **perdu** :
 **Détail technique** :
 - **Rafraîchissement automatique** : le SDK Supabase rafraîchit les tokens à chaque accès à `supabase.auth.session`
 - **Clé client périmée** : notification `.clientKeyCheckFailed` → `handleStaleClientKey()` → efface toutes les clés → `authState = .needsPinEntry`
-- **401 non-récupérable en cours de session** : `APIClient.refreshTokenAndRetry()` échoue → `AuthService.shared.logout()` + notification `.sessionExpired` → `RootView.onReceive` → `appState.send(.sessionExpired)` → `resetSession(.sessionExpiry)` → `clearSession()`, `currentUser = nil`, `authState = .unauthenticated`, stores reset atomiquement via `SessionDataResetting`, `biometricError = "Ta session a expiré, reconnecte-toi"`
+- **401 non-récupérable en cours de session** : `APIClient.refreshTokenForRetry()` échoue → `AuthService.shared.logout()` + notification `.sessionExpired` → `RootView.onReceive` → `appState.send(.sessionExpired)` → `resetSession(.sessionExpiry)` → `clearSession()`, `currentUser = nil`, `authState = .unauthenticated`, stores reset atomiquement via `SessionDataResetting`, `biometricError = "Ta session a expiré, reconnecte-toi"`
 - **Refresh token invalide au cold start** : `PostAuthResolver` détecte un 401 sur vault-status → tente un refresh → si échec → `.unauthenticatedSessionExpired`
 
 **Critères** :

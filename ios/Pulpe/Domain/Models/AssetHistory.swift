@@ -45,16 +45,12 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
         if case .snapshot = kind { true } else { false }
     }
 
-    init(sourceId: String, at: Date, kind: Kind) {
-        self.sourceId = sourceId
-        self.at = at
-        self.kind = kind
-    }
-
     private enum CodingKeys: String, CodingKey {
         case type, id, at, value, name, effect, supersededAt, transfer
     }
+}
 
+extension AssetHistoryEntry {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sourceId = try container.decode(String.self, forKey: .id)

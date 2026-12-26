@@ -11,11 +11,11 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("enableBiometric with no biometric capability returns false")
     func enableBiometric_noBiometricCapability_returnsFalse() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         let result = await sut.enableBiometric()
 
@@ -27,14 +27,14 @@ struct AppStateBiometricEnableDisableTests {
     func enableBiometric_userDeniedPrompt_returnsFalse() async {
         struct DenialError: Error {}
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { true },
             biometricAuthenticate: {
                 throw DenialError()
             },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         let result = await sut.enableBiometric()
 
@@ -44,12 +44,12 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("enableBiometric without a resolved client key returns false")
     func enableBiometric_missingClientKey_returnsFalse() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { true },
             biometricAuthenticate: { }, // succeeds
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         let result = await sut.enableBiometric()
 
@@ -61,11 +61,11 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("disableBiometric clears biometric enabled flag")
     func disableBiometric_clearsBiometricEnabled() async throws {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             biometricCapability: { true },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -78,10 +78,10 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("disableBiometric with already disabled biometric remains false")
     func disableBiometric_alreadyDisabled_remainsFalse() async throws {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         try #require(sut.biometricEnabled == false, "Setup: biometric should be disabled initially")
 
@@ -94,11 +94,11 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("enable then disable biometric in sequence")
     func enableThenDisable_biometricToggles() async throws {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { true },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         try #require(sut.biometricEnabled == false, "Setup: start with biometric disabled")
 
@@ -114,11 +114,11 @@ struct AppStateBiometricEnableDisableTests {
 
     @Test("disableBiometric clears biometric availability with stored credentials")
     func disableBiometric_clearsCredentialsAvailability() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             biometricCapability: { true },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -133,7 +133,7 @@ struct AppStateBiometricEnableDisableTests {
     @Test("automatic biometric enrollment concurrency triggers only one OS prompt")
     func automaticEnrollmentConcurrency_triggersSinglePrompt() async throws {
         let authSpy = ConcurrentBiometricAuthSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { true },
@@ -141,7 +141,7 @@ struct AppStateBiometricEnableDisableTests {
                 await authSpy.recordCallAndDelay()
             },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         let user = UserInfo(id: "concurrency-user", email: "concurrency@pulpe.app", firstName: "Concurrent")
         await sut.resolvePostAuth(user: user)
@@ -159,7 +159,7 @@ struct AppStateBiometricEnableDisableTests {
     @Test("recovery key consent completion triggers automatic biometric enrollment once")
     func recoveryConsentCompletion_triggersAutomaticEnrollment() async throws {
         let authSpy = ConcurrentBiometricAuthSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { true },
@@ -167,7 +167,7 @@ struct AppStateBiometricEnableDisableTests {
                 await authSpy.recordCallAndDelay()
             },
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
 
         let user = UserInfo(id: "recovery-consent-user", email: "recovery-consent@pulpe.app", firstName: "Recovery")
         await sut.resolvePostAuth(user: user)

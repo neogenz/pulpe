@@ -12,18 +12,6 @@ struct BudgetMixedSection: View {
     let items: [BudgetDetailsScreenState.LineItem]
     /// Movements of this kind filed on no forecast, after the forecasts (V2 `Imprévu`).
     var free: [BudgetDetailsScreenState.FreeTransactionItem] = []
-    let currency: SupportedCurrency
-    /// Savings goal names keyed by goal id (PUL-12). Only the Épargne section
-    /// resolves a name; other kinds never carry a `savingsGoalId`.
-    let goalNamesById: [String: String]
-    let tagNamesById: [String: String]
-    /// The accounts of Mon patrimoine by id, to name the one a prévision is linked to.
-    let assetsById: [String: Asset]
-    /// The one line whose disc carries the checking tip popover, if any.
-    let checkingTipLineId: String?
-    let onPrepareTogglePointed: (BudgetLine) -> Bool
-    let onTap: (BudgetLine) -> Void
-    let onTogglePointed: (BudgetLine) -> Void
     /// Header total, already summed by the projector (plus the report on Revenus).
     var total: Decimal = 0
     /// The month carried over, as a row of Revenus. Not a prévision: no ring, no pointing.
@@ -31,46 +19,20 @@ struct BudgetMixedSection: View {
     /// Footer « Ajouter », preselecting this section's kind.
     var onAdd: (() -> Void)?
     var showsChevrons = false
+    let currency: SupportedCurrency
+    /// Savings goal names keyed by goal id (PUL-12). Only the Épargne section
+    /// resolves a name; other kinds never carry a `savingsGoalId`.
+    var goalNamesById: [String: String] = [:]
+    var tagNamesById: [String: String] = [:]
+    /// The accounts of Mon patrimoine by id, to name the one a prévision is linked to.
+    var assetsById: [String: Asset] = [:]
+    /// The one line whose disc carries the checking tip popover, if any.
+    var checkingTipLineId: String?
+    var onPrepareTogglePointed: (BudgetLine) -> Bool = { _ in true }
+    let onTap: (BudgetLine) -> Void
+    let onTogglePointed: (BudgetLine) -> Void
     var onTapMovement: (Transaction) -> Void = { _ in }
     var onToggleMovement: (Transaction) -> Void = { _ in }
-
-    init(
-        kind: TransactionKind,
-        items: [BudgetDetailsScreenState.LineItem],
-        free: [BudgetDetailsScreenState.FreeTransactionItem] = [],
-        total: Decimal = 0,
-        rollover: SectionRollover? = nil,
-        onAdd: (() -> Void)? = nil,
-        showsChevrons: Bool = false,
-        currency: SupportedCurrency,
-        goalNamesById: [String: String] = [:],
-        tagNamesById: [String: String] = [:],
-        assetsById: [String: Asset] = [:],
-        checkingTipLineId: String? = nil,
-        onPrepareTogglePointed: @escaping (BudgetLine) -> Bool = { _ in true },
-        onTap: @escaping (BudgetLine) -> Void,
-        onTogglePointed: @escaping (BudgetLine) -> Void,
-        onTapMovement: @escaping (Transaction) -> Void = { _ in },
-        onToggleMovement: @escaping (Transaction) -> Void = { _ in }
-    ) {
-        self.kind = kind
-        self.items = items
-        self.free = free
-        self.onTapMovement = onTapMovement
-        self.onToggleMovement = onToggleMovement
-        self.total = total
-        self.rollover = rollover
-        self.onAdd = onAdd
-        self.showsChevrons = showsChevrons
-        self.currency = currency
-        self.goalNamesById = goalNamesById
-        self.tagNamesById = tagNamesById
-        self.assetsById = assetsById
-        self.checkingTipLineId = checkingTipLineId
-        self.onPrepareTogglePointed = onPrepareTogglePointed
-        self.onTap = onTap
-        self.onTogglePointed = onTogglePointed
-    }
 
     /// O(1) lookup of the linked goal's name for a line, or `nil` when the line
     /// isn't tagged or the goal cache hasn't resolved the id yet.

@@ -52,11 +52,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: ResetScenario.allCases)
     func resetAlwaysClearsCore(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         await executeReset(sut, scenario: scenario)
 
@@ -68,11 +68,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.userLogout, .systemLogout, .passwordReset])
     func resetClearsNavigation(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "nav-user", email: "nav@pulpe.app", firstName: "Nav")
         await sut.resolvePostAuth(user: user)
@@ -89,11 +89,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.sessionExpiry, .recoverySessionExpiry])
     func resetPreservesNavigation(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "nav-preserve", email: "navp@pulpe.app", firstName: "NavP")
         await sut.resolvePostAuth(user: user)
@@ -112,11 +112,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.userLogout, .systemLogout])
     func resetClearsPostAuthError(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "err-user", email: "err@pulpe.app", firstName: "Err")
         await sut.resolvePostAuth(user: user)
@@ -130,11 +130,11 @@ struct AppStateResetMatrixTests {
     // MARK: - Manual Biometric Retry Flag
 
     @Test func sessionExpiry_resetsRecoveryFlowCoordinator() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "session-expiry", email: "session@pulpe.app", firstName: "Session")
         await sut.resolvePostAuth(user: user)
@@ -147,11 +147,11 @@ struct AppStateResetMatrixTests {
     }
 
     @Test func recoverySessionExpiry_resetsRecoveryFlowCoordinator() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "recovery-user", email: "recovery@pulpe.app", firstName: "Recovery")
         await sut.resolvePostAuth(user: user)
@@ -166,11 +166,11 @@ struct AppStateResetMatrixTests {
     }
 
     @Test func recoverySessionExpiry_setsManualBiometricRetry() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "retry-user", email: "retry@pulpe.app", firstName: "Retry")
         await sut.resolvePostAuth(user: user)
@@ -183,11 +183,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.userLogout, .systemLogout, .sessionExpiry, .passwordReset])
     func otherResets_doNotSetManualBiometricRetry(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         UserDefaults.standard.removeObject(forKey: Self.manualBiometricRetryRequiredKey)
 
@@ -201,11 +201,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.userLogout, .systemLogout, .passwordReset])
     func resetClearsBiometricError(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         let user = UserInfo(id: "bio-err", email: "bioerr@pulpe.app", firstName: "BioErr")
         await sut.resolvePostAuth(user: user)
@@ -218,11 +218,11 @@ struct AppStateResetMatrixTests {
 
     @Test(arguments: [ResetScenario.sessionExpiry, .recoverySessionExpiry])
     func expirySetsBiometricError(_ scenario: ResetScenario) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         await executeReset(sut, scenario: scenario)
 
@@ -235,7 +235,7 @@ struct AppStateResetMatrixTests {
         let operationStarted = AtomicFlag()
         let continueOperation = AtomicFlag()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
@@ -247,7 +247,7 @@ struct AppStateResetMatrixTests {
                 }
                 return "GENERATED-KEY"
             }
-        )
+        ))
 
         let user = UserInfo(id: "late-callback", email: "late@pulpe.app", firstName: "Late")
         await sut.resolvePostAuth(user: user)

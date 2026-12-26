@@ -124,103 +124,6 @@ struct GoalProjectionChart: View {
     }
 }
 
-// MARK: - Read-mode section
-
-/// « Ta trajectoire » (pilier A) — the read-mode chart section on the goal detail:
-/// title, chart, and the two metrics (écart de pointage + date d'atteinte estimée).
-/// Both metrics are neutral information (RG-002): a positive gap is a pointing lag,
-/// never an alert. The caller gates the whole section on
-/// `GoalProjectionSeries.hasDrawableLine`.
-struct GoalTrajectorySection: View {
-    let progress: SavingsGoalProgress
-    /// Injectée par le parent (qui gate déjà sur `hasDrawableLine` avec la
-    /// même instance) — la re-dériver ici doublait la lecture par render.
-    let series: GoalProjectionSeries
-    let currency: SupportedCurrency
-
-    /// `cumulativeGap` = prévu cumulé − (pointé − retraits déjà survenus),
-    /// never clamped: positive is a pointing LAG, negative an advance. The
-    /// accounting signed value (`+300 CHF`) read as good news on a lag — the
-    /// copy spells the direction out instead; zero gap carries no amount.
-    static func gapCopy(for gap: Decimal, currency: SupportedCurrency) -> (lead: String, amount: String?) {
-        // Le référent est dans le libellé : le hero juge la CIBLE, cette métrique
-        // juge le PLAN. Sans le mot, les deux verdicts se lisaient comme un doublon.
-        if gap.rounded(2) > 0 { return (AppLocale.string("En retard sur ton plan"), gap.asCurrency(currency)) }
-        if gap.rounded(2) < 0 {
-            return (AppLocale.string("En avance sur ton plan"), gap.absoluteValue.asCurrency(currency))
-        }
-        return (AppLocale.string("Pile sur ton plan"), nil)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SectionHeader(title: AppLocale.string("Ta trajectoire"))
-                .accessibilityIdentifier("savingsGoalTrajectoryTitle")
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                GoalProjectionChart(series: series, currency: currency)
-
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.lg) {
-                    let gap = Self.gapCopy(for: progress.cumulativeGap, currency: currency)
-                    metric(
-                        label: gap.lead,
-                        value: gap.amount,
-                        isSensitive: true
-                    )
-
-                    Spacer(minLength: DesignTokens.Spacing.md)
-
-                    if let completion = progress.estimatedCompletion {
-                        metric(
-                            label: AppLocale.string("Atteinte estimée"),
-                            value: periodLabel(completion),
-                            isSensitive: false,
-                            identifier: "savingsGoalEstimatedCompletion"
-                        )
-                    }
-                }
-            }
-            .pulpeCard()
-        }
-    }
-
-    @ViewBuilder
-    private func metric(
-        label: String,
-        value: String?,
-        isSensitive: Bool,
-        identifier: String? = nil
-    ) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-            Text(label)
-                .font(PulpeTypography.metricLabel)
-                .foregroundStyle(Color.textSecondary)
-                .ifLet(identifier) { view, id in view.accessibilityIdentifier(id) }
-            if let value {
-                Text(value)
-                    .font(PulpeTypography.metricLabelBold)
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
-                    .modifier(SensitiveIf(isSensitive))
-            }
-        }
-    }
-
-    private func periodLabel(_ period: BudgetPeriod) -> String {
-        "\(Formatters.monthName(for: period.month)) \(period.year)"
-    }
-}
-
-/// Applies `.sensitiveAmount()` only for amount metrics (the ETA period is not).
-private struct SensitiveIf: ViewModifier {
-    let isSensitive: Bool
-    init(_ isSensitive: Bool) { self.isSensitive = isSensitive }
-
-    func body(content: Content) -> some View {
-        if isSensitive { content.sensitiveAmount() } else { content }
-    }
-}
-
 // MARK: - Series model + builders
 
 /// Pre-computed, index-based series for `GoalProjectionChart`. Building lives off
@@ -245,8 +148,6 @@ struct GoalProjectionSeries: Equatable {
     let target: Double?
     let ticks: [Tick]
 
-    var isEmpty: Bool { confirmed.isEmpty && projection.isEmpty }
-
     /// The balance month by month: the confirmed months, then the plan from the current one.
     var line: [Point] { Self.line(confirmed: confirmed, projection: projection) }
 
@@ -262,11 +163,6 @@ struct GoalProjectionSeries: Equatable {
         guard let target, target > 0 else { return nil }
         return line.first { $0.value >= target }
     }
-
-    /// Gates « Ta trajectoire »: a line needs two points, confirmed or projected.
-    /// On day 1 the planned curve alone already draws the road to the target,
-    /// so the chart shows from creation, as on the webapp. A lone dot stays hidden.
-    var hasDrawableLine: Bool { confirmed.count >= 2 || projection.count >= 2 }
 
     /// Vertical domain of the chart, padded on whichever ends are in play.
     ///

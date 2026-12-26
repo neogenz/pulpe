@@ -114,8 +114,8 @@ final class SpreadExistingCalculator {
     }
 
     /// The chosen periods (ascending, M0 included), for the API call.
-    func periods() -> [SpreadFromExistingPeriod] {
-        selectedMonths.map { SpreadFromExistingPeriod(year: $0.year, month: $0.month) }
+    func periods() -> [BudgetPeriod] {
+        selectedMonths.map { BudgetPeriod(month: $0.month, year: $0.year) }
     }
 }
 

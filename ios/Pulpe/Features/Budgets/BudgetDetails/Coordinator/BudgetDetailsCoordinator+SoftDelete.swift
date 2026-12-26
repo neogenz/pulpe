@@ -50,10 +50,6 @@ extension BudgetDetailsCoordinator {
         let effective = max(line.amount, consumed)
         let isPessimistic = effective > consumed && consumed > 0
 
-        if isPessimistic && !amountsHidden {
-            ProductTips.pessimisticCheckSeen = true
-        }
-
         if amountsHidden {
             context.toastManager.show(AppLocale.string("Pointé"))
         } else if isPessimistic {

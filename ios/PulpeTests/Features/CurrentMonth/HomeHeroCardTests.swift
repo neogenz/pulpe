@@ -274,13 +274,7 @@ struct HomeHeroCardTests {
     }
 
     @Test func heroCopyDropsPlanVarianceAndDailyRateKpis() throws {
-        let sourceFile = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Pulpe/Features/CurrentMonth/Components/HomeHeroCard.swift")
-        let source = try String(contentsOf: sourceFile, encoding: .utf8)
+        let source = try SourceFile.read("Pulpe/Features/CurrentMonth/Components/HomeHeroCard.swift")
 
         #expect(!source.contains("\"Écart estimé\""))
         #expect(!source.contains("\"Plan\""))

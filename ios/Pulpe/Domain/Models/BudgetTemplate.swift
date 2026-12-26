@@ -53,18 +53,15 @@ struct SeparatedTemplateLines: Decodable, Equatable, Sendable, Identifiable {
 /// `GET /budget-templates/:id/lines`: the budget's lines in `data`, the others by account.
 struct TemplateLinesResponse: Decodable, Sendable {
     let data: [TemplateLine]
-    let separatedAccounts: [SeparatedTemplateLines]
-
-    init(data: [TemplateLine], separatedAccounts: [SeparatedTemplateLines] = []) {
-        self.data = data
-        self.separatedAccounts = separatedAccounts
-    }
+    var separatedAccounts: [SeparatedTemplateLines] = []
 
     /// Every line the template writes, a separated account's too: the count its own page shows.
     var lineCount: Int { data.count + separatedAccounts.reduce(0) { $0 + $1.lines.count } }
 
     private enum CodingKeys: String, CodingKey { case data, separatedAccounts }
+}
 
+extension TemplateLinesResponse {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         data = try container.decode([TemplateLine].self, forKey: .data)
@@ -85,21 +82,9 @@ extension [BudgetTemplate] {
 
 struct BudgetTemplateCreate: Encodable {
     let name: String
-    let description: String?
-    let isDefault: Bool
-    let lines: [TemplateLineCreate]
-
-    init(
-        name: String,
-        description: String? = nil,
-        isDefault: Bool = false,
-        lines: [TemplateLineCreate] = []
-    ) {
-        self.name = name
-        self.description = description
-        self.isDefault = isDefault
-        self.lines = lines
-    }
+    var description: String?
+    var isDefault = false
+    var lines: [TemplateLineCreate] = []
 }
 
 struct TemplateLineCreate: Encodable {
@@ -107,46 +92,16 @@ struct TemplateLineCreate: Encodable {
     let amount: Decimal
     let kind: TransactionKind
     let recurrence: TransactionRecurrence
-    let description: String
-    let savingsGoalId: String?
-    let assetId: String?
+    var description = ""
+    var savingsGoalId: String?
+    var assetId: String?
     /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
-    let accountId: String??
-    let originalAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-    let tagIds: [String]?
-
-    init(
-        name: String,
-        amount: Decimal,
-        kind: TransactionKind,
-        recurrence: TransactionRecurrence,
-        description: String = "",
-        savingsGoalId: String? = nil,
-        assetId: String? = nil,
-        accountId: String?? = nil,
-        originalAmount: Decimal? = nil,
-        originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
-        exchangeRate: Decimal? = nil,
-        tagIds: [String]? = nil
-    ) {
-        self.name = name
-        self.amount = amount
-        self.kind = kind
-        self.recurrence = recurrence
-        self.description = description
-        self.savingsGoalId = savingsGoalId
-        self.assetId = assetId
-        self.accountId = accountId
-        self.originalAmount = originalAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-        self.tagIds = tagIds
-    }
+    var accountId: String??
+    var originalAmount: Decimal?
+    var originalCurrency: SupportedCurrency?
+    var targetCurrency: SupportedCurrency?
+    var exchangeRate: Decimal?
+    var tagIds: [String]?
 }
 
 struct TemplateLineUpdate: Encodable {
@@ -169,22 +124,10 @@ struct TemplateLineUpdate: Encodable {
 // MARK: - Bulk Operations
 
 struct TemplateLinesBulkOperations: Encodable {
-    var create: [TemplateLineCreate]
-    var update: [TemplateLineUpdateWithId]
-    var delete: [String]
-    var propagateToBudgets: Bool
-
-    init(
-        create: [TemplateLineCreate] = [],
-        update: [TemplateLineUpdateWithId] = [],
-        delete: [String] = [],
-        propagateToBudgets: Bool = false
-    ) {
-        self.create = create
-        self.update = update
-        self.delete = delete
-        self.propagateToBudgets = propagateToBudgets
-    }
+    var create: [TemplateLineCreate] = []
+    var update: [TemplateLineUpdateWithId] = []
+    var delete: [String] = []
+    var propagateToBudgets = false
 }
 
 /// One line of a bulk update: the body of the single-line update, with the id beside its fields.
@@ -246,68 +189,26 @@ struct TemplateLinesPropagationSummary: Decodable, Sendable {
 // MARK: - Onboarding Template Creation
 
 struct BudgetTemplateCreateFromOnboarding: Encodable {
-    let name: String
-    let description: String?
-    let isDefault: Bool
-    let monthlyIncome: Decimal?
-    let housingCosts: Decimal?
-    let healthInsurance: Decimal?
-    let leasingCredit: Decimal?
-    let phonePlan: Decimal?
-    let transportCosts: Decimal?
-    let customTransactions: [OnboardingTransaction]
-
-    init(
-        name: String = "Mois Standard",
-        description: String? = nil,
-        isDefault: Bool = true,
-        monthlyIncome: Decimal? = nil,
-        housingCosts: Decimal? = nil,
-        healthInsurance: Decimal? = nil,
-        leasingCredit: Decimal? = nil,
-        phonePlan: Decimal? = nil,
-        transportCosts: Decimal? = nil,
-        customTransactions: [OnboardingTransaction] = []
-    ) {
-        self.name = name
-        self.description = description
-        self.isDefault = isDefault
-        self.monthlyIncome = monthlyIncome
-        self.housingCosts = housingCosts
-        self.healthInsurance = healthInsurance
-        self.leasingCredit = leasingCredit
-        self.phonePlan = phonePlan
-        self.transportCosts = transportCosts
-        self.customTransactions = customTransactions
-    }
+    var name = "Mois Standard"
+    var description: String?
+    var isDefault = true
+    var monthlyIncome: Decimal?
+    var housingCosts: Decimal?
+    var healthInsurance: Decimal?
+    var leasingCredit: Decimal?
+    var phonePlan: Decimal?
+    var transportCosts: Decimal?
+    var customTransactions: [OnboardingTransaction] = []
 }
 
 struct OnboardingTransaction: Identifiable, Encodable, Sendable {
-    let id: UUID
+    var id = UUID()
     var amount: Decimal
     let type: TransactionKind
     let name: String
-    let description: String?
-    let expenseType: TransactionRecurrence
-    let isRecurring: Bool
-
-    init(
-        id: UUID = UUID(),
-        amount: Decimal,
-        type: TransactionKind,
-        name: String,
-        description: String? = nil,
-        expenseType: TransactionRecurrence = .fixed,
-        isRecurring: Bool = true
-    ) {
-        self.id = id
-        self.amount = amount
-        self.type = type
-        self.name = name
-        self.description = description
-        self.expenseType = expenseType
-        self.isRecurring = isRecurring
-    }
+    var description: String?
+    var expenseType: TransactionRecurrence = .fixed
+    var isRecurring = true
 
     // Exclude `id` from JSON — the shared schema has no id field
     private enum CodingKeys: String, CodingKey {

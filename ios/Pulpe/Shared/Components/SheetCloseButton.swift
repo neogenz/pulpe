@@ -4,13 +4,9 @@ import SwiftUI
 struct SheetCloseButton: View {
     /// Replaces the environment's dismiss, which inside a pushed navigation step pops the
     /// step instead of closing the sheet.
-    private let action: (@MainActor () -> Void)?
+    var action: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
-
-    init(action: (@MainActor () -> Void)? = nil) {
-        self.action = action
-    }
 
     var body: some View {
         // Title + symbol: the symbol shows in the bar, the title feeds VoiceOver and the

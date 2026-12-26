@@ -7,9 +7,6 @@ enum NetWorthIntroStep: Int, CaseIterable {
     var next: NetWorthIntroStep? { Self(rawValue: rawValue + 1) }
 }
 
-/// Alias for the views the iOS redesign branch owns; to inline once it has merged.
-typealias NetWorthIntroSource = StepGuideSource
-
 /// What the primary button does.
 enum NetWorthIntroAction: Equatable {
     case next, done, add

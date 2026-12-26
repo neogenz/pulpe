@@ -21,11 +21,6 @@ enum EditTransactionLogic {
         transaction.budgetLineId == nil && transaction.checkedAt == nil && !isCheckedInSheet
     }
 
-    static func isFormValid(name: String, amount: Decimal?, isLoading: Bool) -> Bool {
-        guard let amount, amount > 0 else { return false }
-        return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-    }
-
     /// Builds the API payload for the update call. When `conversion` is `nil`
     /// the payload omits all currency metadata (mono-currency edit). When
     /// present, it mirrors the conversion onto the wire format so the server

@@ -84,7 +84,7 @@ struct ResetPasswordDeepLinkRoutingTests {
             destination: .needsPinEntry(needsRecoveryKeyConsent: false)
         )
         let testUser = UserInfo(id: "test", email: "test@pulpe.app", firstName: "Test")
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
 
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
@@ -124,7 +124,7 @@ struct ResetPasswordDeepLinkRoutingTests {
             destination: .needsPinEntry(needsRecoveryKeyConsent: false)
         )
         let testUser = UserInfo(id: "test", email: "test@pulpe.app", firstName: "Test")
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
         #expect(sut.authState == .loading)
 
         let handler = DeepLinkHandler()

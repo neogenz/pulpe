@@ -17,7 +17,6 @@ struct BudgetMovementSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(AppState.self) private var appState
     @Environment(\.amountsHidden) private var amountsHidden
-    @Environment(\.dismiss) private var dismiss
 
     private var editedTransaction: Transaction? {
         transactionId.flatMap { id in coordinator.dataStore.storedTransactions.first { $0.id == id } }

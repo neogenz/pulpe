@@ -21,12 +21,12 @@ struct AppStateAuthTransitionMatrixTests {
             keychain: StubBiometricKeychain(initial: biometricEnabled),
             defaults: StubBiometricDefaults(initial: false)
         )
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: destination),
             biometricPreferenceStore: store,
             biometricCapability: { capability },
             biometricAuthenticate: onAuthenticate ?? { }
-        )
+        ))
         sut.hasReturningUser = hasReturningUser
         sut.returningUserFlagLoaded = true
         return sut
@@ -148,7 +148,7 @@ struct AppStateAuthTransitionMatrixTests {
     func autoEnrollment_concurrentWithinSameTransition_noDuplicatePrompt() async {
         struct DenialError: Error {}
         let spy = SlowAuthCallSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: false),
@@ -159,7 +159,7 @@ struct AppStateAuthTransitionMatrixTests {
                 await spy.recordAndWait()
                 throw DenialError()
             }
-        )
+        ))
         sut.hasReturningUser = true
 
         await sut.resolvePostAuth(user: user)
@@ -207,7 +207,7 @@ struct AppStateAuthTransitionMatrixTests {
     @Test("Device without biometric capability skips auto-enrollment silently")
     func noCapability_skipsAutoEnrollment_noCrash() async {
         let spy = AuthCallSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: false),
@@ -215,7 +215,7 @@ struct AppStateAuthTransitionMatrixTests {
             ),
             biometricCapability: { false },
             biometricAuthenticate: { await spy.record() }
-        )
+        ))
         sut.hasReturningUser = true
 
         await sut.resolvePostAuth(user: user)
@@ -230,7 +230,7 @@ struct AppStateAuthTransitionMatrixTests {
     @Test("Two concurrent PIN completions coalesce to a single auto-enrollment prompt")
     func concurrentTriggers_coalesceSinglePrompt() async throws {
         let spy = SlowAuthCallSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: false),
@@ -238,7 +238,7 @@ struct AppStateAuthTransitionMatrixTests {
             ),
             biometricCapability: { true },
             biometricAuthenticate: { await spy.recordAndWait() }
-        )
+        ))
         sut.hasReturningUser = true
 
         await sut.resolvePostAuth(user: user)
@@ -258,7 +258,7 @@ struct AppStateAuthTransitionMatrixTests {
     @Test("Cold start with biometric already enabled skips auto-enrollment")
     func coldStart_biometricAlreadyEnabled_skipsAutoEnrollment() async {
         let spy = AuthCallSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: StubBiometricKeychain(initial: true),
@@ -266,7 +266,7 @@ struct AppStateAuthTransitionMatrixTests {
             ),
             biometricCapability: { true },
             biometricAuthenticate: { await spy.record() }
-        )
+        ))
         sut.hasReturningUser = true
         sut.returningUserFlagLoaded = true
 

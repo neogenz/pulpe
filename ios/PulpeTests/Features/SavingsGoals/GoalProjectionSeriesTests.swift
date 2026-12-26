@@ -27,26 +27,12 @@ struct GoalProjectionSeriesTests {
         #expect(ticks.last?.index == monthCount - 1)
     }
 
-    @Test("day 1 — the planned curve alone draws a line, chart shown")
-    func hasDrawableLine_day1WithPlan_isTrue() {
+    @Test("day 1: one confirmed point, and the planned curve already draws a line")
+    func line_day1WithPlan_runsToTheDeadline() {
         let series = GoalProjectionSeries.read(from: makeProgress(currentIndex: 0))
 
         #expect(series.confirmed.count == 1)
-        #expect(series.hasDrawableLine == true)
-    }
-
-    @Test("a single-month plan on its own month is a lone dot, chart hidden")
-    func hasDrawableLine_singleMonth_isFalse() {
-        let series = GoalProjectionSeries.read(from: makeProgress(currentIndex: 0, count: 1))
-
-        #expect(series.hasDrawableLine == false)
-    }
-
-    @Test("one elapsed month + the current: the confirmed line exists, chart shown")
-    func hasDrawableLine_elapsedMonthBehind_isTrue() {
-        let series = GoalProjectionSeries.read(from: makeProgress(currentIndex: 1))
-
-        #expect(series.hasDrawableLine == true)
+        #expect(series.line.map(\.index) == [0, 1, 2, 3])
     }
 
     @Test("planned projection starts on confirmed and ends on the API projection")
@@ -76,35 +62,6 @@ struct GoalProjectionSeriesTests {
 
         #expect(series.projection.first?.value == 85_000)
         #expect(series.projection.last?.value == NSDecimalNumber(decimal: draft.simulatedFinal).doubleValue)
-    }
-
-    @Test("gap copy names the direction — lag, advance, on-plan (amount unsigned)")
-    func gapCopyNamesDirection() {
-        let lag = GoalTrajectorySection.gapCopy(for: 300, currency: .chf)
-        let advance = GoalTrajectorySection.gapCopy(for: -150, currency: .chf)
-        let onPlan = GoalTrajectorySection.gapCopy(for: 0, currency: .chf)
-        let expectedLag = Decimal(300).asCurrency(.chf)
-        let expectedAdvance = Decimal(150).asCurrency(.chf)
-
-        #expect(lag.lead == "En retard sur ton plan")
-        #expect(lag.amount == expectedLag)
-        #expect(advance.lead == "En avance sur ton plan")
-        #expect(advance.amount == expectedAdvance)
-        #expect(onPlan.lead == "Pile sur ton plan")
-        #expect(onPlan.amount == nil)
-        #expect(GoalTrajectorySection.gapCopy(for: Decimal(string: "0.001") ?? 0, currency: .chf).amount == nil)
-    }
-
-    @Test("gap copy keeps a meaningful cent without adding noise to whole amounts")
-    func gapCopyUsesAdaptivePrecision() {
-        #expect(
-            GoalTrajectorySection.gapCopy(for: 0.01, currency: .chf).amount
-                == Decimal(string: "0.01")?.asCurrency(.chf)
-        )
-        #expect(
-            GoalTrajectorySection.gapCopy(for: 300, currency: .chf).amount
-                == Decimal(300).asCurrency(.chf)
-        )
     }
 
     /// The bug this pins: the curve used to be a running sum of contributions, so a

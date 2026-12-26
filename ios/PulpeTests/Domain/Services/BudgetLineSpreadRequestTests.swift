@@ -31,7 +31,7 @@ struct BudgetLineSpreadRequestTests {
         let calculator = await SpreadCalculator(anchorMonth: 11, anchorYear: 2026)
         await calculator.setEnd(SpreadMonth(year: 2027, month: 1)) // Nov, Dec, Jan
         let months = await calculator.selectedMonths.map {
-            SpreadMonthRef(year: $0.year, month: $0.month)
+            BudgetPeriod(month: $0.month, year: $0.year)
         }
         let body = BudgetLineSpreadCreate(
             name: "Impôts", kind: .expense, mode: .perMonth, months: months, perMonthAmount: 80
@@ -75,7 +75,7 @@ struct BudgetLineSpreadRequestTests {
             name: "Épargne",
             kind: kind,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 200
         )
 
@@ -104,7 +104,7 @@ struct BudgetLineSpreadRequestTests {
         let calculator = await SpreadCalculator(anchorMonth: 1, anchorYear: 2026)
         await calculator.setEnd(SpreadMonth(year: 2026, month: 3)) // 3 months
         let months = await calculator.selectedMonths.map {
-            SpreadMonthRef(year: $0.year, month: $0.month)
+            BudgetPeriod(month: $0.month, year: $0.year)
         }
         let body = BudgetLineSpreadCreate(
             name: "Assurance",
@@ -149,9 +149,9 @@ struct BudgetLineSpreadRequestTests {
             kind: .expense,
             mode: .total,
             months: [
-                SpreadMonthRef(year: 2026, month: 6),
-                SpreadMonthRef(year: 2026, month: 7),
-                SpreadMonthRef(year: 2026, month: 8),
+                BudgetPeriod(month: 6, year: 2026),
+                BudgetPeriod(month: 7, year: 2026),
+                BudgetPeriod(month: 8, year: 2026),
             ],
             totalAmount: 90
         )
@@ -187,7 +187,7 @@ struct BudgetLineSpreadRequestTests {
             name: "Loyer ponctuel",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 500
         )
 
@@ -221,7 +221,7 @@ struct BudgetLineSpreadRequestTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80,
             spreadGroupId: groupId
         )

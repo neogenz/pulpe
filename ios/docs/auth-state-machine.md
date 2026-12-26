@@ -73,7 +73,7 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 - **Injected**: Set on `AppState.sessionDataResetter` in `PulpeApp.init()` after store creation
 
 ### AppStateDependencies (Struct)
-- **Role**: Groups all injected services/closures for AppState construction, provides `.default` factory for production use
+- **Role**: Groups all injected services/closures for AppState construction; every default is the production one
 - **File**: `App/AppStateDependencies.swift`
 
 ## Event Dispatch System

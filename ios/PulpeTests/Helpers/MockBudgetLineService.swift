@@ -31,7 +31,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     var spreadError: Error?
     private(set) var createdSpreads: [BudgetLineSpreadCreate] = []
     private(set) var requestedOccurrenceGroupIds: [String] = []
-    private(set) var spreadFromLineCalls: [(id: String, periods: [SpreadFromExistingPeriod])] = []
+    private(set) var spreadFromLineCalls: [(id: String, periods: [BudgetPeriod])] = []
 
     // Savings withdrawal (PUL-292) — stubbed errors + recorded inputs.
     var withdrawalError: Error?
@@ -91,7 +91,7 @@ final class MockBudgetLineService: BudgetLineServicing {
 
     func spreadExistingBudgetLine(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         spreadFromLineCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }

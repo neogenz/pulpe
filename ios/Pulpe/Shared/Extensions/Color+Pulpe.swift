@@ -68,7 +68,6 @@ extension Color {
     static let surface = Color(light: .white, dark: Color(hex: 0x1A1816))
     static let surfaceContainerLowest = Color(light: .white, dark: Color(hex: 0x1A1816))
     static let surfaceContainerLow = Color(light: Color(hex: 0xFCFAF7), dark: Color(hex: 0x1C1A18))
-    static let surfaceContainer = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x201E1C))
     /// V2 `sunk` family: recessed fills on a card or the canvas.
     static let surfaceContainerHigh = sunk
     static let surfaceContainerHighest = Color(light: Color(hex: 0xE8E5E1), dark: Color(hex: 0x2A2826))
@@ -81,9 +80,6 @@ extension Color {
     /// Text on primary-colored backgrounds — inverts lightness with `pulpePrimary` (M3 onPrimary pairing).
     /// Light: white on dark forest green #006E25 = 5.1:1 (AA) · Dark: near-black on lime #7EDB83 = ~12.5:1 (AAA)
     static let textOnPrimary = Color(light: .white, dark: Color(hex: 0x0A1F0D))
-
-    /// Secondary line on primary-filled controls (e.g. capsule subtitle). 88% opacity of `textOnPrimary`.
-    static var textOnPrimaryMuted: Color { textOnPrimary.opacity(0.88) }
 
     /// V2 `ink2`: captions and labels, 13pt minimum.
     /// Light #4A4540: 8.4:1 on `appBackground` · Dark #C4BCB3: 9.6:1 on `surface`
@@ -132,85 +128,25 @@ extension Color {
     /// in the ocre that marks an overrun: an error is not a spending signal.
     static let errorPrimary = destructivePrimary
 
-    // MARK: - Warning Colors
-
-    /// Warning primary — amber/yellow for tips and caution (#B8860B light, #FFD54F dark)
-    static let warningPrimary = Color(light: Color(hex: 0xB8860B), dark: Color(hex: 0xFFD54F))
-
-    // MARK: - Action Colors
-
-    /// Edit action color - Blue, following iOS conventions (#0063B4 light, #6BAAEE dark)
-    static let editAction = Color(light: Color(hex: 0x0063B4), dark: Color(hex: 0x6BAAEE))
-
     // MARK: - Component Colors
-
-    /// Background for count badges in section headers
-    static let countBadge = Color("CountBadge")
 
     /// Background track for progress indicators
     static let progressTrack = Color("ProgressTrack")
 
-    /// Border color for input fields (unfocused state): V2 `line2`
-    static let inputBorder = outline
-
-    /// Generic badge background
-    static let badgeBackground = Color("BadgeBackground")
-
     /// Input field background — subtle gray fill for contrast on white sheets
     static let inputBackgroundSoft = Color(uiColor: .tertiarySystemFill)
 
-    // MARK: - Gradient Colors
-
-    /// Aligned with frontend dark theme (styles/_financial-colors.scss)
-    static let pulpeGradientColors: [Color] = [
-        Color(light: Color(hex: 0x0088FF), dark: Color(hex: 0x1A1A1A)),
-        Color(light: Color(hex: 0x00DDAA), dark: Color(hex: 0x1E2820)),
-        Color(light: Color(hex: 0x00FF55), dark: Color(hex: 0x00531A)),
-        Color(light: Color(hex: 0x88FF44), dark: Color(hex: 0x2B883B))
-    ]
-
-    // MARK: - Onboarding & Tutorial Colors
+    // MARK: - Onboarding Colors
 
     /// High-contrast text colors for onboarding
     static let textPrimaryOnboarding = Color(light: Color(hex: 0x1A1A1A), dark: Color(hex: 0xF5F5F5))
     /// Secondary text - subtle green tint in dark mode for brand cohesion
     static let textSecondaryOnboarding = Color(light: Color(hex: 0x4A4A4A), dark: Color(hex: 0xC8D0CA))
 
-    /// Onboarding backgrounds
-    static let onboardingBackground = Color(light: Color(hex: 0xF8FAF9), dark: Color(hex: 0x111614))
-
-    // MARK: - Auth Screen Colors
-    /// Glass-morphic card background for auth forms
-    static let authCardGlass = Color(light: .white.opacity(0.85), dark: Color(hex: 0x1C1C1E).opacity(0.75))
-
-    /// Mint green background matching landing page suggestion
-    static let mintBackground = Color(light: Color(hex: 0xBDF5B7), dark: Color(hex: 0x1A3A1A))
-
-    /// Tutorial overlay with better contrast
-    static let tutorialOverlay = Color.black.opacity(0.85)
-    static let tutorialSpotlightGlow = Color(hex: 0x00C853).opacity(0.3)
-
-    /// Step category colors for visual distinction
-    static let stepIncome = Color(light: Color(hex: 0x2E7D32), dark: Color(hex: 0x4CAF50))
-    static let stepHousing = Color(light: Color(hex: 0x1565C0), dark: Color(hex: 0x42A5F5))
-    static let stepHealth = Color(light: Color(hex: 0xC62828), dark: Color(hex: 0xEF5350))
-    static let stepPhone = Color(light: Color(hex: 0x6A1B9A), dark: Color(hex: 0xAB47BC))
-    static let stepTransport = Color(light: Color(hex: 0xEF6C00), dark: Color(hex: 0xFFA726))
-    static let stepCredit = Color(light: Color(hex: 0x37474F), dark: Color(hex: 0x78909C))
-
     // MARK: - PIN Screen Colors (adaptive light/dark)
 
     /// Primary text on PIN screens
     static let pinText = Color(light: Color(hex: 0x1A1A1A), dark: .white)
-
-    // MARK: - Dashboard Emotion Zone (DESIGN.md §2 — Two-Zone Rule)
-
-    /// Comfortable (Emerald): pale green → neutral warm
-    static let dashboardGradientComfortable = Color(light: Color(hex: 0xD0F0DC), dark: Color(hex: 0x0C200E))
-    /// Tight (Tangerine): pale warm orange → neutral warm
-    static let dashboardGradientTight = Color(light: Color(hex: 0xFCECD0), dark: Color(hex: 0x1C1408))
-    /// Deficit (Sunset Coral): warm peach → neutral warm
-    static let dashboardGradientDeficit = Color(light: Color(hex: 0xFADCD0), dark: Color(hex: 0x201008))
 
     // MARK: - Hero Zone (ios/DESIGN.md §2 — constant brand-forest surface, never state-tinted)
     // Financial state lives in the verdict, a chip and the chart accent, never in the
@@ -227,10 +163,9 @@ extension Color {
     /// Translucent tile fill on the hero — a tint, never a solid border.
     static var heroTile: Color { heroInk.opacity(DesignTokens.Opacity.heroTile) }
     /// State accents on the forest — the existing dark-mode palette, AA on `heroSurface`.
-    /// Positive 7.5:1, caution 5.9:1, info 4.9:1. Identical in both schemes.
+    /// Positive 7.5:1, caution 5.9:1. Identical in both schemes.
     static let heroAccentPositive = Color(hex: 0x7EDB83)
     static let heroAccentCaution = Color(hex: 0xE5A33A)
-    static let heroAccentInfo = Color(hex: 0x5AA8E0)
 
     // MARK: - Row Card
 

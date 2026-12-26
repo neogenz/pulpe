@@ -18,7 +18,7 @@ struct NetWorthView: View {
     @State private var renameTarget: NetWorthSections.Group?
     @State private var defaultRequest: DefaultAccountRequest?
     @AppStorage(NetWorthIntroGate.storageKey) private var hasSeenIntro = false
-    @State private var introSource: NetWorthIntroSource?
+    @State private var introSource: StepGuideSource?
     @State private var opensFormAfterIntro = false
 
     private enum FormTarget: Identifiable {

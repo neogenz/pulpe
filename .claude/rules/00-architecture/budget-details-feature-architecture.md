@@ -18,14 +18,14 @@ This feature uses a layered split that other complex iOS features should adopt w
 | **Coordinator** (`Coordinator/BudgetDetailsCoordinator.swift`) | `@MainActor final class` | `dispatch(_ action: BudgetDetailsAction) async` — single mutation entrypoint. Orchestrates optimistic local apply → API call → reconcile or rollback. Emits toast/haptic/router pushes. |
 | **Action enum** (`Coordinator/BudgetDetailsAction.swift`) | `enum` | Typed mutations. No free-form Tasks in views. |
 | **Router** (`Routing/BudgetDetailsRouter.swift`) | `@Observable @MainActor` | Owns `NavigationPath` + sheet state. `push(_:)`, `present(_:)`. Views never write `appState.budgetPath` directly. |
-| **Views** (`Views/**`) | `struct: View` | Read `screenState` only. Dispatch actions. Subscribe to router. **Zero `.filter`/`.sorted`/`.map`/`BudgetFormulas.*` in body.** Rows accept primitives (e.g. `currency: SupportedCurrency`), not stores. |
+| **Views** (the files beside these folders) | `struct: View` | Read `screenState` only. Dispatch actions. Subscribe to router. **Zero `.filter`/`.sorted`/`.map`/`BudgetFormulas.*` in body.** Rows accept primitives (e.g. `currency: SupportedCurrency`), not stores. |
 | **Helpers** (`Helpers/`) | small components | `AutoPopView`. Sole permitted location for `Task.sleep`. |
 
-## Hard rules (lint-enforced, arch-tested)
+## Hard rules (lint-enforced; the 350-line cap is asserted by `BudgetDetailsArchitectureTests`)
 
 1. **No `BudgetFormulas.*` calls inside any view file in this feature.** Derivation lives in the projector.
 2. **No `.filter` / `.sorted` / `.map` calls inside any view body or computed `some View` in this feature.** Pre-shape in DTO.
-3. **No `@Environment(UserSettingsStore.self)` inside row files** (`Views/Rows/**`). Pass `currency: SupportedCurrency` via init.
+3. **No `@Environment(UserSettingsStore.self)` inside row files** (`*Row*.swift`). Pass `currency: SupportedCurrency` via init.
 4. **No `appState.budgetPath` mutation outside `BudgetDetailsRouter.swift`.** All push/pop go through the router.
 5. **No `Task.sleep` inside the feature outside `Helpers/AutoPopView.swift`.**
 6. **No magic timing literals** (`.milliseconds(150 | 200 | 300)`). Use `DesignTokens.Animation.autoPopGraceMs` / `DesignTokens.Animation.pushAutofocusDelayMs`.

@@ -30,7 +30,7 @@ final class MockTransactionService: TransactionServicing {
     // Spread-from-existing (PUL-17 v1.1) — stubbed response + recorded inputs.
     var stubbedSpreadResponse: BudgetLineSpreadResponse?
     var spreadError: Error?
-    private(set) var spreadFromTxnCalls: [(id: String, periods: [SpreadFromExistingPeriod])] = []
+    private(set) var spreadFromTxnCalls: [(id: String, periods: [BudgetPeriod])] = []
 
     func deleteTransaction(id: String) async throws {
         deleteTransactionCallCount += 1
@@ -64,7 +64,7 @@ final class MockTransactionService: TransactionServicing {
 
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         spreadFromTxnCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }

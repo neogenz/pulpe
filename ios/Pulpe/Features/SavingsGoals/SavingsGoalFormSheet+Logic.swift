@@ -145,7 +145,7 @@ extension SavingsGoalFormSheet {
         let start = chosenStart.map { ($0.year, $0.month) > (current.year, current.month) ? $0 : current }
             ?? current
         let end = BudgetPeriodCalculator.periodForDate(targetDate, payDayOfMonth: payDayOfMonth)
-        let monthCount = (end.year * 12 + end.month) - (start.year * 12 + start.month) + 1
+        let monthCount = BudgetPeriodCalculator.periodIndex(end) - BudgetPeriodCalculator.periodIndex(start) + 1
         let remaining = rawRemaining.rounded(2)
         guard monthCount > 0, remaining > 0 else { return nil }
         let amount = remaining.asAmount(for: currency)

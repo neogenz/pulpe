@@ -26,10 +26,10 @@ struct AppStateStartupTimeoutIsolationTests {
         result: StartupCoordinator.StartupResult,
         expected: AppRoute
     ) async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
 
         await sut.applyStartupResult(result)
 

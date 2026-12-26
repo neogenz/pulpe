@@ -18,24 +18,11 @@ extension CurrentMonthView {
 
     /// Fires the real OS prompt (from the "Activer" tap) and schedules the monthly
     /// reminder on grant. On denial we only record it — the toggle in Préférences
-    /// stays the recovery path. Permission events gate on `promptShown` like
-    /// `applyReminderPreference`: the sheet only appears on `.notDetermined`, but the
-    /// status can settle from iOS Settings while it sits open, and a replayed verdict
-    /// must not count as a fresh grant/denial.
+    /// stays the recovery path.
     func enableReminders() async {
-        let promptShown = await NotificationScheduler.shared.authorizationStatus() == .notDetermined
-        let granted = await NotificationScheduler.shared.requestAuthorization()
-        guard granted else {
-            if promptShown {
-                AnalyticsService.shared.capture(.notificationPermissionDenied)
-            }
-            return
-        }
         // Same event order as `applyReminderPreference` — permission verdict, then
         // toggle — so an ordered PostHog funnel captures both activation paths.
-        if promptShown {
-            AnalyticsService.shared.capture(.notificationPermissionGranted)
-        }
+        guard await NotificationScheduler.askForAuthorization() else { return }
         reminderPrefs.setRemindersEnabled(true)
         // The sheet's copy promises both. The recap needs a fresh snapshot: the one taken
         // after the pointing that opened this sheet ran while it was still off.

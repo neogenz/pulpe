@@ -1,37 +1,6 @@
 import SwiftUI
 
-struct GoalPlanTimelinePresentation {
-    private static let openMonthsWindow = 3
-
-    let months: [SavingsGoalPlanMonth]
-    let isExpanded: Bool
-
-    private var currentIndex: Int {
-        months.firstIndex { $0.state == .current } ?? 0
-    }
-
-    private var collapsedMonths: [SavingsGoalPlanMonth] {
-        guard !months.isEmpty else { return [] }
-        let end = min(months.count, currentIndex + Self.openMonthsWindow + 1)
-        return Array(months[currentIndex..<end])
-    }
-
-    var visibleMonths: [SavingsGoalPlanMonth] {
-        isExpanded ? months : collapsedMonths
-    }
-
-    var hiddenCount: Int {
-        max(0, months.count - visibleMonths.count)
-    }
-
-    var canToggle: Bool {
-        collapsedMonths.count < months.count
-    }
-
-    var repairableMonths: [SavingsGoalPlanMonth] {
-        months.filter(\.isRepairable)
-    }
-
+enum GoalPlanTimelinePresentation {
     /// A realised plan withdrawal is editable from the budget line that the
     /// plan created. Period matching alone is not enough: the same month may
     /// contain another income linked to the goal, including a legacy row whose
@@ -138,7 +107,7 @@ struct GoalMonthByMonthPresentation: Equatable {
         let repairable = months.filter(\.isRepairable)
         guard !repairable.isEmpty else { return nil }
         let isContiguous = zip(repairable, repairable.dropFirst()).allSatisfy {
-            $1.year * 12 + $1.month == $0.year * 12 + $0.month + 1
+            BudgetPeriodCalculator.periodIndex($1.period) == BudgetPeriodCalculator.periodIndex($0.period) + 1
         }
         let isSameYearPair = repairable.count <= 2 && repairable.first?.year == repairable.last?.year
         guard isSameYearPair || isContiguous else {

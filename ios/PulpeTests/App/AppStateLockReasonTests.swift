@@ -28,13 +28,13 @@ struct AppStateLockReasonTests {
     @Test("Foreground return beyond grace period should lock for .backgroundTimeout")
     func foregroundReturn_beyondGracePeriod_lockReasonIsBackgroundTimeout() async {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
             resolveBiometricKey: { nil },
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
         #expect(sut.authState == .authenticated)
@@ -58,11 +58,11 @@ struct AppStateLockReasonTests {
 
     @Test("Cold start should lock for .coldStart (baseline)")
     func coldStart_lockReasonIsColdStart() {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
         sut.authState = .needsPinEntry
         // isRestoringSession is false by default (cold start)
 
@@ -73,13 +73,13 @@ struct AppStateLockReasonTests {
     @Test("Lock reason should not change without an explicit foreground event")
     func lockReason_doesNotFlipWithoutExplicitEvent() async {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
             resolveBiometricKey: { nil },
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -120,7 +120,7 @@ struct AppStateLockReasonTests {
 
         struct RecoverySetupError: Error {}
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
@@ -134,7 +134,7 @@ struct AppStateLockReasonTests {
                 // which triggers enterAuthenticated(context: .recoveryKeyError)
                 throw RecoverySetupError()
             }
-        )
+        ))
 
         let user = UserInfo(id: "race-user", email: "race@pulpe.app", firstName: "Race")
         await sut.resolvePostAuth(user: user)

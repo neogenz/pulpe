@@ -17,18 +17,13 @@ extension ReconcileAccountsFlow {
             case date(Date)
         }
 
-        /// The month of an item the separated accounts left unpointed before the compared one (PUL-388).
-        struct EarlierMonth: Equatable {
-            let month: Int
-            let year: Int
-        }
-
         let target: Target
         let name: String
         let amount: Decimal
         var origin: Origin
-        /// Set for an earlier month's item: its row reads « Carreleur, octobre ».
-        var earlierMonth: EarlierMonth?
+        /// Set for an item the separated accounts left unpointed before the compared month (PUL-388):
+        /// its row reads « Carreleur, octobre ».
+        var earlierMonth: BudgetPeriod?
         /// Checking it alone settles the gap, and its amount is the gap to the cent.
         let isExact: Bool
         /// Its real state: a row tapped in this comparison stays listed, checked or not.

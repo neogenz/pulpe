@@ -36,7 +36,7 @@ struct BudgetGenerationRequestTests {
         #expect(body.count == 12)
 
         #expect(response.budgets.map(\.id) == ["budget-september"])
-        #expect(response.skippedMonths == [BudgetGenerateSkippedPeriod(month: 10, year: 2026)])
+        #expect(response.skippedMonths == [BudgetPeriod(month: 10, year: 2026)])
     }
 
     private static let responseData = Data(

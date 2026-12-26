@@ -134,9 +134,6 @@ struct SeparatedAccountCopyTests {
     /// view-tree inspection exists in this project.
     @Test("CA24: the effect block comes after the « Compte » field in the four forms")
     func blockFollowsAccountField() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Pulpe")
         let forms: [(file: String, block: String)] = [
             ("Shared/Components/MovementSheet/MovementSheet.swift", "impactBlock"),
             ("Features/Budgets/BudgetDetails/AddBudgetLineSheet.swift", "impactBlock"),
@@ -144,7 +141,7 @@ struct SeparatedAccountCopyTests {
             ("Features/Templates/TemplateDetails/EditTemplateLineSheet.swift", "ImpactBlock("),
         ]
         for form in forms {
-            let source = try String(contentsOf: root.appendingPathComponent(form.file), encoding: .utf8)
+            let source = try SourceFile.read("Pulpe/\(form.file)")
             let field = try #require(source.range(of: "AccountPickerField("), "\(form.file) has no « Compte » field")
             let block = try #require(
                 source.range(of: form.block, range: field.upperBound..<source.endIndex),

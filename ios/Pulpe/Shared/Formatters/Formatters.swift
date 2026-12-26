@@ -26,26 +26,6 @@ enum Formatters {
         }
     }
 
-    /// Compact chart-axis label. The thousands abbreviation is a word, so it follows the
-    /// interface language the way CLDR writes it — `15 k` in French, `15K` in English and
-    /// Italian, and none at all in German, which spells `15'000` — while digits, separators
-    /// and grouping keep following the **currency** locale, like every other amount.
-    static func compactAxisLabel(
-        _ value: Double,
-        currency: SupportedCurrency,
-        language: SupportedLocale = AppLocale.current
-    ) -> String {
-        guard abs(value) >= 1000 else { return "\(Int(value))" }
-        var components = Locale.Components(locale: locale(for: currency))
-        components.languageComponents.languageCode = Locale.LanguageCode(language.rawValue)
-        return value.formatted(
-            .number.notation(.compactName)
-                .precision(.fractionLength(0...1))
-                .locale(Locale(components: components))
-        )
-        .replacingOccurrences(of: "'", with: swissGroupingSeparator)
-    }
-
     /// Thread-safe cache for plain decimal formatters used by `Decimal.asAmount`.
     /// Locale drives the decimal separator; for CHF we override the grouping
     /// separator to the canonical U+2019 apostrophe.
@@ -101,12 +81,6 @@ enum Formatters {
         return formatter
     }
 
-    static let percentage: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .percent
-        return formatter
-    }()
-
     /// Ordinal position: "1er"/"3e" in French, "1st"/"3rd" in English, "3." in German,
     /// "3º" in Italian. Never hand-build the suffix — the rules differ per language,
     /// and in several of them per gender too.
@@ -138,48 +112,6 @@ enum Formatters {
         guard month >= 1, month <= 12 else { return "—" }
         return dateFormatter(Template.monthYear, in: language).monthSymbols[month - 1]
     }
-
-    /// Short subtitle for each month. Copy, not data — it lives in the catalog like the
-    /// rest of the interface, and is resolved here rather than in the view because the
-    /// callers hand it to `Text` as an already-formatted string.
-    static func monthSubtitle(
-        for month: Int,
-        isPositive: Bool,
-        locale: Locale = AppLocale.currentUILocale
-    ) -> String {
-        guard let key = (isPositive ? positiveSubtitles : negativeSubtitles)[month] else { return "" }
-        return AppLocale.string(key, locale: locale)
-    }
-
-    private static let positiveSubtitles: [Int: String.LocalizationValue] = [
-        1: "Nouveau départ, nouvelles ambitions",
-        2: "Court mais décisif",
-        3: "Le printemps des bonnes habitudes",
-        4: "Tes finances prennent forme",
-        5: "Le beau temps sur tes comptes",
-        6: "Mi-parcours — tu tiens le cap",
-        7: "Profite, ton budget suit",
-        8: "L'été file, ton budget tient",
-        9: "La rentrée, un nouveau souffle",
-        10: "L'automne des bons choix",
-        11: "Bientôt le bilan — tu gères",
-        12: "Dernière ligne droite",
-    ]
-
-    private static let negativeSubtitles: [Int: String.LocalizationValue] = [
-        1: "Janvier se rattrape vite",
-        2: "Petit mois, petit ajustement",
-        3: "Tu peux encore corriger le tir",
-        4: "Rien d'irréversible — ajuste",
-        5: "Un écart, pas une tendance",
-        6: "Mi-parcours — tout se rééquilibre",
-        7: "L'été coûte, c'est normal",
-        8: "Ça arrive — septembre repart",
-        9: "La rentrée remet les compteurs",
-        10: "Encore le temps de corriger",
-        11: "Presque fini — tiens bon",
-        12: "On boucle, on ajuste",
-    ]
 
     // MARK: - Dates
 
@@ -227,8 +159,6 @@ enum Formatters {
     static var dayMonth: DateFormatter { dateFormatter(Template.dayMonth) }
 
     static var shortMonth: DateFormatter { dateFormatter(Template.shortMonth) }
-
-    static var month: DateFormatter { dateFormatter(Template.month) }
 
     static var weekday: DateFormatter { dateFormatter(Template.weekday) }
 

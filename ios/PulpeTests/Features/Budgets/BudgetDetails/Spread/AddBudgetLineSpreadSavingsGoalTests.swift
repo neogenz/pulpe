@@ -48,16 +48,4 @@ struct AddBudgetLineSpreadSavingsGoalTests {
                 + "repousse l'échéance ou choisis un autre objectif"
         )
     }
-
-    @Test
-    func spreadCta_namesSavingAndExpense() {
-        #expect(
-            AddBudgetLineSpreadLogic.ctaTitle(for: .saving) ==
-                "Lisser l’épargne"
-        )
-        #expect(
-            AddBudgetLineSpreadLogic.ctaTitle(for: .expense) ==
-                "Lisser la dépense"
-        )
-    }
 }

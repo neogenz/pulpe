@@ -19,7 +19,7 @@ struct BudgetLineSpreadResponseTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 
@@ -33,7 +33,7 @@ struct BudgetLineSpreadResponseTests {
         #expect(response.lines.allSatisfy { $0.spreadGroupId == BudgetLineSpreadFixtures.groupId })
         #expect(response.createdBudgets.count == 1)
         #expect(response.createdBudgets.first?.id == "budget-jul")
-        #expect(response.skippedMonths == [SpreadSkippedMonth(month: 8, year: 2026)])
+        #expect(response.skippedMonths == [BudgetPeriod(month: 8, year: 2026)])
     }
 
     @Test
@@ -47,7 +47,7 @@ struct BudgetLineSpreadResponseTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 

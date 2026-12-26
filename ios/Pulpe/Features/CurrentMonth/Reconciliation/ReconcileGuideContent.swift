@@ -8,9 +8,6 @@ enum ReconcileGuideStep: Int, CaseIterable {
     var next: ReconcileGuideStep? { Self(rawValue: rawValue + 1) }
 }
 
-/// Alias for the views the iOS redesign branch owns; to inline once it has merged.
-typealias ReconcileGuideSource = StepGuideSource
-
 /// How one opening of the guide ended.
 enum ReconcileGuideOutcome: StepGuideOutcome {
     /// « Comparer maintenant », the last scene's button.

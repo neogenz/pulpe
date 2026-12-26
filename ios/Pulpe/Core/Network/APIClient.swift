@@ -117,54 +117,38 @@ actor APIClient {
     func request<T: Decodable>(
         _ endpoint: Endpoint,
         body: Encodable? = nil,
-        method: HTTPMethod? = nil,
-        isRetry: Bool = false
+        method: HTTPMethod? = nil
     ) async throws -> T {
-        let request = try await buildRequest(endpoint, body: body, method: method)
-        return try await performRequest(request, endpoint: endpoint, body: body, method: method, isRetry: isRetry)
+        let (data, statusCode) = try await send(buildRequest(endpoint, body: body, method: method), to: endpoint)
+
+        // Try to decode as APIResponse first
+        if let apiResponse = try? decoder.decode(APIResponse<T>.self, from: data) {
+            if apiResponse.success, let responseData = apiResponse.data {
+                return responseData
+            } else if !apiResponse.success {
+                throw APIError.from(
+                    code: apiResponse.code,
+                    message: apiResponse.error ?? apiResponse.message,
+                    statusCode: statusCode
+                )
+            }
+        }
+
+        // Fallback: decode directly
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decodingError(error)
+        }
     }
 
     /// Perform a request without response body
     func requestVoid(
         _ endpoint: Endpoint,
         body: Encodable? = nil,
-        method: HTTPMethod? = nil,
-        isRetry: Bool = false,
-        retryAccessToken: String? = nil
+        method: HTTPMethod? = nil
     ) async throws {
-        let request = try await buildRequest(endpoint, body: body, method: method, accessToken: retryAccessToken)
-
-        let data: Data
-        let response: URLResponse
-
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            if !isRetry, Self.shouldRetry(after: error, request: request, endpoint: endpoint) {
-                logRetry(error, request: request)
-                try await requestVoid(endpoint, body: body, method: method, isRetry: true)
-                return
-            }
-            logNetworkError(error, request: request)
-            throw APIError.networkError(error)
-        }
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-        logRequest(request, response: httpResponse)
-
-        // Handle 401 - try token refresh (once only to prevent infinite retry loop)
-        if httpResponse.statusCode == 401 {
-            captureUnauthorized(response: httpResponse, endpoint: endpoint, isRetry: isRetry)
-            let token = try await handleUnauthorized(isRetry: isRetry)
-            try await requestVoid(endpoint, body: body, method: method, isRetry: true, retryAccessToken: token)
-            return
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw try parseError(from: data, statusCode: httpResponse.statusCode)
-        }
+        _ = try await send(buildRequest(endpoint, body: body, method: method), to: endpoint)
     }
 
     // MARK: - Private
@@ -172,8 +156,7 @@ actor APIClient {
     private func buildRequest(
         _ endpoint: Endpoint,
         body: Encodable?,
-        method: HTTPMethod?,
-        accessToken: String? = nil
+        method: HTTPMethod?
     ) async throws -> URLRequest {
         var request = endpoint.urlRequest(baseURL: baseURL)
 
@@ -181,9 +164,7 @@ actor APIClient {
             request.httpMethod = method.rawValue
         }
 
-        var token = accessToken
-        if token == nil { token = await authTokenProvider() }
-        if let token, !token.isEmpty {
+        if let token = await authTokenProvider(), !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -204,13 +185,13 @@ actor APIClient {
         return request
     }
 
-    private func performRequest<T: Decodable>(
+    /// Sends the request, again at most once: after a transient network failure, or with a
+    /// refreshed token after a 401. Both tries carry the same `X-Request-Id`.
+    private func send(
         _ request: URLRequest,
-        endpoint: Endpoint,
-        body: Encodable?,
-        method: HTTPMethod?,
+        to endpoint: Endpoint,
         isRetry: Bool = false
-    ) async throws -> T {
+    ) async throws -> (data: Data, statusCode: Int) {
         let data: Data
         let response: URLResponse
 
@@ -219,7 +200,7 @@ actor APIClient {
         } catch {
             if !isRetry, Self.shouldRetry(after: error, request: request, endpoint: endpoint) {
                 logRetry(error, request: request)
-                return try await performRequest(request, endpoint: endpoint, body: body, method: method, isRetry: true)
+                return try await send(request, to: endpoint, isRetry: true)
             }
             logNetworkError(error, request: request)
             throw APIError.networkError(error)
@@ -231,40 +212,18 @@ actor APIClient {
 
         logRequest(request, response: httpResponse)
 
-        // Handle 401 - try token refresh (once only to prevent infinite retry loop)
         if httpResponse.statusCode == 401 {
             captureUnauthorized(response: httpResponse, endpoint: endpoint, isRetry: isRetry)
             let token = try await handleUnauthorized(isRetry: isRetry)
             var retryRequest = request
             retryRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            return try await performRequest(
-                retryRequest, endpoint: endpoint, body: body, method: method, isRetry: true
-            )
+            return try await send(retryRequest, to: endpoint, isRetry: true)
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
             throw try parseError(from: data, statusCode: httpResponse.statusCode)
         }
-
-        // Try to decode as APIResponse first
-        if let apiResponse = try? decoder.decode(APIResponse<T>.self, from: data) {
-            if apiResponse.success, let responseData = apiResponse.data {
-                return responseData
-            } else if !apiResponse.success {
-                throw APIError.from(
-                    code: apiResponse.code,
-                    message: apiResponse.error ?? apiResponse.message,
-                    statusCode: httpResponse.statusCode
-                )
-            }
-        }
-
-        // Fallback: decode directly
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            throw APIError.decodingError(error)
-        }
+        return (data, httpResponse.statusCode)
     }
 
     private func parseError(from data: Data, statusCode: Int) throws -> APIError {

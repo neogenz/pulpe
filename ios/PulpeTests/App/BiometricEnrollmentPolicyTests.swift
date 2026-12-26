@@ -28,12 +28,12 @@ struct BiometricEnrollmentPolicyTests {
     ])
     func automaticEnrollment_prompts(optedOut: Bool, capable: Bool, modal: Bool, prompts: Int) async {
         let calls = AtomicProperty<Int>(0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { capable },
             biometricAuthenticate: { calls.increment() },
             biometricOptOutStore: AppStateTestFactory.biometricOptOutStore(optedOut: optedOut)
-        )
+        ))
         if modal { sut.recoveryFlowCoordinator.setConsentPrompt() }
 
         await sut.enterAuthenticated(context: .pinEntry)

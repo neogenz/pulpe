@@ -324,7 +324,10 @@ private extension GoalDeletionSheet {
 
     private func budgetSection(_ budget: SavingsGoalDeletionBudget) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(MonthYear(month: budget.month, year: budget.year).formatted)
+            Text(
+                Date.from(month: budget.month, year: budget.year)?.monthYearFormatted
+                    ?? String(format: "%02d.%d", budget.month, budget.year)
+            )
                 .font(PulpeTypography.cardTitle)
                 .foregroundStyle(Color.textPrimary)
 

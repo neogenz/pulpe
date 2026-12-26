@@ -54,12 +54,7 @@ struct BudgetGenerate: Encodable, Sendable {
 
 struct BudgetGenerateResponse: Decodable, Sendable {
     let budgets: [Budget]
-    let skippedMonths: [BudgetGenerateSkippedPeriod]
-}
-
-struct BudgetGenerateSkippedPeriod: Decodable, Equatable, Sendable {
-    let month: Int
-    let year: Int
+    let skippedMonths: [BudgetPeriod]
 }
 
 // MARK: - Response Types

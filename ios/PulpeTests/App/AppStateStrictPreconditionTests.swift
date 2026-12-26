@@ -20,12 +20,12 @@ struct AppStateStrictPreconditionTests {
             keychain: StubBiometricKeychain(initial: false),
             defaults: StubBiometricDefaults(initial: false)
         )
-        return AppState(
+        return AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: destination),
             biometricPreferenceStore: store,
             biometricCapability: { true },
             biometricAuthenticate: onAuthenticate ?? { }
-        )
+        ))
     }
 
     // MARK: - completePinEntry: only valid from .needsPinEntry

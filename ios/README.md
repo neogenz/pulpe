@@ -1,7 +1,7 @@
 # Pulpe iOS
 
 Application SwiftUI native, cible iOS 18+, avec concurrence stricte, WidgetKit, Supabase
-Auth, PostHog et Lottie. Les API iOS 26 restent protégées par `#available`.
+Auth et PostHog. Les API iOS 26 restent protégées par `#available`.
 
 ## Installation
 

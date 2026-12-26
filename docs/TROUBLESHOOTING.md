@@ -84,7 +84,7 @@ Regenerate the Xcode project before debugging project-file drift:
 
 ```bash
 cd ios
-xcodegen generate
+xcodegen generate --use-cache
 xcodebuild -scheme PulpeLocal -showdestinations
 ```
 

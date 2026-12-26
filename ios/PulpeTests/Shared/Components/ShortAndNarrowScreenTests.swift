@@ -155,7 +155,7 @@ struct ShortAndNarrowScreenTests {
     /// The error resized the keys while the next digit was typed.
     @Test("An error on two lines leaves the keys where they are")
     func errorKeepsTheDensity() throws {
-        let source = try FeutreShellRulesTests.source("Features/Auth/Pin/Components/PinFittingLayout.swift")
+        let source = try SourceFile.read("Pulpe/Features/Auth/Pin/Components/PinFittingLayout.swift")
         #expect(!source.contains("ViewThatFits"))
         #expect(source.contains("PinDensity(height: proxy.size.height"))
     }
@@ -201,14 +201,14 @@ struct ShortAndNarrowScreenTests {
         "Features/SavingsGoals/SavingsGoalsListView.swift", "Features/Templates/TemplateList/TemplateListView.swift",
     ])
     func sideListsKeepTheirTitle(path: String) throws {
-        let source = try FeutreShellRulesTests.source(path)
+        let source = try SourceFile.read("Pulpe/\(path)")
         let titled = /var (goalList|templateList): some View \{\s+ScrollView \{\s+VStack\([^{]*\{\s+header\b/
         #expect(source.firstMatch(of: titled) != nil)
     }
 
     @Test("The pointing tip wears the app's green, not the system blue")
     func pointingTipIsGreen() throws {
-        let source = try FeutreShellRulesTests.source("Features/Budgets/BudgetDetails/BudgetLineMixedRow.swift")
+        let source = try SourceFile.read("Pulpe/Features/Budgets/BudgetDetails/BudgetLineMixedRow.swift")
         #expect(source.contains(".tipImageStyle(Color.pulpePrimary)"))
     }
 }

@@ -14,7 +14,7 @@ struct SpreadExistingSheet: View {
     let currency: SupportedCurrency
     /// M0 as the disponible reads it, for the impact block. `nil` hides the block.
     var ledger: MonthLedger?
-    let onSpread: ([SpreadFromExistingPeriod]) async -> Void
+    let onSpread: ([BudgetPeriod]) async -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AssetStore.self) private var assetStore
@@ -28,7 +28,7 @@ struct SpreadExistingSheet: View {
         source: SpreadExistingSource,
         currency: SupportedCurrency,
         ledger: MonthLedger? = nil,
-        onSpread: @escaping ([SpreadFromExistingPeriod]) async -> Void
+        onSpread: @escaping ([BudgetPeriod]) async -> Void
     ) {
         self.source = source
         self.currency = currency

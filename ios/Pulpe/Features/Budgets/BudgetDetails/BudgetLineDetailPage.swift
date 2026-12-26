@@ -2,11 +2,8 @@ import SwiftUI
 
 /// Push detail page for a budget line (DM2.1.c spec).
 ///
-/// Replaces the legacy bottom sheet (`BudgetLineDetailSheet`) with a full-page
-/// drill-down inside the parent `NavigationStack`. The page reads its model
-/// reactively from `BudgetDetailsViewModel` (injected via
-/// `.environment(viewModel)` on the navigation destination), so external
-/// mutations — sync, FX rate refresh, transaction toggle — flow back into the
+/// The page reads its model reactively from `BudgetDetailsProjector.screenState`, so
+/// external mutations — sync, FX rate refresh, transaction toggle — flow back into the
 /// view through Observation tracking.
 ///
 /// Edits and additions push deeper into the same stack:
@@ -17,7 +14,7 @@ import SwiftUI
 /// second card, and what can be done to the prévision in a last one.
 ///
 /// When the underlying line is removed (deleted or filtered out by sync), the
-/// page auto-pops via `dismiss()` from the empty branch — no stale state.
+/// page auto-pops through `AutoPopView` from the empty branch — no stale state.
 struct BudgetLineDetailPage: View {
     let lineId: String
     let tagNamesById: [String: String]
@@ -29,7 +26,6 @@ struct BudgetLineDetailPage: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
     @Environment(\.amountsHidden) var amountsHidden
-    @Environment(\.dismiss) var dismiss
 
     @State private var pendingDelete: BudgetLine?
     @State private var pendingPostpone: BudgetLine?

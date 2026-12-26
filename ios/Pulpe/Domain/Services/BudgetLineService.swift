@@ -13,7 +13,7 @@ protocol BudgetLineServicing: Sendable {
     func getSpreadOccurrences(spreadGroupId: String) async throws -> [SpreadOccurrence]
     func spreadExistingBudgetLine(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse
 }
 
@@ -71,7 +71,7 @@ actor BudgetLineService: BudgetLineServicing {
     /// `periods`, puis supprime la source — le tout dans une seule transaction.
     func spreadExistingBudgetLine(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         try await apiClient.request(
             .budgetLineSpreadFromLine(id: id),

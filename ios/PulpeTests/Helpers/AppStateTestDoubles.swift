@@ -192,7 +192,7 @@ enum AppStateTestFactory {
         InMemoryBiometricOptOutStore(initial: optedOut)
     }
 
-    /// Clean in-memory opt-out store (false). Pass to AppState convenience init
+    /// Clean in-memory opt-out store (false). Pass to AppStateDependencies
     /// to avoid UserDefaults pollution in tests.
     static var cleanOptOutStore: InMemoryBiometricOptOutStore { InMemoryBiometricOptOutStore() }
 }

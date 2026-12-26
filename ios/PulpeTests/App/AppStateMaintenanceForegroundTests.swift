@@ -21,7 +21,7 @@ struct AppStateMaintenanceForegroundTests {
         maintenanceChecking: @escaping @Sendable () async throws -> Bool
     ) async -> AppState {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
             ),
@@ -33,7 +33,7 @@ struct AppStateMaintenanceForegroundTests {
             validateBiometricKey: { _ in true },
             maintenanceChecking: maintenanceChecking,
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = biometricEnabled
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()

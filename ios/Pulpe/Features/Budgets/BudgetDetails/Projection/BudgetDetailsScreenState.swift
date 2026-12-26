@@ -3,7 +3,7 @@ import Foundation
 /// Pre-shaped, immutable, indexed snapshot of the BudgetDetails screen.
 ///
 /// Built by `BudgetDetailsProjector.project(...)` from the source state held
-/// by `BudgetDetailsViewModel`. The view reads ONLY this DTO — no `.filter`,
+/// by the stores in `State/`. The view reads ONLY this DTO — no `.filter`,
 /// `.sorted`, `.map` or `BudgetFormulas.*` runs in any view body.
 ///
 /// All collection-shaping happens once per source-state change (driven by

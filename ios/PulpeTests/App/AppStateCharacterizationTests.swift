@@ -35,12 +35,7 @@ struct AppStateCharacterizationTests {
             defaults: StubBiometricDefaults(initial: false)
         )
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
-            keychainManager: KeychainManager.shared,
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(destination: destination),
-            biometricService: .shared,
             biometricPreferenceStore: store,
             biometricCapability: { capability },
             biometricAuthenticate: onAuthenticate ?? { },
@@ -525,14 +520,10 @@ struct AppStateCharacterizationTests {
     func logout_usesInjectedWidgetSync() async {
         let mockWidget = MockWidgetSync()
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
             keychainManager: MockKeychainStore(),
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(
                 destination: .authenticated(needsRecoveryKeyConsent: false)
             ),
-            biometricService: .shared,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             widgetSyncing: mockWidget
         )
@@ -559,14 +550,10 @@ struct AppStateCharacterizationTests {
         for scope in scopes {
             let mockWidget = MockWidgetSync()
             let deps = AppStateDependencies(
-                authService: .shared,
-                clientKeyManager: .shared,
                 keychainManager: MockKeychainStore(),
-                encryptionAPI: .shared,
                 postAuthResolver: CharStubResolver(
                     destination: .authenticated(needsRecoveryKeyConsent: false)
                 ),
-                biometricService: .shared,
                 biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
                 widgetSyncing: mockWidget
             )
@@ -590,12 +577,8 @@ struct AppStateCharacterizationTests {
             isDefault: true, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
         )
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
             keychainManager: MockKeychainStore(),
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(destination: .needsPinSetup),
-            biometricService: .shared,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             createTemplate: { _ in
                 templateSpy.set()
@@ -630,12 +613,12 @@ struct AppStateCharacterizationTests {
             onGetEmail: { keychainReadCount.increment() }
         )
 
-        // Use the convenience init directly so we can inject the spy keychain
-        let sut = AppState(
+        // Built directly, not through `makeSUT`, to inject the spy keychain
+        let sut = AppState(dependencies: .init(
             keychainManager: spyKeychain,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { nil }
-        )
+        ))
 
         // First bootstrap: loads returning user flag from spy keychain
         await sut.bootstrap()

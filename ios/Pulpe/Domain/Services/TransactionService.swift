@@ -11,7 +11,7 @@ protocol TransactionServicing: Sendable {
     func updateTransaction(id: String, data: TransactionUpdate) async throws -> Transaction
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse
 }
 
@@ -64,7 +64,7 @@ actor TransactionService: TransactionServicing {
     /// `budget_line` créées (les occurrences sont des prévisions, pas des réels).
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         try await apiClient.request(
             .transactionSpreadFromTxn(id: id),

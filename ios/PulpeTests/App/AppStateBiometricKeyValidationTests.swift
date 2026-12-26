@@ -11,7 +11,7 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("attemptBiometricUnlock validates key and returns true when valid")
     func attemptBiometricUnlock_validKey_returnsTrue() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -20,7 +20,7 @@ struct AppStateBiometricKeyValidationTests {
             biometricCapability: { true },
             resolveBiometricKey: { "valid-client-key-hex" },
             validateBiometricKey: { _ in true }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -30,7 +30,7 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("attemptBiometricUnlock clears biometric state when key is stale")
     func attemptBiometricUnlock_staleKey_clearsAndReturnsFalse() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -39,7 +39,7 @@ struct AppStateBiometricKeyValidationTests {
             biometricCapability: { true },
             resolveBiometricKey: { "stale-client-key-hex" },
             validateBiometricKey: { _ in false }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -49,10 +49,10 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("attemptBiometricUnlock returns false when biometric is disabled")
     func attemptBiometricUnlock_biometricDisabled_returnsFalse() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             resolveBiometricKey: { "some-key" },
             validateBiometricKey: { _ in true }
-        )
+        ))
 
         sut.biometricEnabled = false
         let result = await sut.attemptBiometricUnlock()
@@ -61,14 +61,14 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("attemptBiometricUnlock returns false when no biometric key available")
     func attemptBiometricUnlock_nilKey_returnsFalse() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
             ),
             resolveBiometricKey: { nil },
             validateBiometricKey: { _ in true }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -82,7 +82,7 @@ struct AppStateBiometricKeyValidationTests {
     func attemptBiometricUnlock_staleKey_clearsClientKeyManager() async {
         let clientKeyManager = ClientKeyManager.shared
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             clientKeyManager: clientKeyManager,
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
@@ -94,7 +94,7 @@ struct AppStateBiometricKeyValidationTests {
             biometricCapability: { true },
             resolveBiometricKey: { "stale-client-key" },
             validateBiometricKey: { _ in false }
-        )
+        ))
 
         sut.biometricEnabled = true
 
@@ -108,7 +108,7 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("valid key in attemptBiometricUnlock keeps biometric enabled")
     func attemptBiometricUnlock_validKey_keepsBiometricEnabled() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -117,7 +117,7 @@ struct AppStateBiometricKeyValidationTests {
             biometricCapability: { true },
             resolveBiometricKey: { "valid-key-hex" },
             validateBiometricKey: { _ in true }
-        )
+        ))
 
         sut.biometricEnabled = true
 
@@ -132,7 +132,7 @@ struct AppStateBiometricKeyValidationTests {
     func validateBiometricKey_receivesKeyParameter() async {
         let capturedKey = AtomicProperty<String?>(nil)
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
@@ -142,7 +142,7 @@ struct AppStateBiometricKeyValidationTests {
                 capturedKey.set(key)
                 return true
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         _ = await sut.attemptBiometricUnlock()
@@ -154,7 +154,7 @@ struct AppStateBiometricKeyValidationTests {
     func validateBiometricKey_notCalledWhenKeyIsNil() async {
         let validateWasCalled = AtomicProperty(false)
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
@@ -164,7 +164,7 @@ struct AppStateBiometricKeyValidationTests {
                 validateWasCalled.set(true)
                 return true
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         _ = await sut.attemptBiometricUnlock()
@@ -174,14 +174,14 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("validateBiometricKey respects false return value")
     func validateBiometricKey_falseReturnValue_triggersClearance() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
             ),
             resolveBiometricKey: { "client-key" },
             validateBiometricKey: { _ in false }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -192,14 +192,14 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("validateBiometricKey respects true return value")
     func validateBiometricKey_trueReturnValue_returnsSuccess() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
             ),
             resolveBiometricKey: { "client-key" },
             validateBiometricKey: { _ in true }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -212,7 +212,7 @@ struct AppStateBiometricKeyValidationTests {
 
     @Test("attemptBiometricUnlock with empty key string returns false from validator")
     func attemptBiometricUnlock_emptyKeyString_returnsFromValidator() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
@@ -222,7 +222,7 @@ struct AppStateBiometricKeyValidationTests {
                 // Validator sees empty string
                 return !key.isEmpty
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         let result = await sut.attemptBiometricUnlock()
@@ -237,7 +237,7 @@ struct AppStateBiometricKeyValidationTests {
         let pinResolver = MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let user = UserInfo(id: "key-val-user", email: "keyval@pulpe.app", firstName: "Key")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -246,7 +246,7 @@ struct AppStateBiometricKeyValidationTests {
             resolveBiometricKey: { "valid-key" },
             validateBiometricKey: { _ in true },
             nowProvider: { now }
-        )
+        ))
 
         sut.biometricEnabled = true
         await sut.resolvePostAuth(user: user)
@@ -268,7 +268,7 @@ struct AppStateBiometricKeyValidationTests {
         let pinResolver = MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let user = UserInfo(id: "key-val-user", email: "keyval@pulpe.app", firstName: "Key")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -277,7 +277,7 @@ struct AppStateBiometricKeyValidationTests {
             resolveBiometricKey: { "stale-key" },
             validateBiometricKey: { _ in false },
             nowProvider: { now }
-        )
+        ))
 
         sut.biometricEnabled = true
         await sut.resolvePostAuth(user: user)
@@ -297,14 +297,14 @@ struct AppStateBiometricKeyValidationTests {
     func attemptBiometricUnlock_multipleAttempts_respectsValidationState() async {
         let validationResult = AtomicProperty(true)
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
             ),
             resolveBiometricKey: { "key" },
             validateBiometricKey: { _ in validationResult.value }
-        )
+        ))
 
         sut.biometricEnabled = true
 

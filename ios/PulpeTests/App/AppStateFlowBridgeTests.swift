@@ -55,7 +55,7 @@ struct AppStateFlowBridgeTests {
 
     @Test(arguments: [AppState.AuthStatus.needsPinSetup, .authenticated])
     func currentRoute_recoveryKeyStepPending_returnsThatStep(authState: AppState.AuthStatus) async {
-        let sut = AppState(setupRecoveryKey: { "ABCD-EFGH" })
+        let sut = AppState(dependencies: .init(setupRecoveryKey: { "ABCD-EFGH" }))
         sut.authState = authState
         sut.recoveryFlowCoordinator.setConsentPrompt()
 
@@ -99,9 +99,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func currentRoute_authenticated_returnsMain() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
 
         #expect(sut.currentRoute == .main)
@@ -110,7 +110,7 @@ struct AppStateFlowBridgeTests {
     // MARK: - Event Dispatch Tests
 
     @Test func send_logoutRequested_transitionsToUnauthenticated() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             // Deterministic sign-out. The real AuthService.logout performs a network
             // round-trip; under CI (no server) it fails with -1004 at a variable
@@ -119,7 +119,7 @@ struct AppStateFlowBridgeTests {
             // call therefore makes the transition arrive nondeterministically. This
             // test asserts the local logout state machine, not the server round-trip.
             performSignOut: { _ in }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .authenticated)
 
@@ -131,9 +131,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func send_sessionExpired_transitionsToUnauthenticated() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .authenticated)
 
@@ -145,9 +145,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func send_pinEntrySucceeded_transitionsToAuthenticated() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .needsPinEntry)
 
@@ -159,9 +159,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func send_recoveryInitiated_transitionsToRecovering() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .needsPinEntry)
 
@@ -171,9 +171,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func send_recoveryCancelled_transitionsToPinEntry() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         sut.send(.recoveryInitiated)
         #expect(sut.authState == .needsPinRecovery)
@@ -186,12 +186,12 @@ struct AppStateFlowBridgeTests {
     // MARK: - Concurrent Event Tests
 
     @Test func concurrentEvents_logoutDuringRecovery_endsUnauthenticated() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             // Deterministic sign-out (see send_logoutRequested): no real network
             // logout, so the local reset isn't gated by a variable CI round-trip.
             performSignOut: { _ in }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         sut.send(.recoveryInitiated)
         #expect(sut.authState == .needsPinRecovery)
@@ -206,9 +206,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func concurrentEvents_sessionExpiredDuringPinSetup_endsUnauthenticated() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup)
-        )
+        ))
         sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .needsPinSetup)
@@ -237,9 +237,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func send_recoveryInitiated_whenAuthenticated_transitionsToRecovery() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .authenticated)
 
@@ -252,12 +252,12 @@ struct AppStateFlowBridgeTests {
     // MARK: - State Consistency After Transitions
 
     @Test func stateConsistency_afterLogout_allUserDataCleared() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             // Deterministic sign-out (see send_logoutRequested): no real network
             // logout, so the local reset isn't gated by a variable CI round-trip.
             performSignOut: { _ in }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.currentUser != nil)
 
@@ -272,9 +272,9 @@ struct AppStateFlowBridgeTests {
     }
 
     @Test func stateConsistency_afterSessionExpiry_userCleared() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
 
         sut.send(.sessionExpired)

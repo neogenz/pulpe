@@ -38,7 +38,7 @@ enum BudgetDetailsAction {
     case postponeBudgetLine(BudgetLine, ToastContext)
     /// Lisser une prévision existante (total préservé) — supprime la source +
     /// fan-out, puis reconcilie le budget courant (PUL-17 v1.1).
-    case spreadBudgetLineFromExisting(lineId: String, periods: [SpreadFromExistingPeriod], ToastContext)
+    case spreadBudgetLineFromExisting(lineId: String, periods: [BudgetPeriod], ToastContext)
     /// Greffe le Revenu de "piocher dans son épargne" (PUL-292) dans le budget M
     /// ouvert + invalide les caches cross-mois (l'Épargne liée vit en M+1).
     case createSavingsWithdrawal(incomeLine: BudgetLine)
@@ -51,7 +51,7 @@ enum BudgetDetailsAction {
     case softDeleteTransaction(Transaction, ToastContext)
     case postponeTransaction(Transaction, ToastContext)
     /// Lisser une transaction libre existante (total préservé) (PUL-17 v1.1).
-    case spreadTransactionFromExisting(txId: String, periods: [SpreadFromExistingPeriod], ToastContext)
+    case spreadTransactionFromExisting(txId: String, periods: [BudgetPeriod], ToastContext)
 
     // Month mutations
     /// Deletes the month the confirmation named (a future one, PUL-361), then hands control back

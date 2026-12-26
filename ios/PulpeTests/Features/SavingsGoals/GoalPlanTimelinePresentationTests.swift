@@ -39,31 +39,10 @@ struct GoalPlanTimelinePresentationTests {
         }
     }
 
-    @Test("keeps the current month plus three future months collapsed and exposes the full plan expanded")
-    func windowsAndExpandsThePlan() {
-        let months = [
-            makeMonth(month: 7, state: .current, hasLinkedForecast: true),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap),
-            makeMonth(month: 11, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-        let expanded = GoalPlanTimelinePresentation(months: months, isExpanded: true)
-
-        #expect(collapsed.visibleMonths.map(\.month) == [7, 8, 9, 10])
-        #expect(collapsed.hiddenCount == 1)
-        #expect(collapsed.repairableMonths.map(\.month) == [11])
-        #expect(expanded.visibleMonths.map(\.month) == [7, 8, 9, 10, 11])
-        #expect(expanded.hiddenCount == 0)
-    }
-
-    @Test("counts only isRepairable months regardless of position, matching the recap and create set")
-    func repairableMonths_ignoresPositionAndMatchesTheUnwindowedRepairableSet() {
-        // month 5 sits BEFORE currentIndex (month 6) yet is genuinely
-        // repairable (unlocked, provisionable, no lines) — the old
-        // `months.dropFirst(currentIndex)` windowing would have dropped it.
+    @Test("a month is repairable regardless of its position, matching the recap and create set")
+    func isRepairable_ignoresPosition() {
+        // month 5 sits BEFORE the current month (6) yet is genuinely
+        // repairable (unlocked, provisionable, no lines).
         // `isLocked` is decoded straight off the DTO, not recomputed, so a
         // past-but-unlocked month is a real, constructible server state.
         let months = [
@@ -74,48 +53,7 @@ struct GoalPlanTimelinePresentationTests {
             makeMonth(month: 8, state: .future, hasLinkedForecast: true),
         ]
 
-        let presentation = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-
-        #expect(presentation.repairableMonths.map(\.month) == [5, 6, 7])
-        #expect(presentation.repairableMonths.count == 3)
-    }
-
-    @Test("starts the collapsed window at the current month when the plan contains history")
-    func excludesPastMonthsFromCollapsedWindow() {
-        let months = [
-            makeMonth(month: 4, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 5, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 6, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 7, state: .current, hasLinkedForecast: true),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap),
-            makeMonth(month: 11, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-
-        #expect(collapsed.visibleMonths.map(\.month) == [7, 8, 9, 10])
-        #expect(collapsed.hiddenCount == 4)
-    }
-
-    @Test("counts unlinked forecasts from the current month while preserving history")
-    func countsRemainingUnlinkedForecasts() {
-        let months = [
-            makeMonth(month: 4, state: .gap, isLocked: true),
-            makeMonth(month: 5, state: .past, isLocked: true, hasLinkedForecast: true),
-            makeMonth(month: 6, state: .gap, isLocked: true),
-            makeMonth(month: 7, state: .current),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-        let expanded = GoalPlanTimelinePresentation(months: months, isExpanded: true)
-
-        #expect(expanded.visibleMonths.map(\.month) == [4, 5, 6, 7, 8, 9, 10])
-        #expect(GoalPlanMonthAvailability(month: months[0]) == .noLinkedForecast)
+        #expect(months.filter(\.isRepairable).map(\.month) == [5, 6, 7])
     }
 
     // MARK: - Announced withdrawals (PUL-329 v2)

@@ -3,7 +3,6 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(CurrentMonthStore.self) private var currentMonthStore
-    @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     /// Bottom safe area inside a tab minus the one around the tab view: the tab bar's height,
     /// zero where the tab bar is a side rail.

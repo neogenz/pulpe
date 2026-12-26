@@ -78,7 +78,7 @@ struct AppStateReinstallTests {
         keychain: MockKeychainStore,
         hasLaunchedBefore: Bool = true
     ) -> AppState {
-        var dependencies = AppStateDependencies.default
+        var dependencies = AppStateDependencies()
         dependencies.keychainManager = keychain
         dependencies.biometricPreferenceStore = .init()
         dependencies.flagsStore = MockAppAuthFlagsStore(hasLaunchedBefore: hasLaunchedBefore)
