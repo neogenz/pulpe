@@ -63,10 +63,6 @@ describe('ChangePinDialog', () => {
     component = TestBed.inject(ChangePinDialog);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('Step 1 - Old PIN', () => {
     it('form invalid when empty', () => {
       expect(component['oldPinForm']().valid()).toBe(false);

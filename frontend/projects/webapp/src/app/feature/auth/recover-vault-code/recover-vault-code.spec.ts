@@ -131,10 +131,6 @@ describe('RecoverVaultCode', () => {
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render recovery key, new vault code, and confirm code inputs', () => {
       const recoveryInput = fixture.nativeElement.querySelector(
         '[data-testid="recovery-key-input"]',

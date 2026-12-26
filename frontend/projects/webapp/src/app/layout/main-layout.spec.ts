@@ -245,10 +245,6 @@ describe('MainLayout', () => {
   });
 
   describe('Component Initialization', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should initialize with correct default states', () => {
       expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
         false,

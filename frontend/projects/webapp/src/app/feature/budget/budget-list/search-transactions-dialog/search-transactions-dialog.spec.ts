@@ -156,10 +156,6 @@ describe('SearchTransactionsDialogComponent', () => {
   });
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should have a search input', () => {
       const input = fixture.nativeElement.querySelector(
         '[data-testid="search-input"]',

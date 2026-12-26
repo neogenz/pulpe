@@ -12,7 +12,6 @@ import {
 } from 'vitest';
 import { ResumeRefreshService } from './resume-refresh.service';
 import { PAGE_RELOAD } from '@core/page-reload';
-import { Logger } from '@core/logging/logger';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
 import { MoneyCache } from '@core/cache/money-cache';
@@ -45,12 +44,6 @@ describe('ResumeRefreshService', () => {
   const mockUserSettingsStore = {
     reload: vi.fn(),
   };
-  const mockLogger = {
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    error: vi.fn(),
-  };
 
   let service: ResumeRefreshService;
   let originalLocation: Location;
@@ -70,9 +63,6 @@ describe('ResumeRefreshService', () => {
     mockAuthSession.refreshSession.mockResolvedValue(true);
     mockMoneyCache.written.mockReset();
     mockUserSettingsStore.reload.mockReset();
-    mockLogger.warn.mockReset();
-    mockLogger.info.mockReset();
-    mockLogger.debug.mockReset();
     mockRouter.url = '/dashboard';
     sessionStorage.clear();
     Object.defineProperty(document, 'wasDiscarded', {
@@ -89,7 +79,6 @@ describe('ResumeRefreshService', () => {
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: MoneyCache, useValue: mockMoneyCache },
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 

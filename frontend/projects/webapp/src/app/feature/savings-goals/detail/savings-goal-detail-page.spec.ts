@@ -105,7 +105,6 @@ class StubGoalPlanRepairCallout {
  * Defaults to a *repairable* month (`hasBudget` and `isProvisionable` both true,
  * no linked line). Override them explicitly to exercise any other state.
  */
-/** A month without a forecast yet, which the plan can fill. */
 const makePlanMonth = (overrides: Partial<SavingsGoalPlanMonth> = {}) =>
   createMockPlanMonth({
     month: 8,

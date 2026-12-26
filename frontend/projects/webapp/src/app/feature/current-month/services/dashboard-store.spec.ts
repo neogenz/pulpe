@@ -11,7 +11,6 @@ import {
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { AssetApi } from '@core/asset/asset-api';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
 import { FirstTransactionTracker } from '@core/transaction';
 import { ApiError } from '@core/api/api-error';
@@ -45,12 +44,6 @@ function createMocks() {
       create$: vi.fn(),
       remove$: vi.fn(),
       toggleCheck$: vi.fn(),
-    },
-    logger: {
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-      debug: vi.fn(),
     },
     userSettingsStore: {
       // Resolved settings, because that is what unblocks the request: the
@@ -116,7 +109,6 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
       { provide: TransactionApi, useValue: mocks.transactionApi },
       { provide: AssetApi, useValue: mocks.assetApi },
       { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
-      { provide: Logger, useValue: mocks.logger },
       { provide: PostHogService, useValue: mocks.postHogService },
       {
         provide: FirstTransactionTracker,
@@ -2480,7 +2472,6 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
         { provide: BudgetApi, useValue: mocks.budgetApi },
         { provide: TransactionApi, useValue: mocks.transactionApi },
         { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
-        { provide: Logger, useValue: mocks.logger },
         { provide: PostHogService, useValue: mocks.postHogService },
         {
           provide: FirstTransactionTracker,

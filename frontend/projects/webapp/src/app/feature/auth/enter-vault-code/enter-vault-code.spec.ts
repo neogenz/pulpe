@@ -92,10 +92,6 @@ describe('EnterVaultCode', () => {
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render vault code input and remember device checkbox', () => {
       const codeInput = fixture.nativeElement.querySelector(
         '[data-testid="vault-code-input"]',
