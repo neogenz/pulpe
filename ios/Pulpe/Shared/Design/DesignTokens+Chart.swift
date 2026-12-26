@@ -14,8 +14,8 @@ extension DesignTokens {
         static let goalHeight: CGFloat = 160
         /// The hollow ring on the month the plan reaches its target (V2 `Objectif-simulateur`).
         static let goalCrossingRing: CGFloat = 14
-        /// How long the finger rests before the scrub rule takes it: shorter and the page
-        /// scroll loses its vertical drags, longer and the plot feels asleep.
+        /// How long the finger rests before the scrub rule shows: shorter and every scroll that
+        /// starts on the plot flashes a reading, longer and the plot feels asleep.
         static let scrubHoldDuration: Double = 0.15
         static let minimumDomainPadding = 1.0
 
