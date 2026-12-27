@@ -1,11 +1,9 @@
 import type { AssetBudgetImpact, SupportedCurrency } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatAmount } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { availableOfTitle } from "@/features/budget-details/components/impact-confirm-sheet";
-import { elidesMonth } from "@/features/budget-details/month-period";
-
-type Translate = Parameters<typeof availableOfTitle>[0];
 
 interface BudgetImpactMessageOptions {
   /** True when the movements leave the budget, false when they come back. */
@@ -51,10 +49,9 @@ export function budgetImpactMessage(
       firstMonth.year === lastMonth.year;
     const from = named(firstMonth);
     const phrase = (kind: "from" | "only") =>
-      t(
-        `netWorth.budgetImpact.${kind}${elidesMonth(from.name) ? "Elided" : ""}`,
-        { month: from.label },
-      );
+      t(elidedKey(`netWorth.budgetImpact.${kind}`, from.name), {
+        month: from.label,
+      });
     where = ` ${
       isSingleMonth
         ? phrase("only")

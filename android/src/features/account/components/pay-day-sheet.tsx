@@ -23,7 +23,6 @@ import {
   LEGEND_LABEL,
   RADIUS,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
@@ -149,7 +148,6 @@ export function PayDaySheet({ onDismiss }: { onDismiss: () => void }) {
                 <Text
                   style={[
                     BRAND_TYPE.rowAmount,
-                    TABULAR_DIGITS,
                     {
                       color: isSelected ? v2.accentInk : theme.colors.onSurface,
                     },

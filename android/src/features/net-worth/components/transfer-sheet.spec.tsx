@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { Asset, AssetHistoryTransfer, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import {
   ANCIEN,
   COMPTE_COURANT,
@@ -37,18 +38,15 @@ let mockBudgetDetails = {
   data: {
     budget: { id: "budget-nov", rollover: 0 },
     budgetLines: [
-      {
+      budgetLine({
         id: "line-salary",
         budgetId: "budget-nov",
         name: "Salaire",
         amount: 6000,
         kind: "income",
         recurrence: "fixed",
-        isManuallyAdjusted: false,
-        checkedAt: null,
         accountId: COMPTE_COURANT,
-        assetId: null,
-      },
+      }),
     ],
     transactions: [],
     separatedAccounts: [],

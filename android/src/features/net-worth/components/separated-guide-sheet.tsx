@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, useTheme } from "react-native-paper";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
@@ -142,7 +143,6 @@ export function SeparatedGuideSheet({
   );
 }
 
-type Translate = ReturnType<typeof useTranslation>["t"];
 type Figure = (value: number) => string;
 
 /** One sentence per example, for a screen reader. */

@@ -5,6 +5,8 @@ import {
   trendBalance,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import {
@@ -29,40 +31,24 @@ function budget(overrides: Partial<Budget> = {}): Budget {
   };
 }
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
-    id: "line-1",
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     budgetId: BUDGET_ID,
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1200,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
-function transaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
+const transaction = (overrides: Partial<Transaction> = {}) =>
+  movement({
     id: "tx-1",
     budgetId: BUDGET_ID,
-    budgetLineId: null,
     name: "Courses",
     amount: 60,
-    kind: "expense",
     transactionDate: "2026-08-10T00:00:00.000Z",
-    createdAt: "2026-08-10T00:00:00.000Z",
-    updatedAt: "2026-08-10T00:00:00.000Z",
-    checkedAt: null,
     ...overrides,
-  };
-}
+  });
 
 function viewModelOf(
   budgetLines: BudgetLine[],
@@ -441,7 +427,6 @@ describe("a saving without a prévision", () => {
   it("counts as put aside once pointed, never as spent", () => {
     const { realized } = viewModelOf([planned], [freeSaving()]);
 
-    expect(realized.realizedExpenses).toBe(500);
     expect(realized.realizedSavings).toBe(500);
     expect(realized.realizedSpending).toBe(0);
   });
@@ -551,7 +536,6 @@ describe("realized", () => {
       }),
     ]);
 
-    expect(model.realized.realizedExpenses).toBe(1500);
     expect(model.realized.realizedSpending).toBe(1200);
     expect(model.realized.realizedSavings).toBe(300);
   });

@@ -3,7 +3,6 @@ import { StyleSheet } from "react-native";
 import { MD3LightTheme } from "react-native-paper";
 
 import { Amount } from "./amount";
-import { TABULAR_DIGITS } from "./theme";
 
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -15,15 +14,12 @@ afterEach(() => {
   mockFontScale = 1;
 });
 
-it("sets tabular figures on every voice", async () => {
+it("reads in ink unless told otherwise", async () => {
   const view = await render(<Amount size="row">1’240.50</Amount>);
 
-  expect(StyleSheet.flatten(view.getByText("1’240.50").props.style)).toEqual(
-    expect.objectContaining({
-      ...TABULAR_DIGITS,
-      color: MD3LightTheme.colors.onSurface,
-    }),
-  );
+  expect(view.getByText("1’240.50")).toHaveStyle({
+    color: MD3LightTheme.colors.onSurface,
+  });
 });
 
 it("keeps a hero on one line that shrinks instead of wrapping", async () => {

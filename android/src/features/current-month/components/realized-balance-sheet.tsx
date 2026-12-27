@@ -5,14 +5,14 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import {
+  formatAmount,
+  formatCurrency,
+  formatSignedAmount,
+} from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import {
-  useFinancialColors,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import {
   FormCard,
@@ -29,7 +29,6 @@ import {
   SPACING,
 } from "@/core/ui/theme";
 
-import { formulaAmount } from "../calculation-presentation";
 import type {
   CurrentMonthViewModel,
   RealizedMetrics,
@@ -65,7 +64,7 @@ export function RealizedBalanceSheet({
   onReconcile,
 }: RealizedBalanceSheetProps) {
   const { t } = useTranslation();
-  const hero = useHeroColors();
+  const financial = useFinancialColors();
   const amount = (value: number) => formatAmount(value, currency);
 
   const plannedSpending = moneyDifference(
@@ -104,7 +103,7 @@ export function RealizedBalanceSheet({
         />
         <SheetCaption>
           {realized.realizedBalance < 0 && (
-            <Text style={[styles.bold, { color: hero.caution }]}>
+            <Text style={[styles.bold, { color: financial.overBudget }]}>
               {`${t("home.realized.belowZero")} `}
             </Text>
           )}
@@ -163,8 +162,8 @@ export function RealizedBalanceSheet({
 /**
  * From the pointed balance to the « Disponible à dépenser » the budget shows.
  * What is still to go out is the rest of the gap, so the rows always add up. It
- * is never negative: the rollover cancels out, leaving totalExpenses −
- * realizedExpenses, and a pointed envelope never exceeds its envelope.
+ * is never negative: the rollover cancels out, leaving the planned expenses
+ * minus the pointed ones, and a pointed envelope never exceeds its envelope.
  */
 function BridgeCard({
   metrics,
@@ -172,7 +171,8 @@ function BridgeCard({
   currency,
 }: Pick<RealizedBalanceSheetProps, "metrics" | "realized" | "currency">) {
   const { t } = useTranslation();
-  const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
+  // The formatters read the mask without subscribing to it.
+  useAmountVisibility((state) => state.areAmountsHidden);
   const checked = realized.checkedItemsCount;
   const total = realized.totalItemsCount;
   const incoming = Math.max(
@@ -184,7 +184,7 @@ function BridgeCard({
     metrics.remaining,
   );
   const amount = (value: number) => formatAmount(value, currency);
-  const signed = (value: number) => formulaAmount(value, currency, areHidden);
+  const signed = (value: number) => formatSignedAmount(value, currency);
   const steps = [
     {
       label: t("home.realized.bridge.checked"),

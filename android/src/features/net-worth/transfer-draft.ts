@@ -12,10 +12,13 @@ import {
   type TransferItem,
 } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import {
   type MovementConversion,
   withConversion,
 } from "@/features/transactions/movement-conversion";
+
+import { transferLabelText } from "./transfer-label";
 
 export interface TransferDraft {
   amount: number | null;
@@ -126,8 +129,6 @@ export function effectiveCrossSideKind(
     : "income";
 }
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
-
 /** The longest movement name the server takes (`transactionCreateSchema`). */
 export const CROSS_SIDE_DESCRIPTION_MAX_LENGTH = 100;
 
@@ -152,20 +153,17 @@ function prefilledDescription(
   draft: TransferDraft,
   isEditing: boolean,
 ): string {
-  if (isBudgetToSeparatedDraft(accounts, draft, isEditing)) {
-    const toName = accounts.find((account) => account.id === draft.toId)?.name;
-    return toName ? t("netWorth.transfer.label.to", { name: toName }) : "";
-  }
-  const fromName = accounts.find(
-    (account) => account.id === draft.fromId,
-  )?.name;
-  if (!fromName) return "";
-  return t(
-    nameStartsWithVowel(fromName)
-      ? "netWorth.transfer.label.fromElided"
-      : "netWorth.transfer.label.from",
-    { name: fromName },
-  );
+  const kind = isBudgetToSeparatedDraft(accounts, draft, isEditing)
+    ? "to"
+    : "from";
+  const namedId = kind === "to" ? draft.toId : draft.fromId;
+  const name = accounts.find((account) => account.id === namedId)?.name;
+  if (!name) return "";
+  return transferLabelText(t, {
+    kind,
+    name,
+    nameStartsWithVowel: nameStartsWithVowel(name),
+  });
 }
 
 export function canSubmitTransfer(

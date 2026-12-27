@@ -11,6 +11,7 @@ interface DiscControlProps {
   onPress: () => void;
   /** `forest` is the translucent white disc of a control laid on the entry's green. */
   tone?: "paper" | "forest";
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -24,6 +25,7 @@ export function DiscControl({
   label,
   onPress,
   tone = "paper",
+  disabled,
   testID,
 }: DiscControlProps) {
   const theme = useTheme();
@@ -37,6 +39,7 @@ export function DiscControl({
       mode="contained"
       containerColor={isForest ? ENTRY_COLORS.wash : theme.colors.surface}
       iconColor={isForest ? ENTRY_COLORS.ink : theme.colors.onSurface}
+      disabled={disabled}
       onPress={onPress}
       accessibilityLabel={label}
       style={[styles.disc, { borderColor: isForest ? "transparent" : v2.line }]}

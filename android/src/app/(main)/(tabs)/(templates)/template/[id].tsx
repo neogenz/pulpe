@@ -1,9 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  BudgetFormulas,
-  type SupportedCurrency,
-  type TemplateLine,
-} from "pulpe-shared";
+import { BudgetFormulas, type TemplateLine } from "pulpe-shared";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import {
@@ -23,14 +19,13 @@ import { Notice } from "@/core/ui/notice";
 import { SectionHeader } from "@/core/ui/section-header";
 import { NavTitle } from "@/core/ui/nav-title";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FadingRail } from "@/core/ui/fading-rail";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { MonthSplit } from "@/features/budget-details/components/month-split";
@@ -54,20 +49,14 @@ import {
 } from "@/features/templates/template-vm";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 /**
  * One model: what it plans for a month, and which budgets already came out of
  * it. Editing a forecast can reach those budgets, so the count is loaded here
  * and handed to the editor rather than fetched again per edit.
  */
 export default function TemplateDetailScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const hero = useHeroColors();
   const { locale, t } = useTranslation();
   const settings = useUserSettings();
   const template = useTemplate(id);
@@ -120,9 +109,7 @@ export default function TemplateDetailScreen() {
 
   if (template.isPending || lines.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <View style={styles.centered}>
           <ActivityIndicator accessibilityLabel={t("common.loading")} />
@@ -137,9 +124,7 @@ export default function TemplateDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -177,9 +162,7 @@ export default function TemplateDetailScreen() {
   const propagationCount = isUsageReady
     ? propagationBudgetCount(usage.data, settings.data?.payDayOfMonth, now)
     : 0;
-  const currentPeriod = isUsageReady
-    ? propagationCurrentPeriod(usage.data, settings.data?.payDayOfMonth, now)
-    : null;
+  const currentPeriod = isUsageReady ? currentPeriodNow : null;
   const propagationMonth =
     currentPeriod === null
       ? null
@@ -222,7 +205,7 @@ export default function TemplateDetailScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={template.data.name}
         caption={caption}
@@ -261,7 +244,10 @@ export default function TemplateDetailScreen() {
             currency={currency}
             isHighlighted
           />
-          <Text variant="bodyLarge" style={{ color: hero.support }}>
+          <Text
+            variant="bodyLarge"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {t("templates.detail.heroLabel")}
           </Text>
           <MonthSplit
@@ -377,7 +363,6 @@ export default function TemplateDetailScreen() {
           alive would reopen on the last thing that was typed into it. */}
       {isRenaming && (
         <TemplateFormSheet
-          isVisible
           onDismiss={() => setRenaming(false)}
           template={template.data}
           onSaved={() => setRenaming(false)}
@@ -386,7 +371,6 @@ export default function TemplateDetailScreen() {
 
       {isAdding && isUsageReady && (
         <TemplateLineSheet
-          isVisible
           onDismiss={() => setAdding(false)}
           templateId={id}
           currency={currency}
@@ -400,7 +384,6 @@ export default function TemplateDetailScreen() {
 
       {editedLine !== null && isUsageReady && (
         <TemplateLineSheet
-          isVisible
           onDismiss={() => setEditedLine(null)}
           templateId={id}
           currency={currency}
@@ -419,7 +402,6 @@ export default function TemplateDetailScreen() {
       <ConfirmAlert
         isVisible={deletedLine !== null && isUsageReady}
         onDismiss={dismissLineDeletion}
-        dismissable={!removeLine.isPending}
         isBusy={removeLine.isPending}
         isDestructive
         title={t("templates.detail.deleteLineTitle")}
@@ -442,7 +424,6 @@ export default function TemplateDetailScreen() {
       <ConfirmAlert
         isVisible={isDeletingTemplate}
         onDismiss={dismissTemplateDeletion}
-        dismissable={!removeTemplate.isPending}
         isBusy={removeTemplate.isPending}
         isDestructive
         title={t("templates.detail.deleteTemplateTitle", {

@@ -1,22 +1,20 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { IconButton, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
+import { DiscControl } from "@/core/ui/disc-control";
 import { hapticCommit } from "@/core/ui/haptics";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
 import { KeyboardScrollView } from "@/core/ui/keyboard-scroll";
-import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   BRAND_TYPE,
-  RADIUS,
   SCREEN_PADDING,
   SHEET,
   SPACING,
   TOUCH_TARGET,
-  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 import {
@@ -57,7 +55,6 @@ export function StepScaffold({
   isCtaBusy = false,
   onContinue,
   onExit,
-  footer,
 }: {
   children: ReactNode;
   ctaLabel?: string;
@@ -71,10 +68,8 @@ export function StepScaffold({
   onContinue: () => void;
   /** Called instead of stepping back when back would leave the flow. */
   onExit?: () => void;
-  footer?: ReactNode;
 }) {
   const theme = useTheme();
-  const v2 = useV2Colors();
   const { t } = useTranslation();
   const state = useOnboardingStore();
   const keyboardHeight = useKeyboardHeight();
@@ -100,14 +95,10 @@ export function StepScaffold({
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.header}>
-        <IconButton
+        <DiscControl
           icon="arrow-left"
-          mode="contained"
-          containerColor={theme.colors.surface}
-          iconColor={theme.colors.onSurface}
+          label={t("onboarding.back")}
           onPress={handleBack}
-          accessibilityLabel={t("onboarding.back")}
-          style={[styles.back, { borderColor: v2.line }, TOUCH_BOX]}
         />
         <View style={styles.progress}>
           {isStepInProgressBar(state, step) && (
@@ -168,7 +159,6 @@ export function StepScaffold({
           { paddingBottom: SCREEN_PADDING + keyboardHeight },
         ]}
       >
-        {footer}
         <ActionButton
           disabled={!isCtaEnabled || isCtaBusy}
           loading={isCtaBusy}
@@ -191,13 +181,6 @@ const styles = StyleSheet.create({
     paddingLeft: SCREEN_PADDING - 2,
     paddingRight: SCREEN_PADDING,
     minHeight: TOUCH_TARGET + SPACING.xs,
-  },
-  back: {
-    width: TOUCH_TARGET,
-    height: TOUCH_TARGET,
-    margin: 0,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   progress: { flex: 1 },
   body: { flex: 1 },

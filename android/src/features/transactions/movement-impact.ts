@@ -6,6 +6,7 @@ import {
   type TransactionKind,
 } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import {
   effectBlockFor,
   type ImpactBlockContent,
@@ -145,8 +146,6 @@ export function impactNote(
   }
   return impact.tone === "over" ? { kind: "uncovered" } : null;
 }
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** What the movement sheet's impact block says: the shared block's content. */
 export function movementImpactContent(

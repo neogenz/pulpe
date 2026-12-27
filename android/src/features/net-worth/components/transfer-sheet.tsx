@@ -36,7 +36,6 @@ import {
   type EffectContext,
   effectOf,
   monthOf,
-  NO_EFFECT_CONTEXT,
   transferEffectOf,
 } from "@/features/budget-details/month-impact";
 import {
@@ -239,7 +238,6 @@ export function TransferSheet({
         : draft.amount;
 
   const context: EffectContext = {
-    ...NO_EFFECT_CONTEXT,
     accounts,
     rates: netWorth.rates,
     baseCurrency,

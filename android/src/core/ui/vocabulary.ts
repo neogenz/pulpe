@@ -1,6 +1,6 @@
 import type { BudgetLine, TransactionKind } from "pulpe-shared";
 
-type Translate = (key: string) => string;
+import type { Translate } from "@/core/i18n/i18n";
 
 const RECURRENCES: readonly BudgetLine["recurrence"][] = ["fixed", "one_off"];
 const KINDS: readonly TransactionKind[] = ["expense", "income", "saving"];

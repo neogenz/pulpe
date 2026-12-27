@@ -53,15 +53,15 @@ jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({ locale: "de", t: (key: string) => key }),
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/ui/date-format", () => ({
-  ofMonth: (name: string) => `de ${name}`,
-  formatMonthLabel: (month: number, year: number) => `${year}-${month}`,
+  elidedKey: (key: string) => key,
+  formatMonthLabel: (month: number, year: number, locale: string) =>
+    locale === "de" ? `${year}-${month}` : "another language",
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatDayMonthShort: () => "d",
 }));
@@ -224,6 +224,14 @@ it("renders loading and retries every failed prerequisite", async () => {
   expect(mockBudgets.refetch).toHaveBeenCalledTimes(1);
   expect(mockTemplates.refetch).toHaveBeenCalledTimes(1);
   expect(mockSettings.refetch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the form when a refresh of the months it has fails", async () => {
+  Object.assign(mockBudgets, { data: [], isError: true });
+  mockTemplates.data = [{ id: "template-1", name: "Simple", isDefault: true }];
+  const view = await render(<CreateBudgetScreen />);
+
+  expect(view.getByText("budgets.create.month")).toBeTruthy();
 });
 
 const isChosen = (view: Awaited<ReturnType<typeof render>>, name: string) =>

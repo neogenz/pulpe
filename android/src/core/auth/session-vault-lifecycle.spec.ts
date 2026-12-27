@@ -113,14 +113,14 @@ it("restores an ordinary sign-in after a recovery link was refused", async () =>
     data: { session: restoredSession },
     error: null,
   });
-  useSessionStore.setState({ status: "loading", session: null, user: null });
+  useSessionStore.setState({ status: "loading", user: null });
   const unsubscribe = observeSession();
   try {
     await useSessionStore.getState().retrySessionRestore();
 
     expect(useSessionStore.getState()).toMatchObject({
       status: "authenticated",
-      session: restoredSession,
+      user: restoredSession.user,
     });
     expect(mockSignOutEverywhere).not.toHaveBeenCalled();
   } finally {

@@ -13,7 +13,6 @@ import {
   ICON_SIZE,
   ROW,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 
@@ -129,7 +128,6 @@ export function TransactionRow({
             accessibilityLabel={formatCurrency(transaction.amount, currency)}
             style={[
               BRAND_TYPE.rowAmount,
-              TABULAR_DIGITS,
               styles.amount,
               { color: theme.colors.onSurface },
             ]}

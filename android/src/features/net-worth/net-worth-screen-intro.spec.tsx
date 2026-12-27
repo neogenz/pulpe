@@ -3,30 +3,17 @@ import type { Asset, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import NetWorthScreen from "@/app/(main)/(tabs)/(net-worth)/net-worth";
-import { contractAssets } from "@/core/testing/net-worth-accounts";
+import { contractAssets, element } from "@/core/testing/net-worth-accounts";
 import { ArchivedAccountProvider } from "@/features/net-worth/archived-account-context";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 let mockHasSeenIntro = false;
 
-// The official mock pulls react-native-worklets' native module, which Jest 29 cannot load.
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => true,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => true),
+);
 
 let mockIsFocused = true;
 jest.mock("expo-router", () => ({
@@ -152,21 +139,13 @@ jest.mock("@/features/net-worth/components/net-worth-allocation", () => ({
 
 const CATEGORY = "00000000-0000-4000-8000-000000000001";
 
-const account: Asset = {
-  id: "00000000-0000-4000-8000-0000000000aa",
-  categoryId: CATEGORY,
-  name: "Compte",
-  currency: "CHF",
-  direction: "own",
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
-  latestValue: 100,
-  recordedValue: 100,
-  latestRecordedAt: "2026-11-01T10:00:00.000Z",
-  convertedValue: 100,
-  suggestion: null,
-};
+const account = element(
+  "00000000-0000-4000-8000-0000000000aa",
+  "Compte",
+  "own",
+  100,
+  { categoryId: CATEGORY },
+);
 
 function netWorth(assets: Asset[]): NetWorth {
   const gross = assets.reduce((sum, a) => sum + (a.convertedValue ?? 0), 0);

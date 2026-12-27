@@ -66,7 +66,7 @@ export function SettingsSection({
       {title !== undefined && (
         <SettingsSectionTitle>{title}</SettingsSectionTitle>
       )}
-      <Card mode="contained">
+      <Card>
         <View style={styles.rows}>{children}</View>
       </Card>
       {footnote !== undefined && (
@@ -86,11 +86,9 @@ function RowDivider() {
 function RowBody({
   title,
   description,
-  titleColor,
 }: {
   title: string;
   description?: string;
-  titleColor?: string;
 }) {
   const theme = useTheme();
 
@@ -98,10 +96,7 @@ function RowBody({
     <View style={styles.body}>
       <Text
         numberOfLines={2}
-        style={[
-          styles.rowTitle,
-          { color: titleColor ?? theme.colors.onSurface },
-        ]}
+        style={[styles.rowTitle, { color: theme.colors.onSurface }]}
       >
         {title}
       </Text>
@@ -120,7 +115,7 @@ function RowBody({
 }
 
 /** The grey square a row opens with (`.sico`). */
-function IconSquare({ icon, color }: { icon: string; color?: string }) {
+function IconSquare({ icon }: { icon: string }) {
   const theme = useTheme();
   const v2 = useV2Colors();
 
@@ -129,7 +124,7 @@ function IconSquare({ icon, color }: { icon: string; color?: string }) {
       <MaterialCommunityIcons
         name={icon as never}
         size={SETTINGS_ROW.glyph}
-        color={color ?? theme.colors.onSurfaceVariant}
+        color={theme.colors.onSurfaceVariant}
         importantForAccessibility="no"
       />
     </View>
@@ -139,7 +134,7 @@ function IconSquare({ icon, color }: { icon: string; color?: string }) {
 /**
  * A row of a settings card. A row that opens a screen ends on a chevron and one
  * that leaves the app on a diagonal arrow; the setting as it stands sits before
- * the chevron. A row with no `onPress` is a plain line.
+ * the chevron.
  */
 export function SettingsRow({
   testID,
@@ -149,7 +144,6 @@ export function SettingsRow({
   /** Right-hand text: the setting as it stands, not what tapping does. */
   value,
   isExternal = false,
-  isDestructive = false,
   isDisabled = false,
   isFirst = false,
   hasChevron = true,
@@ -161,7 +155,6 @@ export function SettingsRow({
   icon?: string;
   value?: string;
   isExternal?: boolean;
-  isDestructive?: boolean;
   isDisabled?: boolean;
   /** The first row of a card draws no line above it. */
   isFirst?: boolean;
@@ -171,7 +164,6 @@ export function SettingsRow({
   const theme = useTheme();
   const v2 = useV2Colors();
   const ripple = useRipple();
-  const tint = isDestructive ? theme.colors.error : undefined;
 
   return (
     <>
@@ -188,8 +180,8 @@ export function SettingsRow({
         android_ripple={ripple}
         style={[styles.row, isDisabled && { opacity: EMPHASIS.disabled }]}
       >
-        {icon !== undefined && <IconSquare icon={icon} color={tint} />}
-        <RowBody title={title} description={description} titleColor={tint} />
+        {icon !== undefined && <IconSquare icon={icon} />}
+        <RowBody title={title} description={description} />
         {value !== undefined && (
           <Text
             numberOfLines={1}
@@ -222,7 +214,6 @@ export function SettingsRow({
 
 /** A row that turns a setting on or off; Material's switch stays. */
 export function SettingsSwitchRow({
-  testID,
   title,
   description,
   value,
@@ -230,7 +221,6 @@ export function SettingsSwitchRow({
   isFirst = false,
   isDisabled = false,
 }: {
-  testID?: string;
   title: string;
   description?: string;
   value: boolean;
@@ -245,7 +235,6 @@ export function SettingsSwitchRow({
       <View style={styles.row}>
         <RowBody title={title} description={description} />
         <Switch
-          testID={testID}
           value={value}
           onValueChange={onValueChange}
           disabled={isDisabled}

@@ -22,10 +22,7 @@ import {
   totalSavings,
 } from "../onboarding-selectors";
 import {
-  addCustomTransaction,
   goToNextStep,
-  removeCustomTransaction,
-  replaceCustomTransaction,
   updateAnswers,
   useOnboardingStore,
 } from "../onboarding-store";
@@ -197,12 +194,6 @@ export function ChargesStep({ onExit }: { onExit: () => void }) {
           currency={state.currency}
           editing={dialog.editing}
           onDismiss={() => setDialog(null)}
-          onSubmit={
-            dialog.editing === null
-              ? addCustomTransaction
-              : replaceCustomTransaction
-          }
-          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>

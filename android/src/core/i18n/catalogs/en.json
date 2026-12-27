@@ -551,7 +551,6 @@
     "email": "Email address",
     "emailExample": "you@example.com",
     "edit": "Edit",
-    "error": "Something went wrong",
     "loading": "Loading…",
     "loadErrorHint": "Check your connection, then try again.",
     "moreOptions": "More options",
@@ -1333,7 +1332,6 @@
   },
   "netWorth": {
     "title": "My assets",
-    "add": "Add",
     "addAsset": "Add an asset",
     "addAccessibility": "Add an asset",
     "emptyTitle": "Your net worth starts here",

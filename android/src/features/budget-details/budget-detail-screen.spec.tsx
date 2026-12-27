@@ -14,6 +14,8 @@ import type {
 } from "pulpe-shared";
 
 import BudgetDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]";
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
@@ -203,7 +205,6 @@ jest.mock("@/core/ui/placeholder-screen", () => {
   };
 });
 jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -213,7 +214,7 @@ jest.mock("@/core/ui/date-format", () => ({
   capitalizeFirst: (text: string) => text,
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatDayMonthShort: () => "day",
-  ofMonth: (month: string) => `de ${month}`,
+  elidedKey: (key: string) => key,
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
@@ -222,7 +223,6 @@ jest.mock("@/core/ui/theme", () => ({
   RADIUS: { sm: 8, card: 16, full: 999 },
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
-  useHeroColors: () => ({ surface: "green", ink: "white" }),
   useV2Colors: () => ({ ink3: "gray" }),
 }));
 jest.mock("@/core/ui/nav-title", () => {
@@ -594,40 +594,23 @@ jest.mock("./savings-withdrawal/withdrawal-gate", () => ({
   shouldOfferWithdrawal: (input: { available: number }) => input.available < 0,
 }));
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     id: "rent",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1200,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
-function transaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
+const transaction = (overrides: Partial<Transaction> = {}) =>
+  movement({
     id: "coffee",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Café",
     amount: 4,
-    kind: "expense",
     transactionDate: "2026-08-05T00:00:00.000Z",
-    checkedAt: null,
-    createdAt: "2026-08-05T00:00:00.000Z",
-    updatedAt: "2026-08-05T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 function readyDetails(): BudgetDetailsResponse["data"] {
   return {

@@ -16,6 +16,7 @@ import {
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { SPACING } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 
@@ -24,8 +25,6 @@ import {
   SettingsSection,
   SettingsSwitchRow,
 } from "./settings-section";
-
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 
 /**
  * The « Devise » group of Préférences: the display currency as a segment, the

@@ -29,7 +29,6 @@ export function DeleteAssetDialog({
   // Once deleted, the movements are on the budget side, as when the setting goes back to yes.
   const impact = useAssetBudgetImpact(
     asset?.separatedFromBudget === true ? asset.id : null,
-    false,
   );
   const announces =
     asset !== null &&

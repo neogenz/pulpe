@@ -1,10 +1,12 @@
 import * as Notifications from "expo-notifications";
 
+import { i18n } from "@/core/i18n/i18n";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import {
   cancelAllReminders,
   reminderOfNotification,
+  scheduleMonthlyReminder,
   scheduleWeeklyRecaps,
 } from "./scheduler";
 
@@ -56,6 +58,25 @@ it("schedules the next three Mondays at 8:30 under stable ids", async () => {
   // Replaced, not stacked.
   expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(
     3,
+  );
+});
+
+it("writes the monthly reminder in the language of the app", async () => {
+  jest
+    .mocked(Notifications.getPermissionsAsync)
+    .mockResolvedValue({ granted: true } as never);
+  i18n.locale = "it";
+
+  await scheduleMonthlyReminder(5);
+  i18n.locale = "fr";
+
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+    expect.objectContaining({
+      content: {
+        title: "Nuovo mese",
+        body: "Il budget del mese ti aspetta. Controllalo in 30 secondi.",
+      },
+    }),
   );
 });
 

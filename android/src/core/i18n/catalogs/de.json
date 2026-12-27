@@ -551,7 +551,6 @@
     "email": "E-Mail-Adresse",
     "emailExample": "du@beispiel.de",
     "edit": "Bearbeiten",
-    "error": "Ein Fehler ist aufgetreten",
     "loading": "Wird geladen…",
     "loadErrorHint": "Prüfe deine Verbindung und versuche es erneut.",
     "moreOptions": "Weitere Optionen",
@@ -1333,7 +1332,6 @@
   },
   "netWorth": {
     "title": "Mein Vermögen",
-    "add": "Hinzufügen",
     "addAsset": "Vermögenswert hinzufügen",
     "addAccessibility": "Vermögenswert hinzufügen",
     "emptyTitle": "Dein Vermögen beginnt hier",

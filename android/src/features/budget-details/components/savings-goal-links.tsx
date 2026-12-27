@@ -93,7 +93,7 @@ function LinkRow({
     onPress === undefined ? theme.colors.onSurfaceVariant : financial.savings;
 
   return (
-    <Card mode="contained" onPress={onPress} accessibilityHint={hint}>
+    <Card onPress={onPress} accessibilityHint={hint}>
       <Card.Content style={styles.row}>
         <Icon source={icon} size={ICON_SIZE.md} color={tint} />
         <View style={styles.labels}>

@@ -13,6 +13,7 @@ export * from './src/calculators/savings-goal-plan.js';
 export * from './src/calculators/savings-goal-progress.js';
 export * from './src/calculators/spread-progress.js';
 export * from './src/calculators/spread-split.js';
+export * from './src/calendar-days.js';
 export * from './src/checking-order.js';
 export * from './src/currency-format.js';
 export * from './src/currency.js';

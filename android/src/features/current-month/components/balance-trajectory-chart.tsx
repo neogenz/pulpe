@@ -8,12 +8,12 @@ import type { BudgetPeriodDates } from "pulpe-shared";
 import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { Text } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { Area, CartesianChart, Line } from "victory-native";
 
 import { formatDayMonthShort } from "@/core/ui/date-format";
 import { HandNote } from "@/core/ui/hand-marks";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 import { scrubDayAt, scrubFigure, type ScrubReading } from "../balance-scrub";
@@ -75,7 +75,7 @@ export function BalanceTrajectoryChart({
   accessibilityLabel,
   onScrub,
 }: BalanceTrajectoryChartProps) {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const v2 = useV2Colors();
   const { locale, t } = useTranslation();
   const projection = chartProjection(trajectory);
@@ -113,7 +113,7 @@ export function BalanceTrajectoryChart({
     .onFinalize(() => onScrub?.(null));
   const areaColor = isShort ? v2.sunk : v2.chartArea;
   // The dark board draws the curve in plain ink once the month is short.
-  const lineColor = isShort ? hero.ink : v2.handMark;
+  const lineColor = isShort ? theme.colors.onSurface : v2.handMark;
   const measure =
     (word: keyof typeof sizes) =>
     ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
@@ -184,7 +184,7 @@ export function BalanceTrajectoryChart({
                   <SkiaLine
                     p1={vec(xScale(reading.day), chartBounds.top)}
                     p2={vec(xScale(reading.day), chartBounds.bottom)}
-                    color={hero.muted}
+                    color={theme.colors.outline}
                     strokeWidth={RULE_WIDTH}
                   />
                 )}
@@ -231,7 +231,12 @@ export function BalanceTrajectoryChart({
           style={[
             styles.date,
             styles.start,
-            { color: hasStroke && !isShort ? v2.accentInk : hero.support },
+            {
+              color:
+                hasStroke && !isShort
+                  ? v2.accentInk
+                  : theme.colors.onSurfaceVariant,
+            },
           ]}
         >
           {formatDayMonthShort(period.startDate, locale)}
@@ -244,7 +249,7 @@ export function BalanceTrajectoryChart({
             styles.end,
             // Never `top`: Android keeps the previous `bottom` beside it and stretches the text.
             { bottom: CHART_HEIGHT - endDate.top - endDate.height },
-            { color: hero.support },
+            { color: theme.colors.onSurfaceVariant },
           ]}
         >
           {formatDayMonthShort(period.endDate, locale)}

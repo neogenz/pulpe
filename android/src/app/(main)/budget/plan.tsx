@@ -15,6 +15,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import {
+  elidedKey,
   formatMonthName,
   formatMonthShort,
   formatMonthLabel,
@@ -25,15 +26,16 @@ import { useV2Colors } from "@/core/ui/scheme-colors";
 import { NavTitle } from "@/core/ui/nav-title";
 import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
 import { LEGEND_LABEL, RADIUS, SHEET, SPACING } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
-import { elidesMonth } from "@/features/budget-details/month-period";
 import { useBudgetList } from "@/features/budgets/budget-queries";
 import { useGenerateBudgets } from "@/features/budgets/generate-budgets-mutation";
 import {
   useTemplateSummaries,
   useTemplates,
 } from "@/features/templates/template-queries";
+import { defaultTemplate } from "@/features/templates/template-vm";
 
 const DEFAULT_PERIOD_COUNT = 12;
 const MAXIMUM_PERIOD_COUNT = 36;
@@ -75,14 +77,14 @@ export default function PlanBudgetsScreen() {
     chosenEnd ?? periodFromIndex(periodIndex(start) + DEFAULT_PERIOD_COUNT - 1);
   const count = periodIndex(end) - periodIndex(start) + 1;
   const selectedTemplateId =
-    chosenTemplateId ?? defaultTemplateId(templates.data ?? []);
+    chosenTemplateId ?? defaultTemplate(templates.data ?? [])?.id ?? null;
   const selectedTemplate = (templates.data ?? []).find(
     (template) => template.id === selectedTemplateId,
   );
   const summaries = useTemplateSummaries(
     (templates.data ?? []).map((template) => template.id),
   );
-  const currency = settings.data?.currency ?? "CHF";
+  const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
   const months = Array.from({ length: Math.max(count, 0) }, (_, offset) =>
     periodFromIndex(periodIndex(start) + offset),
   );
@@ -121,12 +123,9 @@ export default function PlanBudgetsScreen() {
   );
   const impactTitle = createsLiveMonth
     ? newMonthNote
-    : t(
-        elidesMonth(liveMonthName)
-          ? "budgets.plan.impactTitleElided"
-          : "budgets.plan.impactTitle",
-        { month: liveMonthName },
-      );
+    : t(elidedKey("budgets.plan.impactTitle", liveMonthName), {
+        month: liveMonthName,
+      });
 
   useEffect(() => {
     if (!generate.isPending) return;
@@ -179,10 +178,7 @@ export default function PlanBudgetsScreen() {
   }
 
   return (
-    <SafeAreaView
-      edges={["bottom"]}
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <NavTitle
         title={t("budgets.plan.title")}
         onBack={() => {
@@ -498,12 +494,6 @@ function TemplateChoice({
       ))}
     </Menu>
   );
-}
-
-function defaultTemplateId(templates: BudgetTemplate[]): string | null {
-  const preferred =
-    templates.find((template) => template.isDefault === true) ?? templates[0];
-  return preferred?.id ?? null;
 }
 
 const styles = StyleSheet.create({

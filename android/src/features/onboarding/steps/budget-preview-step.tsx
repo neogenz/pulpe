@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
@@ -190,10 +191,7 @@ const ICONS: Record<
 };
 
 /** Two names are listed; more are summed up as « Loyer et 4 autres ». */
-function summaryOf(
-  t: ReturnType<typeof useTranslation>["t"],
-  names: string[],
-): string | undefined {
+function summaryOf(t: Translate, names: string[]): string | undefined {
   const [first, ...others] = names;
   if (first === undefined) return undefined;
   if (names.length <= 2) return names.join(", ");

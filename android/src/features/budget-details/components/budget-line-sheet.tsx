@@ -193,13 +193,11 @@ export function BudgetLineSheet({
     {
       value: "fixed",
       label: t("vocabulary.recurrence.fixed"),
-      disabled:
-        isPlannedWithdrawal || isEveryMonthDisabled || templateId === undefined,
+      disabled: isEveryMonthDisabled || templateId === undefined,
     },
     {
       value: "one_off",
       label: t("vocabulary.recurrence.one_off"),
-      disabled: isPlannedWithdrawal,
     },
     ...(canSpread
       ? [{ value: "spread" as const, label: t("budgets.detail.spread") }]

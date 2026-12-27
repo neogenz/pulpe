@@ -15,6 +15,8 @@ export function translate(key: string, options?: TranslateOptions): string {
   return i18n.t(key, options);
 }
 
+export type Translate = typeof translate;
+
 export function translateForLocale(
   locale: SupportedLocale,
   key: string,

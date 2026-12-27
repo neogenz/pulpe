@@ -8,6 +8,10 @@ import { useState } from "react";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Notice } from "@/core/ui/notice";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
+import {
+  removalFailureNotice,
+  removalUndoNotice,
+} from "@/features/transactions/removal-notices";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
 /**
@@ -46,24 +50,9 @@ export function useMovementEditor(
         />
       )}
       {removal.failure !== null ? (
-        <Notice clearsFab visible onDismiss={removal.dismissFailure}>
-          {t(`budgets.mutations.removal.${removal.failure}Error`)}
-        </Notice>
+        removalFailureNotice(removal, t)
       ) : removal.last !== null ? (
-        <Notice
-          clearsFab
-          visible
-          onDismiss={removal.forget}
-          action={{ label: t("budgets.mutations.undo"), onPress: removal.undo }}
-        >
-          {removal.undoable.length === 1
-            ? t("budgets.mutations.removal.removedOne", {
-                name: removal.last.name,
-              })
-            : t("budgets.mutations.removal.removedMany", {
-                count: removal.undoable.length,
-              })}
-        </Notice>
+        removalUndoNotice(removal, t)
       ) : (
         <Notice
           clearsFab

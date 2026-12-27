@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import { useV2Colors } from "@/core/ui/scheme-colors";
+import { splitTagged, stripTags } from "@/core/ui/tagged-text";
 
 /** Height of the band, as a share of the font size: the board's `0.92em`. */
 const BAND_EM = 0.92;
@@ -83,8 +84,6 @@ const styles = StyleSheet.create({
   host: { alignSelf: "flex-start", flexShrink: 1 },
 });
 
-const MARKED = /<mark>(.*?)<\/mark>/;
-
 interface HighlightedSentenceProps {
   /** A translated sentence with one `<mark>…</mark>` around the piece to highlight. */
   children: string;
@@ -105,9 +104,9 @@ export function HighlightedSentence({
   markStyle,
 }: HighlightedSentenceProps) {
   const v2 = useV2Colors();
-  const match = MARKED.exec(children);
-  const plain = children.replace(/<\/?mark>/g, "");
-  if (match === null) {
+  const parts = splitTagged(children);
+  const plain = stripTags(children);
+  if (!parts.some(({ tag }) => tag === "mark")) {
     return (
       <Text testID="highlighted-sentence" style={style}>
         {plain}
@@ -121,11 +120,18 @@ export function HighlightedSentence({
       accessibilityLabel={plain}
       style={style}
     >
-      {children.slice(0, match.index)}
-      <Text style={[markStyle, { backgroundColor: v2.highlight }]}>
-        {match[1]}
-      </Text>
-      {children.slice(match.index + match[0].length)}
+      {parts.map(({ tag, text }, index) =>
+        tag === "mark" ? (
+          <Text
+            key={index}
+            style={[markStyle, { backgroundColor: v2.highlight }]}
+          >
+            {text}
+          </Text>
+        ) : (
+          text
+        ),
+      )}
     </Text>
   );
 }

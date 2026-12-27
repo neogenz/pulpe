@@ -124,8 +124,6 @@ export const FINANCIAL_COLORS = {
     destructive: "#C62828",
     /** The pale red under an irreversible action, as the boards draw it. */
     destructiveContainer: "#FBE7E6",
-    /** An envelope past half its budget, before it overruns. */
-    warning: "#8A6400",
   },
   dark: {
     income: "#5AA8E0",
@@ -134,7 +132,6 @@ export const FINANCIAL_COLORS = {
     overBudget: "#E5A33A",
     destructive: "#FF6B6B",
     destructiveContainer: "#3A1818",
-    warning: "#FFD54F",
   },
 } as const;
 
@@ -251,45 +248,8 @@ export const V2_COLORS = {
   },
 } as const;
 
-/**
- * The hero: since the V2 boards it is a white card on the canvas, not a forest.
- * Ink reads, the state sentence included, green is the one accent, and ocre
- * says « dépassé » or « à combler ». The surface never turns colour.
- * `surfaceTop` is the canvas the app bar and the hero's margin sit on;
- * `surface` is the card.
- */
-export const HERO_COLORS = {
-  light: {
-    surfaceTop: "#F7F6F3",
-    surface: "#FFFFFF",
-    ink: "#1A1C19",
-    support: "#4A4540",
-    /** A tile, a track: a recessed block in the card, never a signal. */
-    tile: "#ECEAE4",
-    /** The disc behind an app bar action, so the glyph keeps a 48dp target. */
-    disc: "#ECEAE4",
-    muted: "#77706A",
-    positive: "#006E25",
-    caution: "#905800",
-    info: "#0061A6",
-  },
-  dark: {
-    surfaceTop: "#121611",
-    surface: "#1A1816",
-    ink: "#F5F3EF",
-    support: "#C4BCB3",
-    tile: "#2A2826",
-    disc: "#2A2826",
-    muted: "#A39C94",
-    positive: "#7EDB83",
-    caution: "#E5A33A",
-    info: "#5AA8E0",
-  },
-} as const;
-
 /** Mirrors `DesignTokens.Spacing` on iOS so both apps share one rhythm. */
 export const SPACING = {
-  none: 0,
   xxs: 2,
   xs: 4,
   sm: 8,
@@ -331,7 +291,7 @@ export const ACTION_HEIGHT = { pill: 52, text: TOUCH_TARGET } as const;
  * ripple lays over the thing it is acknowledging; `icon` is the shade a disc
  * needs to read as a disc behind a glyph of the same colour.
  */
-export const TINT_ALPHA = { subtle: "14", surface: "1F", icon: "26" } as const;
+export const TINT_ALPHA = { surface: "1F", icon: "26" } as const;
 
 /**
  * Every icon in the app is one of these five. The ladder is the Material one,
@@ -375,12 +335,6 @@ export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
  * perceptual duration Reanimated's `springify` takes, in milliseconds.
  */
 export const SPRING = { duration: 500, dampingRatio: 0.8 } as const;
-
-/**
- * Letter-spacing for a label set in capitals. Capitals lose the word-shape the
- * eye reads by, and without the extra tracking they close up into a block.
- */
-export const UPPERCASE_TRACKING = 2;
 
 /**
  * The gutter every screen keeps between its content and the display edge.
@@ -937,10 +891,7 @@ export const pulpeDarkTheme: MD3Theme = {
   fonts: configureFonts({ config: pulpeFonts(MD3DarkTheme.fonts) }),
 };
 
-/**
- * Tabular figures for the system face. Poppins has none, so this no longer
- * steadies an amount drawn in it; it is kept until each caller is revisited.
- */
+/** Tabular figures, for the system face: Poppins has none. */
 export const TABULAR_DIGITS: TextStyle = {
   fontVariant: ["tabular-nums"],
 };

@@ -53,7 +53,6 @@ function step() {
         ctaLabel="Continue"
         isCtaEnabled
         onContinue={jest.fn()}
-        footer={<Text>Step footer</Text>}
       >
         <Text>Step field</Text>
       </StepScaffold>
@@ -71,14 +70,12 @@ beforeEach(() => {
  */
 it("lifts the pinned actions above the keyboard while it is up", async () => {
   const view = await render(step());
-  expect(bottomPaddingAround(view.getByText("Step footer"))).toBe(
-    SCREEN_PADDING,
-  );
+  expect(bottomPaddingAround(view.getByText("Continue"))).toBe(SCREEN_PADDING);
 
   mockKeyboardHeight = 300;
   await view.rerender(step());
 
-  expect(bottomPaddingAround(view.getByText("Step footer"))).toBe(
+  expect(bottomPaddingAround(view.getByText("Continue"))).toBe(
     SCREEN_PADDING + 300,
   );
   expect(view.getByText("Continue")).toBeTruthy();

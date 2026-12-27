@@ -18,6 +18,7 @@ import {
   matchedBreakdown,
   moneyDifference,
   periodFromIndex,
+  daysBetween,
   periodIndex,
   rankedPointingCandidates,
   type ReconciliationVerdict,
@@ -29,7 +30,7 @@ import {
   type TransactionKind,
 } from "pulpe-shared";
 
-import { countDaysBetween, isPointableLine } from "./current-month-view-model";
+import { isPointableLine } from "./current-month-view-model";
 
 /** Never a saving: the gap came in or went out, it was not set aside. */
 export type ReconciliationAdjustment = Exclude<
@@ -325,8 +326,7 @@ export function buildComparison(input: {
   };
   // On pay day itself the next period starts today: wait for the one after.
   const following = startOf(1);
-  const nextStart =
-    countDaysBetween(today, following) > 0 ? following : startOf(2);
+  const nextStart = daysBetween(today, following) > 0 ? following : startOf(2);
 
   return {
     onAccounts,
@@ -355,7 +355,7 @@ export function buildComparison(input: {
         gap,
         payDayOfMonth,
         // Today counted: the 23rd with the next period on the 25th leaves 2 days.
-        daysUntilNextPeriod: countDaysBetween(today, nextStart),
+        daysUntilNextPeriod: daysBetween(today, nextStart),
       }),
     }),
     suggestions: input.showOthers

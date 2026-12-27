@@ -1,10 +1,15 @@
-import type { BudgetSparse, SupportedCurrency } from "pulpe-shared";
+import {
+  type BudgetSparse,
+  periodFromIndex,
+  periodIndex,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
-import { formatAmount } from "@/core/ui/amount-format";
+import { formatAmount, formatSignedAmount } from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import {
   capitalizeFirst,
@@ -20,7 +25,7 @@ import {
   SheetCaption,
   SheetLabel,
 } from "@/core/ui/sheet-parts";
-import { BRAND_TYPE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE, SPACING } from "@/core/ui/theme";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
 import {
@@ -29,7 +34,6 @@ import {
   recapSpending,
   type MonthRecap,
 } from "../month-recap";
-import { formulaAmount } from "../calculation-presentation";
 
 interface MonthRecapSheetProps {
   isVisible: boolean;
@@ -61,16 +65,13 @@ export function MonthRecapSheet({
   const financial = useFinancialColors();
   // A failed load only drops « Ce qui a compté ».
   const details = useBudgetDetails(isVisible ? recap.budgetId : null).data;
-  const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
+  // The formatters read the mask without subscribing to it.
+  useAmountVisibility((state) => state.areAmountsHidden);
   const amount = (value: number) => formatAmount(value, currency);
-  const signed = (value: number) => formulaAmount(value, currency, areHidden);
+  const signed = (value: number) => formatSignedAmount(value, currency);
   const closedName = formatMonthName(recap.month, recap.year, locale);
-  // December hands over to January of the next year.
-  const openedName = formatMonthName(
-    recap.openedMonth,
-    recap.month === 12 ? recap.year + 1 : recap.year,
-    locale,
-  );
+  const opened = periodFromIndex(periodIndex(recap) + 1);
+  const openedName = formatMonthName(opened.month, opened.year, locale);
   const findings =
     details === undefined
       ? []
@@ -82,7 +83,7 @@ export function MonthRecapSheet({
           amount,
         );
   const figure = (value: number) => (
-    <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>{signed(value)}</Text>
+    <Text style={BRAND_TYPE.rowAmount}>{signed(value)}</Text>
   );
 
   return (
@@ -143,7 +144,7 @@ export function MonthRecapSheet({
           label={t("home.recap.finalBalance")}
           // A balance, not a term of the sum: no « + » in front.
           trailing={
-            <Text style={[BRAND_TYPE.totalFigure, TABULAR_DIGITS]}>
+            <Text style={BRAND_TYPE.totalFigure}>
               {(recap.carriedOver < 0 ? signed : amount)(recap.carriedOver)}
             </Text>
           }
@@ -165,7 +166,6 @@ export function MonthRecapSheet({
                     <Text
                       style={[
                         BRAND_TYPE.rowAmount,
-                        TABULAR_DIGITS,
                         { color: financial.overBudget },
                       ]}
                     >

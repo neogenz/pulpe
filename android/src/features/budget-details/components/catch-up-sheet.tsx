@@ -18,7 +18,6 @@ import {
   LEGEND_LABEL,
   RADIUS,
   SPACING,
-  TABULAR_DIGITS,
 } from "@/core/ui/theme";
 
 import {
@@ -168,11 +167,7 @@ export function CatchUpSheet({
                       .join(" · ")
                   : undefined
               }
-              trailing={
-                <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
-                  {total}
-                </Text>
-              }
+              trailing={<Text style={BRAND_TYPE.rowAmount}>{total}</Text>}
             />
           </FormCard>
 

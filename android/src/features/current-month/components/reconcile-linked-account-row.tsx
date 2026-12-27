@@ -14,7 +14,6 @@ import {
   LEGEND_LABEL,
   SHEET,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
   TOUCH_BOX,
 } from "@/core/ui/theme";
@@ -93,7 +92,6 @@ export function ReconcileAccountRow({
         {...amountFocus}
         style={[
           BRAND_TYPE.rowEntry,
-          TABULAR_DIGITS,
           styles.input,
           {
             color: isUnreadable ? financial.overBudget : theme.colors.onSurface,

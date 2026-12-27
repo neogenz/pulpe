@@ -2,11 +2,9 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 
 import ResetPasswordScreen from "@/app/reset-password";
-import {
-  beginPasswordRecovery,
-  updatePassword,
-} from "@/core/auth/password-recovery";
+import { beginPasswordRecovery } from "@/core/auth/password-recovery";
 import { endRecoverySession } from "@/core/auth/session-store";
+import { updatePassword } from "@/core/auth/supabase";
 
 const mockBackHandlers: Parameters<typeof BackHandler.addEventListener>[1][] =
   [];
@@ -24,8 +22,8 @@ jest.mock("expo-linking", () => ({
 jest.mock("@/core/auth/password-recovery", () => ({
   beginPasswordRecovery: jest.fn(),
   parseRecoveryTokens: jest.fn(() => ({ accessToken: "a", refreshToken: "b" })),
-  updatePassword: jest.fn(),
 }));
+jest.mock("@/core/auth/supabase", () => ({ updatePassword: jest.fn() }));
 jest.mock("@/core/auth/session-store", () => ({
   endRecoverySession: jest.fn(),
   useSessionStore: (selector: (state: { status: string }) => unknown) =>

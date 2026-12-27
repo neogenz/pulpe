@@ -69,7 +69,6 @@ test("workflows pin their actions and keep secrets and write tokens away from PR
       (name) => `.github/actions/${name}/action.yml`,
     ),
   ];
-  const nodeVersion = read(".nvmrc").trim();
   const readsSecretsOnPullRequest = [
     ".github/workflows/android-e2e.yml",
     ".github/workflows/claude-code-review.yml",
@@ -87,8 +86,7 @@ test("workflows pin their actions and keep secrets and write tokens away from PR
         /^\.\/|@[0-9a-f]{40}$/,
         `${file}: ${use} is not pinned`,
       );
-    for (const [, version] of yaml.matchAll(/NODE_VERSION: "([^"]+)"/g))
-      assert.equal(version, nodeVersion, file);
+    assert.doesNotMatch(yaml, /node[-_]version:/i, file);
     assert.doesNotMatch(yaml, /pull_request_target/, file);
     if (!writesWithJobToken.includes(file))
       assert.doesNotMatch(yaml, /:\s*write\b|write-all/, file);

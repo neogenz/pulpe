@@ -16,6 +16,8 @@ import type {
 } from "pulpe-shared";
 
 import { captureEvent } from "@/core/observability/analytics";
+import { movement } from "@/core/testing/movement";
+import { element } from "@/core/testing/net-worth-accounts";
 
 import type { RealizedMetrics } from "../current-month-view-model";
 import { keepReconcileDraft, pendingReconcileResume } from "../reconcile-draft";
@@ -415,7 +417,6 @@ jest.mock("@/core/ui/sheet", () => {
 
 const REALIZED: RealizedMetrics = {
   realizedIncome: 5000,
-  realizedExpenses: 3380.01,
   realizedSpending: 3080.01,
   realizedSavings: 300,
   realizedBalance: 1499.99,
@@ -524,21 +525,10 @@ function account(
   inPulpe: boolean,
   direction: "own" | "owe" = "own",
 ): Asset {
-  return {
-    id,
+  return element(id, `Compte ${id}`, direction, 100, {
     categoryId: "type",
-    name: `Compte ${id}`,
-    currency: "CHF",
-    direction,
     inPulpe,
-    separatedFromBudget: false,
-    archivedAt: null,
-    latestValue: 100,
-    recordedValue: 100,
-    latestRecordedAt: "2026-11-01T10:00:00.000Z",
-    convertedValue: 100,
-    suggestion: null,
-  };
+  });
 }
 
 describe("guide", () => {
@@ -1043,18 +1033,12 @@ it("refuses an unreadable amount even beside a valid one", async () => {
 
 describe("step 2", () => {
   const STAMP = "2026-11-18T10:00:00.000Z";
-  const essence: Transaction = {
+  const essence = movement({
     id: "t-essence",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Essence",
     amount: 60,
-    kind: "expense",
     transactionDate: STAMP,
-    checkedAt: null,
-    createdAt: STAMP,
-    updatedAt: STAMP,
-  };
+  });
   // An income cannot explain money missing on the accounts: it stays for « Voir les autres ».
   const refund: Transaction = {
     ...essence,
@@ -1497,18 +1481,13 @@ describe("step 2", () => {
       );
 
       // A 3 100 salary, still unchecked, comes in while the sheet is open.
-      const salary: Transaction = {
+      const salary = movement({
         id: "t-salary",
-        budgetId: "budget-1",
-        budgetLineId: null,
         name: "Salaire",
         amount: 3100,
         kind: "income",
-        transactionDate: "2026-11-18T10:00:00.000Z",
-        checkedAt: null,
-        createdAt: "2026-11-18T10:00:00.000Z",
-        updatedAt: "2026-11-18T10:00:00.000Z",
-      };
+        transactionDate: STAMP,
+      });
       await view.rerender(
         <ReconcileAccountsSheet
           {...props}
@@ -1631,19 +1610,13 @@ describe("separated accounts (PUL-391)", () => {
     name: "Compte commun",
     latestValue: 3000,
   };
-  const carreleur: Transaction = {
+  const carreleur = movement({
     id: "t-carreleur",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Carreleur",
     amount: 3000,
-    kind: "expense",
     transactionDate: STAMP,
-    checkedAt: null,
-    createdAt: STAMP,
-    updatedAt: STAMP,
     accountId: "dupont",
-  };
+  });
   const section = (
     accountId: string,
     transactions: Transaction[],

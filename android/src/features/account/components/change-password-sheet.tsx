@@ -25,12 +25,10 @@ import { ICON_SIZE, LEGEND_LABEL, SPACING } from "@/core/ui/theme";
  * exactly the case that matters. Mirrors `ChangePasswordSheet` on iOS.
  */
 export function ChangePasswordSheet({
-  isVisible,
   onDismiss,
   email,
   onChanged,
 }: {
-  isVisible: boolean;
   onDismiss: () => void;
   email: string;
   onChanged: () => void;
@@ -78,7 +76,7 @@ export function ChangePasswordSheet({
 
   return (
     <FormModal
-      isVisible={isVisible}
+      isVisible
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={t("settings.security.changePasswordTitle")}

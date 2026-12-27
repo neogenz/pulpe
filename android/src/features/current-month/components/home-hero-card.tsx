@@ -11,7 +11,6 @@ import { formatDayMonth } from "@/core/ui/date-format";
 import { hapticCommit, hapticSelection } from "@/core/ui/haptics";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useRipple } from "@/core/ui/ripple";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { HighlightedSentence } from "@/core/ui/text-highlight";
 import {
   BRAND_TYPE,
@@ -79,7 +78,6 @@ export function HomeHeroCard({
   onPressCalculation,
   onCover,
 }: HomeHeroCardProps) {
-  const hero = useHeroColors();
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const ripple = useRipple();
@@ -157,7 +155,11 @@ export function HomeHeroCard({
           numberOfLines={reading === null ? undefined : 1}
           adjustsFontSizeToFit={reading !== null}
           minimumFontScale={0.6}
-          style={[TABULAR_DIGITS, styles.caption, { color: hero.support }]}
+          style={[
+            TABULAR_DIGITS,
+            styles.caption,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
         >
           {caption}
         </Text>
@@ -189,7 +191,7 @@ export function HomeHeroCard({
               style={{
                 ...BRAND_TYPE.verdict,
                 textAlign: "center",
-                color: hero.ink,
+                color: theme.colors.onSurface,
               }}
             >
               {sentence}
@@ -197,7 +199,7 @@ export function HomeHeroCard({
             {tail !== null && (
               <Text
                 variant="bodyMedium"
-                style={[styles.tail, { color: hero.support }]}
+                style={[styles.tail, { color: theme.colors.onSurfaceVariant }]}
               >
                 {tail}
               </Text>

@@ -6,10 +6,9 @@ import {
 } from "pulpe-shared";
 import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
+import { ActivityIndicator } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { NavTitle } from "@/core/ui/nav-title";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
@@ -17,7 +16,6 @@ import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import { useCurrentMonth } from "../current-month-queries";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
-import { TOUCH_BOX } from "@/core/ui/theme";
 
 export interface LoadedMonth {
   budgetId: string;
@@ -44,9 +42,6 @@ interface MonthPageProps {
  * reads, so opening a page costs nothing extra.
  */
 export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
-  // Repaints the page when amounts are hidden or shown.
-  useAmountMasking();
-  const theme = useTheme();
   const { t } = useTranslation();
   const month = useCurrentMonth();
   const { budgetId, details, viewModel } = month;
@@ -62,13 +57,7 @@ export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
     largeTitle === undefined ? (
       <NavTitle title={title} onBack={goBack} />
     ) : (
-      <ScreenAppBar largeTitle={title} caption={caption}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={goBack}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar largeTitle={title} caption={caption} onBack={goBack} />
     );
 
   if (
@@ -78,9 +67,7 @@ export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
     viewModel === null
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {bar()}
         {month.status === "failed" ? (
           <PlaceholderScreen
@@ -116,7 +103,7 @@ export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {bar(largeTitle?.caption(loaded))}
       {children(loaded)}
     </View>

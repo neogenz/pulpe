@@ -1,5 +1,11 @@
-import type { Asset, NetWorth, SupportedCurrency } from "pulpe-shared";
+import {
+  type Asset,
+  daysBetween,
+  type NetWorth,
+  type SupportedCurrency,
+} from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
 
@@ -150,18 +156,6 @@ export function showsConversion(
   return asset.currency !== baseCurrency && asset.convertedValue !== null;
 }
 
-const MS_PER_DAY = 86_400_000;
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
-
-function startOfDay(date: Date): number {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
-}
-
 /**
  * « aujourd'hui », « hier », else a count of days, months or years — worded by
  * the catalogs rather than `Intl.RelativeTimeFormat`, which Hermes may lack.
@@ -171,9 +165,7 @@ export function assetAgeLabel(
   now: Date,
   t: Translate,
 ): string {
-  const days = Math.round(
-    (startOfDay(now) - startOfDay(new Date(recordedAt))) / MS_PER_DAY,
-  );
+  const days = daysBetween(new Date(recordedAt), now);
   if (days <= 0) return t("netWorth.today");
   if (days === 1) return t("netWorth.ageYesterday");
   if (days >= 365) {

@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from "expo-router";
-import type { SupportedCurrency } from "pulpe-shared";
 import { useMemo } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Appbar, Divider, Text, useTheme } from "react-native-paper";
@@ -8,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatInstantDay, formatMonthLabel } from "@/core/ui/date-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { IconDisc } from "@/core/ui/icon-disc";
@@ -18,7 +16,8 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { SectionHeader } from "@/core/ui/section-header";
-import { RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { RADIUS, SPACING } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
 import { GoalWithdrawalRow } from "@/features/savings-goals/components/goal-withdrawal-row";
@@ -30,15 +29,12 @@ import {
 } from "@/features/savings-goals/goals-queries";
 import { goalHistory } from "@/features/savings-goals/goal-presentation";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 /**
  * « Historique » of a goal — `GoalHistoryView.swift`: the account that explains
  * the saved figure (départ + versé − retiré = mis de côté), then what moved
  * month by month, newest first.
  */
 export default function GoalHistoryScreen() {
-  useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const cardSurface = useCardSurface();
@@ -67,12 +63,7 @@ export default function GoalHistoryScreen() {
   );
 
   const bar = (
-    <ScreenAppBar>
-      <Appbar.BackAction
-        style={TOUCH_BOX}
-        onPress={() => router.back()}
-        accessibilityLabel={t("common.back")}
-      />
+    <ScreenAppBar onBack={() => router.back()}>
       <Appbar.Content
         title={t("goals.history.title")}
         subtitle={goal.data?.name}
@@ -82,9 +73,7 @@ export default function GoalHistoryScreen() {
 
   if (history === null) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {bar}
         {progress.isError ? (
           <PlaceholderScreen
@@ -120,7 +109,7 @@ export default function GoalHistoryScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {bar}
       <ScrollView
         contentContainerStyle={styles.content}

@@ -81,7 +81,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
       configureEmailUser();
       goToNextStep();
     } catch (error) {
-      captureSignupFailed("email", error);
+      captureSignupFailed(error);
       setRefusal(
         error instanceof AuthIssueError &&
           error.code === AUTH_ISSUE_CODES.ACCOUNT_EXISTS

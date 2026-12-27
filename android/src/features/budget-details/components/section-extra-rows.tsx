@@ -12,7 +12,6 @@ import {
   ICON_SIZE,
   ROW,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 
@@ -66,11 +65,7 @@ export function RolloverRow({
         <View style={styles.amountRow}>
           <Text
             numberOfLines={1}
-            style={[
-              BRAND_TYPE.rowAmount,
-              TABULAR_DIGITS,
-              { color: theme.colors.onSurface },
-            ]}
+            style={[BRAND_TYPE.rowAmount, { color: theme.colors.onSurface }]}
           >
             {amount}
           </Text>

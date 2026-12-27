@@ -11,7 +11,6 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import {
   ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
@@ -47,7 +46,6 @@ export function GoalProgressCard({
   currency,
   onAdjustPlan,
 }: GoalProgressCardProps) {
-  const hero = useHeroColors();
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const presentation = goalHero(progress, status, { t, locale, currency });
@@ -74,14 +72,14 @@ export function GoalProgressCard({
       <View style={[styles.captionRow, stacks && styles.stackedCaptionRow]}>
         <Text
           variant="bodyLarge"
-          style={[styles.caption, { color: hero.support }]}
+          style={[styles.caption, { color: theme.colors.onSurfaceVariant }]}
         >
           {presentation.caption ?? ""}
         </Text>
         {onAdjustPlan !== undefined && (
           <Pressable
             onPress={onAdjustPlan}
-            android_ripple={{ color: hero.tile }}
+            android_ripple={{ color: theme.colors.surfaceVariant }}
             style={[styles.link, stacks && styles.stackedLink]}
             accessibilityRole="link"
             testID="goal-adjust-plan"
@@ -121,7 +119,7 @@ export function GoalProgressCard({
           }}
         >
           <GoalProgressTrack
-            fraction={presentation.bar.fraction}
+            fraction={presentation.bar.percent / 100}
             isMuted={presentation.bar.isMuted}
             height={BAR_HEIGHT}
           />
@@ -130,7 +128,11 @@ export function GoalProgressCard({
               style={[
                 hasNote ? BRAND_TYPE.legendFigure : styles.percent,
                 TABULAR_DIGITS,
-                { color: hasNote ? hero.ink : hero.support },
+                {
+                  color: hasNote
+                    ? theme.colors.onSurface
+                    : theme.colors.onSurfaceVariant,
+                },
               ]}
             >
               {`${presentation.bar.percent} %`}
@@ -140,7 +142,11 @@ export function GoalProgressCard({
             ) : (
               presentation.bar.trailing !== null && (
                 <Text
-                  style={[styles.line, TABULAR_DIGITS, { color: hero.support }]}
+                  style={[
+                    styles.line,
+                    TABULAR_DIGITS,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
                 >
                   {presentation.bar.trailing}
                 </Text>

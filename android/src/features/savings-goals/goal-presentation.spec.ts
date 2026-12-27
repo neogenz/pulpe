@@ -15,7 +15,6 @@ import {
   historySummary,
   monthRuns,
   pastRuns,
-  pastTotal,
   planTitle,
   repairTitle,
   thisMonth,
@@ -264,7 +263,6 @@ describe("pastRuns", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0].kind).toBe("past");
     expect(runs[0].amount).toBe(2500);
-    expect(pastTotal(runs)).toBe(2500);
     expect(runs[0].subtitle).toContain("goals.detail.run.startPlus");
   });
 
@@ -345,6 +343,30 @@ describe("goalHistory", () => {
       "goals.history.startAmount:100 CHF, goals.history.pointed:2, goals.history.withdrawalCount:1",
     );
   });
+
+  it("keeps a December withdrawal from outside the plan in December", () => {
+    const history = goalHistory(
+      {
+        confirmed: 0,
+        initialAmount: 0,
+        months: [] as SavingsGoalPlanMonth[],
+      } as SavingsGoalProgress,
+      [
+        {
+          transactionId: "33333333-3333-4333-8333-333333333333",
+          budgetId: "44444444-4444-4444-8444-444444444444",
+          name: "Retrait",
+          transactionDate: "2026-12-10T12:00:00.000Z",
+          amount: 50,
+        },
+      ],
+      null,
+    );
+
+    expect(history.months).toEqual([
+      expect.objectContaining({ id: "2026-12", month: 12, year: 2026 }),
+    ]);
+  });
 });
 
 describe("goalHero", () => {
@@ -394,6 +416,12 @@ describe("goalHero", () => {
       month(),
     ];
     expect(hero({ monthsRemaining: 4, months }).monthsLeft).toBe(4);
+  });
+
+  it("spans a goal that ends in December inside its own year", () => {
+    expect(
+      hero({ startDate: "2026-12-01", targetDate: "2027-12-31" }).dateLine,
+    ).toBe("Décembre 2026 → décembre 2027");
   });
 
   it("is on its ordinary path only while active, on time and not reached", () => {

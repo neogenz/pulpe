@@ -52,7 +52,7 @@ jest.mock("@/core/ui/date-format", () => ({
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatMonthLabel: (month: number, year: number) => `L${year}-${month}`,
   formatMonthShort: (month: number) => `m${month}`,
-  ofMonth: (name: string) => `de ${name}`,
+  elidedKey: (key: string) => key,
 }));
 jest.mock("@/core/ui/menu", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");

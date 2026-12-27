@@ -24,11 +24,9 @@ const NAME_MAX_LENGTH = 50;
  * confirmation round-trip.
  */
 export function ProfileSheet({
-  isVisible,
   onDismiss,
   profile,
 }: {
-  isVisible: boolean;
   onDismiss: () => void;
   profile: UserProfile;
 }) {
@@ -59,7 +57,7 @@ export function ProfileSheet({
 
   return (
     <FormModal
-      isVisible={isVisible}
+      isVisible
       onDismiss={onDismiss}
       isBusy={update.isPending}
       title={t("settings.account.profile.title")}

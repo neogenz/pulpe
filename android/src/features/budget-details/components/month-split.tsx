@@ -5,11 +5,7 @@ import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
-import {
-  useFinancialColors,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { splitTagged } from "@/core/ui/tagged-text";
 import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 
@@ -90,7 +86,6 @@ export function MonthSplit({
 }: MonthSplitProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const hero = useHeroColors();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
   const gauge = monthGauge(expenses, savings, available, overrun);
@@ -108,11 +103,11 @@ export function MonthSplit({
   const [stacked, setStacked] = useState<string | null>(null);
   const isStacked = stacked === signature;
   const label = { color: theme.colors.onSurfaceVariant };
-  const figure = [BRAND_TYPE.legendFigure, { color: hero.ink }];
+  const figure = [BRAND_TYPE.legendFigure, { color: theme.colors.onSurface }];
   // The paper the gauge lies on: the month no longer sits in a white card.
   const joint = {
     width: JOINT_WIDTH,
-    backgroundColor: hero.surfaceTop,
+    backgroundColor: theme.colors.background,
   };
 
   return (
@@ -149,7 +144,7 @@ export function MonthSplit({
             <View
               style={{
                 width: `${(gauge.inkShare - gauge.overrunShare) * 100}%`,
-                backgroundColor: hero.ink,
+                backgroundColor: theme.colors.onSurface,
               }}
             />
             <View style={joint} />

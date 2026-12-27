@@ -1,4 +1,4 @@
-import type { Transaction } from "pulpe-shared";
+import { startOfDay, type Transaction } from "pulpe-shared";
 
 /** What the home keeps of the month: enough to see the last two days, not a ledger. */
 const LATEST_COUNT = 5;
@@ -36,8 +36,4 @@ export function groupByDay(transactions: Transaction[]): ActivityDay[] {
   }
 
   return days;
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }

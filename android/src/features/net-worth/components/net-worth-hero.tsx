@@ -4,7 +4,7 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
+import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { SCREEN_PADDING, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
 import type { NetWorthSections } from "../net-worth-sections";
@@ -17,7 +17,6 @@ import type { NetWorthSections } from "../net-worth-sections";
 export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const hero = useHeroColors();
   const financial = useFinancialColors();
   const { baseCurrency } = sections;
   const isNegative = sections.net < 0;
@@ -31,7 +30,10 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
 
   return (
     <View style={styles.hero}>
-      <Text variant="labelLarge" style={{ color: hero.support }}>
+      <Text
+        variant="labelLarge"
+        style={{ color: theme.colors.onSurfaceVariant }}
+      >
         {t("netWorth.net")}
       </Text>
       <HeroAmount value={sections.net} currency={baseCurrency} />
@@ -48,13 +50,16 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
             accessible
             accessibilityLabel={`${t(label)} ${formatCurrency(value, baseCurrency)}`}
           >
-            <Text variant="bodySmall" style={{ color: hero.support }}>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
               {t(label)}
             </Text>
             <Text
               variant="titleMedium"
               numberOfLines={1}
-              style={[TABULAR_DIGITS, { color: hero.ink }]}
+              style={[TABULAR_DIGITS, { color: theme.colors.onSurface }]}
             >
               {formatCurrency(value, baseCurrency)}
             </Text>
@@ -68,7 +73,10 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
           </Text>
         )}
         {sections.hasForeignValues && (
-          <Text variant="bodySmall" style={{ color: hero.support }}>
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {t("netWorth.foreignNote")}
           </Text>
         )}

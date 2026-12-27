@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Icon, useTheme } from "react-native-paper";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
@@ -143,7 +144,7 @@ export function useReconcileGuidePage({
 function caption(
   scene: GuideScene,
   currency: SupportedCurrency,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: Translate,
 ): string {
   const { afterEssence, afterRestaurant } = guideAmounts(GUIDE_SAMPLE);
   return t(`home.reconcile.guide.scenes.${scene}.example`, {

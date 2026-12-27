@@ -29,7 +29,6 @@ export function element(
     recordedValue: value,
     latestRecordedAt: "2026-11-01T10:00:00.000Z",
     convertedValue: value,
-    suggestion: null,
     ...overrides,
   };
 }

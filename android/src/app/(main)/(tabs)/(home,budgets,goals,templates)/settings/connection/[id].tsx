@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import { daysBetween } from "pulpe-shared";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
@@ -20,7 +21,6 @@ import {
   SCREEN_PADDING,
   SETTINGS_ROW,
   SPACING,
-  TOUCH_BOX,
 } from "@/core/ui/theme";
 import {
   useConnectionActivity,
@@ -89,11 +89,7 @@ export default function ConnectionDetailScreen() {
   // while the day is still fresh.
   function timestamp(instant: string): string {
     const date = new Date(instant);
-    const midnight = (day: Date) =>
-      new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-    const daysAgo = Math.round(
-      (midnight(new Date()) - midnight(date)) / 86_400_000,
-    );
+    const daysAgo = daysBetween(date, new Date());
     // A server clock a little ahead of the phone counts as today.
     if (daysAgo > 1) return formatDayMonthShort(date, locale);
     const time = date.toLocaleTimeString(locale, {
@@ -113,7 +109,7 @@ export default function ConnectionDetailScreen() {
   });
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={
           connection?.clientName ?? t("settings.connections.detailTitle")
@@ -130,13 +126,8 @@ export default function ConnectionDetailScreen() {
                 ),
               })
         }
-      >
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+        onBack={() => router.back()}
+      />
 
       {connection === undefined ? (
         <ActivityIndicator
@@ -150,7 +141,7 @@ export default function ConnectionDetailScreen() {
               <SettingsSectionTitle>
                 {t("settings.connections.activityTitle")}
               </SettingsSectionTitle>
-              <Card mode="contained">
+              <Card>
                 <View style={styles.rows}>
                   {activity.isPending ? (
                     <ActivityIndicator
@@ -229,7 +220,7 @@ export default function ConnectionDetailScreen() {
                 {t("settings.connections.revokeError")}
               </FieldError>
             )}
-            <Card mode="contained">
+            <Card>
               <Pressable
                 accessibilityRole="button"
                 disabled={revoke.isPending}

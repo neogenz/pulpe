@@ -1,8 +1,7 @@
 import { router } from "expo-router";
-import { LOCALE_METADATA, type SupportedCurrency } from "pulpe-shared";
+import { LOCALE_METADATA } from "pulpe-shared";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
 
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -28,11 +27,12 @@ import {
   toggleAmountVisibility,
   useAmountVisibility,
 } from "@/core/ui/amount-visibility";
-import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { captureReminderToggled } from "@/core/observability/product-events";
 import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
 import { Notice } from "@/core/ui/notice";
 import { useCurrentMonth } from "@/features/current-month/current-month-queries";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useAccountChoices } from "@/features/net-worth/use-account-selection";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
@@ -45,15 +45,12 @@ import { CurrencyChoice } from "@/features/account/components/currency-choice";
 import { PayDaySheet } from "@/features/account/components/pay-day-sheet";
 import { payDayPeriodBounds } from "@/features/account/pay-day-period";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 /**
  * The two assumptions the whole app rests on — when a month starts and how an
  * amount reads — plus the one notification Pulpe sends. Mirrors
  * `PreferencesView` on iOS.
  */
 export default function PreferencesScreen() {
-  const theme = useTheme();
   const settings = useUserSettings();
   const pull = usePullToRefresh(() => settings.refetch());
   const { locale, t } = useTranslation();
@@ -153,14 +150,11 @@ export default function PreferencesScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.preferences.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+    <View style={styles.screen}>
+      <ScreenAppBar
+        largeTitle={t("settings.preferences.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}

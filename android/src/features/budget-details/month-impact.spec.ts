@@ -1,5 +1,6 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import {
   ANCIEN,
   COMPTE_COURANT,
@@ -16,27 +17,8 @@ import {
   transferEffectOf,
 } from "./month-impact";
 
-function line(
-  id: string,
-  kind: BudgetLine["kind"],
-  amount: number,
-): BudgetLine {
-  return {
-    id,
-    budgetId: "b",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: id,
-    amount,
-    kind,
-    recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-11-01T00:00:00.000Z",
-    updatedAt: "2026-11-01T00:00:00.000Z",
-  };
-}
+const line = (id: string, kind: BudgetLine["kind"], amount: number) =>
+  budgetLine({ id, name: id, kind, amount });
 
 const income = line("salaire", "income", 3000);
 

@@ -4,6 +4,8 @@ import {
   type BudgetPeriod,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
+  periodFromIndex,
+  periodIndex,
   type SupportedCurrency,
   type Transaction,
 } from "pulpe-shared";
@@ -25,6 +27,10 @@ import {
 import { Notice } from "@/core/ui/notice";
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
+import {
+  removalFailureNotice,
+  removalUndoNotice,
+} from "@/features/transactions/removal-notices";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
 
@@ -233,9 +239,7 @@ export const BudgetLineDetailOverlays = forwardRef<
       {/* One slot, the most pressing news first: four snackbars sharing the
           spot drew over one another. Lifted over the page's FAB. */}
       {removal.failure !== null ? (
-        <Notice clearsFab visible onDismiss={removal.dismissFailure}>
-          {t(`budgets.mutations.removal.${removal.failure}Error`)}
-        </Notice>
+        removalFailureNotice(removal, t)
       ) : failure !== null ? (
         <Notice clearsFab visible onDismiss={() => setFailure(null)}>
           {t(`budgets.actions.line.failure.${failure}`)}
@@ -253,20 +257,7 @@ export const BudgetLineDetailOverlays = forwardRef<
           {t("budgets.mutations.toggleError")}
         </Notice>
       ) : (
-        <Notice
-          clearsFab
-          visible={removal.last !== null}
-          onDismiss={removal.forget}
-          action={{ label: t("budgets.mutations.undo"), onPress: removal.undo }}
-        >
-          {removal.undoable.length === 1
-            ? t("budgets.mutations.removal.removedOne", {
-                name: removal.last?.name,
-              })
-            : t("budgets.mutations.removal.removedMany", {
-                count: removal.undoable.length,
-              })}
-        </Notice>
+        removalUndoNotice(removal, t)
       )}
 
       <BudgetLineSheet
@@ -442,7 +433,5 @@ export const BudgetLineDetailOverlays = forwardRef<
 });
 
 function previousPeriod(period: BudgetPeriod): BudgetPeriod {
-  return period.month === 1
-    ? { year: period.year - 1, month: 12 }
-    : { year: period.year, month: period.month - 1 };
+  return periodFromIndex(periodIndex(period) - 1);
 }

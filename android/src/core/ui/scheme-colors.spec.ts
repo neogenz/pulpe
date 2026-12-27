@@ -7,7 +7,7 @@ import { readFileSync, sourceFiles } from "@/core/testing/source-files";
  * are the single place that resolves it, so indexing a palette anywhere else is
  * a twenty-first opinion waiting to disagree.
  */
-describe("the financial and hero palettes", () => {
+describe("the scheme-keyed palettes", () => {
   it("are only ever indexed by the scheme hooks", () => {
     const indexed = sourceFiles("src")
       .filter((path) => !path.endsWith("core/ui/scheme-colors.ts"))
@@ -15,7 +15,6 @@ describe("the financial and hero palettes", () => {
         const source = readFileSync(path, "utf8");
         return (
           source.includes("FINANCIAL_COLORS[") ||
-          source.includes("HERO_COLORS[") ||
           source.includes("SHEET_COLORS[") ||
           source.includes("V2_COLORS[")
         );

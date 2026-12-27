@@ -21,7 +21,6 @@ import {
   ICON_SIZE,
   RADIUS,
   SPACING,
-  TABULAR_DIGITS,
 } from "@/core/ui/theme";
 
 import {
@@ -196,11 +195,7 @@ export function SpreadFormSection({
             )}
             trailing={
               <Text
-                style={[
-                  BRAND_TYPE.rowEntry,
-                  TABULAR_DIGITS,
-                  { color: theme.colors.onSurface },
-                ]}
+                style={[BRAND_TYPE.rowEntry, { color: theme.colors.onSurface }]}
               >
                 {formatAmount(counterpart, currency)}
               </Text>
@@ -308,7 +303,6 @@ export function SpreadFormSection({
                     adjustsFontSizeToFit
                     style={[
                       BRAND_TYPE.gridFigure,
-                      TABULAR_DIGITS,
                       styles.cellAmount,
                       { color: v2.accentInk },
                     ]}

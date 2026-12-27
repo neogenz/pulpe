@@ -238,6 +238,7 @@ it("enables biometrics and reports a recoverable authentication failure", async 
   expect(
     await view.findByText("settings.security.biometricEnableError"),
   ).toBeTruthy();
+  expect(view.getByLabelText("settings.security.biometric")).toBeEnabled();
 });
 
 it("disables biometrics only after an explicit confirmation", async () => {
@@ -343,6 +344,26 @@ it("says biometrics stayed off when the enrolment is declined", async () => {
   expect(
     await view.findByText("settings.security.biometricEnableError"),
   ).toBeTruthy();
+});
+
+it("holds the biometric question until the keystore has answered", async () => {
+  mockVault.isBiometricAvailable = true;
+  let answer = (_value: undefined) => {};
+  mockDisableBiometrics.mockReturnValueOnce(
+    new Promise<undefined>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  const view = await render(<Screen />);
+  await toggle(view.getByLabelText("settings.security.biometric"), false);
+  await fireEvent.press(
+    view.getByText("settings.security.biometricDisableAction"),
+  );
+
+  expect(view.getByRole("button", { name: "common.cancel" })).toBeDisabled();
+  await act(() => answer(undefined));
+  expect(view.queryByRole("button", { name: "common.cancel" })).toBeNull();
+  expect(view.getByLabelText("settings.security.biometric")).toBeEnabled();
 });
 
 it("says biometrics could not be turned off", async () => {

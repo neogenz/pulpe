@@ -7,13 +7,14 @@ const mockSchedule = jest.fn();
 const mockUpdate = jest.fn();
 const mockT = jest.fn((key: string, _options?: object) => key);
 let mockRemindersEnabled = false;
+let mockLocale = "fr";
 
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
   SafeAreaView: jest.requireActual("react-native").View,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: mockT }),
+  useTranslation: () => ({ locale: mockLocale, t: mockT }),
 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
@@ -59,6 +60,22 @@ async function savePayDay(day: number) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockRemindersEnabled = false;
+  mockLocale = "fr";
+});
+
+it("names the month in the language of the app", async () => {
+  mockLocale = "de";
+  jest.useFakeTimers({ now: new Date(2026, 11, 15) });
+  await render(
+    <PaperProvider>
+      <PayDaySheet onDismiss={jest.fn()} />
+    </PaperProvider>,
+  );
+  jest.useRealTimers();
+
+  expect(mockT).toHaveBeenCalledWith("settings.payDay.budgetTitle", {
+    month: "Dezember",
+  });
 });
 
 /**

@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import { V2_COLORS, FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
+import { V2_COLORS, FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { MonthSplit, monthGauge } from "./month-split";
 
@@ -51,7 +51,7 @@ async function renderSplit(
   expensesLabel?: string,
 ) {
   return render(
-    <PaperProvider>
+    <PaperProvider theme={pulpeLightTheme}>
       <MonthSplit {...parts} currency="CHF" expensesLabel={expensesLabel} />
     </PaperProvider>,
   );
@@ -125,12 +125,12 @@ describe("MonthSplit", () => {
       props: { style: Record<string, unknown> };
     }[];
     expect(ink.props.style).toMatchObject({
-      backgroundColor: HERO_COLORS.light.ink,
+      backgroundColor: pulpeLightTheme.colors.onSurface,
       width: expect.stringMatching(/^79\.2/),
     });
     expect(joint.props.style).toMatchObject({
       width: 2,
-      backgroundColor: HERO_COLORS.light.surfaceTop,
+      backgroundColor: pulpeLightTheme.colors.background,
     });
   });
 

@@ -1,23 +1,20 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   getBudgetPeriodForDate,
+  parseIsoDateLocal,
   type SavingsGoalProgress,
   type SavingsGoalStatus,
   type SupportedCurrency,
 } from "pulpe-shared";
 import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Text } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
-import { formatMonthName, parseIsoDate } from "@/core/ui/date-format";
-import {
-  useCardSurface,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { formatMonthName } from "@/core/ui/date-format";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
 import { roundUpToCentime } from "../round-up-to-centime";
@@ -64,7 +61,9 @@ export function GoalStateCards({
   const period = getBudgetPeriodForDate(new Date(), payDayOfMonth);
   const resumeMonth = formatMonthName(period.month, period.year, locale);
   const targetDate =
-    progress.targetDate === null ? null : parseIsoDate(progress.targetDate);
+    progress.targetDate === null
+      ? null
+      : parseIsoDateLocal(progress.targetDate);
 
   return (
     <View style={styles.cards}>
@@ -183,9 +182,9 @@ export function GoalStateCards({
 
 /** A figure of a card, in the brand face: « fin décembre ». */
 function FigureValue({ children }: { children: string }) {
-  const hero = useHeroColors();
+  const theme = useTheme();
   return (
-    <Text style={[BRAND_TYPE.stateFigure, { color: hero.ink }]}>
+    <Text style={[BRAND_TYPE.stateFigure, { color: theme.colors.onSurface }]}>
       {children}
     </Text>
   );
@@ -220,7 +219,7 @@ function StateCard({
   secondary,
 }: StateCardProps) {
   const cardSurface = useCardSurface();
-  const hero = useHeroColors();
+  const theme = useTheme();
   const v2 = useV2Colors();
 
   return (
@@ -241,11 +240,14 @@ function StateCard({
           <Text
             accessibilityRole="header"
             variant="titleMedium"
-            style={[styles.title, { color: hero.ink }]}
+            style={[styles.title, { color: theme.colors.onSurface }]}
           >
             {title}
           </Text>
-          <Text variant="bodyLarge" style={{ color: hero.support }}>
+          <Text
+            variant="bodyLarge"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {message}
           </Text>
         </View>

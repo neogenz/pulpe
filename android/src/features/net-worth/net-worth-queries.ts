@@ -70,16 +70,13 @@ export function useAssetHistory(assetId: string) {
 }
 
 /**
- * What a side change or a deletion moves, read fresh each time: a stale read
- * could announce figures the budget no longer has.
+ * What deleting an account brings back into the budget, read fresh each time: a
+ * stale read could announce figures the budget no longer has.
  */
-export function useAssetBudgetImpact(
-  assetId: string | null,
-  separatedFromBudget: boolean,
-) {
+export function useAssetBudgetImpact(assetId: string | null) {
   return useQuery({
-    queryKey: netWorthKeys.budgetImpact(assetId ?? "", separatedFromBudget),
-    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", separatedFromBudget),
+    queryKey: netWorthKeys.budgetImpact(assetId ?? "", false),
+    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", false),
     enabled: assetId !== null,
     staleTime: 0,
     gcTime: 0,

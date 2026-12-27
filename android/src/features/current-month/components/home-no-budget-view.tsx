@@ -23,13 +23,13 @@ import {
   ICON_SIZE,
   RADIUS,
   SPACING,
-  TABULAR_DIGITS,
 } from "@/core/ui/theme";
 import { useCreateBudget } from "@/features/budgets/create-budget-mutation";
 import {
   useTemplateLines,
   useTemplates,
 } from "@/features/templates/template-queries";
+import { defaultTemplate } from "@/features/templates/template-vm";
 
 import { noBudgetSummary } from "../home-no-budget-summary";
 
@@ -64,9 +64,7 @@ export function HomeNoBudgetView({
   const { t } = useTranslation();
   const templates = useTemplates();
   const create = useCreateBudget();
-  const template =
-    templates.data?.find((candidate) => candidate.isDefault === true) ??
-    templates.data?.[0];
+  const template = defaultTemplate(templates.data ?? []);
   const lines = useTemplateLines(template?.id);
   const items = template === undefined ? undefined : lines.data?.lines;
   const summary = noBudgetSummary(items ?? []);
@@ -164,7 +162,6 @@ export function HomeNoBudgetView({
                     key === "available"
                       ? BRAND_TYPE.totalFigure
                       : BRAND_TYPE.rowAmount,
-                    TABULAR_DIGITS,
                     { color: theme.colors.onSurface },
                     isLoading && unread,
                   ]}

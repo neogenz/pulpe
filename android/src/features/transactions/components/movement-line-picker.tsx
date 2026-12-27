@@ -28,7 +28,6 @@ import {
   LEGEND_LABEL,
   RADIUS,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_BOX,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
@@ -141,7 +140,6 @@ export function MovementLinePicker({
           <Text
             style={[
               BRAND_TYPE.rowAmount,
-              TABULAR_DIGITS,
               {
                 color: isOver ? financial.overBudget : theme.colors.onSurface,
               },

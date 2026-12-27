@@ -8,11 +8,7 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
-import {
-  useCardSurface,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import {
   BRAND_TYPE,
   ICON_SIZE,
@@ -49,7 +45,6 @@ interface GoalTileProps {
 export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
   const theme = useTheme();
   const cardSurface = useCardSurface();
-  const hero = useHeroColors();
   const ripple = useRipple();
   const { locale, t } = useTranslation();
   const fraction = Math.min(
@@ -82,7 +77,10 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
       style={[styles.tile, cardSurface]}
     >
       <TileFill fraction={fraction} />
-      <Text variant="titleSmall" style={[styles.name, { color: hero.ink }]}>
+      <Text
+        variant="titleSmall"
+        style={[styles.name, { color: theme.colors.onSurface }]}
+      >
         {goal.name}
       </Text>
       {caption.text !== null &&
@@ -107,7 +105,11 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={[BRAND_TYPE.tileFigure, styles.figure, { color: hero.ink }]}
+        style={[
+          BRAND_TYPE.tileFigure,
+          styles.figure,
+          { color: theme.colors.onSurface },
+        ]}
       >
         {saved ?? BLANK_LINE}
       </Text>

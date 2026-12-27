@@ -42,7 +42,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({

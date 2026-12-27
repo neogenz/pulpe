@@ -9,26 +9,13 @@ import type { GuideSource } from "../reconcile-guide";
 import { plain } from "../reconciliation";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
 
-// The official mock pulls react-native-worklets' native module, which Jest 29
-// cannot load. Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
+// Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
 let mockReducedMotion = true;
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => mockReducedMotion,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => mockReducedMotion),
+);
 jest.mock("@/core/observability/analytics", () => ({
   captureEvent: jest.fn(),
 }));

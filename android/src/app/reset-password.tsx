@@ -15,8 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   beginPasswordRecovery,
   parseRecoveryTokens,
-  updatePassword,
 } from "@/core/auth/password-recovery";
+import { updatePassword } from "@/core/auth/supabase";
 import {
   isAcceptablePassword,
   PASSWORD_CRITERIA,
