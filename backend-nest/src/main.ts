@@ -411,7 +411,6 @@ function setupSwagger(app: INestApplication): OpenAPIObject {
       'bearer',
     )
     .addServer('http://localhost:3000', 'Serveur de développement')
-    .addTag('Auth', 'Authentification et validation des tokens')
     .addTag('User', 'Gestion des profils utilisateurs')
     .addTag('Budgets', 'Gestion des budgets')
     .addTag('Budget Templates', 'Gestion des modèles de budget')

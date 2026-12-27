@@ -20,7 +20,6 @@ import {
 } from '@config/throttler.config';
 
 // Modules
-import { AuthModule } from '@modules/auth/auth.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { BudgetModule } from '@modules/budget/budget.module';
@@ -333,7 +332,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     ScheduleModule.forRoot(),
     SupabaseModule,
     EncryptionModule,
-    AuthModule,
     DemoModule,
     BudgetModule,
     BudgetLineModule,

@@ -16,6 +16,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { InjectPinoLogger } from 'nestjs-pino';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
@@ -24,6 +25,7 @@ import {
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { ErrorResponseDto } from '@common/dto/response.dto';
+import type { InfoLogger } from '@common/logger';
 import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import {
   ReconciliationContextResponseDto,
@@ -49,7 +51,11 @@ import {
   type: ErrorResponseDto,
 })
 export class ReconciliationController {
-  constructor(private readonly budgets: ReadBudgetMonthUseCase) {}
+  constructor(
+    private readonly budgets: ReadBudgetMonthUseCase,
+    @InjectPinoLogger(ReconciliationController.name)
+    private readonly logger: InfoLogger,
+  ) {}
 
   @Put('state')
   @ApiOperation({
@@ -62,8 +68,15 @@ export class ReconciliationController {
     type: ReconciliationStateResponseDto,
   })
   updateState(
-    @Body() _dto: UpdateReconciliationStateDto,
+    @Body() dto: UpdateReconciliationStateDto,
+    @User() user: AuthenticatedUser,
   ): ReconciliationStateResponseDto {
+    if (dto.completed) {
+      this.logger.info(
+        { userId: user.id, operation: 'reconciliation.updateState' },
+        'Reconciliation completed',
+      );
+    }
     // Always completed, or that build still asks about the gap before Pulpe.
     return {
       success: true,

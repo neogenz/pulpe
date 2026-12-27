@@ -3,56 +3,40 @@ import type {
   WhatsNewQuery,
   WhatsNewResponse,
 } from 'pulpe-shared';
-import {
-  RELEASES,
-  type WhatsNewReleaseEntry,
-  type WhatsNewTranslatedLocale,
-} from './releases-data';
-import { SEMVER_PATTERN, compareSemver } from '@common/utils/semver-compare';
-
-const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+import { compareSemver } from '@common/utils/semver-compare';
+import changelog from '../../../../../landing/data/releases.json';
 
 export type WhatsNewPlatform = 'android' | 'ios';
 
-/**
- * The version a client of this platform reports. iOS ships under its own App
- * Store marketing version, which drifts from the repo version; Android ships
- * the repo version verbatim (`android/app.json` tracks `package.json`).
- *
- * Undefined for a release that never reached the App Store, which is how an
- * Android-only entry stays invisible to iOS without a second flag saying so.
- */
-function clientVersionOf(
-  entry: WhatsNewReleaseEntry,
-  platform: WhatsNewPlatform,
-): string | undefined {
-  return platform === 'ios' ? entry.iosVersion : entry.version;
+interface Note {
+  title: string;
+  description: string;
+  /** The phones that show it after an update. Only the French notes carry it. */
+  inApp?: string[];
 }
 
-export function isUserFacing(
-  entry: WhatsNewReleaseEntry,
-  platform: WhatsNewPlatform,
-): boolean {
-  return (
-    entry.platforms.includes(platform) &&
-    (entry.changes.features.length > 0 || entry.changes.fixes.length > 0)
-  );
+type Changes = Record<'features' | 'fixes', Note[]>;
+
+export interface Release {
+  version: string;
+  /** App Store version, absent when the release never reached the App Store. */
+  iosVersion?: string;
+  date: string;
+  changes: Changes;
+  translations?: Partial<Record<SupportedLocale, { changes: Changes }>>;
 }
 
-function hasValidReleaseMetadata(clientVersion: string, date: string): boolean {
-  if (!SEMVER_PATTERN.test(clientVersion) || !isoDatePattern.test(date)) {
-    return false;
-  }
-
-  const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7));
-  const day = Number(date.slice(8, 10));
-  const parsedDate = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    parsedDate.getUTCFullYear() === year &&
-    parsedDate.getUTCMonth() === month - 1 &&
-    parsedDate.getUTCDate() === day
+function notesFor(
+  { changes, translations }: Release,
+  phone: WhatsNewPlatform,
+  locale: SupportedLocale,
+): Note[] {
+  const copy = translations?.[locale]?.changes ?? changes;
+  // A translated note has the same index as the French one.
+  return (['features', 'fixes'] as const).flatMap((kind) =>
+    copy[kind].filter((_, index) =>
+      changes[kind][index].inApp?.includes(phone),
+    ),
   );
 }
 
@@ -69,81 +53,46 @@ function titleForLocale(locale: SupportedLocale, version: string): string {
   }
 }
 
-function resolvedLocale(
-  entries: readonly WhatsNewReleaseEntry[],
-  requested: unknown,
-): SupportedLocale {
-  switch (requested) {
-    case 'en':
-    case 'de':
-    case 'it':
-      return entries.every(
-        (entry) => entry.translations?.[requested] !== undefined,
-      )
-        ? requested
-        : 'fr';
-    default:
-      return 'fr';
-  }
-}
-
-function toBody(
-  entries: WhatsNewReleaseEntry[],
-  locale: SupportedLocale,
-): string {
-  return entries
-    .flatMap((entry) => {
-      const changes =
-        locale === 'fr'
-          ? entry.changes
-          : entry.translations?.[locale as WhatsNewTranslatedLocale];
-      return changes ? [...changes.features, ...changes.fixes] : [];
-    })
-    .map((item) => `- **${item.title}** — ${item.description}`)
-    .join('\n');
-}
-
 export function buildWhatsNewResponse(
-  query: WhatsNewQuery,
-  platform: WhatsNewPlatform = 'ios',
-  releases: readonly WhatsNewReleaseEntry[] = RELEASES,
+  { currentVersion, lastSeenVersion, locale: asked = 'fr' }: WhatsNewQuery,
+  phone: WhatsNewPlatform,
+  releases = changelog as readonly Release[],
 ): WhatsNewResponse {
-  const releasesByVersion = new Map<string, WhatsNewReleaseEntry[]>();
-  for (const entry of releases) {
-    const clientVersion = clientVersionOf(entry, platform);
+  const releasesByVersion = new Map<string, Release[]>();
+  for (const release of releases) {
+    // An iPhone reports its App Store version, an Android phone the repo version.
+    const version = phone === 'ios' ? release.iosVersion : release.version;
     if (
-      clientVersion === undefined ||
-      !hasValidReleaseMetadata(clientVersion, entry.date) ||
-      !isUserFacing(entry, platform) ||
-      compareSemver(clientVersion, query.lastSeenVersion) <= 0 ||
-      compareSemver(clientVersion, query.currentVersion) > 0
+      version === undefined ||
+      notesFor(release, phone, 'fr').length === 0 ||
+      compareSemver(version, lastSeenVersion) <= 0 ||
+      compareSemver(version, currentVersion) > 0
     ) {
       continue;
     }
-    const versionReleases = releasesByVersion.get(clientVersion) ?? [];
-    versionReleases.push(entry);
-    releasesByVersion.set(clientVersion, versionReleases);
+    releasesByVersion.set(version, [
+      ...(releasesByVersion.get(version) ?? []),
+      release,
+    ]);
   }
 
-  const entries = [...releasesByVersion.entries()]
+  const entries = [...releasesByVersion]
     .sort(([a], [b]) => compareSemver(a, b))
-    .flatMap(([version, releases]) => {
-      const publishedAt = releases
-        .map((release) => release.date)
-        .sort()
-        .at(-1);
-      if (publishedAt === undefined) {
-        return [];
-      }
-      const locale = resolvedLocale(releases, query.locale ?? 'fr');
-      return [
-        {
-          version,
-          title: titleForLocale(locale, version),
-          body: toBody(releases, locale),
-          publishedAt,
-        },
-      ];
+    .map(([version, shipped]) => {
+      const locale = shipped.every(({ translations }) => translations?.[asked])
+        ? asked
+        : 'fr';
+      return {
+        version,
+        title: titleForLocale(locale, version),
+        body: shipped
+          .flatMap((release) => notesFor(release, phone, locale))
+          .map(({ title, description }) => `- **${title}** — ${description}`)
+          .join('\n'),
+        publishedAt: shipped
+          .map(({ date }) => date)
+          .reduce((latest, date) => (date > latest ? date : latest)),
+      };
     });
 
   return { success: true, data: { entries } };

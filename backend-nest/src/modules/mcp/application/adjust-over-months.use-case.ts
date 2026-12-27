@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  periodFromIndex,
+  addMonths,
   periodIndex,
   type BudgetPeriod,
   type SupportedCurrency,
@@ -147,7 +147,7 @@ export class AdjustOverMonthsUseCase {
     user: AuthenticatedUser,
   ): Promise<AdjustOverMonthsResult> {
     const periods = Array.from({ length: input.count }, (_, i) =>
-      periodFromIndex(periodIndex(input.from) + i),
+      addMonths(input.from, i),
     );
     const months = (
       await Promise.all(

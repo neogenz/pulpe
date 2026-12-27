@@ -2520,21 +2520,9 @@ export const budgetLinePostponeResponseSchema = createSuccessResponse(
 );
 
 // Auth schemas
-export const userInfoSchema = z.object({
-  id: z.uuid(),
-  email: z.email(),
-});
 export const authLoginSchema = z.object({
   email: z.email(),
   password: z.string().min(6),
-});
-export const authValidationResponseSchema = z.object({
-  success: z.literal(true),
-  user: userInfoSchema,
-});
-export const authErrorResponseSchema = z.object({
-  success: z.literal(false),
-  error: z.string(),
 });
 // Demo mode schemas
 export const demoSessionCreateSchema = z.strictObject({

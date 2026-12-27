@@ -13,7 +13,6 @@ import { UpdateTemplateUseCase } from './application/update-template.use-case';
 import { RemoveTemplateUseCase } from './application/remove-template.use-case';
 import { CheckTemplateUsageUseCase } from './application/check-template-usage.use-case';
 import { FindTemplateLinesUseCase } from './application/find-template-lines.use-case';
-import { FindTemplateLineUseCase } from './application/find-template-line.use-case';
 import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-line-operations.use-case';
 
 @Module({
@@ -29,7 +28,6 @@ import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-l
     RemoveTemplateUseCase,
     CheckTemplateUsageUseCase,
     FindTemplateLinesUseCase,
-    FindTemplateLineUseCase,
     BulkTemplateLineOperationsUseCase,
     DuplicateTemplateUseCase,
   ],

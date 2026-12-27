@@ -1,8 +1,17 @@
 import { describe, it, expect } from 'bun:test';
 import { whatsNewResponseSchema } from 'pulpe-shared';
-import { buildWhatsNewResponse, isUserFacing } from './whats-new-payload';
+import {
+  buildWhatsNewResponse,
+  type Release,
+  type WhatsNewPlatform,
+} from './whats-new-payload';
 import { compareSemver } from '@common/utils/semver-compare';
-import type { WhatsNewReleaseEntry } from './releases-data';
+
+const note = (title: string, ...inApp: WhatsNewPlatform[]) => ({
+  title,
+  description: 'New',
+  inApp,
+});
 
 const versionsOf = (
   response: ReturnType<typeof buildWhatsNewResponse>,
@@ -19,83 +28,16 @@ describe('compareSemver', () => {
   });
 });
 
-describe('isUserFacing', () => {
-  const iosTechnicalOnly: WhatsNewReleaseEntry = {
-    version: '9.9.9',
-    iosVersion: '9.9.9',
-    date: '2026-01-01',
-    platforms: ['ios'],
-    changes: {
-      features: [],
-      fixes: [],
-      technical: [{ title: 'Internal', description: 'Refactor' }],
-    },
-  };
-
-  it('excludes an iOS release that carries only technical changes', () => {
-    expect(isUserFacing(iosTechnicalOnly, 'ios')).toBe(false);
-  });
-
-  it('includes an iOS release with at least one feature or fix', () => {
-    expect(
-      isUserFacing(
-        {
-          ...iosTechnicalOnly,
-          changes: {
-            features: [{ title: 'Feature', description: 'New' }],
-            fixes: [],
-            technical: [],
-          },
-        },
-        'ios',
-      ),
-    ).toBe(true);
-  });
-
-  it('excludes a user-facing release that does not target iOS', () => {
-    expect(
-      isUserFacing(
-        {
-          ...iosTechnicalOnly,
-          platforms: ['web'],
-          changes: {
-            features: [{ title: 'Feature', description: 'New' }],
-            fixes: [],
-            technical: [],
-          },
-        },
-        'ios',
-      ),
-    ).toBe(false);
-  });
-
-  it('gates on the requested platform, not on iOS', () => {
-    const androidOnly: WhatsNewReleaseEntry = {
-      ...iosTechnicalOnly,
-      platforms: ['android'],
-      changes: {
-        features: [{ title: 'Feature', description: 'New' }],
-        fixes: [],
-        technical: [],
-      },
-    };
-
-    expect(isUserFacing(androidOnly, 'android')).toBe(true);
-    expect(isUserFacing(androidOnly, 'ios')).toBe(false);
-  });
-});
-
 describe('buildWhatsNewResponse', () => {
   it.each([
     ['en', 'What’s new in version 1.3.2', 'Monthly trajectory'],
     ['de', 'Neu in Version 1.3.2', 'Monatsverlauf'],
     ['it', 'Novità della versione 1.3.2', 'Andamento mensile'],
   ] as const)('renders the 1.3.2 feed in %s', (locale, title, marker) => {
-    const response = buildWhatsNewResponse({
-      currentVersion: '1.3.2',
-      lastSeenVersion: '1.3.1',
-      locale,
-    });
+    const response = buildWhatsNewResponse(
+      { currentVersion: '1.3.2', lastSeenVersion: '1.3.1', locale },
+      'ios',
+    );
 
     expect(response.data.entries).toHaveLength(1);
     expect(response.data.entries[0]?.title).toBe(title);
@@ -106,23 +48,10 @@ describe('buildWhatsNewResponse', () => {
   });
 
   it('defaults an omitted locale to the canonical French copy', () => {
-    const response = buildWhatsNewResponse({
-      currentVersion: '1.3.2',
-      lastSeenVersion: '1.3.1',
-    });
-
-    expect(response.data.entries[0]?.title).toBe(
-      'Nouveautés de la version 1.3.2',
+    const response = buildWhatsNewResponse(
+      { currentVersion: '1.3.2', lastSeenVersion: '1.3.1' },
+      'ios',
     );
-    expect(response.data.entries[0]?.body).toContain('Trajectoire mensuelle');
-  });
-
-  it('falls back to French when an unvalidated locale reaches the domain', () => {
-    const response = buildWhatsNewResponse({
-      currentVersion: '1.3.2',
-      lastSeenVersion: '1.3.1',
-      locale: '__defineGetter__' as never,
-    });
 
     expect(response.data.entries[0]?.title).toBe(
       'Nouveautés de la version 1.3.2',
@@ -131,11 +60,10 @@ describe('buildWhatsNewResponse', () => {
   });
 
   it('falls back the whole historical entry to French without mixing copies', () => {
-    const response = buildWhatsNewResponse({
-      currentVersion: '1.3.0',
-      lastSeenVersion: '1.2.2',
-      locale: 'de',
-    });
+    const response = buildWhatsNewResponse(
+      { currentVersion: '1.3.0', lastSeenVersion: '1.2.2', locale: 'de' },
+      'ios',
+    );
 
     expect(response.data.entries[0]?.title).toBe(
       'Nouveautés de la version 1.3.0',
@@ -146,43 +74,15 @@ describe('buildWhatsNewResponse', () => {
     expect(response.data.entries[0]?.body).not.toContain('Neu in Version');
   });
 
-  it('ignores malformed release metadata instead of failing the feed', () => {
-    const malformedRelease: WhatsNewReleaseEntry = {
-      version: '9.9.9',
-      iosVersion: '1.1.0',
-      date: '15/07/2026',
-      platforms: ['ios'],
-      changes: {
-        features: [{ title: 'Feature', description: 'New' }],
-        fixes: [],
-        technical: [],
-      },
-    };
-
-    const response = buildWhatsNewResponse(
-      { currentVersion: '1.1.0', lastSeenVersion: '1.0.4' },
-      'ios',
-      [
-        malformedRelease,
-        { ...malformedRelease, iosVersion: 'invalid', date: '2026-07-15' },
-        { ...malformedRelease, date: '2026-02-30' },
-      ],
-    );
-
-    expect(response.data.entries).toEqual([]);
-  });
-
   // An Android-only release has no App Store version to borrow, and the two
   // feeds must not leak into each other because of it.
   it('serves a release without an iOS marketing version to Android alone', () => {
-    const androidOnly: WhatsNewReleaseEntry = {
+    const androidOnly: Release = {
       version: '0.44.0',
       date: '2026-09-01',
-      platforms: ['android'],
       changes: {
-        features: [{ title: 'Le budget dans ta poche', description: 'Pulpe' }],
+        features: [note('Le budget dans ta poche', 'ios', 'android')],
         fixes: [],
-        technical: [],
       },
     };
     const query = { currentVersion: '0.44.0', lastSeenVersion: '0.43.0' };
@@ -251,6 +151,7 @@ describe('buildWhatsNewResponse', () => {
     expect(response.data.entries[0]?.body).toContain(
       "Confirmation de sortie de l'onboarding",
     );
+    expect(response.data.entries[0]?.publishedAt).toBe('2026-05-05');
   });
 
   it('renders a markdown feature-then-fix body and a schema-valid payload', () => {
@@ -284,77 +185,90 @@ describe('buildWhatsNewResponse', () => {
   });
 });
 
-describe('buildWhatsNewResponse for android', () => {
+describe('the notes of each phone', () => {
+  it.each([
+    [
+      'ios',
+      '1.14.0',
+      [
+        'A fresh look for Pulpe on iPhone',
+        'What’s left to check, right on the home screen',
+        'Clearer goals',
+        'Checked balance next to what’s left to spend',
+      ],
+    ],
+    [
+      'android',
+      '0.60.0',
+      [
+        'Checked balance next to what’s left to spend',
+        'Find tags faster',
+        'Checked balance to the cent',
+        'Tags above the keyboard',
+      ],
+    ],
+  ] as const)(
+    'shows the notes of 0.60.0 picked for %s, translated',
+    (phone, currentVersion, titles) => {
+      const { entries } = buildWhatsNewResponse(
+        { currentVersion, lastSeenVersion: '0.0.0', locale: 'en' },
+        phone,
+      ).data;
+      const { version, body } = entries.at(-1)!;
+
+      expect(version).toBe(currentVersion);
+      expect(
+        [...body.matchAll(/^- \*\*(.+)\*\* — /gm)].map((m) => m[1]),
+      ).toEqual([...titles]);
+    },
+  );
+
+  const translatedTo = (language: string) => ({
+    changes: {
+      features: [note(`web ${language}`), note(`ios ${language}`)],
+      fixes: [note(`android ${language}`)],
+    },
+  });
+  const release: Release = {
+    version: '9.9.9',
+    iosVersion: '2.0.0',
+    date: '2026-09-08',
+    changes: {
+      features: [note('web fr'), note('ios fr', 'ios')],
+      fixes: [note('android fr', 'android')],
+    },
+    translations: {
+      en: translatedTo('en'),
+      de: translatedTo('de'),
+      it: translatedTo('it'),
+    },
+  };
+
   it.each(['fr', 'en', 'de', 'it'] as const)(
-    'keeps separate projections of the same release isolated in %s',
+    'gives each phone its own notes under its own version in %s',
     (locale) => {
-      const entries: WhatsNewReleaseEntry[] = (['ios', 'android'] as const).map(
-        (platform) => {
-          const changes = (language: string) => ({
-            features: [
-              { title: `${platform} ${language}`, description: 'Feature' },
-            ],
-            fixes: [],
-          });
-          return {
-            version: '9.9.9',
-            iosVersion: platform === 'ios' ? '2.0.0' : undefined,
-            date: '2026-09-08',
-            platforms: [platform],
-            changes: { ...changes('fr'), technical: [] },
-            translations: {
-              en: changes('en'),
-              de: changes('de'),
-              it: changes('it'),
-            },
-          };
-        },
-      );
-      for (const platform of ['ios', 'android'] as const) {
-        const currentVersion = platform === 'ios' ? '2.0.0' : '9.9.9';
-        const response = buildWhatsNewResponse(
+      for (const [phone, currentVersion] of [
+        ['ios', '2.0.0'],
+        ['android', '9.9.9'],
+      ] as const) {
+        const { entries } = buildWhatsNewResponse(
           { currentVersion, lastSeenVersion: '0.0.0', locale },
-          platform,
-          entries,
-        );
-        expect(response.data.entries).toHaveLength(1);
-        expect(response.data.entries[0]?.body).toBe(
-          `- **${platform} ${locale}** — Feature`,
-        );
+          phone,
+          [release],
+        ).data;
+
+        expect(entries).toMatchObject([
+          { version: currentVersion, body: `- **${phone} ${locale}** — New` },
+        ]);
       }
     },
   );
 
-  const androidRelease: WhatsNewReleaseEntry = {
-    version: '0.43.0',
-    iosVersion: '1.4.0',
-    date: '2026-08-11',
-    platforms: ['android', 'ios'],
-    changes: {
-      features: [{ title: 'Pulpe sur Android', description: 'Enfin' }],
-      fixes: [],
-      technical: [],
-    },
-  };
-
-  it('keys the feed on the repo version, not the App Store one', () => {
+  it('leaves out a release without a note for the phone', () => {
     const response = buildWhatsNewResponse(
-      { currentVersion: '0.43.0', lastSeenVersion: '0.42.0' },
+      { currentVersion: '9.9.9', lastSeenVersion: '0.0.0' },
       'android',
-      [androidRelease],
-    );
-
-    expect(versionsOf(response)).toEqual(['0.43.0']);
-    expect(response.data.entries[0]?.title).toBe(
-      'Nouveautés de la version 0.43.0',
-    );
-  });
-
-  it('excludes a release that does not target android', () => {
-    const response = buildWhatsNewResponse(
-      { currentVersion: '0.43.0', lastSeenVersion: '0.42.0' },
-      'android',
-      [{ ...androidRelease, platforms: ['ios', 'web'] }],
+      [{ ...release, changes: { ...release.changes, fixes: [] } }],
     );
 
     expect(response.data.entries).toEqual([]);
@@ -362,9 +276,9 @@ describe('buildWhatsNewResponse for android', () => {
 
   it('reads the same release out of range under the iOS numbering', () => {
     const response = buildWhatsNewResponse(
-      { currentVersion: '0.43.0', lastSeenVersion: '0.42.0' },
+      { currentVersion: '9.9.9', lastSeenVersion: '9.9.8' },
       'ios',
-      [androidRelease],
+      [release],
     );
 
     expect(response.data.entries).toEqual([]);

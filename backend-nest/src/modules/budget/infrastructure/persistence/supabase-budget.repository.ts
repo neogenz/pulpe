@@ -26,6 +26,7 @@ import {
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
 import {
+  addMonths,
   periodIndex,
   savingsGoalPeriods,
   separatedAccountIds,
@@ -43,7 +44,6 @@ import type {
   MonthFilter,
   MonthMovements,
 } from '../../domain/budget.entity';
-import { computeTargetMonths } from '../../domain/budget.formulas';
 import type {
   HistoryLine,
   HistoryTransaction,
@@ -604,15 +604,13 @@ export class SupabaseBudgetRepository {
     const { data, error } = await this.#callCreateBudgets({
       userId: input.userId,
       templateId: input.templateId,
-      periods: computeTargetMonths(
-        input.startMonth,
-        input.startYear,
-        input.count,
-      ).map(({ month, year }) => ({
-        month,
-        year,
-        description: `Budget ${month}/${year}`,
-      })),
+      periods: Array.from({ length: input.count }, (_, i) => {
+        const { month, year } = addMonths(
+          { month: input.startMonth, year: input.startYear },
+          i,
+        );
+        return { month, year, description: `Budget ${month}/${year}` };
+      }),
       skipExisting: true,
     });
 

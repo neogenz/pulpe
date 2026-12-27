@@ -17,12 +17,12 @@ const nothing: Omit<BulkTemplateLineOperationsResult, 'propagation'> = {
 };
 
 describe('BudgetTemplateController, one template line', () => {
-  let findTemplateLineUseCase: { execute: ReturnType<typeof mock> };
+  let templates: { findLineById: ReturnType<typeof mock> };
   let bulkTemplateLineOperationsUseCase: { execute: ReturnType<typeof mock> };
   let controller: BudgetTemplateController;
 
   beforeEach(() => {
-    findTemplateLineUseCase = { execute: mock().mockResolvedValue(line) };
+    templates = { findLineById: mock().mockResolvedValue(line) };
     bulkTemplateLineOperationsUseCase = {
       execute: mock().mockResolvedValue({
         ...nothing,
@@ -32,7 +32,7 @@ describe('BudgetTemplateController, one template line', () => {
     };
     controller = Object.assign(
       Object.create(BudgetTemplateController.prototype),
-      { findTemplateLineUseCase, bulkTemplateLineOperationsUseCase },
+      { templates, bulkTemplateLineOperationsUseCase },
     ) as BudgetTemplateController;
   });
 
@@ -103,7 +103,7 @@ describe('BudgetTemplateController, one template line', () => {
   });
 
   it('refuses an unknown line before any write', async () => {
-    findTemplateLineUseCase.execute.mockRejectedValue(
+    templates.findLineById.mockRejectedValue(
       new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
         id: LINE_ID,
       }),

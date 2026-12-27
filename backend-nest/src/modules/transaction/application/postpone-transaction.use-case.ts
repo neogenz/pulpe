@@ -22,7 +22,6 @@ export interface PostponeTransactionResult {
  * UTC-explicit on purpose: `date-fns` `addMonths` evaluates in the server's
  * local timezone, so a transaction stored near a month boundary (e.g.
  * `2026-01-31T23:00:00Z`) would shift to the wrong month on a non-UTC host.
- * Mirrors the UTC pinning in `resolve-next-month-budget.use-case`.
  */
 function shiftIsoByOneMonthUtc(iso: string): string {
   const date = new Date(iso);

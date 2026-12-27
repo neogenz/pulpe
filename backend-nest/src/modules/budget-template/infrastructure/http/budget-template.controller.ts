@@ -53,8 +53,8 @@ import { UpdateTemplateUseCase } from '../../application/update-template.use-cas
 import { RemoveTemplateUseCase } from '../../application/remove-template.use-case';
 import { CheckTemplateUsageUseCase } from '../../application/check-template-usage.use-case';
 import { FindTemplateLinesUseCase } from '../../application/find-template-lines.use-case';
-import { FindTemplateLineUseCase } from '../../application/find-template-line.use-case';
 import { BulkTemplateLineOperationsUseCase } from '../../application/bulk-template-line-operations.use-case';
+import { SupabaseBudgetTemplateRepository } from '../persistence/supabase-budget-template.repository';
 
 /** The base of a request on one line: the months made from the template stay as they are. */
 const TEMPLATE_ONLY: TemplateLinesBulkOperations = {
@@ -87,8 +87,8 @@ export class BudgetTemplateController {
     private readonly removeTemplateUseCase: RemoveTemplateUseCase,
     private readonly checkTemplateUsageUseCase: CheckTemplateUsageUseCase,
     private readonly findTemplateLinesUseCase: FindTemplateLinesUseCase,
-    private readonly findTemplateLineUseCase: FindTemplateLineUseCase,
     private readonly bulkTemplateLineOperationsUseCase: BulkTemplateLineOperationsUseCase,
+    private readonly templates: SupabaseBudgetTemplateRepository,
   ) {}
 
   @Get()
@@ -338,29 +338,6 @@ export class BudgetTemplateController {
     return { success: true, data: line };
   }
 
-  @Get(':templateId/lines/:lineId')
-  @ApiOperation({
-    summary: 'Get template line by ID',
-    description: 'Retrieves a specific template line by its unique identifier',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Template line retrieved successfully',
-    type: TemplateLineResponseDto,
-  })
-  @ApiNotFoundResponse({
-    description: 'Template line not found',
-    type: ErrorResponseDto,
-  })
-  async findTemplateLine(
-    @Param('templateId', ParseUUIDPipe) templateId: string,
-    @Param('lineId', ParseUUIDPipe) lineId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineResponseDto> {
-    const line = await this.findTemplateLineUseCase.execute(lineId, user);
-    return { success: true, data: line };
-  }
-
   @Patch(':templateId/lines/:lineId')
   @ApiOperation({
     summary: 'Update template line',
@@ -386,7 +363,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLineResponseDto> {
     // The line's own template is used: the one in the URL is not checked.
-    const stored = await this.findTemplateLineUseCase.execute(lineId, user);
+    const stored = await this.templates.findLineById(lineId);
     if (Object.keys(updateLineDto).length === 0) {
       return { success: true, data: stored };
     }
@@ -427,7 +404,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<DeleteResponseDto> {
     const { templateId: ownTemplateId } =
-      await this.findTemplateLineUseCase.execute(lineId, user);
+      await this.templates.findLineById(lineId);
     await this.bulkTemplateLineOperationsUseCase.execute(
       ownTemplateId,
       { ...TEMPLATE_ONLY, delete: [lineId] },

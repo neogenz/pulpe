@@ -131,7 +131,7 @@ describe("notes shown in the phone apps after an update", () => {
     assert.deepEqual(versions, [...new Set(versions)]);
   });
 
-  // The phone feed leaves out, without an error, a release whose date or version it cannot read.
+  // The phone feed trusts this file: a note with an unreadable version would show after every update.
   it("gives every release a real date, x.y.z versions and known platforms", () => {
     for (const { version, iosVersion = version, date, platforms } of releases) {
       assert.equal(new Date(date).toJSON(), `${date}T00:00:00.000Z`, version);
