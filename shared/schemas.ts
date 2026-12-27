@@ -28,9 +28,8 @@ export const PASSWORD_MIN_LENGTH = 8;
 /**
  * TRANSACTION RECURRENCE - Fréquence des flux financiers
  *
- * UX Labels (CLAUDE.md frontend):
- * - 'fixed' → "Tous les mois" (récurrent mensuel)
- * - 'one_off' → "Une seule fois" (ponctuel)
+ * - 'fixed' : récurrent mensuel
+ * - 'one_off' : ponctuel
  */
 export const transactionRecurrenceSchema = z.enum(['fixed', 'one_off']);
 export type TransactionRecurrence = z.infer<typeof transactionRecurrenceSchema>;
@@ -75,16 +74,41 @@ export const currencyRateQuerySchema = z.object({
   base: supportedCurrencySchema,
   target: supportedCurrencySchema,
 });
-export const currencyRateResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
+export const currencyRateResponseSchema = createSuccessResponse(
+  z.object({
     base: supportedCurrencySchema,
     target: supportedCurrencySchema,
     rate: z.number().positive(),
     date: z.iso.date(),
   }),
-});
+);
 export type CurrencyRateResponse = z.infer<typeof currencyRateResponseSchema>;
+
+/** Période budgétaire nue `{ month, year }` (payDay-aware côté serveur). */
+export const budgetPeriodSchema = z.object({
+  month: z.number().int().min(1).max(12),
+  year: z.number().int(),
+});
+
+/**
+ * Period of a budget, within the years one can be created for. The months of a
+ * savings plan are not held to them: they use `budgetPeriodSchema`.
+ */
+const boundedPeriodSchema = z.object({
+  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
+  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+});
+
+function periodKey({
+  year,
+  month,
+}: z.infer<typeof budgetPeriodSchema>): string {
+  return `${year}-${month}`;
+}
+
+function hasNoDuplicate(keys: readonly unknown[]): boolean {
+  return new Set(keys).size === keys.length;
+}
 
 /**
  * BUDGET - Instance mensuelle d'un template
@@ -100,8 +124,7 @@ export type CurrencyRateResponse = z.infer<typeof currencyRateResponseSchema>;
  */
 export const budgetSchema = z.object({
   id: z.uuid(),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   description: z.string().max(500),
   userId: z.uuid().optional(),
   templateId: z.uuid(),
@@ -130,8 +153,7 @@ export const budgetSchema = z.object({
 export type Budget = z.infer<typeof budgetSchema>;
 
 export const budgetCreateSchema = z.strictObject({
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   description: z.string().max(500).trim().optional().default(''),
   templateId: z.uuid(),
 });
@@ -193,19 +215,18 @@ export const budgetGenerateSchema = z
   );
 export type BudgetGenerate = z.infer<typeof budgetGenerateSchema>;
 
-/** Response for budget generation: created budgets + skipped months */
-export const budgetGenerateResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
-    budgets: z.array(budgetSchema),
-    skippedMonths: z.array(
-      z.object({
-        month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-        year: z.number().int().min(MIN_YEAR),
-      }),
-    ),
-  }),
+const skippedMonthSchema = z.object({
+  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
+  year: z.number().int().min(MIN_YEAR),
 });
+
+/** Response for budget generation: created budgets + skipped months */
+export const budgetGenerateResponseSchema = createSuccessResponse(
+  z.object({
+    budgets: z.array(budgetSchema),
+    skippedMonths: z.array(skippedMonthSchema),
+  }),
+);
 export type BudgetGenerateResponse = z.infer<
   typeof budgetGenerateResponseSchema
 >;
@@ -226,14 +247,10 @@ const fxWriteShape = {
 
 export const MAX_TAGS_PER_TRANSACTION = 10;
 
-function hasUniqueTagIds(tagIds: readonly string[]): boolean {
-  return new Set(tagIds).size === tagIds.length;
-}
-
 const tagIdsSchema = z
   .array(z.uuid())
   .max(MAX_TAGS_PER_TRANSACTION)
-  .refine(hasUniqueTagIds, {
+  .refine(hasNoDuplicate, {
     message: 'Chaque tag ne peut être associé qu’une fois.',
   })
   .optional();
@@ -276,10 +293,9 @@ export const savingsGoalReconciliationSchema = z
     mode: z.enum(['freeze', 'remove']),
     budgetLineIds: z.array(z.uuid()).min(1),
   })
-  .refine(
-    (value) => new Set(value.budgetLineIds).size === value.budgetLineIds.length,
-    { error: 'Une prévision apparaît deux fois dans la décision.' },
-  );
+  .refine((value) => hasNoDuplicate(value.budgetLineIds), {
+    error: 'Une prévision apparaît deux fois dans la décision.',
+  });
 export type SavingsGoalReconciliation = z.infer<
   typeof savingsGoalReconciliationSchema
 >;
@@ -414,8 +430,7 @@ export const tagHistoryQuerySchema = z
 export type TagHistoryQuery = z.infer<typeof tagHistoryQuerySchema>;
 
 export const tagHistoryMonthSchema = z.object({
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   plannedAmount: z.number().finite().nonnegative(),
   actualAmount: z.number().finite().nonnegative(),
 });
@@ -460,11 +475,6 @@ export const savingsGoalPaceStatusSchema = z.enum([
 ]);
 export type SavingsGoalPaceStatus = z.infer<typeof savingsGoalPaceStatusSchema>;
 
-/** Période budgétaire nue `{ month, year }` (payDay-aware côté serveur). */
-export const budgetPeriodSchema = z.object({
-  month: z.number().int().min(1).max(12),
-  year: z.number().int(),
-});
 /** État d'un mois de la timeline du plan (docs/SAVINGS.md §10.2). */
 export const savingsPlanMonthStateSchema = z.enum([
   'past',
@@ -479,8 +489,7 @@ export type SavingsPlanMonthState = z.infer<typeof savingsPlanMonthStateSchema>;
  * chart trajectoire (A), le calendrier mensuel (B) et rebase le simulateur (C).
  */
 export const savingsGoalPlanMonthSchema = z.object({
-  month: z.number().int().min(1).max(12),
-  year: z.number().int(),
+  ...budgetPeriodSchema.shape,
   state: savingsPlanMonthStateSchema,
   /** Non éditable : cycle passé OU toutes les lignes du mois pointées. */
   isLocked: z.boolean(),
@@ -607,8 +616,7 @@ export const savingsGoalPlanApplySchema = z
     missingMonthAdjustments: z
       .array(
         z.strictObject({
-          month: z.number().int().min(1).max(12),
-          year: z.number().int(),
+          ...budgetPeriodSchema.shape,
           /**
            * Zéro toléré, jamais provisionné. Les clients publiés avant PUL-316
            * envoient 0 sur un mois trou (« Réajuster la suite » quand la cible
@@ -629,8 +637,7 @@ export const savingsGoalPlanApplySchema = z
     planWithdrawalAdjustments: z
       .array(
         z.strictObject({
-          month: z.number().int().min(1).max(12),
-          year: z.number().int(),
+          ...budgetPeriodSchema.shape,
           amount: z.number().max(0),
           /** Absence = comportement historique « objectif uniquement ». */
           destination: z.enum(['goal_only', 'linked_income']).optional(),
@@ -649,26 +656,15 @@ export const savingsGoalPlanApplySchema = z
   )
   .refine(
     (value) =>
-      new Set(value.monthAdjustments.map((item) => item.budgetLineId)).size ===
-      value.monthAdjustments.length,
+      hasNoDuplicate(value.monthAdjustments.map((item) => item.budgetLineId)),
     { error: 'Une prévision apparaît deux fois dans le plan.' },
   )
   .refine(
-    (value) => {
-      const periods = value.missingMonthAdjustments.map(
-        (item) => `${item.year}-${item.month}`,
-      );
-      return new Set(periods).size === periods.length;
-    },
+    (value) => hasNoDuplicate(value.missingMonthAdjustments.map(periodKey)),
     { error: 'Une période absente apparaît deux fois dans le plan.' },
   )
   .refine(
-    (value) => {
-      const periods = value.planWithdrawalAdjustments.map(
-        (item) => `${item.year}-${item.month}`,
-      );
-      return new Set(periods).size === periods.length;
-    },
+    (value) => hasNoDuplicate(value.planWithdrawalAdjustments.map(periodKey)),
     { error: 'Un retrait du plan apparaît deux fois sur la même période.' },
   );
 type ParsedSavingsGoalPlanApply = z.infer<typeof savingsGoalPlanApplySchema>;
@@ -691,8 +687,7 @@ export type SavingsGoalPlanApply = Omit<
 export const savingsGoalFutureLineSchema = z.object({
   budgetLineId: z.uuid(),
   amount: z.coerce.number().nonnegative(),
-  month: z.number().int().min(1).max(12),
-  year: z.number().int(),
+  ...budgetPeriodSchema.shape,
 });
 export type SavingsGoalFutureLine = z.infer<typeof savingsGoalFutureLineSchema>;
 
@@ -767,8 +762,7 @@ export const savingsGoalPlannedWithdrawalSchema = z.object({
   budgetLineId: z.uuid(),
   budgetId: z.uuid(),
   name: z.string().min(1),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   plannedAmount: z.coerce.number().nonnegative(),
   realizedAmount: z.coerce.number().nonnegative(),
   remainingAmount: z.coerce.number().nonnegative(),
@@ -783,8 +777,7 @@ export type SavingsGoalPlannedWithdrawal = z.infer<
 export const savingsGoalPlanOnlyWithdrawalSchema = z.object({
   planWithdrawalId: z.uuid(),
   name: z.string().min(1),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   plannedAmount: z.coerce.number().nonnegative(),
   origin: z.literal('plan_only'),
 });
@@ -817,12 +810,9 @@ export const savingsGoalDeletionRevisionEntrySchema = z.strictObject({
 });
 const uniqueDeletionRevisionEntries = z
   .array(savingsGoalDeletionRevisionEntrySchema)
-  .refine(
-    (entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
-    {
-      error: 'Une entité apparaît deux fois dans la révision de suppression.',
-    },
-  );
+  .refine((entries) => hasNoDuplicate(entries.map((entry) => entry.id)), {
+    error: 'Une entité apparaît deux fois dans la révision de suppression.',
+  });
 
 export const savingsGoalDeletionRevisionSchema = z.strictObject({
   templateLines: uniqueDeletionRevisionEntries,
@@ -930,8 +920,6 @@ export type BudgetDeletionImpact = z.infer<typeof budgetDeletionImpactSchema>;
  * - Représente ce qui est prévu/attendu dans le budget (ex: salaire mensuel, loyer)
  * - S'oppose aux **Transactions** qui sont les opérations RÉELLES saisies
  * - Peut provenir d'un template (templateLineId) ou être créée manuellement
- *
- * UX: Appelé "prévisions" dans l'interface utilisateur (voir CLAUDE.md frontend)
  */
 export const budgetLineSchema = z.object({
   id: z.uuid(),
@@ -1090,25 +1078,6 @@ export type BudgetLineUpdate = z.infer<typeof budgetLineUpdateSchema>;
 
 const MAX_SPREAD_TRANCHES = 36;
 
-const hasUniqueSpreadPeriods = (
-  periods: readonly { year: number; month: number }[],
-): boolean =>
-  new Set(periods.map(({ year, month }) => `${year}-${month}`)).size ===
-  periods.length;
-
-/**
- * Un mois cible `{year, month}` — bornes MIN_YEAR/MAX_YEAR/MONTH partagées par
- * la création additive (`budgetLineSpreadCreateSchema.months`) et le lissage
- * d'une source existante (`*SpreadFrom*CreateSchema.periods`).
- */
-export const spreadFromExistingPeriodSchema = z.object({
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-});
-export type SpreadFromExistingPeriod = z.infer<
-  typeof spreadFromExistingPeriodSchema
->;
-
 /**
  * Triade FX (miroir du CHECK DB `fx_metadata_coherent`) : exactement un des
  * trois états — 1. aucune métadonnée ; 2. `targetCurrency` seule ; 3. quadruplet
@@ -1170,8 +1139,8 @@ function checkFxCoherence(
  * `spread_group_id` est assigné par le SERVEUR : il reprend `spreadGroupId` quand le
  * client fournit une clé d'idempotence, sinon il est généré côté serveur.
  *
- * NB : `perMonthAmount` (intention wire) est distinct du `perMonthAmount` du
- * view-model spread-occurrence (montant représentatif reçu d'un groupe existant).
+ * NB : `perMonthAmount` (intention wire) est distinct du `perMonthAmount` de
+ * `SpreadTracker` (montant représentatif reçu d'un groupe existant).
  */
 export const budgetLineSpreadCreateSchema = z
   .strictObject({
@@ -1182,10 +1151,10 @@ export const budgetLineSpreadCreateSchema = z
     accountId: z.uuid().nullable().optional(),
     mode: z.enum(['perMonth', 'total']),
     months: z
-      .array(spreadFromExistingPeriodSchema)
+      .array(boundedPeriodSchema)
       .min(1)
       .max(MAX_SPREAD_TRANCHES)
-      .refine(hasUniqueSpreadPeriods, {
+      .refine((periods) => hasNoDuplicate(periods.map(periodKey)), {
         message: 'Chaque mois cible ne peut apparaître qu’une fois.',
       }),
     // mode `perMonth` — montant répliqué tel quel sur chaque mois
@@ -1264,20 +1233,14 @@ export type BudgetLineSpreadCreate = z.infer<
  * template par défaut, et les mois ignorés (aucun template par défaut →
  * `skippedMonths`, calqué sur `budgetGenerateResponseSchema`).
  */
-export const budgetLineSpreadResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
+export const budgetLineSpreadResponseSchema = createSuccessResponse(
+  z.object({
     spreadGroupId: z.uuid(),
     lines: z.array(budgetLineSchema),
     createdBudgets: z.array(budgetSchema),
-    skippedMonths: z.array(
-      z.object({
-        month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-        year: z.number().int().min(MIN_YEAR),
-      }),
-    ),
+    skippedMonths: z.array(skippedMonthSchema),
   }),
-});
+);
 export type BudgetLineSpreadResponse = z.infer<
   typeof budgetLineSpreadResponseSchema
 >;
@@ -1297,10 +1260,10 @@ export type BudgetLineSpreadResponse = z.infer<
 
 const spreadFromExistingShape = {
   periods: z
-    .array(spreadFromExistingPeriodSchema)
+    .array(boundedPeriodSchema)
     .min(2)
     .max(MAX_SPREAD_TRANCHES)
-    .refine(hasUniqueSpreadPeriods, {
+    .refine((periods) => hasNoDuplicate(periods.map(periodKey)), {
       message: 'Chaque mois cible ne peut apparaître qu’une fois.',
     }),
 };
@@ -1342,8 +1305,7 @@ export type TransactionSpreadFromTxnCreate = z.infer<
 export const spreadOccurrenceSchema = z.object({
   budgetLineId: z.uuid(),
   budgetId: z.uuid(),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
+  ...boundedPeriodSchema.shape,
   name: z.string(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
@@ -1424,15 +1386,14 @@ export type BudgetLineSavingsWithdrawalCreate = z.infer<
  * déjà). Pair-shaped plutôt que `lines[]` : le client n'a jamais à deviner
  * quel élément est le revenu.
  */
-export const budgetLineSavingsWithdrawalResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
+export const budgetLineSavingsWithdrawalResponseSchema = createSuccessResponse(
+  z.object({
     groupId: z.uuid(),
     incomeLine: budgetLineSchema,
     savingLine: budgetLineSchema,
     createdBudget: budgetSchema.nullable(),
   }),
-});
+);
 export type BudgetLineSavingsWithdrawalResponse = z.infer<
   typeof budgetLineSavingsWithdrawalResponseSchema
 >;
@@ -1635,8 +1596,7 @@ export const transactionSearchResultSchema = z.object({
   transactionDate: z.iso.datetime({ offset: true }).or(z.null()),
   budgetId: z.uuid(),
   budgetName: z.string(),
-  year: z.number().int().min(MIN_YEAR).max(MAX_YEAR),
-  month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
+  ...boundedPeriodSchema.shape,
   monthLabel: z.string(),
   // Always filled by the backend; optional so existing clients and fixtures stay valid.
   tagIds: z.array(z.uuid()).optional(),
@@ -1884,8 +1844,7 @@ export const transactionImportConfirmRequestSchema =
           .max(TRANSACTION_IMPORT_MAX_OPERATIONS)
           .refine(
             (decisions) =>
-              new Set(decisions.map((decision) => decision.position)).size ===
-              decisions.length,
+              hasNoDuplicate(decisions.map((decision) => decision.position)),
             { message: 'Une opération ne peut être rattachée qu’une fois.' },
           ),
       )
@@ -2032,15 +1991,14 @@ export type TemplateLinesPropagationSummary = z.infer<
   typeof templateLinesPropagationSummarySchema
 >;
 
-export const templateLinesBulkOperationsResponseSchema = z.object({
-  success: z.boolean(),
-  data: z.object({
+export const templateLinesBulkOperationsResponseSchema = createSuccessResponse(
+  z.object({
     created: z.array(templateLineSchema),
     updated: z.array(templateLineSchema),
     deleted: z.array(z.uuid()),
     propagation: templateLinesPropagationSummarySchema.nullable().default(null),
   }),
-});
+);
 export type TemplateLinesBulkOperationsResponse = z.infer<
   typeof templateLinesBulkOperationsResponseSchema
 >;
@@ -2119,8 +2077,7 @@ export type SeparatedAccountMovements = z.infer<
  */
 export const earlierSeparatedMonthSchema = z.object({
   budgetId: z.uuid(),
-  month: z.number().int().min(1).max(12),
-  year: z.number().int(),
+  ...budgetPeriodSchema.shape,
   separatedAccounts: z.array(separatedAccountMovementsSchema),
 });
 export type EarlierSeparatedMonth = z.infer<typeof earlierSeparatedMonthSchema>;
@@ -2381,13 +2338,7 @@ export type UpdateProfile = z.infer<typeof updateProfileSchema>;
  */
 export const updateUserSettingsSchema = z
   .strictObject({
-    payDayOfMonth: z
-      .number()
-      .int()
-      .min(PAY_DAY_MIN)
-      .max(PAY_DAY_MAX)
-      .nullable()
-      .optional(),
+    payDayOfMonth: payDayOfMonthSchema,
     currency: supportedCurrencySchema.optional(),
     showCurrencySelector: z.boolean().optional(),
     locale: supportedLocaleSchema.optional(),
@@ -2636,25 +2587,24 @@ const platformVersionSchema = z.object({
   storeUrl: z.url().optional(),
 });
 
-export const appVersionResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
+export const appVersionResponseSchema = createSuccessResponse(
+  z.object({
     android: platformVersionSchema,
     ios: platformVersionSchema,
     web: platformVersionSchema,
   }),
-});
+);
 export type AppVersionResponse = z.infer<typeof appVersionResponseSchema>;
 
 /**
- * WHAT'S NEW — iOS release notes feed
+ * WHAT'S NEW — release notes feed of the iOS and Android apps
  *
- * Authenticated feed of iOS-facing release notes newer than the client's
+ * Authenticated feed of the platform's release notes newer than the client's
  * last-seen version, up to (and including) its current version. Powers the
  * in-app "what's new" surface. Releases that ship only technical changes never
  * surface — they carry no user-facing value.
  *
- * Endpoint: `GET /api/v1/whats-new/ios` (authenticated).
+ * Endpoints: `GET /api/v1/whats-new/ios` and `GET /api/v1/whats-new/android`.
  */
 export const whatsNewEntrySchema = z.object({
   version: semverString,
@@ -2664,12 +2614,11 @@ export const whatsNewEntrySchema = z.object({
 });
 export type WhatsNewEntry = z.infer<typeof whatsNewEntrySchema>;
 
-export const whatsNewResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
+export const whatsNewResponseSchema = createSuccessResponse(
+  z.object({
     entries: z.array(whatsNewEntrySchema),
   }),
-});
+);
 export type WhatsNewResponse = z.infer<typeof whatsNewResponseSchema>;
 
 export const whatsNewQuerySchema = z.object({
@@ -2975,11 +2924,9 @@ export const assetSnapshotsCreateSchema = z.strictObject({
     .min(1)
     // Deux photos d'un même avoir dans un lot auraient la même date : laquelle
     // est la dernière ?
-    .refine(
-      (items) =>
-        new Set(items.map((item) => item.assetId)).size === items.length,
-      { error: 'Un avoir ne peut apparaître qu’une fois dans le lot.' },
-    ),
+    .refine((items) => hasNoDuplicate(items.map((item) => item.assetId)), {
+      error: 'Un avoir ne peut apparaître qu’une fois dans le lot.',
+    }),
 });
 export type AssetSnapshotsCreate = z.infer<typeof assetSnapshotsCreateSchema>;
 
@@ -3137,8 +3084,7 @@ export type AssetHistoryEntry = z.infer<typeof assetHistoryEntrySchema>;
  * `latestValue`, les totaux ou l'historique.
  */
 export const assetMonthEndProjectionSchema = z.object({
-  month: z.number().int().min(1).max(12),
-  year: z.number().int(),
+  ...budgetPeriodSchema.shape,
   value: z.number(),
 });
 /**

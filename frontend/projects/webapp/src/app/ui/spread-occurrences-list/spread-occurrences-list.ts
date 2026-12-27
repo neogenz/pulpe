@@ -4,15 +4,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   formatAmount,
   formatMonth,
+  type SpreadOccurrenceItem,
+  type SpreadTracker,
   type SupportedCurrency,
   toCents,
 } from 'pulpe-shared';
 
 import { Amount } from '@ui/amount/amount';
-import type {
-  SpreadOccurrenceViewModel,
-  SpreadTracker,
-} from './spread-occurrences-list.types';
 
 /**
  * PUL-17 — pure presentational cross-month view of a spread group.
@@ -198,7 +196,7 @@ import type {
   `,
 })
 export class SpreadOccurrencesList {
-  readonly occurrences = input.required<readonly SpreadOccurrenceViewModel[]>();
+  readonly occurrences = input.required<readonly SpreadOccurrenceItem[]>();
   readonly tracker = input.required<SpreadTracker | null>();
   readonly currency = input.required<SupportedCurrency>();
   readonly locale = input.required<string>();

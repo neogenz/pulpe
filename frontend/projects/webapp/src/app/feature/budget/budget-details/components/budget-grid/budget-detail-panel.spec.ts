@@ -111,7 +111,7 @@ async function setup(
           savingsWithdrawalOriginLabel: signal('juillet 2026'),
           linkedAssets: signal(new Map()),
           savingsGoalNameById: signal(new Map()),
-          spreadOccurrenceViewModels: signal([]),
+          spreadOccurrenceItems: signal([]),
           spreadTracker: signal(null),
           isViewingCurrentPeriod: signal(false),
           isSpreadOccurrencesLoading: signal(false),

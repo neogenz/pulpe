@@ -40,7 +40,7 @@ import { BudgetDetailsStore } from '../store/budget-details-store';
       }
     } @else {
       <pulpe-spread-occurrences-list
-        [occurrences]="store.spreadOccurrenceViewModels()"
+        [occurrences]="store.spreadOccurrenceItems()"
         [tracker]="store.spreadTracker()"
         [currency]="currency()"
         [locale]="locale()"

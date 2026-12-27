@@ -2,13 +2,14 @@ import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SpreadOccurrence, SupportedCurrency } from 'pulpe-shared';
+import type {
+  SpreadOccurrence,
+  SpreadOccurrenceItem,
+  SpreadTracker,
+  SupportedCurrency,
+} from 'pulpe-shared';
 
 import { SpreadOccurrencesList } from './spread-occurrences-list';
-import type {
-  SpreadOccurrenceViewModel,
-  SpreadTracker,
-} from './spread-occurrences-list.types';
 
 registerLocaleData(localeFr);
 
@@ -16,8 +17,8 @@ registerLocaleData(localeFr);
  * PUL-17 — the pure presentational cross-month occurrence list. Tests assert
  * the tracker line, one row per occurrence, the dual decimal policy
  * (adaptive cents), `ph-no-capture` on every amount span, and
- * the viewed-month marker. Domain builders are tested separately in
- * `spread-occurrence.view-model.spec.ts`.
+ * the viewed-month marker. The items and the tracker are tested in
+ * `shared/src/calculators/spread-progress.spec.ts`.
  */
 function occurrence(
   overrides: Partial<SpreadOccurrence> & { month: number; year: number },
@@ -37,15 +38,14 @@ function occurrence(
 
 function viewModel(
   occ: SpreadOccurrence,
-  flags: Partial<Omit<SpreadOccurrenceViewModel, 'occurrence'>> = {},
-): SpreadOccurrenceViewModel {
+  flags: Partial<Omit<SpreadOccurrenceItem, 'occurrence'>> = {},
+): SpreadOccurrenceItem {
   return {
     occurrence: occ,
     isPast: false,
     isViewed: false,
     isBeforeViewed: false,
     isChecked: occ.checkedAt != null,
-    isClosed: false,
     ...flags,
   };
 }
@@ -62,7 +62,7 @@ describe('SpreadOccurrencesList', () => {
   });
 
   const render = (inputs: {
-    occurrences: readonly SpreadOccurrenceViewModel[];
+    occurrences: readonly SpreadOccurrenceItem[];
     tracker: SpreadTracker | null;
     currency?: SupportedCurrency;
     locale?: string;

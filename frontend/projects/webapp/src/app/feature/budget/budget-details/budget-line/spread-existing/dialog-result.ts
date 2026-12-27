@@ -1,4 +1,4 @@
-import type { SpreadFromExistingPeriod } from 'pulpe-shared';
+import type { BudgetPeriod } from 'pulpe-shared';
 
 /**
  * SPREAD-EXISTING (PUL-17 v1.1) — input/output contract for
@@ -20,5 +20,5 @@ export interface SpreadExistingDialogData {
 
 /** The chosen target periods (sorted, M0 included). */
 export interface SpreadExistingDialogResult {
-  periods: SpreadFromExistingPeriod[];
+  periods: BudgetPeriod[];
 }

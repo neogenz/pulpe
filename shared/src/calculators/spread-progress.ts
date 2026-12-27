@@ -13,7 +13,10 @@ const PERCENT = 100;
 
 export interface SpreadOccurrenceItem {
   occurrence: SpreadOccurrence;
-  /** Behind the month being lived in — nothing more will be booked there. */
+  /**
+   * Behind the month being lived in — nothing more will be booked there. Dims
+   * the row and also counts the month as realized in `spreadTracker`.
+   */
   isPast: boolean;
   /** The month the sheet was opened from. */
   isViewed: boolean;

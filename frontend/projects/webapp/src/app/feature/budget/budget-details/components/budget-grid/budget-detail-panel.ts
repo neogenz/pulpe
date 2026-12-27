@@ -657,7 +657,7 @@ export class BudgetDetailPanel {
     return this.#tagStore.resolveNames(tagIds);
   }
 
-  protected readonly spreadOccurrences = this.#store.spreadOccurrenceViewModels;
+  protected readonly spreadOccurrences = this.#store.spreadOccurrenceItems;
 
   // PUL-12 — the savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.

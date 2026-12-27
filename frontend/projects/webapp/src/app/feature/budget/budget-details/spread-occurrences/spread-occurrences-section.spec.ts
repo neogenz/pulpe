@@ -31,7 +31,7 @@ describe('SpreadOccurrencesSection', () => {
           useValue: {
             isSpreadOccurrencesLoading,
             spreadOccurrencesError,
-            spreadOccurrenceViewModels: signal([]),
+            spreadOccurrenceItems: signal([]),
             spreadTracker: signal(null),
             isViewingCurrentPeriod: signal(true),
           },

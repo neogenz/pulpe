@@ -33,6 +33,6 @@ struct SpreadOccurrence: Decodable, Identifiable, Sendable {
 
     /// The amount that actually counts for this month: the real consommé once
     /// any sub-transaction exists, else the planned prévu tranche. Mirrors the
-    /// web `spreadOccurrenceRealizedAmount`.
+    /// shared `spreadRealizedAmount`.
     var realizedAmount: Decimal { transactionCount > 0 ? consumed : amount }
 }

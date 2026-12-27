@@ -52,8 +52,11 @@ import {
   foldForSearch,
   formatMonth,
   periodIndex,
-  type SpreadFromExistingPeriod,
   type SpreadOccurrence,
+  type SpreadOccurrenceItem,
+  spreadOccurrenceItems,
+  type SpreadTracker,
+  spreadTracker,
   type Transaction,
   type TransactionCreate,
   type TransactionImportDecision,
@@ -65,18 +68,10 @@ import {
   getBudgetPeriodForDate,
   moneyDifference,
 } from 'pulpe-shared';
-import type {
-  SpreadOccurrenceViewModel,
-  SpreadTracker,
-} from '@ui/spread-occurrences-list';
 
 import { catchError, firstValueFrom, map, throwError } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import {
-  buildSpreadOccurrenceViewModels,
-  buildSpreadTracker,
-} from '../spread-occurrences/spread-occurrence.view-model';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import type { TransactionImportOutcome } from '../transaction-import/transaction-import.view-model';
 
@@ -181,10 +176,9 @@ export class BudgetDetailsStore {
   }
 
   // PUL-17 — single source of the spread occurrences derived view, shared by all
-  // 5 detail surfaces. Pure builders live in the view-model; the store wires
-  // them reactively. Reference = the VIEWED budget
-  // period (display: dimming/"Ici"); live = today, payDay-aware (realization:
-  // "clôturé"). These are intentionally distinct axes.
+  // 5 detail surfaces. Reference = the VIEWED budget period ("Ici" and the
+  // position); live = today, payDay-aware (dimming and realization). These are
+  // intentionally distinct axes.
   readonly #spreadReferencePeriod = computed<BudgetPeriod | null>(() => {
     const budget = this.budgetDetails();
     return budget ? { month: budget.month, year: budget.year } : null;
@@ -194,20 +188,18 @@ export class BudgetDetailsStore {
     getBudgetPeriodForDate(new Date(), this.#userSettings.payDayOfMonth()),
   );
 
-  readonly spreadOccurrenceViewModels = computed<SpreadOccurrenceViewModel[]>(
-    () => {
-      const reference = this.#spreadReferencePeriod();
-      if (!reference) return [];
-      return buildSpreadOccurrenceViewModels(
-        this.spreadOccurrences(),
-        reference,
-        this.#spreadLivePeriod(),
-      );
-    },
-  );
+  readonly spreadOccurrenceItems = computed<SpreadOccurrenceItem[]>(() => {
+    const reference = this.#spreadReferencePeriod();
+    if (!reference) return [];
+    return spreadOccurrenceItems(
+      this.spreadOccurrences(),
+      reference,
+      this.#spreadLivePeriod(),
+    );
+  });
 
   readonly spreadTracker = computed<SpreadTracker | null>(() =>
-    buildSpreadTracker(this.spreadOccurrenceViewModels()),
+    spreadTracker(this.spreadOccurrenceItems()),
   );
 
   /** Months from today's pay period to the viewed month, NaN (so never past, current or future) without a budget. */
@@ -617,7 +609,7 @@ export class BudgetDetailsStore {
   // free transaction over N months, then DELETES the source.
   async spreadExistingBudgetLine(
     id: string,
-    periods: SpreadFromExistingPeriod[],
+    periods: BudgetPeriod[],
   ): Promise<BudgetLineSpreadResponse['data']> {
     const { data } = await this.#send('Spread mutation failed', {
       request: this.#budgetApi.spreadExistingBudgetLine$(id, periods),
@@ -627,7 +619,7 @@ export class BudgetDetailsStore {
 
   async spreadExistingTransaction(
     id: string,
-    periods: SpreadFromExistingPeriod[],
+    periods: BudgetPeriod[],
   ): Promise<BudgetLineSpreadResponse['data']> {
     const { data } = await this.#send('Spread mutation failed', {
       request: this.#budgetApi.spreadExistingTransaction$(id, periods),

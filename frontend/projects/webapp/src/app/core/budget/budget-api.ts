@@ -11,6 +11,7 @@ import {
   budgetExistsResponseSchema,
   budgetExportResponseSchema,
   type BudgetGenerate,
+  type BudgetPeriod,
   budgetGenerateSchema,
   budgetGenerateResponseSchema,
   budgetListResponseSchema,
@@ -35,7 +36,6 @@ import {
   type TransactionSpreadFromTxnCreate,
   transactionSpreadFromTxnCreateSchema,
   periodIndex,
-  type SpreadFromExistingPeriod,
   type SpreadOccurrence,
   spreadOccurrencesResponseSchema,
   type Transaction,
@@ -164,7 +164,7 @@ export class BudgetApi {
    * `T/N` per period, fans out, then DELETES the source. Same fan-out response
    * shape as the additive create (`budgetLineSpreadResponseSchema`).
    */
-  spreadExistingBudgetLine$(id: string, periods: SpreadFromExistingPeriod[]) {
+  spreadExistingBudgetLine$(id: string, periods: BudgetPeriod[]) {
     return this.#api.post$(
       `/budget-lines/${id}/spread`,
       { periods } satisfies BudgetLineSpreadFromLineCreate,
@@ -178,7 +178,7 @@ export class BudgetApi {
    * transaction. The réel is DELETED and replaced by the smoothed plan (M0
    * drops to `T/N`). Same fan-out response shape as the prévision path.
    */
-  spreadExistingTransaction$(id: string, periods: SpreadFromExistingPeriod[]) {
+  spreadExistingTransaction$(id: string, periods: BudgetPeriod[]) {
     return this.#api.post$(
       `/transactions/${id}/spread`,
       { periods } satisfies TransactionSpreadFromTxnCreate,

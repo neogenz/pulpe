@@ -35,8 +35,8 @@ import {
   formatAmount,
   type BudgetLine,
   type BudgetLineSpreadResponse,
+  type BudgetPeriod,
   formatMonth,
-  type SpreadFromExistingPeriod,
   type Transaction,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -622,7 +622,7 @@ export class BudgetItemsContainer {
     source: 'forecast' | 'transaction',
     amount: number,
     write: (
-      periods: SpreadFromExistingPeriod[],
+      periods: BudgetPeriod[],
     ) => Promise<BudgetLineSpreadResponse['data']>,
   ): Promise<void> {
     const budget = this.store.budgetDetails();
