@@ -15,6 +15,8 @@ import {
   throwIfLineLinkRefused,
   throwIfLineWriteRefused,
 } from '@common/utils/line-link';
+import { isRaised } from '@common/utils/postgres-conflict';
+import { isTagRefused } from '@common/utils/tag-links.util';
 import type { BudgetTemplateUpdate } from 'pulpe-shared';
 import type {
   BudgetTemplate,
@@ -321,8 +323,7 @@ export class SupabaseBudgetTemplateRepository {
     if (error) {
       this.throwIfTemplateLimitExceeded(error);
       throwIfLineLinkRefused(error, { operation: 'createTemplateWithLines' });
-      this.throwIfTagLinkDenied(error, 'createTemplateWithLines');
-      if (error.code === '23503' || error.code === '42501') {
+      if (isTagRefused(error) || isRaised(error, 'Tag access denied')) {
         throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, {
           operation: 'createTemplateWithLines',
         });
@@ -359,32 +360,18 @@ export class SupabaseBudgetTemplateRepository {
     }
   }
 
-  private throwIfTagLinkDenied(error: unknown, operation: string): void {
-    const { code, message } = (error ?? {}) as {
-      code?: string;
-      message?: string;
-    };
-    if (code === 'P0001' && message?.includes('Tag access denied')) {
-      throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, { operation });
-    }
-  }
-
   private throwBulkOperationError(
     error: { code?: string },
     taggedLineIds: string[],
   ): never {
     const operation = 'bulkApplyTemplateLineOperations';
     throwIfLineWriteRefused(error, 'template_line', { operation });
-    this.throwIfTagLinkDenied(error, operation);
-
-    const loggingContext = { operation, entityIds: taggedLineIds };
-    if (error.code === '23503' || error.code === '42501') {
-      throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, loggingContext);
-    }
     throw queryFailed(
-      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      isTagRefused(error)
+        ? ERROR_DEFINITIONS.TAG_NOT_FOUND
+        : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
       error,
-      loggingContext,
+      { operation, entityIds: taggedLineIds },
     );
   }
 

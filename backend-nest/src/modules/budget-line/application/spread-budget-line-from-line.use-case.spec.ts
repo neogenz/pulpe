@@ -35,7 +35,6 @@ function build(overrides: Partial<SpreadSourceLine> = {}) {
       ),
   );
   const repo = {
-    validateAccess: mock(async () => {}),
     findSpreadSource: mock(async () => ({
       ...aBudgetLine({ id: 'line-source', name: 'Insurance', amount: 800 }),
       ...january,
@@ -72,7 +71,7 @@ function build(overrides: Partial<SpreadSourceLine> = {}) {
   );
   const spread = () =>
     useCase.execute('line-source', { periods: [january, february] }, user);
-  return { repo, createSpread, ensureBudgetsForPeriods, spread };
+  return { createSpread, ensureBudgetsForPeriods, spread };
 }
 
 describe('SpreadBudgetLineFromLineUseCase', () => {
@@ -170,19 +169,6 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
     await expect(spread()).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_SPREAD_MONTH_UNPROVISIONABLE',
     });
-    expect(createSpread).not.toHaveBeenCalled();
-  });
-
-  it('checks the ownership before it reads the source', async () => {
-    const { repo, createSpread, spread } = build();
-    const refused = new Error('not yours');
-    repo.validateAccess.mockRejectedValue(refused);
-
-    await expect(spread()).rejects.toBe(refused);
-    expect(repo.validateAccess.mock.calls).toEqual([
-      ['line-source', user.id],
-    ] as never);
-    expect(repo.findSpreadSource).not.toHaveBeenCalled();
     expect(createSpread).not.toHaveBeenCalled();
   });
 });

@@ -45,7 +45,6 @@ describe('TransactionInvariants', () => {
     const validate = (overrides: Partial<SpreadSourceTransaction>) =>
       TransactionInvariants.validateSpreadFromTransactionSource({
         ...aTransaction(),
-        userId: 'user-1',
         month: 3,
         year: 2026,
         ...overrides,

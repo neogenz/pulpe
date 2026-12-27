@@ -1,4 +1,5 @@
 import type { TransactionKind } from 'pulpe-shared';
+import { isRaised } from './postgres-conflict';
 
 /**
  * A savings-goal link only ever lives on a `saving` line (SAVINGS.md §3.4).
@@ -38,24 +39,8 @@ const SAVINGS_GOAL_LINK_DENIED_MESSAGE = 'Savings goal access denied';
 const SAVINGS_GOAL_OUTSIDE_HORIZON_MESSAGE =
   'Savings goal line outside target horizon';
 
-export function isSavingsGoalLinkDenied(error: unknown): boolean {
-  const { code, message } = (error ?? {}) as {
-    code?: string;
-    message?: string;
-  };
-  return (
-    code === 'P0001' &&
-    Boolean(message?.includes(SAVINGS_GOAL_LINK_DENIED_MESSAGE))
-  );
-}
+export const isSavingsGoalLinkDenied = (error: unknown): boolean =>
+  isRaised(error, SAVINGS_GOAL_LINK_DENIED_MESSAGE);
 
-export function isSavingsGoalLinkOutsideHorizon(error: unknown): boolean {
-  const { code, message } = (error ?? {}) as {
-    code?: string;
-    message?: string;
-  };
-  return (
-    code === 'P0001' &&
-    Boolean(message?.includes(SAVINGS_GOAL_OUTSIDE_HORIZON_MESSAGE))
-  );
-}
+export const isSavingsGoalLinkOutsideHorizon = (error: unknown): boolean =>
+  isRaised(error, SAVINGS_GOAL_OUTSIDE_HORIZON_MESSAGE);

@@ -12,7 +12,6 @@ function build() {
   const mockRepo = {
     searchTransactions: mock().mockResolvedValue([]),
     searchBudgetLines: mock().mockResolvedValue([]),
-    fetchBudgetIdsByYears: mock().mockResolvedValue([]),
   };
   const mockLogger = createMockPinoLogger();
   const useCase = new SearchTransactionsUseCase(
@@ -112,29 +111,22 @@ describe('SearchTransactionsUseCase', () => {
   });
 
   describe('filter criteria', () => {
-    it('should scope text and tag filters to budgets from selected years', async () => {
+    it('should scope text and tag filters to the selected years', async () => {
       const { mockRepo, useCase } = build();
-
-      mockRepo.fetchBudgetIdsByYears.mockResolvedValue([
-        'budget-1',
-        'budget-2',
-      ]);
 
       await useCase.execute(
         { q: 'Courses', years: [2025, 2026], tagIds: ['tag-1'] },
         mockUser,
       );
 
-      expect(mockRepo.fetchBudgetIdsByYears).toHaveBeenCalledWith(
-        mockUser.id,
-        [2025, 2026],
-      );
-      expect(mockRepo.searchTransactions).toHaveBeenCalledWith({
+      const criteria = {
         userId: mockUser.id,
         searchPattern: '***=Courses',
-        budgetIds: ['budget-1', 'budget-2'],
+        years: [2025, 2026],
         tagIds: ['tag-1'],
-      });
+      };
+      expect(mockRepo.searchTransactions).toHaveBeenCalledWith(criteria);
+      expect(mockRepo.searchBudgetLines).toHaveBeenCalledWith(criteria);
     });
 
     it('logs only aggregate diagnostics, never search, tag, or user values', async () => {
@@ -145,7 +137,6 @@ describe('SearchTransactionsUseCase', () => {
       const userSentinel = 'USER_SENTINEL';
       const user = { ...mockUser, id: userSentinel };
 
-      mockRepo.fetchBudgetIdsByYears.mockResolvedValue(['budget-1']);
       mockRepo.searchTransactions.mockResolvedValue([
         {
           id: 'transaction-1',

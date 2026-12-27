@@ -26,7 +26,15 @@ export function query(respond: (calls: Call[]) => Answer = row([])) {
     {
       get: (_target, method: string) =>
         method === 'then'
-          ? (resolve: (value: Answer) => void) => resolve(respond(calls))
+          ? (resolve: (value: Answer) => void) => {
+              const answer = respond(calls);
+              // As PostgREST does: a read that may find nothing needs `maybeSingle`.
+              const refused =
+                answer.data === null &&
+                !answer.error &&
+                calls.some(([name]) => name === 'single');
+              resolve(refused ? pgError('PGRST116')() : answer);
+            }
           : (...args: unknown[]) => {
               calls.push([method, args]);
               return builder;

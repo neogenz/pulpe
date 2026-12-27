@@ -88,26 +88,22 @@ const LEDGER_ROW = {
 
 describe('SupabaseSavingsGoalRepository', () => {
   it.each([
-    ['findById', 'PGRST116', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND', false],
+    ['findById', 'no row', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND'],
     // A failed read is a server fault, never a lying 404.
-    ['findById', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED', true],
-    ['update', 'PGRST116', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND', false],
-    ['update', '23514', 500, 'ERR_SAVINGS_GOAL_UPDATE_FAILED', true],
-    ['findLedger', 'PGRST116', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND', false],
-    ['findLedger', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED', true],
-    ['findLedgers', '42501', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED', true],
-    ['findContributions', 'PGRST116', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND', false],
-    [
-      'findMaterializedPeriods',
-      '57014',
-      500,
-      'ERR_SAVINGS_GOAL_FETCH_FAILED',
-      true,
-    ],
+    ['findById', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED'],
+    ['update', 'no row', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND'],
+    ['update', '23514', 500, 'ERR_SAVINGS_GOAL_UPDATE_FAILED'],
+    ['findLedger', 'no row', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND'],
+    ['findLedger', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED'],
+    ['findLedgers', '42501', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED'],
+    ['findContributions', 'no row', 404, 'ERR_SAVINGS_GOAL_NOT_FOUND'],
+    ['findContributions', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED'],
+    ['findMaterializedPeriods', '57014', 500, 'ERR_SAVINGS_GOAL_FETCH_FAILED'],
   ] as const)(
     '%s, when the database answers %s, refuses with %i %s',
-    async (method, sqlState, status, code, keepsCause) => {
-      const refused = [query(pgError(sqlState))];
+    async (method, answer, status, code) => {
+      const sqlState = answer === 'no row' ? undefined : answer;
+      const refused = [query(sqlState ? pgError(sqlState) : row(null))];
       const { repo } = setup({
         savings_goal: refused,
         monthly_budget: refused,
@@ -129,7 +125,7 @@ describe('SupabaseSavingsGoalRepository', () => {
       const [operation, call] = calls[method];
 
       const error = (await call().catch((caught) => caught)) as {
-        cause?: { code?: string };
+        cause: unknown;
       };
 
       expect(error).toMatchObject({
@@ -137,7 +133,9 @@ describe('SupabaseSavingsGoalRepository', () => {
         code,
         loggingContext: { operation },
       });
-      expect(error.cause?.code === sqlState).toBe(keepsCause);
+      expect(error.cause).toEqual(
+        sqlState && { code: sqlState, message: sqlState },
+      );
     },
   );
 
@@ -483,7 +481,7 @@ describe('SupabaseSavingsGoalRepository', () => {
           { ascending: false, referencedTable: 'lines.transactions' },
         ],
       ],
-      ['single', []],
+      ['maybeSingle', []],
     ]);
     expect(march).toMatchObject({
       lineId: 'line-2',
@@ -838,7 +836,7 @@ describe('SupabaseSavingsGoalRepository', () => {
     });
 
     it('answers a missing or foreign goal with SAVINGS_GOAL_NOT_FOUND and its id', async () => {
-      const { impact } = impactOf(pgError('PGRST116'));
+      const { impact } = impactOf(row(null));
 
       await expect(impact).rejects.toMatchObject({
         code: 'ERR_SAVINGS_GOAL_NOT_FOUND',

@@ -2,10 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
-import {
-  queryFailed,
-  type LoggingContext,
-} from '@common/exceptions/query-failed';
+import { queryFailed } from '@common/exceptions/query-failed';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -130,13 +127,18 @@ export class SupabaseBudgetRepository {
       // Explicit ownership filter on top of RLS — defense-in-depth + optimizer
       // hint (see .claude/rules/.../supabase.md).
       .eq('user_id', userId)
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'getBudget',
-        entityId: id,
-      });
+    const context = { operation: 'getBudget', entityId: id };
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, context);
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+        { id },
+        context,
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
@@ -151,10 +153,7 @@ export class SupabaseBudgetRepository {
       .eq('id', id);
 
     if (error) {
-      // Deletes never return PGRST116 (no `.single()`), so any error here is an
-      // infra failure — budgetReadError routes it to BUDGET_FETCH_FAILED, never
-      // a lying 404. Deleting an absent row is a no-op success (0 rows, no error).
-      throw this.budgetReadError(error, id, {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
         operation: 'deleteBudget',
         entityId: id,
       });
@@ -214,22 +213,31 @@ export class SupabaseBudgetRepository {
 
   async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
     const supabase = this.supabaseProvider.client;
-    const [budgetResult, movements, accounts] = await Promise.all([
-      supabase.from('monthly_budget').select('*').eq('id', budgetId).single(),
+    const [{ data, error }, movements, accounts] = await Promise.all([
+      supabase
+        .from('monthly_budget')
+        .select('*')
+        .eq('id', budgetId)
+        .maybeSingle(),
       this.fetchLinesAndTransactions([budgetId]),
       this.fetchSideAccounts('fetchBudgetData'),
     ]);
 
-    if (budgetResult.error || !budgetResult.data) {
-      throw this.budgetReadError(budgetResult.error, budgetId, {
-        operation: 'fetchBudget',
-        entityId: budgetId,
-      });
+    const context = { operation: 'fetchBudget', entityId: budgetId };
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, context);
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+        { id: budgetId },
+        context,
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budget: this.toEntity(budgetResult.data, dek),
+      budget: this.toEntity(data, dek),
       ...movements,
       accounts,
     };
@@ -785,32 +793,6 @@ export class SupabaseBudgetRepository {
       .maybeSingle();
 
     return data?.id ?? null;
-  }
-
-  /**
-   * PostgREST returns code `PGRST116` when a `.single()` matched zero rows — a
-   * genuine 404. Any other error (statement timeout, PostgREST saturation,
-   * permission) is an infra failure and must surface as 500, never a lying
-   * "Budget not found". The original error rides the cause chain (not the
-   * logging context) per "log or throw, not both".
-   */
-  private budgetReadError(
-    error: { code?: string } | null | undefined,
-    id: string,
-    loggingContext: LoggingContext,
-  ): BusinessException {
-    if (error && error.code !== 'PGRST116') {
-      return queryFailed(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        error,
-        loggingContext,
-      );
-    }
-    return new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-      { id },
-      loggingContext,
-    );
   }
 
   private toEntity(row: BudgetRow, dek: Buffer): Budget {

@@ -21,8 +21,6 @@ function setup(respond: Parameters<typeof query>[0]) {
   return { repo, argsOf };
 }
 
-const NO_ROW = pgError('PGRST116');
-
 describe('SupabaseEncryptionKeyRepository', () => {
   it.each([
     [
@@ -101,7 +99,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
     });
 
     it('answers null when the user has no row', async () => {
-      const { repo } = setup(NO_ROW);
+      const { repo } = setup(row(null));
 
       expect(await repo.findSaltByUserId(USER_ID)).toBeNull();
       expect(await repo.findByUserId(USER_ID)).toBeNull();
@@ -128,7 +126,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
     );
 
     it('is all false without a row', async () => {
-      expect(await setup(NO_ROW).repo.getVaultStatus(USER_ID)).toEqual({
+      expect(await setup(row(null)).repo.getVaultStatus(USER_ID)).toEqual({
         pinCodeConfigured: false,
         recoveryKeyConfigured: false,
         vaultCodeConfigured: false,

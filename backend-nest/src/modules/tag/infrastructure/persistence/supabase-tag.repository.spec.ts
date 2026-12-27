@@ -29,11 +29,9 @@ const ONE_TAG_OF_THE_USER = [
 
 describe('SupabaseTagRepository', () => {
   it.each([
-    ['findById', 'getTag', 'PGRST116', 'ERR_TAG_NOT_FOUND'],
     ['findById', 'getTag', '08006', 'ERR_TAG_FETCH_FAILED'],
     ['insert', 'createTag', '23505', 'ERR_TAG_ALREADY_EXISTS'],
     ['update', 'updateTag', '23505', 'ERR_TAG_ALREADY_EXISTS'],
-    ['update', 'updateTag', 'PGRST116', 'ERR_TAG_NOT_FOUND'],
     ['update', 'updateTag', '08006', 'ERR_TAG_UPDATE_FAILED'],
     ['delete', 'deleteTag', '08006', 'ERR_TAG_DELETE_FAILED'],
   ] as const)(
@@ -54,6 +52,16 @@ describe('SupabaseTagRepository', () => {
       });
     },
   );
+
+  it('refuses with 404 the tag that is missing or belongs to another user', async () => {
+    const { repo } = setup({ tag: [query(row(null)), query(row(null))] });
+    const missing = { status: 404, code: 'ERR_TAG_NOT_FOUND' };
+
+    await expect(repo.findById('tag-1')).rejects.toMatchObject(missing);
+    await expect(
+      repo.update('tag-1', { name: 'Voyage' }),
+    ).rejects.toMatchObject(missing);
+  });
 
   it('findAll answers the tags of the user by name', async () => {
     const read = query(row([TAG_ROW]));

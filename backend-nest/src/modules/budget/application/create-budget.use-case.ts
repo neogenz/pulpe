@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { isRaised } from '@common/utils/postgres-conflict';
 import type { BudgetCreate } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
@@ -86,17 +87,12 @@ export class CreateBudgetUseCase {
       return error;
     }
 
-    const { code, message } = (error ?? {}) as {
-      code?: string;
-      message?: string;
-    };
-    const isRaisedWith = (text: string) =>
-      code === 'P0001' && message?.includes(text);
+    const { code } = (error ?? {}) as { code?: string };
     const context = { operation: 'budget.create', templateId };
 
     if (
       code === '23505' ||
-      isRaisedWith('Budget already exists for this period')
+      isRaised(error, 'Budget already exists for this period')
     ) {
       return queryFailed(
         ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
@@ -107,8 +103,8 @@ export class CreateBudgetUseCase {
     }
     if (
       code === '23503' ||
-      isRaisedWith('Template not found') ||
-      isRaisedWith('access denied')
+      isRaised(error, 'Template not found') ||
+      isRaised(error, 'access denied')
     ) {
       return queryFailed(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, error, context, {
         id: templateId,

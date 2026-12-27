@@ -36,7 +36,6 @@ export class SpreadBudgetLineFromLineUseCase {
     dto: BudgetLineSpreadFromLineCreate,
     user: AuthenticatedUser,
   ): Promise<SpreadFanOutResult> {
-    await this.repo.validateAccess(id, user.id);
     const source = await this.repo.findSpreadSource(id);
     BudgetLineInvariants.validateSpreadFromLineSource(source);
 

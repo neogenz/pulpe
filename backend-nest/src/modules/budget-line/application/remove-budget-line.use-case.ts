@@ -17,7 +17,6 @@ export class RemoveBudgetLineUseCase {
   ) {}
 
   async execute(id: string, user: AuthenticatedUser): Promise<void> {
-    // HI-09 contract: throws on real error, returns null only for genuine PGRST116 not-found.
     const budgetId = await this.repo.fetchBudgetIdForLine(id);
     await this.repo.delete(id);
 

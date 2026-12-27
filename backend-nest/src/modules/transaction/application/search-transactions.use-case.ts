@@ -45,18 +45,10 @@ export class SearchTransactionsUseCase {
     const startedAt = performance.now();
     const searchPattern = filters.q ? this.buildSearchPattern(filters.q) : null;
 
-    const budgetIds = filters.years?.length
-      ? await this.repo.fetchBudgetIdsByYears(user.id, filters.years)
-      : null;
-
-    if (filters.years?.length && budgetIds?.length === 0) {
-      return [];
-    }
-
     const criteria = {
       userId: user.id,
       searchPattern,
-      budgetIds,
+      years: filters.years,
       tagIds: filters.tagIds ?? [],
     };
     const [transactions, budgetLines] = await Promise.all([
@@ -92,14 +84,13 @@ export class SearchTransactionsUseCase {
     { budget, ...row }: TransactionSearchRow,
     itemType: TransactionSearchHit['itemType'],
   ): TransactionSearchHit {
-    const month = budget?.month ?? 1;
     return {
       ...row,
       itemType,
-      budgetName: budget?.description ?? '',
-      year: budget?.year ?? new Date().getFullYear(),
-      month,
-      monthLabel: MONTHS[month - 1] ?? '',
+      budgetName: budget.description,
+      year: budget.year,
+      month: budget.month,
+      monthLabel: MONTHS[budget.month - 1],
     };
   }
 }

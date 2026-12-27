@@ -50,7 +50,7 @@ const TRANSACTION_WITH_TAGS_SELECT = '*, transaction_tag(tag_id)';
 const SEARCH_LIMIT = 25;
 /** What the search reads of a movement and of a prévision alike. */
 const SEARCH_COLUMNS =
-  'id, name, amount, kind, budget_id, account_id, budget:budget_id (description, month, year)';
+  'id, name, amount, kind, budget_id, account_id, budget:monthly_budget!inner(description, month, year)';
 
 type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
@@ -88,15 +88,16 @@ export class SupabaseTransactionRepository {
 
   /**
    * PUL-17 v1.1: decrypted spread SOURCE (a transaction + its budget's
-   * month/year M0). RLS scopes to the caller — throws NOT_FOUND for another
-   * user's transaction (IDOR guard before any fan-out).
+   * month/year M0). Throws NOT_FOUND for another user's transaction, even
+   * without RLS (IDOR guard before any fan-out).
    */
   async findSpreadSource(id: string): Promise<SpreadSourceTransaction> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const { client, user } = this.supabaseProvider;
+    const { data, error } = await client
       .from('transaction')
-      .select('*, monthly_budget!inner(month, year, user_id)')
+      .select('*, monthly_budget!inner(month, year)')
       .eq('id', id)
+      .eq('monthly_budget.user_id', user.id)
       .single();
 
     if (error || !data) {
@@ -108,17 +109,13 @@ export class SupabaseTransactionRepository {
       );
     }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const row = data as TransactionRow & {
-      monthly_budget: { month: number; year: number; user_id: string };
-    };
+    const dek = await this.encryption.getDekFor(user);
     return {
       ...toTransactionWithoutTags(
-        this.encryption.decryptRowAmountFields(row, dek),
+        this.encryption.decryptRowAmountFields(data, dek),
       ),
-      userId: row.monthly_budget.user_id,
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
+      month: data.monthly_budget.month,
+      year: data.monthly_budget.year,
     };
   }
 
@@ -390,17 +387,14 @@ export class SupabaseTransactionRepository {
         'budget_id, budget_line_id, account_id, asset_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (error) {
-      // PGRST116 = "Searched for a single row but found 0 rows"
-      if (error.code === 'PGRST116') return null;
       throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
         operation: 'findTransactionMutationContext',
         entityId: id,
       });
     }
-
     if (!data) return null;
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
@@ -588,11 +582,9 @@ export class SupabaseTransactionRepository {
         'id, budget_id, kind, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', budgetLineId)
-      .single();
+      .maybeSingle();
 
-    // Only a missing row is "not found": a failed read must not refuse as 404.
     if (error) {
-      if (error.code === 'PGRST116') return null;
       throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
         operation: 'fetchBudgetLineForAllocation',
         entityId: budgetLineId,
@@ -609,31 +601,11 @@ export class SupabaseTransactionRepository {
     };
   }
 
-  async fetchBudgetIdsByYears(
-    userId: string,
-    years: number[],
-  ): Promise<string[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('id')
-      .eq('user_id', userId)
-      .in('year', years);
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'fetchBudgetIdsByYears',
-      });
-    }
-
-    return data?.map((b) => b.id) ?? [];
-  }
-
   /** The 25 newest movements found by their name or by the name of a tag. */
   async searchTransactions({
     userId,
     searchPattern,
-    budgetIds,
+    years,
     tagIds,
   }: TransactionSearchCriteria): Promise<TransactionSearchRow[]> {
     if (!searchPattern && !tagIds.length) return [];
@@ -646,7 +618,7 @@ export class SupabaseTransactionRepository {
         'transaction',
         'transaction_date',
         `${SEARCH_COLUMNS}, transaction_date, line:budget_line_id (account_id)`,
-        { budgetIds, tagIds, ...match },
+        { userId, years, tagIds, ...match },
       );
     const [nameMatches, textTagIds] = await Promise.all([
       search({ searchPattern }),
@@ -669,8 +641,9 @@ export class SupabaseTransactionRepository {
 
   /** The 25 last created prévisions found by their name. */
   async searchBudgetLines({
+    userId,
     searchPattern,
-    budgetIds,
+    years,
     tagIds,
   }: TransactionSearchCriteria): Promise<TransactionSearchRow[]> {
     if (!searchPattern && !tagIds.length) return [];
@@ -679,7 +652,7 @@ export class SupabaseTransactionRepository {
         'budget_line',
         'created_at',
         `${SEARCH_COLUMNS}, recurrence`,
-        { searchPattern, budgetIds, tagIds },
+        { userId, searchPattern, years, tagIds },
       ),
     );
   }
@@ -689,14 +662,13 @@ export class SupabaseTransactionRepository {
     newestBy: 'transaction_date' | 'created_at',
     columns: string,
     {
+      userId,
       searchPattern,
-      budgetIds,
+      years,
       tagIds,
       textTagIds = [],
-    }: {
+    }: Omit<TransactionSearchCriteria, 'searchPattern'> & {
       searchPattern?: string | null;
-      budgetIds: string[] | null;
-      tagIds: string[];
       textTagIds?: string[];
     },
   ): Promise<RawSearchRow[]> {
@@ -709,11 +681,14 @@ export class SupabaseTransactionRepository {
       ...(tagIds.length ? [`selected_tags:${links}!inner(tag_id)`] : []),
       ...(textTagIds.length ? [`text_tags:${links}!inner(tag_id)`] : []),
     ].join(', ');
-    let query = this.supabaseProvider.client.from(table).select(select);
+    let query = this.supabaseProvider.client
+      .from(table)
+      .select(select)
+      .eq('budget.user_id', userId);
     if (tagIds.length) query = query.in('selected_tags.tag_id', tagIds);
     if (textTagIds.length) query = query.in('text_tags.tag_id', textTagIds);
     if (searchPattern) query = query.filter('name', 'imatch', searchPattern);
-    if (budgetIds) query = query.in('budget_id', budgetIds);
+    if (years?.length) query = query.in('budget.year', years);
 
     const { data, error } = await query
       .order(newestBy, { ascending: false })

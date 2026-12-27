@@ -4,6 +4,7 @@ import {
   queryFailed,
   type LoggingContext,
 } from '@common/exceptions/query-failed';
+import { isRaised } from './postgres-conflict';
 
 /**
  * Update path — `undefined` = leave the link untouched. A kind change without a
@@ -47,14 +48,6 @@ const ASSET_LINK_DENIED_MESSAGE = 'Asset access denied';
 const ASSET_LINK_DIRECTION_MESSAGE =
   'Asset direction does not match the line kind';
 
-function isP0001With(error: unknown, text: string): boolean {
-  const { code, message } = (error ?? {}) as {
-    code?: string;
-    message?: string;
-  };
-  return code === 'P0001' && Boolean(message?.includes(text));
-}
-
 /**
  * Refusals of the account link (migration 20261125120000): the
  * `enforce_account_link` trigger RAISEs this message for an account that isn't
@@ -73,7 +66,7 @@ export function throwIfAccountLinkRefused(
   error: unknown,
   loggingContext: LoggingContext,
 ): void {
-  if (isP0001With(error, ACCOUNT_LINK_DENIED_MESSAGE)) {
+  if (isRaised(error, ACCOUNT_LINK_DENIED_MESSAGE)) {
     throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
   const { code, message } = (error ?? {}) as {
@@ -104,10 +97,10 @@ export function throwIfAssetLinkRefused(
   loggingContext: LoggingContext,
 ): void {
   throwIfAccountLinkRefused(error, loggingContext);
-  if (isP0001With(error, ASSET_LINK_DENIED_MESSAGE)) {
+  if (isRaised(error, ASSET_LINK_DENIED_MESSAGE)) {
     throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
-  if (isP0001With(error, ASSET_LINK_DIRECTION_MESSAGE)) {
+  if (isRaised(error, ASSET_LINK_DIRECTION_MESSAGE)) {
     throw queryFailed(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       error,

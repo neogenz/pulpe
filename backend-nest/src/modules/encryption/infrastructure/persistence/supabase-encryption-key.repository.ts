@@ -14,19 +14,21 @@ export class SupabaseEncryptionKeyRepository {
 
   /** What a key derivation needs. The wrapped key stays in the database. */
   async findSaltByUserId(userId: string) {
-    const row = await this.#keys()
+    const { data, error } = await this.#keys()
       .select('salt, kdf_iterations, key_check')
       .eq('user_id', userId)
-      .single();
-    return this.#rowOrNull(row, userId, 'findSaltByUserId');
+      .maybeSingle();
+    if (error) throw this.#failure(error, userId, 'findSaltByUserId');
+    return data;
   }
 
   async findByUserId(userId: string) {
-    const row = await this.#keys()
+    const { data, error } = await this.#keys()
       .select('salt, kdf_iterations, wrapped_dek, key_check')
       .eq('user_id', userId)
-      .single();
-    return this.#rowOrNull(row, userId, 'findByUserId');
+      .maybeSingle();
+    if (error) throw this.#failure(error, userId, 'findByUserId');
+    return data;
   }
 
   async getVaultStatus(userId: string) {
@@ -138,18 +140,6 @@ export class SupabaseEncryptionKeyRepository {
     return this.supabaseService
       .getServiceRoleClient()
       .from('user_encryption_key');
-  }
-
-  #rowOrNull<Row>(
-    { data, error }: { data: Row | null; error: { code?: string } | null },
-    userId: string,
-    operation: string,
-  ): Row | null {
-    // PGRST116: `.single()` found no row.
-    if (error && error.code !== 'PGRST116') {
-      throw this.#failure(error, userId, operation);
-    }
-    return data;
   }
 
   #failure(error: unknown, userId: string, operation: string) {

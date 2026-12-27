@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
+import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
@@ -26,7 +27,6 @@ import type {
 } from '../../domain/tag.entity';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
-const POSTGREST_NO_ROWS = 'PGRST116';
 
 interface TaggedExpense {
   amount: string;
@@ -70,21 +70,20 @@ export class SupabaseTagRepository {
       .select('*')
       .eq('id', id)
       .eq('user_id', userId)
-      .single();
+      .maybeSingle();
 
     const loggingContext = { operation: 'getTag', entityId: id };
-    if (error?.code === POSTGREST_NO_ROWS || (!error && !data)) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        error,
-        loggingContext,
-        { id },
-      );
-    }
     if (error) {
       throw queryFailed(
         ERROR_DEFINITIONS.TAG_FETCH_FAILED,
         error,
+        loggingContext,
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TAG_NOT_FOUND,
+        { id },
         loggingContext,
       );
     }
@@ -163,7 +162,7 @@ export class SupabaseTagRepository {
       .eq('id', id)
       .eq('user_id', user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
       throw queryFailed(
@@ -174,21 +173,19 @@ export class SupabaseTagRepository {
       );
     }
 
-    if (error?.code === POSTGREST_NO_ROWS || (!error && !data)) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        error,
-        { operation: 'updateTag', entityId: id },
-        { id },
-      );
-    }
-
     if (error) {
       throw queryFailed(
         ERROR_DEFINITIONS.TAG_UPDATE_FAILED,
         error,
         { operation: 'updateTag', entityId: id },
         { id },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TAG_NOT_FOUND,
+        { id },
+        { operation: 'updateTag', entityId: id },
       );
     }
 

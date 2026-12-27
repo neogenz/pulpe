@@ -53,7 +53,7 @@ Every id in a route takes `ParseUUIDPipe`. Without it a malformed id reaches Pos
 
 ## Translating a database refusal
 
-Compare `error.code` (`23505`, `23503`, `P0001`), never the code inside `message`. The helpers in `@common/utils` already translate the shared refusals: `throwIfLineWriteRefused` (concurrent write, id already taken, refused link), `throwIfRetryableConflict`, `throwIfAssetLinkRefused`, `linkTags`, `updateTaggedEntity`. `parseRpcPayload` checks what an RPC takes or returns.
+Compare `error.code` (`23505`, `23503`, `P0001`), never the code inside `message`. The helpers in `@common/utils` already translate the shared refusals: `throwIfLineWriteRefused` (concurrent write, id already taken, refused link), `throwIfRetryableConflict`, `throwIfAssetLinkRefused`, `linkTags`, `updateTaggedEntity`. For a refusal of its own, test the text our SQL raises (`P0001`) with `isRaised(error, 'Tag access denied')` and a refused tag with `isTagRefused(error)`. `parseRpcPayload` checks what an RPC takes or returns.
 
 ```typescript
 if (error?.code === '23505') {

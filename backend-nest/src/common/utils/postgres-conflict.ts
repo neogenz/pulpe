@@ -4,6 +4,15 @@ import {
   type LoggingContext,
 } from '@common/exceptions/query-failed';
 
+/** One of our SQL functions or triggers RAISEd this text. */
+export function isRaised(error: unknown, text: string): boolean {
+  const { code, message } = (error ?? {}) as {
+    code?: string;
+    message?: string;
+  };
+  return code === 'P0001' && Boolean(message?.includes(text));
+}
+
 /**
  * SQLSTATE class 40 — PostgreSQL rolled the whole transaction back because
  * another one got in the way.

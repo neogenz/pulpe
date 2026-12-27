@@ -4,7 +4,10 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import { aTransactionRow } from '@/test/builders';
 import { fakeEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
-import { createMockPinoLogger } from '@/test/test-mocks';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 import { SupabaseTransactionRepository } from './supabase-transaction.repository';
 
 function setup(
@@ -13,7 +16,8 @@ function setup(
 ) {
   const logger = createMockPinoLogger();
   const repo = new SupabaseTransactionRepository(
-    fakeSupabase(tables).provider,
+    fakeSupabase(tables, createMockAuthenticatedUser({ id: 'user-1' }))
+      .provider,
     fakeEncryption(encryption),
     logger,
   );
@@ -36,6 +40,7 @@ const CREATE = {
 describe('SupabaseTransactionRepository', () => {
   it.each([
     ['findById', '42000', 404, 'ERR_TRANSACTION_NOT_FOUND'],
+    ['findSpreadSource', '42000', 404, 'ERR_TRANSACTION_NOT_FOUND'],
     ['insert', '23505', 409, 'ERR_TRANSACTION_ALREADY_EXISTS'],
     ['insert', '42000', 500, 'ERR_TRANSACTION_CREATE_FAILED'],
     ['hasAnyTransaction', '42000', 500, 'ERR_TRANSACTION_FETCH_FAILED'],
@@ -61,6 +66,7 @@ describe('SupabaseTransactionRepository', () => {
       });
       const call = {
         findById: () => repo.findById('txn-1'),
+        findSpreadSource: () => repo.findSpreadSource('txn-1'),
         insert: () => repo.insert(CREATE),
         hasAnyTransaction: () => repo.hasAnyTransaction(),
         delete: () => repo.delete('txn-1'),
@@ -292,8 +298,8 @@ describe('SupabaseTransactionRepository', () => {
       expect(read.argsOf('eq')).toEqual([['id', 'txn-1']]);
     });
 
-    it('returns null for a missing transaction (PGRST116)', async () => {
-      const { repo } = setup({ transaction: [query(pgError('PGRST116'))] });
+    it('returns null for a missing transaction', async () => {
+      const { repo } = setup({ transaction: [query(row(null))] });
 
       expect(await repo.findMutationContext('missing')).toBeNull();
     });
@@ -327,12 +333,29 @@ describe('SupabaseTransactionRepository', () => {
     });
   });
 
-  it('fetchBudgetLineForAllocation returns null for a missing forecast (PGRST116)', async () => {
-    const read = query(pgError('PGRST116'));
+  it('fetchBudgetLineForAllocation returns null for a missing forecast', async () => {
+    const read = query(row(null));
     const { repo } = setup({ budget_line: [read] });
 
     expect(await repo.fetchBudgetLineForAllocation('missing')).toBeNull();
     expect(read.argsOf('eq')).toEqual([['id', 'missing']]);
+  });
+
+  it('findSpreadSource returns the movement of the user and its month', async () => {
+    const read = query(
+      row({ ...RESTAURANT, monthly_budget: { month: 1, year: 2026 } }),
+    );
+    const { repo } = setup({ transaction: [read] });
+
+    expect(await repo.findSpreadSource('txn-1')).toMatchObject({
+      amount: 50,
+      month: 1,
+      year: 2026,
+    });
+    expect(read.argsOf('eq')).toEqual([
+      ['id', 'txn-1'],
+      ['monthly_budget.user_id', 'user-1'],
+    ]);
   });
 
   describe('search', () => {
@@ -340,7 +363,6 @@ describe('SupabaseTransactionRepository', () => {
     const CRITERIA = {
       userId: 'user-1',
       searchPattern: PATTERN,
-      budgetIds: null,
       tagIds: [],
     };
     const found = (id: string, day = 10, more: object = {}) => ({
@@ -428,13 +450,16 @@ describe('SupabaseTransactionRepository', () => {
 
       const result = await repo.searchTransactions({
         ...CRITERIA,
-        budgetIds: ['budget-1', 'budget-2'],
+        years: [2025, 2026],
       });
 
       expect(idsOf(result)).toEqual(['txn-tag', 'txn-shared', 'txn-name']);
-      const years = ['budget_id', ['budget-1', 'budget-2']];
+      const years = ['budget.year', [2025, 2026]];
       expect(byName.argsOf('in')).toEqual([years]);
       expect(byTag.argsOf('in')).toContainEqual(years);
+      const owner = ['budget.user_id', 'user-1'];
+      expect(byName.argsOf('eq')).toEqual([owner]);
+      expect(byTag.argsOf('eq')).toEqual([owner]);
     });
 
     it('combines the text and the selected tags, and still answers every tag', async () => {
@@ -480,7 +505,7 @@ describe('SupabaseTransactionRepository', () => {
       ]);
     });
 
-    it('searches the forecasts by text, budget and selected tags in one query', async () => {
+    it('searches the forecasts by text, year and selected tags in one query', async () => {
       const lines = query(
         row([
           found('line-selected', 10, {
@@ -494,7 +519,7 @@ describe('SupabaseTransactionRepository', () => {
 
       const result = await repo.searchBudgetLines({
         ...CRITERIA,
-        budgetIds: ['budget-1'],
+        years: [2026],
         tagIds: ['tag-food', 'tag-home'],
       });
 
@@ -511,8 +536,9 @@ describe('SupabaseTransactionRepository', () => {
       );
       expect(lines.argsOf('in')).toEqual([
         ['selected_tags.tag_id', ['tag-food', 'tag-home']],
-        ['budget_id', ['budget-1']],
+        ['budget.year', [2026]],
       ]);
+      expect(lines.argsOf('eq')).toEqual([['budget.user_id', 'user-1']]);
       expect(lines.argsOf('filter')).toEqual([['name', 'imatch', PATTERN]]);
     });
 

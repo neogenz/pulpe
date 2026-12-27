@@ -54,6 +54,7 @@ const ACCOUNT_IS_ASSET =
 describe('SupabaseBudgetLineRepository', () => {
   it.each([
     ['findById', '42000', '', 404, 'ERR_BUDGET_LINE_NOT_FOUND'],
+    ['findSpreadSource', '42000', '', 404, 'ERR_BUDGET_LINE_NOT_FOUND'],
     ['validateAccess', '08006', '', 404, 'ERR_BUDGET_LINE_NOT_FOUND'],
     ['fetchBudgetIdForLine', '42000', '', 500, 'ERR_BUDGET_LINE_FETCH_FAILED'],
     ['insert', '23505', '', 409, 'ERR_BUDGET_LINE_ALREADY_EXISTS'],
@@ -65,7 +66,6 @@ describe('SupabaseBudgetLineRepository', () => {
       'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
     ],
     ['delete', '08006', '', 500, 'ERR_BUDGET_LINE_DELETE_FAILED'],
-    ['update', 'PGRST116', '', 404, 'ERR_BUDGET_LINE_NOT_FOUND'],
     ['update', '23505', '', 409, 'ERR_BUDGET_LINE_ALREADY_EXISTS'],
     ['update', '42000', '', 500, 'ERR_BUDGET_LINE_UPDATE_FAILED'],
     // CA25: the account of a line cannot be the asset it feeds.
@@ -124,6 +124,10 @@ describe('SupabaseBudgetLineRepository', () => {
       });
       const calls: Record<typeof method, [string, () => Promise<unknown>]> = {
         findById: ['getBudgetLine', () => repo.findById('line-1')],
+        findSpreadSource: [
+          'findSpreadSource',
+          () => repo.findSpreadSource('line-1'),
+        ],
         validateAccess: [
           'validateAccess',
           () => repo.validateAccess('line-1', 'user-1'),
@@ -281,14 +285,29 @@ describe('SupabaseBudgetLineRepository', () => {
       expect(read.argsOf('eq')).toEqual([['id', 'line-1']]);
     });
 
-    it('returns null for a missing line (PGRST116)', async () => {
-      const { repo } = setup({ budget_line: [query(pgError('PGRST116'))] });
+    it('returns null for a missing line', async () => {
+      const { repo } = setup({ budget_line: [query(row(null))] });
 
       expect(await repo.fetchBudgetIdForLine('missing')).toBeNull();
     });
   });
 
   describe('update', () => {
+    it.each([
+      ['a patch', { name: 'X' }],
+      ['an empty patch', {}],
+    ])(
+      'answers 404 to %s for a line missing or hidden by RLS',
+      async (_, patch) => {
+        const { repo } = setup({ budget_line: [query(row(null))] });
+
+        await expect(repo.update('missing', patch)).rejects.toMatchObject({
+          status: 404,
+          code: 'ERR_BUDGET_LINE_NOT_FOUND',
+        });
+      },
+    );
+
     it('writes the given fields and returns the decrypted line', async () => {
       const update = query(row(RENT_ROW));
       const { repo } = setup({ budget_line: [update] });
@@ -330,12 +349,12 @@ describe('SupabaseBudgetLineRepository', () => {
     });
   });
 
-  it('findSpreadSource returns the goal of the line and its month', async () => {
+  it('findSpreadSource returns the goal of the line of the user and its month', async () => {
     const read = query(
       row({
         ...RENT_ROW,
         savings_goal_id: 'goal-1',
-        monthly_budget: { month: 1, year: 2026, user_id: 'user-1' },
+        monthly_budget: { month: 1, year: 2026 },
       }),
     );
     const { repo } = setup({ budget_line: [read] });
@@ -346,7 +365,10 @@ describe('SupabaseBudgetLineRepository', () => {
       month: 1,
       year: 2026,
     });
-    expect(read.argsOf('eq')).toEqual([['id', 'line-1']]);
+    expect(read.argsOf('eq')).toEqual([
+      ['id', 'line-1'],
+      ['monthly_budget.user_id', 'user-1'],
+    ]);
   });
 
   describe('createSpread', () => {

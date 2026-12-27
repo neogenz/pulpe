@@ -198,15 +198,16 @@ export class SupabaseBudgetLineRepository {
 
   /**
    * PUL-17 v1.1: decrypted spread SOURCE (a budget_line + its budget's
-   * month/year M0). RLS scopes to the caller — throws NOT_FOUND for another
-   * user's line (IDOR guard before any fan-out).
+   * month/year M0). Throws NOT_FOUND for another user's line, even without RLS
+   * (IDOR guard before any fan-out).
    */
   async findSpreadSource(id: string): Promise<SpreadSourceLine> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const { client, user } = this.supabaseProvider;
+    const { data, error } = await client
       .from('budget_line')
-      .select('*, monthly_budget!inner(month, year, user_id)')
+      .select('*, monthly_budget!inner(month, year)')
       .eq('id', id)
+      .eq('monthly_budget.user_id', user.id)
       .single();
 
     if (error || !data) {
@@ -218,16 +219,13 @@ export class SupabaseBudgetLineRepository {
       );
     }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const row = data as BudgetLineRow & {
-      monthly_budget: { month: number; year: number; user_id: string };
-    };
+    const dek = await this.encryption.getDekFor(user);
     return {
       ...toBudgetLineWithoutTags(
-        this.encryption.decryptRowAmountFields(row, dek),
+        this.encryption.decryptRowAmountFields(data, dek),
       ),
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
+      month: data.monthly_budget.month,
+      year: data.monthly_budget.year,
     };
   }
 
@@ -237,11 +235,9 @@ export class SupabaseBudgetLineRepository {
       .from('budget_line')
       .select('budget_id')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (error) {
-      // PGRST116 = "Searched for a single row but found 0 rows"
-      if (error.code === 'PGRST116') return null;
       throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
         operation: 'fetchBudgetIdForLine',
         entityId: id,
@@ -562,28 +558,17 @@ export class SupabaseBudgetLineRepository {
           .update(updateRow)
           .eq('id', id)
           .select(BUDGET_LINE_WITH_TAGS_SELECT)
-          .single()
+          .maybeSingle()
       : supabase
           .from('budget_line')
           .select(BUDGET_LINE_WITH_TAGS_SELECT)
           .eq('id', id)
-          .single();
+          .maybeSingle();
 
     const { data: row, error } = await query;
 
-    if (error || !row) {
-      const loggingContext = { operation: 'updateBudgetLine', entityId: id };
-
-      // PGRST116 = "Searched for a single row but found 0 rows"
-      if (!error || error.code === 'PGRST116') {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-          error,
-          loggingContext,
-          { id },
-        );
-      }
-
+    const loggingContext = { operation: 'updateBudgetLine', entityId: id };
+    if (error) {
       throwIfLineWriteRefused(error, 'budget_line', loggingContext, {
         definition: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
         id,
@@ -592,6 +577,13 @@ export class SupabaseBudgetLineRepository {
       throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
         error,
+        loggingContext,
+      );
+    }
+    if (!row) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        { id },
         loggingContext,
       );
     }

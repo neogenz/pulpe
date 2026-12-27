@@ -12,11 +12,7 @@ import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/applic
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-  readOnce,
-} from '@common/utils/side-accounts';
+import { assertAccountsForUpdate, readOnce } from '@common/utils/side-accounts';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   Transaction,
@@ -42,12 +38,7 @@ function assetPatch(
   dto: Pick<TransactionUpdate, 'kind' | 'assetId'>,
   context: TransactionMutationContext | null,
 ): Pick<TransactionUpdatePatch, 'assetId'> {
-  if (
-    !context ||
-    context.budgetLineId ||
-    context.sourceSavingsGoalId ||
-    context.sourceSavingsGoalName
-  ) {
+  if (!context || context.budgetLineId || context.sourceSavingsGoalName) {
     return {};
   }
   const ruledAssetId = assetIdPatchForKind(dto.kind, context.kind, dto.assetId);
@@ -74,19 +65,24 @@ export class UpdateTransactionUseCase {
     TransactionInvariants.validateAmountAndName(dto);
 
     const context = await this.repo.findMutationContext(id);
-    if (context?.sourceSavingsGoalId || context?.sourceSavingsGoalName) {
+    if (context?.sourceSavingsGoalName) {
       TransactionInvariants.validateWithdrawalUpdate(dto);
     }
 
     await this.#assertKindKeepsForecast(dto, context);
 
-    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
     // An allocated movement follows its prévision's account: nothing to check.
     if (context && !context.budgetLineId) {
-      await assertAccountChoice(
-        loadAccounts,
-        dto.accountId,
-        context.accountId,
+      await assertAccountsForUpdate(
+        readOnce(() => this.userRepo.findSideAccounts()),
+        {
+          kind: dto.kind,
+          accountId: dto.accountId,
+          ...assetPatch(dto, context),
+        },
+        // A withdrawal keeps the counterpart it holds: refusing it would block
+        // the edit, since no request can change it.
+        context.sourceSavingsGoalName ? { ...context, assetId: null } : context,
         { operation: 'transaction.update', entityId: id },
       );
     }
@@ -98,30 +94,6 @@ export class UpdateTransactionUseCase {
       ...accountPatch(accountId, context),
       ...assetPatch({ kind: fields.kind, assetId }, context),
     };
-
-    if (
-      context &&
-      !context.budgetLineId &&
-      !context.sourceSavingsGoalId &&
-      !context.sourceSavingsGoalName
-    ) {
-      await assertCounterpartChoice(
-        loadAccounts,
-        {
-          kind: patch.kind ?? context.kind,
-          accountId:
-            patch.accountId !== undefined ? patch.accountId : context.accountId,
-          assetId:
-            patch.assetId !== undefined ? patch.assetId : context.assetId,
-        },
-        {
-          kind: context.kind,
-          accountId: context.accountId,
-          assetId: context.assetId,
-        },
-        { operation: 'transaction.update', entityId: id },
-      );
-    }
 
     const entity = await this.updateUnderPolicy(id, patch, context, user);
 

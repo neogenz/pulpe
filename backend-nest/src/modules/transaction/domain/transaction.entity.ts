@@ -38,10 +38,7 @@ export type Transaction = TransactionApi &
  * fetched in one join so the use case stays I/O-free (PUL-17 v1.1).
  */
 export type SpreadSourceTransaction = Omit<Transaction, 'tagIds'> &
-  BudgetPeriod & {
-    /** Owner of the parent budget — application-layer IDOR guard (defense-in-depth vs RLS). */
-    userId: string;
-  };
+  BudgetPeriod;
 
 /** The API's own create shape once the server has dated and linked the movement; the repository encrypts the amounts. */
 export type TransactionCreateInput = ClearableFx<
@@ -110,13 +107,13 @@ export interface TransactionSearchRow {
   recurrence: TransactionRecurrence | null;
   budgetId: string;
   accountId: string | null;
-  budget: { description: string; month: number; year: number } | null;
+  budget: { description: string; month: number; year: number };
   tagIds: string[];
 }
 
 export interface TransactionSearchCriteria {
   userId: string;
   searchPattern: string | null;
-  budgetIds: string[] | null;
+  years?: number[];
   tagIds: string[];
 }

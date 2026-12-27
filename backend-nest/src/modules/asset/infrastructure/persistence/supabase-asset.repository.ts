@@ -47,7 +47,6 @@ type AssetMovementRow = {
 
 const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
-const POSTGREST_NO_ROWS = 'PGRST116';
 
 /** Assets, their categories and their dated snapshots. */
 @Injectable()
@@ -104,7 +103,7 @@ export class SupabaseAssetRepository {
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
       throw queryFailed(
@@ -114,20 +113,19 @@ export class SupabaseAssetRepository {
         { name },
       );
     }
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        error,
-        { operation: 'updateAssetCategory', entityId: id },
-        { id },
-      );
-    }
     if (error) {
       throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
         error,
         { operation: 'updateAssetCategory' },
         { entity: 'asset category' },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
+        { id },
+        { operation: 'updateAssetCategory', entityId: id },
       );
     }
     return this.toCategory(data);
@@ -524,16 +522,8 @@ export class SupabaseAssetRepository {
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        error,
-        { operation: 'updateAsset', entityId: id },
-        { id },
-      );
-    }
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
       throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
@@ -548,6 +538,13 @@ export class SupabaseAssetRepository {
         error,
         { operation: 'updateAsset' },
         { entity: 'asset' },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'updateAsset', entityId: id },
       );
     }
     return this.toAsset(data);
@@ -695,22 +692,21 @@ export class SupabaseAssetRepository {
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        error,
-        { operation: 'updateAssetTransfer', entityId: id },
-        { id },
-      );
-    }
     if (error) {
       throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
         error,
         { operation: 'updateAssetTransfer' },
         { entity: 'asset transfer' },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'updateAssetTransfer', entityId: id },
       );
     }
     return this.toTransfer(data, dek);

@@ -40,6 +40,13 @@ export async function fetchSideAccounts(
   }));
 }
 
+const refusal = (rule: string, context: Record<string, unknown>) =>
+  new BusinessException(
+    ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+    { rule },
+    context,
+  );
+
 /** One read shared by the checks of a request, made only when one needs it. */
 export function readOnce<T>(read: () => Promise<T>): () => Promise<T> {
   let result: Promise<T> | undefined;
@@ -65,11 +72,10 @@ export async function assertAccountChoice(
     requested,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this account cannot be chosen' },
-      { ...context, accountId: requested },
-    );
+    throw refusal('this account cannot be chosen', {
+      ...context,
+      accountId: requested,
+    });
   }
 }
 
@@ -118,11 +124,10 @@ export async function assertCounterpartChoice(
     after.assetId,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this counterpart cannot be chosen' },
-      { ...context, assetId: after.assetId },
-    );
+    throw refusal('this counterpart cannot be chosen', {
+      ...context,
+      assetId: after.assetId,
+    });
   }
 }
 
@@ -230,11 +235,7 @@ export function assertFollowable(
     currency: after.currency,
   });
   if (own.length + owe.length === 0) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'a separated account cannot be followed' },
-      context,
-    );
+    throw refusal('a separated account cannot be followed', context);
   }
 }
 
@@ -268,11 +269,11 @@ export async function assertTransferAccounts(
     ) &&
     isAccountOffered(accounts, { list: 'transferTo', fromId: from }, to);
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this transfer account cannot be chosen' },
-      { ...context, fromAssetId: from, toAssetId: to },
-    );
+    throw refusal('this transfer account cannot be chosen', {
+      ...context,
+      fromAssetId: from,
+      toAssetId: to,
+    });
   }
 }
 
@@ -294,11 +295,10 @@ export async function assertFundingAccount(
     fundedFromAssetId,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this funding account cannot be chosen' },
-      { ...context, fundedFromAssetId },
-    );
+    throw refusal('this funding account cannot be chosen', {
+      ...context,
+      fundedFromAssetId,
+    });
   }
 }
 
@@ -331,10 +331,9 @@ export async function assertHoldingAccount(
       holdingAccountId,
     );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this holding account cannot be chosen' },
-      { ...context, holdingAccountId },
-    );
+    throw refusal('this holding account cannot be chosen', {
+      ...context,
+      holdingAccountId,
+    });
   }
 }

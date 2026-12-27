@@ -23,6 +23,7 @@ const mockEntity = aTransaction({
 
 const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
 const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
+const OTHER_CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000009';
 
 const dto: TransactionUpdate = { amount: 75 };
 
@@ -66,6 +67,7 @@ function build() {
             separatedFromBudget: false,
           },
           { id: CHANTIER_ID, separatedFromBudget: true },
+          { id: OTHER_CHANTIER_ID, separatedFromBudget: true },
           {
             id: ARCHIVED_ID,
             separatedFromBudget: false,
@@ -311,6 +313,28 @@ describe('UpdateTransactionUseCase', () => {
       expect(mockRepo.update).toHaveBeenCalledTimes(1);
     });
 
+    it('moves a broken link that still holds a counterpart to a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: null,
+        // Two separated accounts would be refused, and no edit can clear this one.
+        assetId: OTHER_CHANTIER_ID,
+        kind: 'income',
+        amount: 4500,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: 'Maison',
+      });
+
+      await useCase.execute('txn-1', { accountId: CHANTIER_ID }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        accountId: CHANTIER_ID,
+      });
+    });
+
     it('should still forbid a kind change on a broken link', async () => {
       const { mockRepo, useCase } = build();
 
@@ -436,6 +460,27 @@ describe('UpdateTransactionUseCase', () => {
   describe('counterpart assetId (PUL-396)', () => {
     const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
     const otherBudgetAccountId = '123e4567-e89b-42d3-a456-000000000002';
+
+    it('refuses an archived counterpart, before asking for an exchange rate', async () => {
+      const { mockRepo, mockCurrency, useCase } = build();
+
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: null,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await expect(
+        useCase.execute('txn-1', { assetId: ARCHIVED_ID }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockCurrency.overrideExchangeRate).not.toHaveBeenCalled();
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
 
     it('updates and clears assetId on a free income already carrying one', async () => {
       const { mockRepo, useCase } = build();

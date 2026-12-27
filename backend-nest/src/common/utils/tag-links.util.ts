@@ -4,6 +4,7 @@ import {
 } from '@common/constants/error-definitions';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
+import { isRaised } from '@common/utils/postgres-conflict';
 
 interface LinkTagsParams {
   entityId: string;
@@ -25,7 +26,7 @@ interface TagWriteError {
 }
 
 /** The tag does not exist, or belongs to someone else. */
-const isTagRefused = (error: TagWriteError): boolean =>
+export const isTagRefused = (error: TagWriteError): boolean =>
   error.code === '23503' || error.code === '42501';
 
 export async function linkTags(
@@ -51,13 +52,7 @@ export async function updateTaggedEntity<Row>(
 
   const context = { operation: params.operation, entityId: params.entityId };
   const details = { id: params.entityId };
-  const isParentNotFound =
-    !error ||
-    error.code === 'PGRST116' ||
-    (error.code === 'P0001' &&
-      error.message?.includes(params.parentNotFoundMessage));
-
-  if (isParentNotFound) {
+  if (!error || isRaised(error, params.parentNotFoundMessage)) {
     throw queryFailed(params.notFoundErrorDef, error, context, details);
   }
   if (isTagRefused(error)) {

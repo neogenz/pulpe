@@ -822,13 +822,23 @@ describe('SupabaseAssetRepository', () => {
   describe('not found and conflicts', () => {
     it('update throws ASSET_NOT_FOUND when RLS hides the row', async () => {
       const { repo } = createRepository({
-        asset: [query(pgError('PGRST116', 'no rows'))],
+        asset: [query(row(null))],
       });
 
       await expect(
         repo.update('other', { inPulpe: true }),
       ).rejects.toMatchObject({
         code: 'ERR_ASSET_NOT_FOUND',
+      });
+    });
+
+    it('updateCategory throws ASSET_CATEGORY_NOT_FOUND when RLS hides the row', async () => {
+      const { repo } = createRepository({
+        asset_category: [query(row(null))],
+      });
+
+      await expect(repo.updateCategory('other', 'Or')).rejects.toMatchObject({
+        code: 'ERR_ASSET_CATEGORY_NOT_FOUND',
       });
     });
 
@@ -1018,7 +1028,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('answers ASSET_NOT_FOUND when the transfer to update or delete is not the user’s', async () => {
       const { repo } = createRepository({
-        asset_transfer: [query(pgError('PGRST116', 'no rows')), query()],
+        asset_transfer: [query(row(null)), query()],
       });
 
       await expect(

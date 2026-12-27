@@ -41,7 +41,7 @@ describe('RemoveTransactionUseCase', () => {
     });
   });
 
-  it('should not recalculate when the transaction has no budget_id (PGRST116 path)', async () => {
+  it('should not recalculate when the transaction has no budget_id', async () => {
     const { mockRepo, mockBudget, useCase } = build();
     mockRepo.findMutationContext.mockResolvedValueOnce(null);
 

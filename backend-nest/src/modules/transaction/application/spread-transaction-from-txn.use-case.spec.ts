@@ -47,7 +47,6 @@ function build(overrides: Partial<SpreadSourceTransaction> = {}) {
       findSpreadSource: async () => ({
         ...aTransaction({ id: 'txn-source', name: 'Sofa', amount: 800 }),
         ...january,
-        userId: user.id,
         ...overrides,
       }),
     } as unknown as SupabaseTransactionRepository,
@@ -132,11 +131,6 @@ describe('SpreadTransactionFromTxnUseCase', () => {
   });
 
   it.each<[string, Partial<SpreadSourceTransaction>, string]>([
-    [
-      'the movement of another user',
-      { userId: 'attacker' },
-      'ERR_TRANSACTION_NOT_FOUND',
-    ],
     [
       'a movement of a forecast',
       { budgetLineId: 'line-1' },

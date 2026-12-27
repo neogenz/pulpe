@@ -13,10 +13,7 @@ import {
   type SavingsGoalGenerationStop,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  queryFailed,
-  type LoggingContext,
-} from '@common/exceptions/query-failed';
+import { queryFailed } from '@common/exceptions/query-failed';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -223,42 +220,26 @@ export class SupabaseSavingsGoalRepository {
       .select('*')
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      throw this.savingsGoalReadError(error, id, {
-        operation: 'getSavingsGoal',
-        entityId: id,
-      });
+    const context = { operation: 'getSavingsGoal', entityId: id };
+    if (error) {
+      throw queryFailed(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        error,
+        context,
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+        { id },
+        context,
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return this.toEntity(data, dek);
-  }
-
-  /**
-   * PostgREST returns code `PGRST116` when a `.single()` matched zero rows — a
-   * genuine 404 (missing or RLS-hidden). Any other error (statement timeout,
-   * PostgREST saturation) is an infra failure and must surface as 500, never a
-   * lying "Savings goal not found". Mirrors budgetReadError.
-   */
-  private savingsGoalReadError(
-    error: { code?: string } | null | undefined,
-    id: string,
-    loggingContext: LoggingContext,
-  ): BusinessException {
-    if (error && error.code !== 'PGRST116') {
-      return queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        loggingContext,
-      );
-    }
-    return new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-      { id },
-      loggingContext,
-    );
   }
 
   async insert(input: SavingsGoalCreateInput): Promise<SavingsGoal> {
@@ -303,10 +284,9 @@ export class SupabaseSavingsGoalRepository {
       .update(updateRow)
       .eq('id', id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    // PGRST116 = zero rows matched → the NOT_FOUND branch below, not a 500.
-    if (error && error.code !== 'PGRST116') {
+    if (error) {
       throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_UPDATE_FAILED,
         error,
@@ -350,8 +330,19 @@ export class SupabaseSavingsGoalRepository {
     };
     const { data, error } = await this.selectDeletionImpact(goalId);
 
-    if (error || !data) {
-      throw this.savingsGoalReadError(error, goalId, context);
+    if (error) {
+      throw queryFailed(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        error,
+        context,
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+        { id: goalId },
+        context,
+      );
     }
 
     try {
@@ -398,7 +389,7 @@ export class SupabaseSavingsGoalRepository {
         referencedTable: 'withdrawals',
       })
       .order('id', { referencedTable: 'withdrawals' })
-      .single();
+      .maybeSingle();
   }
 
   async applyDeletion(
@@ -425,13 +416,24 @@ export class SupabaseSavingsGoalRepository {
 
   /** Throws SAVINGS_GOAL_NOT_FOUND for a missing or foreign goal. */
   async findLedger(id: string): Promise<SavingsGoalLedger> {
-    const { data, error } = await this.selectLedgers().eq('id', id).single();
+    const { data, error } = await this.selectLedgers()
+      .eq('id', id)
+      .maybeSingle();
 
-    if (error || !data) {
-      throw this.savingsGoalReadError(error, id, {
-        operation: 'getSavingsGoalLedger',
-        entityId: id,
-      });
+    const context = { operation: 'getSavingsGoalLedger', entityId: id };
+    if (error) {
+      throw queryFailed(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        error,
+        context,
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+        { id },
+        context,
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
@@ -561,13 +563,25 @@ export class SupabaseSavingsGoalRepository {
         ascending: false,
         referencedTable: 'lines.transactions',
       })
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      throw this.savingsGoalReadError(error, goalId, {
-        operation: 'findSavingsGoalContributions',
-        entityId: goalId,
-      });
+    const context = {
+      operation: 'findSavingsGoalContributions',
+      entityId: goalId,
+    };
+    if (error) {
+      throw queryFailed(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        error,
+        context,
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+        { id: goalId },
+        context,
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);

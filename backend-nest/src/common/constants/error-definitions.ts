@@ -93,10 +93,6 @@ export const ERROR_DEFINITIONS = defineErrors({
     message: () => 'Client key verification failed',
     httpStatus: HttpStatus.BAD_REQUEST,
   },
-  ENCRYPTION_DECRYPT_FAILED: {
-    message: () => 'Unable to process encrypted data',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   ENCRYPTION_SAME_KEY: {
     message: () => 'New client key must be different from the old one',
     httpStatus: HttpStatus.BAD_REQUEST,
