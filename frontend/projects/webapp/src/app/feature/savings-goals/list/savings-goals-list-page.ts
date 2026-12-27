@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MoneyCache } from '@core/cache/money-cache';
+import { SAVINGS_GOAL_LIST_KEY } from '@core/savings-goal/savings-goal-resources';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { BaseLoading } from '@ui/loading';
@@ -106,6 +108,10 @@ export default class SavingsGoalsListPage {
   protected readonly store = inject(SavingsGoalStore);
   readonly #dialogs = inject(SavingsGoalsDialogService);
   readonly #toasts = inject(Toasts);
+
+  constructor() {
+    inject(MoneyCache).opened(SAVINGS_GOAL_LIST_KEY);
+  }
 
   protected async onCreate(): Promise<void> {
     const result = await this.#dialogs.openCreate();

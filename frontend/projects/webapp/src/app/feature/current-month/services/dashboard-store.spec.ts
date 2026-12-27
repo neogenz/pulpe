@@ -223,6 +223,32 @@ describe('DashboardStore - the month is found through the list', () => {
 
     await vi.waitFor(() => expect(store.budget()?.id).toBe('july'));
   });
+
+  it('should not call the month of the new period missing when the list cannot be read again', async () => {
+    const now = new Date(FIXED_DATE);
+    const { store, budgetApi } = await setupWithBudgetAndWait(
+      juneBudget(),
+      [],
+      [],
+      now,
+    );
+    budgetApi.getAllBudgets$.mockReturnValue(
+      throwError(() => new Error('offline')),
+    );
+    const seen = new Set<boolean>();
+    TestBed.runInInjectionContext(() =>
+      effect(() => seen.add(store.isBudgetMissing())),
+    );
+
+    now.setMonth(6);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await vi.waitFor(() => expect(store.error()).toBeDefined());
+    TestBed.tick();
+    expect(store.budget()).toBeFalsy();
+    expect([...seen]).toEqual([false]);
+  });
 });
 
 // ── Section 1: Business Scenarios ──
@@ -2246,16 +2272,6 @@ describe('DashboardStore - A month without totals', () => {
     expect(store.historyData()).toEqual([]);
     expect(store.upcomingBudgetsData()[0].income).toBeNull();
     expect(store.error()).toBeUndefined();
-  });
-
-  it('should not hide the charts for a month older than what they draw', async () => {
-    const { store } = await setupWithHistory([
-      unreadable(12, 2024),
-      { month: 6, year: 2025 },
-    ]);
-
-    await vi.waitFor(() => expect(store.historyData()).toHaveLength(1));
-    expect(store.hasHistoryError()).toBe(false);
   });
 });
 

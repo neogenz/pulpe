@@ -398,7 +398,7 @@ describe('full budget list', () => {
     ['prévision', addLine],
     ['movement', addTransaction],
   ])(
-    'keeps the stored balance of the only month holding an unreadable %s',
+    'keeps the stored balance and counts 0 in the totals of the only month holding an unreadable %s',
     async (_case, add) => {
       addMonthsStoredAt10(3);
       add('2026-02', { kind: 'expense', amount: UNREADABLE });
@@ -413,11 +413,13 @@ describe('full budget list', () => {
       expect(warn.mock.calls.map(([context]) => context.budgetId)).toEqual([
         '2026-02',
       ]);
-      expect(budgets.map((b) => 'totalExpenses' in b)).toEqual([
-        true,
-        false,
-        true,
-      ]);
+      expect(
+        budgets.map(({ totalIncome, totalExpenses, totalSavings }) => [
+          cents(totalIncome),
+          cents(totalExpenses),
+          cents(totalSavings),
+        ]),
+      ).toEqual(Array(3).fill([10000, 4000, 0]));
     },
   );
 

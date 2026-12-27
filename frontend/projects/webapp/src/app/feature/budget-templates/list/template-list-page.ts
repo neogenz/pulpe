@@ -10,6 +10,8 @@ import { ListSettleDirective } from '@ui/list-settle';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { TemplatesError } from '../components/templates-error';
+import { TEMPLATE_LIST_KEY } from '@core/budget-template/template-list-resource';
+import { MoneyCache } from '@core/cache/money-cache';
 import { trackLoading } from '@core/loading/loading-indicator';
 
 @Component({
@@ -146,6 +148,7 @@ export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
 
   constructor() {
+    inject(MoneyCache).opened(TEMPLATE_LIST_KEY);
     const { isLoading, isInitialLoading } = this.store.budgetTemplates;
     trackLoading(() => isLoading() && !isInitialLoading());
   }

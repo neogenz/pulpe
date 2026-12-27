@@ -50,7 +50,7 @@ export interface SeparatedAccountSection {
   transactions: Transaction[];
 }
 
-/** A month of the full list; its totals are absent when one of its amounts could not be read. */
+/** A month of the full list; its totals are absent when the movements could not be read. */
 export type ListedBudget = Budget &
   Pick<BudgetMonthSummary, 'remaining'> &
   Partial<

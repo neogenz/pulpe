@@ -76,7 +76,7 @@ export class SecretField {
   readonly testId = input.required<string>();
   /**
    * Text of each kind of error, the most useful first: only one shows, once the
-   * field is touched. An error that carries its own message needs no entry.
+   * field is touched.
    */
   readonly errors = input<Readonly<Record<string, string>>>({});
   readonly placeholder = input('');
@@ -95,8 +95,6 @@ export class SecretField {
     const kind = Object.keys(this.errors()).find((k) =>
       errors.some((error) => error.kind === k),
     );
-    return kind
-      ? this.errors()[kind]
-      : errors.find((error) => error.message)?.message;
+    return kind && this.errors()[kind];
   });
 }

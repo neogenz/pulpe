@@ -40,6 +40,23 @@ describe('MoneyCache', () => {
     expect(freshOf(LISTS)).toEqual(LISTS);
   });
 
+  it('asks again for a list read before its page opens, unless it was read a moment ago', () => {
+    const list = ['budget', 'list'];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      cache.set(list, ['january']);
+
+      cache.opened(list);
+      expect(cache.get(list)?.fresh).toBe(true);
+
+      vi.setSystemTime(Date.now() + 5_000);
+      cache.opened(list);
+      expect(cache.get(list)).toEqual({ data: ['january'], fresh: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the figures of a page left open for an hour when something is written', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

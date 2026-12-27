@@ -485,6 +485,31 @@ describe('CreateAllocatedTransactionForm — currency create rules', () => {
     expect(component['conversionError']()).toBe(true);
   });
 
+  it('should send nothing once closed while the rate is loading', async () => {
+    let rateArrives!: (conversion: object) => void;
+    const submit = vi.fn().mockResolvedValue(undefined);
+    const { fixture, component } = setupForm(
+      { ...createFormData(), submit },
+      {
+        convertWithMetadata: vi.fn(
+          () => new Promise((resolve) => (rateArrives = resolve)),
+        ),
+      },
+    );
+    component['model'].update((m) => ({
+      ...m,
+      name: 'Taxi',
+      money: { amount: 20, inputCurrency: 'EUR' },
+    }));
+
+    const submitted = component.submit();
+    fixture.destroy();
+    rateArrives({ convertedAmount: 19, metadata: null });
+    await submitted;
+
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('should omit metadata fields from payload when inputCurrency equals userCurrency', async () => {
     const { component, createdSpy, converter } = setupWithCurrency({
       userCurrency: 'CHF',

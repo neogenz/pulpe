@@ -130,8 +130,8 @@ export class DashboardStore {
   readonly #month = injectBudgetMonth(this.#budgetId);
 
   // ── 4. Selectors ──
-  // The server leaves the totals out of a month whose amounts it could not
-  // read. Such a month is unknown and never counts as 0.
+  // The server leaves the totals out when it could not read the movements. Such
+  // a month is unknown and never counts as 0.
   readonly #monthTotals = computed<HistoryDataPoint[]>(() =>
     (this.#budgets.value() ?? []).flatMap(
       ({ id, month, year, totalIncome, totalExpenses, totalSavings }) =>
@@ -153,9 +153,17 @@ export class DashboardStore {
   /** The month of the current period, its movements included. */
   readonly budget = this.#month.details;
 
-  /** The list answered, and it holds no month for this period. */
+  /**
+   * The list answered, and it holds no month for this period. While it is read
+   * again, or after that failed, the old list proves nothing: the month may
+   * have been created on another device since.
+   */
   readonly isBudgetMissing = computed(
-    () => this.#budgets.value() !== undefined && !this.#budgetId(),
+    () =>
+      this.#budgets.value() !== undefined &&
+      !this.#budgetId() &&
+      !this.#budgets.isLoading() &&
+      !this.#budgets.error(),
   );
 
   readonly transactions = computed<Transaction[]>(
@@ -210,18 +218,14 @@ export class DashboardStore {
       : this.#apiErrorLocalizer.localizeApiError(error);
   });
   // Separate from `error`: a month without totals must not blank a page whose
-  // figures loaded, and its charts would read it as « no budget yet ». Months
-  // older than the charts do not count, or one bad amount would hide them for
-  // good.
-  readonly hasHistoryError = computed(() => {
-    if (this.#budgets.error() !== undefined) return true;
-    const beforeHistory =
-      periodIndex(this.currentBudgetPeriod()) - HISTORY_MONTHS_LIMIT;
-    return (this.#budgets.value() ?? []).some(
-      (budget) =>
-        budget.totalIncome === undefined && periodIndex(budget) > beforeHistory,
-    );
-  });
+  // figures loaded, and its charts would read it as « no budget yet ».
+  readonly hasHistoryError = computed(
+    () =>
+      this.#budgets.error() !== undefined ||
+      (this.#budgets.value() ?? []).some(
+        (budget) => budget.totalIncome === undefined,
+      ),
+  );
 
   readonly isInitialLoading = computed(
     () => this.isLoading() && !this.budget() && !this.isBudgetMissing(),

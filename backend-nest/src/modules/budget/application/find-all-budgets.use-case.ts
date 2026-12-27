@@ -4,11 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BudgetFormulas } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type {
-  Budget,
-  ListedBudget,
-  MonthMovements,
-} from '../domain/budget.entity';
+import type { ListedBudget, MonthMovements } from '../domain/budget.entity';
 
 @Injectable()
 export class FindAllBudgetsUseCase {
@@ -18,7 +14,10 @@ export class FindAllBudgetsUseCase {
     private readonly logger: InfoLogger,
   ) {}
 
-  /** Every month, newest first. The stored balance answers for a month whose movements cannot be read. */
+  /**
+   * Every month, newest first. The stored balance answers for a month whose movements cannot be
+   * read. One amount that cannot counts as 0 in the totals, as it does on the page of the month.
+   */
   async execute(user: AuthenticatedUser): Promise<ListedBudget[]> {
     const [budgets, movements] = await Promise.all([
       this.repo.fetchBudgets(),
@@ -37,38 +36,35 @@ export class FindAllBudgetsUseCase {
 
     return budgets.map((budget) => {
       const { rollover } = BudgetFormulas.calculateRollover(budgets, budget.id);
-      const totals = this.#totalsOf(budget, movements.get(budget.id));
+      const storedBalance = budget.endingBalance ?? 0;
+      const month = movements.get(budget.id);
+      if (!month) return { ...budget, remaining: storedBalance + rollover };
+
+      if (month.hasUnreadableAmount) {
+        this.logger.warn(
+          {
+            budgetId: budget.id,
+            month: budget.month,
+            year: budget.year,
+            operation: 'enrichBudgetsWithRemaining',
+          },
+          'Used the stored ending balance: an amount of this month could not be decrypted',
+        );
+      }
+      const { endingBalance, totalIncome, totalExpenses, totalSavings } =
+        BudgetFormulas.calculateAllMetrics(
+          month.budgetLines,
+          month.transactions,
+        );
       return {
         ...budget,
         remaining:
-          (totals?.endingBalance ?? budget.endingBalance ?? 0) + rollover,
-        ...(totals && {
-          totalIncome: totals.totalIncome,
-          totalExpenses: totals.totalExpenses,
-          totalSavings: totals.totalSavings,
-        }),
+          (month.hasUnreadableAmount ? storedBalance : endingBalance) +
+          rollover,
+        totalIncome,
+        totalExpenses,
+        totalSavings,
       };
     });
-  }
-
-  /** `undefined` when an amount is missing: a partial total would be shown as the real one. */
-  #totalsOf(budget: Budget, month?: MonthMovements) {
-    if (!month) return undefined;
-    if (!month.hasUnreadableAmount) {
-      return BudgetFormulas.calculateAllMetrics(
-        month.budgetLines,
-        month.transactions,
-      );
-    }
-    this.logger.warn(
-      {
-        budgetId: budget.id,
-        month: budget.month,
-        year: budget.year,
-        operation: 'enrichBudgetsWithRemaining',
-      },
-      'Used the stored ending balance: an amount of this month could not be decrypted',
-    );
-    return undefined;
   }
 }

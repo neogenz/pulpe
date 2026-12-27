@@ -143,20 +143,23 @@ describe('DeleteAccountDialog', () => {
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
 
-    it('should set incorrect error on wrong password', async () => {
+    it('should say why the check failed, and let the same password be tried again', async () => {
       mockAuthSession.verifyPassword.mockResolvedValue({
         success: false,
         error: 'Mot de passe incorrect',
       });
-
       component['deleteForm']().value.set({ password: 'wrongPass123' });
 
       await component['confirm']();
 
-      expect(
-        component['deleteForm'].password().getError('incorrect')?.message,
-      ).toBe('Mot de passe incorrect');
+      expect(component['errorMessage']()).toBe('Mot de passe incorrect');
       expect(mockDialogRef.close).not.toHaveBeenCalled();
+
+      mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
+      await component['confirm']();
+
+      expect(mockAuthSession.verifyPassword).toHaveBeenCalledTimes(2);
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
 
     it('should not call validateKey$ for email user', async () => {

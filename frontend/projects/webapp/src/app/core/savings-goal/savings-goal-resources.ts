@@ -4,6 +4,8 @@ import { map } from 'rxjs';
 import { MoneyCache } from '../cache/money-cache';
 import { SavingsGoalApi } from './savings-goal-api';
 
+export const SAVINGS_GOAL_LIST_KEY = ['savings-goals', 'list'];
+
 /** Every goal of the account. Nothing is asked while `isNeeded` is false. */
 export function injectSavingsGoalListResource(
   isNeeded: () => boolean = () => true,
@@ -11,7 +13,7 @@ export function injectSavingsGoalListResource(
   const api = inject(SavingsGoalApi);
   return cachedResource({
     cache: inject(MoneyCache),
-    cacheKey: ['savings-goals', 'list'],
+    cacheKey: SAVINGS_GOAL_LIST_KEY,
     params: () => (isNeeded() ? {} : undefined),
     loader: () => api.getAll$().pipe(map((response) => response.data)),
   });

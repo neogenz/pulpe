@@ -1,4 +1,4 @@
-import { inject, signal } from '@angular/core';
+import { DestroyRef, inject, signal } from '@angular/core';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 
 /**
@@ -10,6 +10,7 @@ export function injectInPlaceSubmit<TRequest>(
   accepted: (request: TRequest) => void,
 ) {
   const errorLocalizer = inject(ApiErrorLocalizer);
+  const destroyRef = inject(DestroyRef);
   const isSending = signal(false);
   const refusal = signal<string | null>(null);
 
@@ -17,8 +18,9 @@ export function injectInPlaceSubmit<TRequest>(
     isSending: isSending.asReadonly(),
     refusal: refusal.asReadonly(),
     async submit(request: TRequest): Promise<void> {
-      // A second submit arriving before the disabled button re-renders is dropped.
-      if (isSending()) return;
+      // A second submit arriving before the disabled button re-renders is dropped,
+      // and so is one whose box was closed while its exchange rate was loading.
+      if (isSending() || destroyRef.destroyed) return;
       isSending.set(true);
       refusal.set(null);
       try {

@@ -29,4 +29,13 @@ export class MoneyCache extends DataCache {
     this.invalidate(['savings-goals', 'withdrawal-options']);
     this.invalidate(['assets']);
   }
+
+  /**
+   * When a list page opens: another device may have changed what was read earlier.
+   * A list read a moment ago, by the preload, is not asked for twice.
+   */
+  opened(listKey: string[]): void {
+    const stored = this.get(listKey, { staleTime: 1_000 });
+    if (stored && !stored.fresh) this.invalidate(listKey);
+  }
 }

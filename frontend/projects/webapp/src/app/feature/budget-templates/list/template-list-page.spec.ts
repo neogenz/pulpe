@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { MoneyCache } from '@core/cache/money-cache';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
@@ -10,6 +10,10 @@ import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import TemplateListPage from './template-list-page';
 
 describe('TemplateListPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function render(getAll$: () => unknown) {
     TestBed.configureTestingModule({
       providers: [
@@ -47,6 +51,19 @@ describe('TemplateListPage', () => {
     expect(isShown('templates-list')).toBe(true);
     expect(isShown('templates-loading')).toBe(false);
     expect(TestBed.inject(LoadingIndicator).isLoading()).toBe(true);
+  });
+
+  it('should ask for the list once on the first visit, and again on the next', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const getAll$ = vi.fn(() => of({ data: [createMockBudgetTemplate()] }));
+    const { fixture } = await render(getAll$);
+    expect(getAll$).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    vi.setSystemTime(5_000);
+    await TestBed.createComponent(TemplateListPage).whenStable();
+
+    expect(getAll$).toHaveBeenCalledTimes(2);
   });
 
   it('should offer a retry when the list cannot be loaded', async () => {
