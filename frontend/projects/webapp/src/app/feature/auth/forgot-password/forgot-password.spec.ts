@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { Logger } from '@core/logging/logger';
 import ForgotPassword from './forgot-password';
 
 describe('ForgotPassword', () => {
+  let fixture: ComponentFixture<ForgotPassword>;
   let component: ForgotPassword;
   let mockAuthSession: {
     resetPasswordForEmail: ReturnType<typeof vi.fn>;
@@ -35,7 +36,8 @@ describe('ForgotPassword', () => {
       ],
     }).compileComponents();
 
-    component = TestBed.createComponent(ForgotPassword).componentInstance;
+    fixture = TestBed.createComponent(ForgotPassword);
+    component = fixture.componentInstance;
   });
 
   function fillValidForm(): void {
@@ -58,6 +60,16 @@ describe('ForgotPassword', () => {
           .errors()
           .map((error) => error.kind),
       ).toEqual(errors);
+    });
+
+    it('should say that the address is not valid', async () => {
+      component['form'].email().value.set('invalid-email');
+      component['form'].email().markAsTouched();
+      await fixture.whenStable();
+
+      expect(
+        fixture.nativeElement.querySelector('mat-error')?.textContent.trim(),
+      ).toBe('Cette adresse email ne semble pas valide');
     });
   });
 

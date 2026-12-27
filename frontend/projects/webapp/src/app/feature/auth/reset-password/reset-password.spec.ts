@@ -304,13 +304,21 @@ describe('ResetPassword', () => {
       expect(mockAuthSessionService.updatePassword).not.toHaveBeenCalled();
     });
 
-    it('should show validation errors when submitting invalid form', async () => {
-      await submitFormViaDom();
-      fixture.detectChanges();
+    it.each([
+      ['', 'Ton nouveau mot de passe est nécessaire'],
+      ['short', '8 caractères minimum'],
+    ])(
+      'should say what is wrong with the new password "%s"',
+      async (password, message) => {
+        await fillFormViaDom(password, password);
+        await submitFormViaDom();
+        fixture.detectChanges();
 
-      const matErrors = fixture.nativeElement.querySelectorAll('mat-error');
-      expect(matErrors.length).toBeGreaterThan(0);
-    });
+        expect(
+          fixture.nativeElement.querySelector('mat-error')?.textContent.trim(),
+        ).toBe(message);
+      },
+    );
   });
 
   describe('onSubmit - Valid Form', () => {

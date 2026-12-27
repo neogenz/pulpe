@@ -85,6 +85,22 @@ describe('NameCell', () => {
     ).toBeNull();
   });
 
+  it('shows a padlock only on a forecast that the template no longer changes', async () => {
+    const icons = (): string[] =>
+      Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('mat-icon'),
+      ).map((icon) => icon.textContent!.trim());
+    await fixture.whenStable();
+    expect(icons()).not.toContain('lock');
+
+    fixture.componentRef.setInput('line', {
+      ...linkedLine,
+      metadata: { ...linkedLine.metadata, isPropagationLocked: true },
+    });
+    await fixture.whenStable();
+    expect(icons()).toContain('lock');
+  });
+
   describe('savings-goal source (PUL-329)', () => {
     const LONG_NAME =
       'Objectif de rénovation complète de la cuisine et de la salle de bain';

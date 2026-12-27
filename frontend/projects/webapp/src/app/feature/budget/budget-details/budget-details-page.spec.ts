@@ -158,6 +158,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   let fixture: ComponentFixture<BudgetDetailsPage>;
   let isViewedMonthFuture: ReturnType<typeof signal<boolean>>;
   let isViewingCurrentPeriod: ReturnType<typeof signal<boolean>>;
+  let payDayOfMonth: ReturnType<typeof signal<number | null>>;
   const isStale = signal(false);
   let store: {
     deletionImpact: ReturnType<typeof vi.fn>;
@@ -188,6 +189,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   ): Promise<void> => {
     isViewedMonthFuture = signal(true);
     isViewingCurrentPeriod = signal(true);
+    payDayOfMonth = signal<number | null>(1);
     store = {
       createAllocatedTransaction: vi.fn(),
       toggleTransactionCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
@@ -235,7 +237,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
           useValue: {
             currency: signal('CHF'),
             locale: signal('fr'),
-            payDayOfMonth: signal(1),
+            payDayOfMonth,
           },
         },
         {
@@ -320,6 +322,18 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       expect(query('budget-reconcile-button') !== null).toBe(isCurrent);
     },
   );
+
+  it('shows the period only when the pay day is not the first of the month', async () => {
+    const periodShown = async (payDay: number | null) => {
+      payDayOfMonth.set(payDay);
+      await fixture.whenStable();
+      return query('budget-period-display')?.textContent.trim();
+    };
+
+    expect(await periodShown(null)).toBeUndefined();
+    expect(await periodShown(1)).toBeUndefined();
+    expect(await periodShown(27)).toBe('27 oct. - 26 nov.');
+  });
 
   it('hands its two forecast shortcuts over to the list of items', () => {
     const child = <T>(type: Type<T>): T =>

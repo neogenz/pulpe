@@ -84,7 +84,7 @@ decision is routed, the workspace runs `build` and unit tests with
   `Feature Tests`) explicitly in one runner — Playwright parallelizes internally
   with a single checkout, pnpm install, Chromium and Angular `webServer`. One
   artifact set (report, JUnit, traces, screenshots, videos) is uploaded on
-  every outcome; `Chromium - Smoke` never runs implicitly.
+  every outcome.
 - `automation` runs the root gate that lives outside the packages
   (`pnpm quality:automation`: automation formatting plus the CI, release,
   routing, and lexicon invariant tests) when the workspace does not run — the

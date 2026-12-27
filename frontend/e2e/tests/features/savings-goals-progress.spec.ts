@@ -8,6 +8,7 @@ import {
   type SavingsGoalPlanMonth,
   type SavingsGoalProgress,
 } from 'pulpe-shared';
+import { mockJson } from '../../utils/api';
 
 /**
  * PUL-8 (CA10-CA12): track a savings goal progression.
@@ -173,27 +174,18 @@ test.describe('Savings goal progression (PUL-8)', () => {
     authenticatedPage: page,
   }) => {
     // Registered after the global fixture mocks → matched first (LIFO).
-    await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: progress }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: contributions }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [goal] }),
-      }),
-    );
+    await mockJson(page, '**/api/v1/savings-goals/*/progress', {
+      success: true,
+      data: progress,
+    });
+    await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+      success: true,
+      data: contributions,
+    });
+    await mockJson(page, '**/api/v1/savings-goals', {
+      success: true,
+      data: [goal],
+    });
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/savings-goals');
@@ -320,27 +312,18 @@ test.describe('Savings goal progression (PUL-8)', () => {
         ],
       } satisfies SavingsGoalProgress;
 
-      await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: targetProgress }),
-        }),
-      );
-      await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        }),
-      );
-      await page.route('**/api/v1/savings-goals', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [targetGoal] }),
-        }),
-      );
+      await mockJson(page, '**/api/v1/savings-goals/*/progress', {
+        success: true,
+        data: targetProgress,
+      });
+      await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+        success: true,
+        data: [],
+      });
+      await mockJson(page, '**/api/v1/savings-goals', {
+        success: true,
+        data: [targetGoal],
+      });
 
       await page.goto('/savings-goals');
       await page.getByTestId(`savings-goal-${GOAL_ID}`).click();
@@ -438,27 +421,18 @@ test.describe('Savings goal progression (PUL-8)', () => {
       ],
     } satisfies SavingsGoalProgress;
 
-    await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: futureProgress }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [futureGoal] }),
-      }),
-    );
+    await mockJson(page, '**/api/v1/savings-goals/*/progress', {
+      success: true,
+      data: futureProgress,
+    });
+    await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+      success: true,
+      data: [],
+    });
+    await mockJson(page, '**/api/v1/savings-goals', {
+      success: true,
+      data: [futureGoal],
+    });
 
     await page.goto('/savings-goals');
     await page.getByTestId(`savings-goal-${GOAL_ID}`).click();
@@ -587,41 +561,24 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
         },
       } satisfies SavingsGoalDeletionImpact;
 
-      await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: progressFor(currentGoal!),
-          }),
-        }),
-      );
-      await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        }),
-      );
-      await page.route(
+      await mockJson(page, '**/api/v1/savings-goals/*/progress', () => ({
+        success: true,
+        data: progressFor(currentGoal!),
+      }));
+      await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+        success: true,
+        data: [],
+      });
+      await mockJson(
+        page,
         `**/api/v1/savings-goals/${scenario.id}/deletion-impact`,
-        (route) =>
-          route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ success: true, data: deletionImpact }),
-          }),
+        { success: true, data: deletionImpact },
       );
       await page.route(
         `**/api/v1/savings-goals/${scenario.id}/deletion`,
         (route) => {
           currentGoal = null;
-          return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ success: true, message: 'deleted' }),
-          });
+          return route.fulfill({ json: { success: true, message: 'deleted' } });
         },
       );
       await page.route(/\/api\/v1\/savings-goals(?:\?.*)?$/, (route) => {
@@ -643,17 +600,14 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
           };
           return route.fulfill({
             status: 201,
-            contentType: 'application/json',
-            body: JSON.stringify({ success: true, data: currentGoal }),
+            json: { success: true, data: currentGoal },
           });
         }
         return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
+          json: {
             success: true,
             data: currentGoal ? [currentGoal] : [],
-          }),
+          },
         });
       });
       await page.route(
@@ -686,17 +640,13 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
               updatedAt: '2026-01-02T00:00:00.000Z',
             };
             return route.fulfill({
-              status: 200,
-              contentType: 'application/json',
-              body: JSON.stringify({ success: true, data: currentGoal }),
+              json: { success: true, data: currentGoal },
             });
           }
           if (route.request().method() === 'DELETE') {
             currentGoal = null;
             return route.fulfill({
-              status: 200,
-              contentType: 'application/json',
-              body: JSON.stringify({ success: true, message: 'deleted' }),
+              json: { success: true, message: 'deleted' },
             });
           }
           return route.fallback();
@@ -838,18 +788,13 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
     const validGoalId = '00000000-0000-4000-a000-000000000314';
     await page.route(/\/api\/v1\/savings-goals(?:\?.*)?$/, (route) => {
       if (route.request().method() !== 'POST') {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
+        return route.fulfill({ json: { success: true, data: [] } });
       }
       writeCount += 1;
       const payload = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({
         status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           success: true,
           data: {
             id: validGoalId,
@@ -863,7 +808,7 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
             createdAt: '2026-01-01T00:00:00.000Z',
             updatedAt: '2026-01-01T00:00:00.000Z',
           },
-        }),
+        },
       });
     });
 
@@ -890,17 +835,12 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
     let createPayload: Record<string, unknown> | null = null;
     await page.route(/\/api\/v1\/savings-goals(?:\?.*)?$/, (route) => {
       if (route.request().method() !== 'POST') {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
+        return route.fulfill({ json: { success: true, data: [] } });
       }
       createPayload = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({
         status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           success: true,
           data: {
             id: '00000000-0000-4000-a000-000000000315',
@@ -914,7 +854,7 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
             createdAt: '2026-01-01T00:00:00.000Z',
             updatedAt: '2026-01-01T00:00:00.000Z',
           },
-        }),
+        },
       });
     });
 
@@ -974,30 +914,18 @@ test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
     };
     const futureLineBatches = options.futureLineBatches ?? [[futureLine]];
 
-    await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: progressFor(state.goal),
-        }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      }),
-    );
-    await page.route(/\/api\/v1\/savings-goals(?:\?.*)?$/, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [state.goal] }),
-      }),
-    );
+    await mockJson(page, '**/api/v1/savings-goals/*/progress', () => ({
+      success: true,
+      data: progressFor(state.goal),
+    }));
+    await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+      success: true,
+      data: [],
+    });
+    await mockJson(page, /\/api\/v1\/savings-goals(?:\?.*)?$/, () => ({
+      success: true,
+      data: [state.goal],
+    }));
     await page.route(
       new RegExp(`/api/v1/savings-goals/${GOAL_ID}/future-lines(?:\\?.*)?$`),
       (route) => {
@@ -1013,11 +941,7 @@ test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
             Math.min(state.previewCount, futureLineBatches.length - 1)
           ];
         state.previewCount += 1;
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: lines }),
-        });
+        return route.fulfill({ json: { success: true, data: lines } });
       },
     );
     await page.route(
@@ -1029,12 +953,10 @@ test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
         );
         state.generationStopCount += 1;
         return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
+          json: {
             success: true,
             data: { affectedCount: 1 },
-          }),
+          },
         });
       },
     );
@@ -1051,24 +973,19 @@ test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
         if (options.conflictOnce && state.patchPayloads.length === 1) {
           return route.fulfill({
             status: 409,
-            contentType: 'application/json',
-            body: JSON.stringify({
+            json: {
               success: false,
               statusCode: 409,
               error: 'Conflict',
               code: API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
               message: 'Candidates drifted',
-            }),
+            },
           });
         }
         const { reconciliation: _wireOnly, ...persistedUpdates } =
           requestPayload;
         state.goal = { ...state.goal, ...persistedUpdates };
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: state.goal }),
-        });
+        return route.fulfill({ json: { success: true, data: state.goal } });
       },
     );
     return state;
@@ -1078,6 +995,8 @@ test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
     page: Page,
     status?: 'PAUSED' | 'COMPLETED',
   ) {
+    // The date picker refuses past days, so July 2027 has to stay ahead.
+    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00'));
     await page.goto('/savings-goals');
     await page.getByTestId(`savings-goal-${GOAL_ID}`).click();
     await page.getByTestId('edit-savings-goal-button').click();

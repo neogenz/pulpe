@@ -105,12 +105,7 @@ async function installGoalWorld(
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
-    const json = (body: unknown) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+    const json = (body: unknown) => route.fulfill({ json: body });
 
     if (path.endsWith('/users/settings') && method === 'GET') {
       return json({
@@ -585,12 +580,7 @@ async function installPlannedGoalWorld(
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
-    const json = (body: unknown) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+    const json = (body: unknown) => route.fulfill({ json: body });
 
     if (path.endsWith('/users/settings') && method === 'GET') {
       return json({
@@ -772,14 +762,13 @@ async function installPlannedGoalWorld(
       if (payload.amount > confirmedOf(world)) {
         return route.fulfill({
           status: 400,
-          contentType: 'application/json',
-          body: JSON.stringify({
+          json: {
             success: false,
             statusCode: 400,
             error: 'BadRequest',
             code: API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
             message: 'Insufficient balance',
-          }),
+          },
         });
       }
       const income = createTransactionMock(payload.id, CURRENT_BUDGET.id, {

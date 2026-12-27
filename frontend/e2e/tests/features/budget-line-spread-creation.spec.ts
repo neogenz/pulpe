@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/test-fixtures';
 import { createBudgetLineMock, TEST_UUIDS } from '../../helpers/api-mocks';
 import type { BudgetDetailsResponse } from 'pulpe-shared';
+import { mockJson } from '../../utils/api';
 
 /**
  * Dual-mode additive spread create (PUL-17): the user picks `total` (default —
@@ -53,13 +54,7 @@ async function openSpreadDialog(
   page: Page,
   budgetDetailsPage: { goto: (id: string) => Promise<void> },
 ): Promise<void> {
-  await page.route('**/api/v1/budgets/*/details', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(detailsMock()),
-    }),
-  );
+  await mockJson(page, '**/api/v1/budgets/*/details', detailsMock());
 
   await budgetDetailsPage.goto(budgetId);
   await page.getByTestId('budget-items-add-line-button').click();
@@ -156,11 +151,7 @@ test.describe('Budget Line Spread Creation (dual mode)', () => {
 
     await authenticatedPage.route('**/api/v1/budget-lines/spread', (route) => {
       if (route.request().method() === 'POST') {
-        void route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify(spreadResponse),
-        });
+        void route.fulfill({ status: 201, json: spreadResponse });
       } else {
         void route.fallback();
       }
@@ -207,16 +198,10 @@ test.describe('Budget Line Spread Creation (dual mode)', () => {
       recurrence: 'one_off',
     });
 
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: { ...detailsMock().data, budgetLines: [recurrent, oneOff] },
-        }),
-      }),
-    );
+    await mockJson(authenticatedPage, '**/api/v1/budgets/*/details', {
+      success: true,
+      data: { ...detailsMock().data, budgetLines: [recurrent, oneOff] },
+    });
 
     await budgetDetailsPage.goto(budgetId);
 

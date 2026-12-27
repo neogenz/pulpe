@@ -5,6 +5,8 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
+import { seedStorage } from '../../utils/auth-bypass';
 
 test.describe('Transaction Check Independence (Scenario 5.10)', () => {
   const budgetId = TEST_UUIDS.BUDGET_1;
@@ -72,25 +74,17 @@ test.describe('Transaction Check Independence (Scenario 5.10)', () => {
     }
 
     // Show all items (not just unchecked)
-    await authenticatedPage.addInitScript(() => {
-      const entry = {
-        version: 1,
-        data: false,
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(
-        'pulpe-budget-show-only-unchecked',
-        JSON.stringify(entry),
-      );
-    });
+    await seedStorage(
+      authenticatedPage,
+      'pulpe-budget-show-only-unchecked',
+      false,
+    );
 
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(buildMockResponse()),
-      });
-    });
+    await mockJson(
+      authenticatedPage,
+      '**/api/v1/budgets/*/details',
+      buildMockResponse,
+    );
 
     // Mock toggle-check for each transaction
     for (const tx of allTransactions) {
@@ -100,15 +94,14 @@ test.describe('Transaction Check Independence (Scenario 5.10)', () => {
           checkedTxIds.add(tx.id);
           void route.fulfill({
             status: 201,
-            contentType: 'application/json',
-            body: JSON.stringify({
+            json: {
               success: true,
               data: {
                 ...tx,
                 checkedAt: checkedTimestamp,
                 updatedAt: checkedTimestamp,
               },
-            }),
+            },
           });
         },
       );
@@ -122,8 +115,7 @@ test.describe('Transaction Check Independence (Scenario 5.10)', () => {
         envelopeToggleCalled = true;
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: envelopeLine }),
+          json: { success: true, data: envelopeLine },
         });
       },
     );

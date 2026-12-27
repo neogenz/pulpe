@@ -91,6 +91,13 @@ describe('EnterVaultCode', () => {
     ) as HTMLInputElement;
   }
 
+  function shownError(): string | undefined {
+    fixture.detectChanges();
+    return fixture.nativeElement
+      .querySelector('[role="alert"] span')
+      ?.textContent.trim();
+  }
+
   describe('Component Structure', () => {
     it('should render vault code input and remember device checkbox', () => {
       const codeInput = fixture.nativeElement.querySelector(
@@ -342,9 +349,7 @@ describe('EnterVaultCode', () => {
       await triggerAutoSubmit();
 
       await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Ce code ne semble pas correct',
-        ),
+        expect(shownError()).toContain('Ce code ne semble pas correct'),
       );
     });
 
@@ -385,7 +390,7 @@ describe('EnterVaultCode', () => {
       await triggerAutoSubmit();
 
       await vi.waitFor(() =>
-        expect(component['errorMessage']()).toBe(
+        expect(shownError()).toBe(
           'Trop de tentatives, patiente quelques minutes',
         ),
       );
@@ -461,8 +466,8 @@ describe('EnterVaultCode', () => {
       const link = fixture.nativeElement.querySelector(
         '[data-testid="lost-code-link"]',
       );
-      expect(link).toBeTruthy();
       expect(link.textContent).toContain('Code perdu');
+      expect(link.getAttribute('href')).toBe('/recover-vault-code');
     });
   });
 

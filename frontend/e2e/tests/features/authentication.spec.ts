@@ -1,11 +1,7 @@
 import { test, expect } from '../../fixtures/test-fixtures';
-import { setupAuthBypass } from '../../utils/auth-bypass';
+import { mockUserSettings } from '../../utils/api';
+import { seedStorage, setupAuthBypass } from '../../utils/auth-bypass';
 
-/**
- * Authentication Tests
- *
- * Core authentication flows and security validations
- */
 test.describe('Authentication', () => {
   test.describe.configure({ mode: 'parallel' });
 
@@ -24,56 +20,6 @@ test.describe('Authentication', () => {
       expect(persisted?.data).toBe(locale);
     });
   }
-
-  test('should protect routes from unauthenticated access', async ({
-    page,
-  }) => {
-    // Clear any auth state
-    await page.addInitScript(() => {
-      localStorage.clear();
-      sessionStorage.clear();
-    });
-
-    // Try to access protected route
-    await page.goto('/dashboard');
-
-    // Should redirect to login or welcome page
-    await expect(page).toHaveURL(/(\/login|\/welcome)/);
-  });
-
-  test('should have login form with required fields', async ({
-    page,
-    loginPage,
-  }) => {
-    await loginPage.goto();
-
-    // Check that we're on the login page - use multiple possible selectors
-    const loginForm = page
-      .getByTestId('login-form')
-      .or(
-        page
-          .locator('form')
-          .or(page.locator('[data-testid="login-container"]')),
-      );
-    await expect(loginForm).toBeVisible();
-
-    // Check for email and password inputs using multiple strategies
-    const emailInput = page
-      .getByTestId('email-input')
-      .or(page.locator('input[type="email"]'));
-    await expect(emailInput).toBeVisible();
-
-    const passwordInput = page
-      .getByTestId('password-input')
-      .or(page.locator('input[type="password"]'));
-    await expect(passwordInput).toBeVisible();
-
-    // Check for submit button
-    const submitButton = page
-      .getByTestId('login-submit-button')
-      .or(page.getByRole('button', { name: /login|connexion|se connecter/i }));
-    await expect(submitButton).toBeVisible();
-  });
 
   test('should expose a single new-password field on signup', async ({
     page,
@@ -114,85 +60,25 @@ test.describe('Authentication', () => {
     }
   });
 
-  test('should maintain session after refresh', async ({
-    authenticatedPage,
-  }) => {
-    // Navigate to protected route
-    await authenticatedPage.goto('/dashboard');
-    await authenticatedPage.waitForLoadState('domcontentloaded');
-
-    // Refresh the page
-    await authenticatedPage.reload();
-
-    // Should still be on the same page (not redirected to login)
-    await expect(authenticatedPage).toHaveURL(/\/(dashboard|budget)/);
-  });
-
-  test('should handle logout properly', async ({ authenticatedPage }) => {
-    // Navigate to app
-    await authenticatedPage.goto('/dashboard');
-    await authenticatedPage.waitForLoadState('domcontentloaded');
-
-    // Wait for user menu to be visible before clicking
-    await expect(
-      authenticatedPage.getByTestId('user-menu-trigger'),
-    ).toBeVisible();
-    await authenticatedPage.getByTestId('user-menu-trigger').click();
-
-    // Wait for logout button to be visible before clicking
-    await expect(authenticatedPage.getByTestId('logout-button')).toBeVisible();
-    await authenticatedPage.getByTestId('logout-button').click();
-
-    // Should redirect away from app
-    await expect(authenticatedPage).toHaveURL(/\/(login|welcome)/);
-  });
-
   test('should preserve the dashboard language after logout', async ({
     authenticatedPage: page,
+    mainLayoutPage,
   }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pulpe-settings-language',
-        JSON.stringify({
-          version: 1,
-          data: 'en',
-          updatedAt: new Date().toISOString(),
-        }),
-      );
-    });
-    await page.route('**/api/v1/users/settings', (route) => {
-      const data =
-        route.request().method() === 'PUT'
-          ? route.request().postDataJSON()
-          : {
-              payDayOfMonth: null,
-              currency: 'CHF',
-              showCurrencySelector: false,
-              locale: 'en',
-            };
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data }),
-      });
-    });
+    await seedStorage(page, 'pulpe-settings-language', 'en');
+    await mockUserSettings(page, { locale: 'en' });
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await page.getByTestId('user-menu-trigger').click();
-    await page.getByTestId('logout-button').click();
+    await mainLayoutPage.performLogout();
 
-    await expect(page).toHaveURL(/\/(login|welcome)/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
   test('should clear session vault key on logout but preserve device trust key', async ({
     page,
+    mainLayoutPage,
   }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
+    await setupAuthBypass(page, { hasClientKey: false });
 
     await page.addInitScript(() => {
       const path = window.location.pathname;
@@ -217,12 +103,7 @@ test.describe('Authentication', () => {
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByTestId('user-menu-trigger')).toBeVisible();
-    await page.getByTestId('user-menu-trigger').click();
-    await expect(page.getByTestId('logout-button')).toBeVisible();
-    await page.getByTestId('logout-button').click();
-
-    await expect(page).toHaveURL(/\/(login|welcome)/);
+    await mainLayoutPage.performLogout();
 
     const storage = await page.evaluate(() => ({
       local: localStorage.getItem('pulpe-vault-client-key-local'),

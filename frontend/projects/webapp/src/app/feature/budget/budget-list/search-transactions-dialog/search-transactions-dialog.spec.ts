@@ -324,6 +324,9 @@ describe('SearchTransactionsDialogComponent', () => {
 
       const text = getVisibleStateText();
       expect(text).toContain('Recherche dans tes budgets');
+      expect(text).toContain(
+        'Saisis au moins 2 caractères ou sélectionne un tag',
+      );
     });
 
     it('should show no-results message when search returns empty', async () => {

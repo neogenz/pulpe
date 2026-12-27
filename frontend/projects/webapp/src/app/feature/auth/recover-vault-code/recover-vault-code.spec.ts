@@ -295,11 +295,12 @@ describe('RecoverVaultCode', () => {
         throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Clé de récupération invalide',
-        ),
-      );
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          fixture.nativeElement.querySelector('[role="alert"]').textContent,
+        ).toContain('Clé de récupération invalide');
+      });
     });
 
     it('should show generic error message on non-400 error', async () => {
@@ -479,12 +480,11 @@ describe('RecoverVaultCode', () => {
       const recoveryInput = fixture.nativeElement.querySelector(
         '[data-testid="recovery-key-input"]',
       ) as HTMLInputElement;
-      recoveryInput.value = 'ABCDEFGHIJKLMNOPQRST';
+      recoveryInput.value = 'abcd2345efgh';
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].recoveryKey().value();
-      expect(formValue).toContain('-');
+      expect(recoveryInput.value).toBe('ABCD-2345-EFGH');
     });
 
     it('should take a refused character off the input', () => {
@@ -541,12 +541,19 @@ describe('RecoverVaultCode', () => {
   });
 
   describe('Back button navigation', () => {
-    it('should have back button with "Retour" text', () => {
-      const buttons = fixture.nativeElement.querySelectorAll('button');
-      const backButton = Array.from(buttons as NodeListOf<Element>).find(
-        (btn) => btn.textContent?.includes('Retour'),
+    it('should go back to the PIN entry from "Retour"', () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi
+        .spyOn(router, 'navigateByUrl')
+        .mockResolvedValue(true);
+      const buttons: HTMLButtonElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('button'),
       );
-      expect(backButton).toBeTruthy();
+      buttons.find((button) => button.textContent?.includes('Retour'))?.click();
+
+      expect(String(navigateByUrl.mock.calls[0]?.[0])).toBe(
+        '/enter-vault-code',
+      );
     });
   });
 });

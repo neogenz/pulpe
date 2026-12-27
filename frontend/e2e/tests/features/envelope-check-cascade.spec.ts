@@ -5,6 +5,8 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
+import { seedStorage } from '../../utils/auth-bypass';
 
 test.describe('Envelope Check/Uncheck Cascade', () => {
   const budgetId = TEST_UUIDS.BUDGET_1;
@@ -38,13 +40,11 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       ],
     });
 
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockResponse),
-      });
-    });
+    await mockJson(
+      authenticatedPage,
+      '**/api/v1/budgets/*/details',
+      mockResponse,
+    );
 
     const togglePromise = authenticatedPage.waitForRequest(
       (req) =>
@@ -57,8 +57,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       (route) => {
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: checkedLine }),
+          json: { success: true, data: checkedLine },
         });
       },
     );
@@ -99,17 +98,11 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
 
     // By default isShowingOnlyUnchecked is true, so we need to disable it
     // to see checked items. StorageService uses versioned format.
-    await authenticatedPage.addInitScript(() => {
-      const entry = {
-        version: 1,
-        data: false,
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(
-        'pulpe-budget-show-only-unchecked',
-        JSON.stringify(entry),
-      );
-    });
+    await seedStorage(
+      authenticatedPage,
+      'pulpe-budget-show-only-unchecked',
+      false,
+    );
 
     const initialMockResponse = createBudgetDetailsMock(budgetId, {
       budgetLines: [
@@ -134,15 +127,9 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
     });
 
     let toggled = false;
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          toggled ? updatedMockResponse : initialMockResponse,
-        ),
-      });
-    });
+    await mockJson(authenticatedPage, '**/api/v1/budgets/*/details', () =>
+      toggled ? updatedMockResponse : initialMockResponse,
+    );
 
     await authenticatedPage.route(
       `**/api/v1/budget-lines/${TEST_UUIDS.LINE_1}/toggle-check`,
@@ -150,8 +137,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
         toggled = true;
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: uncheckedLine }),
+          json: { success: true, data: uncheckedLine },
         });
       },
     );
@@ -269,26 +255,16 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
     });
 
     // Show all items (not just unchecked). StorageService uses versioned format.
-    await authenticatedPage.addInitScript(() => {
-      const entry = {
-        version: 1,
-        data: false,
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(
-        'pulpe-budget-show-only-unchecked',
-        JSON.stringify(entry),
-      );
-    });
+    await seedStorage(
+      authenticatedPage,
+      'pulpe-budget-show-only-unchecked',
+      false,
+    );
 
     let toggled = false;
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(toggled ? updatedMockResponse : mockResponse),
-      });
-    });
+    await mockJson(authenticatedPage, '**/api/v1/budgets/*/details', () =>
+      toggled ? updatedMockResponse : mockResponse,
+    );
 
     await authenticatedPage.route(
       `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`,
@@ -296,8 +272,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
         toggled = true;
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: checkedLine2 }),
+          json: { success: true, data: checkedLine2 },
         });
       },
     );
@@ -366,13 +341,11 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       ],
     });
 
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockResponse),
-      });
-    });
+    await mockJson(
+      authenticatedPage,
+      '**/api/v1/budgets/*/details',
+      mockResponse,
+    );
 
     const checkedLine = createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
       name: 'Courses',
@@ -386,8 +359,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       (route) => {
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: checkedLine }),
+          json: { success: true, data: checkedLine },
         });
       },
     );
@@ -424,17 +396,12 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       },
     );
 
-    await authenticatedPage.route(
+    await mockJson(
+      authenticatedPage,
       `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/check-transactions`,
-      (route) => {
-        void route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: [checkedTx1, checkedTx2],
-          }),
-        });
+      {
+        success: true,
+        data: [checkedTx1, checkedTx2],
       },
     );
 
@@ -487,13 +454,11 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       ],
     });
 
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockResponse),
-      });
-    });
+    await mockJson(
+      authenticatedPage,
+      '**/api/v1/budgets/*/details',
+      mockResponse,
+    );
 
     const checkedLine = createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
       name: 'Courses',
@@ -513,8 +478,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       (route) => {
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: checkedLine }),
+          json: { success: true, data: checkedLine },
         });
       },
     );
@@ -525,11 +489,7 @@ test.describe('Envelope Check/Uncheck Cascade', () => {
       `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/check-transactions`,
       (route) => {
         cascadeCalled = true;
-        void route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
+        void route.fulfill({ json: { success: true, data: [] } });
       },
     );
 

@@ -4,6 +4,7 @@ import type {
   SavingsGoalDeletionImpact,
   SavingsGoalProgress,
 } from 'pulpe-shared';
+import { mockJson } from '../../utils/api';
 
 const GOAL_ID = '00000000-0000-4000-8000-000000000501';
 const USER_ID = '00000000-0000-4000-8000-000000000502';
@@ -132,46 +133,27 @@ test('deletes a savings goal from its impact preview', async ({
     }
   });
 
-  await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: progress }),
-    }),
-  );
-  await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [] }),
-    }),
-  );
-  await page.route('**/api/v1/savings-goals/*/deletion-impact', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: impact }),
-    }),
-  );
+  await mockJson(page, '**/api/v1/savings-goals/*/progress', {
+    success: true,
+    data: progress,
+  });
+  await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+    success: true,
+    data: [],
+  });
+  await mockJson(page, '**/api/v1/savings-goals/*/deletion-impact', {
+    success: true,
+    data: impact,
+  });
   await page.route('**/api/v1/savings-goals/*/deletion', async (route) => {
     deletionPayload = route.request().postDataJSON();
     goalDeleted = true;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, message: 'Deleted' }),
-    });
+    await route.fulfill({ json: { success: true, message: 'Deleted' } });
   });
-  await page.route('**/api/v1/savings-goals', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: goalDeleted ? [] : [goal],
-      }),
-    }),
-  );
+  await mockJson(page, '**/api/v1/savings-goals', () => ({
+    success: true,
+    data: goalDeleted ? [] : [goal],
+  }));
 
   await page.goto('/savings-goals');
   await page.getByTestId(`savings-goal-${GOAL_ID}`).click();

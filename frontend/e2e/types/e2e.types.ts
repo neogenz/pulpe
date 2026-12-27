@@ -1,5 +1,3 @@
-export { type E2EWindow } from '../../projects/webapp/src/app/core/auth';
-
 /**
  * Minimal user shape for E2E mocks
  */

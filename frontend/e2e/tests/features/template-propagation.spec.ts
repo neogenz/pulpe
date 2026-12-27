@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/test-fixtures';
 import { TEST_CONFIG } from '../../config/test-config';
 import { TEST_UUIDS } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
 
 test.describe('Template propagation choices', () => {
   const templateDetailUrl = `/budget-templates/details/${TEST_CONFIG.TEMPLATES.DEFAULT.id}`;
@@ -10,26 +11,20 @@ test.describe('Template propagation choices', () => {
   const usageEndpoint = '**/api/v1/budget-templates/*/usage';
 
   async function mockTemplateUsageAsActive(page: Page) {
-    await page.route(usageEndpoint, (route) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            isUsed: true,
-            budgetCount: 1,
-            budgets: [
-              {
-                id: TEST_UUIDS.BUDGET_2,
-                month: 1,
-                year: 2025,
-                description: 'Budget futur',
-              },
-            ],
+    await mockJson(page, usageEndpoint, {
+      success: true,
+      data: {
+        isUsed: true,
+        budgetCount: 1,
+        budgets: [
+          {
+            id: TEST_UUIDS.BUDGET_2,
+            month: 1,
+            year: 2025,
+            description: 'Budget futur',
           },
-        }),
-      });
+        ],
+      },
     });
   }
 
@@ -69,9 +64,7 @@ test.describe('Template propagation choices', () => {
       capturedBodies.push(body);
 
       await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           success: true,
           data: {
             created: [],
@@ -96,7 +89,7 @@ test.describe('Template propagation choices', () => {
               affectedBudgetsCount: 0,
             },
           },
-        }),
+        },
       });
     });
 
@@ -136,9 +129,7 @@ test.describe('Template propagation choices', () => {
       capturedBodies.push(body);
 
       await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           success: true,
           data: {
             created: [],
@@ -163,7 +154,7 @@ test.describe('Template propagation choices', () => {
               affectedBudgetsCount: 1,
             },
           },
-        }),
+        },
       });
     });
 

@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/test-fixtures';
+import { mockJson } from '../../utils/api';
 
 for (const width of [375, 1280]) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -9,9 +10,10 @@ for (const width of [375, 1280]) {
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
-      await page.route('**/api/v1/budget-templates', (route) =>
-        route.fulfill({ json: { success: true, data: [] } }),
-      );
+      await mockJson(page, '**/api/v1/budget-templates', {
+        success: true,
+        data: [],
+      });
 
       for (const [path, testId] of [
         ['/settings/tags', 'tags-empty'],

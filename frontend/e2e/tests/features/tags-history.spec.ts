@@ -4,6 +4,7 @@ import {
   createBudgetLineMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
 
 const TAGS = [
   {
@@ -50,39 +51,28 @@ test.describe('Tag history', () => {
     authenticatedPage,
     budgetDetailsPage,
   }) => {
-    await authenticatedPage.route('**/api/v1/tags', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: TAGS }),
-      }),
-    );
+    await mockJson(authenticatedPage, '**/api/v1/tags', {
+      success: true,
+      data: TAGS,
+    });
     await authenticatedPage.route('**/api/v1/tags/*/history**', (route) => {
       const url = new URL(route.request().url());
       const tagId = url.pathname.split('/').at(-2) ?? '';
       const months = Number(url.searchParams.get('months'));
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(historyResponse(tagId, months)),
-      });
+      return route.fulfill({ json: historyResponse(tagId, months) });
     });
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
-            budget: { month: 7, year: 2026 },
-            budgetLines: [
-              createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
-                name: 'Courses du mois',
-                amount: 250,
-                tagIds: [TAGS[0].id],
-              }),
-            ],
+    await mockJson(
+      authenticatedPage,
+      '**/api/v1/budgets/*/details',
+      createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
+        budget: { month: 7, year: 2026 },
+        budgetLines: [
+          createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
+            name: 'Courses du mois',
+            amount: 250,
+            tagIds: [TAGS[0].id],
           }),
-        ),
+        ],
       }),
     );
 

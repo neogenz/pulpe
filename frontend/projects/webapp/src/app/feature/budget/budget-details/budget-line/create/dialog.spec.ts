@@ -133,6 +133,25 @@ describe('AddBudgetLineDialog', () => {
   });
 
   describe('submit', () => {
+    it('should open its button once the name and the amount are filled', async () => {
+      const { fixture, component } = configureDialog();
+      const button = (): HTMLButtonElement =>
+        fixture.nativeElement.querySelector('[data-testid="add-new-line"]');
+      await fixture.whenStable();
+      expect(button().disabled).toBe(true);
+
+      component['model'].update((m) => ({ ...m, name: 'Loyer' }));
+      await fixture.whenStable();
+      expect(button().disabled).toBe(true);
+
+      component['model'].update((m) => ({
+        ...m,
+        money: { amount: 1200, inputCurrency: 'CHF' },
+      }));
+      await fixture.whenStable();
+      expect(button().disabled).toBe(false);
+    });
+
     it('should close with budget line data when form is valid', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({

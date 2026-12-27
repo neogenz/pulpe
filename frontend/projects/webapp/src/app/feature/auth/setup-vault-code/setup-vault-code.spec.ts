@@ -199,6 +199,28 @@ describe('SetupVaultCode', () => {
         expect(errorsOf('confirmCode')).toEqual(errors);
       },
     );
+
+    it.each([
+      ['', '', 'Ton code PIN est nécessaire'],
+      ['12', '12', 'Le code PIN doit faire 4 chiffres'],
+      ['1234', '4321', 'Les deux codes ne sont pas identiques — réessaie'],
+    ])(
+      'should say what is wrong with "%s" confirmed by "%s"',
+      async (pin, confirmation, message) => {
+        component['form']().value.set({
+          vaultCode: pin,
+          confirmCode: confirmation,
+          rememberDevice: false,
+        });
+        component['form'].vaultCode().markAsTouched();
+        component['form'].confirmCode().markAsTouched();
+        await fixture.whenStable();
+
+        expect(
+          fixture.nativeElement.querySelector('mat-error')?.textContent.trim(),
+        ).toBe(message);
+      },
+    );
   });
 
   describe('submit button', () => {

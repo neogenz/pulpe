@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import { TEST_CONFIG } from '../../config/test-config';
+import { mockJson } from '../../utils/api';
 
 test.describe('Automatic feedback across web screens', () => {
   test.beforeEach(async ({ authenticatedPage: page }) => {
@@ -22,9 +23,7 @@ test.describe('Automatic feedback across web screens', () => {
         }),
       );
     }, TEST_CONFIG.USER.ID);
-    await page.route('**/feedback/status', (route) =>
-      route.fulfill({ json: { hasSubmitted: false } }),
-    );
+    await mockJson(page, '**/feedback/status', { hasSubmitted: false });
   });
 
   for (const path of [

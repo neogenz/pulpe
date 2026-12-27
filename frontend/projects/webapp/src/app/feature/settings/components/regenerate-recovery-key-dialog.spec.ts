@@ -65,13 +65,19 @@ describe('RegenerateRecoveryKeyDialog', () => {
       throwError(() => new Error('Invalid key')),
     );
 
-    component['verificationForm']().value.set({
+    const fixture = TestBed.createComponent(RegenerateRecoveryKeyDialog);
+    fixture.componentInstance['verificationForm']().value.set({
       vaultCode: '9999',
     });
 
-    await component['confirm']();
+    await fixture.componentInstance['confirm']();
+    await fixture.whenStable();
 
-    expect(component['errorMessage']()).toBe('Code PIN incorrect');
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="regenerate-key-error"]',
+      ).textContent,
+    ).toContain('Code PIN incorrect');
     expect(mockDialogRef.close).not.toHaveBeenCalled();
   });
 

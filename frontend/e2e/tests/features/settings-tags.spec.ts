@@ -5,6 +5,7 @@ import {
   createBudgetLineMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
 
 const RESTOS_ID = '00000000-0000-4000-a000-000000004001';
 const SANTE_ID = '00000000-0000-4000-a000-000000004002';
@@ -76,17 +77,15 @@ async function mockTagServer(page: Page) {
     return route.fulfill({ json: { success: true, data: renamed } });
   });
 
-  await page.route('**/api/v1/budgets/*/details', (route) =>
-    route.fulfill({
-      json: createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
-        budgetLines: [
-          createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
-            name: 'Sorties du mois',
-            amount: 250,
-            tagIds: lineTagIds,
-          }),
-        ],
-      }),
+  await mockJson(page, '**/api/v1/budgets/*/details', () =>
+    createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
+      budgetLines: [
+        createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
+          name: 'Sorties du mois',
+          amount: 250,
+          tagIds: lineTagIds,
+        }),
+      ],
     }),
   );
 
