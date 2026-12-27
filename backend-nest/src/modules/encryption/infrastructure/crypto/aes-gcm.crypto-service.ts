@@ -72,9 +72,14 @@ export class AesGcmCryptoService implements EncryptionPort {
     @Optional() private readonly cls?: ClsService,
   ) {
     this.#masterKey = Buffer.from(
-      configService.get<string>('ENCRYPTION_MASTER_KEY')!,
+      configService.get<string>('ENCRYPTION_MASTER_KEY') ?? '',
       'hex',
     );
+    // The seed script builds this service without the environment schema: a bad
+    // key would encrypt the whole seed with a key the API then refuses.
+    if (this.#masterKey.length !== KEY_LENGTH) {
+      throw new Error('ENCRYPTION_MASTER_KEY must be 32 bytes');
+    }
     // Absent while MCP is off outside production (environment schema); wrapping
     // then refuses in #requireWrappingKey. Tests build the service by hand.
     this.#wrappingKey = Buffer.from(

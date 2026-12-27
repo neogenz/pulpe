@@ -152,6 +152,12 @@ async function vaultWithRecoveryKey() {
 }
 
 describe('AesGcmCryptoService', () => {
+  it('refuses a master key that is not 32 bytes long', () => {
+    expect(() => build({ masterKey: 'a1'.repeat(16) })).toThrow(
+      'ENCRYPTION_MASTER_KEY must be 32 bytes',
+    );
+  });
+
   // Written once with the code in production: a change of layout, derivation or
   // alphabet that breaks one of these locks people out of their own data.
   it('still opens a vault, an amount and a recovery key stored earlier', async () => {
