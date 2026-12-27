@@ -37,15 +37,16 @@ Pour chaque changement marqué **OUI** ou **Risque**:
 
 Vérifier l'impact sur:
 - **Webapp prod** (Angular) — `frontend/projects/webapp/src/app/core/**/api/*.ts` + form schemas
-- **iOS App Store actuel** — `ios/Pulpe/Domain/Models/*.swift` (Encodable structs)
+- **iOS App Store** — chaque version encore acceptée (plancher `MIN_IOS_VERSION`), lue au tag `v<version>` de la dernière release qui la porte (`iosVersion` dans `landing/data/releases.json` ; 1.14.2 → `v0.67.0`). Les modèles de l'arbre de travail ne déclarent que les champs que l'app lit : un champ absent ici peut rester exigé par une version installée
 - **iOS TestFlight builds en circulation** — vérifier si DTOs alignés
 - **Intégrations externes** — N/A actuellement, mais documenter si ajouté
 
 ### 2. Vérifier alignement DTO ↔ schema
 
 ```bash
-# iOS DTOs
-grep -rn "struct.*: Encodable" ios/Pulpe/Domain/Models --include="*.swift"
+# iOS DTOs, au tag de la version installée
+git grep -nE "struct .*: .*(Encodable|Decodable|Codable)" <tag> -- ios/Pulpe
+git grep -nw "<champ>" <tag> -- ios/Pulpe
 
 # Webapp form/wire schemas
 grep -rn "<schemaName>" frontend/projects/webapp/src --include="*.ts"
@@ -110,4 +111,4 @@ Webapp parse client-side avec `requestSchema` dans `ApiClient.post$/patch$/put$`
 - Schemas source: `shared/schemas.ts`
 - Backend pipe: `backend-nest/src/app.module.ts` (`ZodValidationPipe`)
 - Frontend parser: `frontend/projects/webapp/src/app/core/api/api-client.ts`
-- iOS DTOs: `ios/Pulpe/Domain/Models/*.swift`
+- iOS DTOs: `ios/Pulpe/Domain/Models/*.swift`, au tag de la version installée
