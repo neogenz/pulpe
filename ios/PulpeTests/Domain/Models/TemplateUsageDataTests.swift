@@ -26,8 +26,7 @@ struct TemplateUsageDataTests {
         components: DateComponents, payDayOfMonth: Int, current: BudgetPeriod
     ) throws {
         let now = try #require(Calendar.current.date(from: components))
-        let index = BudgetPeriodCalculator.periodIndex(current)
-        let usage = makeUsage((-1...1).map { BudgetPeriodCalculator.periodFromIndex(index + $0) })
+        let usage = makeUsage((-1...1).map { BudgetPeriodCalculator.addMonths(current, $0) })
 
         #expect(usage.propagationBudgetCount(payDayOfMonth: payDayOfMonth, now: now) == 2)
     }

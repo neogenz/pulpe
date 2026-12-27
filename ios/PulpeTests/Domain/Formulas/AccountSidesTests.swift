@@ -45,7 +45,6 @@ struct AccountSidesTests {
     private func templateLine(_ id: String, account: String?) -> TemplateLine {
         TemplateLine(
             id: id, templateId: "t", name: id, amount: 0, kind: .expense, recurrence: .fixed,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
             accountId: account
         )
     }

@@ -40,9 +40,7 @@ enum TestDataFactory {
             isManuallyAdjusted: false,
             checkedAt: checkedAt ?? (isChecked ? fixedCheckedDate : nil),
             createdAt: fixedDate,
-            updatedAt: fixedDate,
-            isRollover: isRollover,
-            rolloverSourceBudgetId: nil
+            isRollover: isRollover
         )
         line.accountId = accountId
         return line
@@ -71,10 +69,8 @@ enum TestDataFactory {
             amount: amount,
             kind: kind,
             transactionDate: fixedDate,
-            category: nil,
             checkedAt: isChecked ? fixedCheckedDate : nil,
             createdAt: fixedDate,
-            updatedAt: fixedDate,
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName
         )
@@ -121,15 +117,10 @@ enum TestDataFactory {
             id: id,
             month: month,
             year: year,
-            description: "Test Budget",
-            userId: "test-user",
             templateId: "test-template",
-            endingBalance: nil,
             rollover: rollover,
             remaining: remaining,
-            previousBudgetId: previousBudgetId,
-            createdAt: fixedDate,
-            updatedAt: fixedDate
+            previousBudgetId: previousBudgetId
         )
     }
 
@@ -154,7 +145,6 @@ enum TestDataFactory {
     /// exercise a different facet (budget ordering, mode selection, kept
     /// incomes), so each overrides only the counts its own case is about.
     static func createDeletionSummary(
-        budgetCount: Int = 0,
         transactionCount: Int = 0,
         transactionTotal: Decimal = 0,
         withdrawals: [SavingsGoalWithdrawal] = []
@@ -162,24 +152,20 @@ enum TestDataFactory {
         SavingsGoalDeletionSummary(
             templateLineCount: 0,
             templateLineTotal: 0,
-            budgetCount: budgetCount,
             budgetLineCount: 0,
             budgetLineTotal: 0,
             transactionCount: transactionCount,
             transactionTotal: transactionTotal,
-            withdrawalCount: withdrawals.count,
             withdrawalTotal: withdrawals.reduce(Decimal.zero) { $0 + $1.amount }
         )
     }
 
     static func createDeletionImpact(
-        goalId: String = "goal-1",
         summary: SavingsGoalDeletionSummary = createDeletionSummary(),
         budgets: [SavingsGoalDeletionBudget] = [],
         withdrawals: [SavingsGoalWithdrawal] = []
     ) -> SavingsGoalDeletionImpact {
         SavingsGoalDeletionImpact(
-            goalId: goalId,
             summary: summary,
             templateLines: [],
             budgets: budgets,

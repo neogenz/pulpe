@@ -76,10 +76,8 @@ struct CurrentMonthStoreReconciliationTests {
             amount: payload.amount,
             kind: payload.kind,
             transactionDate: payload.transactionDate ?? TestDataFactory.fixedDate,
-            category: nil,
             checkedAt: payload.checkedAt,
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            createdAt: TestDataFactory.fixedDate
         )
     }
 }

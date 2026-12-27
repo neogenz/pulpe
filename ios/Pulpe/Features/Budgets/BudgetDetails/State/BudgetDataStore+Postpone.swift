@@ -11,11 +11,8 @@ extension BudgetDataStore {
     /// `nextBudgetId`, which is list-adjacent (next existing month in the
     /// sorted list) and can skip a gap — postpone (PUL-22) targets the literal
     /// next calendar month, so eligibility must check that specific month.
-    var nextCalendarMonth: (month: Int, year: Int)? {
-        guard let budget else { return nil }
-        return budget.month == 12
-            ? (month: 1, year: budget.year + 1)
-            : (month: budget.month + 1, year: budget.year)
+    var nextCalendarMonth: BudgetPeriod? {
+        budget.map { BudgetPeriodCalculator.addMonths(BudgetPeriod(month: $0.month, year: $0.year), 1) }
     }
 
     /// True when a budget for the next CALENDAR month already exists. Gates the

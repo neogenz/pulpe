@@ -128,10 +128,8 @@ struct BudgetDetailsScreenStateProjectionTests {
             amount: 10,
             kind: .expense,
             transactionDate: Date(timeIntervalSince1970: 1_700_000_000),
-            category: nil,
             checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
+            createdAt: Date()
         )
         let newer = Transaction(
             id: "new",
@@ -141,10 +139,8 @@ struct BudgetDetailsScreenStateProjectionTests {
             amount: 20,
             kind: .expense,
             transactionDate: Date(timeIntervalSince1970: 1_710_000_000),
-            category: nil,
             checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
+            createdAt: Date()
         )
         stack.data.appendTransaction(older)
         stack.data.appendTransaction(newer)

@@ -5,12 +5,10 @@ import Testing
 private func goal(targetDate: String?) -> SavingsGoal {
     SavingsGoal(
         id: "goal-1",
-        userId: "user-1",
         name: "Vacances",
         targetAmount: 3_000,
         targetDate: targetDate,
         status: .active,
-        createdAt: Date(),
         updatedAt: Date()
     )
 }

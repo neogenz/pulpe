@@ -8,12 +8,10 @@ struct TemplateDetailsGoalLinkTests {
     private func makeGoal(id: String = "goal-1", name: String = "Maison") -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: name,
             targetAmount: 100_000,
             targetDate: "2030-12-31",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }

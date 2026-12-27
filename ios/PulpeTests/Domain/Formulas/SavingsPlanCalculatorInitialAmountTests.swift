@@ -32,8 +32,7 @@ struct SavingsPlanCalculatorInitialAmountTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(year)-\(month)",
                     amount: plannedAmount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )

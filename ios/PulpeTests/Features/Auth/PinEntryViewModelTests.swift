@@ -86,8 +86,7 @@ struct PinEntryValidationFlowTests {
         deriveError: (any Error)? = nil,
         saltResponse: EncryptionSaltResponse = EncryptionSaltResponse(
             salt: validSalt,
-            kdfIterations: 1,
-            hasRecoveryKey: false
+            kdfIterations: 1
         ),
         validateKeyError: APIError? = nil
     ) -> PinEntryViewModel {
@@ -112,8 +111,7 @@ struct PinEntryValidationFlowTests {
         derivedKey: String = validKey,
         saltResponse: EncryptionSaltResponse = EncryptionSaltResponse(
             salt: validSalt,
-            kdfIterations: 1,
-            hasRecoveryKey: false
+            kdfIterations: 1
         ),
         validateKeyError: APIError? = nil
     ) -> SUTComponents {

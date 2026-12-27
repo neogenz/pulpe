@@ -11,12 +11,10 @@ struct BudgetDetailsRouterTests {
     private func makeGoal(id: String = "goal-1", name: String = "Maison") -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: name,
             targetAmount: 50000,
             targetDate: "2099-01-01",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }

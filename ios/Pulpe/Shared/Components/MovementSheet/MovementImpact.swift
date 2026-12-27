@@ -131,8 +131,7 @@ struct MovementImpact: Equatable {
     private static func draftTransaction(_ draft: Draft, now: Date) -> Transaction {
         Transaction(
             id: "draft", budgetId: "", budgetLineId: draft.lineId, name: "", amount: draft.amount,
-            kind: draft.kind, transactionDate: now, category: nil, checkedAt: nil,
-            createdAt: now, updatedAt: now
+            kind: draft.kind, transactionDate: now, checkedAt: nil, createdAt: now
         )
     }
 }
@@ -207,9 +206,9 @@ extension MovementImpact {
 }
 
 extension MonthLedger {
-    /// The same month with one prévision planned at another amount (and kind): what an edit or
+    /// The same month with one prévision planned at another amount: what an edit or
     /// a catch-up would make of it. Its movements stay where they are.
-    func replacing(lineId: String, amount: Decimal, kind: TransactionKind? = nil) -> MonthLedger {
+    func replacing(lineId: String, amount: Decimal) -> MonthLedger {
         MonthLedger(
             lines: lines.map { line in
                 guard line.id == lineId else { return line }
@@ -220,12 +219,11 @@ extension MonthLedger {
                     savingsGoalId: line.savingsGoalId,
                     name: line.name,
                     amount: amount,
-                    kind: kind ?? line.kind,
+                    kind: line.kind,
                     recurrence: line.recurrence,
                     isManuallyAdjusted: true,
                     checkedAt: line.checkedAt,
-                    createdAt: line.createdAt,
-                    updatedAt: line.updatedAt
+                    createdAt: line.createdAt
                 )
                 planned.isRollover = line.isRollover
                 return planned

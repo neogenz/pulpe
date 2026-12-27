@@ -89,12 +89,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         createCallCount += 1
         let created = SavingsGoal(
             id: "created-\(createCallCount)",
-            userId: "ui-test",
             name: data.name,
             targetAmount: data.targetAmount,
             targetDate: data.targetDate,
             status: data.status,
-            createdAt: Self.fixtureDate,
             updatedAt: Self.fixtureDate,
             startDate: data.startDate,
             initialAmount: data.initialAmount
@@ -109,12 +107,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         let existing = try goal(id)
         let updated = SavingsGoal(
             id: existing.id,
-            userId: existing.userId,
             name: data.name ?? existing.name,
             targetAmount: data.targetAmount ?? existing.targetAmount,
             targetDate: data.targetDate ?? existing.targetDate,
             status: data.status ?? existing.status,
-            createdAt: existing.createdAt,
             updatedAt: Self.fixtureDate,
             startDate: data.startDate ?? existing.startDate,
             initialAmount: data.initialAmount ?? existing.initialAmount
@@ -127,16 +123,13 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
 
     func getDeletionImpact(id: String) async throws -> SavingsGoalDeletionImpact {
         SavingsGoalDeletionImpact(
-            goalId: id,
             summary: SavingsGoalDeletionSummary(
                 templateLineCount: 0,
                 templateLineTotal: 0,
-                budgetCount: 0,
                 budgetLineCount: 0,
                 budgetLineTotal: 0,
                 transactionCount: 0,
                 transactionTotal: 0,
-                withdrawalCount: 0,
                 withdrawalTotal: 0
             ),
             templateLines: [],
@@ -185,8 +178,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
                 SavingsGoalPlanLine(
                     budgetLineId: "goal-spread-line",
                     amount: 413,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -235,8 +227,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
                 SavingsGoalPlanLine(
                     budgetLineId: "plan-\(month)",
                     amount: 300,
-                    checkedAt: isChecked ? "2027-05-15T00:00:00Z" : nil,
-                    isManuallyAdjusted: false
+                    checkedAt: isChecked ? "2027-05-15T00:00:00Z" : nil
                 ),
             ]
         )
@@ -273,12 +264,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         return [
             SavingsGoal(
                 id: "ui-test-goal",
-                userId: "ui-test",
                 name: "Voyage au Japon",
                 targetAmount: targetAmount,
                 targetDate: targetDate,
                 status: .active,
-                createdAt: fixtureDate,
                 updatedAt: fixtureDate,
                 startDate: startDate,
                 initialAmount: 300
@@ -410,9 +399,6 @@ struct SavingsGoalIntervalUITestHarness: View {
             amount: 200,
             kind: .saving,
             recurrence: .fixed,
-            description: "",
-            createdAt: Date(timeIntervalSince1970: 1_700_000_000),
-            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
             savingsGoalId: savingsGoalId
         )
     }

@@ -66,11 +66,11 @@ struct AppLocaleTests {
         #expect(german == "Einstellungen")
     }
 
-    @Test func interpolatedPeriodCount_usesTheCatalogPluralRules() {
+    @Test func interpolatedCount_usesTheCatalogPluralRules() {
         let english = Locale(identifier: "en")
 
-        #expect(AppLocale.string("\(1) périodes", locale: english) == "1 period")
-        #expect(AppLocale.string("\(4) périodes", locale: english) == "4 periods")
+        #expect(AppLocale.string("\(1) mois choisis", locale: english) == "1 month selected")
+        #expect(AppLocale.string("\(4) mois choisis", locale: english) == "4 months selected")
     }
 
     @Test func pointedCount_agreesInItalianAndFrench() {

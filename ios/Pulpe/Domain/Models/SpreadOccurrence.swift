@@ -8,14 +8,10 @@ import Foundation
 /// parent budget. Read-only — the sheet never mutates these.
 struct SpreadOccurrence: Decodable, Identifiable, Sendable {
     let budgetLineId: String
-    let budgetId: String
     let month: Int
     let year: Int
-    let name: String
     let amount: Decimal
-    let kind: TransactionKind
     let checkedAt: Date?
-    let originalAmount: Decimal?
     /// Réalisé (PUL-17 tracker): `consumed` = Σ of this occurrence's
     /// sub-transactions (decrypted server-side); `transactionCount` lets the
     /// client pick consommé vs prévu.

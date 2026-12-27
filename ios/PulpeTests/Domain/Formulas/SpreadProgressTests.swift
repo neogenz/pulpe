@@ -18,14 +18,10 @@ struct SpreadProgressTests {
     ) -> SpreadOccurrence {
         SpreadOccurrence(
             budgetLineId: "bl-\(year)-\(month)",
-            budgetId: "b-\(year)-\(month)",
             month: month,
             year: year,
-            name: "Assurance",
             amount: amount,
-            kind: .expense,
             checkedAt: checkedAt,
-            originalAmount: nil,
             consumed: consumed,
             transactionCount: transactionCount
         )

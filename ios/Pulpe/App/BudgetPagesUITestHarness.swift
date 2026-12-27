@@ -152,10 +152,8 @@ struct BudgetGoalSpreadUITestHarness: View {
             let seed = Self.goalSpreadSeed(now: now)
             months = [BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line])]
             occurrences = [
-                Self.occurrence(
-                    budgetLineId: "goal-spread-july", budgetId: "goal-spread-july-budget", month: 7, amount: 137
-                ),
-                Self.occurrence(budgetLineId: Self.lineId, budgetId: Self.budgetId, month: 8, amount: 413),
+                Self.occurrence(budgetLineId: "goal-spread-july", month: 7, amount: 137),
+                Self.occurrence(budgetLineId: Self.lineId, month: 8, amount: 413),
             ]
         }
         let budgets = months.map { BudgetSparse(from: $0.budget) }
@@ -178,13 +176,10 @@ struct BudgetGoalSpreadUITestHarness: View {
         _tagStore = State(initialValue: TagStore(service: routeService))
     }
 
-    private static func occurrence(
-        budgetLineId: String, budgetId: String, month: Int, amount: Decimal
-    ) -> SpreadOccurrence {
+    private static func occurrence(budgetLineId: String, month: Int, amount: Decimal) -> SpreadOccurrence {
         SpreadOccurrence(
-            budgetLineId: budgetLineId, budgetId: budgetId, month: month, year: 2026,
-            name: "Voyage au Japon", amount: amount, kind: .saving, checkedAt: nil,
-            originalAmount: nil, consumed: 0, transactionCount: 0
+            budgetLineId: budgetLineId, month: month, year: 2026, amount: amount, checkedAt: nil,
+            consumed: 0, transactionCount: 0
         )
     }
 
@@ -196,12 +191,12 @@ struct BudgetGoalSpreadUITestHarness: View {
         let line = BudgetLine(
             id: "line-\(month)", budgetId: budgetId, templateLineId: nil, savingsGoalId: nil,
             name: "Courses du mois \(month)", amount: 250, kind: .expense, recurrence: .fixed,
-            isManuallyAdjusted: false, checkedAt: nil, createdAt: now, updatedAt: now
+            isManuallyAdjusted: false, checkedAt: nil, createdAt: now
         )
         let budget = Budget(
-            id: budgetId, month: month, year: year, description: "", userId: "ui-test",
-            templateId: "ui-test-template", endingBalance: nil, rollover: previous.map { _ in 120 },
-            remaining: -250, previousBudgetId: previous.map { "month-\($0)" }, createdAt: now, updatedAt: now
+            id: budgetId, month: month, year: year,
+            templateId: "ui-test-template", rollover: previous.map { _ in 120 },
+            remaining: -250, previousBudgetId: previous.map { "month-\($0)" }
         )
         return BudgetDetails(budget: budget, transactions: transactions, budgetLines: [line])
     }
@@ -209,7 +204,7 @@ struct BudgetGoalSpreadUITestHarness: View {
     private static func movement(now: Date) -> Transaction {
         Transaction(
             id: "tx-8", budgetId: "month-8", budgetLineId: "line-8", name: "Marché", amount: 42,
-            kind: .expense, transactionDate: now, category: nil, checkedAt: nil, createdAt: now, updatedAt: now
+            kind: .expense, transactionDate: now, checkedAt: nil, createdAt: now
         )
     }
 
@@ -225,23 +220,17 @@ struct BudgetGoalSpreadUITestHarness: View {
             recurrence: .oneOff,
             isManuallyAdjusted: false,
             checkedAt: nil,
-            createdAt: now,
-            updatedAt: now
+            createdAt: now
         )
         line.spreadGroupId = Self.spreadGroupId
         let budget = Budget(
             id: Self.budgetId,
             month: 8,
             year: 2026,
-            description: "Août 2026",
-            userId: "ui-test",
             templateId: "ui-test-template",
-            endingBalance: nil,
             rollover: nil,
             remaining: 413,
-            previousBudgetId: nil,
-            createdAt: now,
-            updatedAt: now
+            previousBudgetId: nil
         )
         return (budget, line)
     }
@@ -259,23 +248,17 @@ struct BudgetGoalSpreadUITestHarness: View {
             recurrence: .oneOff,
             isManuallyAdjusted: false,
             checkedAt: nil,
-            createdAt: now,
-            updatedAt: now
+            createdAt: now
         )
         line.savingsWithdrawalGroupId = UUID(uuidString: "00000000-0000-0000-0000-000000000336")
         let budget = Budget(
             id: budgetId,
             month: 9,
             year: 2026,
-            description: "Septembre 2026",
-            userId: "ui-test",
             templateId: "ui-test-template",
-            endingBalance: nil,
             rollover: nil,
             remaining: 477,
-            previousBudgetId: nil,
-            createdAt: now,
-            updatedAt: now
+            previousBudgetId: nil
         )
         return (budget, line)
     }
@@ -324,8 +307,8 @@ extension View {
     func uiTestTwoPanes() -> some View { modifier(UITestTwoPanes()) }
 }
 
-/// Lays a harness out as the open iPhone Duo does, on any simulator: its width class and its
-/// width, shrunk to fit the window, at the height the test gives. Sending the app to the
+/// Lays a harness out as the open iPhone Duo does, on an ordinary iPhone simulator: its width class
+/// and its width, shrunk to fit the window, at the height the test gives. Sending the app to the
 /// background folds it, then unfolds it: a sheet covers every control a test could tap. Off
 /// unless the test asks for it.
 private struct UITestTwoPanes: ViewModifier {

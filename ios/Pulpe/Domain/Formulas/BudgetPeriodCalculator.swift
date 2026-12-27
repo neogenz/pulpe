@@ -14,100 +14,29 @@ enum BudgetPeriodCalculator {
 
     static func periodForDate(_ date: Date, payDayOfMonth: Int? = nil) -> BudgetPeriod {
         let calendar = Calendar.current
-        let calendarMonth = calendar.component(.month, from: date)
-        let calendarYear = calendar.component(.year, from: date)
-        let dayOfMonth = calendar.component(.day, from: date)
-
-        guard let payDay = payDayOfMonth, payDay != 0, payDay != 1 else {
-            return BudgetPeriod(month: calendarMonth, year: calendarYear)
-        }
-
-        let validPayDay = clampPayDay(payDay)
-
-        var resultMonth: Int
-        var resultYear: Int
-
-        if dayOfMonth >= validPayDay {
-            resultMonth = calendarMonth
-            resultYear = calendarYear
-        } else {
-            if calendarMonth == 1 {
-                resultMonth = 12
-                resultYear = calendarYear - 1
-            } else {
-                resultMonth = calendarMonth - 1
-                resultYear = calendarYear
-            }
-        }
-
-        // Quinzaine rule: payDay > 15 means budget is named after the END month
-        if validPayDay > 15 {
-            if resultMonth == 12 {
-                resultMonth = 1
-                resultYear += 1
-            } else {
-                resultMonth += 1
-            }
-        }
-
-        return BudgetPeriod(month: resultMonth, year: resultYear)
+        let payDay = normalizedPayDay(payDayOfMonth)
+        let calendarPeriod = BudgetPeriod(
+            month: calendar.component(.month, from: date),
+            year: calendar.component(.year, from: date)
+        )
+        // Before the pay day, the period opened the month before is still running. Past the 15th,
+        // the budget is named after the month the period ends in.
+        let offset = (calendar.component(.day, from: date) < payDay ? -1 : 0) + (payDay > 15 ? 1 : 0)
+        return addMonths(calendarPeriod, offset)
     }
 
     // MARK: - Period Dates
 
     static func periodDates(month: Int, year: Int, payDayOfMonth: Int? = nil) -> BudgetPeriodDates {
-        let payDay: Int
-        if let raw = payDayOfMonth, raw > 1 {
-            payDay = clampPayDay(raw)
-        } else {
-            payDay = 1
-        }
+        let payDay = normalizedPayDay(payDayOfMonth)
+        let start = addMonths(BudgetPeriod(month: month, year: year), payDay > 15 ? -1 : 0)
 
-        let calendar = Calendar.current
-        let startMonth: Int
-        let startYear: Int
-
-        if payDay <= 15 {
-            startMonth = month
-            startYear = year
-        } else if month == 1 {
-            startMonth = 12
-            startYear = year - 1
-        } else {
-            startMonth = month - 1
-            startYear = year
-        }
-
-        let lastDayOfStartMonth = lastDay(of: startMonth, year: startYear, calendar: calendar)
-        let actualStartDay = min(payDay, lastDayOfStartMonth)
-
-        guard let startDate = calendar.date(
-            from: DateComponents(year: startYear, month: startMonth, day: actualStartDay)
-        ) else {
-            let msg = "BudgetPeriodCalculator: invalid date component"
-            assertionFailure(msg)
+        guard let startDate = date(in: start, day: payDay) else {
+            assertionFailure("BudgetPeriodCalculator: invalid date component")
             return BudgetPeriodDates(startDate: Date(), endDate: Date())
         }
-
-        let endDate: Date
-        if payDay == 1 {
-            let dayCount = lastDay(of: month, year: year, calendar: calendar)
-            endDate = calendar.date(from: DateComponents(year: year, month: month, day: dayCount)) ?? startDate
-        } else {
-            let endMonth = startMonth == 12 ? 1 : startMonth + 1
-            let endYear = startMonth == 12 ? startYear + 1 : startYear
-            let lastDayOfEndMonth = lastDay(of: endMonth, year: endYear, calendar: calendar)
-            let actualEndDay = min(payDay - 1, lastDayOfEndMonth)
-            if actualEndDay <= 0 {
-                endDate = calendar.date(
-                    from: DateComponents(year: startYear, month: startMonth, day: lastDayOfStartMonth)
-                ) ?? startDate
-            } else {
-                endDate = calendar.date(
-                    from: DateComponents(year: endYear, month: endMonth, day: actualEndDay)
-                ) ?? startDate
-            }
-        }
+        // The day before the next pay day: with a pay day of 1, day 0 is the last day of the start month.
+        let endDate = date(in: addMonths(start, 1), day: payDay - 1) ?? startDate
 
         return BudgetPeriodDates(startDate: startDate, endDate: endDate)
     }
@@ -147,22 +76,29 @@ enum BudgetPeriodCalculator {
         return BudgetPeriod(month: index - year * 12, year: year)
     }
 
+    /// The period `months` after `period`, or before it when negative.
+    static func addMonths(_ period: BudgetPeriod, _ months: Int) -> BudgetPeriod {
+        periodFromIndex(periodIndex(period) + months)
+    }
+
     static func comparePeriods(_ lhs: BudgetPeriod, _ rhs: BudgetPeriod) -> Int {
         (periodIndex(lhs) - periodIndex(rhs)).signum()
     }
 
     // MARK: - Private Helpers
 
-    private static func clampPayDay(_ payDay: Int) -> Int {
-        max(payDayMin, min(payDayMax, payDay))
+    /// Between 1 and 31; none, or zero, is 1: the calendar month.
+    private static func normalizedPayDay(_ payDay: Int?) -> Int {
+        max(payDayMin, min(payDayMax, payDay ?? payDayMin))
     }
 
-    private static func lastDay(of month: Int, year: Int, calendar: Calendar) -> Int {
-        let components = DateComponents(year: year, month: month)
-        guard let date = calendar.date(from: components),
-              let range = calendar.range(of: .day, in: .month, for: date) else {
-            return 30
-        }
-        return range.count
+    /// The given day of the period's month, or its last day when the month is shorter.
+    private static func date(in period: BudgetPeriod, day: Int) -> Date? {
+        let calendar = Calendar.current
+        let month = DateComponents(year: period.year, month: period.month)
+        let lastDay = calendar.date(from: month).flatMap { calendar.range(of: .day, in: .month, for: $0)?.count } ?? 30
+        return calendar.date(
+            from: DateComponents(year: period.year, month: period.month, day: min(day, lastDay))
+        )
     }
 }

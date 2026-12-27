@@ -46,9 +46,7 @@ struct BudgetLineTests {
             isManuallyAdjusted: true,
             checkedAt: nil,
             createdAt: Date(),
-            updatedAt: Date(),
-            isRollover: false,
-            rolloverSourceBudgetId: nil
+            isRollover: false
         )
         let toggled = original.toggled()
         #expect(toggled.id == original.id)
@@ -90,15 +88,12 @@ struct BudgetLineTests {
     @Test func rolloverLine_createsCorrectVirtualLine() {
         let amount: Decimal = 500
         let budgetId = "budget-123"
-        let sourceBudgetId = "budget-122"
         let rollover = BudgetLine.rolloverLine(
             amount: amount,
-            budgetId: budgetId,
-            sourceBudgetId: sourceBudgetId
+            budgetId: budgetId
         )
         #expect(rollover.amount == 500)
         #expect(rollover.budgetId == budgetId)
-        #expect(rollover.rolloverSourceBudgetId == sourceBudgetId)
         #expect(rollover.isVirtualRollover)
         #expect(rollover.isChecked)
         #expect(rollover.kind == .income)
@@ -108,8 +103,7 @@ struct BudgetLineTests {
         let amount: Decimal = -300
         let rollover = BudgetLine.rolloverLine(
             amount: amount,
-            budgetId: "budget-123",
-            sourceBudgetId: nil
+            budgetId: "budget-123"
         )
         #expect(rollover.amount == 300)
         #expect(rollover.kind == .expense)
@@ -118,8 +112,7 @@ struct BudgetLineTests {
     @Test func rolloverLine_hasExpectedName() {
         let rollover = BudgetLine.rolloverLine(
             amount: 100,
-            budgetId: "budget-123",
-            sourceBudgetId: nil
+            budgetId: "budget-123"
         )
         #expect(rollover.name == "Report du mois précédent")
     }

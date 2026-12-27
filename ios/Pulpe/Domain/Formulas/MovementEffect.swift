@@ -294,22 +294,22 @@ extension MovementEffect {
         BudgetLine(
             id: id, budgetId: "", templateLineId: nil, savingsGoalId: nil, name: "", amount: item.amount,
             kind: item.kind, recurrence: .oneOff, isManuallyAdjusted: false, checkedAt: item.checkedAt,
-            createdAt: .distantPast, updatedAt: .distantPast, assetId: item.assetId, accountId: item.accountId
+            createdAt: .distantPast, assetId: item.assetId, accountId: item.accountId
         )
     }
 
     private static func transactionRow(id: String, item: Item) -> Transaction {
         Transaction(
             id: id, budgetId: "", budgetLineId: item.budgetLineId, name: "", amount: item.amount,
-            kind: item.kind, transactionDate: .distantPast, category: nil, checkedAt: item.checkedAt,
-            createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId, assetId: item.assetId
+            kind: item.kind, transactionDate: .distantPast, checkedAt: item.checkedAt,
+            createdAt: .distantPast, accountId: item.accountId, assetId: item.assetId
         )
     }
 
     private static func templateRow(id: String, item: TemplateItem) -> TemplateLine {
         TemplateLine(
             id: id, templateId: "", name: "", amount: item.amount, kind: item.kind, recurrence: .oneOff,
-            description: "", createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId
+            accountId: item.accountId
         )
     }
 

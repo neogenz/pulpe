@@ -20,7 +20,6 @@ struct SavingsGoalPlanLine: Decodable, Sendable, Equatable, Identifiable {
     let budgetLineId: String
     let amount: Decimal
     let checkedAt: String?
-    let isManuallyAdjusted: Bool
 
     var id: String { budgetLineId }
     var isChecked: Bool { checkedAt != nil }

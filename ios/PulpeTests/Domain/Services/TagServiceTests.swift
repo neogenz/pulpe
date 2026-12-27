@@ -36,10 +36,7 @@ struct TagServiceTests {
         #expect(recorder.path == "/tags")
         let tag = try #require(tags.first)
         #expect(tag.id == "tag-1")
-        #expect(tag.userId == "user-1")
         #expect(tag.name == "Assurance")
-        #expect(tag.createdAt == Date(timeIntervalSince1970: 1_784_138_400))
-        #expect(tag.updatedAt == Date(timeIntervalSince1970: 1_784_142_000))
     }
 
     @Test

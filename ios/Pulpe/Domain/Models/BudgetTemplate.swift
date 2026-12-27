@@ -5,10 +5,7 @@ struct BudgetTemplate: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let description: String?
-    let userId: String?
     let isDefault: Bool?
-    let createdAt: Date
-    let updatedAt: Date
 
     var isDefaultTemplate: Bool {
         isDefault ?? false
@@ -23,9 +20,6 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     let amount: Decimal
     let kind: TransactionKind
     let recurrence: TransactionRecurrence
-    let description: String
-    let createdAt: Date
-    let updatedAt: Date
 
     // Savings goal link (PUL-12) — the primary tagging surface lives on the template
     var savingsGoalId: String?
@@ -36,7 +30,6 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     // Currency conversion metadata
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
     var exchangeRate: Decimal?
 }
 

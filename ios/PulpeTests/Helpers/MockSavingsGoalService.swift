@@ -126,12 +126,10 @@ final class MockSavingsGoalService: SavingsGoalServicing {
         if let error { throw error }
         let created = SavingsGoal(
             id: "goal-\(createCallCount)",
-            userId: "user-1",
             name: data.name,
             targetAmount: data.targetAmount,
             targetDate: data.targetDate,
             status: data.status,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0),
             initialAmount: data.initialAmount
         )
@@ -150,12 +148,10 @@ final class MockSavingsGoalService: SavingsGoalServicing {
         }
         let updated = SavingsGoal(
             id: existing.id,
-            userId: existing.userId,
             name: data.name ?? existing.name,
             targetAmount: data.targetAmount ?? existing.targetAmount,
             targetDate: data.targetDate ?? existing.targetDate,
             status: data.status ?? existing.status,
-            createdAt: existing.createdAt,
             updatedAt: Date(timeIntervalSince1970: 0),
             startDate: data.startDate ?? existing.startDate,
             initialAmount: data.initialAmount ?? existing.initialAmount

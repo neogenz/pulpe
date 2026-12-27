@@ -412,10 +412,8 @@ private actor FakeServer {
             amount: payload.amount,
             kind: payload.kind,
             transactionDate: payload.transactionDate ?? .distantPast,
-            category: nil,
             checkedAt: payload.checkedAt,
-            createdAt: .distantPast,
-            updatedAt: .distantPast
+            createdAt: .distantPast
         )
     }
 }

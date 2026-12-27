@@ -17,7 +17,6 @@ struct GoalDeletionSheetTests {
     ) -> SavingsGoalDeletionImpact {
         TestDataFactory.createDeletionImpact(
             summary: TestDataFactory.createDeletionSummary(
-                budgetCount: budgetCount,
                 transactionCount: transactionCount,
                 withdrawals: withdrawals
             ),

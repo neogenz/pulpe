@@ -83,8 +83,7 @@ struct MovementEffectTests {
     ) -> Transaction {
         Transaction(
             id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: .expense,
-            transactionDate: checked, category: nil, checkedAt: checkedAt, createdAt: checked, updatedAt: checked,
-            accountId: accountId
+            transactionDate: checked, checkedAt: checkedAt, createdAt: checked, accountId: accountId
         )
     }
 
@@ -348,7 +347,7 @@ struct MovementEffectTests {
     func ca28_assuranceChantierLeavesTheStartingDisponibleUnchanged() {
         let salaire = TemplateLine(
             id: "salaire", templateId: "t", name: "Salaire", amount: 6000, kind: .income, recurrence: .fixed,
-            description: "", createdAt: Self.entry, updatedAt: Self.entry, accountId: "compte-courant"
+            accountId: "compte-courant"
         )
         let assurance = MovementEffect.TemplateItem(kind: .expense, amount: 200, accountId: "chantier-dupont")
         var onCompteCourant = assurance

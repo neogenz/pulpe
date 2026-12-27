@@ -12,12 +12,7 @@ enum BudgetFormulas {
     /// Shared by CurrentMonthStore and BudgetDataStore.
     static func displayBudgetLines(base: [BudgetLine], budget: Budget?) -> [BudgetLine] {
         guard let budget, let rollover = budget.rollover, rollover != 0 else { return base }
-        let rolloverLine = BudgetLine.rolloverLine(
-            amount: rollover,
-            budgetId: budget.id,
-            sourceBudgetId: budget.previousBudgetId
-        )
-        return [rolloverLine] + base
+        return [BudgetLine.rolloverLine(amount: rollover, budgetId: budget.id)] + base
     }
 
     // MARK: - Metrics Result

@@ -74,9 +74,9 @@ extension Decimal {
     }
 
     /// « 42 % » in the app's language, whatever the device region: a Swiss or US region would write « 42% ».
-    func asPercentage(maximumFractionDigits: Int = 0, language: SupportedLocale = AppLocale.current) -> String {
+    func asPercentage(language: SupportedLocale = AppLocale.current) -> String {
         let locale = Locale(identifier: language.rawValue)
-        return (self / 100).formatted(.percent.precision(.fractionLength(0...maximumFractionDigits)).locale(locale))
+        return (self / 100).formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 }
 

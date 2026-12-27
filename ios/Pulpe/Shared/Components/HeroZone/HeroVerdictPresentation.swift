@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Verdict of a period against its plan, shared by every `HeroZone` consumer that compares
-/// an estimate to a plan. Pure presentation: formulas stay in `BudgetFormulas`.
+/// Verdict of a period against its plan, shared by the home hero and « Le calcul ». Pure
+/// presentation: formulas stay in `BudgetFormulas`.
 struct HeroVerdictPresentation: Equatable {
     enum Verdict: Equatable {
         case gain
@@ -33,14 +33,10 @@ struct HeroVerdictPresentation: Equatable {
         verdict = difference > 0 ? .gain : difference < 0 ? .overrun : .onPlan
     }
 
-    /// From the period's metrics: the estimate is what remains, the plan is the caller's.
-    init(metrics: BudgetFormulas.Metrics, plannedBalance: Decimal, driftDate: Date? = nil) {
-        self.init(plannedBalance: plannedBalance, estimatedBalance: metrics.remaining, driftDate: driftDate)
-    }
-
     /// The one thing on the card the plot cannot draw and the metrics cannot show: *when*
-    /// the month left its plan. The size of the gap is in `Imprévus`, its shape is in the
-    /// line, so repeating either here would spend the sentence on something already said.
+    /// the month left its plan. The size of the gap is « Écart au plan » in « Le calcul », its
+    /// shape is in the line, so repeating either here would spend the sentence on something
+    /// already said.
     var verdictText: String {
         switch verdict {
         case .onPlan:

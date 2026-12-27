@@ -22,7 +22,7 @@ enum ReportWording {
 extension ReportWording {
     /// « Plus le report d'octobre 2027, connu à la fin du mois. » under a new month's figure (V2 `Nouveau mois`).
     static func newMonthCarryOverNote(month: Int, year: Int) -> String {
-        let previous = month == 1 ? (month: 12, year: year - 1) : (month: month - 1, year: year)
+        let previous = BudgetPeriodCalculator.addMonths(BudgetPeriod(month: month, year: year), -1)
         let name = "\(Formatters.monthNameInText(for: previous.month)) \(String(previous.year))"
         return elides(name)
             ? AppLocale.string(

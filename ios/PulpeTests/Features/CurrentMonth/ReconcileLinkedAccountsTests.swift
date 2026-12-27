@@ -240,7 +240,7 @@ struct ReconcileLinkedAccountsTests {
         BudgetLine(
             id: id, budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: id, amount: 100,
             kind: kind, recurrence: .fixed, isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, assetId: assetId
+            createdAt: TestDataFactory.fixedDate, assetId: assetId
         )
     }
 

@@ -42,10 +42,8 @@ struct TransactionTests {
             amount: 250,
             kind: .expense,
             transactionDate: Date(),
-            category: "Food",
             checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
+            createdAt: Date()
         )
         let toggled = original.toggled()
         #expect(toggled.id == original.id)
@@ -54,7 +52,6 @@ struct TransactionTests {
         #expect(toggled.name == original.name)
         #expect(toggled.amount == original.amount)
         #expect(toggled.kind == original.kind)
-        #expect(toggled.category == original.category)
     }
 
     @Test func toggled_canBeToggledMultipleTimes() {

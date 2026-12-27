@@ -269,35 +269,14 @@ extension AuthService {
 
 extension AuthService {
     /// Send a password reset email with a mobile deep-link callback.
-    func requestPasswordReset(
-        email: String,
-        redirectTo: URL = AppConfiguration.passwordResetRedirectURL
-    ) async throws {
-        try await supabase.auth.resetPasswordForEmail(email, redirectTo: redirectTo)
+    func requestPasswordReset(email: String) async throws {
+        try await supabase.auth.resetPasswordForEmail(email, redirectTo: AppConfiguration.passwordResetRedirectURL)
     }
 
     /// Consume reset callback URL and create a recovery session.
-    /// Returns context required by the reset-password flow.
-    func beginPasswordRecovery(from url: URL) async throws -> PasswordRecoveryContext {
-        let session = try await supabase.auth.session(from: url)
-        let user = session.user
-        let metadata = user.userMetadata
-
-        let firstName = FirstNameResolver.canonical(from: metadata)
-
-        let hasVaultCodeConfigured: Bool
-        if case .bool(let configured) = metadata["vaultCodeConfigured"] {
-            hasVaultCodeConfigured = configured
-        } else {
-            hasVaultCodeConfigured = false
-        }
-
-        return PasswordRecoveryContext(
-            userId: user.id.uuidString,
-            email: user.email ?? "",
-            firstName: firstName,
-            hasVaultCodeConfigured: hasVaultCodeConfigured
-        )
+    /// Returns the account's email.
+    func beginPasswordRecovery(from url: URL) async throws -> String {
+        try await supabase.auth.session(from: url).user.email ?? ""
     }
 
     /// Re-authenticate with current credentials to verify password knowledge.

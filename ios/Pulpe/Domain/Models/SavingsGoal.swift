@@ -24,12 +24,11 @@ enum SavingsGoalStatus: String, Codable, Sendable, CaseIterable {
 /// strings to match the API and avoid the ISO8601 *datetime* decoder.
 struct SavingsGoal: Codable, Identifiable, Hashable, Sendable {
     let id: String
-    let userId: String?
     let name: String
     var targetAmount: Decimal?
     var targetDate: String?
     let status: SavingsGoalStatus
-    let createdAt: Date
+    /// No view shows it, but the goals list reads the progress again when it changes.
     let updatedAt: Date
 
     /// Optional beginning of the contribution interval.
@@ -38,12 +37,6 @@ struct SavingsGoal: Codable, Identifiable, Hashable, Sendable {
     /// rest. `nil` when unset — a synthesized memberwise default keeps every
     /// existing call site compilable.
     var initialAmount: Decimal?
-
-    // Currency conversion metadata (dormant in v1 — always null)
-    var originalTargetAmount: Decimal?
-    var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
-    var exchangeRate: Decimal?
 
     /// The `targetDate` parsed into a `Date` for display / editing, or `nil` if
     /// the API ever returns a malformed value.

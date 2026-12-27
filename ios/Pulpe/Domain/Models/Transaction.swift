@@ -9,17 +9,14 @@ struct Transaction: Codable, Identifiable, Hashable, Sendable {
     let amount: Decimal
     let kind: TransactionKind
     let transactionDate: Date
-    let category: String?
     let checkedAt: Date?
     let createdAt: Date
-    let updatedAt: Date
 
     var tagIds: [String]?
 
     // Currency conversion metadata
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
     var exchangeRate: Decimal?
 
     /// Savings-goal origin (PUL-329). Both stay optional so a response served
@@ -67,14 +64,11 @@ struct Transaction: Codable, Identifiable, Hashable, Sendable {
             amount: amount,
             kind: kind,
             transactionDate: transactionDate,
-            category: category,
             checkedAt: isChecked ? nil : Date(),
             createdAt: createdAt,
-            updatedAt: Date(),
             tagIds: tagIds,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate,
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName,
@@ -98,7 +92,6 @@ struct TransactionCreate: Encodable {
     let kind: TransactionKind
     var budgetLineId: String?
     var transactionDate: Date?
-    var category: String?
     var checkedAt: Date?
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
@@ -120,7 +113,6 @@ struct TransactionUpdate: Encodable {
     var amount: Decimal?
     var kind: TransactionKind?
     var transactionDate: Date?
-    var category: String?
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
     var targetCurrency: SupportedCurrency?

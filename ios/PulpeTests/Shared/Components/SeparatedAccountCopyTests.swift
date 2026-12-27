@@ -30,7 +30,7 @@ struct SeparatedAccountCopyTests {
             id: "assurance", budgetId: "test-budget-1", templateLineId: "tpl-assurance", savingsGoalId: nil,
             name: "Assurance", amount: 200, kind: .expense, recurrence: .fixed,
             isManuallyAdjusted: manuallyAdjusted, checkedAt: nil, createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate, accountId: "chantier"
+            accountId: "chantier"
         )
     }
 

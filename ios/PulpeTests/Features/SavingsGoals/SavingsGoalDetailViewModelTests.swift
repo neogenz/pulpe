@@ -11,12 +11,10 @@ struct SavingsGoalDetailViewModelTests {
     ) -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: "Maison",
             targetAmount: 50000,
             targetDate: "2099-01-01",
             status: status,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -392,12 +390,10 @@ struct GoalPlanSimulatorViewModelTests {
     ) -> SavingsGoal {
         SavingsGoal(
             id: "g1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: targetAmount,
             targetDate: targetDate,
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -421,8 +417,7 @@ struct GoalPlanSimulatorViewModelTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "line-\(month)",
                     amount: planned,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )

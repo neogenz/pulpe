@@ -20,7 +20,7 @@ struct SavingsPlanHeldMonthTests {
             plannedAmount: planned, confirmedAmount: confirmed, plannedCumulative: 0, confirmedCumulative: 0,
             lines: hasLine ? [
                 SavingsGoalPlanLine(
-                    budgetLineId: "2027-\(month)", amount: planned, checkedAt: nil, isManuallyAdjusted: false
+                    budgetLineId: "2027-\(month)", amount: planned, checkedAt: nil
                 ),
             ] : []
         )

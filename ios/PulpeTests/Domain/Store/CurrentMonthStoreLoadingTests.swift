@@ -33,7 +33,7 @@ struct CurrentMonthStoreLoadingTests {
     private func serve(hasBudget: Bool = true, monthsAhead: Int = 0) throws {
         let budget = TestDataFactory.createBudget(id: "loading-month", month: period.month, year: period.year)
         let ahead = (0..<monthsAhead).map {
-            let next = BudgetPeriodCalculator.periodFromIndex(BudgetPeriodCalculator.periodIndex(period) + 1 + $0)
+            let next = BudgetPeriodCalculator.addMonths(period, 1 + $0)
             return TestDataFactory.createBudget(id: "ahead-\($0)", month: next.month, year: next.year)
         }
         let months = ahead.reversed() + (hasBudget ? [budget] : [])

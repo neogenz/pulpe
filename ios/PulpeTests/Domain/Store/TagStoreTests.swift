@@ -152,10 +152,7 @@ private final class MockTagService: TagServicing {
     func makeTag(id: String, name: String) -> PulpeTag {
         PulpeTag(
             id: id,
-            userId: "user-1",
-            name: name,
-            createdAt: Date(timeIntervalSince1970: 0),
-            updatedAt: Date(timeIntervalSince1970: 0)
+            name: name
         )
     }
 

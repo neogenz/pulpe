@@ -337,7 +337,6 @@ struct AddBudgetLineSpreadLogicTests {
     @Test
     func successMessage_savingKind_keepsConditionalSuffixes() {
         let response = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [TestDataFactory.createBudgetLine(id: "s-0", kind: .saving)],
             createdBudgets: [TestDataFactory.createBudget(id: "b-0")],
             skippedMonths: [BudgetPeriod(month: 1, year: 2026)]
@@ -353,7 +352,6 @@ struct AddBudgetLineSpreadLogicTests {
 
     nonisolated private static func makeResponse(lines: [BudgetLine]) -> BudgetLineSpreadResponse {
         BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: lines,
             createdBudgets: [],
             skippedMonths: []
@@ -365,7 +363,6 @@ struct AddBudgetLineSpreadLogicTests {
         createdCount: Int = 0,
         skippedCount: Int = 0
     ) -> BudgetLineSpreadResponse {
-        let groupId = UUID()
         let lines = (0..<lineCount).map { index in
             TestDataFactory.createBudgetLine(id: "line-\(index)", name: "Impôts")
         }
@@ -376,7 +373,6 @@ struct AddBudgetLineSpreadLogicTests {
             BudgetPeriod(month: index + 1, year: 2026)
         }
         return BudgetLineSpreadResponse(
-            spreadGroupId: groupId,
             lines: lines,
             createdBudgets: createdBudgets,
             skippedMonths: skipped

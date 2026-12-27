@@ -12,25 +12,17 @@ struct OnboardingBootstrapperTests {
         id: "template-1",
         name: "Test Template",
         description: nil,
-        userId: "user-1",
-        isDefault: true,
-        createdAt: Date(),
-        updatedAt: Date()
+        isDefault: true
     )
 
     private static let mockBudget = Budget(
         id: "budget-1",
         month: 1,
         year: 2026,
-        description: "Janvier 2026",
-        userId: "user-1",
         templateId: "template-1",
-        endingBalance: nil,
         rollover: nil,
         remaining: nil,
-        previousBudgetId: nil,
-        createdAt: Date(),
-        updatedAt: Date()
+        previousBudgetId: nil
     )
 
     // MARK: - SUT Factory

@@ -221,8 +221,7 @@ private extension BudgetLine {
             recurrence: recurrence,
             isManuallyAdjusted: false,
             checkedAt: isChecked ? Date() : nil,
-            createdAt: Date(),
-            updatedAt: Date()
+            createdAt: Date()
         )
     }
 

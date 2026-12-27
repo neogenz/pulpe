@@ -31,12 +31,10 @@ struct SavingsGoalFormSheetTests {
         let intermediateTarget = try #require(calendar.date(from: DateComponents(year: 2036, month: 9, day: 15)))
         let goal = SavingsGoal(
             id: "goal-1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: 100_000,
             targetDate: "2037-01-15",
             status: .active,
-            createdAt: now,
             updatedAt: now
         )
 
@@ -82,12 +80,10 @@ struct SavingsGoalFormSheetTests {
     private func goalWithInitialAmount(_ amount: Decimal?) -> SavingsGoal {
         SavingsGoal(
             id: "goal-1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: 100_000,
             targetDate: "2030-05-15",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0),
             initialAmount: amount
         )

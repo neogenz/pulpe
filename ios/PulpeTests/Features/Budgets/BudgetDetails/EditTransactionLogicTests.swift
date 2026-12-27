@@ -46,7 +46,6 @@ struct EditTransactionLogicTests {
         amount: Decimal = 100,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
         exchangeRate: Decimal? = nil
     ) -> Transaction {
         Transaction(
@@ -57,13 +56,10 @@ struct EditTransactionLogicTests {
             amount: amount,
             kind: .expense,
             transactionDate: TestDataFactory.fixedDate,
-            category: nil,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate
         )
     }

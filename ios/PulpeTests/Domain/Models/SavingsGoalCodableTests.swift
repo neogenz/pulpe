@@ -95,7 +95,7 @@ struct SavingsGoalCodableTests {
 
     // MARK: - SavingsGoal decoding
 
-    @Test("SavingsGoal decodes the API response (camelCase, ISO date, null FX)")
+    @Test("SavingsGoal decodes the API response (camelCase, ISO date)")
     func savingsGoal_decodes() throws {
         let json = Data("""
         {
@@ -121,7 +121,6 @@ struct SavingsGoalCodableTests {
         #expect(goal.targetAmount == 50000)
         #expect(goal.targetDate == "2027-12-31")
         #expect(goal.status == .active)
-        #expect(goal.originalTargetAmount == nil)
         #expect(goal.targetDateValue == SavingsGoalDateFormatter.parse("2027-12-31"))
     }
 
@@ -291,7 +290,6 @@ struct SavingsGoalCodableTests {
             from: deletionImpactJSON
         )
 
-        #expect(impact.summary.budgetCount == 1)
         #expect(impact.templateLines.first?.amount == 200)
         #expect(impact.budgets.first?.lines.first?.transactions.first?.amount == 180)
         #expect(impact.withdrawals.first?.name == "Apport cuisine")

@@ -98,7 +98,7 @@ final class MockAssetService: AssetServicing {
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {
         calls.append("snapshots")
         snapshotItems += data.items
-        return AssetSnapshotsResult(recordedAt: TestDataFactory.fixedDate)
+        return AssetSnapshotsResult()
     }
 
     private static func transfer(id: String = "t1", amount: Decimal = 600) -> AssetTransfer {

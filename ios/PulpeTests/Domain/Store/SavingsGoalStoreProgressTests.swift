@@ -10,9 +10,8 @@ struct SavingsGoalStoreProgressTests {
         id: String, targetAmount: Decimal = 1_000, targetDate: String = "2099-01-01", initialAmount: Decimal? = nil
     ) -> SavingsGoal {
         SavingsGoal(
-            id: id, userId: "user", name: "Goal", targetAmount: targetAmount, targetDate: targetDate,
-            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
-            initialAmount: initialAmount
+            id: id, name: "Goal", targetAmount: targetAmount, targetDate: targetDate,
+            status: .active, updatedAt: TestDataFactory.fixedDate, initialAmount: initialAmount
         )
     }
 

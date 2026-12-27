@@ -37,7 +37,7 @@ Pour chaque changement marqué **OUI** ou **Risque**:
 
 Vérifier l'impact sur:
 - **Webapp prod** (Angular) — tous les fichiers de `git grep 'inject(ApiClient)' -- frontend/projects/webapp/src/app`, et les deux schémas de formulaire restants : `asset-form-dialog.schema.ts`, `savings-goal-form-dialog.schema.ts`
-- **iOS App Store actuel** — `ios/Pulpe/Domain/Models/*.swift` (Encodable structs)
+- **iOS App Store** — chaque version encore acceptée (plancher `MIN_IOS_VERSION`), lue au tag `v<version>` de la dernière release qui la porte (`iosVersion` dans `landing/data/releases.json` ; 1.14.2 → `v0.67.0`). Les modèles de l'arbre de travail ne déclarent que les champs que l'app lit : un champ absent ici peut rester exigé par une version installée
 - **iOS TestFlight builds en circulation** — vérifier si DTOs alignés
 - **Android** (test fermé Google Play) — `android/src` ; chaque version installée lit les réponses avec la copie des schémas `pulpe-shared` qu'elle embarque
 - **Assistants connectés** (serveur MCP) — les outils de `backend-nest/src/modules/mcp`
@@ -45,8 +45,9 @@ Vérifier l'impact sur:
 ### 2. Vérifier alignement DTO ↔ schema
 
 ```bash
-# iOS DTOs
-grep -rn "struct.*: Encodable" ios/Pulpe/Domain/Models --include="*.swift"
+# iOS DTOs, au tag de la version installée
+git grep -nE "struct .*: .*(Encodable|Decodable|Codable)" <tag> -- ios/Pulpe
+git grep -nw "<champ>" <tag> -- ios/Pulpe
 
 # Webapp + Android + outils MCP
 grep -rn "<schemaName>" frontend/projects/webapp/src android/src backend-nest/src/modules/mcp --include="*.ts" --include="*.tsx"
@@ -111,4 +112,4 @@ Webapp parse client-side avec `requestSchema` dans `ApiClient.post$/patch$/put$`
 - Schemas source: `shared/schemas.ts`
 - Backend pipe: `backend-nest/src/app.module.ts` (`ZodValidationPipe`)
 - Frontend parser: `frontend/projects/webapp/src/app/core/api/api-client.ts`
-- iOS DTOs: `ios/Pulpe/Domain/Models/*.swift`
+- iOS DTOs: `ios/Pulpe/Domain/Models/*.swift`, au tag de la version installée

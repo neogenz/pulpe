@@ -1,12 +1,9 @@
 import SwiftUI
 
 struct GlassBackgroundModifier: ViewModifier {
-    let tint: Color?
-
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            let glass: Glass = if let tint { .regular.tint(tint) } else { .regular }
-            content.glassEffect(glass, in: .capsule)
+            content.glassEffect(.regular, in: .capsule)
         } else {
             content.background(.ultraThinMaterial, in: Capsule())
         }
@@ -14,8 +11,8 @@ struct GlassBackgroundModifier: ViewModifier {
 }
 
 extension View {
-    func glassCapsuleBackground(tint: Color? = nil) -> some View {
-        modifier(GlassBackgroundModifier(tint: tint))
+    func glassCapsuleBackground() -> some View {
+        modifier(GlassBackgroundModifier())
     }
 }
 

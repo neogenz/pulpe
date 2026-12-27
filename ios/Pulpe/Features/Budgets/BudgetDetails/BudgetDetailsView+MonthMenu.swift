@@ -107,24 +107,21 @@ extension BudgetDetailsView {
     }
 
     /// The month before this one when this one has not started: the page reads as a projection.
-    var upcomingReportMonth: Int? {
+    var upcomingReportMonth: BudgetPeriod? {
         guard let month = projector.screenState.hero.month, let year = projector.screenState.hero.year,
               Self.daysUntilStart(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth) != nil
         else { return nil }
-        return month == 1 ? 12 : month - 1
+        return BudgetPeriodCalculator.addMonths(BudgetPeriod(month: month, year: year), -1)
     }
 
     /// « Estimé, novembre en cours » under the report row of a month that has not started.
     /// Two months ahead, the previous month has not started either: « Estimé » alone.
     var upcomingReportSubtitle: String? {
-        guard let previous = upcomingReportMonth, let month = projector.screenState.hero.month,
-              let year = projector.screenState.hero.year
-        else { return nil }
-        let previousYear = month == 1 ? year - 1 : year
+        guard let previous = upcomingReportMonth else { return nil }
         let previousStarted = Self.daysUntilStart(
-            month: previous, year: previousYear, payDayOfMonth: userSettingsStore.payDayOfMonth
+            month: previous.month, year: previous.year, payDayOfMonth: userSettingsStore.payDayOfMonth
         ) == nil
         guard previousStarted else { return AppLocale.string("Estimé") }
-        return AppLocale.string("Estimé, \(Formatters.monthNameInText(for: previous)) en cours")
+        return AppLocale.string("Estimé, \(Formatters.monthNameInText(for: previous.month)) en cours")
     }
 }

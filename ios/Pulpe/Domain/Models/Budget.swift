@@ -5,15 +5,10 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let month: Int
     let year: Int
-    let description: String
-    let userId: String?
     let templateId: String
-    let endingBalance: Decimal?
     let rollover: Decimal?
     let remaining: Decimal?
     let previousBudgetId: String?
-    let createdAt: Date
-    let updatedAt: Date
 
     // MARK: - Computed Properties
 
@@ -109,17 +104,8 @@ struct BudgetWithDetails: Decodable {
     let id: String
     let month: Int
     let year: Int
-    let description: String
-    let templateId: String
-    let endingBalance: Decimal?
-    let rollover: Decimal
     let remaining: Decimal
-    let previousBudgetId: String?
     let transactions: [Transaction]
-    let budgetLines: [BudgetLine]
-    var separatedAccounts: [SeparatedAccountMovements] = []
-    let createdAt: Date
-    let updatedAt: Date
 }
 
 extension BudgetDetails {
@@ -137,33 +123,6 @@ extension BudgetDetails {
         ) ?? []
         history = try container.decodeIfPresent(DriftHistory.self, forKey: .history)
         checkingDays = try container.decodeIfPresent([String: Int].self, forKey: .checkingDays)
-    }
-}
-
-extension BudgetWithDetails {
-    private enum CodingKeys: String, CodingKey {
-        case id, month, year, description, templateId, endingBalance, rollover, remaining
-        case previousBudgetId, transactions, budgetLines, separatedAccounts, createdAt, updatedAt
-    }
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        month = try container.decode(Int.self, forKey: .month)
-        year = try container.decode(Int.self, forKey: .year)
-        description = try container.decode(String.self, forKey: .description)
-        templateId = try container.decode(String.self, forKey: .templateId)
-        endingBalance = try container.decodeIfPresent(Decimal.self, forKey: .endingBalance)
-        rollover = try container.decode(Decimal.self, forKey: .rollover)
-        remaining = try container.decode(Decimal.self, forKey: .remaining)
-        previousBudgetId = try container.decodeIfPresent(String.self, forKey: .previousBudgetId)
-        transactions = try container.decode([Transaction].self, forKey: .transactions)
-        budgetLines = try container.decode([BudgetLine].self, forKey: .budgetLines)
-        separatedAccounts = try container.decodeIfPresent(
-            [SeparatedAccountMovements].self, forKey: .separatedAccounts
-        ) ?? []
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }
 

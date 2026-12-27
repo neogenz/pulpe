@@ -38,8 +38,7 @@ Deployment target is **iOS 18.0** (`ios/project.yml`), so `glassEffect` is never
 // Shared/Styles/GlassBackgroundModifier.swift — the real shape
 func body(content: Content) -> some View {
     if #available(iOS 26.0, *) {
-        let glass: Glass = if let tint { .regular.tint(tint) } else { .regular }
-        content.glassEffect(glass, in: .capsule)
+        content.glassEffect(.regular, in: .capsule)
     } else {
         content.background(.ultraThinMaterial, in: Capsule())
     }
@@ -47,7 +46,7 @@ func body(content: Content) -> some View {
 ```
 
 **Rules:**
-- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground(tint:)` and `.pulpeFloatingGlass(cornerRadius:)` cover the common cases; a feature-local modifier is fine when the rendering differs
+- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground()` and `.pulpeFloatingGlass()` cover the common cases; a feature-local modifier is fine when the rendering differs
 - New glass site: gate with `if #available(iOS 26.0, *)` and always ship a pre-26 fallback
 - Apply glass ONLY to navigation elements (toolbars, tabs, floating buttons), NEVER to content (lists, cards, text)
 - Remove explicit backgrounds that block glass transparency

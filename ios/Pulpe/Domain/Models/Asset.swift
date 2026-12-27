@@ -153,10 +153,7 @@ struct AssetSnapshotsCreate: Codable, Hashable, Sendable {
     let items: [AssetSnapshotItem]
 }
 
-/// `recordedAt` is shared by every snapshot of the batch.
-struct AssetSnapshotsResult: Codable, Hashable, Sendable {
-    let recordedAt: Date
-}
+struct AssetSnapshotsResult: Decodable, Sendable {}
 
 /// Body of a category create and rename.
 struct AssetCategoryWrite: Codable, Hashable, Sendable {

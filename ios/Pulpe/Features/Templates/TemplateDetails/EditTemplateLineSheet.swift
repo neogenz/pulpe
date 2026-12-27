@@ -408,10 +408,7 @@ struct EditTemplateLineDependencies: Sendable {
             name: "Test Template Line",
             amount: 100,
             kind: .expense,
-            recurrence: .fixed,
-            description: "",
-            createdAt: Date(),
-            updatedAt: Date()
+            recurrence: .fixed
         ),
         userCurrency: .chf
     ) { line, _ in

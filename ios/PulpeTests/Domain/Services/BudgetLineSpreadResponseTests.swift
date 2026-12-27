@@ -28,7 +28,6 @@ struct BudgetLineSpreadResponseTests {
             .budgetLinesSpread, body: body, method: .post
         )
 
-        #expect(response.spreadGroupId == BudgetLineSpreadFixtures.groupId)
         #expect(response.lines.count == 2)
         #expect(response.lines.allSatisfy { $0.spreadGroupId == BudgetLineSpreadFixtures.groupId })
         #expect(response.createdBudgets.count == 1)

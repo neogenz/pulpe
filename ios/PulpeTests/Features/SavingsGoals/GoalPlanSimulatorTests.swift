@@ -25,12 +25,10 @@ struct GoalPlanSimulatorTests {
     private func makeGoal() -> SavingsGoal {
         SavingsGoal(
             id: "g1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: 500,
             targetDate: "2026-12-31",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -55,8 +53,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: amount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -105,8 +102,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: plannedAmount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ] : []
         )

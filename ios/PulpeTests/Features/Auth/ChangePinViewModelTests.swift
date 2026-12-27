@@ -271,8 +271,7 @@ private func makeFlowSUT(
     let encryption = StubChangePinEncryption(
         saltResponse: EncryptionSaltResponse(
             salt: ChangePinConstants.validSalt,
-            kdfIterations: 1,
-            hasRecoveryKey: true
+            kdfIterations: 1
         ),
         getSaltError: getSaltError,
         validateKeyError: validateKeyError,
@@ -341,8 +340,7 @@ private actor StubChangePinEncryption: PinEncryptionChangePin {
     init(
         saltResponse: EncryptionSaltResponse = EncryptionSaltResponse(
             salt: String(repeating: "aa", count: 32),
-            kdfIterations: 1,
-            hasRecoveryKey: true
+            kdfIterations: 1
         ),
         getSaltError: Error? = nil,
         validateKeyError: APIError? = nil,
