@@ -51,7 +51,6 @@ emulator_pid=
 cleanup() {
   if [ -n "${ANDROID_SERIAL:-}" ]; then
     adb shell am broadcast -a com.android.systemui.demo -e command exit > /dev/null || true
-    adb shell settings put global auto_time 1 > /dev/null || true
   fi
   if [ -n "$emulator_pid" ]; then kill "$emulator_pid" 2> /dev/null || true; fi
 }
@@ -88,12 +87,6 @@ adb shell cmd uimode night no
 for anim in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$anim" 0
 done
-# Pinned to 7 November of this year, the month the App Store captures show: same
-# figures on both stores. The seed covers the year of the last reset and the one
-# before, so the local database must have been reset this year.
-adb shell settings put global auto_time 0
-adb shell cmd alarm set-timezone Europe/Zurich
-adb shell cmd alarm set-time "$(TZ=Europe/Zurich date -j -f "%Y-%m-%d %H:%M" "$(date +%Y)-11-07 09:41" +%s)000"
 # Same status bar on every capture: 9:41, full battery and signal, no notification.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }

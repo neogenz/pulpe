@@ -345,13 +345,14 @@ image installed.
   adding a translation in the Play Console, generate its folder once with
   `pnpm --filter pulpe-android store:screenshots de-DE` (or `it-IT`, `en-US`);
   it then joins every refresh. Headlines live in the generator, French first.
-- **Seed.** The emulator clock is pinned to 7 November of this year, the month
-  the App Store captures show. The seed covers the year of the last reset and
-  the one before, so the database must have been reset this year. Every row
-  a test or a hand edit adds to `demo@pulpe.test` lands in the captures too
-  (a few transfers in December are enough to turn the year-end balance
-  negative): capture from a freshly seeded database (`bun run supabase:reset`
-  in `backend-nest`).
+- **Seed.** The captures show the current month, as the App Store ones do: the
+  emulator follows the Mac's clock. The seed ticks the savings goals only for
+  this year's months already over when it was loaded, so reset the database in
+  the month of the captures; early in the year the goals look almost empty.
+  Every row a test or a hand edit adds to `demo@pulpe.test` lands in the
+  captures too (a few transfers in December are enough to turn the year-end
+  balance negative): capture from a freshly seeded database
+  (`bun run supabase:reset` in `backend-nest`).
 
 ## Release notes
 
