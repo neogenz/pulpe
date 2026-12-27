@@ -39,20 +39,18 @@ export async function accountIdForCreate(
 }
 
 /**
- * Exact messages RAISEd (P0001) by the `enforce_asset_line_link` trigger
- * (migration 20261103130000): an `asset_id` that isn't an asset of the line's
- * owner (stale picker or foreign asset), then a debt linked to a line that is
- * not an expense.
+ * Exact messages RAISEd (P0001) by the `enforce_asset_line_link` trigger: an
+ * `asset_id` that isn't an asset of the line's owner (stale picker or foreign
+ * asset), then a debt linked to a line that is not an expense.
  */
 const ASSET_LINK_DENIED_MESSAGE = 'Asset access denied';
 const ASSET_LINK_DIRECTION_MESSAGE =
   'Asset direction does not match the line kind';
 
 /**
- * Refusals of the account link (migration 20261125120000): the
- * `enforce_account_link` trigger RAISEs this message for an account that isn't
- * the owner's, and the `*_account_not_asset` CHECKs refuse the same asset as
- * account and as `asset_id` (CA25).
+ * Refusals of the account link: the `enforce_account_link` trigger RAISEs this
+ * message for an account that isn't the owner's, and the `*_account_not_asset`
+ * CHECKs refuse the same asset as account and as `asset_id` (CA25).
  */
 const ACCOUNT_LINK_DENIED_MESSAGE = 'Account access denied';
 const ACCOUNT_NOT_ASSET_CONSTRAINT = '_account_not_asset';

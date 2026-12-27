@@ -4,6 +4,11 @@ const { execFileSync, spawnSync } = require("node:child_process");
 const DIR = "backend-nest/supabase/migrations";
 const PHASE = /^pulpe:migration-phase (expand|contract)$/;
 const SAFE = /^pulpe:safe-after (v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
+// The one accepted rewrite of published files: every migration v0.67.0 shipped, squashed into the last of them.
+// Delete it, with its test, once the release that ships the squash is published.
+const BASELINE = `${DIR}/20261126120000_list_asset_movements_for.sql`;
+const BASELINE_BLOB = "ef6954fcf458b7470101e1e8821b87b23996bf36";
+const stub = (path) => `-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:${path}\nSELECT 1;`;
 const blank = (text) => text.replace(/[^\n]/g, " ");
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const gitOk = (...args) => spawnSync("git", args, { stdio: "ignore" }).status === 0;
@@ -127,6 +132,11 @@ function validate(path, sql, baseline) {
   if (!gitOk("merge-base", "--is-ancestor", tag, baseline)) throw Error(`${path}: safe-after tag ${safeAfter} must be integrated into the release baseline`);
 }
 
+function isSquash(path, head) {
+  if (path === BASELINE) return git("rev-parse", `${head}:${path}`) === BASELINE_BLOB;
+  return path < BASELINE && git("show", `${head}:${path}`) === stub(path);
+}
+
 function main() {
   const [base, head] = process.argv.slice(2);
   if (!base || !head) throw Error("usage: check-migration-contract.cjs <base> <head>");
@@ -134,13 +144,14 @@ function main() {
   const changed = git("diff", "--name-status", "--find-renames", baseline, head, "--", `${DIR}/`);
   const files = changed ? changed.split("\n").map((line) => line.split("\t")) : [];
   for (const [status, ...paths] of files) {
+    if (status === "M" && isSquash(paths[0], head)) continue;
     if (status !== "A") throw Error(`${paths.join(" -> ")}: published migrations are immutable (${status})`);
     validate(paths[0], git("show", `${head}:${paths[0]}`), baseline);
   }
-  process.stdout.write(`Migration contract valid (${files.length} new file(s)).\n`);
+  process.stdout.write(`Migration contract valid (${files.filter(([status]) => status === "A").length} new file(s)).\n`);
 }
 
-module.exports = { metadata, validateExpand };
+module.exports = { metadata, stub, validateExpand };
 if (require.main === module) {
   try { main(); }
   catch (error) { process.stderr.write(`Migration contract failed: ${error.message}\n`); process.exitCode = 1; }

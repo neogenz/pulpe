@@ -185,7 +185,7 @@ describeWithDatabase(
 
 /**
  * PUL-287 review finding — the horizon guard on the SPREAD path was only proven
- * by reading `enforce_savings_goal_link_horizon.sql` and the repository's error
+ * by reading the `enforce_savings_goal_line_link` trigger and the repository's error
  * mapping in isolation. This closes the gap end-to-end against the real
  * `create_budget_lines_spread` RPC: seeds a dated goal whose horizon falls
  * between two budget months, spreads a linked Épargne across both via the real

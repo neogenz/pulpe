@@ -131,5 +131,5 @@ async execute(input: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetL
 - **Never** store DEK — always derive from clientKey + masterKey + salt
 - **Always** use `{ cause: error }` when catching encryption errors
 - **Always** wipe clientKey from memory after use (`buffer.fill(0)`)
-- `user_encryption_key` table: `authenticated` and `anon` are fully revoked. Since migration `20260804130000`, all table access and rekey entry points use the explicit `service_role` repository path. Never restore grants to unblock a flow; see `docs/ENCRYPTION.md`
+- `user_encryption_key` table: `authenticated` and `anon` are fully revoked. All table access and rekey entry points use the explicit `service_role` repository path. Never restore grants to unblock a flow; see `docs/ENCRYPTION.md`
 - Rate limiting: `/validate-key` (5/min), `/recover` (5/hour)

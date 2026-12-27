@@ -1,5 +1,2 @@
--- Add wrapped_dek column for recovery key support.
--- Stores the DEK encrypted with the user's recovery key (AES-256-GCM).
--- The recovery key itself is never stored server-side.
-ALTER TABLE public.user_encryption_key
-  ADD COLUMN wrapped_dek TEXT;
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20260201200000_add_wrapped_dek_column.sql
+SELECT 1;

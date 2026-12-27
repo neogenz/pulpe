@@ -57,8 +57,9 @@ by the protected release workflow described below.
   a strict ancestor of the candidate; the authorized `production` pointer must equal
   the published anchor; partial production advancement stops for inspection. No
   pull-request job receives production secrets.
-- Published migration files are immutable. Every new file starts, before any SQL, with
-  `-- pulpe:migration-phase expand` or `-- pulpe:migration-phase contract`. Contract
+- Published migration files are immutable. The one exception is the
+  [squash of what v0.67.0 shipped](#squashed-history). Every new file starts, before any
+  SQL, with `-- pulpe:migration-phase expand` or `-- pulpe:migration-phase contract`. Contract
   files also require `-- pulpe:safe-after vX.Y.Z`; that release tag must already be an
   ancestor of the release baseline.
 - Expand migrations reject destructive/security-weakening SQL, `DO`, dynamic
@@ -85,6 +86,26 @@ by the protected release workflow described below.
   compatibility for the complete pending set, not just its newest timestamp.
 - Create locally with `supabase migration new [description]`. Never run `db push`
   against the linked production project outside the protected workflow.
+
+#### Squashed history
+
+`20261126120000_list_asset_movements_for.sql`, the last migration v0.67.0 shipped, holds
+the whole schema of that release. The 125 files before it keep their name, because the CLI
+and Supabase branching compare versions with the history of the database, never contents.
+Each one holds only `SELECT 1;` and the command that shows its original. The contract check
+accepts exactly these contents and refuses any other change to a published file.
+
+| The database holds                                         | Pushing the current files                                                                                                              |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing                                                    | Runs the baseline, then the later files.                                                                                               |
+| Every version up to `20261126120000` (production, staging) | Runs only the later files it lacks.                                                                                                    |
+| Only versions older than `20261126120000`                  | Records the missing stubs as applied, then stops on the baseline with `type "priority_level" already exists`. The schema is unchanged. |
+| `20261126120000`, but not one of the older versions        | Records that stub as applied: its change never reaches the database, and no error says so.                                             |
+
+Recreate a database of the last two kinds: `bun run supabase:reset` locally, a branch reset
+in the Supabase dashboard for a preview. To keep its rows, push the files of v0.67.0 to it
+before the current ones. No version up to `20261126120000` may appear in the dry-run of a
+release: stop there if one does.
 
 #### Maintenance window
 

@@ -6,8 +6,7 @@ import { supportedCurrencySchema } from 'pulpe-shared';
 //
 // One `line` item = one budget_line UPDATE. `amount` is an AES-256-GCM ciphertext produced via
 // ENCRYPTION_PORT and stored as-is by the RPC (no SQL-side crypto). The column
-// lists match the `jsonb_to_recordset(...)` signatures in migration
-// 20260808150000_add_plan_withdrawal_destinations.
+// lists match the `jsonb_to_recordset(...)` signatures of that function.
 //
 // `.strict()` rejects extra keys so a typo can't silently NULL an encrypted
 // column (ADR-0007 / supabase.md RPC rule).

@@ -16,9 +16,7 @@ const INVALID_SHAPE =
   ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID;
 
 // Exact messages the withdrawal RPCs and the source-link trigger RAISE (P0001),
-// mirrored verbatim from migrations 20260802120000_add_savings_goal_withdrawals
-// and 20260805120000_add_planned_savings_goal_withdrawals, and pinned by their
-// SQL tests.
+// mirrored verbatim and pinned by their SQL tests.
 const BALANCE_CHANGED = 'Savings goal balance changed';
 const RAISED: Record<string, ErrorDefinition> = {
   'Savings goal access denied': ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,

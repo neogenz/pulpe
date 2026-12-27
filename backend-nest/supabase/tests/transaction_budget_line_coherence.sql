@@ -1,8 +1,8 @@
--- Regression test for the enforce_transaction_budget_line_link trigger
--- (20260723120000). A transaction whose budget_line_id points to a line of a
+-- Regression test for the enforce_transaction_budget_line_link trigger.
+-- A transaction whose budget_line_id points to a line of a
 -- DIFFERENT budget corrupts envelope consumption math and lets
 -- check_unchecked_transactions mutate lines outside the transaction's budget.
--- Mirror of the savings_goal_id guard proven by 20260701083300.
+-- Mirror of the savings_goal_id guard of enforce_savings_goal_line_link.
 -- Wraps in a transaction and rolls back at the end so DB state is unaffected.
 
 BEGIN;

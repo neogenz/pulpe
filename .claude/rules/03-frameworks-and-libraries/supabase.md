@@ -90,7 +90,7 @@ CREATE POLICY "users_select_template_line" ON "public"."template_line"
 
 - NEVER use a destructive reset or forced push on a linked project
 - For local reset, use only `bun run supabase:reset`; bare `supabase db reset` leaves the seed amounts unencrypted
-- NEVER modify existing migrations — always create new ones
+- NEVER modify existing migrations — always create new ones. The squash of what v0.67.0 shipped is the only exception, and it is done: every file older than `20261126120000` is a stub, that file holds the schema of v0.67.0, and an object's current definition is in the newest file that defines it (`docs/DEPLOYMENT.md`, "Squashed history")
 - NEVER expose service role key in frontend or client code
 - NEVER create tables without enabling RLS and adding policies immediately
 - NEVER use views without `security_invoker = true` (bypass RLS)

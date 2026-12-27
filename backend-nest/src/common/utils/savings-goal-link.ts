@@ -29,8 +29,8 @@ export function savingsGoalIdPatchForKind(
 
 /**
  * Exact message RAISEd (P0001) by the `enforce_savings_goal_line_link` trigger
- * (migration 20260701083300) when a tagged `savingsGoalId` doesn't reference a
- * goal owned by the line's owner — deleted goal (stale picker) or foreign goal.
+ * when a tagged `savingsGoalId` doesn't reference a goal owned by the line's
+ * owner — deleted goal (stale picker) or foreign goal.
  * Business rejection, not a server fault: callers map it to
  * SAVINGS_GOAL_NOT_FOUND (4xx, RLS-hiding idiom) instead of a generic
  * *_FAILED 500.

@@ -1,9 +1,2 @@
--- pulpe:migration-phase expand
--- Mon patrimoine: an asset can hide the value its checked prévisions propose.
---
--- `suggestion_dismissed_at` is the instant the user dismissed a suggestion.
--- The suggestion is computed on read from the prévisions checked after the
--- later of the latest snapshot and this instant, so a dismissed movement is
--- never counted again. Nullable, no default: nothing deployed reads it yet.
-
-ALTER TABLE public.asset ADD COLUMN suggestion_dismissed_at timestamptz;
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20261103140000_asset_suggestion_dismissal.sql
+SELECT 1;

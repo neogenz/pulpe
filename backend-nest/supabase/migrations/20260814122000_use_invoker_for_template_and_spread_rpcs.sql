@@ -1,12 +1,2 @@
--- Existing owner-scoped policies cover every table touched by these atomic
--- template and spread operations; invoker mode keeps the transaction intact.
-
-ALTER FUNCTION public.apply_template_line_operations(
-  uuid, uuid[], uuid[], jsonb, jsonb
-) SECURITY INVOKER;
-ALTER FUNCTION public.create_template_with_lines(
-  uuid, text, text, boolean, jsonb
-) SECURITY INVOKER;
-ALTER FUNCTION public.create_budget_lines_spread(
-  uuid, jsonb, uuid, uuid
-) SECURITY INVOKER;
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20260814122000_use_invoker_for_template_and_spread_rpcs.sql
+SELECT 1;

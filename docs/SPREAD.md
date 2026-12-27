@@ -62,7 +62,7 @@ Fix = la clé d'idempotence façon Stripe :
 - Le **client** minte un `spreadGroupId` (uuid) **une fois par intention de création** et le **réutilise** sur tout retry de cette intention (sans jamais le régénérer par tentative). Une nouvelle intention = une nouvelle clé. Web et iOS conservent cette clé dans leur état de création et rejouent le **même** DTO lors d'une nouvelle tentative.
 - Le **serveur** sérialise les appels qui rejouent la même clé (`pg_advisory_xact_lock`) puis **rejette** un groupe déjà présent (`RAISE 'Spread group already exists'`). Le repository traduit ce raise en `ClientKeyAlreadyUsedError` typée, et le use case **REPLAY** : il renvoie les lignes du groupe d'origine (RLS-scopé : un groupe d'un autre user → 409, jamais une fabrication) et **re-joue le recalcul idempotent** pour soigner un solde laissé stale par le premier échec.
 
-Migration : `20260626120000_spread_group_idempotency_guard.sql` (garde en tête de RPC, avant tout provisioning/insert). Le seam SQL↔supabase-js↔repo est verrouillé par `budget-line-spread.integration.spec.ts` (vraie Supabase locale).
+La garde est en tête de la RPC `create_budget_lines_spread`, avant tout provisioning/insert. Le seam SQL↔supabase-js↔repo est verrouillé par `budget-line-spread.integration.spec.ts` (vraie Supabase locale).
 
 ## Lecture (Lot B — indicateur, Lot C — occurrences)
 
@@ -96,13 +96,13 @@ Distinct du fan-out de création additif ci-dessus. Ici la source **existe déj�
 | Sujet                                    | Fichier                                                                                                                                                                                  |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Contrat (Zod)                            | `shared/schemas.ts` (`budgetLineSpreadCreateSchema`, `budgetLineSpreadResponseSchema`)                                                                                                   |
-| Colonne + index                          | `backend-nest/supabase/migrations/20260619120000_add_budget_line_spread_group_id.sql`                                                                                                    |
+| Colonne + index                          | `backend-nest/supabase/migrations/20261126120000_list_asset_movements_for.sql` (`spread_group_id`)                                                                                       |
 | RPC set-based                            | `backend-nest/supabase/migrations/20261225150000_write_rows_from_json_and_toggle_in_one_statement.sql`                                                                                   |
 | Use-case fan-out                         | `backend-nest/src/modules/budget-line/application/create-budget-line-spread.use-case.ts`                                                                                                 |
 | Auto-création                            | `backend-nest/src/modules/budget/application/ensure-budgets-for-periods.use-case.ts`                                                                                                     |
 | Repo (encryption + RPC)                  | `backend-nest/src/modules/budget-line/infrastructure/persistence/supabase-budget-line.repository.ts` (`createSpread`)                                                                    |
 | **v1.1** Split Σ=T                       | `shared/src/calculators/spread-split.ts` (`splitTotalPreserving`)                                                                                                                        |
-| **v1.1** RPC suppression atomique        | `backend-nest/supabase/migrations/20260620120000_spread_rpc_atomic_source_delete.sql`, durcie contre les appels concurrents par `20260623150000_consume_spread_source_before_insert.sql` |
+| **v1.1** RPC suppression atomique        | la même RPC, qui consomme la source avant l'insert (`p_source_budget_line_id`, `p_source_transaction_id`)                                                                                |
 | **v1.1** Schémas from-existing           | `shared/schemas.ts` (`budgetLineSpreadFromLineCreateSchema`, `transactionSpreadFromTxnCreateSchema`)                                                                                     |
 | **v1.1** Use-case lisser prévision       | `backend-nest/src/modules/budget-line/application/spread-budget-line-from-line.use-case.ts`                                                                                              |
 | **v1.1** Use-case lisser réel            | `backend-nest/src/modules/transaction/application/spread-transaction-from-txn.use-case.ts`                                                                                               |

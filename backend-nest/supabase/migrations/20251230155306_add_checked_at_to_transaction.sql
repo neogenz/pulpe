@@ -1,7 +1,2 @@
--- Add checked_at column to transaction table
--- This allows users to mark transactions as "checked" (completed/verified)
-
-ALTER TABLE public.transaction
-ADD COLUMN checked_at TIMESTAMP WITH TIME ZONE;
-
-COMMENT ON COLUMN public.transaction.checked_at IS 'Timestamp when the transaction was marked as checked/verified. NULL means not checked.';
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20251230155306_add_checked_at_to_transaction.sql
+SELECT 1;

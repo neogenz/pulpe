@@ -38,8 +38,8 @@ export const createBudgetLineSpreadListSchema = z.array(
 );
 
 // Exact message the spread RPC RAISEs (P0001) when the source row was already
-// consumed by a concurrent request. Mirrored verbatim by migration
-// consume_spread_source_before_insert and pinned by its SQL test; the repository
+// consumed by a concurrent request. Mirrored verbatim by
+// create_budget_lines_spread and pinned by its SQL test; the repository
 // matches on it to map the conflict to a 409 (BUDGET_LINE_ALREADY_SPREAD). Named
 // here, next to the RPC contract, so the SQL↔TS coupling is greppable from one place.
 export const SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE =
@@ -48,7 +48,7 @@ export const SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE =
 // Exact message the spread RPC RAISEs (P0001) when `p_spread_group_id` already
 // has rows — the idempotency guard (PUL-17). A retry that replays the SAME
 // client-supplied key trips this instead of inserting a duplicate group. Mirrored
-// verbatim by migration spread_group_idempotency_guard and pinned by its SQL test;
+// verbatim by create_budget_lines_spread and pinned by its SQL test;
 // the repository matches on it to raise a typed ClientKeyAlreadyUsedError so the
 // additive create use case can REPLAY (return the existing lines, heal recalc).
 export const SPREAD_GROUP_EXISTS_RPC_MESSAGE = 'Spread group already exists';
