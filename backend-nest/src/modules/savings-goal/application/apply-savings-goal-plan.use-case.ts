@@ -267,9 +267,7 @@ export class ApplySavingsGoalPlanUseCase {
         ...buildSavingsGoalTimeline({
           ...toProgressInput(ledger, payDayOfMonth),
           plannedWithdrawals: [...independentPlanned, ...managed],
-        }).map(
-          (month) => month.projectedCumulative ?? Number.POSITIVE_INFINITY,
-        ),
+        }).map((month) => month.projectedCumulative),
       );
     const before = minimumBalance(existingManaged);
     const after = minimumBalance(
