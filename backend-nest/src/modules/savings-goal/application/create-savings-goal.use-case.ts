@@ -103,7 +103,7 @@ export class CreateSavingsGoalUseCase {
       return false;
     }
 
-    const { createdLines } = await this.bulkTemplateLines.execute(
+    await this.bulkTemplateLines.execute(
       templateId,
       {
         create: [
@@ -122,17 +122,6 @@ export class CreateSavingsGoalUseCase {
       },
       user,
     );
-    if (createdLines.length === 0) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-        { id: templateId },
-        {
-          operation: 'templateLinePropagation.createLineAndPropagate',
-          templateId,
-          savingsGoalId: goal.id,
-        },
-      );
-    }
     return true;
   }
 

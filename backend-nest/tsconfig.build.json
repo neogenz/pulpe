@@ -8,5 +8,5 @@
     // next build would then emit nothing.
     "incremental": false
   },
-  "exclude": ["node_modules", "test", "dist", "**/*spec.ts", "**/*.test.ts"]
+  "exclude": ["node_modules", "src/test", "dist", "**/*spec.ts", "**/*.test.ts"]
 }

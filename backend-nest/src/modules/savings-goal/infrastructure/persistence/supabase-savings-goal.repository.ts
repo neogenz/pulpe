@@ -5,7 +5,6 @@ import { ZodError } from 'zod';
 import {
   periodIndex,
   savingsGoalDeletionImpactSchema,
-  separatedAccountIds,
   type BudgetLine,
   type BudgetPeriod,
   type SavingsGoalDeletionCommand,
@@ -21,7 +20,6 @@ import {
 import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -42,7 +40,6 @@ import type {
   SavingsGoal,
   SavingsGoalContribution,
   SavingsGoalCreateInput,
-  SavingsGoalDeletionResult,
   SavingsGoalGenerationStopResult,
   SavingsGoalInsert,
   SavingsGoalLedger,
@@ -154,7 +151,7 @@ const DELETION_IMPACT_COLUMNS = `id,
   ),
   lines:budget_line!budget_line_savings_goal_id_fkey(
     lineId:id, name, amount, recurrence, checkedAt:checked_at, updatedAt:updated_at,
-    account_id,
+    account:asset!budget_line_account_id_fkey(separated:separated_from_budget),
     monthly_budget!inner(budgetId:id, month, year),
     transactions:transaction!transaction_budget_line_id_fkey(
       id, budgetId:budget_id, budgetLineId:budget_line_id, name, amount, kind,
@@ -341,11 +338,7 @@ export class SupabaseSavingsGoalRepository {
 
     try {
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-      const accounts = await fetchSideAccounts(
-        this.supabaseProvider.client,
-        this.supabaseProvider.user.id,
-      );
-      return this.toDeletionImpact(data, separatedAccountIds(accounts), dek);
+      return this.toDeletionImpact(data, dek);
     } catch (error) {
       if (error instanceof BusinessException) throw error;
       throw queryFailed(
@@ -386,10 +379,11 @@ export class SupabaseSavingsGoalRepository {
       .maybeSingle();
   }
 
+  /** Returns the budgets whose lines or movements went, each once. */
   async applyDeletion(
     goalId: string,
     command: SavingsGoalDeletionCommand,
-  ): Promise<SavingsGoalDeletionResult> {
+  ): Promise<string[]> {
     const { data, error } = await this.supabaseProvider.client.rpc(
       'apply_savings_goal_deletion',
       {
@@ -403,9 +397,7 @@ export class SupabaseSavingsGoalRepository {
       throw this.rpcFailure('applySavingsGoalDeletion', error, goalId);
     }
 
-    return {
-      touchedBudgetIds: [...new Set(data.map((row) => row.budget_id))],
-    };
+    return [...new Set(data.map((row) => row.budget_id))];
   }
 
   /** Throws SAVINGS_GOAL_NOT_FOUND for a missing or foreign goal. */
@@ -842,7 +834,6 @@ export class SupabaseSavingsGoalRepository {
 
   private toDeletionImpact(
     row: DeletionImpactRow,
-    separatedIds: ReadonlySet<string>,
     dek: Buffer,
   ): SavingsGoalDeletionImpact {
     this.refuseCutRead('getSavingsGoalDeletionImpact', row.id, [
@@ -862,7 +853,7 @@ export class SupabaseSavingsGoalRepository {
     const budgetLines = row.lines.map((line) => ({
       ...decrypt(line),
       // A separated line frees no disponible when it is deleted.
-      separated: line.account_id !== null && separatedIds.has(line.account_id),
+      separated: line.account?.separated ?? false,
       transactions: line.transactions.map((transaction) => ({
         ...decrypt(transaction),
         originalAmount: this.encryption.tryDecryptAmount(

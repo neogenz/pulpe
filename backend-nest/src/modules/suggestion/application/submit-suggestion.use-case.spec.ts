@@ -11,7 +11,7 @@ import {
   FakeLinearIssue,
   InMemorySuggestionRepository,
   testUser,
-} from './suggestion-test-fakes';
+} from '@/test/fixtures/suggestion-test-fakes';
 
 const suggestion: SuggestionCreate = {
   category: 'idea',

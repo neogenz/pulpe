@@ -1,10 +1,8 @@
-import type { BudgetPeriod } from 'pulpe-shared';
+import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { buildSpreadTranchesFromTotal } from './spread-additive.formulas';
 import type { SpreadTranche } from './spread-fan-out.entity';
-
-const MONTHS_PER_YEAR = 12;
 
 export interface SpreadSource {
   /** Source's own period — must be the earliest target (M0), never rewritten before. */
@@ -16,15 +14,11 @@ export interface SpreadSource {
   originalAmount?: number | null;
 }
 
-const toOrdinal = (period: { year: number; month: number }): number =>
-  period.year * MONTHS_PER_YEAR + period.month;
-
 /**
- * Total-preserving redistribution (PUL-17 v1.1). Validates the requested
- * periods (must include the source's own period M0; reject any period strictly
- * before M0 — forward-only, never rewrite a closed month), dedupes + sorts
- * ascending, then splits the source total so Σ === T to the cent (remainder on
- * the earliest months, M0 first).
+ * Total-preserving redistribution (PUL-17 v1.1): splits the source total over
+ * the requested months so Σ === T to the cent, remainder on the earliest ones.
+ * The first month must be the source's own (M0): forward-only, a closed month is
+ * never rewritten. The request schemas guarantee unique months, at least two.
  *
  * Pure — no I/O. The caller owns provisioning, fan-out and source deletion.
  */
@@ -32,16 +26,12 @@ export function buildSpreadTranchesFromSource(
   source: SpreadSource,
   periods: BudgetPeriod[],
 ): SpreadTranche[] {
-  const sortedPeriods = dedupeAndSort(periods);
-  const m0Ordinal = toOrdinal(source);
-
-  // Check the past-period guard first: when the user selects only past months,
-  // both conditions hold, and "cannot smooth into a past month" is the
-  // diagnostic error — it names the actual mistake, not the missing-M0 symptom.
-  const hasPastPeriod = sortedPeriods.some(
-    (period) => toOrdinal(period) < m0Ordinal,
+  const sortedPeriods = [...periods].sort(
+    (a, b) => periodIndex(a) - periodIndex(b),
   );
-  if (hasPastPeriod) {
+  const firstIndex = periodIndex(sortedPeriods[0]);
+
+  if (firstIndex < periodIndex(source)) {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUDGET_LINE_VALIDATION_FAILED,
       {
@@ -50,10 +40,7 @@ export function buildSpreadTranchesFromSource(
     );
   }
 
-  const includesM0 = sortedPeriods.some(
-    (period) => toOrdinal(period) === m0Ordinal,
-  );
-  if (!includesM0) {
+  if (firstIndex > periodIndex(source)) {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUDGET_LINE_VALIDATION_FAILED,
       {
@@ -67,18 +54,4 @@ export function buildSpreadTranchesFromSource(
     sortedPeriods,
     source.originalAmount,
   );
-}
-
-function dedupeAndSort(
-  periods: { year: number; month: number }[],
-): { year: number; month: number }[] {
-  const seen = new Set<number>();
-  const unique: { year: number; month: number }[] = [];
-  for (const period of periods) {
-    const ordinal = toOrdinal(period);
-    if (seen.has(ordinal)) continue;
-    seen.add(ordinal);
-    unique.push({ year: period.year, month: period.month });
-  }
-  return unique.sort((a, b) => toOrdinal(a) - toOrdinal(b));
 }

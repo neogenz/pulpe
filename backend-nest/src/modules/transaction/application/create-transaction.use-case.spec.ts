@@ -127,7 +127,6 @@ describe('CreateTransactionUseCase', () => {
       transactionDate: '2024-01-15T12:00:00Z',
     };
     mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
-      id: 'line-1',
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       kind: 'expense',
       sourceSavingsGoalId: null,
@@ -154,7 +153,6 @@ describe('CreateTransactionUseCase', () => {
       transactionDate: '2024-01-15T12:00:00Z',
     };
     mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
-      id: 'line-1',
       budgetId: 'different-budget',
       kind: 'expense',
       sourceSavingsGoalId: null,
@@ -282,7 +280,6 @@ describe('CreateTransactionUseCase', () => {
     };
 
     const sourceLine = (overrides: Record<string, unknown> = {}) => ({
-      id: 'line-1',
       budgetId,
       kind: 'income',
       sourceSavingsGoalId: goalId,
@@ -436,7 +433,6 @@ describe('CreateTransactionUseCase', () => {
     it('CA4: an allocated movement stores no account, it follows its prévision', async () => {
       const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
-        id: 'line-courses',
         budgetId,
         kind: 'expense',
         sourceSavingsGoalId: null,
@@ -558,7 +554,6 @@ describe('CreateTransactionUseCase', () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
-        id: 'line-courses',
         budgetId,
         kind: 'expense',
         sourceSavingsGoalId: null,
@@ -659,7 +654,6 @@ describe('CreateTransactionUseCase', () => {
     it('forces assetId to null on an allocated transaction', async () => {
       const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
-        id: 'line-1',
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         kind: 'expense',
         sourceSavingsGoalId: null,

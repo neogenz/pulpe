@@ -70,12 +70,7 @@ describe('updateSavingsGoalWithdrawalPayloadSchema', () => {
     ['another kind', { kind: 'income' }, [], 'unrecognized_keys'],
     ['another forecast', { budget_line_id: ID }, [], 'unrecognized_keys'],
     ['an amount in plain text', { amount: 4500 }, ['amount'], 'invalid_type'],
-    [
-      'a budget id that is no uuid',
-      { budget_id: 'not-a-uuid' },
-      ['budget_id'],
-      'invalid_format',
-    ],
+    ['another budget', { budget_id: ID }, [], 'unrecognized_keys'],
   ])('refuses %s', (_case, patch, path, code) => {
     expect(
       updateSavingsGoalWithdrawalPayloadSchema.safeParse(patch).error?.issues,

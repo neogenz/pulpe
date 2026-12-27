@@ -18,7 +18,7 @@ import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infra
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
-import type { BudgetLineSpreadCreate } from 'pulpe-shared';
+import { periodIndex, type BudgetLineSpreadCreate } from 'pulpe-shared';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
@@ -238,11 +238,11 @@ export class CreateBudgetLineSpreadUseCase {
 
   private buildInputs(
     input: SpreadFanOutInput,
-    budgetIdByPeriod: Map<string, string>,
+    budgetIdByPeriod: Map<number, string>,
   ): BudgetLineCreateInput[] {
     const inputs: BudgetLineCreateInput[] = [];
     for (const tranche of input.tranches) {
-      const budgetId = budgetIdByPeriod.get(`${tranche.month}/${tranche.year}`);
+      const budgetId = budgetIdByPeriod.get(periodIndex(tranche));
       if (!budgetId) continue;
       inputs.push({
         budgetId,

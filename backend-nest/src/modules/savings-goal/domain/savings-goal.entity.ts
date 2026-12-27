@@ -96,10 +96,7 @@ export interface SavingsGoalGenerationStopResult {
 
 export interface SavingsGoalTargetDateReconciliationCommand {
   patch: SavingsGoalUpdatePatch;
-  reconciliation: {
-    mode: SavingsGoalReconciliation['mode'];
-    budgetLineIds: string[];
-  };
+  reconciliation: SavingsGoalReconciliation;
   expectedTargetDate: string;
   /** The first month whose lines the new date releases. */
   minPeriodIndex: number;
@@ -107,11 +104,6 @@ export interface SavingsGoalTargetDateReconciliationCommand {
 
 export interface SavingsGoalTargetDateReconciliationResult {
   goal: SavingsGoal;
-  touchedBudgetIds: string[];
-}
-
-/** Résultat DB de la suppression ; les budgets sont recalculés post-commit. */
-export interface SavingsGoalDeletionResult {
   touchedBudgetIds: string[];
 }
 

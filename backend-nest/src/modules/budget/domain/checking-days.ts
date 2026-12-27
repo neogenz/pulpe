@@ -1,23 +1,18 @@
-import {
-  daysBetween,
-  getBudgetPeriodDates,
-  periodIndex,
-  startOfDay,
-} from 'pulpe-shared';
+import { daysBetween, getBudgetPeriodDates, startOfDay } from 'pulpe-shared';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
-import type { HistoryMonth } from './drift-history';
+import type { HistoryLine, HistoryMonth } from './drift-history';
 
-type Identity = Partial<
-  Pick<BudgetLine, 'templateLineId' | 'name' | 'recurrence'>
-> &
-  Pick<BudgetLine, 'kind'>;
+type Identity = Pick<
+  HistoryLine,
+  'templateLineId' | 'name' | 'recurrence' | 'kind'
+>;
 
 /** Monthly lines only; template identity survives renames, manual names match exactly. */
 function key(line: Identity): string | null {
   if (line.recurrence !== 'fixed') return null;
   const identity = line.templateLineId
     ? `template:${line.templateLineId}`
-    : `name:${line.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? ''}`;
+    : `name:${line.name.trim().toLowerCase().replace(/\s+/g, ' ')}`;
   return `${line.kind}:${identity}`;
 }
 
@@ -53,7 +48,10 @@ function checkingSamples(
   return samples;
 }
 
-/** 1-based period days, not calendar dates. No amounts, writes or extra queries. */
+/**
+ * 1-based period days, not calendar dates. No amounts, writes or extra queries.
+ * `months`: earlier months only, newest first.
+ */
 export function checkingDays(
   lines: BudgetLine[],
   months: HistoryMonth[],
@@ -61,11 +59,7 @@ export function checkingDays(
   payDay: number,
 ): Record<string, number> {
   const current = getBudgetPeriodDates(period.month, period.year, payDay);
-  const past = months
-    .filter((month) => periodIndex(month) < periodIndex(period))
-    .sort((a, b) => periodIndex(b) - periodIndex(a))
-    .slice(0, 12);
-  const samples = checkingSamples(past, payDay);
+  const samples = checkingSamples(months.slice(0, 12), payDay);
   const totalDays = daysBetween(current.startDate, current.endDate);
   const identities = new Map<string | null, number>();
   for (const line of lines)

@@ -28,7 +28,6 @@ import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.ent
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
   toTemplateLineCreateInput,
-  type BulkTemplateLineOperationsResult,
   type TemplateLine,
   type TemplateLineRpcUpdate,
 } from '../domain/budget-template.entity';
@@ -66,7 +65,12 @@ export class BulkTemplateLineOperationsUseCase {
     dto: TemplateLinesBulkOperations,
     user: Pick<AuthenticatedUser, 'id' | 'payDayOfMonth'>,
     range?: { from: BudgetPeriod; to: BudgetPeriod },
-  ): Promise<BulkTemplateLineOperationsResult> {
+  ): Promise<{
+    created: TemplateLine[];
+    updated: TemplateLine[];
+    deleted: string[];
+    propagation: TemplateLinesPropagationSummary;
+  }> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(templateId, user.id);
@@ -152,9 +156,9 @@ export class BulkTemplateLineOperationsUseCase {
     );
 
     return {
-      deletedIds: deleteIds,
-      updatedLines: repoResult.updatedLines,
-      createdLines: repoResult.createdLines,
+      created: repoResult.createdLines,
+      updated: repoResult.updatedLines,
+      deleted: deleteIds,
       propagation: propagationSummary,
     };
   }

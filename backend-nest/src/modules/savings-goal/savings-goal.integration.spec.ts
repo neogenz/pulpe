@@ -583,6 +583,69 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     });
   });
 
+  // A mocked read cannot tell the account of a line from its counterpart: only
+  // the database knows which foreign key the preview follows.
+  it('PUL-319: flags a line by its own account, archived or not, never by its counterpart', async () => {
+    const seed = await seedDeletionImpact();
+    const separated = crypto.randomUUID();
+    const archived = crypto.randomUUID();
+    const inBudget = crypto.randomUUID();
+    const categoryId = crypto.randomUUID();
+    const category = await db.admin
+      .from('asset_category')
+      .insert({ id: categoryId, user_id: seed.user.id, name: 'Comptes' });
+    expect(category.error).toBeNull();
+    const accounts = await db.admin.from('asset').insert(
+      [
+        { id: separated, separated_from_budget: true, archived_at: null },
+        {
+          id: archived,
+          separated_from_budget: true,
+          archived_at: '2090-01-01T00:00:00Z',
+        },
+        { id: inBudget, separated_from_budget: false, archived_at: null },
+      ].map((account) => ({
+        ...account,
+        user_id: seed.user.id,
+        category_id: categoryId,
+        name: 'Compte',
+        currency: 'CHF',
+        direction: 'own',
+      })),
+    );
+    expect(accounts.error).toBeNull();
+    const lines = await db.admin.from('budget_line').insert(
+      [
+        { name: 'séparé', account_id: separated, asset_id: null },
+        { name: 'séparé archivé', account_id: archived, asset_id: null },
+        { name: 'dans le budget', account_id: inBudget, asset_id: null },
+        { name: 'contrepartie', account_id: null, asset_id: separated },
+      ].map((line) => ({
+        ...line,
+        budget_id: seed.budgetIds[0],
+        amount: 'enc:10',
+        kind: 'saving' as const,
+        recurrence: 'one_off' as const,
+        savings_goal_id: seed.goalId,
+      })),
+    );
+    expect(lines.error).toBeNull();
+
+    const { budgets } = await getDeletionImpact(seed);
+
+    expect(
+      Object.fromEntries(
+        budgets[0].lines.map(({ name, separated }) => [name, separated]),
+      ),
+    ).toEqual({
+      séparé: true,
+      'séparé archivé': true,
+      'dans le budget': false,
+      contrepartie: false,
+      'Épargne 1': false,
+    });
+  });
+
   it('PUL-319: rejects a stale preview and rolls back every mutation', async () => {
     const seed = await seedDeletionImpact();
     const impact = await getDeletionImpact(seed);

@@ -1,5 +1,6 @@
 import {
   TRANSACTION_IMPORT_ATTACHABLE_KINDS,
+  type TransactionImportBudgetLine,
   type TransactionImportDecision,
   type TransactionImportMatchReason,
   type TransactionImportSuggestion,
@@ -7,7 +8,6 @@ import {
 } from 'pulpe-shared';
 import type { ImportedKind } from './bank-statement.entity';
 import type {
-  AttachableLine,
   ImportCandidate,
   PlannedImport,
 } from './transaction-import.entity';
@@ -19,7 +19,10 @@ const IGNORED_WORDS = new Set(['les', 'des', 'une', 'pour', 'avec', 'sur']);
 const LABEL_SCORE = 2;
 const AMOUNT_SCORE = 1;
 
-export function canAttach(kind: ImportedKind, line: AttachableLine): boolean {
+export function canAttach(
+  kind: ImportedKind,
+  line: TransactionImportBudgetLine,
+): boolean {
   return TRANSACTION_IMPORT_ATTACHABLE_KINDS[kind].includes(line.kind);
 }
 
@@ -33,7 +36,7 @@ export function canAttach(kind: ImportedKind, line: AttachableLine): boolean {
  */
 export function suggestMatch(
   operation: Pick<ImportCandidate, 'name' | 'amount' | 'kind'>,
-  lines: readonly AttachableLine[],
+  lines: readonly TransactionImportBudgetLine[],
 ): TransactionImportSuggestion | null {
   const operationWords = new Set(significantWords(operation.name));
   const scored = lines
@@ -101,7 +104,7 @@ export type DecisionProblem =
 export function planImport(input: {
   candidates: readonly ImportCandidate[];
   decisions: readonly TransactionImportDecision[];
-  lines: readonly AttachableLine[];
+  lines: readonly TransactionImportBudgetLine[];
   checkedAt: string;
 }):
   | { planned: PlannedImport[] }
@@ -110,7 +113,7 @@ export function planImport(input: {
   const candidatesByPosition = new Map(
     input.candidates.map((candidate) => [candidate.position, candidate]),
   );
-  const attachments = new Map<number, AttachableLine>();
+  const attachments = new Map<number, TransactionImportBudgetLine>();
 
   for (const decision of input.decisions) {
     const candidate = candidatesByPosition.get(decision.position);

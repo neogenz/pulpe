@@ -9,7 +9,7 @@ import type {
 import type { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
 import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import type { BudgetPeriod } from 'pulpe-shared';
+import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
 import { aBudgetLine, aTransaction } from '@/test/builders';
 import {
   createMockAuthenticatedUser,
@@ -37,7 +37,7 @@ function build(overrides: Partial<SpreadSourceTransaction> = {}) {
   );
   const ensureBudgetsForPeriods = mock(async (periods: BudgetPeriod[]) => ({
     budgetIdByPeriod: new Map(
-      periods.map((p) => [`${p.month}/${p.year}`, `budget-${p.month}`]),
+      periods.map((p) => [periodIndex(p), `budget-${p.month}`]),
     ),
     createdBudgets: [],
     skippedMonths: [] as BudgetPeriod[],
@@ -148,7 +148,7 @@ describe('SpreadTransactionFromTxnUseCase', () => {
   it('refuses the whole spread when a month cannot have a budget, the movement stays', async () => {
     const { createSpread, ensureBudgetsForPeriods, spread } = build();
     ensureBudgetsForPeriods.mockResolvedValue({
-      budgetIdByPeriod: new Map([['1/2026', 'budget-1']]),
+      budgetIdByPeriod: new Map([[periodIndex(january), 'budget-1']]),
       createdBudgets: [],
       skippedMonths: [february],
     });

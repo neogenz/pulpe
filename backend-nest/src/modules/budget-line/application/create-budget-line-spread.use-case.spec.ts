@@ -4,7 +4,7 @@ import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence
 import type { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
 import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { BudgetLineSpreadCreate } from 'pulpe-shared';
+import { periodIndex, type BudgetLineSpreadCreate } from 'pulpe-shared';
 import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
 import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
 import type {
@@ -59,10 +59,8 @@ const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
 
 const mapAllPeriods = (
   periods: { month: number; year: number }[],
-): Map<string, string> =>
-  new Map(
-    periods.map((p) => [`${p.month}/${p.year}`, `b-${p.month}-${p.year}`]),
-  );
+): Map<number, string> =>
+  new Map(periods.map((p) => [periodIndex(p), `b-${p.month}-${p.year}`]));
 
 function build() {
   const captured: { spreadGroupId: string; inputs: BudgetLineCreateInput[] }[] =
@@ -206,7 +204,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     const { captured, mockProvisioning, mockTemplateRepo, useCase } = build();
     mockTemplateRepo.findDefaultTemplateId.mockResolvedValue(null);
     mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
-      budgetIdByPeriod: new Map([['1/2026', 'b-1-2026']]),
+      budgetIdByPeriod: mapAllPeriods([{ month: 1, year: 2026 }]),
       createdBudgets: [],
       skippedMonths: [{ month: 2, year: 2026 }],
     });
@@ -452,7 +450,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     it('refuses the whole spread and names every month that cannot have a budget', async () => {
       const { mockRepo, mockProvisioning, useCase } = build();
       mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
-        budgetIdByPeriod: new Map([['1/2026', 'b-1-2026']]),
+        budgetIdByPeriod: mapAllPeriods([{ month: 1, year: 2026 }]),
         createdBudgets: [],
         skippedMonths: [
           { month: 2, year: 2026 },

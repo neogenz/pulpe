@@ -73,7 +73,7 @@ function build() {
     findDefaultTemplateId: mock().mockResolvedValue('template-1'),
   };
   const bulkTemplateLines = {
-    execute: mock().mockResolvedValue({ createdLines: [{ id: 'line-1' }] }),
+    execute: mock().mockResolvedValue(undefined),
   };
   const logger = createMockPinoLogger();
   const useCase = new CreateSavingsGoalUseCase(
@@ -303,7 +303,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   it('keeps an undated goal and warns when the template line was not created', async () => {
     const { repo, bulkTemplateLines, logger, useCase } = build();
 
-    bulkTemplateLines.execute.mockResolvedValue({ createdLines: [] });
+    const refused = new Error('template line refused');
+    bulkTemplateLines.execute.mockRejectedValue(refused);
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
       targetDate: null,
@@ -315,15 +316,8 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     );
 
     expect(result.id).toBe(GOAL_ID);
-    expect(logger.warn.mock.calls[0]![0]).toMatchObject({
-      err: {
-        loggingContext: {
-          operation: 'templateLinePropagation.createLineAndPropagate',
-          templateId: 'template-1',
-          savingsGoalId: GOAL_ID,
-        },
-      },
-    });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn.mock.calls[0]![0]).toMatchObject({ err: refused });
     expect(logger.info.mock.calls[0]![0]).toMatchObject({
       baselineCreated: false,
     });

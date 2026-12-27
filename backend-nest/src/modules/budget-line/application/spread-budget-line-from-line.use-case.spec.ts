@@ -3,7 +3,7 @@ import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/applicati
 import type { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
 import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import type { BudgetPeriod } from 'pulpe-shared';
+import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
 import { aBudgetLine } from '@/test/builders';
 import {
   createMockAuthenticatedUser,
@@ -44,7 +44,7 @@ function build(overrides: Partial<SpreadSourceLine> = {}) {
   };
   const ensureBudgetsForPeriods = mock(async (periods: BudgetPeriod[]) => ({
     budgetIdByPeriod: new Map(
-      periods.map((p) => [`${p.month}/${p.year}`, `budget-${p.month}`]),
+      periods.map((p) => [periodIndex(p), `budget-${p.month}`]),
     ),
     createdBudgets: [],
     skippedMonths: [] as BudgetPeriod[],
@@ -161,7 +161,7 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
   it('refuses the whole spread when a month cannot have a budget, the source stays', async () => {
     const { createSpread, ensureBudgetsForPeriods, spread } = build();
     ensureBudgetsForPeriods.mockResolvedValue({
-      budgetIdByPeriod: new Map([['1/2026', 'budget-1']]),
+      budgetIdByPeriod: new Map([[periodIndex(january), 'budget-1']]),
       createdBudgets: [],
       skippedMonths: [february],
     });

@@ -6,6 +6,7 @@ import {
   it,
   setSystemTime,
 } from 'bun:test';
+import { periodIndex } from 'pulpe-shared';
 import { aBudgetLineRow, aBudgetRow, aTransactionRow } from '@/test/builders';
 import { writeKeyEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
@@ -428,21 +429,37 @@ describe('SupabaseBudgetRepository', () => {
     ]);
   });
 
+  it('getExistingPeriods maps the months that have a budget to its id, asking nothing for no month', async () => {
+    const read = query(row([{ id: 'dec', month: 12, year: 2026 }]));
+    const repo = setup({ monthly_budget: [read] });
+
+    expect(await repo.getExistingPeriods('user-1', [])).toEqual(new Map());
+    expect(
+      await repo.getExistingPeriods('user-1', [
+        { month: 12, year: 2026 },
+        { month: 1, year: 2027 },
+      ]),
+    ).toEqual(new Map([[periodIndex({ month: 12, year: 2026 }), 'dec']]));
+    expect(read.argsOf('or')).toEqual([
+      ['and(month.eq.12,year.eq.2026),and(month.eq.1,year.eq.2027)'],
+    ]);
+  });
+
   describe('fetchDeletionLinkRows', () => {
     it('reads the links of the lines and movements of this budget', async () => {
       const lines = query(
         row([
           {
             id: 'line-1',
-            spread_group_id: 'spread-1',
-            savings_goal_id: null,
-            savings_withdrawal_group_id: null,
-            source_savings_goal_id: null,
+            spreadGroupId: 'spread-1',
+            savingsGoalId: null,
+            savingsWithdrawalGroupId: null,
+            sourceSavingsGoalId: null,
           },
         ]),
       );
       const movements = query(
-        row([{ budget_line_id: 'line-1', source_savings_goal_id: 'goal-1' }]),
+        row([{ budgetLineId: 'line-1', sourceSavingsGoalId: 'goal-1' }]),
       );
       const repo = setup({ budget_line: [lines], transaction: [movements] });
 
@@ -467,13 +484,18 @@ describe('SupabaseBudgetRepository', () => {
         [
           'select',
           [
-            'id, spread_group_id, savings_goal_id, savings_withdrawal_group_id, source_savings_goal_id',
+            'id, spreadGroupId:spread_group_id, savingsGoalId:savings_goal_id, savingsWithdrawalGroupId:savings_withdrawal_group_id, sourceSavingsGoalId:source_savings_goal_id',
           ],
         ],
         ...paged,
       ]);
       expect(movements.calls as unknown[]).toEqual([
-        ['select', ['budget_line_id, source_savings_goal_id']],
+        [
+          'select',
+          [
+            'budgetLineId:budget_line_id, sourceSavingsGoalId:source_savings_goal_id',
+          ],
+        ],
         ...paged,
       ]);
     });

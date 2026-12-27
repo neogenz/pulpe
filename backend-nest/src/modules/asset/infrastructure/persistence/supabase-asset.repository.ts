@@ -35,15 +35,9 @@ import type {
   MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
-import type { Database, Tables } from '../../../../types/database.types';
+import type { Tables } from '../../../../types/database.types';
 
 type AssetTransferRow = Tables<'asset_transfer'>;
-type ListedMovement =
-  Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
-/** The generated type says every column is set; a row only fills those of its `movement`. */
-type AssetMovementRow = {
-  [K in keyof ListedMovement]: ListedMovement[K] | null;
-};
 
 const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -195,8 +189,9 @@ export class SupabaseAssetRepository {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return rows.flatMap((row) => {
       const latest = latestByAssetId.get(row.id);
-      if (!latest?.value || !latest.recorded_at) {
-        // An orphan left by a failed creation must not take the whole list down.
+      if (!latest) {
+        // The two reads run in parallel: an account created or deleted between
+        // them has no value here, and must not take the whole list down.
         this.logger.warn(
           { operation: 'listAssets', entityId: row.id },
           'Asset has no snapshot, left out of the list',
@@ -220,7 +215,7 @@ export class SupabaseAssetRepository {
     assetId?: string,
   ): Promise<AssetMovements> {
     const supabase = this.supabaseProvider.client;
-    const rows = await fetchAllPages<AssetMovementRow>((from, to) =>
+    const rows = await fetchAllPages((from, to) =>
       supabase
         .rpc('list_asset_movements_for', {
           p_since: since,
@@ -234,27 +229,26 @@ export class SupabaseAssetRepository {
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     // Strict: the value of an asset must never move by an amount that failed
-    // to decrypt. A row without an amount moves nothing.
+    // to decrypt. A row without an amount moves nothing: `amount` can be null
+    // even though the generated type says otherwise, as can the date and the
+    // links of a prévision.
     const decrypt = (amount: string) =>
       this.encryption.decryptAmount(amount, dek);
 
     const realsByLineId = new Map<string, CheckedReal[]>();
     for (const row of rows) {
-      if (row.movement !== 'real' || !row.budget_line_id) continue;
-      if (!row.amount || !row.checked_at) continue;
+      if (row.movement !== 'real' || !row.amount) continue;
       const reals = realsByLineId.get(row.budget_line_id) ?? [];
       reals.push({ amount: decrypt(row.amount), checkedAt: row.checked_at });
       realsByLineId.set(row.budget_line_id, reals);
     }
 
     const lines = rows.flatMap((row): MovementLine[] => {
-      if (row.movement !== 'line' || !row.id || !row.kind || !row.amount) {
-        return [];
-      }
+      if (row.movement !== 'line' || !row.amount) return [];
       return [
         {
           id: row.id,
-          name: row.name ?? '',
+          name: row.name,
           kind: row.kind,
           amount: decrypt(row.amount),
           checkedAt: row.checked_at,
@@ -265,18 +259,11 @@ export class SupabaseAssetRepository {
       ];
     });
     const freeMovements = rows.flatMap((row): FreeMovement[] => {
-      if (row.movement !== 'free' || !row.id || !row.kind) return [];
-      if (
-        !row.amount ||
-        (!row.account_id && !row.asset_id) ||
-        !row.checked_at
-      ) {
-        return [];
-      }
+      if (row.movement !== 'free' || !row.amount) return [];
       return [
         {
           id: row.id,
-          name: row.name ?? '',
+          name: row.name,
           accountId: row.account_id,
           assetId: row.asset_id,
           kind: row.kind,

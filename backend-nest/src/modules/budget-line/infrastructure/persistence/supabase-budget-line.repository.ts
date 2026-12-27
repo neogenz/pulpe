@@ -2,7 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { SpreadOccurrence } from 'pulpe-shared';
+import type {
+  BudgetLineSavingsWithdrawalDeleteQuery,
+  SpreadOccurrence,
+} from 'pulpe-shared';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -18,7 +21,6 @@ import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import {
   toBudgetLine,
   toBudgetLineWithoutTags,
-  toTemplateLineWithoutTags,
   toTransactionWithoutTags,
 } from '@common/utils/row-decoders';
 import * as tagLinks from '@common/utils/tag-links.util';
@@ -32,12 +34,10 @@ import type {
   BudgetLineInsert,
   BudgetLineRow,
   BudgetLineUpdate,
-  SavingsWithdrawalDeleteScope,
   SavingsWithdrawalPairInputs,
   SpreadDeleteSource,
   SpreadSourceLine,
 } from '../../domain/budget-line.entity';
-import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import {
   createBudgetLineSpreadListSchema,
@@ -491,7 +491,7 @@ export class SupabaseBudgetLineRepository {
    */
   async deleteSavingsWithdrawalGroup(
     groupId: string,
-    scope: SavingsWithdrawalDeleteScope,
+    scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'],
   ): Promise<void> {
     const supabase = this.supabaseProvider.client;
     let query = supabase
@@ -596,7 +596,6 @@ export class SupabaseBudgetLineRepository {
         budget_id: targetBudgetId,
         template_line_id: null,
         is_manually_adjusted: true,
-        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .eq('budget_id', sourceBudgetId)
@@ -653,33 +652,6 @@ export class SupabaseBudgetLineRepository {
         { id },
       );
     }
-  }
-
-  async fetchTemplateLineById(
-    templateLineId: string,
-  ): Promise<Omit<TemplateLine, 'tagIds'>> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select(
-        'name, amount, kind, recurrence, original_amount, original_currency, target_currency, exchange_rate, id, created_at, updated_at, description, template_id, savings_goal_id, asset_id, account_id',
-      )
-      .eq('id', templateLineId)
-      .single();
-
-    if (error || !data) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        error,
-        { operation: 'fetchTemplateLineById', entityId: templateLineId },
-        { id: templateLineId },
-      );
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return toTemplateLineWithoutTags(
-      this.encryption.decryptRowAmountFields(data, dek),
-    );
   }
 
   async toggleCheckRpc(id: string): Promise<BudgetLine> {

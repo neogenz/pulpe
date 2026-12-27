@@ -1,16 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
+import type { BudgetLineSavingsWithdrawalDeleteQuery } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
-import type {
-  BudgetLine,
-  SavingsWithdrawalDeleteScope,
-} from '../domain/budget-line.entity';
 
 /**
  * PUL-292 — grouped deletion of a savings-withdrawal pair, the server side of
@@ -32,7 +29,7 @@ export class DeleteSavingsWithdrawalUseCase {
 
   async execute(
     groupId: string,
-    scope: SavingsWithdrawalDeleteScope,
+    scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'],
     user: AuthenticatedUser,
   ): Promise<void> {
     const lines = await this.repo.findBySavingsWithdrawalGroupId(groupId);
@@ -49,7 +46,9 @@ export class DeleteSavingsWithdrawalUseCase {
 
     await this.repo.deleteSavingsWithdrawalGroup(groupId, scope);
 
-    const touchedBudgetIds = this.touchedBudgetIds(lines, scope);
+    const deleted =
+      scope === 'pair' ? lines : lines.filter((line) => line.kind === 'saving');
+    const touchedBudgetIds = [...new Set(deleted.map((line) => line.budgetId))];
     await recalculateAfterCommit(
       this.budgetRecalculation,
       touchedBudgetIds,
@@ -66,22 +65,10 @@ export class DeleteSavingsWithdrawalUseCase {
         userId: user.id,
         savingsWithdrawalGroupId: groupId,
         scope,
-        linesDeleted:
-          scope === 'pair'
-            ? lines.length
-            : lines.filter((line) => line.kind === 'saving').length,
+        linesDeleted: deleted.length,
         operation: 'budgetLine.savingsWithdrawal.delete',
       },
       'Savings withdrawal group deleted',
     );
-  }
-
-  private touchedBudgetIds(
-    lines: BudgetLine[],
-    scope: SavingsWithdrawalDeleteScope,
-  ): string[] {
-    const deleted =
-      scope === 'pair' ? lines : lines.filter((line) => line.kind === 'saving');
-    return [...new Set(deleted.map((line) => line.budgetId))];
   }
 }

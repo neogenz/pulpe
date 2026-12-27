@@ -218,12 +218,10 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
 
     const result = await bulk(payload);
 
-    expect(result.updatedLines).toHaveLength(1);
-    expect(result.updatedLines[0].id).toBe(
-      'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-    );
-    expect(result.createdLines).toHaveLength(1);
-    expect(result.createdLines[0].id).toBe('line-new-1');
+    expect(result.updated).toHaveLength(1);
+    expect(result.updated[0].id).toBe('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
+    expect(result.created).toHaveLength(1);
+    expect(result.created[0].id).toBe('line-new-1');
     expect(result.propagation.affectedBudgetIds).toEqual(['budget-1']);
   });
 

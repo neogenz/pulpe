@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { getBudgetPeriodForDate } from 'pulpe-shared';
 import {
   assertDeletableMonth,
   hasDeletionLinks,
@@ -199,7 +200,11 @@ describe('assertDeletableMonth', () => {
     ['a month of last year', 12, 2025],
   ])('refuses %s with the log context', (_label, month, year) => {
     expect(() =>
-      assertDeletableMonth({ month, year }, '2026-10-20', null, loggingContext),
+      assertDeletableMonth(
+        { month, year },
+        { month: 10, year: 2026 },
+        loggingContext,
+      ),
     ).toThrow(notDeletable);
   });
 
@@ -207,37 +212,26 @@ describe('assertDeletableMonth', () => {
     expect(() =>
       assertDeletableMonth(
         { month: 11, year: 2026 },
-        '2026-10-20',
-        undefined,
+        { month: 10, year: 2026 },
         loggingContext,
       ),
     ).not.toThrow();
     expect(() =>
       assertDeletableMonth(
         { month: 1, year: 2027 },
-        '2026-12-15',
-        null,
+        { month: 12, year: 2026 },
         loggingContext,
       ),
     ).not.toThrow();
   });
 
   it('follows the pay day: 26 Oct with pay day 25 is already the November period', () => {
+    const current = getBudgetPeriodForDate(new Date(2026, 9, 26), 25);
     expect(() =>
-      assertDeletableMonth(
-        { month: 11, year: 2026 },
-        '2026-10-26',
-        25,
-        loggingContext,
-      ),
+      assertDeletableMonth({ month: 11, year: 2026 }, current, loggingContext),
     ).toThrow(notDeletable);
     expect(() =>
-      assertDeletableMonth(
-        { month: 12, year: 2026 },
-        '2026-10-26',
-        25,
-        loggingContext,
-      ),
+      assertDeletableMonth({ month: 12, year: 2026 }, current, loggingContext),
     ).not.toThrow();
   });
 });

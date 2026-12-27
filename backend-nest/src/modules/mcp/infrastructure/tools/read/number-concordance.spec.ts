@@ -38,6 +38,8 @@ function movement(over: Partial<Transaction>): Transaction {
 
 /** A month carrying a spread: three slices of one 2 400 insurance premium. */
 const MONTH: BudgetWithDetails = {
+  history: null,
+  checkingDays: {},
   budget: {
     id: 'budget-1',
     userId: 'user-1',

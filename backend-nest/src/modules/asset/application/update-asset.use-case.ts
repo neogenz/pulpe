@@ -74,24 +74,22 @@ export class UpdateAssetUseCase {
       }),
     });
 
-    if (endingBalances.length > 0) {
-      try {
-        // shortcut: the side is saved before the months are written, without a transaction, so a retried PATCH recalculates nothing (the side already matches) and past balances stay wrong; upgrade if wrong past balances show up.
-        await this.budgetRecalculation.persistEndingBalances(endingBalances);
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-          { entity: 'asset' },
-          {
-            operation: 'asset.update.recalcAfterSideChange',
-            severity: 'critical',
-            partialFailure: true,
-            assetId: id,
-            affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
-          },
-          { cause },
-        );
-      }
+    try {
+      // shortcut: the side is saved before the months are written, without a transaction, so a retried PATCH recalculates nothing (the side already matches) and past balances stay wrong; upgrade if wrong past balances show up.
+      await this.budgetRecalculation.persistEndingBalances(endingBalances);
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
+        { entity: 'asset' },
+        {
+          operation: 'asset.update.recalcAfterSideChange',
+          severity: 'critical',
+          partialFailure: true,
+          assetId: id,
+          affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
+        },
+        { cause },
+      );
     }
 
     this.logger.info(

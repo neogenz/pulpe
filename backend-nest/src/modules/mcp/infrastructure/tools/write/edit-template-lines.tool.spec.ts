@@ -20,9 +20,9 @@ const rent = {
 
 function setup(affectedBudgetsCount = 3) {
   const editLines = mock(async (..._args: unknown[]) => ({
-    deletedIds: ['gone'],
-    updatedLines: [{ id: LINE, name: 'Loyer' }],
-    createdLines: [{ id: 'new-1', name: 'Loyer' }],
+    created: [{ id: 'new-1', name: 'Loyer' }],
+    updated: [{ id: LINE, name: 'Loyer' }],
+    deleted: ['gone'],
     propagation: {
       mode: 'propagate',
       affectedBudgetIds: [],

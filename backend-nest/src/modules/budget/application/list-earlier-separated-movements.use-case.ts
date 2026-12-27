@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { periodIndex, separatedAccountIds } from 'pulpe-shared';
+import {
+  periodIndex,
+  separatedAccountIds,
+  type EarlierSeparatedMonth,
+} from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type { EarlierSeparatedMonth } from '../domain/budget.entity';
 import { earlierSeparatedMonths } from '../domain/separated-sections';
 
 /**
@@ -45,7 +48,6 @@ export class ListEarlierSeparatedMovementsUseCase {
       budgetLines,
       transactions,
       accounts,
-      budget,
     );
 
     this.logger.info(

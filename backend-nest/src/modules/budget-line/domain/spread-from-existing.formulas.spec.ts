@@ -19,7 +19,6 @@ describe('buildSpreadTranchesFromSource', () => {
         { year: 2026, month: 5 },
         { year: 2026, month: 3 },
         { year: 2026, month: 4 },
-        { year: 2026, month: 4 },
       ],
     );
 

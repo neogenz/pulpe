@@ -6,13 +6,11 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { TransactionImportBudgetLine } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { Camt053Parser } from '../infrastructure/parsers/camt053.parser';
-import type {
-  AttachableLine,
-  PlannedImport,
-} from '../domain/transaction-import.entity';
+import type { PlannedImport } from '../domain/transaction-import.entity';
 import { PreviewTransactionImportUseCase } from './preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './confirm-transaction-import.use-case';
 
@@ -22,28 +20,28 @@ const sample = readFileSync(
 );
 
 const BUDGET_ID = '11111111-1111-4111-8111-111111111111';
-const SALARY_LINE: AttachableLine = {
+const SALARY_LINE: TransactionImportBudgetLine = {
   id: 'a1111111-1111-4111-8111-111111111111',
   name: 'Salaire',
   kind: 'income',
   amount: 5200,
   separatedAccountName: null,
 };
-const GROCERIES_LINE: AttachableLine = {
+const GROCERIES_LINE: TransactionImportBudgetLine = {
   id: 'a2222222-2222-4222-8222-222222222222',
   name: 'Courses',
   kind: 'expense',
   amount: 600,
   separatedAccountName: null,
 };
-const CAFE_LINE: AttachableLine = {
+const CAFE_LINE: TransactionImportBudgetLine = {
   id: 'a3333333-3333-4333-8333-333333333333',
   name: 'Café',
   kind: 'expense',
   amount: 50,
   separatedAccountName: null,
 };
-const SAVING_LINE: AttachableLine = {
+const SAVING_LINE: TransactionImportBudgetLine = {
   id: 'a4444444-4444-4444-8444-444444444444',
   name: 'Épargne vacances',
   kind: 'saving',
@@ -208,7 +206,7 @@ describe('PreviewTransactionImportUseCase', () => {
 
   // CA12, CA23: the separated account's name reaches the preview.
   it('hands the name of a separated account to the preview', async () => {
-    const carreleur: AttachableLine = {
+    const carreleur: TransactionImportBudgetLine = {
       id: 'a5555555-5555-4555-8555-555555555555',
       name: 'Carreleur',
       kind: 'expense',

@@ -54,7 +54,6 @@ export const createSavingsGoalWithdrawalPayloadSchema = z
  */
 export const updateSavingsGoalWithdrawalPayloadSchema = z
   .object({
-    budget_id: z.uuid().optional(),
     account_id: z.uuid().nullable().optional(),
     name: z.string().min(1).optional(),
     amount: z.string().min(1).optional(),
@@ -63,6 +62,5 @@ export const updateSavingsGoalWithdrawalPayloadSchema = z
     target_currency: supportedCurrencySchema.nullable().optional(),
     exchange_rate: z.number().positive().nullable().optional(),
     transaction_date: z.iso.datetime({ offset: true }).optional(),
-    checked_at: z.iso.datetime({ offset: true }).nullable().optional(),
   })
   .strict();

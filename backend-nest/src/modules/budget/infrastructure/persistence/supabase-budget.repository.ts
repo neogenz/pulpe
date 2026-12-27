@@ -169,16 +169,11 @@ export class SupabaseBudgetRepository {
     return !error;
   }
 
-  /**
-   * Returns the user's already-budgeted periods among `targetMonths` as a
-   * `periodKey → budgetId` map (`"3/2026" → uuid`). Existence-only callers use
-   * `.has(key)`; spread provisioning reads `.get(key)` to avoid an extra
-   * per-period id lookup.
-   */
+  /** `periodIndex` → budget id, for those of `targetMonths` that have a budget. */
   async getExistingPeriods(
     userId: string,
-    targetMonths: { month: number; year: number }[],
-  ): Promise<Map<string, string>> {
+    targetMonths: BudgetPeriod[],
+  ): Promise<Map<number, string>> {
     if (targetMonths.length === 0) return new Map();
 
     const supabase = this.supabaseProvider.client;
@@ -198,17 +193,7 @@ export class SupabaseBudgetRepository {
       });
     }
 
-    // periodKey → budgetId, so callers needing the id (spread provisioning) skip
-    // a per-period follow-up query; existence-only callers use `.has()` as before.
-    return new Map(
-      (data ?? []).map(
-        (row: {
-          id: string;
-          month: number;
-          year: number;
-        }): [string, string] => [`${row.month}/${row.year}`, row.id],
-      ),
-    );
+    return new Map(data.map((row) => [periodIndex(row), row.id]));
   }
 
   async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
@@ -544,7 +529,7 @@ export class SupabaseBudgetRepository {
           supabase
             .from('budget_line')
             .select(
-              'id, spread_group_id, savings_goal_id, savings_withdrawal_group_id, source_savings_goal_id',
+              'id, spreadGroupId:spread_group_id, savingsGoalId:savings_goal_id, savingsWithdrawalGroupId:savings_withdrawal_group_id, sourceSavingsGoalId:source_savings_goal_id',
             )
             .in('budget_id', ids)
             .order('id', { ascending: true })
@@ -559,7 +544,9 @@ export class SupabaseBudgetRepository {
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('budget_line_id, source_savings_goal_id')
+            .select(
+              'budgetLineId:budget_line_id, sourceSavingsGoalId:source_savings_goal_id',
+            )
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -570,7 +557,7 @@ export class SupabaseBudgetRepository {
       ),
     ]);
 
-    return this.#toDeletionLinkRows(lines, movements);
+    return { lines, movements };
   }
 
   /**
@@ -807,35 +794,6 @@ export class SupabaseBudgetRepository {
         : undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-    };
-  }
-
-  #toDeletionLinkRows(
-    lines: Pick<
-      BudgetLineRow,
-      | 'id'
-      | 'spread_group_id'
-      | 'savings_goal_id'
-      | 'savings_withdrawal_group_id'
-      | 'source_savings_goal_id'
-    >[],
-    movements: Pick<
-      TransactionRow,
-      'budget_line_id' | 'source_savings_goal_id'
-    >[],
-  ): BudgetDeletionLinkRows {
-    return {
-      lines: lines.map((row) => ({
-        id: row.id,
-        spreadGroupId: row.spread_group_id,
-        savingsGoalId: row.savings_goal_id,
-        savingsWithdrawalGroupId: row.savings_withdrawal_group_id,
-        sourceSavingsGoalId: row.source_savings_goal_id,
-      })),
-      movements: movements.map((row) => ({
-        budgetLineId: row.budget_line_id,
-        sourceSavingsGoalId: row.source_savings_goal_id,
-      })),
     };
   }
 

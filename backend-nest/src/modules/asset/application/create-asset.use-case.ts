@@ -11,6 +11,7 @@ import {
   assertFollowable,
   assertFundingAccount,
   assertHoldingAccount,
+  readOnce,
 } from '@common/utils/side-accounts';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -34,8 +35,7 @@ export class CreateAssetUseCase {
       dto,
       context,
     );
-    let accounts: Promise<Asset[]> | undefined;
-    const loadAccounts = () => (accounts ??= this.repo.findAll());
+    const loadAccounts = readOnce(() => this.repo.findAll());
     await assertFundingAccount(loadAccounts, dto, context);
     await assertHoldingAccount(
       loadAccounts,

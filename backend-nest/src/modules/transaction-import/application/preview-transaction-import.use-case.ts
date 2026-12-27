@@ -16,10 +16,7 @@ import {
   STATEMENT_PARSER,
   type StatementParser,
 } from '../domain/ports/statement-parser.port';
-import type {
-  AttachableLine,
-  ImportCandidate,
-} from '../domain/transaction-import.entity';
+import type { ImportCandidate } from '../domain/transaction-import.entity';
 import {
   budgetPeriodBounds,
   classifyOperations,
@@ -32,8 +29,6 @@ export interface TransactionImportAnalysis {
   preview: TransactionImportPreview;
   /** What a confirmation would write; meaningless while `preview.errors` is non-empty. */
   candidates: ImportCandidate[];
-  /** The Prévisions a candidate may be attached to. */
-  lines: AttachableLine[];
 }
 
 /**
@@ -78,7 +73,6 @@ export class PreviewTransactionImportUseCase {
         budgetLines: lines,
       },
       candidates: [],
-      lines,
     });
 
     if (!this.parser.accepts(content)) {
@@ -123,7 +117,6 @@ export class PreviewTransactionImportUseCase {
         budgetLines: lines,
       },
       candidates,
-      lines,
     };
   }
 

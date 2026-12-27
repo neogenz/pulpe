@@ -83,6 +83,47 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
     ]);
   });
 
+  it('answers every earlier month newest first, across the year end, and no later one', async () => {
+    const { useCase, repo } = setup([
+      side('chantier', 'Chantier Dupont', true),
+    ]);
+    repo.fetchBudgetById.mockImplementation(async () => ({
+      id: 'jan',
+      month: 1,
+      year: 2027,
+    }));
+    // The repository answers the months newest first.
+    const months = [
+      { id: 'feb', month: 2, year: 2027 },
+      { id: 'jan', month: 1, year: 2027 },
+      { id: 'dec', month: 12, year: 2026 },
+      { id: 'oct', month: 10, year: 2026 },
+      { id: 'dec25', month: 12, year: 2025 },
+    ];
+    repo.fetchBudgets.mockImplementation(async () => months);
+    repo.fetchSeparatedMovements.mockImplementation(async () => ({
+      budgetLines: [],
+      transactions: months.map(
+        ({ id }) =>
+          ({
+            id: `movement-${id}`,
+            budgetId: id,
+            accountId: 'chantier',
+            budgetLineId: null,
+            checkedAt: null,
+          }) as Transaction,
+      ),
+    }));
+
+    const earlier = await useCase.execute('jan', user);
+
+    expect(earlier.map(({ month, year }) => `${month}/${year}`)).toEqual([
+      '12/2026',
+      '10/2026',
+      '12/2025',
+    ]);
+  });
+
   it('reads no movement for the first month, which has no earlier budget', async () => {
     const { useCase, repo } = setup([
       side('chantier', 'Chantier Dupont', true),

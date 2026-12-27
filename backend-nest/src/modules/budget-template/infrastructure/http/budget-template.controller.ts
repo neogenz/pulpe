@@ -283,20 +283,12 @@ export class BudgetTemplateController {
     @Body() bulkOperationsDto: TemplateLinesBulkOperationsDto,
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLinesBulkOperationsResponseDto> {
-    const result = await this.bulkTemplateLineOperationsUseCase.execute(
+    const data = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
       bulkOperationsDto,
       user,
     );
-    return {
-      success: true,
-      data: {
-        created: result.createdLines,
-        updated: result.updatedLines,
-        deleted: result.deletedIds,
-        propagation: result.propagation,
-      },
-    };
+    return { success: true, data };
   }
 
   @Post(':id/lines')
@@ -322,7 +314,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLineResponseDto> {
     const {
-      createdLines: [line],
+      created: [line],
     } = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
       { ...TEMPLATE_ONLY, create: [createLineDto] },
@@ -368,7 +360,7 @@ export class BudgetTemplateController {
       return { success: true, data: stored };
     }
     const {
-      updatedLines: [line],
+      updated: [line],
     } = await this.bulkTemplateLineOperationsUseCase.execute(
       stored.templateId,
       { ...TEMPLATE_ONLY, update: [{ ...updateLineDto, id: lineId }] },

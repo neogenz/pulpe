@@ -7,33 +7,19 @@ import {
   toCents,
   toIsoDate,
   toUnits,
+  type DriftHistory,
   type TransactionKind,
   type TransactionRecurrence,
 } from 'pulpe-shared';
-
-/**
- * How a user's closed months usually drifted from their plan. Consumed by the
- * iOS home projection as a Bühlmann credibility prior: `usualOutflowDrift`
- * is the prior mean, `priorStrength` its weight in days, `driftMad` the cap.
- * `driftProfile` (share of the drift reached at 25/50/75/100 % of the period)
- * is computed but not consumed yet (phase 4 of the plan).
- */
-export interface DriftHistory {
-  usualOutflowDrift: number;
-  closedMonths: number;
-  priorStrength: number;
-  driftMad: number;
-  driftProfile: number[];
-}
 
 export interface HistoryLine {
   id: string;
   kind: TransactionKind;
   amount: number;
   checkedAt: string | null;
-  templateLineId?: string | null;
-  name?: string;
-  recurrence?: TransactionRecurrence;
+  templateLineId: string | null;
+  name: string;
+  recurrence: TransactionRecurrence;
 }
 
 export interface HistoryTransaction {
@@ -144,12 +130,12 @@ export function monthDrift(
 
 /**
  * Aggregates the ≤12 most recent closed months (newest first in `months`).
- * Returns `null` when there is no closed month.
+ * Returns `null` when there is no closed month. No app reads `driftProfile` yet.
  */
 export function driftHistory(
   months: HistoryMonth[],
   payDayOfMonth: number,
-  now: Date = new Date(),
+  now: Date,
 ): DriftHistory | null {
   const closed = months
     .filter((m) => isClosedMonth(m, payDayOfMonth, now))

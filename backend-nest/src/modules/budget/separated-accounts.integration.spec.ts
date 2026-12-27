@@ -475,7 +475,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
 
     const exported = await useCase.execute(authUser);
 
-    const november = exported.find((b) => b.budget.id === ids.november)!;
+    const november = exported.find((b) => b.id === ids.november)!;
     expect(november.remaining).toBe(6000 + november.rollover);
     expect(november.budgetLines.map((l) => l.name)).toEqual(['Salaire']);
     expect(november.separatedAccounts.map((s) => s.accountName)).toEqual([

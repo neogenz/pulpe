@@ -3,7 +3,7 @@ import type { SupabaseBudgetRepository } from '../infrastructure/persistence/sup
 import { toBudgetDetailsResponse } from '../infrastructure/mappers/budget.mapper';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import type { Budget, MonthMovements } from '../domain/budget.entity';
-import { aBudget } from '@/test/builders';
+import { aBudget, aBudgetLine } from '@/test/builders';
 import {
   createMockPinoLogger,
   createMockAuthenticatedUser,
@@ -23,12 +23,11 @@ const makeBudget = (id: string, month: number, year: number) =>
 
 const closedMonth = ({ month, year }: Budget): MonthMovements => ({
   budgetLines: [
-    {
+    aBudgetLine({
       id: `l-${month}`,
-      kind: 'expense',
       amount: 1000,
       checkedAt: '2026-01-31',
-    },
+    }),
   ],
   transactions: [
     {

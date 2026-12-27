@@ -1,12 +1,8 @@
-import type { Budget, BudgetPeriod } from 'pulpe-shared';
+import type { Budget, BudgetPeriod, DriftHistory } from 'pulpe-shared';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import type {
-  DriftHistory,
-  HistoryLine,
-  HistoryTransaction,
-} from './drift-history';
+import type { HistoryLine, HistoryTransaction } from './drift-history';
 import type { Tables } from '../../../types/database.types';
 
 export type BudgetRow = Tables<'monthly_budget'>;
@@ -36,7 +32,7 @@ export interface MonthMovements {
 
 /**
  * Composite read result for a single budget plus its decrypted lines + transactions.
- * Used by `find-budget-with-details` and `export-all-budgets`.
+ * Used by `find-budget-with-details`.
  */
 export interface BudgetWithRelations {
   budget: Budget;
@@ -52,14 +48,6 @@ export interface SeparatedAccountSection {
   accountName: string;
   budgetLines: BudgetLine[];
   transactions: Transaction[];
-}
-
-/** What is left to point on the separated accounts in one earlier month (PUL-391). */
-export interface EarlierSeparatedMonth {
-  budgetId: string;
-  month: number;
-  year: number;
-  separatedAccounts: SeparatedAccountSection[];
 }
 
 /** A month of the full list; its totals are absent when one of its amounts could not be read. */
@@ -81,15 +69,8 @@ export interface BudgetWithDetails {
   separatedAccounts: SeparatedAccountSection[];
   rollover: number;
   previousBudgetId: string | null;
-  history?: DriftHistory | null;
-  checkingDays?: Record<string, number>;
-}
-
-/**
- * Domain composite for the export payload — `BudgetWithDetails` plus `remaining`.
- */
-export interface BudgetForExport extends BudgetWithDetails {
-  remaining: number;
+  history: DriftHistory | null;
+  checkingDays: Record<string, number>;
 }
 
 /** One month seen from the outside: the five totals the app puts on screen. */
@@ -105,8 +86,8 @@ export interface BudgetMonthSummary {
 }
 
 export interface EnsureBudgetsResult {
-  /** Key `${month}/${year}` → budgetId (existing or newly created). */
-  budgetIdByPeriod: Map<string, string>;
+  /** `periodIndex` → budgetId (existing or newly created). */
+  budgetIdByPeriod: Map<number, string>;
   /** Budgets auto-created from the default template during this call. */
   createdBudgets: Budget[];
   /** Periods with no budget and no default template to create one from. */

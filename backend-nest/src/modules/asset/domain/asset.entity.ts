@@ -5,8 +5,9 @@ import type {
   AssetRecord,
   AssetSnapshotsCreate,
   AssetUpdate,
+  FreeMovement,
+  MovementLine,
   NetWorth as NetWorthApi,
-  TransactionKind,
 } from 'pulpe-shared';
 import type { Tables } from '../../../types/database.types';
 
@@ -39,34 +40,16 @@ export interface AssetWithValue extends Asset {
   latestRecordedAt: string;
 }
 
-/** A movement of a prévision, checked or not. */
-export interface MonthReal {
-  amount: number;
-  checkedAt: string | null;
-}
-
-/**
- * A prévision of the current budget linked to an asset (`accountId` or
- * `assetId`), checked or not, with all its movements. Amounts in the budget
- * currency.
- */
-export interface MonthLine {
-  kind: TransactionKind;
-  amount: number;
-  checkedAt: string | null;
-  accountId: string | null;
-  assetId: string | null;
-  reals: MonthReal[];
-}
-
 /** A movement of the current budget outside any prévision, checked or not. */
-export interface MonthFreeMovement {
-  kind: TransactionKind;
-  amount: number;
-  accountId: string | null;
-  assetId?: string | null;
-  checkedAt: string | null;
-}
+export type MonthFreeMovement = Omit<
+  FreeMovement,
+  'id' | 'name' | 'checkedAt'
+> & { checkedAt: string | null };
+
+/** A prévision of the current budget linked to an asset, with all its movements, checked or not. */
+export type MonthLine = Omit<MovementLine, 'id' | 'name' | 'checkedReals'> & {
+  reals: Pick<MonthFreeMovement, 'amount' | 'checkedAt'>[];
+};
 
 /** What the current budget plans or holds for one asset. */
 export interface MonthMovements {

@@ -290,7 +290,6 @@ export class SupabaseTransactionRepository {
       .update({
         budget_id: targetBudgetId,
         transaction_date: shiftedDate,
-        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .eq('budget_id', sourceBudgetId)
@@ -567,7 +566,7 @@ export class SupabaseTransactionRepository {
     const { data, error } = await supabase
       .from('budget_line')
       .select(
-        'id, budget_id, kind, source_savings_goal_id, source_savings_goal_name',
+        'budget_id, kind, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', budgetLineId)
       .maybeSingle();
@@ -581,7 +580,6 @@ export class SupabaseTransactionRepository {
     if (!data) return null;
 
     return {
-      id: data.id,
       budgetId: data.budget_id,
       kind: data.kind,
       sourceSavingsGoalId: data.source_savings_goal_id,

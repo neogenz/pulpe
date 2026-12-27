@@ -3,6 +3,7 @@ import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { MonthMovements } from '../domain/budget.entity';
 import { createMockPinoLogger } from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
 const BUDGET_ID = 'budget-current';
 
@@ -15,8 +16,8 @@ const BUDGET_ID = 'budget-current';
 
 const MONTH: MonthMovements = {
   budgetLines: [
-    { id: 'bl-income', kind: 'income', amount: 500, checkedAt: null },
-    { id: 'bl-expense', kind: 'expense', amount: 100, checkedAt: null },
+    aBudgetLine({ id: 'bl-income', kind: 'income', amount: 500 }),
+    aBudgetLine({ id: 'bl-expense', amount: 100 }),
   ],
   transactions: [],
   hasUnreadableAmount: false,
@@ -222,11 +223,8 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       budgetId: string,
       separated: boolean,
     ): MonthMovements => {
-      const line = (
-        id: string,
-        kind: 'income' | 'expense',
-        amount: number,
-      ) => ({ id, kind, amount, checkedAt: null });
+      const line = (id: string, kind: 'income' | 'expense', amount: number) =>
+        aBudgetLine({ id, kind, amount });
       const lines =
         budgetId === 'oct'
           ? [line('a', 'income', 10000), line('b', 'expense', 4000)]

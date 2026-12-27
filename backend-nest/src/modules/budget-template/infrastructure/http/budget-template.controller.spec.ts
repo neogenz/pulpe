@@ -2,19 +2,12 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BulkTemplateLineOperationsResult } from '../../domain/budget-template.entity';
 import { BudgetTemplateController } from './budget-template.controller';
 
 const user = createMockAuthenticatedUser();
 const LINE_ID = 'line-1';
 const OWN_TEMPLATE_ID = 'template-of-the-line';
 const line = { id: LINE_ID, templateId: OWN_TEMPLATE_ID, name: 'Loyer' };
-
-const nothing: Omit<BulkTemplateLineOperationsResult, 'propagation'> = {
-  createdLines: [],
-  updatedLines: [],
-  deletedIds: [],
-};
 
 describe('BudgetTemplateController, one template line', () => {
   let templates: { findLineById: ReturnType<typeof mock> };
@@ -24,11 +17,7 @@ describe('BudgetTemplateController, one template line', () => {
   beforeEach(() => {
     templates = { findLineById: mock().mockResolvedValue(line) };
     bulkTemplateLineOperationsUseCase = {
-      execute: mock().mockResolvedValue({
-        ...nothing,
-        createdLines: [line],
-        updatedLines: [line],
-      }),
+      execute: mock().mockResolvedValue({ created: [line], updated: [line] }),
     };
     controller = Object.assign(
       Object.create(BudgetTemplateController.prototype),
@@ -119,7 +108,10 @@ describe('BudgetTemplateController, one template line', () => {
   });
 
   it('answers a line deleted during its update with a 404 naming it, never a body without data', async () => {
-    bulkTemplateLineOperationsUseCase.execute.mockResolvedValue(nothing);
+    bulkTemplateLineOperationsUseCase.execute.mockResolvedValue({
+      created: [],
+      updated: [],
+    });
 
     await expect(
       controller.updateTemplateLine('template-1', LINE_ID, { amount: 1 }, user),

@@ -82,7 +82,6 @@ export interface TransactionMutationContext {
  * Decrypted budget_line lookup result for transaction allocation validation.
  */
 export interface BudgetLineForAllocation {
-  id: string;
   budgetId: string;
   kind: TransactionKind;
   /**

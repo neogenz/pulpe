@@ -7,8 +7,8 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
+  periodIndex,
   type BudgetLineSavingsWithdrawalCreate,
-  type BudgetPeriod,
 } from 'pulpe-shared';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
@@ -186,7 +186,7 @@ export class CreateSavingsWithdrawalUseCase {
     );
 
     const repaymentBudgetId = ensured.budgetIdByPeriod.get(
-      this.periodKey(repaymentPeriod),
+      periodIndex(repaymentPeriod),
     );
     if (ensured.skippedMonths.length > 0 || !repaymentBudgetId) {
       throw new BusinessException(
@@ -223,9 +223,5 @@ export class CreateSavingsWithdrawalUseCase {
       );
     }
     return { incomeLine, savingLine };
-  }
-
-  private periodKey(period: BudgetPeriod): string {
-    return `${period.month}/${period.year}`;
   }
 }

@@ -3,6 +3,7 @@ import { ResetBudgetLineFromTemplateUseCase } from './reset-budget-line-from-tem
 import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
+import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import {
   createMockPinoLogger,
   createMockAuthenticatedUser,
@@ -19,12 +20,13 @@ const mockEntity = aBudgetLine({
   isManuallyAdjusted: true,
 });
 
-const mockTemplateLine: Omit<TemplateLine, 'tagIds'> = {
+const mockTemplateLine: TemplateLine = {
   id: '123e4567-e89b-12d3-a456-426614174002',
   templateId: '123e4567-e89b-12d3-a456-426614174003',
   savingsGoalId: null,
   assetId: null,
   accountId: null,
+  tagIds: [],
   name: 'Loyer',
   amount: 1200,
   kind: 'expense',
@@ -39,25 +41,31 @@ const mockUser = createMockAuthenticatedUser();
 function build() {
   const mockRepo = {
     findById: mock().mockResolvedValue(mockEntity),
-    fetchTemplateLineById: mock().mockResolvedValue(mockTemplateLine),
     update: mock().mockResolvedValue(mockEntity),
+  };
+  const mockTemplateRepo = {
+    findLineById: mock().mockResolvedValue(mockTemplateLine),
   };
   const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
   const useCase = new ResetBudgetLineFromTemplateUseCase(
     mockRepo as unknown as SupabaseBudgetLineRepository,
+    mockTemplateRepo as unknown as SupabaseBudgetTemplateRepository,
     mockBudget as unknown as RecalculateBudgetBalancesUseCase,
     createMockPinoLogger(),
   );
-  return { mockRepo, mockBudget, useCase };
+  return { mockRepo, mockTemplateRepo, mockBudget, useCase };
 }
 
 describe('ResetBudgetLineFromTemplateUseCase', () => {
   it('should reset the line and trigger recalculation', async () => {
-    const { mockRepo, mockBudget, useCase } = build();
+    const { mockRepo, mockTemplateRepo, mockBudget, useCase } = build();
 
     const result = await useCase.execute(mockEntity.id, mockUser);
 
     expect(result).toEqual(mockEntity);
+    expect(mockTemplateRepo.findLineById).toHaveBeenCalledWith(
+      mockTemplateLine.id,
+    );
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
     expect(mockRepo.update).toHaveBeenCalledWith(
       mockEntity.id,
@@ -67,10 +75,10 @@ describe('ResetBudgetLineFromTemplateUseCase', () => {
   });
 
   it('should restore the asset link of the template line', async () => {
-    const { mockRepo, useCase } = build();
+    const { mockRepo, mockTemplateRepo, useCase } = build();
 
     const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
-    mockRepo.fetchTemplateLineById.mockResolvedValueOnce({
+    mockTemplateRepo.findLineById.mockResolvedValueOnce({
       ...mockTemplateLine,
       assetId,
     });
@@ -84,10 +92,10 @@ describe('ResetBudgetLineFromTemplateUseCase', () => {
   });
 
   it('takes back the account of its template line (CA31)', async () => {
-    const { mockRepo, useCase } = build();
+    const { mockRepo, mockTemplateRepo, useCase } = build();
 
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    mockRepo.fetchTemplateLineById.mockResolvedValueOnce({
+    mockTemplateRepo.findLineById.mockResolvedValueOnce({
       ...mockTemplateLine,
       accountId: compteCourantId,
     });

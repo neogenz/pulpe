@@ -1,6 +1,4 @@
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
   periodIndex,
   type BudgetDeletionImpact,
   type BudgetPeriod,
@@ -71,22 +69,13 @@ export function hasDeletionLinks(impact: BudgetDeletionImpact): boolean {
   return Object.values(impact.links).some((count) => count > 0);
 }
 
-/**
- * Only a month after the live, pay-day-aware period can be deleted. `today` is
- * a business calendar day (`YYYY-MM-DD`), passed in so the guard stays pure.
- */
+/** Only a month after the current, pay-day-aware one can be deleted. */
 export function assertDeletableMonth(
   budget: BudgetPeriod,
-  today: string,
-  payDayOfMonth: number | null | undefined,
+  current: BudgetPeriod,
   loggingContext: { operation: string; entityId: string },
 ): void {
-  const livePeriod = getBudgetPeriodForDate(
-    parseIsoDateLocal(today),
-    payDayOfMonth,
-  );
-
-  if (periodIndex(budget) <= periodIndex(livePeriod)) {
+  if (periodIndex(budget) <= periodIndex(current)) {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE,
       undefined,

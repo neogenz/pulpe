@@ -1,9 +1,9 @@
-import type { BudgetPeriod } from 'pulpe-shared';
+import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type { Budget, EnsureBudgetsResult } from '../domain/budget.entity';
+import type { EnsureBudgetsResult } from '../domain/budget.entity';
 
 /**
  * Resolves a budget for each requested period, creating the missing ones from
@@ -27,36 +27,28 @@ export class EnsureBudgetsForPeriodsUseCase {
     templateId: string | null,
     userId: string,
   ): Promise<EnsureBudgetsResult> {
-    const budgetIdByPeriod = new Map<string, string>();
-    const missingPeriods = new Map<string, BudgetPeriod>();
-    const skippedMonths: BudgetPeriod[] = [];
-
-    if (periods.length === 0) {
-      return { budgetIdByPeriod, createdBudgets: [], skippedMonths };
-    }
-
-    const existingPeriods = await this.repo.getExistingPeriods(userId, periods);
-
-    for (const period of periods) {
-      const key = `${period.month}/${period.year}`;
-      const existingId = existingPeriods.get(key);
-      if (existingId) {
-        budgetIdByPeriod.set(key, existingId);
-      } else if (templateId) {
-        missingPeriods.set(key, period);
-      } else {
-        skippedMonths.push(period);
-      }
-    }
-
-    const createdBudgets = await this.createFromTemplate(
-      [...missingPeriods.values()],
-      templateId,
+    const budgetIdByPeriod = await this.repo.getExistingPeriods(
       userId,
+      periods,
     );
+    const missing = periods.filter(
+      (period) => !budgetIdByPeriod.has(periodIndex(period)),
+    );
+    const createdBudgets =
+      templateId && missing.length > 0
+        ? await this.repo.createBudgetsFromTemplate({
+            userId,
+            templateId,
+            periods: missing.map((period) => ({
+              ...period,
+              description: `Budget ${period.month}/${period.year}`,
+            })),
+          })
+        : [];
     for (const budget of createdBudgets) {
-      budgetIdByPeriod.set(`${budget.month}/${budget.year}`, budget.id);
+      budgetIdByPeriod.set(periodIndex(budget), budget.id);
     }
+    const skippedMonths = templateId ? [] : missing;
 
     this.logger.info(
       {
@@ -70,21 +62,5 @@ export class EnsureBudgetsForPeriodsUseCase {
     );
 
     return { budgetIdByPeriod, createdBudgets, skippedMonths };
-  }
-
-  private async createFromTemplate(
-    periods: BudgetPeriod[],
-    templateId: string | null,
-    userId: string,
-  ): Promise<Budget[]> {
-    if (!templateId || periods.length === 0) return [];
-    return this.repo.createBudgetsFromTemplate({
-      userId,
-      templateId,
-      periods: periods.map((period) => ({
-        ...period,
-        description: `Budget ${period.month}/${period.year}`,
-      })),
-    });
   }
 }

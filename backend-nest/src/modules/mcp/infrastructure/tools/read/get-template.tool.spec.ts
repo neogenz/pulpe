@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
+import type { TemplateUsageResponse } from 'pulpe-shared';
 import type { FindTemplateUseCase } from '@modules/budget-template/application/find-template.use-case';
 import type { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import type { CheckTemplateUsageUseCase } from '@modules/budget-template/application/check-template-usage.use-case';
@@ -7,7 +8,6 @@ import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.
 import type {
   BudgetTemplate,
   TemplateLinesBySide,
-  TemplateUsageBudget,
 } from '@modules/budget-template/domain/budget-template.entity';
 import type { Tag } from '@modules/tag/domain/tag.entity';
 import { GetTemplateTool } from './get-template.tool';
@@ -18,7 +18,7 @@ const TAG_ID = '22222222-2222-4222-8222-222222222222';
 
 type TemplateDetails = TemplateLinesBySide & {
   template: BudgetTemplate;
-  months: TemplateUsageBudget[];
+  months: TemplateUsageResponse['data']['budgets'];
 };
 
 const details = (overrides: Partial<TemplateDetails> = {}): TemplateDetails =>

@@ -17,21 +17,25 @@ import {
 } from '@common/utils/line-link';
 import { isRaised } from '@common/utils/postgres-conflict';
 import { isTagRefused } from '@common/utils/tag-links.util';
-import type { BudgetTemplateUpdate } from 'pulpe-shared';
+import type {
+  BudgetPeriod,
+  BudgetTemplateUpdate,
+  TemplateUsageResponse,
+} from 'pulpe-shared';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
 import type {
   BudgetTemplate,
   BulkTemplateLineOperationsInput,
   CreateTemplateWithLinesInput,
-  MonthlyBudgetRow,
   TemplateLine,
   TemplateLineRow,
   TemplateLineRpcUpdate,
   TemplateLineUpdatePatch,
   TemplateRow,
-  TemplateUsageBudget,
   TemplateWithLines,
   BulkTemplateLineOperationsRepoResult,
 } from '../../domain/budget-template.entity';
+import { MAX_TEMPLATES_PER_USER } from '../../domain/budget-template.invariants';
 import {
   applyTemplateLineOperationsListSchema,
   bulkReplaceTemplateLineTagsListSchema,
@@ -246,7 +250,7 @@ export class SupabaseBudgetTemplateRepository {
 
   async fetchTemplateBudgets(
     templateId: string,
-  ): Promise<TemplateUsageBudget[]> {
+  ): Promise<TemplateUsageResponse['data']['budgets']> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
       .from('monthly_budget')
@@ -262,14 +266,14 @@ export class SupabaseBudgetTemplateRepository {
       });
     }
 
-    return (data ?? []) as TemplateUsageBudget[];
+    return data;
   }
 
   async fetchFutureBudgets(
     templateId: string,
     userId: string,
-    currentPeriod: { year: number; month: number },
-  ): Promise<Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[]> {
+    currentPeriod: BudgetPeriod,
+  ): Promise<MaterializedBudgetPeriod[]> {
     const supabase = this.supabaseProvider.client;
     const { year, month } = currentPeriod;
     const futureFilter = `year.gt.${year},and(year.eq.${year},month.gte.${month})`;
@@ -288,7 +292,7 @@ export class SupabaseBudgetTemplateRepository {
       });
     }
 
-    return (data ?? []) as Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[];
+    return data;
   }
 
   async createTemplateWithLines(
@@ -352,7 +356,7 @@ export class SupabaseBudgetTemplateRepository {
         ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED,
         error,
         { operation: 'createTemplateWithLines' },
-        { limit: 5 },
+        { limit: MAX_TEMPLATES_PER_USER },
       );
     }
   }

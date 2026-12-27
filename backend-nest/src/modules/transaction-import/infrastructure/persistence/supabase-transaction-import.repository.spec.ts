@@ -100,10 +100,9 @@ describe('SupabaseTransactionImportRepository', () => {
     },
   );
 
-  it('does not reach the database for an empty batch or no fingerprint', async () => {
+  it('does not reach the database for no fingerprint', async () => {
     const { repo } = setup({});
 
-    await repo.insertAll(BUDGET_ID, [], null);
     expect((await repo.findImportedFingerprints([])).size).toBe(0);
   });
 

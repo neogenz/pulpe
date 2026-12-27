@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BudgetDeletionImpact } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import {
   assertDeletableMonth,
@@ -19,8 +19,7 @@ export class GetBudgetDeletionImpactUseCase {
   ): Promise<BudgetDeletionImpact> {
     assertDeletableMonth(
       await this.repo.fetchBudgetById(id, user.id),
-      formatBusinessCalendarDate(),
-      user.payDayOfMonth,
+      currentBudgetPeriod(user.payDayOfMonth),
       { operation: 'budget.deletionImpact', entityId: id },
     );
 

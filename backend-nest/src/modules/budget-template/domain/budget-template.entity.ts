@@ -2,7 +2,6 @@ import type {
   BudgetTemplate,
   TemplateLine as TemplateLineApi,
   TemplateLineCreateWithoutTemplateId,
-  TemplateLinesPropagationSummary,
   TemplateLineUpdate,
 } from 'pulpe-shared';
 import {
@@ -16,8 +15,6 @@ import type { Tables } from '../../../types/database.types';
 export type TemplateRow = Tables<'template'>;
 
 export type TemplateLineRow = Tables<'template_line'>;
-
-export type MonthlyBudgetRow = Tables<'monthly_budget'>;
 
 export type { BudgetTemplate };
 
@@ -87,30 +84,12 @@ export interface BulkTemplateLineOperationsInput {
   createdLines: TemplateLineRpcUpdate[];
 }
 
-export interface TemplateUsageBudget {
-  id: string;
-  month: number;
-  year: number;
-  description: string;
-}
-
 /**
  * Composite — a template with its lines, returned by create flows.
  */
 export interface TemplateWithLines {
   template: BudgetTemplate;
   lines: TemplateLine[];
-}
-
-/**
- * Result of `bulk-template-line-operations` use case — entities returned
- * for created/updated, IDs for deleted, plus propagation summary metadata.
- */
-export interface BulkTemplateLineOperationsResult {
-  deletedIds: string[];
-  updatedLines: TemplateLine[];
-  createdLines: TemplateLine[];
-  propagation: TemplateLinesPropagationSummary;
 }
 
 /** The template lines of one separated account (PUL-388). */

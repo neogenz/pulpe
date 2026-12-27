@@ -98,7 +98,7 @@ describe('ExportAllBudgetsUseCase', () => {
 
     expect(
       exported.map((month) => ({
-        id: month.budget.id,
+        id: month.id,
         lines: month.budgetLines.map(({ id }) => id),
         transactions: month.transactions.map(({ id }) => id),
         rollover: month.rollover,

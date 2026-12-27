@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from 'bun:test';
+import { periodIndex } from 'pulpe-shared';
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { EnsureBudgetsForPeriodsUseCase } from './ensure-budgets-for-periods.use-case';
 import { createMockPinoLogger } from '@/test/test-mocks';
@@ -15,7 +16,7 @@ const makeBudget = (id: string, month: number, year: number) =>
 
 function build() {
   const mockRepo = {
-    getExistingPeriods: mock().mockResolvedValue(new Map<string, string>()),
+    getExistingPeriods: mock().mockResolvedValue(new Map<number, string>()),
     createBudgetsFromTemplate: mock(),
   };
   const useCase = new EnsureBudgetsForPeriodsUseCase(
@@ -29,7 +30,7 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
   it('maps an existing period to its budget id without creating anything', async () => {
     const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods.mockResolvedValue(
-      new Map([['1/2026', 'existing-b']]),
+      new Map([[periodIndex({ month: 1, year: 2026 }), 'existing-b']]),
     );
 
     const result = await useCase.ensureBudgetsForPeriods(
@@ -38,7 +39,9 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
       'user-1',
     );
 
-    expect(result.budgetIdByPeriod.get('1/2026')).toBe('existing-b');
+    expect(
+      result.budgetIdByPeriod.get(periodIndex({ month: 1, year: 2026 })),
+    ).toBe('existing-b');
     expect(result.createdBudgets).toHaveLength(0);
     expect(mockRepo.createBudgetsFromTemplate).not.toHaveBeenCalled();
   });
@@ -60,7 +63,9 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
       templateId: 'tpl-1',
       periods: [{ month: 9, year: 2026, description: 'Budget 9/2026' }],
     });
-    expect(result.budgetIdByPeriod.get('9/2026')).toBe('new-b');
+    expect(
+      result.budgetIdByPeriod.get(periodIndex({ month: 9, year: 2026 })),
+    ).toBe('new-b');
     expect(result.createdBudgets).toHaveLength(1);
     expect(result.skippedMonths).toHaveLength(0);
   });
@@ -69,7 +74,9 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
     const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods
       .mockResolvedValueOnce(new Map())
-      .mockResolvedValueOnce(new Map([['9/2026', 'new-b']]));
+      .mockResolvedValueOnce(
+        new Map([[periodIndex({ month: 9, year: 2026 }), 'new-b']]),
+      );
     mockRepo.createBudgetsFromTemplate.mockResolvedValue([
       makeBudget('new-b', 9, 2026),
     ]);
@@ -88,14 +95,16 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
 
     expect(first.createdBudgets).toHaveLength(1);
     expect(retry.createdBudgets).toHaveLength(0);
-    expect(retry.budgetIdByPeriod.get('9/2026')).toBe('new-b');
+    expect(
+      retry.budgetIdByPeriod.get(periodIndex({ month: 9, year: 2026 })),
+    ).toBe('new-b');
     expect(mockRepo.createBudgetsFromTemplate).toHaveBeenCalledTimes(1);
   });
 
-  it('creates every distinct missing period in one batch and maps them all', async () => {
+  it('creates every missing period in one batch and maps them all', async () => {
     const { mockRepo, useCase } = build();
     mockRepo.getExistingPeriods.mockResolvedValue(
-      new Map([['9/2026', 'existing-b']]),
+      new Map([[periodIndex({ month: 9, year: 2026 }), 'existing-b']]),
     );
     mockRepo.createBudgetsFromTemplate.mockResolvedValue([
       makeBudget('new-10', 10, 2026),
@@ -107,7 +116,6 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
         { month: 9, year: 2026 },
         { month: 10, year: 2026 },
         { month: 11, year: 2026 },
-        { month: 10, year: 2026 },
       ],
       'tpl-1',
       'user-1',
@@ -120,11 +128,11 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
         { month: 11, year: 2026, description: 'Budget 11/2026' },
       ],
     );
-    expect(Object.fromEntries(result.budgetIdByPeriod)).toEqual({
-      '9/2026': 'existing-b',
-      '10/2026': 'new-10',
-      '11/2026': 'new-11',
-    });
+    expect([...result.budgetIdByPeriod]).toEqual([
+      [periodIndex({ month: 9, year: 2026 }), 'existing-b'],
+      [periodIndex({ month: 10, year: 2026 }), 'new-10'],
+      [periodIndex({ month: 11, year: 2026 }), 'new-11'],
+    ]);
   });
 
   it('skips a missing period when there is no default template', async () => {
@@ -139,16 +147,5 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
     expect(result.skippedMonths).toEqual([{ month: 9, year: 2026 }]);
     expect(result.budgetIdByPeriod.size).toBe(0);
     expect(mockRepo.createBudgetsFromTemplate).not.toHaveBeenCalled();
-  });
-
-  it('returns an empty result without querying for an empty period list', async () => {
-    const { mockRepo, useCase } = build();
-
-    const result = await useCase.ensureBudgetsForPeriods([], 'tpl-1', 'user-1');
-
-    expect(result.budgetIdByPeriod.size).toBe(0);
-    expect(result.createdBudgets).toHaveLength(0);
-    expect(result.skippedMonths).toHaveLength(0);
-    expect(mockRepo.getExistingPeriods).not.toHaveBeenCalled();
   });
 });

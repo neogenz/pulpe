@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { TransactionImportBudgetLine } from 'pulpe-shared';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
@@ -11,15 +12,10 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type { TablesInsert } from '../../../../types/database.types';
-import type {
-  AttachableLine,
-  ImportTargetBudget,
-  PlannedImport,
-} from '../../domain/transaction-import.entity';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
+import type { TransactionInsert } from '@modules/transaction/domain/transaction.entity';
+import type { PlannedImport } from '../../domain/transaction-import.entity';
 import { toTransactionDate } from '../../domain/transaction-import.formulas';
-
-type TransactionInsert = TablesInsert<'transaction'>;
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -31,7 +27,7 @@ export class SupabaseTransactionImportRepository {
   ) {}
 
   /** The caller's budget; throws BUDGET_NOT_FOUND for a missing or foreign one. */
-  async findTargetBudget(budgetId: string): Promise<ImportTargetBudget> {
+  async findTargetBudget(budgetId: string): Promise<MaterializedBudgetPeriod> {
     const user = this.supabaseProvider.user;
     const { data, error } = await this.supabaseProvider.client
       .from('monthly_budget')
@@ -52,7 +48,9 @@ export class SupabaseTransactionImportRepository {
   }
 
   /** The budget's Prévisions an import may attach to, amounts decrypted. */
-  async findAttachableLines(budgetId: string): Promise<AttachableLine[]> {
+  async findAttachableLines(
+    budgetId: string,
+  ): Promise<TransactionImportBudgetLine[]> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
@@ -140,8 +138,6 @@ export class SupabaseTransactionImportRepository {
     planned: readonly PlannedImport[],
     defaultAccountId: string | null,
   ): Promise<void> {
-    if (planned.length === 0) return;
-
     const dek = await this.encryption.ensureDekFor(this.supabaseProvider.user);
     const rows: TransactionInsert[] = planned.map((entry) => ({
       budget_id: budgetId,

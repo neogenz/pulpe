@@ -18,7 +18,7 @@ import {
   FakeErrorReporter,
   FakeLinearIssue,
   InMemorySuggestionRepository,
-} from '../../application/suggestion-test-fakes';
+} from '@/test/fixtures/suggestion-test-fakes';
 import { CLOCK } from '../../domain/ports/clock.port';
 import { SupabaseSuggestionRepository } from '../persistence/supabase-suggestion.repository';
 import { HttpLinearIssueAdapter } from '../linear/http-linear-issue.adapter';

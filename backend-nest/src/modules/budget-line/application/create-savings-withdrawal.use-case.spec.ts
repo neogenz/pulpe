@@ -4,7 +4,10 @@ import type { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application
 import type { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
 import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
+import {
+  periodIndex,
+  type BudgetLineSavingsWithdrawalCreate,
+} from 'pulpe-shared';
 import { CreateSavingsWithdrawalUseCase } from './create-savings-withdrawal.use-case';
 import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
 import type {
@@ -76,7 +79,7 @@ function build() {
       (periods: { month: number; year: number }[]) =>
         Promise.resolve({
           budgetIdByPeriod: new Map(
-            periods.map((p) => [`${p.month}/${p.year}`, REPAYMENT_BUDGET_ID]),
+            periods.map((p) => [periodIndex(p), REPAYMENT_BUDGET_ID]),
           ),
           createdBudgets: [] as unknown[],
           skippedMonths: [] as { month: number; year: number }[],
@@ -219,7 +222,9 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       updatedAt: '2026-07-16T00:00:00.000Z',
     };
     mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
-      budgetIdByPeriod: new Map([['8/2026', REPAYMENT_BUDGET_ID]]),
+      budgetIdByPeriod: new Map([
+        [periodIndex({ month: 8, year: 2026 }), REPAYMENT_BUDGET_ID],
+      ]),
       createdBudgets: [createdBudget],
       skippedMonths: [],
     });

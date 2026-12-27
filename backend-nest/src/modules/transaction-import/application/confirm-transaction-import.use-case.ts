@@ -41,7 +41,7 @@ export class ConfirmTransactionImportUseCase {
     decisions: readonly TransactionImportDecision[],
     user: AuthenticatedUser,
   ): Promise<TransactionImportResult> {
-    const { preview, candidates, lines } = await this.previewImport.execute(
+    const { preview, candidates } = await this.previewImport.execute(
       content,
       budgetId,
       user,
@@ -62,7 +62,7 @@ export class ConfirmTransactionImportUseCase {
     const plan = planImport({
       candidates,
       decisions,
-      lines,
+      lines: preview.budgetLines,
       checkedAt: new Date().toISOString(),
     });
     if ('problem' in plan) {

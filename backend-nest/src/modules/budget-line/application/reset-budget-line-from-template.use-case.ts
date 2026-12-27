@@ -5,6 +5,7 @@ import type { InfoLogger } from '@common/logger';
 import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import type {
@@ -16,6 +17,7 @@ import type {
 export class ResetBudgetLineFromTemplateUseCase {
   constructor(
     private readonly repo: SupabaseBudgetLineRepository,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
     private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(ResetBudgetLineFromTemplateUseCase.name)
     private readonly logger: InfoLogger,
@@ -27,7 +29,7 @@ export class ResetBudgetLineFromTemplateUseCase {
       budgetLine.templateLineId,
     );
 
-    const templateLine = await this.repo.fetchTemplateLineById(
+    const templateLine = await this.templateRepo.findLineById(
       budgetLine.templateLineId!,
     );
 
@@ -48,9 +50,7 @@ export class ResetBudgetLineFromTemplateUseCase {
     return entity;
   }
 
-  private buildResetPatch(
-    templateLine: Omit<TemplateLine, 'tagIds'>,
-  ): BudgetLineUpdatePatch {
+  private buildResetPatch(templateLine: TemplateLine): BudgetLineUpdatePatch {
     return {
       name: templateLine.name,
       amount: templateLine.amount,

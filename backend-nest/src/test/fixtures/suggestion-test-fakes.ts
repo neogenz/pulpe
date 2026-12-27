@@ -3,7 +3,7 @@ import type {
   ErrorReportContext,
   LinearIssueInput,
   NewSuggestion,
-} from '../domain/suggestion.entity';
+} from '@modules/suggestion/domain/suggestion.entity';
 
 export interface StoredSuggestion extends NewSuggestion {
   createdAt: Date;

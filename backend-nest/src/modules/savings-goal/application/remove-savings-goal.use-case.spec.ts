@@ -12,9 +12,7 @@ const mockUser = createMockAuthenticatedUser();
 function build() {
   const mockRepo = {
     delete: mock().mockResolvedValue(undefined),
-    applyDeletion: mock().mockResolvedValue({
-      touchedBudgetIds: ['budget-1', 'budget-2'],
-    }),
+    applyDeletion: mock().mockResolvedValue(['budget-1', 'budget-2']),
   };
   const budgetRecalculation = {
     recalculate: mock().mockResolvedValue(undefined),

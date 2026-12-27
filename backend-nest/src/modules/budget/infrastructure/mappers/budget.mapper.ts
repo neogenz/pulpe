@@ -1,12 +1,11 @@
 import type {
   BudgetSparse,
   BudgetDetailsResponse,
-  BudgetWithDetails as BudgetWithDetailsApi,
+  BudgetWithDetails as ExportedBudget,
   BudgetExportResponse,
 } from 'pulpe-shared';
 import type {
   BudgetWithDetails,
-  BudgetForExport,
   BudgetMonthSummary,
 } from '../../domain/budget.entity';
 
@@ -36,33 +35,21 @@ export function toBudgetDetailsResponse(
       transactions: composite.transactions,
       budgetLines: composite.budgetLines,
       separatedAccounts: composite.separatedAccounts,
-      history: composite.history ?? null,
-      checkingDays: composite.checkingDays ?? {},
+      history: composite.history,
+      checkingDays: composite.checkingDays,
     },
   };
 }
 
-function toExportItem(composite: BudgetForExport): BudgetWithDetailsApi {
-  return {
-    ...composite.budget,
-    rollover: composite.rollover,
-    previousBudgetId: composite.previousBudgetId,
-    remaining: composite.remaining,
-    transactions: composite.transactions,
-    budgetLines: composite.budgetLines,
-    separatedAccounts: composite.separatedAccounts,
-  };
-}
-
 export function toExportResponse(
-  composites: BudgetForExport[],
+  budgets: ExportedBudget[],
 ): BudgetExportResponse {
   return {
     success: true,
     data: {
       exportDate: new Date().toISOString(),
-      totalBudgets: composites.length,
-      budgets: composites.map(toExportItem),
+      totalBudgets: budgets.length,
+      budgets,
     },
   };
 }

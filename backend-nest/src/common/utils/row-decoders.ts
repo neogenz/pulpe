@@ -85,29 +85,21 @@ export const toTransaction = (
   tagIds: tagIdsOf(row.transaction_tag),
 });
 
-export function toTemplateLineWithoutTags(
-  row: DecryptedRow<'template_line'>,
-): Omit<TemplateLine, 'tagIds'> {
-  return {
-    id: row.id,
-    templateId: row.template_id,
-    savingsGoalId: row.savings_goal_id,
-    assetId: row.asset_id,
-    accountId: row.account_id,
-    name: row.name,
-    amount: row.amount,
-    kind: row.kind,
-    recurrence: row.recurrence,
-    description: row.description ?? '',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    ...fxFromRow(row),
-  };
-}
-
 export const toTemplateLine = (
   row: DecryptedRow<'template_line'> & { template_line_tag?: TagLinks },
 ): TemplateLine => ({
-  ...toTemplateLineWithoutTags(row),
+  id: row.id,
+  templateId: row.template_id,
+  savingsGoalId: row.savings_goal_id,
+  assetId: row.asset_id,
+  accountId: row.account_id,
+  name: row.name,
+  amount: row.amount,
+  kind: row.kind,
+  recurrence: row.recurrence,
+  description: row.description ?? '',
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  ...fxFromRow(row),
   tagIds: tagIdsOf(row.template_line_tag),
 });

@@ -1,16 +1,13 @@
 import {
-  periodIndex,
   separatedAccountIds,
   splitBySide,
   type BudgetPeriod,
+  type EarlierSeparatedMonth,
 } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
-import type {
-  EarlierSeparatedMonth,
-  SeparatedAccountSection,
-} from './budget.entity';
+import type { SeparatedAccountSection } from './budget.entity';
 
 /**
  * A month cut by side: the budget's movements, and one section per separated
@@ -44,10 +41,10 @@ export function separatedSections(
 }
 
 /**
- * What is left to point on each separated account in the months strictly
- * before `before`, newest first (PUL-391 decision D): its prévisions unchecked
- * or holding an unchecked real, with all their reals (pointing the prévision
- * moves the value by what is not pointed yet), and its unchecked free
+ * What is left to point on each separated account in these months, `budgets`
+ * being earlier months only, newest first (PUL-391 decision D): its prévisions
+ * unchecked or holding an unchecked real, with all their reals (pointing the
+ * prévision moves the value by what is not pointed yet), and its unchecked free
  * movements. Accounts and months with nothing left are left out.
  */
 export function earlierSeparatedMonths(
@@ -55,22 +52,18 @@ export function earlierSeparatedMonths(
   budgetLines: BudgetLine[],
   transactions: Transaction[],
   accounts: readonly NamedSideAccount[],
-  before: BudgetPeriod,
 ): EarlierSeparatedMonth[] {
-  return budgets
-    .filter((budget) => periodIndex(budget) < periodIndex(before))
-    .sort((a, b) => periodIndex(b) - periodIndex(a))
-    .flatMap(({ id, month, year }) => {
-      const { separatedAccounts } = separatedSections(
-        budgetLines.filter((line) => line.budgetId === id),
-        transactions.filter((transaction) => transaction.budgetId === id),
-        accounts,
-      );
-      const left = separatedAccounts.flatMap(leftToPoint);
-      return left.length === 0
-        ? []
-        : [{ budgetId: id, month, year, separatedAccounts: left }];
-    });
+  return budgets.flatMap(({ id, month, year }) => {
+    const { separatedAccounts } = separatedSections(
+      budgetLines.filter((line) => line.budgetId === id),
+      transactions.filter((transaction) => transaction.budgetId === id),
+      accounts,
+    );
+    const left = separatedAccounts.flatMap(leftToPoint);
+    return left.length === 0
+      ? []
+      : [{ budgetId: id, month, year, separatedAccounts: left }];
+  });
 }
 
 function leftToPoint(

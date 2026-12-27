@@ -22,9 +22,13 @@ export class RemoveSavingsGoalUseCase {
     user: AuthenticatedUser,
     command?: SavingsGoalDeletionCommand,
   ): Promise<void> {
-    const touchedBudgetIds = command
-      ? (await this.repo.applyDeletion(id, command)).touchedBudgetIds
-      : await this.applyLegacyDeletion(id);
+    let touchedBudgetIds: string[] = [];
+    if (command) {
+      touchedBudgetIds = await this.repo.applyDeletion(id, command);
+    } else {
+      // Backward-compatible DELETE: FK SET NULL, no forecast is deleted.
+      await this.repo.delete(id);
+    }
 
     await recalculateAfterCommit(
       this.budgetRecalculation,
@@ -46,11 +50,5 @@ export class RemoveSavingsGoalUseCase {
       },
       'Savings goal deleted',
     );
-  }
-
-  private async applyLegacyDeletion(id: string): Promise<string[]> {
-    // Backward-compatible DELETE: FK SET NULL, no forecast is deleted.
-    await this.repo.delete(id);
-    return [];
   }
 }

@@ -2,10 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BudgetFormulas } from 'pulpe-shared';
+import { BudgetFormulas, type BudgetWithDetails } from 'pulpe-shared';
 import { waitForAll } from '@common/utils/wait-for-all';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type { BudgetForExport } from '../domain/budget.entity';
 import { separatedSections } from '../domain/separated-sections';
 
 @Injectable()
@@ -17,7 +16,7 @@ export class ExportAllBudgetsUseCase {
   ) {}
 
   /** Every month, oldest first. */
-  async execute(user: AuthenticatedUser): Promise<BudgetForExport[]> {
+  async execute(user: AuthenticatedUser): Promise<BudgetWithDetails[]> {
     const startTime = Date.now();
     const [budgets, sideAccounts] = await waitForAll([
       this.repo.fetchBudgets(),
@@ -41,7 +40,7 @@ export class ExportAllBudgetsUseCase {
         month.transactions,
       );
       return {
-        budget,
+        ...budget,
         ...month,
         rollover,
         previousBudgetId,

@@ -5,7 +5,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import {
   assertDeletableMonth,
@@ -29,8 +29,7 @@ export class RemoveBudgetUseCase {
     const loggingContext = { operation: 'budget.remove', entityId: id };
     assertDeletableMonth(
       await this.repo.fetchBudgetById(id, user.id),
-      formatBusinessCalendarDate(),
-      user.payDayOfMonth,
+      currentBudgetPeriod(user.payDayOfMonth),
       loggingContext,
     );
     const impact = summarizeDeletionImpact(

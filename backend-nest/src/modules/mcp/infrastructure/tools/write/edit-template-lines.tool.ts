@@ -149,8 +149,8 @@ export class EditTemplateLinesTool implements McpWriteTool<Args> {
 
     return {
       text: [
-        `Modèle mis à jour. Prévisions ajoutées : ${result.createdLines.length}, modifiées : ${result.updatedLines.length}, supprimées : ${result.deletedIds.length}.`,
-        ...result.createdLines.map((line) => `- [${line.id}] ${line.name}`),
+        `Modèle mis à jour. Prévisions ajoutées : ${result.created.length}, modifiées : ${result.updated.length}, supprimées : ${result.deleted.length}.`,
+        ...result.created.map((line) => `- [${line.id}] ${line.name}`),
         scope === 'template_only'
           ? 'Les mois déjà créés ne changent pas.'
           : `${result.propagation.affectedBudgetsCount} mois mis à jour. Les prévisions ajustées à la main dans un mois restent telles quelles.`,

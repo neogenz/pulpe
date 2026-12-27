@@ -27,7 +27,7 @@ const PREVIEW = {
 
 // The analysis carries what the confirmation needs; the preview must not leak it.
 const previewUseCase = {
-  execute: mock(async () => ({ preview: PREVIEW, candidates: [], lines: [] })),
+  execute: mock(async () => ({ preview: PREVIEW, candidates: [] })),
 };
 const confirmUseCase = {
   execute: mock(async () => ({

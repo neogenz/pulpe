@@ -69,13 +69,6 @@ export interface SavingsWithdrawalPairInputs {
   saving: BudgetLineCreateInput;
 }
 
-/**
- * PUL-292: which side(s) of a savings-withdrawal pair a grouped deletion
- * removes — `pair` deletes both lines, `repayment` keeps the income of M and
- * deletes only the M+1 saving.
- */
-export type SavingsWithdrawalDeleteScope = 'pair' | 'repayment';
-
 /** The API's own create shape, plain amounts: the repository encrypts them. */
 export type BudgetLineCreateInput = ClearableFx<
   Omit<BudgetLineCreate, 'isManuallyAdjusted'>

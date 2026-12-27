@@ -91,7 +91,6 @@ function build() {
       sourceSavingsGoalName: null,
     });
     mockRepo.fetchBudgetLineForAllocation.mockResolvedValue({
-      id: 'line-1',
       budgetId: 'budget-1',
       kind: 'expense',
       sourceSavingsGoalId: null,

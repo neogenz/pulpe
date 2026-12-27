@@ -2,14 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { TemplateUsageResponse } from 'pulpe-shared';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
-import type { TemplateUsageBudget } from '../domain/budget-template.entity';
-
-export interface TemplateUsage {
-  isUsed: boolean;
-  budgetCount: number;
-  budgets: TemplateUsageBudget[];
-}
 
 @Injectable()
 export class CheckTemplateUsageUseCase {
@@ -19,7 +13,10 @@ export class CheckTemplateUsageUseCase {
     private readonly logger: InfoLogger,
   ) {}
 
-  async execute(id: string, user: AuthenticatedUser): Promise<TemplateUsage> {
+  async execute(
+    id: string,
+    user: AuthenticatedUser,
+  ): Promise<TemplateUsageResponse['data']> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(id, user.id);

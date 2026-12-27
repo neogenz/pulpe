@@ -692,17 +692,8 @@ describe('SupabaseSavingsGoalRepository', () => {
               ...goal,
             }),
       );
-      const accounts = query(
-        row([
-          { id: 'chantier', separated_from_budget: true },
-          { id: 'courant', separated_from_budget: false },
-        ]),
-      );
-      const { repo } = setup(
-        { savings_goal: [read], asset: [accounts] },
-        encryption,
-      );
-      return { read, accounts, impact: repo.getDeletionImpact(GOAL_ID) };
+      const { repo } = setup({ savings_goal: [read] }, encryption);
+      return { read, impact: repo.getDeletionImpact(GOAL_ID) };
     };
 
     it('decrypts the complete preview, computes its totals and its revision', async () => {
@@ -823,17 +814,21 @@ describe('SupabaseSavingsGoalRepository', () => {
     });
 
     it('flags the lines on a separated account', async () => {
-      const { accounts, impact } = impactOf({
+      const { impact } = impactOf({
         lines: [
-          line(LINE_ID, { account_id: 'chantier' }),
-          line(OTHER_LINE_ID, { account_id: 'courant' }),
+          line(LINE_ID, { account: { separated: true } }),
+          line(OTHER_LINE_ID, { account: { separated: false } }),
+          line(TRANSACTION_ID, { account: null }),
         ],
       });
 
       const { budgets } = await impact;
 
-      expect(budgets[0].lines.map((l) => l.separated)).toEqual([true, false]);
-      expect(accounts.argsOf('eq')).toEqual([['user_id', 'user-1']]);
+      expect(budgets[0].lines.map((l) => l.separated)).toEqual([
+        true,
+        false,
+        false,
+      ]);
     });
 
     it('keeps the preview readable when one withdrawal amount cannot be decrypted', async () => {
@@ -917,7 +912,7 @@ describe('SupabaseSavingsGoalRepository', () => {
           mode: 'goal_and_forecasts',
           revision: REVISION,
         }),
-      ).toEqual({ touchedBudgetIds: [BUDGET_ID] });
+      ).toEqual([BUDGET_ID]);
       expect(apply.argsOf('rpc')).toEqual([
         [
           {

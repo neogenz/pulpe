@@ -8,6 +8,7 @@ import {
   type HistoryMonth,
   type HistoryTransaction,
 } from './drift-history';
+import { aBudgetLine } from '@/test/builders';
 
 // Pay day 1 → calendar months. "Now" is well past every fixture month.
 const PAY_DAY = 1;
@@ -24,12 +25,11 @@ function month(
     month: m,
     year,
     budgetLines: opts.lines ?? [
-      {
+      aBudgetLine({
         id: 'rent',
-        kind: 'expense',
         amount: 1000,
         checkedAt: opts.checked === false ? null : CHECKED,
-      },
+      }),
     ],
     transactions,
   };
@@ -96,7 +96,12 @@ describe('monthDrift', () => {
     const drift = monthDrift(
       month(3, 2026, [spend('2026-03-05', 50)], {
         lines: [
-          { id: 'pay', kind: 'income', amount: 5000, checkedAt: CHECKED },
+          aBudgetLine({
+            id: 'pay',
+            kind: 'income',
+            amount: 5000,
+            checkedAt: CHECKED,
+          }),
         ],
       }),
       PAY_DAY,
@@ -165,7 +170,12 @@ describe('driftHistory', () => {
       [
         month(3, 2026, [spend('2026-03-05', 50)], {
           lines: [
-            { id: 'pay', kind: 'income', amount: 5000, checkedAt: CHECKED },
+            aBudgetLine({
+              id: 'pay',
+              kind: 'income',
+              amount: 5000,
+              checkedAt: CHECKED,
+            }),
           ],
         }),
         month(2, 2026, [spend('2026-02-10', 200)]),

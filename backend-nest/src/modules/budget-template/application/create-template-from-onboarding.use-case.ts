@@ -12,30 +12,18 @@ import {
 import type { TemplateWithLines } from '../domain/budget-template.entity';
 import { CreateTemplateUseCase } from './create-template.use-case';
 
-type FixedField =
-  | 'monthlyIncome'
-  | 'housingCosts'
-  | 'healthInsurance'
-  | 'phonePlan'
-  | 'internetPlan'
-  | 'transportCosts'
-  | 'leasingCredit';
-
-const ONBOARDING_FIELD_MAPPINGS: readonly {
-  field: FixedField;
-  kind: 'income' | 'expense';
-}[] = [
-  { field: 'monthlyIncome', kind: 'income' },
-  { field: 'housingCosts', kind: 'expense' },
-  { field: 'healthInsurance', kind: 'expense' },
-  { field: 'phonePlan', kind: 'expense' },
-  { field: 'internetPlan', kind: 'expense' },
-  { field: 'transportCosts', kind: 'expense' },
-  { field: 'leasingCredit', kind: 'expense' },
-];
+const FIXED_FIELDS = [
+  'monthlyIncome',
+  'housingCosts',
+  'healthInsurance',
+  'phonePlan',
+  'internetPlan',
+  'transportCosts',
+  'leasingCredit',
+] as const;
 
 type LineCopy = Record<
-  FixedField,
+  (typeof FIXED_FIELDS)[number],
   readonly [name: string, description: string]
 >;
 const ONBOARDING_LINE_COPY: Record<SupportedLocale, LineCopy> = {
@@ -89,8 +77,6 @@ export class CreateTemplateFromOnboardingUseCase {
     onboardingData: BudgetTemplateCreateFromOnboarding,
     user: AuthenticatedUser,
   ): Promise<TemplateWithLines> {
-    const startTime = Date.now();
-
     const templateCreateDto: BudgetTemplateCreate = {
       name: onboardingData.name,
       description: onboardingData.description,
@@ -99,11 +85,7 @@ export class CreateTemplateFromOnboardingUseCase {
     };
 
     this.logger.info(
-      {
-        operation: 'createFromOnboarding',
-        userId: user.id,
-        duration: Date.now() - startTime,
-      },
+      { operation: 'createFromOnboarding', userId: user.id },
       'Creating template from onboarding',
     );
 
@@ -116,14 +98,14 @@ export class CreateTemplateFromOnboardingUseCase {
     const lines: TemplateLineCreateWithoutTemplateId[] = [];
     const copy = ONBOARDING_LINE_COPY[onboardingData.locale ?? DEFAULT_LOCALE];
 
-    for (const mapping of ONBOARDING_FIELD_MAPPINGS) {
-      const amount = onboardingData[mapping.field] ?? 0;
+    for (const field of FIXED_FIELDS) {
+      const amount = onboardingData[field] ?? 0;
       if (amount > 0) {
-        const [name, description] = copy[mapping.field];
+        const [name, description] = copy[field];
         lines.push({
           name,
           amount,
-          kind: mapping.kind,
+          kind: field === 'monthlyIncome' ? 'income' : 'expense',
           recurrence: 'fixed',
           description,
         });

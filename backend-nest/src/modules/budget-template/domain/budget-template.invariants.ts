@@ -3,7 +3,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { assertNameNotBlank } from '@common/utils/required-name';
 import type { TemplateLineUpdate } from 'pulpe-shared';
 
-const MAX_TEMPLATES_PER_USER = 5;
+export const MAX_TEMPLATES_PER_USER = 5;
 
 export class BudgetTemplateInvariants {
   static validateTemplateLimit(count: number): void {
