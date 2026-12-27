@@ -3,12 +3,11 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostHogService } from '@core/analytics/posthog';
 import { AuthOAuthService } from '@core/auth';
-import { Logger } from '@core/logging/logger';
 import { OAuthButtons } from './oauth-buttons';
 
 describe('OAuthButtons', () => {
   const authOAuth = { signInWithOAuth: vi.fn() };
-  const logger = { error: vi.fn() };
+  const refusal = { success: false, error: 'Compte non autorisé' };
   const postHog = {
     setPendingSignupMethod: vi.fn(),
     clearPendingSignupMethod: vi.fn(),
@@ -44,7 +43,6 @@ describe('OAuthButtons', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthOAuthService, useValue: authOAuth },
-        { provide: Logger, useValue: logger },
         { provide: PostHogService, useValue: postHog },
       ],
     });
@@ -108,28 +106,13 @@ describe('OAuthButtons', () => {
     expect(busy).toEqual([true, false]);
   });
 
-  it.each([
-    [{ success: false, error: 'Compte non autorisé' }, 'Compte non autorisé'],
-    [{ success: false }, 'La connexion a échoué — réessaie'],
-  ])('says why the provider refused: %o', async (result, message) => {
-    authOAuth.signInWithOAuth.mockResolvedValue(result);
+  it('says why the provider refused', async () => {
+    authOAuth.signInWithOAuth.mockResolvedValue(refusal);
     const { click, errors, busy } = await render();
 
     await click('google');
 
-    expect(errors).toEqual([message]);
-    expect(busy).toEqual([true, false]);
-  });
-
-  it('logs a crash and says the connection failed', async () => {
-    const crash = new Error('Network error');
-    authOAuth.signInWithOAuth.mockRejectedValue(crash);
-    const { click, errors, busy } = await render();
-
-    await click('google');
-
-    expect(logger.error).toHaveBeenCalledWith('google OAuth error', crash);
-    expect(errors).toEqual(['La connexion a échoué — réessaie']);
+    expect(errors).toEqual(['Compte non autorisé']);
     expect(busy).toEqual([true, false]);
   });
 
@@ -151,7 +134,7 @@ describe('OAuthButtons', () => {
     );
 
     it('forgets the signup when the provider refuses', async () => {
-      authOAuth.signInWithOAuth.mockResolvedValue({ success: false });
+      authOAuth.signInWithOAuth.mockResolvedValue(refusal);
       const { click } = await render({ tracksSignup: true });
 
       await click('apple');
@@ -160,7 +143,7 @@ describe('OAuthButtons', () => {
     });
 
     it('says nothing on a page that only signs in', async () => {
-      authOAuth.signInWithOAuth.mockResolvedValue({ success: false });
+      authOAuth.signInWithOAuth.mockResolvedValue(refusal);
       const { click } = await render();
 
       await click('apple');

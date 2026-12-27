@@ -25,20 +25,18 @@ import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { SearchBar } from '@ui/search-bar';
 import { StateCard } from '@ui/state-card/state-card';
 import {
-  calculateAllConsumptions,
   calculateBudgetLineConsumption,
   type BudgetLineConsumption,
 } from '@core/budget';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
   addMonths,
-  CURRENCY_METADATA,
   FEATURE_FLAGS,
+  formatAmount,
   type BudgetLine,
   type BudgetLineSpreadResponse,
-  type BudgetLineUpdate,
-  type BudgetPeriod,
   formatMonth,
+  type SpreadFromExistingPeriod,
   type Transaction,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -322,15 +320,13 @@ import {
             [isMobile]="isMobile()"
             (edit)="startEditBudgetLine($event)"
             (delete)="handleDeleteItem($event)"
-            (deleteTransaction)="handleDeleteItem($event)"
             (editTransaction)="handleEditAllocatedTransaction($event)"
             (add)="openAddBudgetLineDialog()"
             (addTransaction)="openCreateAllocatedTransactionDialog($event)"
             (spread)="handleSpreadBudgetLine($event)"
             (spreadTransaction)="handleSpreadTransaction($event)"
             (resetFromTemplate)="resetFromTemplate($event)"
-            (postpone)="handlePostponeBudgetLine($event)"
-            (postponeTransaction)="handlePostponeTransaction($event)"
+            (postpone)="handlePostponeItem($event)"
             (toggleCheck)="handleToggleCheck($event)"
             (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
           />
@@ -413,7 +409,6 @@ export class BudgetItemsContainer {
   readonly #userSettings = inject(UserSettingsStore);
   readonly #tagStore = inject(TagStore);
   readonly #postHog = inject(PostHogService);
-  readonly #currencyPipe = new AppCurrencyPipe();
   readonly #locale = inject(LOCALE_ID);
 
   protected readonly currency = this.#userSettings.currency;
@@ -449,15 +444,11 @@ export class BudgetItemsContainer {
   );
 
   readonly availableTags = computed(() => {
-    const details = this.store.budgetDetails();
-    if (!details) return [];
+    const ledger = this.store.ledger();
+    if (!ledger) return [];
     const presentIds = collectPresentTagIds([
-      ...details.budgetLines,
-      ...(details.transactions ?? []),
-      ...(details.separatedAccounts ?? []).flatMap((section) => [
-        ...section.budgetLines,
-        ...section.transactions,
-      ]),
+      ...ledger.budgetLines,
+      ...ledger.transactions,
     ]);
     const nameById = this.#tagStore.tagNameById();
     return [...presentIds]
@@ -467,9 +458,6 @@ export class BudgetItemsContainer {
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   });
-  protected readonly locale = computed(
-    () => CURRENCY_METADATA[this.currency()].numberLocale,
-  );
 
   protected readonly isAllChecked = computed(
     () =>
@@ -488,14 +476,6 @@ export class BudgetItemsContainer {
     { initialValue: false },
   );
 
-  // Full consumption data
-  readonly #consumptions = computed(() =>
-    calculateAllConsumptions(
-      this.store.filteredBudgetLines(),
-      this.store.filteredTransactions(),
-    ),
-  );
-
   // View Model with pre-computed values (before the tag filter)
   readonly #tableRows = computed(() =>
     buildViewData({
@@ -511,17 +491,6 @@ export class BudgetItemsContainer {
       linkedAssets: this.store.linkedAssets(),
     }),
   );
-
-  // Period of the displayed budget. Before it loads there is no table to edit
-  // from, so the current period is a harmless stand-in rather than a null case
-  // every consumer would have to carry.
-  readonly budgetPeriod = computed<BudgetPeriod>(() => {
-    const budget = this.store.budgetDetails();
-    const now = new Date();
-    return budget
-      ? { month: budget.month, year: budget.year }
-      : { month: now.getMonth() + 1, year: now.getFullYear() };
-  });
 
   readonly budgetTableData = computed(() =>
     filterTableRowsByTags(
@@ -608,18 +577,13 @@ export class BudgetItemsContainer {
   protected async startEditBudgetLine(
     item: BudgetLineTableItem,
   ): Promise<void> {
-    const result = await this.#dialogService.openEditBudgetLineDialog(
-      item.data,
-      this.budgetPeriod(),
-    );
-    if (result) {
-      await this.handleUpdateBudgetLine(result);
-    }
-  }
-
-  protected async handleUpdateBudgetLine(
-    data: BudgetLineUpdate,
-  ): Promise<void> {
+    const budget = this.store.budgetDetails();
+    if (!budget) return;
+    const data = await this.#dialogService.openEditBudgetLineDialog(item.data, {
+      month: budget.month,
+      year: budget.year,
+    });
+    if (!data) return;
     const isSaved = await this.#toasts.attempt(() =>
       this.store.updateBudgetLine(data),
     );
@@ -628,64 +592,56 @@ export class BudgetItemsContainer {
   }
 
   protected async onViewTransactions(item: BudgetLineTableItem): Promise<void> {
-    const consumption = this.#consumptions().get(item.data.id);
-    if (!consumption) return;
     // PUL-17 — load the spread group so the detail dialog can show the
     // cross-month occurrences section; null clears it for non-spread lines.
     this.store.setSpreadGroupId(item.data.spreadGroupId ?? null);
     await this.openAllocatedTransactionsDialog({
       budgetLine: item.data,
-      consumption,
+      consumption: calculateBudgetLineConsumption(
+        item.data,
+        this.store.ledger()?.transactions ?? [],
+      ),
     });
   }
 
   protected async handleSpreadBudgetLine(
     item: BudgetLineTableItem,
   ): Promise<void> {
-    const budget = this.store.budgetDetails();
-    if (!budget) return;
-
-    const result = await this.#dialogService.openSpreadExisting({
-      source: 'forecast',
-      total: item.data.amount,
-      month: budget.month,
-      year: budget.year,
-    });
-    if (!result) return;
-
-    await this.#notifySpread(
-      this.#dialogService.runSpreadProcessing(
-        () => this.store.spreadExistingBudgetLine(item.data.id, result.periods),
-        {
-          amount: item.data.amount,
-          monthCount: result.periods.length,
-          currency: this.currency(),
-        },
-      ),
+    await this.#spreadExisting('forecast', item.data.amount, (periods) =>
+      this.store.spreadExistingBudgetLine(item.data.id, periods),
     );
   }
 
   protected async handleSpreadTransaction(item: Transaction): Promise<void> {
+    await this.#spreadExisting('transaction', item.amount, (periods) =>
+      this.store.spreadExistingTransaction(item.id, periods),
+    );
+  }
+
+  async #spreadExisting(
+    source: 'forecast' | 'transaction',
+    amount: number,
+    write: (
+      periods: SpreadFromExistingPeriod[],
+    ) => Promise<BudgetLineSpreadResponse['data']>,
+  ): Promise<void> {
     const budget = this.store.budgetDetails();
     if (!budget) return;
 
     const result = await this.#dialogService.openSpreadExisting({
-      source: 'transaction',
-      total: item.amount,
+      source,
+      total: amount,
       month: budget.month,
       year: budget.year,
     });
     if (!result) return;
 
     await this.#notifySpread(
-      this.#dialogService.runSpreadProcessing(
-        () => this.store.spreadExistingTransaction(item.id, result.periods),
-        {
-          amount: item.amount,
-          monthCount: result.periods.length,
-          currency: this.currency(),
-        },
-      ),
+      this.#dialogService.runSpreadProcessing(() => write(result.periods), {
+        amount,
+        monthCount: result.periods.length,
+        currency: this.currency(),
+      }),
     );
   }
 
@@ -873,7 +829,17 @@ export class BudgetItemsContainer {
       }
     }
 
-    this.#showEnvelopeSnackbar(budgetLineId);
+    const checked = this.store.ledger();
+    if (!checked) return;
+    this.#showCheckMessage(
+      computeEnvelopeSnackbarMessage(
+        budgetLineId,
+        checked.budgetLines,
+        checked.transactions,
+        this.currency(),
+        this.#transloco,
+      ),
+    );
   }
 
   /**
@@ -906,10 +872,8 @@ export class BudgetItemsContainer {
       return;
     }
     const [transaction] = allocated;
-    const amount =
-      this.#currencyPipe.transform(transaction.amount, this.currency()) ?? '';
     const confirmed = await this.#dialogService.confirmUnrealizeWithdrawal(
-      amount,
+      formatAmount(transaction.amount, this.currency()),
       context.goalName,
     );
     if (!confirmed) return;
@@ -953,44 +917,25 @@ export class BudgetItemsContainer {
       return;
     }
     if (outcome.status === 'skipped') return;
-    this.#showTransactionSnackbar(transactionId);
+    const checked = this.store.ledger();
+    if (!checked) return;
+    this.#showCheckMessage(
+      computeTransactionSnackbarMessage(
+        transactionId,
+        checked.transactions,
+        this.currency(),
+        this.#transloco,
+      ),
+    );
   }
 
-  #showEnvelopeSnackbar(budgetLineId: string): void {
-    const details = this.store.ledger();
-    if (!details) return;
-    const message = computeEnvelopeSnackbarMessage(
-      budgetLineId,
-      details.budgetLines,
-      details.transactions,
-      this.#userSettings.currency(),
-      this.#transloco,
-    );
-    if (message) {
-      this.#toasts.show(message, {
-        action: null,
-        duration: 3000,
-        panelClass: 'ph-no-capture',
-      });
-    }
-  }
-
-  #showTransactionSnackbar(transactionId: string): void {
-    const details = this.store.ledger();
-    if (!details) return;
-    const message = computeTransactionSnackbarMessage(
-      transactionId,
-      details.transactions,
-      this.#userSettings.currency(),
-      this.#transloco,
-    );
-    if (message) {
-      this.#toasts.show(message, {
-        action: null,
-        duration: 3000,
-        panelClass: 'ph-no-capture',
-      });
-    }
+  #showCheckMessage(message: string | null): void {
+    if (!message) return;
+    this.#toasts.show(message, {
+      action: null,
+      duration: 3000,
+      panelClass: 'ph-no-capture',
+    });
   }
 
   // Only the table asks first: a card, the phone and the side panel reset at once.
@@ -1013,39 +958,21 @@ export class BudgetItemsContainer {
     this.#toasts.show(this.#transloco.translate('budget.forecastReset'));
   }
 
-  protected async handlePostponeBudgetLine(
-    budgetLineId: string,
-  ): Promise<void> {
-    await this.#postpone(() => this.store.postponeBudgetLine(budgetLineId));
-  }
-
-  protected async handlePostponeTransaction(
-    transactionId: string,
-  ): Promise<void> {
-    await this.#postpone(() => this.store.postponeTransaction(transactionId));
-  }
-
-  // The budget-table renders both budget lines and free transactions through a
-  // single `postpone` output (id only), so route by item type — mirrors
-  // handleDeleteItem.
   protected async handlePostponeItem(id: string): Promise<void> {
     const data = this.store.ledger();
     if (!data) return;
 
     const isBudgetLine = data.budgetLines.some((line) => line.id === id);
-    if (isBudgetLine) {
-      await this.handlePostponeBudgetLine(id);
-    } else {
-      await this.handlePostponeTransaction(id);
-    }
-  }
-
-  async #postpone(write: () => Promise<void>): Promise<void> {
     const nextMonthLabel = this.store.nextMonthLabel();
     const confirmed = await this.#dialogService.confirmPostpone(nextMonthLabel);
     if (!confirmed) return;
 
-    if (!(await this.#toasts.attempt(write))) return;
+    const isPostponed = await this.#toasts.attempt(() =>
+      isBudgetLine
+        ? this.store.postponeBudgetLine(id)
+        : this.store.postponeTransaction(id),
+    );
+    if (!isPostponed) return;
 
     this.#toasts.show(
       this.#transloco.translate('budget.postponed', { month: nextMonthLabel }),
@@ -1253,7 +1180,7 @@ export class BudgetItemsContainer {
 
     const incomeMonth = addMonths(budget, line.kind === 'income' ? 0 : -1);
     const scope = await this.#dialogService.openLinkedDeleteChoice({
-      amount: this.#currencyPipe.transform(line.amount, this.currency()) ?? '',
+      amount: formatAmount(line.amount, this.currency()),
       incomeMonth: formatMonth(incomeMonth, this.#locale, 'long'),
       savingMonth: formatMonth(addMonths(incomeMonth, 1), this.#locale, 'long'),
     });

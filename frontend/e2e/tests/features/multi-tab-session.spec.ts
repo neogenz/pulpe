@@ -1,18 +1,10 @@
 import { test, expect } from '../../fixtures/test-fixtures';
-import { setupAuthBypass, setupMaintenanceMock } from '../../utils/auth-bypass';
+import {
+  CLIENT_KEY,
+  seedStorage,
+  setupAuthBypass,
+} from '../../utils/auth-bypass';
 import type { Page } from '@playwright/test';
-
-const setRememberedClientKey = async (page: Page) => {
-  await page.addInitScript(() => {
-    const entry = {
-      version: 1,
-      data: 'aa'.repeat(32),
-      updatedAt: new Date().toISOString(),
-    };
-    localStorage.setItem('pulpe-vault-client-key-local', JSON.stringify(entry));
-    sessionStorage.removeItem('pulpe-vault-client-key-session');
-  });
-};
 
 const setLoggedOutState = async (page: Page) => {
   await page.addInitScript(() => {
@@ -38,24 +30,18 @@ const setLoggedOutState = async (page: Page) => {
 test.describe('Multi-tab session', () => {
   test.describe.configure({ mode: 'parallel' });
 
+  test.use({ auth: { hasClientKey: false } });
+
   test('logout in one tab signs out the other after refresh', async ({
-    page,
+    authenticatedPage: page,
   }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
-    await setRememberedClientKey(page);
+    await seedStorage(page, 'pulpe-vault-client-key-local', CLIENT_KEY);
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/(dashboard|budget)/);
 
     const page2 = await page.context().newPage();
-    await setupMaintenanceMock(page2);
-    await setupAuthBypass(page2, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
+    await setupAuthBypass(page2, { hasClientKey: false });
 
     await page2.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page2).toHaveURL(/\/(dashboard|budget)/);

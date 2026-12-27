@@ -206,6 +206,7 @@ export function createMockPlanMonth({
     confirmedAmount: 0,
     plannedCumulative: plannedAmount,
     confirmedCumulative: 0,
+    projectedCumulative: plannedAmount,
     lines: [
       {
         budgetLineId: '11111111-1111-4111-8111-111111111111',
@@ -245,28 +246,6 @@ export function createMockDeletionImpact(
 // ============================================================================
 // Specialized Factory Functions
 // ============================================================================
-
-/**
- * Creates a mock rollover BudgetLine with isRollover property
- * This creates a special rollover line that cannot be edited
- * @param overrides Additional properties to override
- * @returns BudgetLine configured as a rollover line with isRollover flag
- */
-export function createMockRolloverBudgetLine(
-  overrides?: Partial<BudgetLine & { isRollover: boolean }>,
-): BudgetLine & { isRollover: true } {
-  const line = createMockBudgetLine({
-    name: 'rollover_12_2024',
-    kind: 'income',
-    recurrence: 'one_off',
-    ...overrides,
-  });
-
-  return {
-    ...line,
-    isRollover: true as const,
-  };
-}
 
 /** One month as `BudgetApi.getBudgetWithDetails$` returns it. */
 export function createMockBudgetDetails(overrides?: {

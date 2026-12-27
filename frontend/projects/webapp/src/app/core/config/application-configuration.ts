@@ -28,7 +28,6 @@ export class ApplicationConfiguration {
     () => this.#config()?.environment ?? 'development',
   );
   readonly isDevelopment = computed(() => this.environment() === 'development');
-  readonly isProduction = computed(() => this.environment() === 'production');
   readonly isLocal = computed(() => this.environment() === 'local');
 
   readonly postHogConfig = computed(() => {

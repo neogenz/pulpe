@@ -68,7 +68,7 @@ const MIN_SPREAD_MONTHS = 2;
             {{ 'budgetLine.spread.lockedTotalLabel' | transloco }}
           </span>
           <span class="text-title-medium font-medium ph-no-capture">
-            <pulpe-amount [value]="total()" [currency]="currency()" />
+            <pulpe-amount [value]="total" [currency]="currency()" />
           </span>
         </div>
 
@@ -134,12 +134,12 @@ const MIN_SPREAD_MONTHS = 2;
               data-testid="spread-existing-disclosure"
             >
               {{
-                confirmKey()
+                confirmKey
                   | transloco
                     : {
                         count: selectedCount(),
                         perMonth: perMonth() | appCurrency: currency(),
-                        total: total() | appCurrency: currency(),
+                        total: total | appCurrency: currency(),
                       }
               }}
             </p>
@@ -193,15 +193,14 @@ export class SpreadExistingDialog {
 
   protected readonly MIN_SPREAD_MONTHS = MIN_SPREAD_MONTHS;
   protected readonly currency = this.#settings.currency;
-  protected readonly total = computed(() => this.#data.total);
+  protected readonly total = this.#data.total;
 
   // Source-aware honesty disclosure: a réel is REPLACED by the plan (M0 → T/N),
   // a prévision is replaced by N mensualités. Shown before the user confirms.
-  protected readonly confirmKey = computed(() =>
+  protected readonly confirmKey =
     this.#data.source === 'transaction'
       ? 'budgetLine.spread.confirmTransaction'
-      : 'budgetLine.spread.confirmForecast',
-  );
+      : 'budgetLine.spread.confirmForecast';
 
   // M0 — the source's own month, the spread window start (forward-only).
   protected readonly spreadMonths = injectSpreadMonths({
@@ -222,8 +221,9 @@ export class SpreadExistingDialog {
   // — the representative "X par mois" — and name the last remainder month.
   readonly #split = computed(() => {
     const count = this.selectedCount();
-    if (count < MIN_SPREAD_MONTHS || this.total() <= 0) return [];
-    return splitTotalPreserving(this.total(), count);
+    return count < MIN_SPREAD_MONTHS
+      ? []
+      : splitTotalPreserving(this.total, count);
   });
 
   protected readonly perMonth = computed(() => {

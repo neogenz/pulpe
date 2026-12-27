@@ -1,5 +1,4 @@
-import { Service } from '@angular/core';
-import { environment } from '@env/environment';
+import { isDevMode, Service } from '@angular/core';
 
 const REDACTED_VALUE = '***';
 const KEY_SEPARATOR_PATTERN = /[_-]/g;
@@ -43,15 +42,15 @@ function isSensitiveLogKey(key: string): boolean {
 @Service()
 export class Logger {
   debug(message: string, data?: unknown): void {
-    if (!environment.production) this.#write('debug', message, data);
+    if (isDevMode()) this.#write('debug', message, data);
   }
 
   info(message: string, data?: unknown): void {
-    if (!environment.production) this.#write('info', message, data);
+    if (isDevMode()) this.#write('info', message, data);
   }
 
   warn(message: string, data?: unknown): void {
-    if (!environment.production) this.#write('warn', message, data);
+    if (isDevMode()) this.#write('warn', message, data);
   }
 
   /** PostHog forwarding is GlobalErrorHandler's job, not this one's. */

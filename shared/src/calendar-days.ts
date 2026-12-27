@@ -21,7 +21,9 @@ export function daysBetween(from: Date, to: Date): number {
 
 /** The local day as `yyyy-MM-dd`; `toISOString` would give the UTC one. */
 export function toIsoDate(date: Date): string {
+  // Four digits, so that a year typed as « 26 » still sorts before today.
+  const year = String(date.getFullYear()).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+  return `${year}-${month}-${day}`;
 }

@@ -1,7 +1,5 @@
-import { INTRO_SAMPLE as SAMPLE, INTRO_STEPS, introTotals } from "pulpe-shared";
+import { INTRO_SAMPLE as SAMPLE, INTRO_STEPS } from "pulpe-shared";
 
-export { INTRO_STEPS, introTotals };
-export type { GuideSource as IntroSource } from "pulpe-shared";
 export type IntroStep = (typeof INTRO_STEPS)[number];
 export type IntroAction = "next" | "done" | "add";
 

@@ -1,6 +1,10 @@
 import {
   ANALYTICS_EVENTS,
   CURRENCY_METADATA,
+  type GuideSource,
+  SEPARATED_GUIDE_SAMPLE,
+  SEPARATED_GUIDE_STEPS,
+  separatedGuideFigures,
   type SupportedCurrency,
 } from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -28,15 +32,11 @@ import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import {
   guideAction,
   SEPARATED_GUIDE_LAST_BEATS,
-  SEPARATED_GUIDE_SAMPLE,
-  SEPARATED_GUIDE_STEPS,
-  separatedGuideFigures,
-  type SeparatedGuideSource,
   type SeparatedGuideStep,
 } from "../separated-guide";
 
 interface SeparatedGuideSheetProps {
-  source: SeparatedGuideSource;
+  source: GuideSource;
   currency: SupportedCurrency;
   /** Fires once per opening, whatever the exit; the parent then unmounts the sheet. */
   onFinish: () => void;

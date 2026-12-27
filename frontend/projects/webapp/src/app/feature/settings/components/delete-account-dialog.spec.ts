@@ -177,20 +177,5 @@ describe('DeleteAccountDialog', () => {
 
       expect(mockAuthSession.verifyPassword).toHaveBeenCalledOnce();
     });
-
-    it('should show generic error on unexpected failure', async () => {
-      mockAuthSession.verifyPassword.mockRejectedValue(
-        new Error('Network error'),
-      );
-
-      component['deleteForm']().value.set({ password: 'correctPass123' });
-
-      await component['confirm']();
-
-      expect(component['errorMessage']()).toBe(
-        'La vérification a échoué — réessaie plus tard',
-      );
-      expect(mockDialogRef.close).not.toHaveBeenCalled();
-    });
   });
 });

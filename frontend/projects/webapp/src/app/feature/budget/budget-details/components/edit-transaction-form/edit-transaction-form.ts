@@ -374,7 +374,6 @@ export class EditTransactionForm {
     stored: this.transaction,
     hasCounterpart: this.hasCounterpartField,
   });
-  protected readonly onKindChange = this.#accounts.onKindChange;
   protected readonly setKind = this.#accounts.setKind;
   protected readonly setAccount = this.#accounts.setAccount;
 

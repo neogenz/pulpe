@@ -87,14 +87,7 @@ export const BUDGET_WARNING_THRESHOLD_PERCENT = 90;
         }
       </section>
 
-      <pulpe-financial-pills
-        [totals]="{
-          income: totals().income,
-          expenses: totals().expenses,
-          savings: totals().savings,
-        }"
-        [currency]="currency()"
-      />
+      <pulpe-financial-pills [totals]="totals()" [currency]="currency()" />
     </div>
   `,
   styles: `

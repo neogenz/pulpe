@@ -9,15 +9,15 @@ import { StorageService } from '../storage/storage.service';
 import { UserSettingsStore } from '../user-settings/user-settings-store';
 
 /** Where the user changed language, so a wrong auto-detection is traceable. */
-export type LanguageChangeSurface = 'settings' | 'welcome';
+type LanguageChangeSurface = 'settings' | 'welcome';
 
 /**
  * Changing language reloads the page.
  *
  * `LOCALE_ID` is resolved once by a synchronous DI factory and Angular cannot
  * swap it at runtime, so a live switch would leave dates, plain numbers and the
- * 342 imperative `translate()` calls evaluated at component construction on the
- * old language. The reload is what makes the switch total instead of partial.
+ * imperative `translate()` calls evaluated at component construction on the old
+ * language. The reload is what makes the switch total instead of partial.
  */
 @Service()
 export class LanguageService {

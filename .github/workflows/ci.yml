@@ -384,8 +384,8 @@ jobs:
 
   # 🎭 E2E TESTS — un seul runner : Playwright parallélise les deux projets
   # en interne avec un seul checkout, une installation pnpm, un Chromium et
-  # un webServer Angular. Les projets sont sélectionnés explicitement pour que
-  # `Chromium - Smoke` ou un futur projet ne s'ajoute jamais implicitement.
+  # un webServer Angular. Les projets sont sélectionnés explicitement pour qu'un
+  # futur projet ne s'ajoute jamais implicitement.
   test-e2e:
     name: 🎭 E2E Tests
     runs-on: ubuntu-latest

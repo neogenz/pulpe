@@ -89,16 +89,6 @@ describe('ReconcileAccountsStep', () => {
     handset = false;
   });
 
-  it('should show no « updated in Mon patrimoine » line under a followed row', async () => {
-    const view = await setup(
-      [row(0, { account: { kind: 'asset', id: 'livret' } })],
-      [],
-    );
-
-    expect(view.q('reconcile-linked-caption')).toBeNull();
-    expect(view.host.textContent).not.toContain('Mon patrimoine');
-  });
-
   it('should open the add dialog on desktop, listing no item already on the list', async () => {
     const view = await setup(
       [row(0, { account: { kind: 'asset', id: 'a' } })],

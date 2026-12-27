@@ -126,6 +126,7 @@ export class GoalProjectionChart {
   readonly targetAmount = input.required<number | null>();
   readonly currency = input.required<SupportedCurrency>();
   readonly confirmed = input.required<number>();
+  /** The simulated end while `draft` is set. */
   readonly projected = input.required<number>();
 
   readonly #theme = injectChartTheme();
@@ -229,11 +230,6 @@ export class GoalProjectionChart {
   }
 
   protected toggleSeries(series: GoalProjectionSeries): void {
-    const hasDataset = this.chartData().datasets.some(
-      (dataset) => dataset.label === this.#labels[series],
-    );
-    if (!hasDataset) return;
-
     const hidden = !this.isSeriesHidden(series);
     const next = new Set(this.#hiddenSeries());
     if (hidden) {
@@ -245,15 +241,10 @@ export class GoalProjectionChart {
   }
 
   protected readonly ariaSentence = computed(() => {
-    const months = this.months();
-    if (months.length === 0) return '';
     if (this.#amountsVisibility.amountsHidden()) {
       return this.#transloco.translate('savingsGoals.plan.chartAriaHidden');
     }
-    const draft = this.draft();
     const currency = this.currency();
-    const projectedFinal = draft?.simulatedFinal ?? this.projected();
-
     const targetAmount = this.targetAmount();
     const key =
       targetAmount == null
@@ -261,7 +252,7 @@ export class GoalProjectionChart {
         : 'savingsGoals.plan.chartAria';
     return this.#transloco.translate(key, {
       confirmed: formatAmount(this.confirmed(), currency),
-      projected: formatAmount(projectedFinal, currency),
+      projected: formatAmount(this.projected(), currency),
       ...(targetAmount == null
         ? {}
         : { target: formatAmount(targetAmount, currency) }),

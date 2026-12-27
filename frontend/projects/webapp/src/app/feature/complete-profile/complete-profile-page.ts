@@ -342,13 +342,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                 <!-- Mobile live preview (between form and CTA) -->
                 <pulpe-onboarding-live-preview
                   class="lg:hidden block mt-8"
-                  [firstName]="store.firstName()"
-                  [monthlyIncome]="store.monthlyIncome()"
-                  [payDayOfMonth]="store.payDayOfMonth()"
-                  [currencyCode]="selectedCurrency()"
-                  [currencyFlag]="currencyMetadata[selectedCurrency()].flag"
                   [monthLabel]="currentMonthLabel"
-                  [isReady]="store.isStep1Valid()"
                 />
 
                 <!-- Handset: the preview above is tall, so the action stays in reach. -->
@@ -388,13 +382,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
               <!-- Right column: sticky live preview (desktop only) -->
               <pulpe-onboarding-live-preview
                 class="hidden lg:block lg:sticky lg:top-8"
-                [firstName]="store.firstName()"
-                [monthlyIncome]="store.monthlyIncome()"
-                [payDayOfMonth]="store.payDayOfMonth()"
-                [currencyCode]="selectedCurrency()"
-                [currencyFlag]="currencyMetadata[selectedCurrency()].flag"
                 [monthLabel]="currentMonthLabel"
-                [isReady]="store.isStep1Valid()"
               />
             </div>
           }
@@ -531,7 +519,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                     class="h-11 max-w-full !px-2"
                     [attr.aria-expanded]="showOptionalCharges()"
                     aria-controls="optional-charge-sections"
-                    (click)="toggleOptionalCharges()"
+                    (click)="showOptionalCharges.set(!showOptionalCharges())"
                     data-testid="toggle-optional-charges"
                   >
                     <span class="flex items-center gap-2 whitespace-nowrap">
@@ -691,7 +679,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                                   class="text-label-small"
                                   [pulpeFinancialKind]="tx.type"
                                   >{{
-                                    labelKeyForType(tx.type) | transloco
+                                    kindLabelKeys[tx.type] | transloco
                                   }}</span
                                 >
                               </div>
@@ -719,7 +707,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                                     'completeProfile.customExpense.removeAriaLabel'
                                       | transloco: { name: tx.name }
                                   "
-                                  (click)="removeTransaction(i)"
+                                  (click)="store.removeCustomTransaction(i)"
                                   data-testid="remove-custom-expense"
                                 >
                                   <mat-icon class="text-on-surface-variant"
@@ -818,7 +806,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                 "
               >
                 <div
-                  class="onboarding-summary-desktop relative p-6 rounded-2xl border transition-colors duration-(--pulpe-motion-slow) ease-emphasized"
+                  class="relative p-6 rounded-2xl border transition-colors duration-(--pulpe-motion-slow) ease-emphasized"
                   [class.border-outline-variant]="isSurplus"
                   [class.bg-surface-container-high]="!isSurplus"
                   [class.border-outline]="!isSurplus"
@@ -910,8 +898,6 @@ export default class CompleteProfilePage {
   readonly #dialog = inject(MatDialog);
   readonly #postHogService = inject(PostHogService);
   readonly #transloco = inject(TranslocoService);
-  readonly #userSettings = inject(UserSettingsStore);
-
   readonly #locale = inject(LOCALE_ID);
   // Currency-dependent: the retirement chip names the Swiss third pillar under
   // CHF and generic retirement savings under EUR.
@@ -931,23 +917,18 @@ export default class CompleteProfilePage {
     'long',
   );
 
-  protected formatAmount(value: number): string {
-    if (!Number.isFinite(value)) return '0';
-    return formatAmountNumber(value, this.selectedCurrency());
-  }
-
-  protected labelKeyForType(type: 'income' | 'expense' | 'saving'): string {
-    const keys = {
-      income: 'completeProfile.customExpense.kindIncome',
-      expense: 'completeProfile.customExpense.kindExpense',
-      saving: 'completeProfile.customExpense.kindSaving',
-    } as const;
-    return keys[type];
-  }
+  protected readonly kindLabelKeys = {
+    income: 'completeProfile.customExpense.kindIncome',
+    expense: 'completeProfile.customExpense.kindExpense',
+    saving: 'completeProfile.customExpense.kindSaving',
+  };
 
   protected readonly liveBudgetAnnouncement = computed(() => {
     const { available } = this.store.budgetSummary();
-    const amount = this.formatAmount(Math.abs(available));
+    const amount = formatAmountNumber(
+      Math.abs(available),
+      this.selectedCurrency(),
+    );
     return moneyDifference(available, 0) < 0
       ? this.#transloco.translate(
           'completeProfile.summary.liveDeficitAnnouncement',
@@ -959,9 +940,8 @@ export default class CompleteProfilePage {
         );
   });
 
-  protected readonly showCurrencySelector = computed(() =>
-    this.#userSettings.showCurrencySelector(),
-  );
+  protected readonly showCurrencySelector =
+    inject(UserSettingsStore).showCurrencySelector;
   protected readonly selectedCurrency = this.store.currency;
   // Health insurance is a CHF-only onboarding line — see the template note.
   protected readonly showHealthInsurance = computed(
@@ -1027,8 +1007,6 @@ export default class CompleteProfilePage {
       return;
     }
     // Only prefill the form for users who are actually staying on this page.
-    // Previously this ran in the constructor, which mutated a now-orphan store
-    // for users redirected away by `hasExisting`.
     this.store.prefillFromOAuthMetadata();
     this.#postHogService.captureEvent(ANALYTICS_EVENTS.ONBOARDING_STARTED);
   }
@@ -1057,14 +1035,9 @@ export default class CompleteProfilePage {
     this.#viewportScroller.scrollToPosition([0, 0]);
   }
 
-  protected toggleOptionalCharges(): void {
-    this.showOptionalCharges.update((visible) => !visible);
-  }
-
   // Bound to (change), not (input), so the live budget preview only recomputes
   // when the user commits an edit (blur/Enter). Avoids jitter and unnecessary
-  // sr-only re-announcements during typing. The live announcer (T2.6) updates
-  // immediately on chip toggle and on this commit, which is the right moment.
+  // sr-only re-announcements during typing.
   protected onAmountChange(index: number, event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = +input.value;
@@ -1073,10 +1046,6 @@ export default class CompleteProfilePage {
     } else {
       input.value = String(this.store.customTransactions()[index].amount);
     }
-  }
-
-  protected removeTransaction(index: number): void {
-    this.store.removeCustomTransaction(index);
   }
 
   protected async openAddCustomDialog(): Promise<void> {

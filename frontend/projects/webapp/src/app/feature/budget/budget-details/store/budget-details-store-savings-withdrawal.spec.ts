@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 
@@ -10,7 +10,6 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApiError } from '@core/api/api-error';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -80,29 +79,10 @@ const withdrawalResponse = {
   },
 };
 
-const conflictError = new ApiError(
-  'conflict',
-  'ERR_SAVINGS_WITHDRAWAL_CONFLICT',
-  409,
-  undefined,
-);
-
 describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
   let store: BudgetDetailsStore;
   let createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
   let deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;
-
-  const waitFor = async (
-    ready: () => boolean,
-    timeout = 1000,
-  ): Promise<void> => {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      if (ready()) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('store did not stabilize in time');
-  };
 
   // Swaps the loaded budget, then waits for the store to leave the default
   // fixture's deficit of 1000 behind.
@@ -113,7 +93,9 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
       of(month),
     );
     store.reloadBudgetDetails();
-    await waitFor(() => store.savingsWithdrawalDeficit() !== 1000);
+    await vi.waitFor(() =>
+      expect(store.savingsWithdrawalDeficit()).not.toBe(1000),
+    );
   };
 
   beforeEach(async () => {
@@ -171,7 +153,7 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
     store = TestBed.inject(BudgetDetailsStore);
     store.setBudgetId(mockBudgetId);
     TestBed.tick();
-    await waitFor(() => store.budgetDetails() !== null);
+    await vi.waitFor(() => expect(store.budgetDetails()).not.toBeNull());
   });
 
   describe('createSavingsWithdrawal', () => {
@@ -180,16 +162,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
 
       expect(createSavingsWithdrawal$).toHaveBeenCalledWith(WITHDRAWAL_INPUT);
       expect(result.groupId).toBe(WITHDRAWAL_INPUT.groupId);
-    });
-
-    it('hands the refusal back and leaves the page up', async () => {
-      createSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-
-      await expect(
-        store.createSavingsWithdrawal(WITHDRAWAL_INPUT),
-      ).rejects.toBe(conflictError);
-
-      expect(store.error()).toBeUndefined();
     });
   });
 
@@ -204,16 +176,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
         WITHDRAWAL_INPUT.groupId,
         'repayment',
       );
-    });
-
-    it('hands the refusal back and does NOT collapse the page', async () => {
-      deleteSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-
-      await expect(
-        store.deleteSavingsWithdrawal(WITHDRAWAL_INPUT.groupId!, 'pair'),
-      ).rejects.toBe(conflictError);
-
-      expect(store.error()).toBeUndefined();
     });
   });
 

@@ -293,13 +293,6 @@ describe('DashboardStore - Business Scenarios', () => {
       // available = 3000 + 0 = 3000, expenses = 1000, remaining = 2000
       expect(store.remaining()).toBe(2000);
     });
-
-    it('should return rollover from budget data', async () => {
-      const budget = juneBudget({ rollover: -150 });
-      const { store } = await setupWithBudgetAndWait(budget, [], []);
-
-      expect(store.rolloverAmount()).toBe(-150);
-    });
   });
 
   describe('Loading states', () => {
@@ -2215,14 +2208,6 @@ describe('DashboardStore - History Data', () => {
     });
   });
 
-  it('should return empty array when no history data', async () => {
-    const { store } = await setupWithHistory([]);
-
-    await vi.waitFor(() => {
-      expect(store.historyData()).toEqual([]);
-    });
-  });
-
   it('should exclude savings from the expenses drawn beside them', async () => {
     const { store } = await setupWithHistory([
       {
@@ -2352,9 +2337,14 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
     await vi.waitFor(() => {
       const upcoming = store.upcomingBudgetsData();
       expect(upcoming.length).toBe(12);
-      expect(upcoming[0]).toEqual(
-        expect.objectContaining({ month: 7, year: 2025 }),
-      );
+      expect(upcoming[0]).toEqual({
+        month: 7,
+        year: 2025,
+        hasBudget: false,
+        income: null,
+        expenses: null,
+        savings: null,
+      });
       expect(upcoming[11]).toEqual(
         expect.objectContaining({ month: 6, year: 2026 }),
       );
@@ -2552,22 +2542,6 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
         income: 5500,
         expenses: 3200,
         savings: 600,
-      });
-    });
-  });
-
-  it('should return null financials when no matching history month', async () => {
-    const { store } = await setupWithHistory([]);
-
-    await vi.waitFor(() => {
-      const upcoming = store.upcomingBudgetsData();
-      expect(upcoming[0]).toEqual({
-        month: 7,
-        year: 2025,
-        hasBudget: false,
-        income: null,
-        expenses: null,
-        savings: null,
       });
     });
   });

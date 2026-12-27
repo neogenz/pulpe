@@ -31,7 +31,6 @@ const baseValue: SavingsGoalFormValue = {
 const storedGoal = (overrides: Partial<SavingsGoal> = {}) =>
   createMockSavingsGoal({
     name: 'Vacances été',
-    startDate: undefined,
     targetAmount: 3000,
     targetDate: FUTURE_DATE,
     status: 'ACTIVE',
@@ -60,21 +59,6 @@ describe('buildSavingsGoalCreate', () => {
       targetDate: FUTURE_DATE,
       status: 'ACTIVE',
     });
-  });
-
-  it('rejects a target date in the past (CA25 / targetDate refine)', () => {
-    expect(() =>
-      buildSavingsGoalCreate({ ...baseValue, targetDate: PAST_DATE }),
-    ).toThrow();
-  });
-
-  it('rejects a target date beyond the 120th planning period', () => {
-    expect(() =>
-      buildSavingsGoalCreate({
-        ...baseValue,
-        targetDate: BEYOND_PLAN_HORIZON,
-      }),
-    ).toThrow();
   });
 
   it('rejects a non-positive target amount', () => {

@@ -1,23 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import { setupAuthBypass } from '../../utils/auth-bypass';
-import type { Route } from '@playwright/test';
-
-const mockSupabaseUpdateUser = async (
-  page: import('@playwright/test').Page,
-) => {
-  await page.route('**/auth/v1/user**', (route: Route) => {
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        user: {
-          id: 'e2e-user-id',
-          email: 'e2e-user@test.local',
-        },
-      }),
-    });
-  });
-};
+import { mockSupabaseUpdateUser } from '../../utils/api';
 
 test.describe('Google OAuth', () => {
   test.describe.configure({ mode: 'parallel' });
@@ -39,9 +22,9 @@ test.describe('Google OAuth', () => {
     // Now register the authenticated Google user state for the next navigation.
     // addInitScript fires on every page load, so /dashboard will get the full mock auth state.
     await setupAuthBypass(page, {
-      includeApiMocks: true,
       provider: 'google',
       vaultCodeConfigured: false,
+      hasClientKey: false,
     });
     await mockSupabaseUpdateUser(page);
 
@@ -61,11 +44,7 @@ test.describe('Google OAuth', () => {
     await expect(page.getByTestId('recovery-key-dialog')).not.toBeVisible();
 
     // Simulate user metadata update after vault setup (E2E mock state is static otherwise)
-    await setupAuthBypass(page, {
-      includeApiMocks: false,
-      provider: 'google',
-      vaultCodeConfigured: true,
-    });
+    await setupAuthBypass(page, { provider: 'google', hasClientKey: false });
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/(dashboard|budget)/);
@@ -74,16 +53,7 @@ test.describe('Google OAuth', () => {
   test('returning Google user on new device enters vault code', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      localStorage.clear();
-      sessionStorage.clear();
-    });
-
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      provider: 'google',
-      vaultCodeConfigured: true,
-    });
+    await setupAuthBypass(page, { provider: 'google', hasClientKey: false });
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/enter-vault-code/);

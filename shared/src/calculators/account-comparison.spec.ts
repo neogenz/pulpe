@@ -5,7 +5,11 @@ import type {
   SeparatedAccountMovements,
   Transaction,
 } from '../../schemas.js';
-import { buildComparison, suggestionList } from './account-comparison.js';
+import {
+  buildComparison,
+  isPointableLine,
+  suggestionList,
+} from './account-comparison.js';
 import { rankedPointingCandidates } from './account-reconciliation.js';
 
 vi.mock(import('./account-reconciliation.js'), async (importOriginal) => {
@@ -18,6 +22,14 @@ vi.mock(import('./account-reconciliation.js'), async (importOriginal) => {
 const ranking = vi.mocked(rankedPointingCandidates);
 
 const DUPONT = 'chantier-dupont';
+
+it('lets me point a prévision, never the carry-over nor a savings withdrawal', () => {
+  expect(
+    isPointableLine({ isRollover: false, sourceSavingsGoalId: null }),
+  ).toBe(true);
+  expect(isPointableLine({ isRollover: true })).toBe(false);
+  expect(isPointableLine({ sourceSavingsGoalId: 'goal-1' })).toBe(false);
+});
 
 describe('buildComparison', () => {
   const STAMP = '2026-11-18T10:00:00.000Z';

@@ -1,4 +1,12 @@
-import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  RECONCILE_GUIDE_SAMPLE,
+  RECONCILE_GUIDE_SCENES,
+  reconcileGuideFigures,
+  type ReconcileGuideOutcome,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Icon, useTheme } from "react-native-paper";
@@ -30,14 +38,9 @@ import { markReconcileGuideSeen } from "../reconcile-guide-gate";
 import { plain } from "../reconciliation";
 import {
   GUIDE_BEATS,
-  GUIDE_SAMPLE,
-  GUIDE_SCENES,
   guideAction,
-  guideAmounts,
   guideFigures,
-  type GuideOutcome,
   type GuideScene,
-  type GuideSource,
 } from "../reconcile-guide";
 
 /** A row's ring and tick, a little smaller for the sample. */
@@ -49,7 +52,7 @@ interface ReconcileGuideOptions {
   /** The budget's currency, for the sample figures. */
   currency: SupportedCurrency;
   /** Fires once per opening, whatever the exit; the parent then leaves the page. */
-  onFinish: (outcome: GuideOutcome) => void;
+  onFinish: (outcome: ReconcileGuideOutcome) => void;
 }
 
 /**
@@ -85,7 +88,7 @@ export function useReconcileGuidePage({
     };
   }, [source]);
 
-  function finish(outcome: GuideOutcome) {
+  function finish(outcome: ReconcileGuideOutcome) {
     if (isFinished.current) return;
     isFinished.current = true;
     captureEvent(
@@ -102,14 +105,17 @@ export function useReconcileGuidePage({
   const frame = useStepGuide({
     step: index,
     onStepChange: setIndex,
-    count: GUIDE_SCENES.length,
+    count: RECONCILE_GUIDE_SCENES.length,
     sceneDurationMs: (step) =>
-      sceneDuration(GUIDE_BEATS[GUIDE_SCENES[step]].matched),
-    title: (step) => t(`${base}.scenes.${GUIDE_SCENES[step]}.title`),
-    message: (step) => t(`${base}.scenes.${GUIDE_SCENES[step]}.body`),
-    caption: (step) => caption(GUIDE_SCENES[step], currency, t),
+      sceneDuration(GUIDE_BEATS[RECONCILE_GUIDE_SCENES[step]].matched),
+    title: (step) => t(`${base}.scenes.${RECONCILE_GUIDE_SCENES[step]}.title`),
+    message: (step) => t(`${base}.scenes.${RECONCILE_GUIDE_SCENES[step]}.body`),
+    caption: (step) => caption(RECONCILE_GUIDE_SCENES[step], currency, t),
     stepLabel: (step) =>
-      t(`${base}.stepOf`, { current: step + 1, total: GUIDE_SCENES.length }),
+      t(`${base}.stepOf`, {
+        current: step + 1,
+        total: RECONCILE_GUIDE_SCENES.length,
+      }),
     primaryLabel: (step) =>
       t(`${base}.${guideAction(step) === "next" ? "next" : "start"}`),
     primaryTestID: "reconcile-guide-primary",
@@ -125,7 +131,9 @@ export function useReconcileGuidePage({
         {t(`${base}.skip`)}
       </ActionButton>
     ),
-    scene: (step) => <Example scene={GUIDE_SCENES[step]} currency={currency} />,
+    scene: (step) => (
+      <Example scene={RECONCILE_GUIDE_SCENES[step]} currency={currency} />
+    ),
     sceneBackground: ground,
     isOpen: source !== null,
   });
@@ -146,13 +154,15 @@ function caption(
   currency: SupportedCurrency,
   t: Translate,
 ): string {
-  const { afterEssence, afterRestaurant } = guideAmounts(GUIDE_SAMPLE);
+  const { afterEssence, afterRestaurant } = reconcileGuideFigures(
+    RECONCILE_GUIDE_SAMPLE,
+  );
   return t(`home.reconcile.guide.scenes.${scene}.example`, {
-    start: plain(GUIDE_SAMPLE.start, currency),
+    start: plain(RECONCILE_GUIDE_SAMPLE.start, currency),
     afterEssence: plain(afterEssence, currency),
     afterRestaurant: plain(afterRestaurant, currency),
-    essence: plain(GUIDE_SAMPLE.essence, currency),
-    restaurant: plain(GUIDE_SAMPLE.restaurant, currency),
+    essence: plain(RECONCILE_GUIDE_SAMPLE.essence, currency),
+    restaurant: plain(RECONCILE_GUIDE_SAMPLE.restaurant, currency),
   });
 }
 
@@ -240,7 +250,7 @@ function Example({
               <Beat at={beats.row}>
                 <SampleRow
                   name={t("home.reconcile.guide.sample.essence")}
-                  amount={plain(GUIDE_SAMPLE.essence, currency)}
+                  amount={plain(RECONCILE_GUIDE_SAMPLE.essence, currency)}
                   isChecked={isTicked}
                 />
               </Beat>
@@ -249,7 +259,7 @@ function Example({
               <Beat at={beats.row}>
                 <SampleRow
                   name={t("home.reconcile.guide.sample.restaurant")}
-                  amount={plain(GUIDE_SAMPLE.restaurant, currency)}
+                  amount={plain(RECONCILE_GUIDE_SAMPLE.restaurant, currency)}
                   isChecked
                   icon="credit-card-outline"
                 />
@@ -298,7 +308,7 @@ function CardLine({
         <View style={[styles.chip, { backgroundColor: v2.overWash }]}>
           <SampleText variant="labelMedium">
             {t("home.reconcile.guide.sample.owe", {
-              amount: plain(GUIDE_SAMPLE.restaurant, currency),
+              amount: plain(RECONCILE_GUIDE_SAMPLE.restaurant, currency),
             })}
           </SampleText>
         </View>

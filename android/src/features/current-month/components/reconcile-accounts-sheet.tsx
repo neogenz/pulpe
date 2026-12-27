@@ -1,11 +1,18 @@
 import {
+  type AccountRow,
   accountsHeldOn,
   ANALYTICS_EVENTS,
   type BudgetLine,
+  buildComparison,
   type ComparisonScreen,
+  isEmptyPlan,
   partlySpentBudgetLines,
+  planAccountLinks,
   type SeparatedAccountMovements,
+  type SuggestionRow,
+  summarizeRows,
   type SupportedCurrency,
+  type TouchedRow,
   type Transaction,
   type TransactionCreate,
 } from "pulpe-shared";
@@ -35,17 +42,13 @@ import { useCreateTransaction } from "@/features/transactions/transaction-mutati
 import type { RealizedMetrics } from "../current-month-view-model";
 import {
   addableGroups,
-  type AccountRow,
   assetRow,
   comparedBalances,
   freeAccountsToRemember,
   freeRow,
-  isEmptyPlan,
   nextRowId,
-  planAccountLinks,
   restoreRows,
   seedRows,
-  summarizeRows,
 } from "../reconcile-account-links";
 import { keepReconcileDraft, reconcileDraft } from "../reconcile-draft";
 import { readFreeAccounts, saveFreeAccounts } from "../reconcile-free-accounts";
@@ -54,12 +57,7 @@ import {
   useReconcileLinkedAccounts,
   useReconcileSeparatedAccounts,
 } from "../reconcile-linked-accounts";
-import {
-  buildAdjustmentPayload,
-  buildComparison,
-  type SuggestionRow,
-  type TouchedRow,
-} from "../reconciliation";
+import { buildAdjustmentPayload } from "../reconciliation";
 import {
   markReconcileGuideSeen,
   useHasSeenReconcileGuide,
@@ -339,7 +337,10 @@ export function ReconcileAccountsSheet({
   // says so: the reconciliation stays done.
   function followFinishedAccounts() {
     if (accounts == null) return;
-    const plan = planAccountLinks(rows, accounts.assets);
+    const plan = planAccountLinks(
+      rows,
+      accounts.assets.filter((asset) => asset.inPulpe).map(({ id }) => id),
+    );
     if (!isEmptyPlan(plan)) follow.mutate(plan);
   }
 

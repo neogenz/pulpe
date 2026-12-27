@@ -118,7 +118,6 @@ export class WhatsNewToast {
     initialValue: this.#transloco.getActiveLang(),
   });
 
-  protected readonly release = LATEST_RELEASE;
   protected readonly version = inject(CURRENT_APP_VERSION);
   protected readonly features = computed(() =>
     featuresForLocale(this.#locale()),

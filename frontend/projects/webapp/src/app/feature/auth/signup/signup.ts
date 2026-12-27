@@ -29,7 +29,6 @@ import * as z from 'zod';
 
 import { AuthCredentialsService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { touchedFieldErrors } from '@core/validators';
 import { OAuthButtons } from '@app/pattern/oauth-provider';
@@ -132,10 +131,7 @@ import { SecretField } from '@ui/secret-field';
           testId="password-input"
         />
 
-        <pulpe-password-criteria
-          [password]="signupForm.password().value()"
-          [minLength]="PASSWORD_MIN_LENGTH"
-        />
+        <pulpe-password-criteria [password]="signupForm.password().value()" />
 
         <pulpe-error-alert [message]="errorMessage()" />
 
@@ -198,7 +194,6 @@ import { SecretField } from '@ui/secret-field';
 export default class Signup {
   readonly #authCredentials = inject(AuthCredentialsService);
   readonly #router = inject(Router);
-  readonly #logger = inject(Logger);
   readonly #postHogService = inject(PostHogService);
   readonly #transloco = inject(TranslocoService);
 
@@ -221,8 +216,6 @@ export default class Signup {
       this.emailInput()?.nativeElement.focus();
     });
   }
-
-  protected readonly PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
   protected readonly signupForm = form(
     signal({ email: '', password: '' }),
@@ -263,30 +256,18 @@ export default class Signup {
 
     const { email, password } = this.signupForm().value();
 
-    try {
-      const result = await this.#authCredentials.signUpWithEmail(
-        email,
-        password,
-      );
+    const result = await this.#authCredentials.signUpWithEmail(email, password);
 
-      if (result.success) {
-        this.#postHogService.clearPendingSignupMethod();
-        this.#postHogService.enableTracking();
-        this.#postHogService.captureEvent(ANALYTICS_EVENTS.SIGNUP_COMPLETED, {
-          method: 'email',
-        });
-        // Guard redirects to setup-vault-code where recovery key is set up
-        this.#router.navigate(['/', ROUTES.DASHBOARD]);
-      } else {
-        this.errorMessage.set(
-          result.error || this.#transloco.translate('auth.signup.errorDefault'),
-        );
-      }
-    } catch (error) {
-      this.#logger.error('Erreur lors de la création du compte:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
+    if (result.success) {
+      this.#postHogService.clearPendingSignupMethod();
+      this.#postHogService.enableTracking();
+      this.#postHogService.captureEvent(ANALYTICS_EVENTS.SIGNUP_COMPLETED, {
+        method: 'email',
+      });
+      // Guard redirects to setup-vault-code where recovery key is set up
+      this.#router.navigate(['/', ROUTES.DASHBOARD]);
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

@@ -701,14 +701,18 @@ describe('PostHogService', () => {
     expect(service.diagnosticSharingEnabled()).toBe(true);
   });
 
-  it('starts requested tracking after opting in from an initially disabled state', async () => {
+  it('ignores a request to track while opted out, and obeys it after the opt-in', async () => {
     const posthogModule = await import('posthog-js');
     const posthog = posthogModule.default;
     optedOut = true;
     await service.initialize();
 
     service.enableTracking();
+    routerEvents.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
+    expect(posthog.capture).not.toHaveBeenCalled();
+
     service.setDiagnosticSharingEnabled(true);
+    service.enableTracking();
     vi.mocked(posthog.capture).mockClear();
 
     routerEvents.next(new NavigationEnd(2, '/settings', '/settings'));
@@ -728,6 +732,7 @@ describe('PostHogService', () => {
       service.enableTracking();
       service.setDiagnosticSharingEnabled(false);
       service.setDiagnosticSharingEnabled(true);
+      service.enableTracking();
       vi.mocked(posthog.capture).mockClear();
 
       button.click();

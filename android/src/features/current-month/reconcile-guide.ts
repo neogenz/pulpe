@@ -1,23 +1,20 @@
 import {
-  RECONCILE_GUIDE_SAMPLE as GUIDE_SAMPLE,
-  RECONCILE_GUIDE_SCENES as GUIDE_SCENES,
-  reconcileGuideFigures as guideAmounts,
+  RECONCILE_GUIDE_SAMPLE,
+  RECONCILE_GUIDE_SCENES,
+  reconcileGuideFigures,
 } from "pulpe-shared";
 
-export { GUIDE_SAMPLE, GUIDE_SCENES, guideAmounts };
-export type {
-  GuideSource,
-  ReconcileGuideOutcome as GuideOutcome,
-} from "pulpe-shared";
-export type GuideScene = (typeof GUIDE_SCENES)[number];
+export type GuideScene = (typeof RECONCILE_GUIDE_SCENES)[number];
 
 /** The two totals a scene draws; `isSettled` is its end, which reduced motion shows at once. */
 export function guideFigures(
   scene: GuideScene,
   isSettled: boolean,
 ): { bank: number; pulpe: number } {
-  const { start } = GUIDE_SAMPLE;
-  const { afterEssence, afterRestaurant } = guideAmounts(GUIDE_SAMPLE);
+  const { start } = RECONCILE_GUIDE_SAMPLE;
+  const { afterEssence, afterRestaurant } = reconcileGuideFigures(
+    RECONCILE_GUIDE_SAMPLE,
+  );
   if (scene === "same") return { bank: start, pulpe: start };
   if (scene === "gap") {
     return { bank: afterEssence, pulpe: isSettled ? afterEssence : start };
@@ -37,5 +34,5 @@ export const GUIDE_BEATS = {
 
 /** « Suivant » until the last scene, then « Comparer maintenant ». */
 export function guideAction(sceneIndex: number): "next" | "start" {
-  return sceneIndex < GUIDE_SCENES.length - 1 ? "next" : "start";
+  return sceneIndex < RECONCILE_GUIDE_SCENES.length - 1 ? "next" : "start";
 }

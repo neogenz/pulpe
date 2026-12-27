@@ -185,17 +185,12 @@ describe('CompleteProfilePage', () => {
     },
   );
 
-  it('reveals optional charges only when requested', () => {
+  it('keeps the optional charges closed until they are asked for', () => {
     const page = createPage('CHF') as unknown as {
       showOptionalCharges: () => boolean;
-      toggleOptionalCharges: () => void;
     };
 
     expect(page.showOptionalCharges()).toBe(false);
-
-    page.toggleOptionalCharges();
-
-    expect(page.showOptionalCharges()).toBe(true);
   });
 
   it('reveals restored optional charges immediately', () => {

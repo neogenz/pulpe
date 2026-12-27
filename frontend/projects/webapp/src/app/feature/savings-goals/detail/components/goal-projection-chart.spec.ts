@@ -4,10 +4,7 @@ import localeDeCh from '@angular/common/locales/de-CH';
 import { TestBed } from '@angular/core/testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { BaseChartDirective } from 'ng2-charts';
-import type {
-  SavingsGoalPlanMonth,
-  SavingsPlanSimulationResult,
-} from 'pulpe-shared';
+import type { SavingsGoalPlanMonth } from 'pulpe-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GoalProjectionChart } from './goal-projection-chart';
 
@@ -37,6 +34,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 100,
     plannedCumulative: 100,
     confirmedCumulative: 100,
+    projectedCumulative: 100,
     lines: [],
   },
   {
@@ -48,6 +46,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 20,
     plannedCumulative: 200,
     confirmedCumulative: 180,
+    projectedCumulative: 260,
     lines: [],
   },
   {
@@ -59,22 +58,10 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 0,
     plannedCumulative: 380,
     confirmedCumulative: 180,
+    projectedCumulative: 360,
     lines: [],
   },
 ];
-
-const draft: SavingsPlanSimulationResult = {
-  months: months.map((month, index) => ({
-    ...month,
-    simulatedAmount: [100, 100, 240][index],
-    simulatedCumulative: [100, 180, 420][index],
-    isAdjusted: index === 2,
-  })),
-  simulatedFinal: 420,
-  gapToTarget: -120,
-  isTargetMet: true,
-  attainedPeriod: { month: 3, year: 2026 },
-};
 
 describe('GoalProjectionChart', () => {
   beforeEach(async () => {
@@ -93,10 +80,9 @@ describe('GoalProjectionChart', () => {
     document.body.classList.remove('amounts-hidden');
   });
 
-  function render(simulation: SavingsPlanSimulationResult | null = null) {
+  function render() {
     const fixture = TestBed.createComponent(GoalProjectionChart);
     fixture.componentRef.setInput('months', months);
-    fixture.componentRef.setInput('draft', simulation);
     fixture.componentRef.setInput('targetAmount', 300);
     fixture.componentRef.setInput('currency', 'CHF');
     fixture.componentRef.setInput('confirmed', 180);
@@ -166,16 +152,6 @@ describe('GoalProjectionChart', () => {
     confirmed.click();
     fixture.detectChanges();
     expect(confirmed.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('uses the simulated endpoint in the accessible chart description', () => {
-    const fixture = render(draft);
-
-    expect(
-      fixture.nativeElement.querySelector(
-        '[data-testid="goal-projection-aria"]',
-      )?.textContent,
-    ).toContain('420');
   });
 
   it('hides amounts in the accessible chart description', () => {

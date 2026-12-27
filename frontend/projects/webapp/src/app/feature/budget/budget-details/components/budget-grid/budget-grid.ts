@@ -109,8 +109,8 @@ function groupByKind(items: BudgetLineTableItem[]) {
                 [currency]="currency()"
                 [isMobile]="isMobile()"
                 (edit)="editTransaction.emit($event)"
-                (delete)="deleteTransaction.emit($event)"
-                (postpone)="postponeTransaction.emit($event)"
+                (delete)="delete.emit($event)"
+                (postpone)="postpone.emit($event)"
                 (spread)="spreadTransaction.emit($event)"
                 (toggleCheck)="toggleTransactionCheck.emit($event)"
               />
@@ -169,8 +169,8 @@ function groupByKind(items: BudgetLineTableItem[]) {
                   [currency]="currency()"
                   [isMobile]="isMobile()"
                   (edit)="editTransaction.emit($event)"
-                  (delete)="deleteTransaction.emit($event)"
-                  (postpone)="postponeTransaction.emit($event)"
+                  (delete)="delete.emit($event)"
+                  (postpone)="postpone.emit($event)"
                   (spread)="spreadTransaction.emit($event)"
                   (toggleCheck)="toggleTransactionCheck.emit($event)"
                 />
@@ -225,7 +225,6 @@ export class BudgetGrid {
   // Outputs
   readonly edit = output<BudgetLineTableItem>();
   readonly delete = output<string>();
-  readonly deleteTransaction = output<string>();
   readonly editTransaction = output<Transaction>();
   readonly spreadTransaction = output<Transaction>();
   readonly add = output<void>();
@@ -233,7 +232,6 @@ export class BudgetGrid {
   readonly spread = output<BudgetLineTableItem>();
   readonly resetFromTemplate = output<BudgetLineTableItem>();
   readonly postpone = output<string>();
-  readonly postponeTransaction = output<string>();
   readonly toggleCheck = output<string>();
   readonly toggleTransactionCheck = output<string>();
 
@@ -251,7 +249,7 @@ export class BudgetGrid {
       onResetBudgetLine: (line) => this.resetFromTemplate.emit(line),
       onPostponeBudgetLine: (id) => this.postpone.emit(id),
       onToggleBudgetLineCheck: (id) => this.toggleCheck.emit(id),
-      onDeleteTransaction: (id) => this.deleteTransaction.emit(id),
+      onDeleteTransaction: (id) => this.delete.emit(id),
       onToggleTransactionCheck: (id) => this.toggleTransactionCheck.emit(id),
       onEditTransaction: (tx) => this.editTransaction.emit(tx),
     };

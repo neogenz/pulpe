@@ -48,6 +48,7 @@ const months: SavingsGoalPlanMonth[] = [
     state: 'past',
     plannedCumulative: 100,
     confirmedCumulative: 100,
+    projectedCumulative: 100,
   }),
   makeMonth({
     month: 2,
@@ -56,6 +57,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 20,
     plannedCumulative: 200,
     confirmedCumulative: 180,
+    projectedCumulative: 260,
   }),
   makeMonth({
     month: 3,
@@ -64,6 +66,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 0,
     plannedCumulative: 300,
     confirmedCumulative: 180,
+    projectedCumulative: 360,
   }),
 ];
 
@@ -107,20 +110,6 @@ const monthsWithWithdrawal: SavingsGoalPlanMonth[] = [
 ];
 
 describe('buildGoalProjectionChartData', () => {
-  it('returns empty datasets when there are no months', () => {
-    const data = buildGoalProjectionChartData({
-      months: [],
-      draft: null,
-      targetAmount: 300,
-      confirmed: 180,
-      projected: 360,
-      theme,
-      locale: 'fr-CH',
-      labels,
-    });
-    expect(data.datasets).toHaveLength(0);
-  });
-
   it('builds cible, épargné et projection planifiée in read mode', () => {
     const data = buildGoalProjectionChartData({
       months,
@@ -184,6 +173,24 @@ describe('buildGoalProjectionChartData', () => {
     expect(confirmed?.data).toEqual([100, 180, null]);
   });
 
+  it('closes the plan on projected when the current month is the last one', () => {
+    const data = buildGoalProjectionChartData({
+      months: months.slice(0, 2),
+      draft: null,
+      targetAmount: 300,
+      confirmed: 180,
+      projected: 260,
+      theme,
+      locale: 'fr-CH',
+      labels,
+    });
+
+    const projection = data.datasets.find(
+      (d) => d.label === 'Projection planifiée',
+    );
+    expect(projection?.data).toEqual([null, 260]);
+  });
+
   it('anchors the planned projection on confirmed and ends on projected', () => {
     const data = buildGoalProjectionChartData({
       months,
@@ -202,8 +209,6 @@ describe('buildGoalProjectionChartData', () => {
   });
 
   it('digs the planned projection into the month that announces a retrait', () => {
-    // Summing contributions alone, the curve read 280 and only came back down
-    // on the very last point, rewritten by `projected`.
     const data = buildGoalProjectionChartData({
       months: monthsWithWithdrawal,
       draft: null,
@@ -263,7 +268,7 @@ describe('buildGoalProjectionChartData', () => {
       draft,
       targetAmount: 300,
       confirmed: 180,
-      projected: 360,
+      projected: 420,
       theme,
       locale: 'fr-CH',
       labels,
@@ -307,7 +312,7 @@ describe('buildGoalProjectionChartData', () => {
       draft,
       targetAmount: 300,
       confirmed: 180,
-      projected: 360,
+      projected: 280,
       theme,
       locale: 'fr-CH',
       labels,

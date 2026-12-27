@@ -74,17 +74,16 @@ describe('ApplicationConfiguration', () => {
   });
 
   it.each([
-    ['development', true, false, false],
-    ['production', false, true, false],
-    ['local', false, false, true],
-    ['preview', false, false, false],
+    ['development', true, false],
+    ['production', false, false],
+    ['local', false, true],
+    ['preview', false, false],
   ] as const)(
     'should tell which environment %s is',
-    async (environment, isDevelopment, isProduction, isLocal) => {
+    async (environment, isDevelopment, isLocal) => {
       await load({ ...CONFIG, environment });
 
       expect(service.isDevelopment()).toBe(isDevelopment);
-      expect(service.isProduction()).toBe(isProduction);
       expect(service.isLocal()).toBe(isLocal);
       expect(service.postHogConfig()?.debug).toBe(isDevelopment);
     },

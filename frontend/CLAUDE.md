@@ -29,5 +29,5 @@ See `.claude/rules/07-quality-assurance/testing-vitest.md`
 
 ## Critical Rules
 
-- **ALWAYS** `#fieldName` for private — **EXCEPT** `viewChild`/`viewChildren`/`contentChild`/`contentChildren`/`input`/`output`/`model` (NG1053: use `private`/`protected` instead, never `#`)
+- **ALWAYS** `#fieldName` for private — **EXCEPT** `viewChild`/`viewChildren`/`contentChild`/`contentChildren`/`input`/`output`/`model` (NG1053: never `#`; a query takes `private`/`protected`, an input or output stays public)
 - **BEFORE** creating: check `ui/` or `pattern/` first

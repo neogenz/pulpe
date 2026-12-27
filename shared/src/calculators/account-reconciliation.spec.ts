@@ -17,7 +17,6 @@ import {
   partlySpentBudgetLines,
   planAccountLinks,
   rankedPointingCandidates,
-  reconciliationVerdict,
   summarizeRows,
   type RowAccount,
   type SeparatedCandidates,
@@ -123,6 +122,9 @@ describe('summarizeRows', () => {
 
     expect(summarizeRows([own('4000'), owe('800')])).toEqual(expected);
     expect(summarizeRows([own('4000'), owe('-800')])).toEqual(expected);
+    expect(
+      summarizeRows([own('3000'), own('1000'), owe('750'), owe('-50')]),
+    ).toEqual(expected);
     expect(summarizeRows([own('4000')]).hasOwe).toBe(false);
   });
 });
@@ -146,47 +148,6 @@ describe('planAccountLinks', () => {
       true,
     );
     expect(isEmptyPlan(planAccountLinks([], ['kept']))).toBe(false);
-  });
-});
-
-describe('reconciliationVerdict', () => {
-  it('calls accounts equal to the balance to the cent up to date', () => {
-    expect(reconciliationVerdict(30, 0.3)).toEqual({ kind: 'upToDate' });
-  });
-
-  it('quantizes float noise on the balance before comparing', () => {
-    expect(reconciliationVerdict(30, 0.30000000000000004)).toEqual({
-      kind: 'upToDate',
-    });
-    expect(reconciliationVerdict(30, 0.1 + 0.2)).toEqual({ kind: 'upToDate' });
-  });
-
-  it('turns one cent more on the accounts into a one-cent income, with no tolerance', () => {
-    expect(reconciliationVerdict(125_041, 1250.4)).toEqual({
-      kind: 'income',
-      amount: 0.01,
-    });
-  });
-
-  it('turns one cent less on the accounts into a one-cent expense, never a saving', () => {
-    expect(reconciliationVerdict(125_039, 1250.4)).toEqual({
-      kind: 'expense',
-      amount: 0.01,
-    });
-  });
-
-  it('compares an overdraft against a deeper checked deficit by sign', () => {
-    expect(reconciliationVerdict(-15_000, -200)).toEqual({
-      kind: 'income',
-      amount: 50,
-    });
-  });
-
-  it('keeps a large gap exact to the cent', () => {
-    expect(reconciliationVerdict(299_999_999_997, 0)).toEqual({
-      kind: 'income',
-      amount: 2_999_999_999.97,
-    });
   });
 });
 

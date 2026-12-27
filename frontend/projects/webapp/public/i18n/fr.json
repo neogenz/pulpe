@@ -141,8 +141,7 @@
       "forgotPassword": "Mot de passe oublié ?",
       "noAccount": "Nouveau sur Pulpe ?",
       "createAccount": "Créer un compte",
-      "backToHome": "Retour à l'accueil",
-      "errorDefault": "Email ou mot de passe incorrect — réessaie"
+      "backToHome": "Retour à l'accueil"
     },
     "scheduledDeletion": "Ton compte est programmé pour suppression le {{ date }}. Si c'est une erreur, contacte le support.",
     "signup": {
@@ -153,7 +152,6 @@
       "alreadyAccount": "Déjà un compte ?",
       "signin": "Se connecter",
       "backToHome": "Retour à l'accueil",
-      "errorDefault": "La création du compte a échoué — réessaie",
       "implicitConsent": "En créant ton compte, tu acceptes les",
       "termsOfService": "Conditions d'Utilisation",
       "privacyPolicy": "Politique de Confidentialité",
@@ -165,8 +163,7 @@
       "submitting": "Envoi en cours...",
       "backToLogin": "Retour à la connexion",
       "successMessage": "Si un compte existe avec cette adresse, tu recevras un email avec un lien de réinitialisation.",
-      "checkSpam": "Pense à vérifier tes spams si tu ne le vois pas.",
-      "errorDefault": "L'envoi a échoué — réessaie dans quelques instants"
+      "checkSpam": "Pense à vérifier tes spams si tu ne le vois pas."
     },
     "resetPassword": {
       "subtitle": "Entre ton nouveau mot de passe",
@@ -177,8 +174,7 @@
       "invalidLinkMessage": "Ce lien de réinitialisation n'est plus valide. Demande-en un nouveau.",
       "requestNewLink": "Demander un nouveau lien",
       "oauthTitle": "Réinitialisation non disponible",
-      "oauthMessage": "Ton compte utilise une connexion via un fournisseur externe (Google, Apple...). Tu ne peux pas définir de mot de passe.",
-      "errorDefault": "La mise à jour du mot de passe a échoué — réessaie"
+      "oauthMessage": "Ton compte utilise une connexion via un fournisseur externe (Google, Apple...). Tu ne peux pas définir de mot de passe."
     },
     "vaultCode": {
       "enterTitle": "Saisis ton code PIN",
@@ -419,9 +415,6 @@
     "passwordMinHint": "{{ min }} caractères minimum",
     "newPasswordRequired": "Le nouveau mot de passe est requis",
     "passwordMinLengthError": "Au moins {{ min }} caractères",
-    "currentPasswordIncorrect": "Mot de passe actuel incorrect",
-    "changePasswordFailed": "Le changement de mot de passe a échoué",
-    "changePasswordError": "Le changement de mot de passe a échoué — réessaie plus tard",
     "deleteAccountTitle": "Supprimer ton compte",
     "deleteAccountWarning": "Tu seras déconnecté et ton compte sera supprimé définitivement dans 3 jours, avec toutes tes données.",
     "pinCodeLabel": "Code PIN",
@@ -434,8 +427,6 @@
     "passwordMinLength": "Au moins {{ min }} caractères",
     "deleteAccountConfirm": "Confirmer la suppression",
     "pinIncorrect": "Code PIN incorrect",
-    "deleteAccountVerificationFailed": "La vérification a échoué — réessaie plus tard",
-    "passwordIncorrect": "Mot de passe incorrect",
     "regenerateKeyTitle": "Régénérer ma clé",
     "regenerateKeyWarningTitle": "Attention",
     "regenerateKeyWarning": "Cette action invalide l'ancienne clé. Sans ton code PIN ou ta clé de récupération, l'accès à tes données sera définitivement perdu.",
@@ -658,7 +649,6 @@
     "forecastNameRequired": "Le nom est requis",
     "forecastNameMinLength": "Le nom doit contenir au moins 2 caractères",
     "forecastTypeLabel": "Nature",
-    "forecastTypeRequired": "Le type est requis",
     "newTransactionTitle": "Noter un montant sur {{ name }}",
     "newTransactionButton": "Noter un montant",
     "descriptionRequired": "La description est requise",

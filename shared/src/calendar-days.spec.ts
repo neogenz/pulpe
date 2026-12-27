@@ -41,4 +41,11 @@ describe('calendar days', () => {
 
     expect(toIsoDate(midnight)).toBe('2026-03-05');
   });
+
+  it('writes the year 26 on four digits', () => {
+    const typed = new Date(2026, 0, 1);
+    typed.setFullYear(26);
+
+    expect(toIsoDate(typed)).toBe('0026-01-01');
+  });
 });

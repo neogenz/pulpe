@@ -15,8 +15,8 @@ import {
   formatAmount,
   formatAmountNumber,
   formatMonth,
-  getBudgetPeriodForDate,
   moneyDifference,
+  type BudgetPeriod,
   type BudgetPeriodDates,
   type SupportedCurrency,
   toCents,
@@ -604,7 +604,7 @@ export class DashboardHero {
   // the period. The naming convention flips at a payday of 16 — below it the
   // period starts in the month it is named after, at and above it the period
   // ends there — so a midpoint lands one month early for half the paydays.
-  readonly period = input<{ month: number; year: number } | null>(null);
+  readonly period = input.required<BudgetPeriod>();
   readonly rolloverAmount = input(0);
   // Counted where the clock is. This component is handed the period bounds but
   // never "now", so the day it renders has to arrive already counted rather
@@ -749,20 +749,9 @@ export class DashboardHero {
       (this.isPlanOverAvailable() || this.paceStatus() === 'tight'),
   );
 
-  readonly periodLabel = computed(() => {
-    const period = this.period();
-    if (period) return formatMonth(period, this.#locale, 'long');
-    const dates = this.periodDates();
-    if (!dates) return '';
-    const start = dates.startDate.getTime();
-    const end = dates.endDate.getTime();
-    const middleDate = new Date(start + (end - start) / 2);
-    return formatMonth(
-      getBudgetPeriodForDate(middleDate),
-      this.#locale,
-      'long',
-    );
-  });
+  readonly periodLabel = computed(() =>
+    formatMonth(this.period(), this.#locale, 'long'),
+  );
 
   // Only when the period does not sit on the calendar month, which is exactly
   // when the month name stops being enough: a payday of 27 makes "février" run
@@ -770,7 +759,7 @@ export class DashboardHero {
   // default payday the range would restate the heading, so it says nothing.
   protected readonly periodRange = computed(() => {
     const dates = this.periodDates();
-    if (!dates || dates.startDate.getDate() === 1) return '';
+    if (dates.startDate.getDate() === 1) return '';
     return `${this.#dayMonthFormatter.format(dates.startDate)} – ${this.#dayMonthFormatter.format(dates.endDate)}`;
   });
 
@@ -783,9 +772,7 @@ export class DashboardHero {
     const day = this.elapsedDayOfPeriod();
     if (day <= 0) return '';
     const dates = this.periodDates();
-    if (!dates) return '';
     const totalDays = daysBetween(dates.startDate, dates.endDate) + 1;
-    if (totalDays <= 0) return '';
     return this.#transloco.translate('dashboard.monthProgress', {
       day: Math.min(day, totalDays),
       total: totalDays,

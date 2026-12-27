@@ -95,12 +95,6 @@ describe('AboutDialog', () => {
     expect(headerTexts).toContain('Environnement');
   });
 
-  it('should display useful links section', () => {
-    const headerTexts = getSectionHeaders();
-
-    expect(headerTexts).toContain('Liens utiles');
-  });
-
   it('should have a changelog link opening in new tab', () => {
     const links: HTMLAnchorElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('a'),

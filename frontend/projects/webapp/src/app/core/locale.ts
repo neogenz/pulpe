@@ -65,37 +65,26 @@ const LOCALE_ID_BY_LANGUAGE: Record<
   EUR: { fr: 'fr-FR', en: 'en-GB', de: 'de-DE', it: 'it-IT' },
 };
 
-// Formats étendus pour le timepicker et month/year picker.
+// Formats étendus pour le month/year picker.
 // `'P'` est le token date-fns localisé : fr-CH → dd.MM.yyyy, fr-FR → dd/MM/yyyy.
 const CUSTOM_DATE_FORMATS = {
   ...MAT_DATE_FNS_FORMATS,
   parse: {
     ...MAT_DATE_FNS_FORMATS.parse,
     dateInput: ['P', 'dd.MM.yyyy', 'dd/MM/yyyy', 'MM.yyyy', 'MM/yyyy'],
-    timeInput: 'HH:mm', // Format pour parser l'heure
   },
   display: {
     ...MAT_DATE_FNS_FORMATS.display,
     dateInput: 'P', // Format localisé selon la langue et la devise
     monthYearLabel: 'MMM yyyy', // Format pour month/year picker
-    timeInput: 'HH:mm', // Format pour afficher l'heure dans l'input
-    timeOptionLabel: 'HH:mm', // Format pour afficher les options d'heure
   },
 };
 
-export function localeIdFor(
-  language: SupportedLocale,
-  currency: SupportedCurrency,
-): string {
-  return LOCALE_ID_BY_LANGUAGE[currency][language];
-}
-
 export function localeIdFactory(): string {
   const storage = inject(StorageService);
-  return localeIdFor(
-    resolveStartupLanguage(storage),
-    readPersistedCurrency(storage),
-  );
+  return LOCALE_ID_BY_LANGUAGE[readPersistedCurrency(storage)][
+    resolveStartupLanguage(storage)
+  ];
 }
 
 /**

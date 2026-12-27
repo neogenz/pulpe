@@ -162,11 +162,6 @@ interface EditBudgetLineModel {
                 <span>{{ 'saving' | transactionLabel }}</span>
               </mat-option>
             </mat-select>
-            @if (kindErrors().required) {
-              <mat-error>{{
-                'budget.forecastTypeRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           @if (model().kind === 'saving') {
@@ -307,8 +302,7 @@ export class EditBudgetLineDialog {
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
     maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
-    required(path.kind, { message: 'budget.forecastTypeRequired' });
-    required(path.recurrence);
+    required(path.kind);
   });
 
   protected readonly conversionError = signal(false);
@@ -373,10 +367,6 @@ export class EditBudgetLineDialog {
     () => this.editForm.name,
     'required',
     'minLength',
-  );
-  protected readonly kindErrors = touchedFieldErrors(
-    () => this.editForm.kind,
-    'required',
   );
 
   #computeInitialSlice(): AmountFormSlice {

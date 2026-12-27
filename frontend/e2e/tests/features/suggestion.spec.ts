@@ -27,10 +27,7 @@ test.describe('Suggestion entry', () => {
   });
 
   test('is absent in demo mode', async ({ page, mainLayoutPage }) => {
-    await setupAuthBypass(page, {
-      vaultCodeConfigured: false,
-      isDemo: true,
-    });
+    await setupAuthBypass(page, { isDemo: true });
 
     await page.goto('/settings');
     await mainLayoutPage.openUserMenu();

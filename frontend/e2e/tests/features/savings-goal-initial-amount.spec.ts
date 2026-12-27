@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import type { SavingsGoal, SavingsGoalProgress } from 'pulpe-shared';
+import { mockJson } from '../../utils/api';
 
 /**
  * PUL-293: "Montant de départ" (initial amount) on a savings goal.
@@ -47,17 +48,12 @@ test.describe('Savings goal initial amount (PUL-293)', () => {
     // Registered after the global fixture mocks → matched first (LIFO).
     await page.route('**/api/v1/savings-goals', (route) => {
       if (route.request().method() !== 'POST') {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
+        return route.fulfill({ json: { success: true, data: [] } });
       }
       createPayload = route.request().postDataJSON();
       return route.fulfill({
         status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           success: true,
           data: {
             id: CREATE_GOAL_ID,
@@ -71,7 +67,7 @@ test.describe('Savings goal initial amount (PUL-293)', () => {
             createdAt: '2026-01-01T00:00:00.000Z',
             updatedAt: '2026-01-01T00:00:00.000Z',
           },
-        }),
+        },
       });
     });
 
@@ -143,27 +139,18 @@ test.describe('Savings goal initial amount (PUL-293)', () => {
       exchangeRate: null,
     } satisfies SavingsGoalProgress;
 
-    await page.route('**/api/v1/savings-goals/*/progress', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: progress }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals/*/contributions', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      }),
-    );
-    await page.route('**/api/v1/savings-goals', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [goal] }),
-      }),
-    );
+    await mockJson(page, '**/api/v1/savings-goals/*/progress', {
+      success: true,
+      data: progress,
+    });
+    await mockJson(page, '**/api/v1/savings-goals/*/contributions', {
+      success: true,
+      data: [],
+    });
+    await mockJson(page, '**/api/v1/savings-goals', {
+      success: true,
+      data: [goal],
+    });
 
     await page.goto('/savings-goals');
     await page.waitForLoadState('domcontentloaded');

@@ -259,15 +259,6 @@ describe('NetWorthAssetRow', () => {
 
       expect(text('asset-row-meta')).toMatch(/^Mis à jour aujourd.hui$/);
     });
-
-    it('never offers a proposal, even from a payload that still carries one', () => {
-      render({ ...livret, suggestion: { delta: 500, proposedValue: 10_500 } });
-
-      const row = fixture.nativeElement.textContent;
-      expect(row).not.toContain('Je propose');
-      expect(row).not.toContain('Appliquer');
-      expect(row).not.toContain('Écarter');
-    });
   });
 
   it('emits the chosen menu action with its asset', () => {

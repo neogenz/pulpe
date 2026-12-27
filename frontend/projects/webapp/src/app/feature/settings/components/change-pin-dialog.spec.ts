@@ -131,6 +131,17 @@ describe('ChangePinDialog', () => {
       expect(component['step']()).toBe(1);
     });
 
+    it('displays the refusal', async () => {
+      const fixture = TestBed.createComponent(ChangePinDialog);
+      fixture.componentInstance['errorMessage'].set('Code PIN incorrect');
+      await fixture.whenStable();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="change-pin-error"]')
+          .textContent,
+      ).toContain('Code PIN incorrect');
+    });
+
     it('shows rate limit error on 429', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
         throwError(

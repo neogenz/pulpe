@@ -48,7 +48,6 @@ import {
   type TransactionCreate,
   transferUpdateBody,
 } from 'pulpe-shared';
-import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   injectBudgetDetailsResource,
   injectBudgetListResource,
@@ -418,9 +417,9 @@ export class TransferFormDialog {
   readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #store = inject(NetWorthStore);
+  readonly #assets = this.#store.assets;
   readonly #locale = inject(LOCALE_ID);
   readonly #toasts = inject(Toasts);
-  readonly #netWorth = injectNetWorthResource();
   readonly #settings = inject(UserSettingsStore);
   readonly #submitter = inject(AmountFormSubmitter);
   readonly #transloco = inject(TranslocoService);
@@ -431,8 +430,6 @@ export class TransferFormDialog {
   protected readonly isEdit = this.#stored !== null;
   protected readonly isCreationLine = this.#stored?.isCreation === true;
   protected readonly today = new Date();
-
-  readonly #assets = computed(() => this.#netWorth.value()?.assets ?? []);
 
   protected readonly amount = signal<number | null>(
     this.#stored?.amount ?? null,
@@ -703,7 +700,7 @@ export class TransferFormDialog {
 
   protected readonly effect = computed(() => {
     if (this.isCrossSide()) return this.#crossSideEffect();
-    const worth = this.#netWorth.value();
+    const worth = this.#store.netWorth.value();
     if (
       !worth ||
       this.amount() === null ||
@@ -720,7 +717,7 @@ export class TransferFormDialog {
   });
 
   protected readonly deleteEffect = computed(() => {
-    const worth = this.#netWorth.value();
+    const worth = this.#store.netWorth.value();
     if (!worth) return null;
     return transferEffect({
       accounts: worth.assets,

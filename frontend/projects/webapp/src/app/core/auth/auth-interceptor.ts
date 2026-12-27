@@ -8,6 +8,7 @@ import {
 } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
+import { API_ERROR_CODES } from 'pulpe-shared';
 import { type Observable, throwError, from, switchMap, catchError } from 'rxjs';
 import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
@@ -55,7 +56,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
 function shouldInterceptRequest(url: string, backendApiUrl: string): boolean {
   if (!backendApiUrl) return false;
-  if (url.includes('/config.json')) return false;
   return url.startsWith(backendApiUrl);
 }
 
@@ -95,7 +95,7 @@ function handleAuthError(
 
   if (
     error.status === 403 &&
-    error.error?.code === 'ERR_AUTH_CLIENT_KEY_MISSING'
+    error.error?.code === API_ERROR_CODES.AUTH_CLIENT_KEY_MISSING
   ) {
     if (
       ctx.router.url.includes(ROUTES.ENTER_VAULT_CODE) ||
@@ -112,8 +112,7 @@ function handleAuthError(
 
   if (
     error.status === 403 &&
-    (error.error?.code === 'ERR_USER_ACCOUNT_BLOCKED' ||
-      error.error?.error === 'ERR_USER_ACCOUNT_BLOCKED')
+    error.error?.code === API_ERROR_CODES.USER_ACCOUNT_BLOCKED
   ) {
     return signOutAndOpenLogin(ctx, 'account_blocked');
   }

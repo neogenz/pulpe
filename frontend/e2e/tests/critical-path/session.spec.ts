@@ -1,77 +1,62 @@
 import { test, expect } from '../../fixtures/test-fixtures';
+import { mockJson } from '../../utils/api';
 
-test.describe('Authenticated Session Management', () => {
-  test('should redirect authenticated users from login page', async ({
-    authenticatedPage: page,
-  }) => {
-    // Authenticated users should access protected content directly
-    await page.goto('/dashboard');
-    await page.waitForLoadState('domcontentloaded');
+test.describe('Signed out', () => {
+  test('opens on the welcome page', async ({ page }) => {
+    await page.goto('/');
 
-    // Should successfully reach the current month page
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
-
-    // Should not be on login page
-    expect(page.url()).not.toMatch(/\/login/);
+    await expect(page).toHaveURL(/\/welcome/);
+    await expect(page.getByTestId('welcome-page')).toBeVisible();
   });
 
-  test('should maintain authentication across different sections', async ({
-    authenticatedPage: page,
+  test('sends a protected page to the login form, and remembers it', async ({
+    page,
   }) => {
-    // Test current month access
-    await page.goto('/dashboard');
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
-    expect(page.url()).toMatch(/\/dashboard/);
-
-    // Test budget templates access
     await page.goto('/budget-templates');
-    await expect(page.getByTestId('budget-templates-page')).toBeVisible();
-    expect(page.url()).toMatch(/\/budget-templates/);
+
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fbudget-templates$/);
+    const form = page.getByTestId('login-form');
+    await expect(form.getByTestId('email-input')).toBeVisible();
+    await expect(form.getByTestId('password-input')).toBeVisible();
+    await expect(form.getByTestId('login-submit-button')).toBeVisible();
+  });
+});
+
+test.describe('Signed in', () => {
+  test('stays signed in after a reload, until the logout', async ({
+    authenticatedPage: page,
+    currentMonthPage,
+    mainLayoutPage,
+  }) => {
+    await currentMonthPage.goto();
+    await page.reload();
+    await currentMonthPage.expectPageLoaded();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    await mainLayoutPage.performLogout();
   });
 
-  test('should maintain user session across page refreshes', async ({
+  test('goes to the profile when there is no budget yet', async ({
     authenticatedPage: page,
   }) => {
+    // The app also loads the list ahead, and trusts it before it asks.
+    await mockJson(page, '**/api/v1/budgets', { success: true, data: [] });
+    await mockJson(page, '**/api/v1/budgets/exists', { hasBudget: false });
+
     await page.goto('/dashboard');
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
 
-    // Refresh page
-    await page.reload({ waitUntil: 'domcontentloaded' });
-
-    // Should remain on current month page
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
-    expect(page.url()).toMatch(/\/dashboard/);
+    await expect(page).toHaveURL(/\/complete-profile/);
   });
 
-  test('should display logout option in user menu', async ({
+  test('goes to the profile when the budget check fails', async ({
     authenticatedPage: page,
   }) => {
+    await page.route('**/api/v1/budgets**', (route) =>
+      route.fulfill({ status: 500, body: 'Server Error' }),
+    );
+
     await page.goto('/dashboard');
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
 
-    // Wait for user menu to be visible then open it
-    await expect(page.getByTestId('user-menu-trigger')).toBeVisible();
-    await page.getByTestId('user-menu-trigger').click();
-
-    // Verify logout button is visible
-    await expect(page.getByTestId('logout-button')).toBeVisible();
-  });
-
-  test('should successfully log out user', async ({
-    authenticatedPage: page,
-  }) => {
-    await page.goto('/dashboard');
-    await expect(page.getByTestId('dashboard-page')).toBeVisible();
-
-    // Wait for user menu to be visible then perform logout
-    await expect(page.getByTestId('user-menu-trigger')).toBeVisible();
-    await page.getByTestId('user-menu-trigger').click();
-
-    // Wait for logout button to be visible then click
-    await expect(page.getByTestId('logout-button')).toBeVisible();
-    await page.getByTestId('logout-button').click();
-
-    // Should be redirected to login or welcome page
-    await expect(page).toHaveURL(/\/(login|welcome)/);
+    await expect(page).toHaveURL(/\/complete-profile/);
   });
 });

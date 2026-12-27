@@ -35,10 +35,7 @@ interface DecodedJwt {
   readonly exp: number;
 }
 
-export interface AuthResult {
-  success: boolean;
-  error?: string;
-}
+export type AuthResult = { success: true } | { success: false; error: string };
 
 @Service()
 export class AuthSessionService {
@@ -56,8 +53,6 @@ export class AuthSessionService {
   readonly #destroyRef = inject(DestroyRef);
 
   #supabaseClient: SupabaseClient | null = null;
-  #authSubscription: (() => void) | null = null;
-  #initPromise: Promise<void> | null = null;
   #refreshPromise: Promise<boolean> | null = null;
   #signOutPromise: Promise<void> | null = null;
 
@@ -68,15 +63,58 @@ export class AuthSessionService {
     return this.#supabaseClient;
   }
 
-  initializeAuthState(): Promise<void> {
-    if (this.#supabaseClient) {
-      this.#logger.debug('Auth already initialized, skipping');
-      return Promise.resolve();
+  async initializeAuthState(): Promise<void> {
+    const url = this.#applicationConfig.supabaseUrl();
+    const key = this.#applicationConfig.supabaseAnonKey();
+
+    if (!url || !key) {
+      throw new Error('Configuration Supabase manquante après initialisation');
     }
-    return (this.#initPromise ??=
-      this.#initializeSupabaseSessionTracking().finally(() => {
-        this.#initPromise = null;
-      }));
+
+    this.#supabaseClient = this.#createSupabaseClient(url, key);
+
+    if (isE2EMode()) {
+      const mockState = this.#getE2EMockState();
+      if (mockState) {
+        this.#logger.debug(
+          '🎭 Mode test E2E détecté, utilisation des mocks auth',
+        );
+        this.#authStore.set(this.#sessionStateFromMock(mockState));
+        return;
+      }
+    }
+
+    try {
+      const {
+        data: { session },
+        error,
+      } = await this.#supabaseClient.auth.getSession();
+
+      if (error) {
+        this.#logger.error(
+          'Erreur lors de la récupération de la session:',
+          error,
+        );
+        this.#updateAuthStateFromSession(null);
+        return;
+      }
+
+      this.#updateAuthStateFromSession(session);
+
+      const { data } = this.#supabaseClient.auth.onAuthStateChange(
+        (event, session) => {
+          this.#handleAuthEvent(event, session);
+        },
+      );
+
+      this.#destroyRef.onDestroy(() => data.subscription.unsubscribe());
+    } catch (error) {
+      this.#logger.error(
+        "Erreur lors de l'initialisation de l'authentification:",
+        error,
+      );
+      this.#updateAuthStateFromSession(null);
+    }
   }
 
   async setSession(session: {
@@ -182,16 +220,9 @@ export class AuthSessionService {
         return;
       }
 
-      try {
-        this.#postHog.captureEvent(ANALYTICS_EVENTS.LOGOUT_COMPLETED, {
-          source,
-        });
-      } catch (trackingError) {
-        this.#logger.error(
-          'Erreur inattendue lors du tracking de déconnexion:',
-          trackingError,
-        );
-      }
+      this.#postHog.captureEvent(ANALYTICS_EVENTS.LOGOUT_COMPLETED, {
+        source,
+      });
 
       // Local scope preserves other devices, including iOS. Global revocation
       // is reserved for server-side account deletion.
@@ -247,61 +278,6 @@ export class AuthSessionService {
       this.#refreshSessionAndUpdateState().finally(() => {
         this.#refreshPromise = null;
       }));
-  }
-
-  async #initializeSupabaseSessionTracking(): Promise<void> {
-    const url = this.#applicationConfig.supabaseUrl();
-    const key = this.#applicationConfig.supabaseAnonKey();
-
-    if (!url || !key) {
-      throw new Error('Configuration Supabase manquante après initialisation');
-    }
-
-    this.#supabaseClient = this.#createSupabaseClient(url, key);
-
-    if (isE2EMode()) {
-      const mockState = this.#getE2EMockState();
-      if (mockState) {
-        this.#logger.debug(
-          '🎭 Mode test E2E détecté, utilisation des mocks auth',
-        );
-        this.#authStore.set(this.#sessionStateFromMock(mockState));
-        return;
-      }
-    }
-
-    try {
-      const {
-        data: { session },
-        error,
-      } = await this.#supabaseClient.auth.getSession();
-
-      if (error) {
-        this.#logger.error(
-          'Erreur lors de la récupération de la session:',
-          error,
-        );
-        this.#updateAuthStateFromSession(null);
-        return;
-      }
-
-      this.#updateAuthStateFromSession(session);
-
-      const { data } = this.#supabaseClient.auth.onAuthStateChange(
-        (event, session) => {
-          this.#handleAuthEvent(event, session);
-        },
-      );
-
-      this.#authSubscription = () => data.subscription.unsubscribe();
-      this.#destroyRef.onDestroy(() => this.#authSubscription?.());
-    } catch (error) {
-      this.#logger.error(
-        "Erreur lors de l'initialisation de l'authentification:",
-        error,
-      );
-      this.#updateAuthStateFromSession(null);
-    }
   }
 
   async #refreshSessionAndUpdateState(): Promise<boolean> {

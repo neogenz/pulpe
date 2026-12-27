@@ -84,7 +84,7 @@ import type { BudgetLineTableItem } from '../view-models/table-items.view-model'
           </button>
         </span>
       }
-      @if (item().metadata.canResetFromTemplate) {
+      @if (item().metadata.isPropagationLocked) {
         <button
           mat-menu-item
           (click)="resetFromTemplate.emit(item())"

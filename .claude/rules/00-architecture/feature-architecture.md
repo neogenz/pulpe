@@ -28,7 +28,7 @@ Register feature services in the route configuration:
 
 ```typescript
 // feature.routes.ts
-export const featureRoutes: Routes = [
+export default [
   {
     path: '',
     providers: [MyFeatureApi, MyFeatureStore],  // <-- HERE
@@ -37,7 +37,7 @@ export const featureRoutes: Routes = [
       { path: ':id', loadComponent: () => import('./detail-page') },
     ],
   },
-];
+] satisfies Routes;
 ```
 
 ### Why This Matters

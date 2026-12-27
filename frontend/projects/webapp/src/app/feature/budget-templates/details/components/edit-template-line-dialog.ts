@@ -66,7 +66,6 @@ const TRANSACTION_KINDS: readonly TransactionKind[] = [
 
 export interface EditTemplateLineDialogData {
   line?: TemplateLine;
-  templateName: string;
 }
 
 interface EditTemplateLineModel {
@@ -163,11 +162,6 @@ interface EditTemplateLineModel {
                 </mat-option>
               }
             </mat-select>
-            @if (kindErrors().required) {
-              <mat-error>{{
-                'budget.forecastTypeRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           @if (model().kind === 'saving') {
@@ -303,17 +297,13 @@ export class EditTemplateLineDialog {
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
     maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
-    required(path.kind, { message: 'budget.forecastTypeRequired' });
+    required(path.kind);
   });
 
   protected readonly nameErrors = touchedFieldErrors(
     () => this.addForm.name,
     'required',
     'minLength',
-  );
-  protected readonly kindErrors = touchedFieldErrors(
-    () => this.addForm.kind,
-    'required',
   );
 
   protected readonly conversionError = signal(false);

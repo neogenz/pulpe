@@ -1,4 +1,4 @@
-import { Service, inject, effect, computed, signal } from '@angular/core';
+import { Service, inject, effect, signal } from '@angular/core';
 import { ANALYTICS_PROPERTIES } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
 import { PostHogService } from './posthog';
@@ -26,17 +26,9 @@ export class AnalyticsIdentitySync {
   // updates are gated on this flag — mirrors the iOS `isIdentified` guard.
   readonly #isIdentified = signal(false);
 
-  readonly isActive = computed(
-    () =>
-      this.#postHogService.isInitialized() &&
-      this.#postHogService.isEnabled() &&
-      this.#postHogService.diagnosticSharingEnabled(),
-  );
-
-  /** Needs an injection context: the two effects live as long as the app. */
-  initializeAnalyticsTracking(): void {
+  constructor() {
     effect(() => {
-      const active = this.isActive();
+      const active = this.#postHogService.canCapture();
       const isAuthenticated = this.#authStore.isAuthenticated();
       const isLoading = this.#authStore.isLoading();
       const user = this.#authStore.user();

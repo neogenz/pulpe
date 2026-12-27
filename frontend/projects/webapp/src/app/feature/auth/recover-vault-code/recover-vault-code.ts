@@ -265,57 +265,38 @@ export default class RecoverVaultCode {
 
     const { recoveryKey, newVaultCode, rememberDevice } = this.form().value();
 
-    let newClientKeyHex: string | undefined;
-
     try {
-      // 1. Derive the new client key
-      newClientKeyHex = await this.#vaultCode.deriveKey(newVaultCode);
+      const clientKeyHex = await this.#vaultCode.deriveKey(newVaultCode);
 
-      // 2. Recover encryption: unwrap DEK with recovery key, rekey with new client key.
-      await firstValueFrom(
-        this.#encryptionApi.recover$(recoveryKey.trim(), newClientKeyHex),
-      );
+      try {
+        await firstValueFrom(
+          this.#encryptionApi.recover$(recoveryKey.trim(), clientKeyHex),
+        );
+      } catch (error) {
+        if (
+          !isApiError(error) ||
+          error.code !== API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE
+        ) {
+          throw error;
+        }
+        // The data already reads with the new PIN: only its recovery key is
+        // missing, and the next step asks for a new one.
+        this.#logger.error('Recover vault code failed:', error);
+      }
 
-      // 3. Store new client key for subsequent requests
-      this.#clientKeyService.setDirectKey(newClientKeyHex, rememberDevice);
-
-      // 4. Generate and show new recovery key
+      this.#clientKeyService.setDirectKey(clientKeyHex, rememberDevice);
       await this.#showNewRecoveryKey();
 
-      // 5. Redirect to dashboard
       this.isRedirecting.set(true);
       const navigated = await this.#router.navigate(['/', ROUTES.DASHBOARD]);
 
       if (!navigated) {
-        this.isRedirecting.set(false);
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.redirectFailed'),
         );
       }
     } catch (error) {
       this.#logger.error('Recover vault code failed:', error);
-
-      if (
-        isApiError(error) &&
-        error.code === API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE &&
-        newClientKeyHex
-      ) {
-        // Forward recovery: data was re-encrypted successfully (commit point passed),
-        // only the post-rekey wrap failed. Vault is accessible with newClientKeyHex,
-        // and #showNewRecoveryKey() has its own graceful fallback (snackbar) if
-        // regeneration also fails.
-        this.#clientKeyService.setDirectKey(newClientKeyHex, rememberDevice);
-        await this.#showNewRecoveryKey();
-        this.isRedirecting.set(true);
-        const navigated = await this.#router.navigate(['/', ROUTES.DASHBOARD]);
-        if (!navigated) {
-          this.isRedirecting.set(false);
-          this.errorMessage.set(
-            this.#transloco.translate('auth.vaultCode.redirectFailed'),
-          );
-        }
-        return;
-      }
 
       this.errorMessage.set(
         this.#errorLocalizer.localizeApiError(error, {

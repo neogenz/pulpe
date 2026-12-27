@@ -10,8 +10,11 @@ function render(month: Partial<CalendarMonth>) {
     year: 2026,
     displayName: 'Décembre 2026',
     hasContent: true,
+    status: 'neutral',
     ...month,
   } satisfies CalendarMonth);
+  fixture.componentRef.setInput('currency', 'CHF');
+  fixture.componentRef.setInput('currentDate', { month: 12, year: 2026 });
   return fixture.whenStable().then(() => fixture.nativeElement as HTMLElement);
 }
 
@@ -40,6 +43,7 @@ describe('MonthTile', () => {
     expect(el.textContent).toContain('Déficit');
     expect(el.textContent).not.toContain('Disponible');
     expect(el.textContent).toContain('5’824.98');
+    expect(el.classList).toContain('ring-error');
     expect(el.getAttribute('aria-label')).toBe(
       'Décembre 2026, Déficit 5’824.98 CHF',
     );
@@ -50,6 +54,7 @@ describe('MonthTile', () => {
 
     expect(el.textContent).toContain('Disponible');
     expect(el.textContent).not.toContain('−');
+    expect(el.classList).toContain('ring-primary');
     expect(el.getAttribute('aria-label')).toBe(
       'Décembre 2026, 120 CHF disponible',
     );

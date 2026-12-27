@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/test-fixtures';
+import { mockJson } from '../../utils/api';
 
 for (const width of [375, 1280]) {
   test(`guides assistant setup from settings at ${width}px`, async ({
@@ -10,9 +11,10 @@ for (const width of [375, 1280]) {
       if (message.type() === 'error') errors.push(message.text());
     });
     await page.setViewportSize({ width, height: 900 });
-    await page.route('**/api/v1/mcp/connections', (route) =>
-      route.fulfill({ json: { success: true, data: [] } }),
-    );
+    await mockJson(page, '**/api/v1/mcp/connections', {
+      success: true,
+      data: [],
+    });
     await page.goto('/settings');
     await page.getByTestId('connections-settings-link').click();
     const guide = page.getByRole('region', { name: 'Brancher un assistant' });
@@ -56,21 +58,17 @@ for (const width of [375, 1280]) {
       createdAt: '2026-10-10T09:42:00.000Z',
     }));
     await page.setViewportSize({ width, height: 900 });
-    await page.route('**/api/v1/mcp/connections', (route) =>
-      route.fulfill({
-        json: {
-          success: true,
-          data: [
-            {
-              id,
-              clientName: 'ChatGPT',
-              mode: 'read_write',
-              authorizedAt: '2026-10-10T09:00:00.000Z',
-            },
-          ],
+    await mockJson(page, '**/api/v1/mcp/connections', {
+      success: true,
+      data: [
+        {
+          id,
+          clientName: 'ChatGPT',
+          mode: 'read_write',
+          authorizedAt: '2026-10-10T09:00:00.000Z',
         },
-      }),
-    );
+      ],
+    });
     await page.route(`**/api/v1/mcp/connections/${id}/activity?*`, (route) => {
       const limit = Number(
         new URL(route.request().url()).searchParams.get('limit'),

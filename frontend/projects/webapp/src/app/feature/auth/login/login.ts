@@ -31,7 +31,6 @@ import {
 } from '@core/auth';
 import { OAuthButtons } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
-import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
@@ -166,7 +165,6 @@ export default class Login {
   readonly #locale = inject(LOCALE_ID);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
-  readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
@@ -251,24 +249,12 @@ export default class Login {
 
     const { email, password } = this.loginForm().value();
 
-    try {
-      const result = await this.#authCredentials.signInWithEmail(
-        email,
-        password,
-      );
+    const result = await this.#authCredentials.signInWithEmail(email, password);
 
-      if (result.success) {
-        this.#router.navigateByUrl(this.destination());
-      } else {
-        this.errorMessage.set(
-          result.error || this.#transloco.translate('auth.login.errorDefault'),
-        );
-      }
-    } catch (error) {
-      this.#logger.error('Erreur lors de la connexion:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
+    if (result.success) {
+      this.#router.navigateByUrl(this.destination());
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

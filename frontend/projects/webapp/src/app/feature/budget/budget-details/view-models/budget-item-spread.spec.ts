@@ -22,17 +22,16 @@ describe('budget-item-data-builder — spreading (PUL-17)', () => {
     )?.metadata;
 
   it.each([
-    ['set', { spreadGroupId: SPREAD_GROUP_ID }, true, SPREAD_GROUP_ID],
-    ['null', { spreadGroupId: null }, false, null],
-    ['absent', {}, false, null],
+    ['set', { spreadGroupId: SPREAD_GROUP_ID }, true],
+    ['null', { spreadGroupId: null }, false],
+    ['absent', {}, false],
   ])(
     'should mark a line as spread from its spreadGroupId: %s',
-    (_, overrides, isSpread, spreadGroupId) => {
+    (_, overrides, isSpread) => {
       const line = createMockBudgetLine({ id: 'line', ...overrides });
 
       expect(metadataOf({ budgetLines: [line] }, 'line')).toMatchObject({
         isSpread,
-        spreadGroupId,
       });
     },
   );
@@ -77,18 +76,4 @@ describe('budget-item-data-builder — spreading (PUL-17)', () => {
       );
     },
   );
-
-  // Its spread comes from the envelope it belongs to: the builder leaves it out
-  // of the top-level list, so no "Lisser" is ever offered on it.
-  it('should not surface an allocated movement as a row of its own', () => {
-    const line = createMockBudgetLine({ id: 'parent' });
-    const allocated = createMockTransaction({
-      id: 'allocated',
-      budgetLineId: 'parent',
-    });
-
-    const rows = { budgetLines: [line], transactions: [allocated] };
-    expect(metadataOf(rows, 'parent')).toBeDefined();
-    expect(metadataOf(rows, 'allocated')).toBeUndefined();
-  });
 });

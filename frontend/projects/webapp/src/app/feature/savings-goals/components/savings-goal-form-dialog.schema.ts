@@ -27,8 +27,11 @@ export interface SavingsGoalFormValue {
   status: SavingsGoalCreate['status'];
 }
 
-function optionalNumber(value: string): number | undefined {
-  return value.trim() === '' ? undefined : Number(value);
+/** What a number field holds: null while it is empty or not a number yet. */
+export function inputNumber(value: string): number | null {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /**
@@ -45,20 +48,18 @@ export function buildSavingsGoalCreate(
   value: SavingsGoalFormValue,
   monthlyContribution?: number | null,
 ): SavingsGoalCreate {
-  const targetAmount = optionalNumber(value.targetAmount);
-  const initialAmount = optionalNumber(value.initialAmount);
+  const targetAmount = inputNumber(value.targetAmount);
+  const initialAmount = inputNumber(value.initialAmount);
   return savingsGoalCreateSchema.parse({
     name: value.name,
     ...(value.startDate ? { startDate: value.startDate } : {}),
-    ...(targetAmount !== undefined ? { targetAmount } : {}),
+    ...(targetAmount !== null ? { targetAmount } : {}),
     ...(value.targetDate ? { targetDate: value.targetDate } : {}),
     status: value.status,
     ...(monthlyContribution != null && monthlyContribution > 0
       ? { monthlyContribution }
       : {}),
-    ...(initialAmount !== undefined && initialAmount > 0
-      ? { initialAmount }
-      : {}),
+    ...(initialAmount !== null && initialAmount > 0 ? { initialAmount } : {}),
   });
 }
 
@@ -76,31 +77,18 @@ export function buildSavingsGoalUpdate(
   original: SavingsGoal,
 ): SavingsGoalUpdate {
   const startDate = value.startDate || null;
-  const targetAmount = optionalNumber(value.targetAmount) ?? null;
+  const targetAmount = inputNumber(value.targetAmount);
   const targetDate = value.targetDate || null;
-  const initialAmount = optionalNumber(value.initialAmount) ?? 0;
-
-  // A PATCH is sparse, but the form always holds the complete candidate.
-  // Validate the interval before diffing so changing only one bound cannot
-  // bypass the shared cross-field rule.
-  if (startDate != null && targetDate != null && startDate > targetDate) {
-    savingsGoalUpdateSchema.parse({ startDate, targetDate });
-  }
+  const initialAmount = inputNumber(value.initialAmount) ?? 0;
 
   const patch: Partial<SavingsGoalUpdate> = {};
   if (value.name !== original.name) patch.name = value.name;
-  if (targetAmount !== (original.targetAmount ?? null)) {
-    patch.targetAmount = targetAmount;
-  }
+  if (targetAmount !== original.targetAmount) patch.targetAmount = targetAmount;
   if (initialAmount !== (original.initialAmount ?? 0)) {
     patch.initialAmount = initialAmount;
   }
-  if (startDate !== (original.startDate ?? null)) {
-    patch.startDate = startDate;
-  }
-  if (targetDate !== (original.targetDate ?? null)) {
-    patch.targetDate = targetDate;
-  }
+  if (startDate !== original.startDate) patch.startDate = startDate;
+  if (targetDate !== original.targetDate) patch.targetDate = targetDate;
   if (value.status !== original.status) patch.status = value.status;
   return savingsGoalUpdateSchema.parse(patch);
 }

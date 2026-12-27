@@ -5,7 +5,7 @@ import { MAT_DATE_FNS_FORMATS } from '@angular/material-date-fns-adapter';
  * Date display formats whose separator follows the user's currency locale:
  * CHF (fr-CH) uses dots, EUR (fr-FR) uses slashes.
  */
-export interface DateDisplayFormats {
+interface DateDisplayFormats {
   /** Full date — e.g. `31.12.2026` (CHF) / `31/12/2026` (EUR). */
   shortDate: string;
   /** Day + month — e.g. `31.12` (CHF) / `31/12` (EUR). */

@@ -205,10 +205,10 @@ Screen split in two zones (see `DESIGN.md` §2, **The Two-Zone Rule**):
 ## State Card Spec
 
 - Component: `pulpe-state-card`
-- Inputs: `variant: 'error' | 'empty' | 'loading'`, `title`, `message`, optional `actionLabel`.
+- Inputs: `variant: 'error' | 'empty'`, `title`, `message`, optional `actionLabel`.
 - Optional: disabled action state via `actionDisabled`.
 - Structure:
-  - icon/spinner
+  - icon
   - title (single clear statement)
   - message (one actionable sentence)
   - optional action button aligned to end

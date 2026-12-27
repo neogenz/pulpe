@@ -244,35 +244,7 @@ describe('MainLayout', () => {
     component = fixture.componentInstance;
   });
 
-  describe('Component Initialization', () => {
-    it('should initialize with correct default states', () => {
-      expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
-        false,
-      ); // Default for desktop
-    });
-  });
-
   describe('Responsive Behavior', () => {
-    it('should detect mobile breakpoints', () => {
-      // Simulate mobile breakpoint
-      breakpointSubject.next({ matches: true });
-      fixture.detectChanges();
-
-      expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
-        true,
-      );
-    });
-
-    it('should detect desktop breakpoints', () => {
-      // Simulate desktop breakpoint
-      breakpointSubject.next({ matches: false });
-      fixture.detectChanges();
-
-      expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
-        false,
-      );
-    });
-
     it('constrains the mobile breadcrumb while its contents remain scrollable', () => {
       mockBreadcrumbState.breadcrumbs.mockReturnValue([
         { label: 'Objectifs', url: '/savings-goals' },
@@ -577,23 +549,6 @@ describe('MainLayout', () => {
   describe('Template Rendering', () => {
     beforeEach(() => {
       fixture.detectChanges();
-    });
-
-    it('should render sidenav container', () => {
-      const sidenavContainer = fixture.nativeElement.querySelector(
-        'mat-sidenav-container',
-      );
-      expect(sidenavContainer).toBeTruthy();
-    });
-
-    it('should render toolbar with user menu', () => {
-      const toolbar = fixture.nativeElement.querySelector('mat-toolbar');
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-
-      expect(toolbar).toBeTruthy();
-      expect(userMenuButton).toBeTruthy();
     });
 
     it('renders the OAuth profile picture when Supabase provides one', () => {

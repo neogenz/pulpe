@@ -18,11 +18,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AuthSessionService } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
-import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
@@ -132,8 +131,6 @@ import { LoadingButton } from '@ui/loading-button';
 })
 export default class ForgotPassword {
   readonly #authSession = inject(AuthSessionService);
-  readonly #logger = inject(Logger);
-  readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
   protected readonly errorMessage = signal('');
@@ -171,22 +168,12 @@ export default class ForgotPassword {
 
     const { email } = this.form().value();
 
-    try {
-      const result = await this.#authSession.resetPasswordForEmail(email);
+    const result = await this.#authSession.resetPasswordForEmail(email);
 
-      if (result.success) {
-        this.isSuccess.set(true);
-      } else {
-        this.errorMessage.set(
-          result.error ||
-            this.#transloco.translate('auth.forgotPassword.errorDefault'),
-        );
-      }
-    } catch (error) {
-      this.#logger.error('Error sending reset email:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
+    if (result.success) {
+      this.isSuccess.set(true);
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ANALYTICS_EVENTS, PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
 
 import Signup from './signup';
 
@@ -14,11 +13,6 @@ describe('Signup', () => {
   let component: Signup;
   let fixture: ComponentFixture<Signup>;
   let mockAuthCredentials: { signUpWithEmail: ReturnType<typeof vi.fn> };
-  let mockLogger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    debug: ReturnType<typeof vi.fn>;
-  };
   let mockPostHogService: {
     captureEvent: ReturnType<typeof vi.fn>;
     enableTracking: ReturnType<typeof vi.fn>;
@@ -31,12 +25,6 @@ describe('Signup', () => {
   beforeEach(async () => {
     mockAuthCredentials = {
       signUpWithEmail: vi.fn(),
-    };
-
-    mockLogger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-      debug: vi.fn(),
     };
 
     mockPostHogService = {
@@ -52,7 +40,6 @@ describe('Signup', () => {
         provideRouter([]),
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
         { provide: AuthOAuthService, useValue: authOAuth },
-        { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
       ],
     }).compileComponents();
@@ -130,14 +117,6 @@ describe('Signup', () => {
     });
   });
 
-  describe('clearMessages', () => {
-    it('should reset errorMessage to empty string', () => {
-      component['errorMessage'].set('Some error');
-      component['clearMessages']();
-      expect(component['errorMessage']()).toBe('');
-    });
-  });
-
   describe('signUp - Invalid Form', () => {
     it('should not submit when form is invalid', async () => {
       await submit(component['signupForm']);
@@ -182,210 +161,57 @@ describe('Signup', () => {
     });
   });
 
-  describe('signUp - Valid Form', () => {
-    beforeEach(() => {
-      fillValidForm();
-    });
+  it('should create the account, count the signup and open the dashboard', async () => {
+    fillValidForm();
+    component['errorMessage'].set('Previous error');
+    mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
 
-    it('should set isSubmitting to true when called', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
+    await submit(component['signupForm']);
 
-      const promise = submit(component['signupForm']);
-      expect(component['signupForm']().submitting()).toBe(true);
-
-      await promise;
-    });
-
-    it('should clear error message before submitting', async () => {
-      component['errorMessage'].set('Previous error');
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-
-      await submit(component['signupForm']);
-
-      expect(component['errorMessage']()).toBe('');
-    });
-
-    it('should call authService.signUpWithEmail with correct params', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-
-      await submit(component['signupForm']);
-
-      expect(mockAuthCredentials.signUpWithEmail).toHaveBeenCalledWith(
-        'test@example.com',
-        'password123',
-      );
-    });
-
-    it('should reset isSubmitting after signUp completes (finally block)', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-
-      await submit(component['signupForm']);
-
-      expect(component['signupForm']().submitting()).toBe(false);
-    });
+    expect(mockAuthCredentials.signUpWithEmail).toHaveBeenCalledWith(
+      'test@example.com',
+      'password123',
+    );
+    expect(mockPostHogService.enableTracking).toHaveBeenCalledOnce();
+    expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
+      'signup_completed',
+      { method: 'email' },
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']);
+    expect(component['errorMessage']()).toBe('');
   });
 
-  describe('signUp - API Failure', () => {
-    beforeEach(() => {
-      fillValidForm();
+  it('should say why the account was refused, and count nothing', async () => {
+    fillValidForm();
+    mockAuthCredentials.signUpWithEmail.mockResolvedValue({
+      success: false,
+      error: 'Email déjà utilisé',
     });
 
-    it('should set error message from API response', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({
-        success: false,
-        error: 'Email déjà utilisé',
-      });
+    await submit(component['signupForm']);
 
-      await submit(component['signupForm']);
-
-      expect(component['errorMessage']()).toBe('Email déjà utilisé');
-    });
-
-    it('should set default error message when no error in response', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: false });
-
-      await submit(component['signupForm']);
-
-      expect(component['errorMessage']()).toBe(
-        'La création du compte a échoué — réessaie',
-      );
-    });
-
-    it('should reset isSubmitting on failure', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: false });
-
-      await submit(component['signupForm']);
-
-      expect(component['signupForm']().submitting()).toBe(false);
-    });
+    expect(component['errorMessage']()).toBe('Email déjà utilisé');
+    expect(mockPostHogService.enableTracking).not.toHaveBeenCalled();
+    expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
-  describe('signUp - Exception', () => {
-    beforeEach(() => {
-      fillValidForm();
+  it('counts a signup started with a provider, and shows its refusal', async () => {
+    authOAuth.signInWithOAuth.mockResolvedValue({
+      success: false,
+      error: 'provider indisponible',
     });
+    await fixture.whenStable();
 
-    it('should set generic error message on exception', async () => {
-      mockAuthCredentials.signUpWithEmail.mockRejectedValue(
-        new Error('Network error'),
-      );
+    fixture.nativeElement
+      .querySelector('[data-testid="google-signup-button"]')
+      .click();
+    await fixture.whenStable();
 
-      await submit(component['signupForm']);
-
-      expect(component['errorMessage']()).toBe(
-        "Quelque chose n'a pas fonctionné — réessaie",
-      );
-    });
-
-    it('should log error on exception', async () => {
-      const error = new Error('Network error');
-      mockAuthCredentials.signUpWithEmail.mockRejectedValue(error);
-
-      await submit(component['signupForm']);
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Erreur lors de la création du compte:',
-        error,
-      );
-    });
-
-    it('should reset isSubmitting on exception', async () => {
-      mockAuthCredentials.signUpWithEmail.mockRejectedValue(
-        new Error('Network error'),
-      );
-
-      await submit(component['signupForm']);
-
-      expect(component['signupForm']().submitting()).toBe(false);
-    });
-  });
-
-  describe('signUp - Navigation after Success', () => {
-    beforeEach(() => {
-      fillValidForm();
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-    });
-
-    it('should navigate to dashboard after successful signup', async () => {
-      await submit(component['signupForm']);
-      expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']);
-    });
-
-    it('should not navigate when signup fails', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({
-        success: false,
-        error: 'Email already exists',
-      });
-
-      await submit(component['signupForm']);
-
-      expect(navigateSpy).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('signUp - PostHog tracking', () => {
-    it('counts a signup started with a provider, and shows its refusal', async () => {
-      authOAuth.signInWithOAuth.mockResolvedValue({
-        success: false,
-        error: 'provider indisponible',
-      });
-      await fixture.whenStable();
-
-      fixture.nativeElement
-        .querySelector('[data-testid="google-signup-button"]')
-        .click();
-      await fixture.whenStable();
-
-      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
-        ANALYTICS_EVENTS.SIGNUP_STARTED,
-        { method: 'google' },
-      );
-      expect(component['errorMessage']()).toBe('provider indisponible');
-    });
-
-    beforeEach(() => {
-      fillValidForm();
-    });
-
-    it('should call enableTracking on successful signup', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-
-      await submit(component['signupForm']);
-
-      expect(mockPostHogService.enableTracking).toHaveBeenCalled();
-    });
-
-    it('should call captureEvent with signup_completed on successful signup', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({ success: true });
-
-      await submit(component['signupForm']);
-
-      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
-        'signup_completed',
-        { method: 'email' },
-      );
-    });
-
-    it('should not call enableTracking when signup fails', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({
-        success: false,
-        error: 'Email déjà utilisé',
-      });
-
-      await submit(component['signupForm']);
-
-      expect(mockPostHogService.enableTracking).not.toHaveBeenCalled();
-    });
-
-    it('should not call captureEvent when signup fails', async () => {
-      mockAuthCredentials.signUpWithEmail.mockResolvedValue({
-        success: false,
-        error: 'Email déjà utilisé',
-      });
-
-      await submit(component['signupForm']);
-
-      expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
-    });
+    expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
+      ANALYTICS_EVENTS.SIGNUP_STARTED,
+      { method: 'google' },
+    );
+    expect(component['errorMessage']()).toBe('provider indisponible');
   });
 });

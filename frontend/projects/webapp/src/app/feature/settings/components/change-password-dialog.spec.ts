@@ -99,7 +99,10 @@ describe('ChangePasswordDialog', () => {
   });
 
   it('should send once when confirmed twice', async () => {
-    mockAuthSession.verifyPassword.mockResolvedValue({ success: false });
+    mockAuthSession.verifyPassword.mockResolvedValue({
+      success: false,
+      error: 'Mot de passe actuel incorrect',
+    });
     component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
@@ -132,21 +135,57 @@ describe('ChangePasswordDialog', () => {
     expect(mockDialogRef.close).not.toHaveBeenCalled();
   });
 
-  it('should show min length error when new password is less than 8 characters', () => {
-    component['passwordForm'].newPassword().value.set('short');
+  describe('what the dialog shows', () => {
+    const render = async (currentPassword: string, newPassword: string) => {
+      const fixture = TestBed.createComponent(ChangePasswordDialog);
+      const dialog = fixture.componentInstance;
+      dialog['passwordForm']().value.set({ currentPassword, newPassword });
+      dialog['passwordForm'].newPassword().markAsTouched();
+      await fixture.whenStable();
+      const find = (selector: string) =>
+        fixture.nativeElement.querySelector(selector);
+      return { fixture, dialog, find };
+    };
 
-    expect(
-      component['passwordForm'].newPassword().getError('minLength'),
-    ).toBeDefined();
-  });
+    it('should say that the new password is too short', async () => {
+      const { find } = await render('currentPass123', 'short');
 
-  it('should keep submit disabled without the current password', () => {
-    component['passwordForm']().value.set({
-      currentPassword: '',
-      newPassword: 'newPass123',
+      expect(find('mat-error').textContent.trim()).toBe(
+        'Au moins 8 caractères',
+      );
+      expect(find('[data-testid="submit-password-button"]').disabled).toBe(
+        true,
+      );
     });
 
-    expect(component['passwordForm']().valid()).toBe(false);
+    it('should keep submit disabled without the current password', async () => {
+      const { find } = await render('', 'newPass123');
+
+      expect(find('[data-testid="submit-password-button"]').disabled).toBe(
+        true,
+      );
+    });
+
+    it('should show the refused current password', async () => {
+      mockAuthSession.verifyPassword.mockResolvedValue({
+        success: false,
+        error: 'Mot de passe actuel incorrect',
+      });
+      const { fixture, dialog, find } = await render(
+        'wrongPassword',
+        'newPass123',
+      );
+      expect(find('[data-testid="submit-password-button"]').disabled).toBe(
+        false,
+      );
+
+      await submit(dialog['passwordForm']);
+      await fixture.whenStable();
+
+      expect(
+        find('[data-testid="change-password-error"]').textContent,
+      ).toContain('Mot de passe actuel incorrect');
+    });
   });
 
   it('should close dialog without recovery key modal after successful password change', async () => {

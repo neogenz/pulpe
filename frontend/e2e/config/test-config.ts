@@ -30,7 +30,6 @@ export const TEST_CONFIG = {
   USER: {
     ID: TEST_USER_ID,
     EMAIL: 'e2e-test@pulpe.local',
-    PASSWORD: 'E2E-Test-Pass-123!',
   },
 
   // Auth tokens (static for test consistency)

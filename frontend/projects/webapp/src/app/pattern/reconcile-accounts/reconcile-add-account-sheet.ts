@@ -18,6 +18,12 @@ export interface AddAccountSheetData {
   }[];
 }
 
+export function accountSidePillClass(side: 'own' | 'owe'): string {
+  return side === 'own'
+    ? 'bg-secondary-container text-on-secondary-container'
+    : 'bg-financial-expense-light text-on-financial-light';
+}
+
 @Component({
   selector: 'pulpe-reconcile-add-account-sheet',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
@@ -89,11 +95,7 @@ export interface AddAccountSheetData {
                 >
                 <span
                   class="shrink-0 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap"
-                  [class]="
-                    asset.direction === 'own'
-                      ? 'bg-secondary-container text-on-secondary-container'
-                      : 'bg-financial-expense-light text-on-financial-light'
-                  "
+                  [class]="pillClass(asset.direction)"
                   >{{
                     'currentMonth.reconcile.accounts.' + asset.direction
                       | transloco
@@ -113,6 +115,7 @@ export interface AddAccountSheetData {
   `,
 })
 export class ReconcileAddAccountSheet {
+  protected readonly pillClass = accountSidePillClass;
   readonly #sheet = injectSheet<AddAccountSheetData, AddAccountChoice>();
   protected readonly data = this.#sheet.data;
   protected readonly options = [

@@ -46,14 +46,7 @@ export function enumerateMonths(
   );
 }
 
-/**
- * Default "À" period: the start month plus a small horizon, clamped so the
- * range never exceeds {@link MAX_SPREAD_MONTHS}. Gives the user a sensible
- * pre-filled window they can then trim.
- */
-export function defaultSpreadEnd(
-  start: BudgetPeriod,
-  horizonMonths = 6,
-): BudgetPeriod {
-  return addMonths(start, Math.min(horizonMonths, MAX_SPREAD_MONTHS) - 1);
+/** Default "À" period: a six-month window the user can then trim. */
+export function defaultSpreadEnd(start: BudgetPeriod): BudgetPeriod {
+  return addMonths(start, 5);
 }

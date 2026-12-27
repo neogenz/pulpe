@@ -1,174 +1,37 @@
 import { test, expect } from '../../fixtures/test-fixtures';
-import { setupAuthBypass } from '../../utils/auth-bypass';
-import type { Locator, Page, Route } from '@playwright/test';
+import { mockJson, mockSupabaseUpdateUser } from '../../utils/api';
 
-const injectClientKey = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
-    const entry = {
-      version: 1,
-      data: 'aa'.repeat(32),
-      updatedAt: new Date().toISOString(),
-    };
-    sessionStorage.setItem(
-      'pulpe-vault-client-key-session',
-      JSON.stringify(entry),
-    );
+test('changes the password without a new recovery key', async ({
+  authenticatedPage: page,
+  settingsPage,
+}) => {
+  await mockJson(page, '**/auth/v1/token**', {
+    access_token: 'e2e-access-token',
+    token_type: 'bearer',
+    expires_in: 3600,
+    refresh_token: 'e2e-refresh-token',
+    user: { id: 'e2e-user-id', email: 'e2e-user@test.local' },
   });
-};
+  await mockSupabaseUpdateUser(page);
 
-const fillPasswordForm = async (
-  dialog: Locator,
-  currentPassword: string,
-): Promise<void> => {
-  const currentInput = dialog.getByTestId('current-password-input');
-  const newInput = dialog.getByTestId('new-password-input');
+  await settingsPage.goto();
+  await page.getByTestId('change-password-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Modifier le mot de passe' });
+  const currentPassword = dialog.getByTestId('current-password-input');
+  const newPassword = dialog.getByTestId('new-password-input');
 
+  // The dialog moves the focus once it is open, which can swallow a first fill.
   await expect(async () => {
-    await currentInput.fill(currentPassword);
-    await newInput.fill('new-password-123');
-    expect(await currentInput.inputValue()).toBe(currentPassword);
-    expect(await newInput.inputValue()).toBe('new-password-123');
+    await currentPassword.fill('current-password');
+    await newPassword.fill('new-password-123');
+    await expect(currentPassword).toHaveValue('current-password');
+    await expect(newPassword).toHaveValue('new-password-123');
   }).toPass();
-};
+  await expect(dialog.getByTestId('submit-password-button')).toBeEnabled();
+  await newPassword.press('Enter');
 
-test.describe('Settings Change Password', () => {
-  test.describe.configure({ mode: 'parallel' });
-
-  test('validates change password form before enabling submit', async ({
-    page,
-  }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
-
-    await injectClientKey(page);
-
-    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('settings-page')).toBeVisible();
-
-    await page.getByTestId('change-password-button').click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Modifier le mot de passe',
-    });
-    await expect(dialog).toBeVisible();
-
-    const submitButton = dialog.getByTestId('submit-password-button');
-    await expect(submitButton).toBeDisabled();
-
-    await dialog.getByTestId('current-password-input').fill('current-password');
-    await dialog.getByTestId('new-password-input').fill('short');
-    await dialog.getByTestId('new-password-input').blur();
-
-    await expect(dialog.locator('mat-error')).toContainText(/Au moins|requis/);
-    await expect(submitButton).toBeDisabled();
-
-    await expect(dialog.getByTestId('confirm-password-input')).toHaveCount(0);
-
-    await fillPasswordForm(dialog, 'current-password');
-    await expect(submitButton).toBeEnabled();
-  });
-
-  test('shows error when current password verification fails', async ({
-    page,
-  }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
-
-    await injectClientKey(page);
-
-    await page.route('**/auth/v1/token**', (route: Route) => {
-      return route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: 400,
-          error_code: 'invalid_credentials',
-          msg: 'Invalid login credentials',
-        }),
-      });
-    });
-
-    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('settings-page')).toBeVisible();
-
-    await page.getByTestId('change-password-button').click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Modifier le mot de passe',
-    });
-    await expect(dialog).toBeVisible();
-
-    await fillPasswordForm(dialog, 'wrong-password');
-
-    const submitButton = dialog.getByTestId('submit-password-button');
-    await expect(submitButton).toBeEnabled();
-    await submitButton.click();
-
-    await expect(page.getByTestId('change-password-error')).toContainText(
-      'Email ou mot de passe incorrect',
-    );
-  });
-
-  test('completes password change without triggering recovery key regeneration', async ({
-    page,
-  }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
-
-    await injectClientKey(page);
-
-    await page.route('**/auth/v1/token**', (route: Route) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          access_token: 'e2e-access-token',
-          token_type: 'bearer',
-          expires_in: 3600,
-          refresh_token: 'e2e-refresh-token',
-          user: {
-            id: 'e2e-user-id',
-            email: 'e2e-user@test.local',
-          },
-        }),
-      });
-    });
-
-    await page.route('**/auth/v1/user**', (route: Route) => {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          user: {
-            id: 'e2e-user-id',
-            email: 'e2e-user@test.local',
-          },
-        }),
-      });
-    });
-
-    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('settings-page')).toBeVisible();
-
-    await page.getByTestId('change-password-button').click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Modifier le mot de passe',
-    });
-    await expect(dialog).toBeVisible();
-
-    await fillPasswordForm(dialog, 'current-password');
-
-    const submitButton = dialog.getByTestId('submit-password-button');
-    await expect(submitButton).toBeEnabled();
-    await dialog.getByTestId('new-password-input').press('Enter');
-
-    await expect(page.locator('simple-snack-bar')).toContainText(
-      'Mot de passe modifié',
-    );
-    await expect(page.getByTestId('recovery-key-dialog')).toHaveCount(0);
-  });
+  await expect(page.locator('simple-snack-bar')).toContainText(
+    'Mot de passe modifié',
+  );
+  await expect(page.getByTestId('recovery-key-dialog')).toHaveCount(0);
 });

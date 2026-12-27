@@ -4,9 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 
-import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthSessionService } from '@core/auth';
-import { Logger } from '@core/logging/logger';
 import { MatDivider } from '@angular/material/divider';
 import { ErrorAlert } from '@ui/error-alert';
 import { SecretField } from '@ui/secret-field';
@@ -105,10 +104,8 @@ import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 export class ChangePasswordDialog {
   protected readonly PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
-  readonly #logger = inject(Logger);
   readonly #dialogRef = inject(MatDialogRef<ChangePasswordDialog>);
   readonly #authSession = inject(AuthSessionService);
-  readonly #transloco = inject(TranslocoService);
 
   protected readonly errorMessage = signal('');
 
@@ -130,34 +127,21 @@ export class ChangePasswordDialog {
     const { currentPassword, newPassword } = this.passwordForm().value();
     this.clearError();
 
-    try {
-      const verifyResult =
-        await this.#authSession.verifyPassword(currentPassword);
-      if (!verifyResult.success) {
-        this.errorMessage.set(
-          verifyResult.error ??
-            this.#transloco.translate('settings.currentPasswordIncorrect'),
-        );
-        return;
-      }
-
-      const updateResult = await this.#authSession.updatePassword(newPassword);
-      if (!updateResult.success) {
-        this.errorMessage.set(
-          updateResult.error ??
-            this.#transloco.translate('settings.changePasswordFailed'),
-        );
-        return;
-      }
-
-      // Password change is purely Supabase auth - no encryption impact.
-      // The vault code (and thus client key) remains unchanged.
-      this.#dialogRef.close(true);
-    } catch (error) {
-      this.#logger.error('Password change failed', error);
-      this.errorMessage.set(
-        this.#transloco.translate('settings.changePasswordError'),
-      );
+    const verifyResult =
+      await this.#authSession.verifyPassword(currentPassword);
+    if (!verifyResult.success) {
+      this.errorMessage.set(verifyResult.error);
+      return;
     }
+
+    const updateResult = await this.#authSession.updatePassword(newPassword);
+    if (!updateResult.success) {
+      this.errorMessage.set(updateResult.error);
+      return;
+    }
+
+    // Password change is purely Supabase auth - no encryption impact.
+    // The vault code (and thus client key) remains unchanged.
+    this.#dialogRef.close(true);
   }
 }

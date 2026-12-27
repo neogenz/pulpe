@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { TemplateUsageResponse } from 'pulpe-shared';
 import { TEST_CONFIG } from '../../config/test-config';
 import { expect, test } from '../../fixtures/test-fixtures';
+import { mockJson } from '../../utils/api';
 
 const TEMPLATE_ID = TEST_CONFIG.TEMPLATES.DEFAULT.id;
 
@@ -11,18 +12,14 @@ async function pressDelete(
   budgets: TemplateUsageResponse['data']['budgets'],
 ): Promise<string[]> {
   const deletions: string[] = [];
-  await page.route(`**/api/v1/budget-templates/${TEMPLATE_ID}/usage`, (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: {
-          isUsed: budgets.length > 0,
-          budgetCount: budgets.length,
-          budgets,
-        },
-      } satisfies TemplateUsageResponse,
-    }),
-  );
+  await mockJson(page, `**/api/v1/budget-templates/${TEMPLATE_ID}/usage`, {
+    success: true,
+    data: {
+      isUsed: budgets.length > 0,
+      budgetCount: budgets.length,
+      budgets,
+    },
+  } satisfies TemplateUsageResponse);
   await page.route(`**/api/v1/budget-templates/${TEMPLATE_ID}`, (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();
     deletions.push(route.request().url());

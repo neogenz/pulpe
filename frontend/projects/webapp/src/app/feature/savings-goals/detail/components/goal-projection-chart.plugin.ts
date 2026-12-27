@@ -64,7 +64,6 @@ export function buildGoalProjectionGuidePlugin(
       ctx.restore();
     },
     afterDraw(chart) {
-      if (!label) return;
       const guide = resolveGuidePosition(chart, currentIndex);
       if (!guide) return;
       const { ctx, chartArea, x } = guide;

@@ -3,7 +3,7 @@ import { PAGE_TITLES } from '@core/routing';
 import { SavingsGoalStore } from './services/savings-goals-store';
 import { SavingsGoalsDialogService } from './services/savings-goals-dialog.service';
 
-export const savingsGoalsRoutes: Routes = [
+export default [
   {
     path: '',
     providers: [SavingsGoalStore, SavingsGoalsDialogService],
@@ -21,6 +21,4 @@ export const savingsGoalsRoutes: Routes = [
       },
     ],
   },
-];
-
-export default savingsGoalsRoutes;
+] satisfies Routes;

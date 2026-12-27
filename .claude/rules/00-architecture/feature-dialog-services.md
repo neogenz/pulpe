@@ -12,7 +12,7 @@ A method belongs in a feature-level `*-dialog.service.ts` only if 2+ components 
 
 Otherwise: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
 
-A dialog on desktop that is a bottom sheet on a phone needs no service either: `ResponsiveSheet` (`@ui/dialogs/responsive-sheet`) opens one body in both frames.
+A dialog on desktop that is a bottom sheet on a phone needs no service either: `ResponsiveSheet` (`@ui/dialogs/responsive-sheet`) opens one body in both frames. Three pairs of `budget-details` still have one component per frame (`allocated-transactions/details-dialog`, `allocated-transactions/create-dialog`, `spread-occurrences`): do not copy them.
 
 ## Anti-patterns
 

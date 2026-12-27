@@ -27,6 +27,7 @@ import {
   type BudgetPeriod,
   CURRENCY_METADATA,
   formatBudgetPeriod,
+  formatAmount,
   formatMonth,
   hasCents,
   type SavingsGoalContribution,
@@ -82,7 +83,6 @@ const SKELETON =
     AppCurrencyPipe,
     Amount,
   ],
-  providers: [AppCurrencyPipe],
   template: `
     <div class="flex flex-col gap-3" data-testid="goal-plan-timeline">
       @if (hasWithdrawalsError() && !editable()) {
@@ -726,7 +726,6 @@ const SKELETON =
 })
 export class GoalMonthTimeline {
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #appLocale = inject(LOCALE_ID);
 
   readonly months = input.required<readonly SavingsGoalPlanMonth[]>();
@@ -910,8 +909,7 @@ export class GoalMonthTimeline {
   }
 
   protected withdrawalAria(row: GoalWithdrawalEntry): string {
-    const money = (amount: number) =>
-      this.#currencyPipe.transform(amount, this.currency()) ?? '';
+    const money = (amount: number) => formatAmount(amount, this.currency());
     if (row.source === 'planOnly') {
       return this.#transloco.translate(
         'savingsGoals.detail.withdrawalPlanOnlyAria',

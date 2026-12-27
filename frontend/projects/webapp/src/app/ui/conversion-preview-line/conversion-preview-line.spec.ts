@@ -21,17 +21,12 @@ describe('ConversionPreviewLine', () => {
 
   const render = (inputs: {
     amount?: number | null;
-    inputCurrency?: 'CHF' | 'EUR' | null;
     displayCurrency?: 'CHF' | 'EUR';
     rate?: number | null;
     cachedDate?: string | null;
     status?: ConversionPreviewStatus;
   }): HTMLElement | null => {
     fixture.componentRef.setInput('amount', inputs.amount ?? null);
-    fixture.componentRef.setInput(
-      'inputCurrency',
-      inputs.inputCurrency ?? null,
-    );
     fixture.componentRef.setInput(
       'displayCurrency',
       inputs.displayCurrency ?? 'EUR',

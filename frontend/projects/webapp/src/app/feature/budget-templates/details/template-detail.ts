@@ -6,7 +6,6 @@ import {
   Injector,
   input,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
@@ -18,12 +17,12 @@ import { ROUTES } from '@core/routing';
 import { PulpeTitleStrategy } from '@core/routing/title-strategy';
 import { Toasts } from '@core/toasts/toasts';
 import {
+  formatAmount,
   type TemplateLine,
   type TemplateLinesPropagationSummary,
   type TemplateUsageResponse,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
@@ -253,7 +252,6 @@ export default class TemplateDetail {
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
   readonly #logger = inject(Logger);
-  readonly #currencyPipe = new AppCurrencyPipe();
 
   readonly absNetBalance = computed(() =>
     Math.abs(this.templateDetailsStore.netBalance()),
@@ -264,19 +262,17 @@ export default class TemplateDetail {
   );
 
   protected readonly heroSubtitleParams = computed(() => ({
-    amount: this.#currencyPipe.transform(this.absNetBalance(), this.currency()),
+    amount: formatAmount(this.absNetBalance(), this.currency()),
   }));
 
   constructor() {
-    toObservable(this.templateId)
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.templateDetailsStore.initializeTemplateId(id));
+    effect(() =>
+      this.templateDetailsStore.initializeTemplateId(this.templateId()),
+    );
 
     effect(() => {
       const template = this.templateDetailsStore.template();
-      if (template && template.name) {
-        this.#titleStrategy.setTitle(template.name);
-      }
+      if (template) this.#titleStrategy.setTitle(template.name);
     });
   }
 
@@ -285,38 +281,40 @@ export default class TemplateDetail {
   }
 
   async handleAddLine(): Promise<void> {
-    const template = this.templateDetailsStore.template();
-    if (!template) return;
-
-    const result = await this.#openLineDialog({ templateName: template.name });
-    if (!result) return;
-
-    const propagate = await this.#resolvePropagation();
-    if (propagate === null) return;
-
-    await this.#notifyAfter(
-      this.templateDetailsStore.createLine(result, propagate),
+    await this.#writeLine(
+      {},
+      (draft, propagate) =>
+        this.templateDetailsStore.createLine(draft, propagate),
       'template.lineCreateSuccess',
     );
   }
 
   async handleEditLine(line: TemplateLine): Promise<void> {
-    const template = this.templateDetailsStore.template();
-    if (!template) return;
+    await this.#writeLine(
+      { line },
+      (draft, propagate) =>
+        this.templateDetailsStore.updateLine(line.id, draft, propagate),
+      'template.lineUpdateSuccess',
+    );
+  }
 
-    const result = await this.#openLineDialog({
-      line,
-      templateName: template.name,
-    });
-    if (!result) return;
+  async #writeLine(
+    data: EditTemplateLineDialogData,
+    write: (
+      draft: TemplateLineDraft,
+      propagate: boolean,
+    ) => Promise<TemplateLinesPropagationSummary | null>,
+    successKey: string,
+  ): Promise<void> {
+    if (!this.templateDetailsStore.template()) return;
+
+    const draft = await this.#openLineDialog(data);
+    if (!draft) return;
 
     const propagate = await this.#resolvePropagation();
     if (propagate === null) return;
 
-    await this.#notifyAfter(
-      this.templateDetailsStore.updateLine(line.id, result, propagate),
-      'template.lineUpdateSuccess',
-    );
+    await this.#notifyAfter(write(draft, propagate), successKey);
   }
 
   async #openLineDialog(

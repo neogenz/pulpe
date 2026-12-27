@@ -27,6 +27,7 @@ import {
   periodIndex,
   type Transaction,
   type TransactionCreate,
+  type TransactionKind,
   BudgetFormulas,
   checkingPriority,
   getBudgetPeriodDates,
@@ -182,13 +183,9 @@ export class DashboardStore {
     () => this.budget()?.separatedAccounts ?? [],
   );
 
-  readonly #isSettingsLoading = computed(() =>
-    this.#userSettingsStore.isLoading(),
-  );
-
   readonly isLoading = computed(
     () =>
-      this.#isSettingsLoading() ||
+      this.#userSettingsStore.isLoading() ||
       this.#budgets.isLoading() ||
       this.#month.isLoading(),
   );
@@ -245,7 +242,6 @@ export class DashboardStore {
 
   readonly timeElapsedPercentage = computed(() => {
     const dates = this.periodDates();
-    if (!dates) return 0;
     const start = dates.startDate.getTime();
     const end = dates.endDate.getTime();
     const now = this.#currentDate().getTime();
@@ -253,7 +249,6 @@ export class DashboardStore {
     // Both bounds are midnights and both days count, hence the extra day:
     // without it the last day would read as over from its morning.
     const total = end - start + MS_PER_DAY;
-    if (total <= 0) return 100;
     const percentage = (elapsed / total) * 100;
     return Math.round(Math.min(Math.max(0, percentage), 100));
   });
@@ -261,19 +256,21 @@ export class DashboardStore {
   // The first day is day 1.
   readonly elapsedDayOfPeriod = computed(() => {
     const dates = this.periodDates();
-    if (!dates) return 0;
     const elapsed = daysBetween(dates.startDate, this.#currentDate()) + 1;
     const totalDays = daysBetween(dates.startDate, dates.endDate) + 1;
-    return Math.min(Math.max(elapsed, 1), Math.max(totalDays, 1));
+    return Math.min(Math.max(elapsed, 1), totalDays);
   });
 
-  readonly budgetConsumedPercentage = computed(() => {
+  #percentOfAvailable(spent: number): number {
     const available = this.totalAvailable();
-    const expenses = this.totalExpenses();
-    if (available <= 0) return expenses > 0 ? 100 : 0;
-    const percentage = (expenses / available) * 100;
+    if (available <= 0) return spent > 0 ? 100 : 0;
+    const percentage = (spent / available) * 100;
     return Math.round(Math.min(Math.max(0, percentage), 100));
-  });
+  }
+
+  readonly budgetConsumedPercentage = computed(() =>
+    this.#percentOfAvailable(this.totalExpenses()),
+  );
 
   // What has really gone out, savings included, while `totalExpenses` is mostly
   // the plan. The budget page uses the same formula.
@@ -284,23 +281,37 @@ export class DashboardStore {
     ),
   );
 
-  readonly realizedPercentage = computed(() => {
-    const available = this.totalAvailable();
-    const realized = this.realizedExpenses();
-    if (available <= 0) return realized > 0 ? 100 : 0;
-    const percentage = (realized / available) * 100;
-    return Math.round(Math.min(Math.max(0, percentage), 100));
-  });
+  readonly realizedPercentage = computed(() =>
+    this.#percentOfAvailable(this.realizedExpenses()),
+  );
 
-  // Pointed savings tied to no line. `calculateRealizedSavings` leaves them
-  // out, because they would inflate a goal's confirmed total.
-  readonly #freeSavingsRealized = computed<number>(() =>
-    this.transactions()
+  /** Pointed movements tied to no line. */
+  #freeCheckedAmount(kind: TransactionKind): number {
+    return this.transactions()
       .filter(
-        (tx) =>
-          tx.kind === 'saving' && tx.checkedAt != null && !tx.budgetLineId,
+        (tx) => tx.kind === kind && tx.checkedAt != null && !tx.budgetLineId,
       )
-      .reduce((sum, tx) => sum + tx.amount, 0),
+      .reduce((sum, tx) => sum + tx.amount, 0);
+  }
+
+  #checkedAmountByLine(kind: TransactionKind): Map<string, number> {
+    const amounts = new Map<string, number>();
+    for (const tx of this.transactions()) {
+      if (tx.kind !== kind || tx.checkedAt == null || !tx.budgetLineId) {
+        continue;
+      }
+      amounts.set(
+        tx.budgetLineId,
+        (amounts.get(tx.budgetLineId) ?? 0) + tx.amount,
+      );
+    }
+    return amounts;
+  }
+
+  // `calculateRealizedSavings` leaves free savings out, because they would
+  // inflate a goal's confirmed total.
+  readonly #freeSavingsRealized = computed(() =>
+    this.#freeCheckedAmount('saving'),
   );
 
   // Money the plan did not foresee: spent outside every forecast, or beyond
@@ -308,28 +319,13 @@ export class DashboardStore {
   // full at once and the verdict would only follow the plan. Savings are not
   // spending.
   readonly #unplannedSpending = computed<number>(() => {
-    const consumedByLine = new Map<string, number>();
-    let freeSpending = 0;
-    for (const tx of this.transactions()) {
-      if (tx.checkedAt == null || tx.kind !== 'expense') continue;
-      if (!tx.budgetLineId) {
-        freeSpending += tx.amount;
-        continue;
-      }
-      consumedByLine.set(
-        tx.budgetLineId,
-        (consumedByLine.get(tx.budgetLineId) ?? 0) + tx.amount,
-      );
-    }
+    const checkedByLine = this.#checkedAmountByLine('expense');
     let overspend = 0;
     for (const line of this.budgetLines()) {
       if (line.kind !== 'expense') continue;
-      overspend += Math.max(
-        0,
-        (consumedByLine.get(line.id) ?? 0) - line.amount,
-      );
+      overspend += Math.max(0, (checkedByLine.get(line.id) ?? 0) - line.amount);
     }
-    return freeSpending + overspend;
+    return this.#freeCheckedAmount('expense') + overspend;
   });
 
   // Read from the plan and not from `totalExpenses`, which already contains the
@@ -441,7 +437,6 @@ export class DashboardStore {
   // the server refuses to check it (422). Deleting the goal clears the column
   // and the line can be pointed again.
   readonly #isPointable = (line: BudgetLine): boolean =>
-    (line.recurrence === 'fixed' || line.recurrence === 'one_off') &&
     !line.sourceSavingsGoalId;
 
   readonly #pointableForecasts = computed<BudgetLine[]>(() =>
@@ -552,21 +547,12 @@ export class DashboardStore {
   // Counted like the amount beside it: a line is met when it is pointed or when
   // its transactions cover it.
   readonly savingsCheckedCount = computed<number>(() => {
-    const consumedByLine = new Map<string, number>();
-    for (const tx of this.transactions()) {
-      if (tx.kind !== 'saving' || tx.checkedAt == null || !tx.budgetLineId) {
-        continue;
-      }
-      consumedByLine.set(
-        tx.budgetLineId,
-        (consumedByLine.get(tx.budgetLineId) ?? 0) + tx.amount,
-      );
-    }
+    const checkedByLine = this.#checkedAmountByLine('saving');
     const shortfalls: number[] = [];
     let met = 0;
     for (const line of this.budgetLines()) {
       if (line.kind !== 'saving') continue;
-      const consumed = consumedByLine.get(line.id) ?? 0;
+      const consumed = checkedByLine.get(line.id) ?? 0;
       if (line.checkedAt !== null || consumed >= line.amount) {
         met += 1;
         continue;

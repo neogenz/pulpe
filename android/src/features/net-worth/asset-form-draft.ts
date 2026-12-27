@@ -12,24 +12,6 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 
-export {
-  type AssetCategoryChoice,
-  asksBudgetFunding,
-  assetDraftFrom,
-  assetEdit,
-  budgetShare,
-  choiceForName,
-  defaultChoice,
-  emptyAssetDraft,
-  heldBy,
-  isAssetDraftValid,
-  needsBudgetFundingAnswer,
-  signedValue,
-  typeOptions,
-  withCountsInBudget,
-  withFundingSource,
-} from "pulpe-shared";
-
 /** Keys under `netWorth.starter.*`, translated where they are shown. */
 export const STARTER_KEYS: Record<AssetDirection, readonly string[]> = {
   own: ["accounts", "savings", "investments", "cash", "valuables", "property"],

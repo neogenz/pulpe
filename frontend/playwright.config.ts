@@ -51,11 +51,6 @@ export default defineConfig({
       testMatch: '**/features/**/*.spec.ts',
       use: { ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'Chromium - Smoke',
-      testMatch: '**/smoke/**/*.spec.ts',
-      use: { ...devices['Desktop Chrome'] },
-    },
   ],
 
   webServer: {

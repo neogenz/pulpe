@@ -5,10 +5,10 @@ import {
   signal,
   type WritableSignal,
 } from '@angular/core';
-import { format } from 'date-fns';
 import {
   feedbackCreateSchema,
   feedbackStatusResponseSchema,
+  toIsoDate,
   type FeedbackCreate,
 } from 'pulpe-shared';
 import { firstValueFrom } from 'rxjs';
@@ -88,7 +88,7 @@ export class FeedbackPrompt {
   recordActiveDay(now = new Date()): void {
     const userId = this.#authStore.user()?.id;
     if (!userId) return;
-    const today = format(now, 'yyyy-MM-dd');
+    const today = toIsoDate(now);
     this.#activeDay.set(today);
     this.#update(userId, (state) =>
       state.lastActiveDay === today

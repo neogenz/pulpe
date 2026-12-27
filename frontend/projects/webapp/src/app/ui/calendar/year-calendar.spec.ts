@@ -8,6 +8,7 @@ function createCalendar(
   currentDate: { month: number; year: number },
 ) {
   const fixture = TestBed.createComponent(YearCalendar);
+  fixture.componentRef.setInput('currency', 'CHF');
   fixture.componentRef.setInput('currentDate', currentDate);
   fixture.componentRef.setInput('calendarYear', {
     year: months[0].year,
@@ -24,6 +25,7 @@ function monthFor(year: number, month: number): CalendarMonth {
     displayName: `Month ${month}`,
     hasContent: true,
     value: 100,
+    status: 'positive',
   };
 }
 

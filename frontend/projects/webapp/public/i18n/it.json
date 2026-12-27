@@ -141,8 +141,7 @@
       "forgotPassword": "Password dimenticata?",
       "noAccount": "Nuovo su Pulpe?",
       "createAccount": "Crea un account",
-      "backToHome": "Torna alla home",
-      "errorDefault": "Email o password sbagliata — riprova"
+      "backToHome": "Torna alla home"
     },
     "scheduledDeletion": "Il tuo account è programmato per l'eliminazione il {{ date }}. Se è un errore, contatta il supporto.",
     "signup": {
@@ -153,7 +152,6 @@
       "alreadyAccount": "Hai già un account?",
       "signin": "Accedi",
       "backToHome": "Torna alla home",
-      "errorDefault": "La creazione dell'account non è riuscita — riprova",
       "implicitConsent": "Creando il tuo account accetti le",
       "termsOfService": "Condizioni d'Uso",
       "privacyPolicy": "Informativa sulla Privacy",
@@ -165,8 +163,7 @@
       "submitting": "Invio in corso...",
       "backToLogin": "Torna all'accesso",
       "successMessage": "Se esiste un account con questo indirizzo, riceverai un'email con un link per reimpostare la password.",
-      "checkSpam": "Controlla anche lo spam se non la vedi.",
-      "errorDefault": "L'invio non è riuscito — riprova tra qualche istante"
+      "checkSpam": "Controlla anche lo spam se non la vedi."
     },
     "resetPassword": {
       "subtitle": "Scrivi la tua nuova password",
@@ -177,8 +174,7 @@
       "invalidLinkMessage": "Questo link non è più valido. Chiedine uno nuovo.",
       "requestNewLink": "Chiedi un nuovo link",
       "oauthTitle": "Reimpostazione non disponibile",
-      "oauthMessage": "Il tuo account accede tramite un fornitore esterno (Google, Apple...). Non puoi impostare una password.",
-      "errorDefault": "L'aggiornamento della password non è riuscito — riprova"
+      "oauthMessage": "Il tuo account accede tramite un fornitore esterno (Google, Apple...). Non puoi impostare una password."
     },
     "vaultCode": {
       "enterTitle": "Scrivi il tuo codice PIN",
@@ -419,9 +415,6 @@
     "passwordMinHint": "Minimo {{ min }} caratteri",
     "newPasswordRequired": "La nuova password è obbligatoria",
     "passwordMinLengthError": "Almeno {{ min }} caratteri",
-    "currentPasswordIncorrect": "Password attuale sbagliata",
-    "changePasswordFailed": "Il cambio password non è riuscito",
-    "changePasswordError": "Il cambio password non è riuscito — riprova più tardi",
     "deleteAccountTitle": "Elimina il tuo account",
     "deleteAccountWarning": "Verrai disconnesso e il tuo account verrà eliminato definitivamente tra 3 giorni, insieme a tutti i tuoi dati.",
     "pinCodeLabel": "Codice PIN",
@@ -434,8 +427,6 @@
     "passwordMinLength": "Almeno {{ min }} caratteri",
     "deleteAccountConfirm": "Conferma eliminazione",
     "pinIncorrect": "Codice PIN sbagliato",
-    "deleteAccountVerificationFailed": "La verifica non è riuscita — riprova più tardi",
-    "passwordIncorrect": "Password sbagliata",
     "regenerateKeyTitle": "Rigenera la mia chiave",
     "regenerateKeyWarningTitle": "Attenzione",
     "regenerateKeyWarning": "Questa azione invalida la vecchia chiave. Senza il tuo codice PIN o la tua chiave di recupero, l'accesso ai tuoi dati va perso per sempre.",
@@ -658,7 +649,6 @@
     "forecastNameRequired": "Il nome è obbligatorio",
     "forecastNameMinLength": "Il nome deve avere almeno 2 caratteri",
     "forecastTypeLabel": "Tipo",
-    "forecastTypeRequired": "Il tipo è obbligatorio",
     "newTransactionTitle": "Segna un importo su {{ name }}",
     "newTransactionButton": "Segna un importo",
     "descriptionRequired": "La descrizione è obbligatoria",

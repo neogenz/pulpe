@@ -83,7 +83,6 @@ describe('ResumeRefreshService', () => {
     });
 
     service = TestBed.inject(ResumeRefreshService);
-    TestBed.runInInjectionContext(() => service.initialize());
   });
 
   afterEach(() => {

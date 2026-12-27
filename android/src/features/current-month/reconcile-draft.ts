@@ -1,4 +1,4 @@
-import type { AccountRow } from "./reconcile-account-links";
+import type { AccountRow } from "pulpe-shared";
 
 /**
  * What « Comparer avec mes comptes » keeps when the vault locks under it.

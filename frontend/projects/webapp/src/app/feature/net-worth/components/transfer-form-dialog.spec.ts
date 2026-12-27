@@ -1,4 +1,4 @@
-import { LOCALE_ID, signal } from '@angular/core';
+import { computed, LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -24,6 +24,7 @@ import {
 } from '@app/testing/net-worth-fixtures';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import { BudgetApi, type BudgetDetailsViewModel } from '@core/budget';
 import { CurrencyConverterService } from '@core/currency';
 import { MoneyCache } from '@core/cache/money-cache';
@@ -156,7 +157,17 @@ describe('TransferFormDialog', () => {
           provide: MAT_DIALOG_DATA,
           useValue: data satisfies TransferFormDialogData,
         },
-        { provide: NetWorthStore, useValue: store },
+        {
+          provide: NetWorthStore,
+          useFactory: () => {
+            const netWorth = injectNetWorthResource();
+            return {
+              ...store,
+              netWorth,
+              assets: computed(() => netWorth.value()?.assets ?? []),
+            };
+          },
+        },
         { provide: MatSnackBar, useValue: { open: openSnackBar } },
         { provide: PostHogService, useValue: postHog },
         {

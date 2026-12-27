@@ -220,30 +220,6 @@ describe('AuthSessionService', () => {
     });
   });
 
-  it('should not reinitialize if already initialized', async () => {
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    mockAuthStore.set.mockClear();
-    mockSupabaseClient.auth.onAuthStateChange.mockClear();
-    vi.mocked(mockLogger.debug)!.mockClear();
-
-    await service.initializeAuthState();
-
-    expect(mockLogger.debug).toHaveBeenCalledWith(
-      'Auth already initialized, skipping',
-    );
-    expect(mockAuthStore.set).not.toHaveBeenCalled();
-    expect(mockSupabaseClient.auth.onAuthStateChange).not.toHaveBeenCalled();
-  });
-
   it.each([
     ['open the login page with the reason and date', true],
     ['stay on the login page, which shows the message itself,', false],
@@ -624,8 +600,10 @@ describe('AuthSessionService', () => {
         refresh_token: 'test-refresh',
       });
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
+      expect(result).toEqual({
+        success: false,
+        error: "Quelque chose n'a pas fonctionné — réessaie",
+      });
       expect(mockSupabaseClient.auth.setSession).not.toHaveBeenCalled();
       expect(mockLogger.warn).toHaveBeenCalledWith(
         'setSession rejected: malformed access token',
@@ -643,8 +621,10 @@ describe('AuthSessionService', () => {
         refresh_token: 'test-refresh',
       });
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
+      expect(result).toEqual({
+        success: false,
+        error: 'Ta session a expiré — reconnecte-toi',
+      });
       expect(mockSupabaseClient.auth.setSession).not.toHaveBeenCalled();
       expect(mockLogger.warn).toHaveBeenCalledWith(
         'setSession rejected: access token expired',
@@ -681,8 +661,10 @@ describe('AuthSessionService', () => {
         refresh_token: 'test-refresh',
       });
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
+      expect(result).toEqual({
+        success: false,
+        error: 'Ta session a expiré — reconnecte-toi',
+      });
       expect(mockAuthStore.set).toHaveBeenCalledWith({
         phase: 'unauthenticated',
       });
@@ -701,8 +683,10 @@ describe('AuthSessionService', () => {
         refresh_token: 'test-refresh',
       });
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
+      expect(result).toEqual({
+        success: false,
+        error: "Quelque chose n'a pas fonctionné — réessaie",
+      });
       expect(mockLogger.error).toHaveBeenCalledWith(
         'Error setting session:',
         expect.any(Error),
@@ -738,37 +722,6 @@ describe('AuthSessionService', () => {
     expect(mockPostHog.captureEvent.mock.invocationCallOrder[0]).toBeLessThan(
       mockPostHog.reset.mock.invocationCallOrder[0],
     );
-    expect(mockAuthStore.set).toHaveBeenCalledWith({
-      phase: 'unauthenticated',
-    });
-    expectAccountDataCleared();
-  });
-
-  it('should sign out and clear local auth state when logout tracking throws', async () => {
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-    mockSupabaseClient.auth.signOut.mockResolvedValue({ error: null });
-    await service.initializeAuthState();
-
-    const error = new Error('PostHog unavailable');
-    mockPostHog.captureEvent.mockImplementationOnce(() => {
-      throw error;
-    });
-
-    await service.signOut('user_initiated');
-
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      'Erreur inattendue lors du tracking de déconnexion:',
-      error,
-    );
-    expect(mockSupabaseClient.auth.signOut).toHaveBeenCalledWith({
-      scope: 'local',
-    });
     expect(mockAuthStore.set).toHaveBeenCalledWith({
       phase: 'unauthenticated',
     });
@@ -833,44 +786,12 @@ describe('AuthSessionService', () => {
     expect(unsubscribeMock).toHaveBeenCalled();
   });
 
-  it('should prevent concurrent initialization race condition', async () => {
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    const [, ,] = await Promise.all([
-      service.initializeAuthState(),
-      service.initializeAuthState(),
-      service.initializeAuthState(),
-    ]);
-
-    expect(mockSupabaseClient.auth.getSession).toHaveBeenCalledTimes(1);
-    expect(mockSupabaseClient.auth.onAuthStateChange).toHaveBeenCalledTimes(1);
-  });
-
-  it('should retry initialization after a failed attempt', async () => {
+  it('should refuse to start without a Supabase configuration', async () => {
     supabaseUrlSignal.set('');
 
     await expect(service.initializeAuthState()).rejects.toThrow(
       'Configuration Supabase manquante après initialisation',
     );
-
-    supabaseUrlSignal.set('https://test.supabase.co');
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    expect(mockSupabaseClient.auth.getSession).toHaveBeenCalledTimes(1);
   });
 
   describe('signOut deduplication', () => {

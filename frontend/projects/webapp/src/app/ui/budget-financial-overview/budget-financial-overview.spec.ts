@@ -2,7 +2,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import localeFR from '@angular/common/locales/fr';
-import { FinancialPills } from '../financial-pills/financial-pills';
 import {
   BudgetFinancialOverview,
   type FinancialTotals,
@@ -50,12 +49,24 @@ describe('BudgetFinancialOverview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BudgetFinancialOverview],
-    })
-      .overrideComponent(FinancialPills, { set: { template: '' } })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(BudgetFinancialOverview);
     fixture.componentRef.setInput('totals', COMFORTABLE_TOTALS);
+  });
+
+  it.each([
+    ['income-pill', '5’000 CHF'],
+    ['expense-pill', '2’000 CHF'],
+    ['savings-pill', '500 CHF'],
+  ])('should show its own total in the %s', (testId, amount) => {
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        `[data-testid="${testId}"] pulpe-amount`,
+      ).textContent,
+    ).toBe(amount);
   });
 
   describe('rollover disclosure', () => {

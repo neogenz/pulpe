@@ -2,30 +2,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
+import { type CspEntry, readCspEntries } from './csp-entries';
 
-interface VercelRouteCondition {
-  type: 'host' | 'header' | 'cookie' | 'query';
-  key?: string;
-  value?: string;
-}
-
-interface VercelHeader {
-  key: string;
-  value: string;
-}
-
-interface VercelHeadersBlock {
-  source: string;
-  has?: VercelRouteCondition[];
-  missing?: VercelRouteCondition[];
-  headers: VercelHeader[];
-}
-
-interface VercelJson {
-  headers: VercelHeadersBlock[];
-}
-
-const REPO_ROOT = join(process.cwd(), '..');
 const INDEX_PATH = join(
   process.cwd(),
   'dist',
@@ -33,7 +11,6 @@ const INDEX_PATH = join(
   'browser',
   'index.html',
 );
-const VERCEL_JSON_PATH = join(REPO_ROOT, 'vercel.json');
 
 function hashSource(source: string): string {
   return `sha256-${createHash('sha256').update(source).digest('base64')}`;
@@ -54,17 +31,9 @@ interface CspPolicy {
   scriptSrcAttrHashes: Set<string>;
 }
 
-function hostPattern(
-  conditions: VercelRouteCondition[] | undefined,
-): string | undefined {
-  return conditions?.find((condition) => condition.type === 'host')?.value;
-}
-
-function policyLabel(block: VercelHeadersBlock): string {
-  const hasHost = hostPattern(block.has);
-  if (hasHost) return `hosts matching ${hasHost}`;
-  const missingHost = hostPattern(block.missing);
-  if (missingHost) return `hosts NOT matching ${missingHost}`;
+function policyLabel({ onlyHosts, exceptHosts }: CspEntry): string {
+  if (onlyHosts) return `hosts matching ${onlyHosts}`;
+  if (exceptHosts) return `hosts NOT matching ${exceptHosts}`;
   return 'all hosts';
 }
 
@@ -116,27 +85,24 @@ function parseCspPolicy(
   };
 }
 
-function assertHostConditionsMirror(blocks: VercelHeadersBlock[]): void {
-  const unconditioned = blocks.filter(
-    (block) =>
-      hostPattern(block.has) === undefined &&
-      hostPattern(block.missing) === undefined,
+function assertHostConditionsMirror(entries: CspEntry[]): void {
+  const unconditioned = entries.filter(
+    ({ onlyHosts, exceptHosts }) =>
+      onlyHosts === undefined && exceptHosts === undefined,
   );
   if (unconditioned.length > 0) {
     throw new Error(
       `[csp-check] found ${unconditioned.length} CSP entr${unconditioned.length === 1 ? 'y' : 'ies'} without a host condition — every CSP entry must carry a 'has' or 'missing' host condition, otherwise Vercel can serve it to production hosts in place of the reviewed production policy (PUL-236).`,
     );
   }
-  const patternsIn = (
-    select: (block: VercelHeadersBlock) => VercelRouteCondition[] | undefined,
-  ): Set<string> =>
+  const patternsIn = (key: 'onlyHosts' | 'exceptHosts'): Set<string> =>
     new Set(
-      blocks
-        .map((block) => hostPattern(select(block)))
+      entries
+        .map((entry) => entry[key])
         .filter((pattern): pattern is string => pattern !== undefined),
     );
-  const hasPatterns = patternsIn((block) => block.has);
-  const missingPatterns = patternsIn((block) => block.missing);
+  const hasPatterns = patternsIn('onlyHosts');
+  const missingPatterns = patternsIn('exceptHosts');
   const mirrored =
     hasPatterns.size === missingPatterns.size &&
     [...hasPatterns].every((pattern) => missingPatterns.has(pattern));
@@ -148,28 +114,18 @@ function assertHostConditionsMirror(blocks: VercelHeadersBlock[]): void {
 }
 
 function readCspPolicies(): CspPolicy[] {
-  const vercel = JSON.parse(
-    readFileSync(VERCEL_JSON_PATH, 'utf-8'),
-  ) as VercelJson;
-  const cspBlocks = vercel.headers.filter((block) =>
-    block.headers.some((header) => header.key === 'Content-Security-Policy'),
-  );
-  assertHostConditionsMirror(cspBlocks);
-  const policies = cspBlocks.flatMap((block) =>
-    block.headers
-      .filter((header) => header.key === 'Content-Security-Policy')
-      .map((header) =>
-        parseCspPolicy(
-          header.value,
-          policyLabel(block),
-          hostPattern(block.has) !== undefined,
-        ),
-      ),
-  );
-  if (policies.length === 0) {
+  const entries = readCspEntries();
+  assertHostConditionsMirror(entries);
+  if (entries.length === 0) {
     throw new Error('Content-Security-Policy header not found in vercel.json');
   }
-  return policies;
+  return entries.map((entry) =>
+    parseCspPolicy(
+      entry.value,
+      policyLabel(entry),
+      entry.onlyHosts !== undefined,
+    ),
+  );
 }
 
 function assertGrantsNothingBeyond(

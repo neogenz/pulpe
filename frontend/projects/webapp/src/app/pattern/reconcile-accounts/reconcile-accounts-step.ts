@@ -34,6 +34,7 @@ import {
 
 import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import {
+  accountSidePillClass,
   ReconcileAddAccountSheet,
   type AddAccountChoice,
   type AddAccountSheetData,
@@ -254,11 +255,7 @@ export class ReconcileAccountsStep {
     });
   });
 
-  protected pillClass(side: AccountSide): string {
-    return side === 'own'
-      ? 'bg-secondary-container text-on-secondary-container'
-      : 'bg-financial-expense-light text-on-financial-light';
-  }
+  protected readonly pillClass = accountSidePillClass;
 
   protected update(id: number, changes: Partial<Omit<AccountRow, 'id'>>): void {
     this.accounts.update((rows) =>

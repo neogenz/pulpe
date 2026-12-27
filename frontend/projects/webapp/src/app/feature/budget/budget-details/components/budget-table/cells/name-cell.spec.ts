@@ -12,23 +12,18 @@ import type {
   BudgetLineTableItem,
   TransactionTableItem,
 } from '../../../view-models/table-items.view-model';
+import { createBudgetLineTableItem } from '../../../view-models/budget-item-data-builder';
 import { NameCell } from './name-cell';
 
-const linkedLine: BudgetLineTableItem = {
-  data: createMockBudgetLine({
+const linkedLine: BudgetLineTableItem = createBudgetLineTableItem({
+  budgetLine: createMockBudgetLine({
     id: 'line-1',
     name: 'Projet vacances',
     kind: 'saving',
     savingsGoalId: 'goal-1',
   }),
-  metadata: {
-    itemType: 'budget_line',
-    cumulativeBalance: 0,
-    kindIcon: 'savings',
-    allocationLabel: 'Ajouter une épargne',
-    displayName: 'Projet vacances',
-  },
-};
+  transactions: [],
+});
 
 describe('NameCell', () => {
   let fixture: ComponentFixture<NameCell>;
@@ -85,6 +80,22 @@ describe('NameCell', () => {
     ).toBeNull();
   });
 
+  it('shows a padlock only on a forecast that the template no longer changes', async () => {
+    const icons = (): string[] =>
+      Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('mat-icon'),
+      ).map((icon) => icon.textContent!.trim());
+    await fixture.whenStable();
+    expect(icons()).not.toContain('lock');
+
+    fixture.componentRef.setInput('line', {
+      ...linkedLine,
+      metadata: { ...linkedLine.metadata, isPropagationLocked: true },
+    });
+    await fixture.whenStable();
+    expect(icons()).toContain('lock');
+  });
+
   describe('savings-goal source (PUL-329)', () => {
     const LONG_NAME =
       'Objectif de rénovation complète de la cuisine et de la salle de bain';
@@ -104,9 +115,7 @@ describe('NameCell', () => {
       metadata: {
         itemType: 'transaction',
         cumulativeBalance: 0,
-        kindIcon: 'trending_up',
         allocationLabel: '',
-        displayName: 'Apport cuisine',
       },
     });
 

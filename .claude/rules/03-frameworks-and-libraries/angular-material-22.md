@@ -8,8 +8,6 @@ paths:
 
 # Angular Material 22
 
-**Version installed: `@angular/material@22.0.5`**
-
 Training data may have stale Material 19/20/21 patterns. This rule = source of truth for Material 22 APIs.
 
 ## Button Directives

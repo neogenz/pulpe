@@ -94,7 +94,6 @@ describe('authInterceptor', () => {
     it.each([
       ['another host', BACKEND_URL, 'https://external-api.com/data'],
       ['any host before config.json is loaded', '', `${BACKEND_URL}/api/data`],
-      ['config.json', BACKEND_URL, `${BACKEND_URL}/config.json`],
     ])('should not send the token to %s', (_case, backend, url) => {
       backendApiUrl.set(backend);
       http.get(url).subscribe();
@@ -293,7 +292,7 @@ describe('authInterceptor', () => {
   });
 
   describe('ERR_USER_ACCOUNT_BLOCKED (403)', () => {
-    it('should sign out and redirect to login when code field is used', async () => {
+    it('should sign out and redirect to login', async () => {
       const result = firstValueFrom(http.get(`${BACKEND_URL}/api/data`)).catch(
         (err) => err,
       );
@@ -304,27 +303,6 @@ describe('authInterceptor', () => {
         .expectOne(`${BACKEND_URL}/api/data`)
         .flush(
           { code: 'ERR_USER_ACCOUNT_BLOCKED' },
-          { status: 403, statusText: 'Forbidden' },
-        );
-
-      const error = await result;
-
-      expect(mockAuthSession.signOut).toHaveBeenCalledWith('account_blocked');
-      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'account_blocked' });
-      expect(error).toBeInstanceOf(Error);
-    });
-
-    it('should sign out and redirect to login when error field is used', async () => {
-      const result = firstValueFrom(http.get(`${BACKEND_URL}/api/data`)).catch(
-        (err) => err,
-      );
-
-      await flushMicrotasks();
-
-      httpTesting
-        .expectOne(`${BACKEND_URL}/api/data`)
-        .flush(
-          { error: 'ERR_USER_ACCOUNT_BLOCKED' },
           { status: 403, statusText: 'Forbidden' },
         );
 

@@ -5,44 +5,25 @@ import {
 } from 'pulpe-shared';
 import type { BudgetConsumptionState } from './budget-item-constants';
 
-/**
- * Métadonnées d'affichage pré-calculées pour éviter les appels de fonctions dans le template
- */
-export interface TableItemDisplayMetadata {
-  /** Icône Material pour le type (income/expense/saving) */
-  kindIcon: string;
-  /** Label pour l'action d'allocation ('Saisir une dépense', etc.) */
-  allocationLabel: string;
-  /** Nom formaté pour l'affichage */
-  displayName: string;
-}
-
-/**
- * Données de consommation pré-calculées pour une budget line
- */
 export interface BudgetLineConsumptionDisplay {
   consumed: number;
   transactionCount: number;
-  /** Pourcentage de consommation pré-calculé */
   percentage: number;
   /** Label formaté ('2 dépenses', '1 revenu', etc.) */
   transactionCountLabel: string;
   hasTransactions: boolean;
-  /** État de consommation pré-calculé (no-transactions / healthy / near-limit / over-budget) */
   consumptionState: BudgetConsumptionState;
 }
 
-/**
- * Simple table item using composition
- */
 export interface TableItem {
   data: BudgetLine | Transaction;
   metadata: {
     itemType: 'budget_line' | 'transaction';
     cumulativeBalance: number;
+    /** 'Saisir une dépense', etc. */
+    allocationLabel: string;
     isTemplateLinked?: boolean;
     isPropagationLocked?: boolean;
-    canResetFromTemplate?: boolean;
     /** Show the "report to next month" menu item (one-off forecast / free transaction) — PUL-22 */
     showPostpone?: boolean;
     /** The postpone menu item is shown but greyed out — PUL-22 */
@@ -58,8 +39,6 @@ export interface TableItem {
     matchingTransactionNames?: string[];
     /** PUL-17 — true quand la ligne fait partie d'une dépense lissée (spreadGroupId non-null) */
     isSpread?: boolean;
-    /** PUL-17 — clé du groupe de lissage, pour ouvrir la vue des occurrences cross-mois */
-    spreadGroupId?: string | null;
     /**
      * PUL-17 v1.1 — true quand la ligne peut être lissée sur plusieurs mois
      * (prévision `one_off`, non-revenu, pas déjà lissée, montant > 0).
@@ -90,7 +69,7 @@ export interface TableItem {
      * annoncé, sa réalisation complète.
      */
     isPointed?: boolean;
-  } & TableItemDisplayMetadata;
+  };
 }
 
 export interface LinkedCounterpart {
@@ -99,37 +78,24 @@ export interface LinkedCounterpart {
   name: string;
 }
 
-/**
- * ViewModel enrichi pour les budget lines avec données de consommation
- */
 export interface BudgetLineTableItem extends TableItem {
   data: BudgetLine;
-  consumption?: BudgetLineConsumptionDisplay;
+  consumption: BudgetLineConsumptionDisplay;
 }
 
-/**
- * ViewModel pour les transactions (sans données de consommation)
- */
 export interface TransactionTableItem extends TableItem {
   data: Transaction;
 }
 
-/**
- * Header de groupe pour la séparation visuelle par type
- */
 export interface GroupHeaderTableItem {
   metadata: {
     itemType: 'group_header';
     groupKind: TransactionKind;
     groupLabel: string;
-    groupIcon: string;
     itemCount: number;
   };
 }
 
-/**
- * Union type pour toutes les lignes de la table
- */
 export type TableRowItem =
   | BudgetLineTableItem
   | TransactionTableItem

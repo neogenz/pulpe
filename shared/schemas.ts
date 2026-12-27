@@ -535,7 +535,7 @@ export const savingsGoalPlanMonthSchema = z.object({
    * retranchées. C'est le nombre qu'un aperçu « combien restera-t-il en mars ? »
    * doit lire — `confirmedCumulative` ne connaît que le passé pointé.
    */
-  projectedCumulative: z.number().optional(),
+  projectedCumulative: z.number(),
   lines: z.array(
     z.object({
       budgetLineId: z.uuid(),

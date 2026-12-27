@@ -15,13 +15,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  formatAmount,
   formatMonth,
   offersTransfer,
   transferLabelKey,
   type AssetHistoryTransfer,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { ROUTES } from '@core/routing';
 import { BaseLoading } from '@ui/loading';
@@ -50,7 +50,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     StateCard,
     Amount,
   ],
-  providers: [AssetHistoryStore, AppCurrencyPipe],
+  providers: [AssetHistoryStore],
   template: `
     <div class="flex min-w-0 flex-col gap-6" data-testid="asset-detail-page">
       <header class="flex min-w-0 items-center gap-2">
@@ -368,7 +368,6 @@ export default class AssetDetailPage {
   readonly #dialogs = inject(NetWorthDialogService);
   readonly #router = inject(Router);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
   readonly #lastEntryMessage = injectLastEntryMessage();
 
@@ -399,12 +398,7 @@ export default class AssetDetailPage {
 
   protected readonly heroValue = computed(() => {
     const asset = this.asset();
-    if (!asset) return null;
-    return {
-      sign: asset.latestValue < 0 ? '−' : '',
-      amount: Math.abs(asset.latestValue),
-      currency: asset.currency,
-    };
+    return asset && this.#entryAmount(asset.latestValue, asset.currency, false);
   });
 
   protected readonly lastEntryDate = computed(() => {
@@ -424,7 +418,7 @@ export default class AssetDetailPage {
     if (!asset || !projection) return null;
     const params = {
       month: formatMonth(projection, this.#locale, 'long'),
-      amount: this.#signed(projection.value, asset.currency, false),
+      amount: `${this.#sign(projection.value, false)}${formatAmount(Math.abs(projection.value), asset.currency)}`,
     };
     return {
       text: this.#transloco.translate('netWorth.detail.monthEnd', params),
@@ -523,14 +517,6 @@ export default class AssetDetailPage {
   /** The typographic minus sign, not a hyphen. */
   #sign(value: number, withPlus: boolean): string {
     return value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-  }
-
-  #signed(
-    value: number,
-    currency: SupportedCurrency,
-    withPlus: boolean,
-  ): string {
-    return `${this.#sign(value, withPlus)}${this.#currencyPipe.transform(Math.abs(value), currency)}`;
   }
 
   /** The sign stays outside `pulpe-amount`; no rate for a foreign currency gives a null value. */

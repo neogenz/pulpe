@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/test-fixtures';
 import { enableFeatureFlags } from '../../utils/feature-flags';
 import { themeColor } from '../../utils/theme-color';
+import { mockJson } from '../../utils/api';
 
 const CHECKING_ID = '11111111-1111-4111-8111-111111111111';
 const LOANS_ID = '22222222-2222-4222-8222-222222222222';
@@ -90,22 +91,16 @@ const UBS_ID = '33333333-3333-4333-8333-333333333333';
 /** A server that remembers: the default account, and the archived accounts (archiving drops the default role). */
 async function mockAccountState(page: Page, initialDefault: string | null) {
   const state = { defaultId: initialDefault, archived: new Set<string>() };
-  await page.route('**/api/v1/assets', (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: {
-          ...populatedNetWorth,
-          assets: populatedNetWorth.assets.map((a) => ({
-            ...a,
-            archivedAt: state.archived.has(a.id)
-              ? '2026-12-01T00:00:00Z'
-              : null,
-          })),
-        },
-      },
-    }),
-  );
+  await mockJson(page, '**/api/v1/assets', () => ({
+    success: true,
+    data: {
+      ...populatedNetWorth,
+      assets: populatedNetWorth.assets.map((a) => ({
+        ...a,
+        archivedAt: state.archived.has(a.id) ? '2026-12-01T00:00:00Z' : null,
+      })),
+    },
+  }));
   await page.route(/\/api\/v1\/assets\/[0-9a-f-]{36}$/, (route) => {
     const id = route.request().url().split('/').pop()!;
     const { archived } = route.request().postDataJSON() as {
@@ -156,9 +151,10 @@ test.describe('Mon patrimoine', () => {
   test('invites to add a first asset when the net worth is empty', async ({
     authenticatedPage: page,
   }) => {
-    await page.route('**/api/v1/assets', (route) =>
-      route.fulfill({ json: { success: true, data: emptyNetWorth } }),
-    );
+    await mockJson(page, '**/api/v1/assets', {
+      success: true,
+      data: emptyNetWorth,
+    });
 
     await page.goto('/net-worth');
 
@@ -172,9 +168,10 @@ test.describe('Mon patrimoine', () => {
   test('shows the totals from the API and draws the Sankey', async ({
     authenticatedPage: page,
   }) => {
-    await page.route('**/api/v1/assets', (route) =>
-      route.fulfill({ json: { success: true, data: populatedNetWorth } }),
-    );
+    await mockJson(page, '**/api/v1/assets', {
+      success: true,
+      data: populatedNetWorth,
+    });
 
     await page.goto('/net-worth');
 
@@ -198,9 +195,10 @@ test.describe('Mon patrimoine', () => {
   test('paints only the delete action of a row menu in the error color', async ({
     authenticatedPage: page,
   }) => {
-    await page.route('**/api/v1/assets', (route) =>
-      route.fulfill({ json: { success: true, data: populatedNetWorth } }),
-    );
+    await mockJson(page, '**/api/v1/assets', {
+      success: true,
+      data: populatedNetWorth,
+    });
 
     await page.goto('/net-worth');
     await page.getByTestId('asset-row-menu-button').first().click();
@@ -221,37 +219,34 @@ test.describe('Mon patrimoine', () => {
     authenticatedPage: page,
   }) => {
     const [ubs] = populatedNetWorth.assets;
-    await page.route('**/api/v1/assets', (route) =>
-      route.fulfill({ json: { success: true, data: populatedNetWorth } }),
-    );
-    await page.route(`**/api/v1/assets/${ubs.id}/history*`, (route) =>
-      route.fulfill({
-        json: {
-          success: true,
-          data: {
-            asset: ubs,
-            monthEndProjection: { month: 11, year: 2026, value: 8000 },
-            entries: [
-              {
-                type: 'movement',
-                id: '88888888-8888-4888-8888-888888888888',
-                at: '2026-11-03T09:00:00.000Z',
-                name: 'Loyer',
-                effect: -1500,
-                supersededAt: null,
-              },
-              {
-                type: 'snapshot',
-                id: '99999999-9999-4999-8999-999999999999',
-                at: '2026-11-01T09:00:00.000Z',
-                value: 9500,
-              },
-            ],
-            nextCursor: null,
+    await mockJson(page, '**/api/v1/assets', {
+      success: true,
+      data: populatedNetWorth,
+    });
+    await mockJson(page, `**/api/v1/assets/${ubs.id}/history*`, {
+      success: true,
+      data: {
+        asset: ubs,
+        monthEndProjection: { month: 11, year: 2026, value: 8000 },
+        entries: [
+          {
+            type: 'movement',
+            id: '88888888-8888-4888-8888-888888888888',
+            at: '2026-11-03T09:00:00.000Z',
+            name: 'Loyer',
+            effect: -1500,
+            supersededAt: null,
           },
-        },
-      }),
-    );
+          {
+            type: 'snapshot',
+            id: '99999999-9999-4999-8999-999999999999',
+            at: '2026-11-01T09:00:00.000Z',
+            value: 9500,
+          },
+        ],
+        nextCursor: null,
+      },
+    });
 
     await page.goto('/net-worth');
     await page.getByTestId('asset-row-open-button').first().click();

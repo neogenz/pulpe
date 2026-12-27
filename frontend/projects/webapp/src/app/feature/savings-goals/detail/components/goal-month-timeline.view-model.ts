@@ -268,7 +268,7 @@ export function buildGoalMonthTimeline(
     const projected = month
       ? simulated
         ? (month as SavingsPlanSimulatedMonth).simulatedCumulative
-        : (month.projectedCumulative ?? month.plannedCumulative)
+        : month.projectedCumulative
       : null;
     // The projection already nets the period's withdrawals; adding each one
     // back gives the balance before them. What it nets is the realized part,

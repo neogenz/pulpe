@@ -1,5 +1,4 @@
 import { test as base, type Page } from '@playwright/test';
-import { LoginPage } from '../pages/auth/login.page';
 import { VaultCodePage } from '../pages/auth/vault-code.page';
 import { CurrentMonthPage } from '../pages/current-month.page';
 import { BudgetTemplatesPage } from '../pages/budget-templates.page';
@@ -7,11 +6,11 @@ import { BudgetDetailsPage } from '../pages/budget-details.page';
 import { SavingsGoalsPage } from '../pages/savings-goals.page';
 import { MainLayoutPage } from '../pages/main-layout.page';
 import { SettingsPage } from '../pages/settings.page';
-import { setupAuthBypass, setupMaintenanceMock } from '../utils/auth-bypass';
+import { setupMaintenanceMock } from '../utils/api';
+import { setupAuthBypass, type AuthOptions } from '../utils/auth-bypass';
 
 // Simple fixture types - only what we actually use
 interface AppFixtures {
-  loginPage: LoginPage;
   vaultCodePage: VaultCodePage;
   currentMonthPage: CurrentMonthPage;
   budgetTemplatesPage: BudgetTemplatesPage;
@@ -19,6 +18,8 @@ interface AppFixtures {
   savingsGoalsPage: SavingsGoalsPage;
   mainLayoutPage: MainLayoutPage;
   settingsPage: SettingsPage;
+  /** Who is signed in on `authenticatedPage`: `test.use({ auth: { provider: 'google' } })`. */
+  auth: AuthOptions;
   authenticatedPage: Page;
 }
 
@@ -32,10 +33,6 @@ export const test = base.extend<AppFixtures>({
   },
 
   // Page Objects - simple instantiation
-  loginPage: async ({ page }, use) => {
-    await use(new LoginPage(page));
-  },
-
   vaultCodePage: async ({ page }, use) => {
     await use(new VaultCodePage(page));
   },
@@ -64,28 +61,10 @@ export const test = base.extend<AppFixtures>({
     await use(new SettingsPage(page));
   },
 
-  // Authenticated page - for feature tests with mocks
-  // Includes vaultCodeConfigured + client key to pass encryptionSetupGuard
-  authenticatedPage: async ({ page }, use) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      vaultCodeConfigured: true,
-    });
+  auth: [{}, { option: true }],
 
-    // Inject a valid client key so encryptionSetupGuard allows through
-    await page.addInitScript(() => {
-      const validKeyHex = 'aa'.repeat(32);
-      const entry = {
-        version: 1,
-        data: validKeyHex,
-        updatedAt: new Date().toISOString(),
-      };
-      sessionStorage.setItem(
-        'pulpe-vault-client-key-session',
-        JSON.stringify(entry),
-      );
-    });
-
+  authenticatedPage: async ({ page, auth }, use) => {
+    await setupAuthBypass(page, auth);
     await use(page);
   },
 });

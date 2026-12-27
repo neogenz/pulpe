@@ -60,18 +60,8 @@ export class VaultCodePage {
     await this.page.getByTestId('setup-vault-code-submit-button').click();
   }
 
-  async submitEnter() {
-    // Auto-submit fires when the 4th digit is entered via fillVaultCode().
-    // Pressing Enter acts as a keyboard a11y fallback (ngSubmit).
-    await this.page.getByTestId('vault-code-input').press('Enter');
-  }
-
   async submitRecover() {
     await this.page.getByTestId('recover-vault-code-submit-button').click();
-  }
-
-  async clickLostCodeLink() {
-    await this.page.getByTestId('lost-code-link').click();
   }
 
   // --- Recovery key dialog ---

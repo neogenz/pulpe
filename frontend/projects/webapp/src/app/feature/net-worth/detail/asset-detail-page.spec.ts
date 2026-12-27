@@ -430,12 +430,6 @@ describe('AssetDetailPage', () => {
       expect(byTestId('asset-detail-month-end')).toBeNull();
     });
 
-    it('shows no line when the server does not send the projection yet', async () => {
-      await render();
-
-      expect(byTestId('asset-detail-month-end')).toBeNull();
-    });
-
     it('hides the projection with the other amounts', async () => {
       await render(projected(NOVEMBER));
 

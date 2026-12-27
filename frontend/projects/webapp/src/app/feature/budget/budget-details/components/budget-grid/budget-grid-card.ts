@@ -59,9 +59,9 @@ import { CounterpartLine } from '../counterpart-line';
     CheckRewardDirective,
   ],
   template: `
-    @let consumed = item().consumption?.consumed ?? 0;
+    @let consumed = item().consumption.consumed;
     @let remaining = item().data.amount - consumed;
-    @let percentage = item().consumption?.percentage ?? 0;
+    @let percentage = item().consumption.percentage;
     @let progressMessage =
       consumptionProgressMessage(item().data.amount, consumed, percentage);
 
@@ -80,7 +80,7 @@ import { CounterpartLine } from '../counterpart-line';
           <div class="flex items-center gap-2.5 min-w-0">
             <pulpe-financial-kind-indicator [kind]="item().data.kind" />
             <span class="text-title-small font-semibold truncate ph-no-capture">
-              {{ item().metadata.displayName }}
+              {{ item().data.name }}
             </span>
             @if (item().metadata.isSpread) {
               <pulpe-spread-badge />
@@ -172,9 +172,7 @@ import { CounterpartLine } from '../counterpart-line';
       <div class="flex flex-col justify-center min-w-0 mt-2">
         <pulpe-segmented-budget-progress
           [percentage]="percentage"
-          [segmentCount]="10"
-          [height]="6"
-          [consumptionState]="item().consumption?.consumptionState ?? 'healthy'"
+          [consumptionState]="item().consumption.consumptionState"
         />
         <p
           class="mt-1 ph-no-capture text-label-small text-on-surface-variant

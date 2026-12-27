@@ -44,7 +44,6 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
-import { injectNetWorthResource } from '@core/asset/net-worth';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { Toasts } from '@core/toasts/toasts';
 import { touchedFieldErrors } from '@core/validators';
@@ -456,8 +455,6 @@ export class AssetFormDialog {
   protected readonly isSaving = this.#dialogSave.isSaving;
   #checking = false;
 
-  readonly #netWorth = injectNetWorthResource();
-
   protected readonly creationSourceRequest = computed(() =>
     creationSourceRequest(this.model()),
   );
@@ -466,7 +463,7 @@ export class AssetFormDialog {
   protected readonly fundedFromSentence = computed(() => {
     const model = this.model();
     const { fundedFromAssetId } = model;
-    const worth = this.#netWorth.value();
+    const worth = this.#store.netWorth.value();
     const amount = signedValue(model);
     if (
       fundedFromAssetId === null ||

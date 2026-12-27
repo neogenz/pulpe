@@ -1,4 +1,6 @@
-import { countAt, INTRO_SAMPLE, introTotals } from "./net-worth-intro";
+import { introTotals } from "pulpe-shared";
+
+import { countAt, INTRO_SAMPLE } from "./net-worth-intro";
 
 describe("net-worth intro content", () => {
   it("derives the figures of the story from the sample lines", () => {

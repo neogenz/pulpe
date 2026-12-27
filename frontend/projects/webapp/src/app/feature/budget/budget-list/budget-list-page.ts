@@ -18,7 +18,6 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, Scroll } from '@angular/router';
 import { ExcelExportService } from '@core/budget/excel-export.service';
-import { formatLocalDate } from '@core/date/format-local-date';
 import { FileDownloadService } from '@core/file-download';
 import { ROUTES } from '@core/routing';
 import { type CalendarMonth, YearCalendar } from '@ui/calendar';
@@ -34,6 +33,7 @@ import {
 import SearchTransactionsDialogComponent from './search-transactions-dialog/search-transactions-dialog';
 import { Logger } from '@core/logging/logger';
 import {
+  toIsoDate,
   type BudgetExportResponse,
   type BudgetGenerateResponse,
   type TransactionSearchResult,
@@ -373,7 +373,7 @@ export default class BudgetListPage {
   }
 
   async onExportBudgets(): Promise<void> {
-    const today = formatLocalDate(new Date()).split('T')[0];
+    const today = toIsoDate(new Date());
     return this.#executeExport({
       isLoadingSignal: this.isExporting,
       download: (data) =>
@@ -384,7 +384,7 @@ export default class BudgetListPage {
   }
 
   async onExportBudgetsAsExcel(): Promise<void> {
-    const today = formatLocalDate(new Date()).split('T')[0];
+    const today = toIsoDate(new Date());
     return this.#executeExport({
       isLoadingSignal: this.isExportingExcel,
       download: async (data) => {

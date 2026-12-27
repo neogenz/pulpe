@@ -16,7 +16,6 @@ import {
   resolveChartAnimation,
   resolveColors,
 } from '@core/chart/chart-theme';
-import { AppCurrencyPipe } from '@core/currency';
 import {
   buildNetWorthSankey,
   type SankeyNodeKind,
@@ -26,8 +25,6 @@ import {
 // lazy feature chunk. Module-load registration for the same reason as there:
 // ng2-charts builds the chart before any component hook could run.
 Chart.register(SankeyController, Flow, LinearScale);
-
-const nodeAmount = new AppCurrencyPipe();
 
 const LABEL_SIDE: Record<SankeyNodeKind, SankeyLabelPosition> = {
   category: 'left',
@@ -169,7 +166,7 @@ export class NetWorthSankey {
           labels: Object.fromEntries(
             Object.entries(nodes).map(([id, node]) => [
               id,
-              `${node.name ?? fixedNames[node.kind]}\n${nodeAmount.transform(node.value, baseCurrency)}`,
+              `${node.name ?? fixedNames[node.kind]}\n${formatAmount(node.value, baseCurrency)}`,
             ]),
           ),
           nodeLabels: {

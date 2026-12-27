@@ -18,7 +18,7 @@ function removeSplash(): void {
   });
 }
 
-export function splashRemovalInitializer(): void {
+function splashRemovalInitializer(): void {
   const router = inject(Router);
   const authStore = inject(AuthStore);
   const recovery = inject(ResumeRefreshService);

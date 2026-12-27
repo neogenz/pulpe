@@ -5,7 +5,7 @@
     {{ 'savingsGoals.deletion.intro' | transloco: { name: data.goalName } }}
   </p>
 
-  @if (isLoading()) {
+  @if (impactResource.isLoading()) {
   <div
     class="flex flex-1 flex-col items-center justify-center gap-3 py-10"
     data-testid="goal-deletion-loading"
@@ -15,7 +15,7 @@
       >{{ 'savingsGoals.deletion.loading' | transloco }}</span
     >
   </div>
-  } @else if (hasLoadError()) {
+  } @else if (impactResource.error()) {
   <div
     class="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
     data-testid="goal-deletion-error"
@@ -26,7 +26,7 @@
     </p>
     <button
       matButton="outlined"
-      (click)="loadImpact()"
+      (click)="impactResource.reload()"
       data-testid="goal-deletion-retry"
     >
       {{ 'common.retry' | transloco }}
@@ -178,7 +178,7 @@
         }
       </ul>
     </section>
-    } @for (budget of budgets(); track budget.budgetId) {
+    } @for (budget of currentImpact.budgets; track budget.budgetId) {
     <section
       class="border-t border-outline-variant py-3 first:border-t-0 first:pt-0"
       data-testid="goal-deletion-budget"
@@ -282,7 +282,7 @@
   <button
     matButton="filled"
     class="warn-theme"
-    [disabled]="!impact() || isLoading()"
+    [disabled]="!impact()"
     (click)="confirm()"
     data-testid="goal-deletion-confirm"
   >

@@ -27,7 +27,6 @@ import { LoadingButton } from '@ui/loading-button';
 
         <pulpe-loading-button
           [loading]="isChecking()"
-          [disabled]="isChecking()"
           variant="filled"
           type="button"
           [loadingText]="'maintenance.retryLoading' | transloco"

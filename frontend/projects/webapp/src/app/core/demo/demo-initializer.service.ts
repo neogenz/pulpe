@@ -76,9 +76,7 @@ export class DemoInitializerService {
 
       if (!sessionResult.success) {
         this.#clientKeyService.clear();
-        throw new Error(
-          sessionResult.error || 'Failed to set authentication session',
-        );
+        throw new Error(sessionResult.error);
       }
 
       this.#logger.info('Demo mode activated successfully');

@@ -26,9 +26,13 @@ describe('DashboardHero', () => {
     fixture.componentRef.setInput('budgetConsumedPercentage', 0);
     fixture.componentRef.setInput('realizedExpenses', 0);
     fixture.componentRef.setInput('realizedPercentage', 0);
+    fixture.componentRef.setInput('period', {
+      month: 1,
+      year: 2026,
+    } satisfies BudgetPeriod);
     fixture.componentRef.setInput('periodDates', {
-      startDate: new Date(),
-      endDate: new Date(),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
     } satisfies BudgetPeriodDates);
     fixture.componentRef.setInput('paceStatus', 'on-track');
   });

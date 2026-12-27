@@ -525,7 +525,6 @@ describe('TemplateDetail', () => {
       const [dialogComponent, config] = mockDialog.open.mock.calls[0];
       expect(dialogComponent).toBe(EditTemplateLineDialog);
       expect(config.data.line).toBeUndefined();
-      expect(config.data.templateName).toBe('Mon Modèle');
     });
 
     it('should call createLine when dialog returns a result', async () => {
@@ -572,7 +571,6 @@ describe('TemplateDetail', () => {
       const [dialogComponent, config] = mockDialog.open.mock.calls[0];
       expect(dialogComponent).toBe(EditTemplateLineDialog);
       expect(config.data.line).toEqual(mockLines[0]);
-      expect(config.data.templateName).toBe('Mon Modèle');
     });
 
     it('should call updateLine with the line id when dialog returns a result', async () => {
