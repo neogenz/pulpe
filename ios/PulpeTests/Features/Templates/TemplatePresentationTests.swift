@@ -9,8 +9,7 @@ struct TemplatePresentationTests {
         _ id: String, _ kind: TransactionKind, _ amount: Decimal, recurrence: TransactionRecurrence = .fixed
     ) -> TemplateLine {
         TemplateLine(
-            id: id, templateId: "tpl-1", name: id, amount: amount, kind: kind, recurrence: recurrence,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: id, templateId: "tpl-1", name: id, amount: amount, kind: kind, recurrence: recurrence
         )
     }
 

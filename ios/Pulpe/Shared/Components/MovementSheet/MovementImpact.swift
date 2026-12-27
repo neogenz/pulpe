@@ -131,8 +131,7 @@ struct MovementImpact: Equatable {
     private static func draftTransaction(_ draft: Draft, now: Date) -> Transaction {
         Transaction(
             id: "draft", budgetId: "", budgetLineId: draft.lineId, name: "", amount: draft.amount,
-            kind: draft.kind, transactionDate: now, category: nil, checkedAt: nil,
-            createdAt: now, updatedAt: now
+            kind: draft.kind, transactionDate: now, checkedAt: nil, createdAt: now
         )
     }
 }
@@ -224,8 +223,7 @@ extension MonthLedger {
                     recurrence: line.recurrence,
                     isManuallyAdjusted: true,
                     checkedAt: line.checkedAt,
-                    createdAt: line.createdAt,
-                    updatedAt: line.updatedAt
+                    createdAt: line.createdAt
                 )
                 planned.isRollover = line.isRollover
                 return planned

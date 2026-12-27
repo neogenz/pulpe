@@ -5,15 +5,10 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let month: Int
     let year: Int
-    let description: String
-    let userId: String?
     let templateId: String
-    let endingBalance: Decimal?
     let rollover: Decimal?
     let remaining: Decimal?
     let previousBudgetId: String?
-    let createdAt: Date
-    let updatedAt: Date
 
     // MARK: - Computed Properties
 

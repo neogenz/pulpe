@@ -217,8 +217,8 @@ struct MovementEffectCounterpartTests {
         )
         let epargneReal = Transaction(
             id: "epargne-real", budgetId: "novembre", budgetLineId: "epargne", name: "epargne-real",
-            amount: 1000, kind: .saving, transactionDate: Self.checked, category: nil,
-            checkedAt: Self.checked, createdAt: Self.checked, updatedAt: Self.checked
+            amount: 1000, kind: .saving, transactionDate: Self.checked,
+            checkedAt: Self.checked, createdAt: Self.checked
         )
 
         let result = effect(
@@ -245,8 +245,8 @@ struct MovementEffectCounterpartTests {
         )
         var retraitReal = Transaction(
             id: "retrait-real", budgetId: "novembre", budgetLineId: "retrait", name: "retrait-real",
-            amount: 500, kind: .income, transactionDate: Self.checked, category: nil,
-            checkedAt: Self.checked, createdAt: Self.checked, updatedAt: Self.checked
+            amount: 500, kind: .income, transactionDate: Self.checked,
+            checkedAt: Self.checked, createdAt: Self.checked
         )
         retraitReal.sourceSavingsGoalId = "goal-voyage"
 

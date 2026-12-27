@@ -10,10 +10,7 @@ struct PlanBudgetsUITestHarness: View {
             id: "template-1",
             name: "Mois standard",
             description: nil,
-            userId: "user-1",
-            isDefault: true,
-            createdAt: .distantPast,
-            updatedAt: .distantPast
+            isDefault: true
         )
         self.viewModel = PlanBudgetsViewModel(
             payDayOfMonth: nil,

@@ -185,7 +185,7 @@ struct WeeklyRecapTests {
     ) -> Transaction {
         Transaction(
             id: id, budgetId: "test-budget-1", budgetLineId: line, name: id, amount: amount, kind: kind,
-            transactionDate: day, category: nil, checkedAt: nil, createdAt: day, updatedAt: day
+            transactionDate: day, checkedAt: nil, createdAt: day
         )
     }
 

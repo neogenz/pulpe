@@ -67,8 +67,7 @@ struct BudgetListPresentationTests {
 
     private func template(isDefault: Bool, description: String?) -> BudgetTemplate {
         BudgetTemplate(
-            id: "t", name: "Mois standard", description: description, userId: nil,
-            isDefault: isDefault, createdAt: .distantPast, updatedAt: .distantPast
+            id: "t", name: "Mois standard", description: description, isDefault: isDefault
         )
     }
 }

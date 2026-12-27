@@ -573,8 +573,7 @@ struct AppStateCharacterizationTests {
         let templateSpy = AtomicFlag()
         let budgetSpy = AtomicFlag()
         let stubTemplate = BudgetTemplate(
-            id: "tpl-1", name: "Test", description: nil, userId: nil,
-            isDefault: true, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: "tpl-1", name: "Test", description: nil, isDefault: true
         )
         let deps = AppStateDependencies(
             keychainManager: MockKeychainStore(),

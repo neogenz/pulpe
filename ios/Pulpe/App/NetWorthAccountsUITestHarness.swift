@@ -50,12 +50,9 @@ struct NetWorthAccountsUITestHarness: View {
 
         #if DEBUG
         let store = CurrentMonthStore()
-        let now = Date()
         let budget = Budget(
-            id: Self.budgetId, month: period.month, year: period.year,
-            description: "Budget UI Test", userId: "ui-test-user", templateId: "ui-test-template",
-            endingBalance: 2_500, rollover: nil, remaining: 2_500, previousBudgetId: nil,
-            createdAt: now, updatedAt: now
+            id: Self.budgetId, month: period.month, year: period.year, templateId: "ui-test-template",
+            rollover: nil, remaining: 2_500, previousBudgetId: nil
         )
         store.populateForTesting(budget: budget)
         _currentMonthStore = State(initialValue: store)
@@ -136,8 +133,7 @@ struct NetWorthAccountsUITestHarness: View {
                 EditTemplateLineSheet(
                     templateLine: TemplateLine(
                         id: "template-line", templateId: "template", name: "Épargne mensuelle",
-                        amount: 500, kind: .saving, recurrence: .fixed, description: "",
-                        createdAt: Date(), updatedAt: Date(),
+                        amount: 500, kind: .saving, recurrence: .fixed,
                         assetId: "raiffeisen", accountId: "courant"
                     ),
                     templateName: "Mon modèle",

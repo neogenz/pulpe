@@ -12,12 +12,10 @@ struct SavingsGoalStoreTests {
     ) -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: name,
             targetAmount: 1000,
             targetDate: "2099-01-01",
             status: status,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }

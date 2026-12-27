@@ -90,8 +90,8 @@ struct GoalPlanFiguresTests {
             ]
         )
         let goal = SavingsGoal(
-            id: "voyage", userId: "user", name: "Voyage", targetAmount: 6_000, targetDate: "2027-02-28",
-            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: "voyage", name: "Voyage", targetAmount: 6_000, targetDate: "2027-02-28",
+            status: .active, updatedAt: TestDataFactory.fixedDate
         )
         let viewModel = GoalPlanSimulatorViewModel(
             goal: goal, progress: plan, currency: .chf, payDay: nil, service: MockSavingsGoalService()

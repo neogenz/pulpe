@@ -13,7 +13,6 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     let isManuallyAdjusted: Bool
     let checkedAt: Date?
     let createdAt: Date
-    let updatedAt: Date
 
     var tagIds: [String]?
 
@@ -50,12 +49,10 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     // Currency conversion metadata
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
     var exchangeRate: Decimal?
 
-    // Virtual rollover fields (added client-side)
+    // Virtual rollover field (added client-side)
     var isRollover: Bool?
-    var rolloverSourceBudgetId: String?
 
     // MARK: - Computed Properties
 
@@ -140,7 +137,6 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
             isManuallyAdjusted: isManuallyAdjusted,
             checkedAt: isChecked ? nil : Date(),
             createdAt: createdAt,
-            updatedAt: Date(),
             tagIds: tagIds,
             spreadGroupId: spreadGroupId,
             savingsWithdrawalGroupId: savingsWithdrawalGroupId,
@@ -150,10 +146,8 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
             accountId: accountId,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate,
-            isRollover: isRollover,
-            rolloverSourceBudgetId: rolloverSourceBudgetId
+            isRollover: isRollover
         )
     }
 }
@@ -233,7 +227,7 @@ extension Array where Element == BudgetLine {
 
 extension BudgetLine {
     /// Create a virtual rollover budget line for display purposes
-    static func rolloverLine(amount: Decimal, budgetId: String, sourceBudgetId: String?) -> BudgetLine {
+    static func rolloverLine(amount: Decimal, budgetId: String) -> BudgetLine {
         BudgetLine(
             id: "rollover-\(budgetId)",
             budgetId: budgetId,
@@ -246,9 +240,7 @@ extension BudgetLine {
             isManuallyAdjusted: false,
             checkedAt: Date(), // Always checked
             createdAt: Date(),
-            updatedAt: Date(),
-            isRollover: true,
-            rolloverSourceBudgetId: sourceBudgetId
+            isRollover: true
         )
     }
 }

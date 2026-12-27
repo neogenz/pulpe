@@ -11,7 +11,6 @@ struct OriginalAmountTextTests {
     private static func makeTransaction(
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
         exchangeRate: Decimal? = nil
     ) -> Transaction {
         Transaction(
@@ -22,13 +21,10 @@ struct OriginalAmountTextTests {
             amount: 100,
             kind: .expense,
             transactionDate: Date(),
-            category: nil,
             checkedAt: nil,
             createdAt: Date(),
-            updatedAt: Date(),
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate
         )
     }
@@ -47,7 +43,6 @@ struct OriginalAmountTextTests {
         let transaction = Self.makeTransaction(
             originalAmount: 100,
             originalCurrency: .chf,
-            targetCurrency: .chf,
             exchangeRate: 1
         )
 
@@ -60,7 +55,6 @@ struct OriginalAmountTextTests {
         let transaction = Self.makeTransaction(
             originalAmount: 1234.56,
             originalCurrency: .eur,
-            targetCurrency: .chf,
             exchangeRate: 0.9412
         )
 
@@ -76,7 +70,6 @@ struct OriginalAmountTextTests {
         let transaction = Self.makeTransaction(
             originalAmount: 1234.56,
             originalCurrency: .eur,
-            targetCurrency: .chf,
             exchangeRate: 0.9412
         )
 
@@ -97,7 +90,6 @@ struct OriginalAmountTextTests {
         let transaction = Self.makeTransaction(
             originalAmount: 1234.56,
             originalCurrency: .chf,
-            targetCurrency: .eur,
             exchangeRate: 1.0624
         )
 

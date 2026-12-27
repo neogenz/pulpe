@@ -25,12 +25,10 @@ struct GoalPlanSimulatorTests {
     private func makeGoal() -> SavingsGoal {
         SavingsGoal(
             id: "g1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: 500,
             targetDate: "2026-12-31",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }

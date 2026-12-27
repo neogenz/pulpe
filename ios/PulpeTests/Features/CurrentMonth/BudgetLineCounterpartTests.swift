@@ -25,9 +25,7 @@ struct BudgetLineCounterpartTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: base.createdAt,
-            updatedAt: base.updatedAt,
-            isRollover: false,
-            rolloverSourceBudgetId: nil
+            isRollover: false
         )
         line.assetId = assetId
         return BudgetLineCounterpart.of(line: line, assetsById: Self.assets, locale: Locale(identifier: language))?.text

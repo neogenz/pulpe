@@ -96,22 +96,15 @@ struct BudgetFormulasExtendedTests {
     // MARK: - Template Totals
 
     @Test func calculateTemplateTotals_sumsCorrectly() {
-        let date = TestDataFactory.fixedDate
         let lines = [
             TemplateLine(
-                id: "1", templateId: "t1", name: "Salaire", amount: 5000,
-                kind: .income, recurrence: .fixed, description: "",
-                createdAt: date, updatedAt: date
+                id: "1", templateId: "t1", name: "Salaire", amount: 5000, kind: .income, recurrence: .fixed
             ),
             TemplateLine(
-                id: "2", templateId: "t1", name: "Loyer", amount: 1500,
-                kind: .expense, recurrence: .fixed, description: "",
-                createdAt: date, updatedAt: date
+                id: "2", templateId: "t1", name: "Loyer", amount: 1500, kind: .expense, recurrence: .fixed
             ),
             TemplateLine(
-                id: "3", templateId: "t1", name: "Épargne", amount: 500,
-                kind: .saving, recurrence: .fixed, description: "",
-                createdAt: date, updatedAt: date
+                id: "3", templateId: "t1", name: "Épargne", amount: 500, kind: .saving, recurrence: .fixed
             )
         ]
         let totals = BudgetFormulas.calculateTemplateTotals(lines: lines)

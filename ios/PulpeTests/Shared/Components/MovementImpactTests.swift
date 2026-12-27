@@ -16,8 +16,7 @@ struct MovementImpactTests {
             recurrence: .fixed,
             isManuallyAdjusted: false,
             checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            createdAt: TestDataFactory.fixedDate
         )
     }
 

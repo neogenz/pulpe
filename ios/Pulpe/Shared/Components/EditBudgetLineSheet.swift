@@ -424,8 +424,7 @@ private struct DrawnFromAssetCard: View {
             recurrence: .fixed,
             isManuallyAdjusted: false,
             checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
+            createdAt: Date()
         ),
         userCurrency: .chf
     ) { line in

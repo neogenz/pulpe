@@ -121,7 +121,7 @@ struct AccountLinkTests {
             BudgetLine(
                 id: "l", budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: "n", amount: 1,
                 kind: kind, recurrence: .fixed, isManuallyAdjusted: false, checkedAt: nil,
-                createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, assetId: "savings"
+                createdAt: TestDataFactory.fixedDate, assetId: "savings"
             )
         }
         #expect(EditBudgetLineSheet.linkedAssetId(line: line(.income), kind: .income, assetId: "savings") == "savings")
@@ -167,7 +167,7 @@ struct AccountLinkTests {
         let line = BudgetLine(
             id: "l", budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: "n", amount: 80,
             kind: .expense, recurrence: .oneOff, isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, accountId: "checking"
+            createdAt: TestDataFactory.fixedDate, accountId: "checking"
         )
         var untouched = BudgetLineUpdate(id: "l", name: "Renamed")
         untouched.accountId = EditBudgetLineSheet.accountChange(line: line, accountId: "checking")
@@ -186,7 +186,6 @@ struct AccountLinkTests {
     func ca26_templateAndMovement() throws {
         let templateLine = TemplateLine(
             id: "t", templateId: "tpl", name: "Loyer", amount: 1500, kind: .expense, recurrence: .fixed,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
             accountId: "checking"
         )
         var update = TemplateLineUpdate(name: "Loyer")

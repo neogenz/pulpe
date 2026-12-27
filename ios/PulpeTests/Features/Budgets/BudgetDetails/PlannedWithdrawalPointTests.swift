@@ -12,8 +12,7 @@ struct PlannedWithdrawalPointTests {
         BudgetLine(
             id: "line-1", budgetId: "budget-1", templateLineId: nil, savingsGoalId: nil,
             name: "Apport cuisine", amount: 500, kind: .income, recurrence: .oneOff,
-            isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            isManuallyAdjusted: false, checkedAt: nil, createdAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1", sourceSavingsGoalName: "Fonds d'urgence"
         )
     }

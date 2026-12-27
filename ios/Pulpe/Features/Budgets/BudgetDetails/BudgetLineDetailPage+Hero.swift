@@ -116,7 +116,7 @@ struct BudgetLineHero: View {
         line: BudgetLine(
             id: "courses", budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: "Courses",
             amount: 600, kind: .expense, recurrence: .fixed, isManuallyAdjusted: false,
-            checkedAt: nil, createdAt: Date(), updatedAt: Date()
+            checkedAt: nil, createdAt: Date()
         ),
         consumption: BudgetFormulas.Consumption(allocated: 664.20, available: -64.20, percentage: 110.7),
         currency: .chf,

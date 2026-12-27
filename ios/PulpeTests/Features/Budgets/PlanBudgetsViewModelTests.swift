@@ -292,10 +292,7 @@ struct PlanBudgetsViewModelTests {
             id: id,
             name: id,
             description: nil,
-            userId: "user-1",
-            isDefault: isDefault,
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            isDefault: isDefault
         )
     }
 

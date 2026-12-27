@@ -40,9 +40,7 @@ enum TestDataFactory {
             isManuallyAdjusted: false,
             checkedAt: checkedAt ?? (isChecked ? fixedCheckedDate : nil),
             createdAt: fixedDate,
-            updatedAt: fixedDate,
-            isRollover: isRollover,
-            rolloverSourceBudgetId: nil
+            isRollover: isRollover
         )
         line.accountId = accountId
         return line
@@ -71,10 +69,8 @@ enum TestDataFactory {
             amount: amount,
             kind: kind,
             transactionDate: fixedDate,
-            category: nil,
             checkedAt: isChecked ? fixedCheckedDate : nil,
             createdAt: fixedDate,
-            updatedAt: fixedDate,
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName
         )
@@ -121,15 +117,10 @@ enum TestDataFactory {
             id: id,
             month: month,
             year: year,
-            description: "Test Budget",
-            userId: "test-user",
             templateId: "test-template",
-            endingBalance: nil,
             rollover: rollover,
             remaining: remaining,
-            previousBudgetId: previousBudgetId,
-            createdAt: fixedDate,
-            updatedAt: fixedDate
+            previousBudgetId: previousBudgetId
         )
     }
 

@@ -31,7 +31,6 @@ struct EditTemplateLineSheetTests {
         amount: Decimal = 100,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
         exchangeRate: Decimal? = nil,
         kind: TransactionKind = .expense,
         assetId: String? = nil
@@ -43,13 +42,9 @@ struct EditTemplateLineSheetTests {
             amount: amount,
             kind: kind,
             recurrence: .fixed,
-            description: "",
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             assetId: assetId,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate
         )
     }

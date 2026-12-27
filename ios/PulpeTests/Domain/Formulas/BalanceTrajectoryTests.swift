@@ -202,7 +202,7 @@ struct BalanceTrajectoryTests {
         pending = Transaction(
             id: pending.id, budgetId: pending.budgetId, budgetLineId: nil, name: pending.name,
             amount: pending.amount, kind: pending.kind, transactionDate: pending.transactionDate,
-            category: nil, checkedAt: nil, createdAt: pending.createdAt, updatedAt: pending.updatedAt
+            checkedAt: nil, createdAt: pending.createdAt
         )
         let trajectory = try #require(makeTrajectory(transactions: [pointed, pending]))
 
@@ -265,10 +265,8 @@ struct BalanceTrajectoryTests {
             amount: amount,
             kind: kind,
             transactionDate: date,
-            category: nil,
             checkedAt: date,
-            createdAt: date,
-            updatedAt: date
+            createdAt: date
         )
     }
 

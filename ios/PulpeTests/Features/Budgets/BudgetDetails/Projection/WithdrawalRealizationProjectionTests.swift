@@ -27,7 +27,6 @@ struct WithdrawalRealizationProjectionTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1",
             sourceSavingsGoalName: "Voyage"
         )
@@ -72,7 +71,6 @@ struct WithdrawalRealizationProjectionTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1",
             sourceSavingsGoalName: "Voyage"
         )

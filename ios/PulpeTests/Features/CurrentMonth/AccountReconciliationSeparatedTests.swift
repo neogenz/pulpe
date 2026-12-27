@@ -109,8 +109,7 @@ struct AccountReconciliationSeparatedTests {
     ) -> Transaction {
         var transaction = Transaction(
             id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: kind,
-            transactionDate: date ?? checked, category: nil, checkedAt: checkedAt, createdAt: date ?? checked,
-            updatedAt: date ?? checked
+            transactionDate: date ?? checked, checkedAt: checkedAt, createdAt: date ?? checked
         )
         transaction.accountId = accountId
         return transaction

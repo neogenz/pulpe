@@ -83,9 +83,9 @@ struct LargestTextTests {
     // MARK: - Goals
 
     private static let goal = SavingsGoal(
-        id: "goal", userId: "user", name: "Vacances au Japon", targetAmount: 123_456.78,
+        id: "goal", name: "Vacances au Japon", targetAmount: 123_456.78,
         targetDate: "2027-09-24", status: .active,
-        createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, startDate: "2026-09-24"
+        updatedAt: TestDataFactory.fixedDate, startDate: "2026-09-24"
     )
 
     private static func planMonth(_ month: Int, planned: Decimal) -> SavingsGoalPlanMonth {
@@ -150,8 +150,7 @@ struct LargestTextTests {
     }
 
     nonisolated private static let model = BudgetTemplate(
-        id: "model", name: "Mois type avec le petit crédit", description: nil, userId: nil, isDefault: true,
-        createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+        id: "model", name: "Mois type avec le petit crédit", description: nil, isDefault: true
     )
 
     /// September has movements: what is spent beside what was planned.
@@ -277,8 +276,7 @@ struct LargestTextTests {
             EditTemplateLineSheet(
                 templateLine: TemplateLine(
                     id: "line", templateId: "model", name: line.name, amount: 12_345.60, kind: .saving,
-                    recurrence: .fixed, description: "", createdAt: TestDataFactory.fixedDate,
-                    updatedAt: TestDataFactory.fixedDate
+                    recurrence: .fixed
                 ),
                 userCurrency: .chf
             ) { _, _ in }

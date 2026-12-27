@@ -190,8 +190,7 @@ final class ScriptedTemplates: TemplateServicing {
     }
 
     private static let newDefault = BudgetTemplate(
-        id: "new", name: "Nouveau", description: nil, userId: nil, isDefault: true,
-        createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+        id: "new", name: "Nouveau", description: nil, isDefault: true
     )
 
     func getTemplateLines(templateId: String) async throws -> [TemplateLine] {

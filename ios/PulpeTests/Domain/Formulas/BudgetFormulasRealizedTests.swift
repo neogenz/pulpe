@@ -108,7 +108,7 @@ struct BudgetFormulasRealizedTests {
 
     @Test func calculateRealizedBalance_carriesNegativeRolloverViaParameter() {
         // Same observable balance as when the virtual line inflated expenses: 5000 − 3000 − 1950.
-        let rolloverLine = BudgetLine.rolloverLine(amount: -1950, budgetId: "b1", sourceBudgetId: nil)
+        let rolloverLine = BudgetLine.rolloverLine(amount: -1950, budgetId: "b1")
         let lines = [
             TestDataFactory.createBudgetLine(id: "1", amount: 5000, kind: .income, isChecked: true),
             TestDataFactory.createBudgetLine(id: "2", amount: 3000, kind: .expense, isChecked: true),
@@ -132,7 +132,7 @@ struct BudgetFormulasRealizedTests {
     /// true realized spending — not spending + the carried report — so that
     /// pointé + engagé + restant still sums to `available`.
     @Test func realizedMetrics_negativeRolloverMonth_keepsHeroLedgerIdentity() {
-        let rolloverLine = BudgetLine.rolloverLine(amount: -1950, budgetId: "b1", sourceBudgetId: nil)
+        let rolloverLine = BudgetLine.rolloverLine(amount: -1950, budgetId: "b1")
         let base = [
             TestDataFactory.createBudgetLine(id: "1", amount: 5000, kind: .income, isChecked: true),
             TestDataFactory.createBudgetLine(id: "2", amount: 3000, kind: .expense, isChecked: true),

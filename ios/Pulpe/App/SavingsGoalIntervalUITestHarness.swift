@@ -89,12 +89,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         createCallCount += 1
         let created = SavingsGoal(
             id: "created-\(createCallCount)",
-            userId: "ui-test",
             name: data.name,
             targetAmount: data.targetAmount,
             targetDate: data.targetDate,
             status: data.status,
-            createdAt: Self.fixtureDate,
             updatedAt: Self.fixtureDate,
             startDate: data.startDate,
             initialAmount: data.initialAmount
@@ -109,12 +107,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         let existing = try goal(id)
         let updated = SavingsGoal(
             id: existing.id,
-            userId: existing.userId,
             name: data.name ?? existing.name,
             targetAmount: data.targetAmount ?? existing.targetAmount,
             targetDate: data.targetDate ?? existing.targetDate,
             status: data.status ?? existing.status,
-            createdAt: existing.createdAt,
             updatedAt: Self.fixtureDate,
             startDate: data.startDate ?? existing.startDate,
             initialAmount: data.initialAmount ?? existing.initialAmount
@@ -268,12 +264,10 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         return [
             SavingsGoal(
                 id: "ui-test-goal",
-                userId: "ui-test",
                 name: "Voyage au Japon",
                 targetAmount: targetAmount,
                 targetDate: targetDate,
                 status: .active,
-                createdAt: fixtureDate,
                 updatedAt: fixtureDate,
                 startDate: startDate,
                 initialAmount: 300
@@ -405,9 +399,6 @@ struct SavingsGoalIntervalUITestHarness: View {
             amount: 200,
             kind: .saving,
             recurrence: .fixed,
-            description: "",
-            createdAt: Date(timeIntervalSince1970: 1_700_000_000),
-            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
             savingsGoalId: savingsGoalId
         )
     }

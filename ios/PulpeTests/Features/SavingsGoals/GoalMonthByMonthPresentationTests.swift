@@ -168,9 +168,8 @@ struct GoalMonthByMonthPresentationTests {
 
     @Test func rowFactPrefersStateChips() {
         let goal = SavingsGoal(
-            id: "g", userId: "u", name: "Voiture", targetAmount: 15_000, targetDate: "2028-12-01",
-            status: .paused, createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: 0),
-            initialAmount: nil
+            id: "g", name: "Voiture", targetAmount: 15_000, targetDate: "2028-12-01",
+            status: .paused, updatedAt: Date(timeIntervalSince1970: 0), initialAmount: nil
         )
         #expect(SavingsGoalRowFact(goal: goal, progress: nil).chip == AppLocale.string("En pause"))
     }
