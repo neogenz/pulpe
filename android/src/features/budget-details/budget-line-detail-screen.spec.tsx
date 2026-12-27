@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import type { BudgetSparse } from "pulpe-shared";
 
 import BudgetLineDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]/line/[lineId]";
 
@@ -19,10 +20,12 @@ const mockOverlays = {
 const mockSettings = jest.fn();
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
-const mockUseBudgetPeriods = jest.fn((_year: number | null) => ({
-  data: [],
-  isSuccess: false,
-}));
+const mockUseBudgetPeriods = jest.fn(
+  (_year: number | null): { data: BudgetSparse[]; isSuccess: boolean } => ({
+    data: [],
+    isSuccess: false,
+  }),
+);
 
 jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
@@ -376,6 +379,18 @@ describe("what the actions of a forecast lead to", () => {
     expect(
       view.getByText(/budgets\.actions\.line\.createTargetBudget/),
     ).toBeTruthy();
+  });
+
+  it("opens « Reporter » when next month has its budget", async () => {
+    mockUseBudgetPeriods.mockReturnValueOnce({
+      data: [{ id: "december", month: 12, year: 2026 }],
+      isSuccess: true,
+    });
+    const view = await show({});
+
+    await fireEvent.press(view.getByText("budgets.actions.line.postpone"));
+
+    expect(mockOverlays.postpone).toHaveBeenCalledTimes(1);
   });
 
   it("charges the overrun of a separated account to it, with no catch-up", async () => {

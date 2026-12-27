@@ -468,11 +468,6 @@ describe("deleting « Carreleur » once pointed (CA29)", () => {
 });
 
 describe("the optional secondary choice of the confirmation sheet (PUL-390)", () => {
-  jest.mock("react-native-safe-area-context", () => ({
-    ...jest.requireActual("react-native-safe-area-context"),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-  }));
-
   async function renderSheet(
     secondary: { secondaryLabel?: string; onSecondary?: () => void } = {},
   ) {
