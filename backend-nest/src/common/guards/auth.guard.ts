@@ -29,7 +29,6 @@ const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 interface AuthRequest extends Request {
   user?: AuthenticatedUser;
-  supabase?: AuthenticatedSupabaseClient;
 }
 
 @Injectable()
@@ -66,10 +65,9 @@ export class AuthGuard implements CanActivate {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_TOKEN_INVALID);
     }
 
-    let authenticatedUser: AuthenticatedUser;
+    let user: AuthenticatedUser;
     let supabase: AuthenticatedSupabaseClient;
     try {
-      supabase = this.supabaseService.createAuthenticatedClient(accessToken);
       const resolved = await resolveRequestUser(request, this.supabaseService);
 
       if (resolved.status === 'invalid') {
@@ -79,8 +77,13 @@ export class AuthGuard implements CanActivate {
         throw new BusinessException(ERROR_DEFINITIONS.USER_ACCOUNT_BLOCKED);
       }
 
-      const clientKey = this.#resolveClientKey(request, skipClientKey);
-      authenticatedUser = { ...resolved.user, clientKey };
+      supabase = resolved.supabase;
+      user = {
+        ...resolved.user,
+        clientKey: skipClientKey
+          ? Buffer.alloc(32, 0)
+          : this.#extractClientKey(request),
+      };
     } catch (error) {
       if (error instanceof BusinessException) {
         throw error;
@@ -88,28 +91,6 @@ export class AuthGuard implements CanActivate {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_UNAUTHORIZED);
     }
 
-    return this.#finishAuthentication(
-      request,
-      authenticatedUser,
-      supabase,
-      skipClientKey,
-      allowVaultBootstrap,
-    );
-  }
-
-  #resolveClientKey(request: AuthRequest, skipClientKey: boolean): Buffer {
-    return skipClientKey
-      ? Buffer.alloc(32, 0)
-      : this.#extractClientKey(request);
-  }
-
-  async #finishAuthentication(
-    request: AuthRequest,
-    user: AuthenticatedUser,
-    supabase: AuthenticatedSupabaseClient,
-    skipClientKey: boolean,
-    allowVaultBootstrap: boolean,
-  ): Promise<boolean> {
     const method = request.method?.toUpperCase();
     if (
       method &&
@@ -118,7 +99,7 @@ export class AuthGuard implements CanActivate {
       !allowVaultBootstrap
     ) {
       try {
-        await this.encryption.ensureUserDEK(user.id, user.clientKey);
+        await this.encryption.ensureDekFor(user);
       } catch (error) {
         user.clientKey.fill(0);
         throw error;
@@ -126,7 +107,6 @@ export class AuthGuard implements CanActivate {
     }
 
     request.user = user;
-    request.supabase = supabase;
     this.cls.set('user', user);
     this.cls.set('supabase', supabase);
     return true;

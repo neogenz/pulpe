@@ -17,16 +17,18 @@ const owner = {
   user_metadata: { currency: 'EUR' },
 };
 
+type EnsureDekFor = (user: { id: string; clientKey: Buffer }) => Promise<void>;
+
 async function runGuard({
   resource = RESOURCE,
   user = owner,
   mode = 'read_write',
-  ensureUserDEK = async () => {},
+  ensureDekFor = async () => {},
 }: {
   resource?: string;
   user?: object;
   mode?: string;
-  ensureUserDEK?: (userId: string, clientKey: Buffer) => Promise<void>;
+  ensureDekFor?: EnsureDekFor;
 } = {}) {
   const clientKey = Buffer.alloc(32, 7);
   const config = new ConfigService({
@@ -64,7 +66,7 @@ async function runGuard({
       },
       {
         provide: ENCRYPTION_PORT,
-        useValue: { ensureUserDEK, unwrapSecret: () => clientKey },
+        useValue: { ensureDekFor, unwrapSecret: () => clientKey },
       },
     ],
   }).compile();
@@ -129,16 +131,16 @@ describe('MCP connection of a request', () => {
   });
 
   it('refuses the key of another vault and wipes it', async () => {
-    const seen: Buffer[] = [];
+    const seen: Parameters<EnsureDekFor>[] = [];
     const { decision, request } = await runGuard({
-      ensureUserDEK: async (_, clientKey) => {
-        seen.push(clientKey);
+      ensureDekFor: async (...args) => {
+        seen.push(args);
         throw new Error('wrong vault');
       },
     });
 
     expect(decision).toMatchObject({ status: 401, message: 'Unauthorized' });
-    expect(seen).toEqual([Buffer.alloc(32)]);
+    expect(seen).toEqual([[{ id: 'owner', clientKey: Buffer.alloc(32) }]]);
     expect(request.user).toBeUndefined();
   });
 });

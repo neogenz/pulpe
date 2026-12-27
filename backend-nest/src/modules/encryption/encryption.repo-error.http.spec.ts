@@ -10,6 +10,7 @@ import {
   createMockPinoLogger,
 } from '@/test/test-mocks';
 import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ChangePinUseCase } from './application/change-pin.use-case';
 import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
@@ -25,7 +26,6 @@ const DB_CODE = 'XX000';
 const DB_MESSAGE = 'connection refused at host XYZ';
 const VAULT = {
   salt: 'aabbccddeeff00112233445566778899',
-  kdf_iterations: 600_000,
   wrapped_dek: null,
   key_check: null as string | null,
 };
@@ -55,26 +55,26 @@ async function send(
     RecoverWithRecoveryKeyUseCase,
     ChangePinUseCase,
   ];
-  app = await httpApp(
-    EncryptionController,
-    [
-      AesGcmCryptoService,
-      SupabaseEncryptionKeyRepository,
-      ...useCases,
-      ...[AesGcmCryptoService, ...useCases].map(({ name }) => ({
-        provide: getLoggerToken(name),
-        useValue: createMockPinoLogger(),
-      })),
-      { provide: RevokeConnectionUseCase, useValue: {} },
-      {
-        provide: SupabaseService,
-        useValue: { getServiceRoleClient: () => client },
-      },
-      { provide: ConfigService, useValue: config },
-    ],
+  app = await httpApp(EncryptionController, [
+    AesGcmCryptoService,
+    SupabaseEncryptionKeyRepository,
+    ...useCases,
+    ...[AesGcmCryptoService, ...useCases].map(({ name }) => ({
+      provide: getLoggerToken(name),
+      useValue: createMockPinoLogger(),
+    })),
+    { provide: RevokeConnectionUseCase, useValue: {} },
+    {
+      provide: SupabaseService,
+      useValue: { getServiceRoleClient: () => client },
+    },
     // No encrypted amount yet, so a recovery key may still be set up.
-    { supabase: { from: () => query().builder } },
-  );
+    {
+      provide: AuthenticatedSupabaseProvider,
+      useValue: { client: { from: () => query().builder } },
+    },
+    { provide: ConfigService, useValue: config },
+  ]);
   return request(app.getHttpServer())
     [method](`/api/v1/encryption/${path}`)
     .send(body);

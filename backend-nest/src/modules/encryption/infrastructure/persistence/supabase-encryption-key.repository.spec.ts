@@ -82,15 +82,15 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
   describe('reads', () => {
     it('reads the row of the user, the wrapped key only when it is needed', async () => {
-      const key = { salt: 'abc', kdf_iterations: 600_000, key_check: null };
+      const key = { salt: 'abc', key_check: null };
       const { repo, argsOf } = setup(row(key));
 
       expect(await repo.findSaltByUserId(USER_ID)).toEqual(key);
       expect(await repo.findByUserId(USER_ID)).toEqual(key as never);
 
       expect(argsOf('select')).toEqual([
-        ['salt, kdf_iterations, key_check'],
-        ['salt, kdf_iterations, wrapped_dek, key_check'],
+        ['salt, key_check'],
+        ['salt, wrapped_dek, key_check'],
       ]);
       expect(argsOf('eq')).toEqual([
         ['user_id', USER_ID],

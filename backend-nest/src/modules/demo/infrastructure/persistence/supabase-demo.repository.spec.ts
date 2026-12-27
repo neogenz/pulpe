@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'bun:test';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import { fakeEncryption } from '@/test/fake-encryption';
 import { buildDemoRows } from '../../domain/demo-rows';
 import { SupabaseDemoRepository } from './supabase-demo.repository';
 
@@ -45,14 +47,17 @@ function setup({
       }),
     }),
   };
-  const repo = new SupabaseDemoRepository({
-    ensureDemoUserDEK: async () => Buffer.alloc(32),
-    encryptAmount: (amount: number) => {
-      if (steps.length) throw new Error('encrypted after an await');
-      return `enc-${amount}`;
-    },
-  } as never);
-  const seed = () => repo.insertAll('user-1', rows, supabase as never);
+  const repo = new SupabaseDemoRepository(
+    { client: supabase } as unknown as AuthenticatedSupabaseProvider,
+    fakeEncryption({
+      ensureDemoUserDEK: async () => Buffer.alloc(32),
+      encryptAmount: (amount: number) => {
+        if (steps.length) throw new Error('encrypted after an await');
+        return `enc-${amount}`;
+      },
+    }),
+  );
+  const seed = () => repo.insertAll('user-1', rows);
   return { rows, steps, written, links, owners, seed };
 }
 

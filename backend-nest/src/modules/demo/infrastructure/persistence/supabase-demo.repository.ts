@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
@@ -11,15 +11,13 @@ import type { DemoRows } from '../../domain/demo-rows';
 @Injectable()
 export class SupabaseDemoRepository {
   constructor(
+    private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
   /** Writes with the client of the demo session, which owns every row. */
-  async insertAll(
-    userId: string,
-    rows: DemoRows,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<void> {
+  async insertAll(userId: string, rows: DemoRows): Promise<void> {
+    const supabase = this.supabaseProvider.client;
     const dek = await this.encryption.ensureDemoUserDEK(userId);
     const encrypt = (amount: number) =>
       this.encryption.encryptAmount(amount, dek);
@@ -65,7 +63,7 @@ export class SupabaseDemoRepository {
       supabase.from('transaction').insert(transactions).select('id'),
       'insertDemoTransactions',
     );
-    await this.#tagTransactions(userId, rows.transactionTags, supabase);
+    await this.#tagTransactions(userId, rows.transactionTags);
 
     // Goals and their links come last: when one is refused, the months stay.
     await insertedRows(
@@ -97,8 +95,8 @@ export class SupabaseDemoRepository {
   async #tagTransactions(
     userId: string,
     transactionTags: DemoRows['transactionTags'],
-    supabase: AuthenticatedSupabaseClient,
   ): Promise<void> {
+    const supabase = this.supabaseProvider.client;
     // PostgREST cannot filter on the lower+NFC expression of the unique index,
     // so the user's tags are compared here with the same key.
     const tagKey = (name: string) => name.normalize('NFC').toLowerCase();

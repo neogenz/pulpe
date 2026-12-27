@@ -141,10 +141,7 @@ export class SupabaseTransactionRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const insertRow = this.toInsertRow(input, encryptionKey);
 
     const { data: row, error } = await supabase
@@ -219,10 +216,7 @@ export class SupabaseTransactionRepository {
   ): Promise<Transaction> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {
@@ -464,10 +458,7 @@ export class SupabaseTransactionRepository {
     expectedRevision: number,
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     // The RPC takes no counterpart account, and its strict payload refuses the key.
     const { asset_id: _assetId, ...insertRow } = this.toInsertRow(
       input,
@@ -512,10 +503,7 @@ export class SupabaseTransactionRepository {
     expectedRevision: number,
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const updateRow = this.toUpdateRow(patch, encryptionKey);
     // `updated_at` belongs to the RPC, which stamps it under the lock. Feeding
     // it through the patch would let a client-side clock decide the ordering
@@ -731,9 +719,7 @@ export class SupabaseTransactionRepository {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
+      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
       kind: row.kind,
       transactionDate: row.transaction_date ?? null,
       recurrence: row.recurrence ?? null,

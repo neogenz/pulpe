@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { aBudgetLine, aBudgetLineRow } from '@/test/builders';
-import { fakeEncryption } from '@/test/fake-encryption';
+import { writeKeyEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
 import {
   createMockAuthenticatedUser,
@@ -16,7 +16,7 @@ import { SupabaseBudgetLineRepository } from './supabase-budget-line.repository'
 const user = createMockAuthenticatedUser({ id: 'user-1' });
 
 function setup(tables: Parameters<typeof fakeSupabase>[0]) {
-  const encryption = fakeEncryption();
+  const encryption = writeKeyEncryption();
   const logger = createMockPinoLogger();
   const repo = new SupabaseBudgetLineRepository(
     fakeSupabase(tables, user).provider,
@@ -217,10 +217,7 @@ describe('SupabaseBudgetLineRepository', () => {
       expect(insert.argsOf('insert')).toMatchObject([
         [{ budget_id: 'budget-1', name: 'Rent', amount: 'enc:1200' }],
       ]);
-      expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
-        'user-1',
-        user.clientKey,
-      );
+      expect(encryption.ensureDekFor).toHaveBeenCalledWith(user);
     });
 
     it('links the tags and returns them', async () => {

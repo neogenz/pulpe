@@ -23,6 +23,10 @@ import {
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '../../domain/encryption.constants';
+import type {
+  EncryptionPort,
+  VaultOwner,
+} from '../../domain/ports/encryption.port';
 import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
 import {
   ENCRYPTED_TABLES,
@@ -54,7 +58,7 @@ const safeErrorType = (error: unknown): string =>
   'UnknownError';
 
 @Injectable()
-export class AesGcmCryptoService {
+export class AesGcmCryptoService implements EncryptionPort {
   readonly #masterKey: Buffer;
   readonly #wrappingKey: Buffer;
   readonly #dekCache = new Map<string, CachedDEK>();
@@ -67,16 +71,10 @@ export class AesGcmCryptoService {
     repository: SupabaseEncryptionKeyRepository,
     @Optional() private readonly cls?: ClsService,
   ) {
-    const masterKeyHex = configService.get<string>('ENCRYPTION_MASTER_KEY');
-    if (!masterKeyHex) {
-      throw new Error('ENCRYPTION_MASTER_KEY must be defined');
-    }
-    this.#masterKey = Buffer.from(masterKeyHex, 'hex');
-    if (this.#masterKey.length !== KEY_LENGTH) {
-      throw new Error(
-        `ENCRYPTION_MASTER_KEY must be exactly ${KEY_LENGTH} bytes (${KEY_LENGTH * 2} hex chars), got ${this.#masterKey.length} bytes`,
-      );
-    }
+    this.#masterKey = Buffer.from(
+      configService.get<string>('ENCRYPTION_MASTER_KEY')!,
+      'hex',
+    );
     // Absent while MCP is off outside production (environment schema); wrapping
     // then refuses in #requireWrappingKey. Tests build the service by hand.
     this.#wrappingKey = Buffer.from(
@@ -102,62 +100,23 @@ export class AesGcmCryptoService {
   }
 
   encryptAmount(amount: number, dek: Buffer): string {
-    const plaintext = amount.toString();
-    const iv = randomBytes(IV_LENGTH);
-
-    const cipher = createCipheriv(ALGORITHM, dek, iv, {
-      authTagLength: AUTH_TAG_LENGTH,
-    });
-
-    const encrypted = Buffer.concat([
-      cipher.update(plaintext, 'utf8'),
-      cipher.final(),
-    ]);
-
-    const authTag = cipher.getAuthTag();
-
-    return Buffer.concat([iv, authTag, encrypted]).toString('base64');
+    return seal(Buffer.from(amount.toString(), 'utf8'), dek);
   }
 
   decryptAmount(ciphertext: string, dek: Buffer): number {
-    const payload = Buffer.from(ciphertext, 'base64');
-
-    const iv = payload.subarray(0, IV_LENGTH);
-    const authTag = payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);
-    const encrypted = payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH);
-
-    const decipher = createDecipheriv(ALGORITHM, dek, iv, {
-      authTagLength: AUTH_TAG_LENGTH,
-    });
-    decipher.setAuthTag(authTag);
-
-    const decrypted = Buffer.concat([
-      decipher.update(encrypted),
-      decipher.final(),
-    ]);
-
-    const value = parseFloat(decrypted.toString('utf8'));
+    const value = parseFloat(unseal(ciphertext, dek).toString('utf8'));
     if (Number.isNaN(value)) {
       throw new Error('Decrypted amount is not a valid number');
     }
     return value;
   }
 
-  tryDecryptAmount(
-    ciphertext: string,
+  tryDecryptAmount<Fallback extends number | null>(
+    ciphertext: string | null,
     dek: Buffer,
-    fallbackAmount: number,
-  ): number;
-  tryDecryptAmount(
-    ciphertext: string,
-    dek: Buffer,
-    fallbackAmount: null,
-  ): number | null;
-  tryDecryptAmount(
-    ciphertext: string,
-    dek: Buffer,
-    fallbackAmount: number | null,
-  ): number | null {
+    fallback: Fallback,
+  ): number | Fallback {
+    if (!ciphertext) return fallback;
     try {
       return this.decryptAmount(ciphertext, dek);
     } catch (error) {
@@ -173,7 +132,7 @@ export class AesGcmCryptoService {
         },
         'Decryption failed, using fallback amount — possible cross-DEK ciphertext or tamper',
       );
-      return fallbackAmount;
+      return fallback;
     }
   }
 
@@ -188,10 +147,8 @@ export class AesGcmCryptoService {
   } {
     return {
       ...row,
-      amount: row.amount ? this.tryDecryptAmount(row.amount, dek, 0) : 0,
-      original_amount: row.original_amount
-        ? this.tryDecryptAmount(row.original_amount, dek, null)
-        : null,
+      amount: this.tryDecryptAmount(row.amount, dek, 0),
+      original_amount: this.tryDecryptAmount(row.original_amount, dek, null),
     };
   }
 
@@ -289,11 +246,12 @@ export class AesGcmCryptoService {
     return dek;
   }
 
-  getDekFor(user: {
-    readonly id: string;
-    readonly clientKey: Buffer;
-  }): Promise<Buffer> {
-    return this.getUserDEK(user.id, user.clientKey);
+  getDekFor({ id, clientKey }: VaultOwner): Promise<Buffer> {
+    return this.getUserDEK(id, clientKey);
+  }
+
+  ensureDekFor({ id, clientKey }: VaultOwner): Promise<Buffer> {
+    return this.ensureUserDEK(id, clientKey);
   }
 
   async getUserSalt(
@@ -315,28 +273,11 @@ export class AesGcmCryptoService {
   }
 
   wrapDEK(dek: Buffer, recoveryKey: Buffer): string {
-    const iv = randomBytes(IV_LENGTH);
-    const cipher = createCipheriv(ALGORITHM, recoveryKey, iv, {
-      authTagLength: AUTH_TAG_LENGTH,
-    });
-    const encrypted = Buffer.concat([cipher.update(dek), cipher.final()]);
-    const authTag = cipher.getAuthTag();
-    return Buffer.concat([iv, authTag, encrypted]).toString('base64');
+    return seal(dek, recoveryKey);
   }
 
   unwrapDEK(wrappedDEK: string, recoveryKey: Buffer): Buffer {
-    const payload = Buffer.from(wrappedDEK, 'base64');
-    const iv = payload.subarray(0, IV_LENGTH);
-    const authTag = payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);
-    const encrypted = payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH);
-
-    const decipher = createDecipheriv(ALGORITHM, recoveryKey, iv, {
-      authTagLength: AUTH_TAG_LENGTH,
-    });
-    decipher.setAuthTag(authTag);
-
-    const dek = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-
+    const dek = unseal(wrappedDEK, recoveryKey);
     if (dek.length !== KEY_LENGTH) {
       throw new Error('Unwrapped DEK has invalid length');
     }
@@ -799,13 +740,8 @@ export class AesGcmCryptoService {
   }
 
   #invalidateUserDEKCache(userId: string): void {
-    for (const [key, entry] of this.#dekCache) {
-      if (key.startsWith(`${userId}:`)) {
-        if (Buffer.isBuffer(entry.dek)) {
-          entry.dek.fill(0);
-        }
-        this.#dekCache.delete(key);
-      }
+    for (const key of this.#dekCache.keys()) {
+      if (key.startsWith(`${userId}:`)) this.#evictCachedDEK(key);
     }
   }
 
@@ -896,6 +832,29 @@ export class AesGcmCryptoService {
     }
     return winner;
   }
+}
+
+/** base64(IV | tag | ciphertext): the layout of every stored amount and wrapped key. */
+function seal(plaintext: Buffer, key: Buffer): string {
+  const iv = randomBytes(IV_LENGTH);
+  const cipher = createCipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64');
+}
+
+function unseal(sealed: string, key: Buffer): Buffer {
+  const payload = Buffer.from(sealed, 'base64');
+  const iv = payload.subarray(0, IV_LENGTH);
+  const authTag = payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);
+  const encrypted = payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH);
+
+  const decipher = createDecipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
+  decipher.setAuthTag(authTag);
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]);
 }
 
 function encodeBase32(buffer: Buffer): string {

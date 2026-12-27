@@ -15,7 +15,7 @@ export class SupabaseEncryptionKeyRepository {
   /** What a key derivation needs. The wrapped key stays in the database. */
   async findSaltByUserId(userId: string) {
     const { data, error } = await this.#keys()
-      .select('salt, kdf_iterations, key_check')
+      .select('salt, key_check')
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw this.#failure(error, userId, 'findSaltByUserId');
@@ -24,7 +24,7 @@ export class SupabaseEncryptionKeyRepository {
 
   async findByUserId(userId: string) {
     const { data, error } = await this.#keys()
-      .select('salt, kdf_iterations, wrapped_dek, key_check')
+      .select('salt, wrapped_dek, key_check')
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw this.#failure(error, userId, 'findByUserId');

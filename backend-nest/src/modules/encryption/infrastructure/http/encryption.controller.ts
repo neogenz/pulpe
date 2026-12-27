@@ -23,10 +23,9 @@ import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import { AllowVaultBootstrap } from '@common/decorators/allow-vault-bootstrap.decorator';
 import {
   User,
-  SupabaseClient,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -49,9 +48,6 @@ import { ChangePinUseCase } from '../../application/change-pin.use-case';
 import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
 import { AesGcmCryptoService } from '../crypto/aes-gcm.crypto-service';
 
-const CLIENT_KEY_LENGTH = 32;
-const HEX_KEY_REGEX = /^[0-9a-f]{64}$/i;
-
 @ApiTags('Encryption')
 @ApiBearerAuth()
 @Controller({ path: 'encryption', version: '1' })
@@ -72,6 +68,7 @@ export class EncryptionController {
       'getVaultStatus'
     >,
     private readonly crypto: AesGcmCryptoService,
+    private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     private readonly validateUserKeyUseCase: ValidateUserKeyUseCase,
     private readonly setupRecoveryKeyUseCase: SetupRecoveryKeyUseCase,
     private readonly regenerateRecoveryKeyUseCase: RegenerateRecoveryKeyUseCase,
@@ -126,7 +123,7 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @Body() body: EncryptionValidateKeyRequestDto,
   ): Promise<void> {
-    const keyBuffer = this.#validateClientKeyHex(body.clientKey);
+    const keyBuffer = this.#clientKeyFrom(body.clientKey);
     try {
       await this.validateUserKeyUseCase.execute(user.id, keyBuffer);
     } finally {
@@ -150,12 +147,11 @@ export class EncryptionController {
   })
   async setupRecovery(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
   ): Promise<EncryptionSetupRecoveryResponseDto> {
     return this.setupRecoveryKeyUseCase.execute(
       user.id,
       user.clientKey,
-      supabase,
+      this.supabaseProvider.client,
     );
   }
 
@@ -197,21 +193,20 @@ export class EncryptionController {
   })
   async recover(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionRecoverRequestDto,
   ): Promise<EncryptionRecoverResponseDto> {
-    if (!body.recoveryKey?.trim()) {
+    if (!body.recoveryKey.trim()) {
       throw new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
     }
 
-    const newKeyBuffer = this.#validateClientKeyHex(body.newClientKey);
+    const newKeyBuffer = this.#clientKeyFrom(body.newClientKey);
 
     try {
       await this.recoverWithRecoveryKeyUseCase.execute(
         user.id,
         body.recoveryKey,
         newKeyBuffer,
-        supabase,
+        this.supabaseProvider.client,
         user.accessToken,
       );
     } finally {
@@ -248,8 +243,8 @@ export class EncryptionController {
 
   /**
    * PIN length (exactly 4 digits) is enforced client-side before PBKDF2 derivation.
-   * The backend only receives hex-encoded derived keys (64 chars) validated by
-   * {@link #validateClientKeyHex}. No raw PIN digits ever reach the server.
+   * The backend only receives hex-encoded derived keys (64 chars), checked by the
+   * request schema. No raw PIN digits ever reach the server.
    */
   @SkipClientKey()
   @Post('change-pin')
@@ -267,20 +262,19 @@ export class EncryptionController {
   })
   async changePin(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionChangePinRequestDto,
   ): Promise<EncryptionChangePinResponseDto> {
     let oldKeyBuffer: Buffer | undefined;
     let newKeyBuffer: Buffer | undefined;
 
     try {
-      oldKeyBuffer = this.#validateClientKeyHex(body.oldClientKey);
-      newKeyBuffer = this.#validateClientKeyHex(body.newClientKey);
+      oldKeyBuffer = this.#clientKeyFrom(body.oldClientKey);
+      newKeyBuffer = this.#clientKeyFrom(body.newClientKey);
       return await this.changePinUseCase.execute(
         user.id,
         oldKeyBuffer,
         newKeyBuffer,
-        supabase,
+        this.supabaseProvider.client,
         user.accessToken,
       );
     } finally {
@@ -289,19 +283,12 @@ export class EncryptionController {
     }
   }
 
-  #validateClientKeyHex(hex: string): Buffer {
-    if (!hex || !HEX_KEY_REGEX.test(hex)) {
+  /** The request schema checked the 64 hex characters; only the all-zero key is left to refuse. */
+  #clientKeyFrom(hex: string): Buffer {
+    const key = Buffer.from(hex, 'hex');
+    if (key.every((byte) => byte === 0)) {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_CLIENT_KEY_INVALID);
     }
-
-    const buffer = Buffer.from(hex, 'hex');
-    if (
-      buffer.length !== CLIENT_KEY_LENGTH ||
-      !buffer.some((byte) => byte !== 0)
-    ) {
-      throw new BusinessException(ERROR_DEFINITIONS.AUTH_CLIENT_KEY_INVALID);
-    }
-
-    return buffer;
+    return key;
   }
 }

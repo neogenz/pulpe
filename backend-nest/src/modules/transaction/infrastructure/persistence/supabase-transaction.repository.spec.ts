@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { aTransactionRow } from '@/test/builders';
-import { fakeEncryption } from '@/test/fake-encryption';
+import { writeKeyEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
 import {
   createMockAuthenticatedUser,
@@ -18,7 +18,7 @@ function setup(
   const repo = new SupabaseTransactionRepository(
     fakeSupabase(tables, createMockAuthenticatedUser({ id: 'user-1' }))
       .provider,
-    fakeEncryption(encryption),
+    writeKeyEncryption(encryption),
     logger,
   );
   return { repo, logger };
@@ -613,7 +613,7 @@ describe('SupabaseTransactionRepository', () => {
 
       const updated = await repo.updateWithdrawal(
         'txn-1',
-        { name: 'Retrait Maison', kind: 'income' },
+        { name: 'Retrait Maison', amount: 450, kind: 'income' },
         7,
       );
 
@@ -623,7 +623,7 @@ describe('SupabaseTransactionRepository', () => {
           {
             p_transaction_id: 'txn-1',
             p_expected_revision: 7,
-            p_patch: { name: 'Retrait Maison' },
+            p_patch: { name: 'Retrait Maison', amount: 'enc:450' },
           },
         ],
       ]);

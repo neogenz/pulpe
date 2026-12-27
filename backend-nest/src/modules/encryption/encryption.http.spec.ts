@@ -13,6 +13,7 @@ import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { ChangePinUseCase } from './application/change-pin.use-case';
 import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
@@ -82,31 +83,25 @@ const useCases = [
 let app: INestApplication;
 
 beforeAll(async () => {
-  app = await httpApp(
-    EncryptionController,
-    [
-      {
-        provide: SupabaseEncryptionKeyRepository,
-        useValue: { getVaultStatus: getVaultStatus.execute },
+  app = await httpApp(EncryptionController, [
+    {
+      provide: SupabaseEncryptionKeyRepository,
+      useValue: { getVaultStatus: getVaultStatus.execute },
+    },
+    {
+      provide: AesGcmCryptoService,
+      useValue: {
+        getUserSalt: getUserSalt.execute,
+        verifyRecoveryKey: verifyRecoveryKey.execute,
       },
-      {
-        provide: AesGcmCryptoService,
-        useValue: {
-          getUserSalt: getUserSalt.execute,
-          verifyRecoveryKey: verifyRecoveryKey.execute,
-        },
-      },
-      { provide: ValidateUserKeyUseCase, useValue: validateUserKey },
-      { provide: SetupRecoveryKeyUseCase, useValue: setupRecoveryKey },
-      {
-        provide: RegenerateRecoveryKeyUseCase,
-        useValue: regenerateRecoveryKey,
-      },
-      { provide: RecoverWithRecoveryKeyUseCase, useValue: recover },
-      { provide: ChangePinUseCase, useValue: changePin },
-    ],
-    { supabase: SUPABASE },
-  );
+    },
+    { provide: AuthenticatedSupabaseProvider, useValue: { client: SUPABASE } },
+    { provide: ValidateUserKeyUseCase, useValue: validateUserKey },
+    { provide: SetupRecoveryKeyUseCase, useValue: setupRecoveryKey },
+    { provide: RegenerateRecoveryKeyUseCase, useValue: regenerateRecoveryKey },
+    { provide: RecoverWithRecoveryKeyUseCase, useValue: recover },
+    { provide: ChangePinUseCase, useValue: changePin },
+  ]);
 });
 
 afterAll(async () => {
@@ -200,6 +195,8 @@ describe('Encryption HTTP pipeline', () => {
     ['validate-key', {}],
     ['validate-key', { clientKey: 123 }],
     ['validate-key', { clientKey: 'not-valid-hex' }],
+    ['validate-key', { clientKey: 'ab'.repeat(31) }],
+    ['validate-key', { clientKey: `${KEY}ab` }],
     ['change-pin', {}],
     ['change-pin', { newClientKey: OTHER_KEY }],
     ['change-pin', { oldClientKey: KEY }],

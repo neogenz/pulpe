@@ -28,7 +28,9 @@ describe('AuthGuard', () => {
   let _supabaseService: SupabaseService;
   let _reflector: Reflector;
   let mockSupabaseClient: MockSupabaseClient;
-  let ensureUserDEK: ReturnType<typeof mock>;
+  let createAuthenticatedClient: ReturnType<typeof mock>;
+  let clsSet: ReturnType<typeof mock>;
+  let ensureDekFor: ReturnType<typeof mock>;
   let skipClientKey: boolean;
   let allowVaultBootstrap: boolean;
 
@@ -36,8 +38,9 @@ describe('AuthGuard', () => {
     const { mockClient } = createMockSupabaseClient();
     mockSupabaseClient = mockClient;
 
+    createAuthenticatedClient = mock(() => mockSupabaseClient as any);
     const mockSupabaseService = {
-      createAuthenticatedClient: () => mockSupabaseClient as any,
+      createAuthenticatedClient,
       getServiceRoleClient: () => mockSupabaseClient as any,
     };
 
@@ -52,11 +55,12 @@ describe('AuthGuard', () => {
       },
     };
 
+    clsSet = mock(() => {});
     const mockClsService = {
       get: () => false,
-      set: () => {},
+      set: clsSet,
     };
-    ensureUserDEK = mock(() => Promise.resolve(Buffer.alloc(32)));
+    ensureDekFor = mock(() => Promise.resolve(Buffer.alloc(32)));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -79,7 +83,7 @@ describe('AuthGuard', () => {
         },
         {
           provide: ENCRYPTION_PORT,
-          useValue: { ensureUserDEK },
+          useValue: { ensureDekFor },
         },
       ],
     }).compile();
@@ -220,7 +224,7 @@ describe('AuthGuard', () => {
       mockSupabaseClient.auth.getUser = originalGetUser;
     });
 
-    it('should set user and supabase client on request when authenticated', async () => {
+    it('should put the user on the request, and the user with its client in CLS', async () => {
       // Arrange
       const mockUser = createMockAuthenticatedUser({
         accessToken: 'valid-token',
@@ -254,11 +258,13 @@ describe('AuthGuard', () => {
 
       // Assert
       expect(result).toBe(true);
-      expect(mockRequest).toHaveProperty('user');
-      expect(mockRequest).toHaveProperty('supabase');
       expect(
         (mockRequest as typeof mockRequest & { user: unknown }).user,
       ).toEqual(mockUser);
+      expect(clsSet.mock.calls).toEqual([
+        ['user', mockUser],
+        ['supabase', mockSupabaseClient],
+      ]);
     });
 
     it.each([
@@ -293,6 +299,7 @@ describe('AuthGuard', () => {
         await authGuard.canActivate(context).catch(() => undefined);
 
         expect(getUser).toHaveBeenCalledTimes(expectedCalls);
+        expect(createAuthenticatedClient).toHaveBeenCalledTimes(expectedCalls);
       },
     );
 
@@ -395,7 +402,7 @@ describe('AuthGuard', () => {
           },
           {
             provide: ENCRYPTION_PORT,
-            useValue: { ensureUserDEK },
+            useValue: { ensureDekFor },
           },
         ],
       }).compile();
@@ -551,13 +558,13 @@ describe('AuthGuard', () => {
         createContextWithClientKey('ab'.repeat(32), 'POST'),
       );
 
-      expect(ensureUserDEK).not.toHaveBeenCalled();
+      expect(ensureDekFor).not.toHaveBeenCalled();
     });
 
     it('should reject an authenticated mutation when the vault key is stale', async () => {
       const mockUser = createMockAuthenticatedUser();
       mockSupabaseClient.setMockData(mockUser).setMockError(null);
-      ensureUserDEK.mockRejectedValue(
+      ensureDekFor.mockRejectedValue(
         new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
       );
 
@@ -568,11 +575,9 @@ describe('AuthGuard', () => {
       ).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
       });
-      expect(ensureUserDEK).toHaveBeenCalledWith(
-        mockUser.id,
-        expect.any(Buffer),
-      );
-      expect(ensureUserDEK.mock.calls[0]?.[1]).toEqual(Buffer.alloc(32));
+      expect(ensureDekFor.mock.calls).toMatchObject([
+        [{ id: mockUser.id, clientKey: Buffer.alloc(32) }],
+      ]);
     });
   });
 });

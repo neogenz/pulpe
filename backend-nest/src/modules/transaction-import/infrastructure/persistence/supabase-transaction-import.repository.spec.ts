@@ -54,10 +54,7 @@ describe('SupabaseTransactionImportRepository', () => {
       COMPTE_COURANT_ID,
     );
 
-    expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
-      'user-1',
-      user.clientKey,
-    );
+    expect(encryption.ensureDekFor).toHaveBeenCalledWith(user);
     expect(insert.argsOf('insert')).toEqual([
       [
         [

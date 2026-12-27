@@ -141,9 +141,8 @@ export class SupabaseTransactionImportRepository {
     defaultAccountId: string | null,
   ): Promise<void> {
     if (planned.length === 0) return;
-    const user = this.supabaseProvider.user;
 
-    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
+    const dek = await this.encryption.ensureDekFor(this.supabaseProvider.user);
     const rows: TransactionInsert[] = planned.map((entry) => ({
       budget_id: budgetId,
       budget_line_id: entry.budgetLineId,

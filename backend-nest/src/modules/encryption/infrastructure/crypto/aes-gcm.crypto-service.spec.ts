@@ -24,7 +24,6 @@ const isWiped = (key: Buffer) => key.every((byte) => byte === 0);
 
 interface KeyRow {
   salt: string;
-  kdf_iterations: number;
   wrapped_dek: string | null;
   key_check: string | null;
 }
@@ -33,7 +32,6 @@ interface KeyRow {
 function keyRepository(initial: Partial<KeyRow> | null) {
   let row: KeyRow | null = initial && {
     salt: SALT,
-    kdf_iterations: 600_000,
     wrapped_dek: null,
     key_check: null,
     ...initial,
@@ -154,21 +152,6 @@ async function vaultWithRecoveryKey() {
 }
 
 describe('AesGcmCryptoService', () => {
-  it.each([
-    ['is missing', undefined],
-    ['is empty', ''],
-    ['is not 32 bytes long', 'a1'.repeat(16)],
-  ])('refuses to start when the master key %s', (_case, masterKey) => {
-    expect(
-      () =>
-        new AesGcmCryptoService(
-          createMockPinoLogger(),
-          createMockConfigService({ ENCRYPTION_MASTER_KEY: masterKey }),
-          keyRepository({}) as unknown as SupabaseEncryptionKeyRepository,
-        ),
-    ).toThrow('ENCRYPTION_MASTER_KEY must be');
-  });
-
   // Written once with the code in production: a change of layout, derivation or
   // alphabet that breaks one of these locks people out of their own data.
   it('still opens a vault, an amount and a recovery key stored earlier', async () => {
@@ -285,6 +268,26 @@ describe('AesGcmCryptoService', () => {
       ]);
     });
 
+    it('takes neither a wrapped key for an amount nor an amount for a key', () => {
+      const wrapped = service.wrapDEK(Buffer.from('no number'), dek);
+      const amount = service.encryptAmount(100, dek);
+
+      expect(() => service.decryptAmount(wrapped, dek)).toThrow('valid number');
+      expect(() => service.unwrapDEK(amount, dek)).toThrow('invalid length');
+    });
+
+    it.each([null, ''])(
+      'falls back on the absent amount %j silently',
+      (absent) => {
+        logger.warn.mockClear();
+
+        expect(service.tryDecryptAmount(absent, dek, 0)).toBe(0);
+        expect(service.tryDecryptAmount(absent, dek, null)).toBeNull();
+
+        expect(logger.warn).not.toHaveBeenCalled();
+      },
+    );
+
     it('decrypts the two amounts of a row, and keeps its other fields', () => {
       const row = {
         id: 'x',
@@ -328,7 +331,7 @@ describe('AesGcmCryptoService', () => {
       const { service, keys } = build({ row: null });
 
       await expect(
-        service.ensureUserDEK(USER, CLIENT_KEY),
+        service.ensureDekFor({ id: USER, clientKey: CLIENT_KEY }),
       ).rejects.toMatchObject(KEY_REFUSED);
 
       expect(keys.upsertSalt.mock.calls as unknown[][]).toEqual([

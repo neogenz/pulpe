@@ -7,7 +7,7 @@ import {
   setSystemTime,
 } from 'bun:test';
 import { aBudgetLineRow, aBudgetRow, aTransactionRow } from '@/test/builders';
-import { fakeEncryption } from '@/test/fake-encryption';
+import { writeKeyEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { SupabaseBudgetRepository } from './supabase-budget.repository';
@@ -19,7 +19,7 @@ function setup(
   const user = createMockAuthenticatedUser({ id: 'user-1', payDayOfMonth });
   return new SupabaseBudgetRepository(
     fakeSupabase(tables, user).provider,
-    fakeEncryption(),
+    writeKeyEncryption(),
   );
 }
 
@@ -413,6 +413,18 @@ describe('SupabaseBudgetRepository', () => {
     expect(movements.argsOf('order')).toEqual([
       ['transaction_date', { ascending: false }],
       ['id', { ascending: true }],
+    ]);
+  });
+
+  it('persistEndingBalance writes the balance encrypted', async () => {
+    const update = query();
+    const repo = setup({ monthly_budget: [update] });
+
+    await repo.persistEndingBalance('budget-1', 42);
+
+    expect(update.calls as unknown[]).toEqual([
+      ['update', [{ ending_balance: 'enc:42' }]],
+      ['eq', ['id', 'budget-1']],
     ]);
   });
 

@@ -18,7 +18,7 @@ export type AuthenticatedSupabaseClient = SupabaseClient<Database>;
 export class SupabaseService {
   #supabaseUrl: string;
   #supabaseAnonKey: string;
-  #supabaseServiceKey?: string;
+  #supabaseServiceKey: string;
   #global: { fetch?: typeof fetch };
 
   constructor(private readonly configService: ConfigService) {
@@ -28,11 +28,7 @@ export class SupabaseService {
       this.configService.get<string>('SUPABASE_ANON_KEY')!;
     this.#supabaseServiceKey = this.configService.get<string>(
       'SUPABASE_SERVICE_ROLE_KEY',
-    );
-
-    if (!this.#supabaseUrl || !this.#supabaseAnonKey) {
-      throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be defined');
-    }
+    )!;
   }
 
   /**
@@ -79,10 +75,6 @@ export class SupabaseService {
    * Get a service role client for admin operations
    */
   getServiceRoleClient(): SupabaseClient<Database> {
-    if (!this.#supabaseServiceKey) {
-      throw new Error('Service role key not configured');
-    }
-
     return createClient<Database>(this.#supabaseUrl, this.#supabaseServiceKey, {
       auth: SERVER_AUTH_OPTIONS,
       global: this.#global,

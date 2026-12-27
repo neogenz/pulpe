@@ -45,14 +45,12 @@ const signIn = (emailByToken: Record<string, string>): Provider[] => [
   },
   { provide: getLoggerToken(AuthGuard.name), useValue: createMockPinoLogger() },
   { provide: ClsService, useValue: { set: () => {} } },
-  { provide: ENCRYPTION_PORT, useValue: { ensureUserDEK: () => {} } },
+  { provide: ENCRYPTION_PORT, useValue: { ensureDekFor: () => {} } },
 ];
 
 interface HttpAppOptions {
   /** Runs the real AuthGuard, which signs in these bearer tokens only. */
   emailByToken?: Record<string, string>;
-  /** The request-scoped client of the fake guard. */
-  supabase?: unknown;
   errorFilter?: boolean;
   imports?: ModuleMetadata['imports'];
 }
@@ -64,12 +62,7 @@ interface HttpAppOptions {
 export async function httpApp(
   controller: Type,
   providers: Provider[],
-  {
-    emailByToken,
-    supabase = {},
-    errorFilter = true,
-    imports = [],
-  }: HttpAppOptions = {},
+  { emailByToken, errorFilter = true, imports = [] }: HttpAppOptions = {},
 ): Promise<INestApplication> {
   const logger = createMockPinoLogger() as unknown as PinoLogger;
   const builder = Test.createTestingModule({
@@ -94,7 +87,7 @@ export async function httpApp(
     builder.overrideGuard(AuthGuard).useValue({
       canActivate: (context: ExecutionContext) => {
         const user = createMockAuthenticatedUser({ id: HTTP_USER_ID });
-        Object.assign(context.switchToHttp().getRequest(), { user, supabase });
+        Object.assign(context.switchToHttp().getRequest(), { user });
         return true;
       },
     });

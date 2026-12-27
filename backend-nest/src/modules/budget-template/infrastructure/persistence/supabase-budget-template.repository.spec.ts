@@ -192,11 +192,8 @@ describe('SupabaseBudgetTemplateRepository', () => {
           },
         ],
       ]);
-      expect(encryption.ensureUserDEK).toHaveBeenCalledTimes(1);
-      expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
-        'user-1',
-        user.clientKey,
-      );
+      expect(encryption.ensureDekFor).toHaveBeenCalledTimes(1);
+      expect(encryption.ensureDekFor).toHaveBeenCalledWith(user);
       expect(result.template.id).toBe('template-1');
       expect(result.lines).toMatchObject([
         { name: 'assurance', amount: 100, tagIds: [] },
@@ -267,7 +264,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
           },
         ],
       ]);
-      expect(encryption.ensureUserDEK).toHaveBeenCalledTimes(1);
+      expect(encryption.ensureDekFor).toHaveBeenCalledTimes(1);
       expect(read.argsOf('in')).toEqual([['id', [LINE_ONE_ID, LINE_TWO_ID]]]);
       expect(result).toMatchObject({
         affectedBudgetIds: [BUDGET_ID],

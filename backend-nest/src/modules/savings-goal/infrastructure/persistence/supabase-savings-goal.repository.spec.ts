@@ -3,7 +3,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { aSavingsGoalRow, aTransactionRow } from '@/test/builders';
-import { fakeEncryption } from '@/test/fake-encryption';
+import { writeKeyEncryption } from '@/test/fake-encryption';
 import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { SupabaseSavingsGoalRepository } from './supabase-savings-goal.repository';
@@ -14,7 +14,7 @@ function setup(
   tables: Parameters<typeof fakeSupabase>[0],
   overrides: Partial<EncryptionPort> = {},
 ) {
-  const encryption = fakeEncryption(overrides);
+  const encryption = writeKeyEncryption(overrides);
   const repo = new SupabaseSavingsGoalRepository(
     fakeSupabase(tables, user).provider,
     encryption,
@@ -294,10 +294,7 @@ describe('SupabaseSavingsGoalRepository', () => {
 
     expect(update.argsOf('update')).toEqual([[written]]);
     expect(update.argsOf('eq')).toEqual([['id', 'goal-1']]);
-    expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
-      'user-1',
-      user.clientKey,
-    );
+    expect(encryption.ensureDekFor).toHaveBeenCalledWith(user);
   });
 
   describe('findLedger', () => {
@@ -386,9 +383,9 @@ describe('SupabaseSavingsGoalRepository', () => {
     });
 
     it.each([
-      ['lines', { lines: Array(1000).fill(LEDGER_ROW.lines[0]) }],
+      ['cut lines', { lines: Array(1000).fill(LEDGER_ROW.lines[0]) }],
       [
-        'movements of one line',
+        'the cut movements of one line',
         {
           lines: [
             {
@@ -401,21 +398,39 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       ],
       [
-        'withdrawals',
+        'cut withdrawals',
         { withdrawals: Array(1000).fill(LEDGER_ROW.withdrawals[0]) },
       ],
-    ])(
-      'refuses to compute a balance on %s PostgREST has cut',
-      async (_label, cut) => {
-        const { repo } = setup({
-          savings_goal: [query(row({ ...LEDGER_ROW, ...cut }))],
-        });
+      [
+        'a line without an amount',
+        { lines: [{ ...LEDGER_ROW.lines[0], amount: null }] },
+      ],
+      [
+        'a movement without an amount',
+        {
+          lines: [
+            {
+              ...LEDGER_ROW.lines[0],
+              transactions: [
+                { ...LEDGER_ROW.lines[0].transactions[0], amount: null },
+              ],
+            },
+          ],
+        },
+      ],
+      [
+        'a withdrawal without an amount',
+        { withdrawals: [{ ...LEDGER_ROW.withdrawals[0], amount: null }] },
+      ],
+    ])('refuses to compute a balance on %s', async (_label, broken) => {
+      const { repo } = setup({
+        savings_goal: [query(row({ ...LEDGER_ROW, ...broken }))],
+      });
 
-        await expect(repo.findLedger('goal-1')).rejects.toMatchObject({
-          code: 'ERR_SAVINGS_GOAL_FETCH_FAILED',
-        });
-      },
-    );
+      await expect(repo.findLedger('goal-1')).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_FETCH_FAILED',
+      });
+    });
   });
 
   it('findLedgers reads every goal of the user, newest first', async () => {
@@ -554,10 +569,7 @@ describe('SupabaseSavingsGoalRepository', () => {
       updatedLines: [],
       touchedBudgetIds: [BUDGET_ID],
     });
-    expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
-      'user-1',
-      user.clientKey,
-    );
+    expect(encryption.ensureDekFor).toHaveBeenCalledWith(user);
     const goalOnly = { year: 2026, destination: 'goal_only' };
     expect(apply.argsOf('rpc')).toEqual([
       [

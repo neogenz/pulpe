@@ -14,8 +14,7 @@ export const fakeEncryption = (
 ): EncryptionPort =>
   ({
     getDekFor: mock(async () => Buffer.alloc(32)),
-    getUserDEK: mock(async () => Buffer.alloc(32)),
-    ensureUserDEK: mock(async () => Buffer.alloc(32)),
+    ensureDekFor: mock(async () => Buffer.alloc(32)),
     encryptAmount: mock((amount: number) => `enc:${amount}`),
     decryptAmount: mock((cipher: string) => {
       const amount = decode(cipher, null);
@@ -37,3 +36,18 @@ export const fakeEncryption = (
     ),
     ...overrides,
   }) as unknown as EncryptionPort;
+
+const READ_KEY = Buffer.alloc(32, 1);
+
+/** Same double, but an amount encrypted with the key of `getDekFor` fails the test. */
+export const writeKeyEncryption = (
+  overrides: Partial<EncryptionPort> = {},
+): EncryptionPort =>
+  fakeEncryption({
+    getDekFor: mock(async () => READ_KEY),
+    encryptAmount: mock((amount: number, dek: Buffer) => {
+      if (dek === READ_KEY) throw new Error('Encrypted with the read key');
+      return `enc:${amount}`;
+    }),
+    ...overrides,
+  });

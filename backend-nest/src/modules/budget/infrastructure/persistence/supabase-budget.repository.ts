@@ -759,8 +759,7 @@ export class SupabaseBudgetRepository {
     endingBalance: number,
   ): Promise<void> {
     const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
-    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
+    const dek = await this.encryption.ensureDekFor(this.supabaseProvider.user);
     const encryptedBalance = this.encryption.encryptAmount(endingBalance, dek);
 
     const { error } = await supabase

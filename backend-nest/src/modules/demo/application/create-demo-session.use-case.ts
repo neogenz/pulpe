@@ -32,18 +32,15 @@ export class CreateDemoSessionUseCase {
       throw err;
     }
 
-    const supabase = this.supabaseService.createAuthenticatedClient(
-      session.access_token,
-    );
     this.creds.bindDemoUserToRequest(
       userId,
       email,
       session.access_token,
-      supabase,
+      this.supabaseService.createAuthenticatedClient(session.access_token),
     );
 
     try {
-      await this.generateDemoData.execute(userId, supabase);
+      await this.generateDemoData.execute(userId);
     } catch (err) {
       this.logger.warn(
         // The production `err` serializer keeps name, code and stack frames

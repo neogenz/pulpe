@@ -297,10 +297,7 @@ export class SupabaseBudgetTemplateRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const validated = parseRpcPayload(
       createTemplateLinesRpcPayloadSchema,
       input.lines.map((line) => ({
@@ -381,10 +378,7 @@ export class SupabaseBudgetTemplateRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
       this.toApplyRpcLines(input.updatedLines, encryptionKey),

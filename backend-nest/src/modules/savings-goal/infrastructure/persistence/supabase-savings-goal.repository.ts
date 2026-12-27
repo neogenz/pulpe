@@ -245,10 +245,7 @@ export class SupabaseSavingsGoalRepository {
   async insert(input: SavingsGoalCreateInput): Promise<SavingsGoal> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const row = this.toInsertRow(input, user.id, encryptionKey);
 
     const { data, error } = await supabase
@@ -273,10 +270,7 @@ export class SupabaseSavingsGoalRepository {
   ): Promise<SavingsGoal> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     const { data, error } = await supabase
@@ -496,8 +490,21 @@ export class SupabaseSavingsGoalRepository {
       row.plan_withdrawals,
     ]);
 
-    const decrypt = (amount: string | null) =>
-      this.encryption.tryDecryptAmount(amount, dek, 0);
+    const decrypt = (amount: string | null) => {
+      // The balance authorizes withdrawals: a missing amount must not count as 0.
+      if (amount === null) {
+        throw new BusinessException(
+          ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+          undefined,
+          {
+            operation: 'getSavingsGoalLedger',
+            entityId: row.id,
+            reason: 'a row without an amount',
+          },
+        );
+      }
+      return this.encryption.tryDecryptAmount(amount, dek, 0);
+    };
     return {
       goal: this.toEntity(row, dek),
       balanceRevision: row.balance_revision,
@@ -641,10 +648,7 @@ export class SupabaseSavingsGoalRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const lineUpdates = monthAdjustments.map(({ budgetLineId, amount }) => ({
       budget_line_id: budgetLineId,
       amount: this.encryption.encryptAmount(amount, encryptionKey),
@@ -735,10 +739,7 @@ export class SupabaseSavingsGoalRepository {
     command: SavingsGoalTargetDateReconciliationCommand,
   ): Promise<SavingsGoalTargetDateReconciliationResult> {
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const patchPayload = parseRpcPayload(
       reconcileSavingsGoalTargetDatePatchSchema,
       this.toUpdateRow(command.patch, encryptionKey),
@@ -864,13 +865,11 @@ export class SupabaseSavingsGoalRepository {
       separated: line.account_id !== null && separatedIds.has(line.account_id),
       transactions: line.transactions.map((transaction) => ({
         ...decrypt(transaction),
-        originalAmount: transaction.originalAmount
-          ? this.encryption.tryDecryptAmount(
-              transaction.originalAmount,
-              dek,
-              null,
-            )
-          : null,
+        originalAmount: this.encryption.tryDecryptAmount(
+          transaction.originalAmount,
+          dek,
+          null,
+        ),
         originalCurrency: parseCurrency(transaction.originalCurrency) ?? null,
         targetCurrency: parseCurrency(transaction.targetCurrency) ?? null,
         // L'aperçu de suppression ne projette que les transactions ALLOUÉES aux
@@ -936,19 +935,20 @@ export class SupabaseSavingsGoalRepository {
       status: row.status,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-      originalTargetAmount: row.original_target_amount
-        ? (this.encryption.tryDecryptAmount(
-            row.original_target_amount,
-            dek,
-            null,
-          ) ?? undefined)
-        : undefined,
+      originalTargetAmount:
+        this.encryption.tryDecryptAmount(
+          row.original_target_amount,
+          dek,
+          null,
+        ) ?? undefined,
       originalCurrency: parseCurrency(row.original_currency),
       targetCurrency: parseCurrency(row.target_currency),
       exchangeRate: row.exchange_rate ?? undefined,
-      initialAmount: row.initial_amount
-        ? this.encryption.tryDecryptAmount(row.initial_amount, dek, null)
-        : null,
+      initialAmount: this.encryption.tryDecryptAmount(
+        row.initial_amount,
+        dek,
+        null,
+      ),
     };
   }
 

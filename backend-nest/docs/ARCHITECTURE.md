@@ -130,7 +130,7 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 ```
 backend-nest/src/common/
 ├── guards/          # AuthGuard — stores user + supabase in CLS
-├── decorators/      # @User(), @SupabaseClient() (legacy back-compat)
+├── decorators/      # @User(), and the guard switches (@SkipClientKey(), ...)
 ├── interceptors/    # Client-key cleanup
 ├── filters/         # GlobalExceptionFilter — only place logger.error is called
 ├── exceptions/      # BusinessException

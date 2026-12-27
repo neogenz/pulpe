@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { describeWithDatabase, ok } from '@/test/integration-harness';
-import { fakeEncryption } from '@/test/fake-encryption';
+import { writeKeyEncryption } from '@/test/fake-encryption';
 import { createMockPinoLogger } from '@/test/test-mocks';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
 import { ClientKeyAlreadyUsedError } from './domain/client-key-already-used.error';
@@ -104,7 +104,7 @@ describeWithDatabase(
 
       repository = new SupabaseBudgetLineRepository(
         user.provider,
-        fakeEncryption(),
+        writeKeyEncryption(),
         logger,
       );
     });

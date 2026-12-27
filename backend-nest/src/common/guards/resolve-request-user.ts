@@ -1,10 +1,21 @@
+import type { User } from '@supabase/supabase-js';
 import type { Request } from 'express';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { resolvePayDayOfMonth } from '@common/utils/pay-day';
-import type { SupabaseService } from '@modules/supabase/supabase.service';
+import type {
+  AuthenticatedSupabaseClient,
+  SupabaseService,
+} from '@modules/supabase/supabase.service';
+
+/** Without the vault key: each guard adds the one it read. */
+type UserWithoutKey = Omit<AuthenticatedUser, 'clientKey'>;
 
 export type RequestUser =
-  | { status: 'authenticated'; user: Omit<AuthenticatedUser, 'clientKey'> }
+  | {
+      status: 'authenticated';
+      user: UserWithoutKey;
+      supabase: AuthenticatedSupabaseClient;
+    }
   | { status: 'invalid' }
   | { status: 'blocked' };
 
@@ -15,9 +26,22 @@ export function bearerToken(request: Request): string | undefined {
   return type === 'Bearer' ? token : undefined;
 }
 
+export const toAuthenticatedUser = (
+  user: User,
+  accessToken: string,
+): UserWithoutKey => ({
+  id: user.id,
+  email: user.email ?? '',
+  firstName: user.user_metadata?.firstName,
+  lastName: user.user_metadata?.lastName,
+  payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
+  currency: user.user_metadata?.currency,
+  accessToken,
+});
+
 /**
- * Who the request's token belongs to, asked once for UserThrottlerGuard and
- * AuthGuard together.
+ * Who the request's token belongs to and the client that carries it, asked once
+ * for UserThrottlerGuard and AuthGuard together.
  */
 export async function resolveRequestUser(
   request: Request,
@@ -29,10 +53,11 @@ export async function resolveRequestUser(
   const token = bearerToken(request);
   if (!token) return { status: 'invalid' };
 
+  const supabase = supabaseService.createAuthenticatedClient(token);
   const {
     data: { user },
     error,
-  } = await supabaseService.createAuthenticatedClient(token).auth.getUser();
+  } = await supabase.auth.getUser();
 
   // getUser returns network and 5xx failures instead of throwing them: they say
   // nothing about the token, so the next guard must ask again.
@@ -45,15 +70,8 @@ export async function resolveRequestUser(
         ? { status: 'blocked' }
         : {
             status: 'authenticated',
-            user: {
-              id: user.id,
-              email: user.email ?? '',
-              firstName: user.user_metadata?.firstName,
-              lastName: user.user_metadata?.lastName,
-              payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
-              currency: user.user_metadata?.currency,
-              accessToken: token,
-            },
+            user: toAuthenticatedUser(user, token),
+            supabase,
           };
   settled.set(request, resolved);
   return resolved;

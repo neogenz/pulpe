@@ -1,6 +1,6 @@
 # 0008 — Encryption service decomposition
 
-**Status:** Accepted, except the dependency-cruiser exception and the three use cases that only forwarded a call, gone since [ADR-0020](0020-class-as-injection-token.md)
+**Status:** Accepted, except the dependency-cruiser exception and the three use cases that only forwarded a call, gone since [ADR-0020](0020-class-as-injection-token.md); the port's `ensureUserDEK` is `ensureDekFor(user)` since 2026-12-27
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 

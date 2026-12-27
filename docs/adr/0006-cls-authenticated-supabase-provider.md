@@ -1,6 +1,6 @@
 # 0006 — CLS-based authenticated Supabase provider
 
-**Status:** Accepted
+**Status:** Accepted, except the `@SupabaseClient()` decorator, gone since 2026-12-27: the encryption controller and the demo repository read `AuthenticatedSupabaseProvider` too
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 

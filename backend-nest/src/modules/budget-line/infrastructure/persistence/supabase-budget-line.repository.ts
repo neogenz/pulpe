@@ -154,8 +154,7 @@ export class SupabaseBudgetLineRepository {
         amount: line.amount,
         consumed: row.transaction.reduce(
           (sum, { amount }) =>
-            sum +
-            (amount ? this.encryption.tryDecryptAmount(amount, dek, 0) : 0),
+            sum + this.encryption.tryDecryptAmount(amount, dek, 0),
           0,
         ),
         transactionCount: row.transaction.length,
@@ -251,10 +250,7 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const insertRow = this.toInsertRow(input, encryptionKey);
 
     const { data: row, error } = await supabase
@@ -336,10 +332,7 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const rpcLines = inputs.map((input) =>
       this.toSpreadRpcLine(input, encryptionKey),
     );
@@ -425,10 +418,7 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const rows = [inputs.income, inputs.saving].map((input) => ({
       ...this.toInsertRow(input, encryptionKey),
       savings_withdrawal_group_id: groupId,
@@ -525,10 +515,7 @@ export class SupabaseBudgetLineRepository {
   async update(id: string, patch: BudgetLineUpdatePatch): Promise<BudgetLine> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
+    const encryptionKey = await this.encryption.ensureDekFor(user);
     const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {

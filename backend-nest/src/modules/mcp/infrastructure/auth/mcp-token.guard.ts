@@ -9,11 +9,10 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import type { User } from '@supabase/supabase-js';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { resolvePayDayOfMonth } from '@common/utils/pay-day';
+import { toAuthenticatedUser } from '@common/guards/resolve-request-user';
 import {
   SupabaseService,
   type AuthenticatedSupabaseClient,
@@ -85,35 +84,22 @@ export class McpTokenGuard implements CanActivate {
     };
     // No `request.user` yet: ClientKeyCleanupInterceptor cannot zero this key.
     try {
-      await this.encryption.ensureUserDEK(user.id, connection.clientKey);
+      await this.encryption.ensureDekFor({
+        id: user.id,
+        clientKey: connection.clientKey,
+      });
     } catch {
       connection.clientKey.fill(0);
       throw this.#unauthorized(response, 'vault');
     }
 
-    this.#attachRequest(request, user, token, connection, supabase);
-    return true;
-  }
-
-  #attachRequest(
-    request: McpRequest,
-    user: User,
-    token: string,
-    connection: ActiveMcpConnection,
-    supabase: AuthenticatedSupabaseClient,
-  ): void {
     request.user = {
-      id: user.id,
-      email: user.email!,
-      firstName: user.user_metadata?.firstName,
-      lastName: user.user_metadata?.lastName,
-      accessToken: token,
+      ...toAuthenticatedUser(user, token),
       clientKey: connection.clientKey,
-      payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
-      currency: user.user_metadata?.currency,
     };
     request.supabase = supabase;
     request.mcpConnection = connection;
+    return true;
   }
 
   /** What `McpOAuthProvider.verifyAccessToken` found: a live grant, read once per request. */
