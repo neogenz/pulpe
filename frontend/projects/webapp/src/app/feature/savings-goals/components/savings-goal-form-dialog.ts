@@ -27,7 +27,7 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { addMonths, endOfMonth, format, parse } from 'date-fns';
+import { addMonths, endOfMonth, parse } from 'date-fns';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   CURRENCY_METADATA,
@@ -36,6 +36,7 @@ import {
   NAME_MAX_LENGTH,
   savingsGoalStatusSchema,
   suggestedMonthlyContribution,
+  toIsoDate,
   type SavingsGoal,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -43,6 +44,7 @@ import { touchedFieldErrors } from '@core/validators';
 import {
   buildSavingsGoalCreate,
   buildSavingsGoalUpdate,
+  inputNumber,
   type SavingsGoalFormValue,
 } from './savings-goal-form-dialog.schema';
 import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
@@ -51,22 +53,10 @@ export interface SavingsGoalFormDialogData {
   goal?: SavingsGoal;
 }
 
-const ISO_DATE = 'yyyy-MM-dd';
-
-function todayIso(): string {
-  return format(new Date(), ISO_DATE);
-}
-
 function isoToDate(value: string): Date | null {
   if (!value) return null;
-  const parsed = parse(value, ISO_DATE, new Date());
+  const parsed = parse(value, 'yyyy-MM-dd', new Date());
   return isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function inputNumber(value: string): number | null {
-  if (value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 @Component({
@@ -347,7 +337,7 @@ export class SavingsGoalFormDialog {
   protected readonly maxDate = endOfMonth(
     addMonths(new Date(), MAX_SAVINGS_GOAL_PLAN_PERIODS - 1),
   );
-  readonly #maxTargetDateIso = format(this.maxDate, ISO_DATE);
+  readonly #maxTargetDateIso = toIsoDate(this.maxDate);
   protected readonly currencySymbol = computed(
     () => CURRENCY_METADATA[this.#settings.currency()].symbol,
   );
@@ -398,7 +388,7 @@ export class SavingsGoalFormDialog {
       // ACTIVE) — allow the UNCHANGED original date so status/name/amount edits
       // aren't blocked. Only a new past date (create, or a changed date) fails.
       if (v === this.#data.goal?.targetDate) return null;
-      if (v < todayIso()) return { kind: 'pastDate' };
+      if (v < toIsoDate(new Date())) return { kind: 'pastDate' };
       return v <= this.#maxTargetDateIso ? null : { kind: 'tooFar' };
     });
   });
@@ -488,10 +478,8 @@ export class SavingsGoalFormDialog {
   );
 
   protected onMonthlyContributionInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value;
-    const parsed = Number(raw);
     this.#monthlyContributionOverride.set(
-      raw === '' || !Number.isFinite(parsed) ? null : parsed,
+      inputNumber((event.target as HTMLInputElement).value),
     );
   }
 
@@ -499,7 +487,7 @@ export class SavingsGoalFormDialog {
     const date = event.value;
     this.model.update((m) => ({
       ...m,
-      targetDate: date ? format(date, ISO_DATE) : '',
+      targetDate: date ? toIsoDate(date) : '',
     }));
     // Mark the field touched so validation messages can surface.
     this.goalForm.targetDate().markAsTouched();
@@ -509,7 +497,7 @@ export class SavingsGoalFormDialog {
     const date = event.value;
     this.model.update((model) => ({
       ...model,
-      startDate: date ? format(date, ISO_DATE) : '',
+      startDate: date ? toIsoDate(date) : '',
     }));
     this.goalForm.startDate().markAsTouched();
   }

@@ -202,11 +202,6 @@ interface AddBudgetLineModel {
                 <span>{{ 'saving' | transactionLabel }}</span>
               </mat-option>
             </mat-select>
-            @if (kindErrors().required) {
-              <mat-error>{{
-                'budget.forecastTypeRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           @if (isSpreadAvailable()) {
@@ -563,7 +558,7 @@ export class AddBudgetLineDialog {
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
     maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
-    required(path.kind, { message: 'budget.forecastTypeRequired' });
+    required(path.kind);
   });
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
@@ -610,10 +605,6 @@ export class AddBudgetLineDialog {
     () => this.addForm.name,
     'required',
     'minLength',
-  );
-  protected readonly kindErrors = touchedFieldErrors(
-    () => this.addForm.kind,
-    'required',
   );
 
   // ── Spread (PUL-17) state ──

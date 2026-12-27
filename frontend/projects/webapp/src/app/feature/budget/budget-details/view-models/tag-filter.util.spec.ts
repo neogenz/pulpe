@@ -3,6 +3,7 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
+import { createBudgetLineTableItem } from './budget-item-data-builder';
 import { collectPresentTagIds, filterTableRowsByTags } from './tag-filter.util';
 import type {
   BudgetLineTableItem,
@@ -11,16 +12,10 @@ import type {
 } from './table-items.view-model';
 
 function lineRow(id: string, tagIds: string[]): BudgetLineTableItem {
-  return {
-    data: createMockBudgetLine({ id, tagIds }),
-    metadata: {
-      itemType: 'budget_line',
-      cumulativeBalance: 0,
-      kindIcon: 'circle',
-      allocationLabel: 'Ajouter',
-      displayName: id,
-    },
-  };
+  return createBudgetLineTableItem({
+    budgetLine: createMockBudgetLine({ id, tagIds }),
+    transactions: [],
+  });
 }
 
 function groupHeader(
@@ -32,7 +27,6 @@ function groupHeader(
       itemType: 'group_header',
       groupKind,
       groupLabel: groupKind,
-      groupIcon: 'folder',
       itemCount,
     },
   };

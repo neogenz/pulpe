@@ -52,7 +52,7 @@ describe('TemplateListItem', () => {
 
     detailsButton?.click();
 
-    expect(showDetails).toHaveBeenCalledWith(templateViewModel);
+    expect(showDetails).toHaveBeenCalledOnce();
     expect(selectTemplate).not.toHaveBeenCalled();
   });
 });

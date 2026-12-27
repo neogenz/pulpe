@@ -19,7 +19,6 @@
   </h2>
   <button
     matIconButton
-    class="help-button"
     (click)="openGuide()"
     [disabled]="isRecording()"
     [attr.aria-label]="'currentMonth.reconcile.guide.help' | transloco"
@@ -42,7 +41,7 @@
 <mat-dialog-content #scrollContent class="reconcile-content">
   @switch (step()) { @case (1) {
   <section data-testid="reconcile-accounts-step">
-    <p class="step-label m-0 mt-3 text-sm text-on-surface-variant">
+    <p class="m-0 mt-3 text-sm text-on-surface-variant">
       {{ 'currentMonth.reconcile.accounts.stepLabel' | transloco }}
     </p>
     <h3
@@ -100,8 +99,7 @@
     [oweTotal]="oweTotal()"
     [isShowingOthers]="isShowingOthers()"
     [isBusy]="isBusy()"
-    (check)="check($event)"
-    (uncheck)="uncheck($event)"
+    (toggled)="toggle($event)"
     (takeGapMatch)="takeGapMatch($event)"
     (removeOwe)="removeOwe()"
     (viewOthers)="showOthers()"

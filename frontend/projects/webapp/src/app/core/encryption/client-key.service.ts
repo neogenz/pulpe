@@ -19,21 +19,16 @@ export class ClientKeyService {
   readonly needsServerValidation = this.#needsServerValidation.asReadonly();
 
   initialize(): void {
-    // Try session storage first (per-tab, but can be stale in multi-tab scenarios:
-    // user changes vault code in tab A, tab B still has the old key)
-    const sessionKey = this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION);
-    if (sessionKey) {
-      this.#clientKeyHex.set(sessionKey);
-      this.#needsServerValidation.set(!this.#isValidationCacheValid());
-      return;
-    }
+    const key =
+      // Try session storage first (per-tab, but can be stale in multi-tab scenarios:
+      // user changes vault code in tab A, tab B still has the old key)
+      this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION) ??
+      // Fall back to local storage ("remember device" — may be stale after vault code change on another device)
+      this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
+    if (!key) return;
 
-    // Fall back to local storage ("remember device" — may be stale after vault code change on another device)
-    const localKey = this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
-    if (localKey) {
-      this.#clientKeyHex.set(localKey);
-      this.#needsServerValidation.set(!this.#isValidationCacheValid());
-    }
+    this.#clientKeyHex.set(key);
+    this.#needsServerValidation.set(!this.#isValidationCacheValid());
   }
 
   markValidated(): void {
@@ -42,7 +37,11 @@ export class ClientKeyService {
   }
 
   setDirectKey(keyHex: string, useLocalStorage = false): void {
-    this.#setAndPersist(keyHex, useLocalStorage);
+    if (!isValidClientKeyHex(keyHex)) {
+      throw new Error('Invalid client key hex');
+    }
+    this.#clientKeyHex.set(keyHex);
+    this.#persist(keyHex, useLocalStorage);
   }
 
   clearPreservingDeviceTrust(): void {
@@ -55,14 +54,6 @@ export class ClientKeyService {
   clear(): void {
     this.clearPreservingDeviceTrust();
     this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
-  }
-
-  #setAndPersist(keyHex: string, useLocalStorage: boolean): void {
-    if (!isValidClientKeyHex(keyHex)) {
-      throw new Error('Invalid client key hex');
-    }
-    this.#clientKeyHex.set(keyHex);
-    this.#persist(keyHex, useLocalStorage);
   }
 
   #isValidationCacheValid(): boolean {

@@ -9,7 +9,7 @@ import {
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AuthSessionService, AuthStore } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -154,7 +154,6 @@ export default class ResetPassword {
   readonly #authStore = inject(AuthStore);
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
-  readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
   protected readonly errorMessage = signal('');
@@ -193,23 +192,12 @@ export default class ResetPassword {
 
     const { newPassword } = this.form().value();
 
-    try {
-      const passwordResult =
-        await this.#authSession.updatePassword(newPassword);
-      if (!passwordResult.success) {
-        this.errorMessage.set(
-          passwordResult.error ||
-            this.#transloco.translate('auth.resetPassword.errorDefault'),
-        );
-        return;
-      }
+    const result = await this.#authSession.updatePassword(newPassword);
 
+    if (result.success) {
       this.#router.navigate(['/', ROUTES.DASHBOARD]);
-    } catch (error) {
-      this.#logger.error('Reset password failed:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

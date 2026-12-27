@@ -1103,27 +1103,6 @@ describe('SavingsGoalDetailPage', () => {
     expect(mockStore.applyPlan).not.toHaveBeenCalled();
   });
 
-  it('formats the recovery projection in CHF with actionable cents', async () => {
-    progressSig.set(
-      createMockSavingsGoalProgress({
-        required: 175.345,
-        months: [makePlanMonth()],
-      }),
-    );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
-    fixture.detectChanges();
-
-    triggerRepairPreview();
-    await fixture.whenStable();
-
-    expect(mockDialogs.openApplyPlan).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mode: 'creation',
-        verdict: 'Projection après création : 4’675.35 CHF',
-      }),
-    );
-  });
-
   it('formats the recovery projection in EUR with actionable cents', async () => {
     currencySig.set('EUR');
     progressSig.set(
@@ -1522,7 +1501,6 @@ describe('SavingsGoalDetailPage', () => {
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',
-      injector: expect.anything(),
     });
     expect(mockDialog.open.mock.calls[0][1]).not.toHaveProperty('height');
     expect(mockStore.deleteGoal).toHaveBeenCalledWith(

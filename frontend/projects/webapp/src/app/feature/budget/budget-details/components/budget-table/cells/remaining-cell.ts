@@ -10,22 +10,22 @@ import type { BudgetLineTableItem } from '../../../view-models/table-items.view-
   selector: 'pulpe-remaining-cell',
   imports: [Amount, MatProgressBarModule, TranslocoPipe],
   template: `
-    @if (line().consumption?.hasTransactions) {
-      @let remaining = line().data.amount - line().consumption!.consumed;
+    @if (line().consumption.hasTransactions) {
+      @let remaining = line().data.amount - line().consumption.consumed;
 
       <div class="flex min-h-8 flex-col items-end justify-center gap-1">
         <div class="flex flex-col items-center">
           <span
             class="ph-no-capture text-body-medium font-semibold"
             [class.text-financial-warning]="
-              line().consumption!.consumptionState === 'near-limit'
+              line().consumption.consumptionState === 'near-limit'
             "
             [class.text-financial-over-budget]="
-              line().consumption!.consumptionState === 'over-budget'
+              line().consumption.consumptionState === 'over-budget'
             "
           >
             <pulpe-amount [value]="remaining" [currency]="currency()" />
-            @if (line().consumption!.consumptionState === 'over-budget') {
+            @if (line().consumption.consumptionState === 'over-budget') {
               <span class="text-label-small font-normal ml-1">{{
                 'budgetLine.exceeded' | transloco
               }}</span>
@@ -34,15 +34,15 @@ import type { BudgetLineTableItem } from '../../../view-models/table-items.view-
           <mat-progress-bar
             mode="determinate"
             [value]="
-              line().consumption!.percentage > 100
+              line().consumption.percentage > 100
                 ? 100
-                : line().consumption!.percentage
+                : line().consumption.percentage
             "
             [class.near-limit-bar]="
-              line().consumption!.consumptionState === 'near-limit'
+              line().consumption.consumptionState === 'near-limit'
             "
             [class.over-budget-bar]="
-              line().consumption!.consumptionState === 'over-budget'
+              line().consumption.consumptionState === 'over-budget'
             "
             class="h-1.5! w-24! rounded-full"
           />

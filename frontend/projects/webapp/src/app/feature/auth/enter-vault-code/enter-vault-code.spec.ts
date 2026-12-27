@@ -76,15 +76,6 @@ describe('EnterVaultCode', () => {
     navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
 
-  function fillFormViaDom(code: string): void {
-    const input = fixture.nativeElement.querySelector(
-      '[data-testid="vault-code-input"]',
-    ) as HTMLInputElement;
-    input.value = code;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-  }
-
   function getVaultCodeInput(): HTMLInputElement {
     return fixture.nativeElement.querySelector(
       '[data-testid="vault-code-input"]',
@@ -132,53 +123,28 @@ describe('EnterVaultCode', () => {
     });
   });
 
-  describe('Form Validation', () => {
-    it('should be invalid when vaultCode is empty', () => {
-      fillFormViaDom('');
-      expect(component['form']().valid()).toBe(false);
-    });
+  it.each([
+    ['', ['required']],
+    ['123', ['minLength']],
+    ['abcd', ['pattern']],
+    ['1234', []],
+  ])('should check the PIN "%s"', (pin, errors) => {
+    component['form'].vaultCode().value.set(pin);
 
-    it('should be invalid when vaultCode is too short', () => {
-      fillFormViaDom('123');
-      expect(component['form']().valid()).toBe(false);
-    });
-
-    it('should be valid when vaultCode is exactly 4 digits', () => {
-      component['form'].vaultCode().value.set('1234');
-      expect(component['form']().valid()).toBe(true);
-    });
-
-    it('should be invalid for non-numeric vaultCode', () => {
-      fillFormViaDom('abcd');
-      expect(component['form']().valid()).toBe(false);
-    });
+    expect(
+      component['form']
+        .vaultCode()
+        .errors()
+        .map((error) => error.kind),
+    ).toEqual(errors);
   });
 
-  describe('Auto-submit', () => {
-    it('should auto-submit when 4 digits are entered', async () => {
-      component['form'].vaultCode().value.set('1234');
-      fixture.detectChanges();
-      await fixture.whenStable();
+  it('should wait for the fourth digit before it checks the PIN', async () => {
+    component['form'].vaultCode().value.set('123');
+    fixture.detectChanges();
+    await fixture.whenStable();
 
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.getSalt$).toHaveBeenCalled(),
-      );
-    });
-
-    it('should not auto-submit for less than 4 digits', async () => {
-      component['form'].vaultCode().value.set('123');
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      expect(mockEncryptionApi.getSalt$).not.toHaveBeenCalled();
-    });
-
-    it('should not render a submit button', () => {
-      const submitButton = fixture.nativeElement.querySelector(
-        '[data-testid="enter-vault-code-submit-button"]',
-      );
-      expect(submitButton).toBeNull();
-    });
+    expect(mockEncryptionApi.getSalt$).not.toHaveBeenCalled();
   });
 
   async function triggerAutoSubmit(): Promise<void> {
@@ -187,263 +153,112 @@ describe('EnterVaultCode', () => {
     await fixture.whenStable();
   }
 
-  describe('onSubmit - Valid Form', () => {
-    it('should call getSalt$ to get encryption salt', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.getSalt$).toHaveBeenCalled(),
-      );
-    });
+  it('should check the PIN on its fourth digit, keep its key and open the dashboard', async () => {
+    await triggerAutoSubmit();
 
-    it('should call deriveClientKey with vault code and salt', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(deriveClientKeySpy).toHaveBeenCalledWith(
-          '1234',
-          'salt-value',
-          100000,
-        ),
-      );
-    });
-
-    it('should call validateKey$ with derived client key', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.validateKey$).toHaveBeenCalledWith(
-          'abcd'.repeat(16),
-        ),
-      );
-    });
-
-    it('should call setDirectKey with derived client key and rememberDevice value', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
-          'abcd'.repeat(16),
-          false,
-        ),
-      );
-    });
-
-    it('should use localStorage when rememberDevice is checked', async () => {
-      const checkbox = fixture.nativeElement.querySelector(
-        '[data-testid="remember-device-checkbox"] input',
-      ) as HTMLInputElement;
-      checkbox.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
-          'abcd'.repeat(16),
-          true,
-        ),
-      );
-    });
-
-    it('should navigate to dashboard after successful submission', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
-      );
-    });
-
-    it('should capture pin_entered on successful submission', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
-          ANALYTICS_EVENTS.PIN_ENTERED,
-        ),
-      );
-    });
-
-    it('should lock the field while the code is checked', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
-      await triggerAutoSubmit();
-      await fixture.whenStable();
-
-      expect(getVaultCodeInput().disabled).toBe(true);
-    });
-
-    it('should reset isSubmitting after onSubmit completes', async () => {
-      await triggerAutoSubmit();
-      await vi.waitFor(() =>
-        expect(component['form']().submitting()).toBe(false),
-      );
-    });
+    await vi.waitFor(() =>
+      expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
+    );
+    expect(deriveClientKeySpy).toHaveBeenCalledWith(
+      '1234',
+      'salt-value',
+      100000,
+    );
+    expect(mockEncryptionApi.validateKey$).toHaveBeenCalledWith(
+      'abcd'.repeat(16),
+    );
+    expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
+      'abcd'.repeat(16),
+      false,
+    );
+    expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
+      ANALYTICS_EVENTS.PIN_ENTERED,
+    );
   });
 
-  describe('onSubmit - Error Handling', () => {
-    it('should show error message on submission failure', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(() => new Error('Network error')),
-      );
-      await triggerAutoSubmit();
+  it('should keep the key on the device once the box is ticked', async () => {
+    const checkbox = fixture.nativeElement.querySelector(
+      '[data-testid="remember-device-checkbox"] input',
+    ) as HTMLInputElement;
+    checkbox.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
 
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          "Quelque chose n'a pas fonctionné",
-        ),
-      );
-    });
+    await triggerAutoSubmit();
 
-    it('should not navigate on error', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(() => new Error('Network error')),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
-      expect(navigateSpy).not.toHaveBeenCalled();
-    });
-
-    it('should not call captureEvent when submission fails', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(() => new Error('Network error')),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
-      expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
-    });
+    await vi.waitFor(() =>
+      expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
+        'abcd'.repeat(16),
+        true,
+      ),
+    );
   });
 
-  describe('onSubmit - Error recovery', () => {
-    it('should clear PIN value after a submission error', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(() => new Error('Network error')),
-      );
+  it('should lock the field while the code is checked', async () => {
+    mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
+    await triggerAutoSubmit();
+    await fixture.whenStable();
+
+    expect(getVaultCodeInput().disabled).toBe(true);
+  });
+
+  it.each([
+    [
+      'a wrong PIN',
+      new ApiError(
+        'Client key verification failed',
+        API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED,
+        400,
+        null,
+      ),
+      'Code PIN incorrect — réessaie',
+    ],
+    [
+      'a refused request',
+      new ApiError('Bad Request', undefined, 400, null),
+      'Ce code ne semble pas correct',
+    ],
+    [
+      'too many tries',
+      new ApiError('Too Many Requests', undefined, 429, null),
+      'Trop de tentatives, patiente quelques minutes',
+    ],
+    [
+      'a server error',
+      new ApiError('Server error', undefined, 500, null),
+      "Quelque chose n'a pas fonctionné",
+    ],
+    [
+      'a lost connection',
+      new Error('Network error'),
+      "Quelque chose n'a pas fonctionné",
+    ],
+  ])(
+    'should explain %s, empty the field and keep the vault closed',
+    async (_label, error, message) => {
+      mockEncryptionApi.validateKey$.mockReturnValue(throwError(() => error));
       await triggerAutoSubmit();
 
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
-
+      await vi.waitFor(() => expect(shownError()).toContain(message));
       expect(component['form'].vaultCode().value()).toBe('');
-    });
-
-    it('should allow retry after error (error then re-enter succeeds)', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValueOnce(
-        throwError(() => new Error('Network error')),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
-
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        of({ salt: 'salt-value', kdfIterations: 100000 }),
-      );
-
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
-      );
-    });
-  });
-
-  describe('onSubmit - HTTP errors', () => {
-    it('should show specific error when validateKey$ returns HTTP 400', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(shownError()).toContain('Ce code ne semble pas correct'),
-      );
-    });
-
-    it('should not store key or navigate when validateKey$ returns HTTP 400', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Ce code ne semble pas correct',
-        ),
-      );
       expect(mockClientKeyService.setDirectKey).not.toHaveBeenCalled();
+      expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
-    });
+    },
+  );
 
-    it('should show generic error when getSalt$ returns HTTP 500', async () => {
-      mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(() => new ApiError('Server Error', undefined, 500, null)),
-      );
-      await triggerAutoSubmit();
+  it('should accept the PIN typed again after an error', async () => {
+    mockEncryptionApi.getSalt$.mockReturnValueOnce(
+      throwError(() => new Error('Network error')),
+    );
+    await triggerAutoSubmit();
+    await vi.waitFor(() => expect(shownError()).toBeTruthy());
 
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          "Quelque chose n'a pas fonctionné",
-        ),
-      );
-    });
+    await triggerAutoSubmit();
 
-    it('should show rate-limit error when validateKey$ returns HTTP 429', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () => new ApiError('Too Many Requests', undefined, 429, null),
-        ),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(shownError()).toBe(
-          'Trop de tentatives, patiente quelques minutes',
-        ),
-      );
-    });
-  });
-
-  describe('onSubmit - ApiError handling', () => {
-    it('should show precise incorrect PIN error when validateKey$ throws ApiError with ERR_ENCRYPTION_KEY_CHECK_FAILED', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              'Client key verification failed',
-              API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED,
-              400,
-              null,
-            ),
-        ),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toBe(
-          'Code PIN incorrect — réessaie',
-        ),
-      );
-    });
-
-    it('should keep generic message when validateKey$ throws ApiError 400 without key-check code', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(() => new ApiError('Bad request', 'ERR_INVALID', 400, null)),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Ce code ne semble pas correct',
-        ),
-      );
-    });
-
-    it('should show generic error when validateKey$ throws ApiError with status 500', async () => {
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(() => new ApiError('Server error', undefined, 500, null)),
-      );
-      await triggerAutoSubmit();
-
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          "Quelque chose n'a pas fonctionné",
-        ),
-      );
-    });
+    await vi.waitFor(() =>
+      expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
+    );
   });
 
   it('should sign out from the logout button, once', async () => {

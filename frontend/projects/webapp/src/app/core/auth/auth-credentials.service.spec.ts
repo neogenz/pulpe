@@ -147,10 +147,11 @@ describe('AuthCredentialsService', () => {
         'password',
       );
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBe(
-        "Ton compte est programmé pour suppression le 26.02.2026. Si c'est une erreur, contacte le support.",
-      );
+      expect(result).toEqual({
+        success: false,
+        error:
+          "Ton compte est programmé pour suppression le 26.02.2026. Si c'est une erreur, contacte le support.",
+      });
     });
 
     it('should ignore a client-owned scheduledDeletionAt value', async () => {

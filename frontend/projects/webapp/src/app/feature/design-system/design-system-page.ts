@@ -71,6 +71,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedExpenses]="1100"
               [realizedPercentage]="28"
               [elapsedDayOfPeriod]="15"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -87,6 +88,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedExpenses]="2900"
               [realizedPercentage]="73"
               [elapsedDayOfPeriod]="23"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -104,6 +106,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedPercentage]="90"
               [elapsedDayOfPeriod]="27"
               [paceStatus]="'tight'"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -121,6 +124,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedPercentage]="0"
               [elapsedDayOfPeriod]="12"
               [planExceedsAvailable]="true"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>

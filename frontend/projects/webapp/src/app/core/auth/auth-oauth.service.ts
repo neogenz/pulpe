@@ -9,7 +9,7 @@ import { isE2EMode } from './e2e-window';
 
 export type OAuthProvider = 'google' | 'apple';
 
-export interface OAuthUserMetadata {
+interface OAuthUserMetadata {
   givenName?: string;
   fullName?: string;
 }

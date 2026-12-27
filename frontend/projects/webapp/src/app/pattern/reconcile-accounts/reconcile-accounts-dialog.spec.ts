@@ -116,9 +116,7 @@ async function setup(
     recordAdjustment?: ReconcileAccountsDialogData['recordAdjustment'];
     /** My accounts in « Mon patrimoine »; left out, the feature is off. */
     accounts?: Asset[];
-    recordSnapshots?: AssetApi['recordSnapshots$'];
     showGuide?: boolean;
-    defaultAccountId?: string | null;
     /** Names and sides remembered on this device. */
     free?: { name: string; side: 'own' | 'owe' }[];
     /** What the reasons sheet answers. */
@@ -186,19 +184,10 @@ async function setup(
   };
   const assetApi = {
     update$: vi.fn(() => of({ success: true as const, data: UBS })),
-    create$: vi.fn(() => of({ success: true as const, data: UBS })),
-    createCategory$: vi.fn(),
     getNetWorth$: vi.fn(() =>
       of(netWorthResponse(options.reread?.() ?? options.separated ?? [])),
     ),
-    recordSnapshots$: vi.fn(
-      options.recordSnapshots ??
-        (() =>
-          of({
-            success: true as const,
-            data: { recordedAt: '2026-11-03T10:00:00.000Z' },
-          })),
-    ),
+    recordSnapshots$: vi.fn(),
   };
   const budgetApi = {
     earlierSeparatedMovements$: vi.fn(() => {
@@ -239,7 +228,6 @@ async function setup(
         useValue: {
           payDayOfMonth: signal(options.payDayOfMonth ?? null),
           currency: signal('CHF'),
-          defaultAccountId: signal(options.defaultAccountId ?? null),
         },
       },
     ],
@@ -573,7 +561,6 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(view.allByTestId('reconcile-account-row')).toHaveLength(1);
       expect(view.assetApi.update$).not.toHaveBeenCalled();
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
     });
 
     it('should keep account names out of everything session replay records', async () => {
@@ -1839,26 +1826,6 @@ describe('ReconcileAccountsDialog', () => {
     });
   });
 
-  describe('followed accounts', () => {
-    it('should save the followed accounts once when the dialog goes without close(), as on browser back', async () => {
-      const view = await setup({
-        realized: { balance: 300, available: 900 },
-        accounts: [UBS, POSTFINANCE],
-      });
-      await view.click(view.byTestId('reconcile-remove-button'));
-      await view.type(view.byTestId('reconcile-amount-input'), '300');
-      await view.click(view.byTestId('reconcile-next-button'));
-      await view.click(view.byTestId('reconcile-finish-button'));
-
-      view.fixture.destroy();
-
-      expect(view.assetApi.update$).toHaveBeenCalledExactlyOnceWith(UBS_ID, {
-        inPulpe: false,
-      });
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-    });
-  });
-
   describe('more on the accounts', () => {
     it('should add one « Je dois » row on two presses before step 1 shows', async () => {
       const view = await setup({ realized: { balance: 900, available: 900 } });
@@ -2210,9 +2177,6 @@ describe('ReconcileAccountsDialog', () => {
           .allByTestId<HTMLInputElement>('reconcile-amount-input')
           .map((input) => input.value),
       ).toEqual(['', '', '']);
-      expect(view.host.textContent).not.toContain(
-        'Mis à jour dans Mon patrimoine',
-      );
       expect(view.host.textContent).toContain(
         'Tout ce que tu dois, achats récents compris. Pas ta limite.',
       );
@@ -2245,20 +2209,6 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
     });
 
-    it('should write no balance when the accounts are already up to date', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        realized: { ...REALIZED, balance: 12340 },
-      });
-      await compareOn(view, { 0: '12340' });
-
-      await view.click(view.byTestId('reconcile-finish-button'));
-
-      expect(view.data.recordAdjustment).not.toHaveBeenCalled();
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-    });
-
     it('should stop following an account whose row is removed', async () => {
       const view = await setup({
         accounts: [UBS, POSTFINANCE],
@@ -2277,29 +2227,12 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
         inPulpe: false,
       });
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
     });
 
-    it('should create nothing in Mon patrimoine for a free row, whatever it holds', async () => {
-      const view = await setup({
-        free: [{ name: 'Neon', side: 'own' }],
-        realized: { ...REALIZED, balance: 300 },
-      });
-      await compareOn(view, { 0: '300' });
-
-      await view.click(view.byTestId('reconcile-finish-button'));
-      await view.render();
-
-      expect(view.assetApi.create$).not.toHaveBeenCalled();
-      expect(view.assetApi.update$).not.toHaveBeenCalled();
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-    });
-
-    it('should offer no select, no switch and no Mon patrimoine row when the feature is off', async () => {
+    it('should show no Mon patrimoine row when the feature is off', async () => {
       const view = await setup();
 
       expect(view.byTestId('reconcile-row-name')).toBeNull();
-      expect(view.byTestId('reconcile-add-to-net-worth-toggle')).toBeNull();
     });
 
     it.each([
@@ -2344,20 +2277,6 @@ describe('ReconcileAccountsDialog', () => {
       },
     );
 
-    it('should write no snapshot when only free rows are filled', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        free: [{ name: 'Cash', side: 'own' }],
-        realized: { ...REALIZED, balance: 50 },
-      });
-      await compareOn(view, { 1: '50' });
-
-      await view.click(view.byTestId('reconcile-finish-button'));
-
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-    });
-
     it('should end the same way and say so in a toast when the followed accounts are not kept', async () => {
       const view = await setup({
         accounts: [UBS, POSTFINANCE],
@@ -2382,40 +2301,6 @@ describe('ReconcileAccountsDialog', () => {
         { adjustment_kind: 'income' },
       );
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('should write no snapshot when the adjustment is refused', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        recordAdjustment: vi.fn().mockResolvedValue(false),
-      });
-      await compareOn(view, { 0: '1500' });
-
-      await view.click(view.byTestId('reconcile-record-button'));
-
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-      expect(view.dialogRef.close).not.toHaveBeenCalled();
-    });
-
-    it('should write no snapshot when the close button leaves the first step', async () => {
-      const view = await setup({ accounts: [UBS] });
-      await view.type(view.byTestId('reconcile-amount-input'), '1500');
-
-      await view.click(view.byTestId('reconcile-close-button'));
-
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
-    });
-
-    it('should write no snapshot when the dialog is closed on step 2', async () => {
-      const view = await setup({ accounts: [UBS] });
-      await compareOn(view, { 0: '1500' });
-
-      view.backdropClick.next(new MouseEvent('click'));
-      view.keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-      expect(view.dialogRef.close).toHaveBeenCalled();
-      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
     });
   });
 

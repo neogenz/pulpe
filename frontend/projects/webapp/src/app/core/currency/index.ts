@@ -15,12 +15,8 @@ export type {
 
 export {
   type AmountFormSlice,
-  type CreateAmountSliceArgs,
   createAmountSlice,
 } from './form/amount-form.types';
 export { applyAmountValidators } from './form/amount-form-validators';
-export {
-  createInitialAmountSlice,
-  type InitialAmountSliceArgs,
-} from './form/initial-amount-slice';
+export { createInitialAmountSlice } from './form/initial-amount-slice';
 export { AmountFormSubmitter } from './form/amount-form-submitter';

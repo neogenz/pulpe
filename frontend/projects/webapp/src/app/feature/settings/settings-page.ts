@@ -13,10 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import {
-  type MatSelectChange,
-  MatSelectModule,
-} from '@angular/material/select';
+import { MatSelectModule } from '@angular/material/select';
 import { Toasts } from '@core/toasts/toasts';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -42,7 +39,6 @@ import {
   ANALYTICS_EVENTS,
   CURRENCY_METADATA,
   PAY_DAY_MAX,
-  type SupportedCurrency,
   type SupportedLocale,
 } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics';
@@ -81,7 +77,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
         </div>
       </header>
 
-      <!-- ═══ Section: Préférences ═══ -->
       <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <div>
           <h2 class="text-title-large mb-2">
@@ -94,7 +89,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
 
         <div class="min-w-0 pulpe-content-card space-y-6">
           <div class="space-y-4">
-            <!-- Currency Selector -->
             <div class="flex flex-col gap-2">
               <p class="text-label-medium text-on-surface-variant">
                 {{ 'settings.currencyLabel' | transloco }}
@@ -102,7 +96,7 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
               <mat-button-toggle-group
                 [attr.aria-label]="'settings.currencyLabel' | transloco"
                 [value]="selectedCurrency()"
-                (change)="onCurrencyChange($event.value)"
+                (change)="selectedCurrency.set($event.value)"
                 data-testid="currency-toggle"
                 class="w-full"
                 hideSingleSelectionIndicator
@@ -130,7 +124,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
               </mat-button-toggle-group>
             </div>
 
-            <!-- Currency Selector Toggle -->
             <div class="flex items-center justify-between gap-4 py-2">
               <div class="space-y-0.5">
                 <p class="text-body-medium">
@@ -142,7 +135,7 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
               </div>
               <mat-slide-toggle
                 [checked]="selectedShowCurrencySelector()"
-                (change)="onShowCurrencySelectorChange($event.checked)"
+                (change)="selectedShowCurrencySelector.set($event.checked)"
                 [aria-label]="'settings.currencySelectorLabel' | transloco"
                 data-testid="show-currency-selector-toggle"
               />
@@ -164,7 +157,7 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
                 data-testid="pay-day-select"
                 [canSelectNullableOptions]="true"
                 [value]="selectedPayDay()"
-                (selectionChange)="onPayDayChange($event)"
+                (selectionChange)="selectedPayDay.set($event.value)"
               >
                 <mat-option [value]="null">
                   {{ 'settings.firstOfMonth' | transloco }}
@@ -240,7 +233,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
             [value]="defaultAccountId()"
             (valueChanged)="onDefaultAccountChange($event)"
           />
-          <!-- Language -->
           <div class="flex flex-col gap-2 border-t border-outline-variant pt-6">
             <pulpe-language-selector
               [locale]="currentLocale()"
@@ -261,7 +253,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
 
       <mat-divider class="my-8!"></mat-divider>
 
-      <!-- ═══ Section: Organisation ═══ -->
       <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <div>
           <h2 class="text-title-large mb-2">
@@ -304,7 +295,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
 
       <mat-divider class="my-8!"></mat-divider>
 
-      <!-- ═══ Section: Sécurité ═══ -->
       @if (!isDemo()) {
         <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
           <div>
@@ -320,7 +310,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
             class="min-w-0 pulpe-content-card py-0! divide-y divide-outline-variant"
           >
             @if (!isOAuthOnly()) {
-              <!-- Mot de passe -->
               <div
                 class="flex flex-col items-start gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
               >
@@ -344,7 +333,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
               </div>
             }
 
-            <!-- Code PIN -->
             <div
               class="flex flex-col items-start gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
             >
@@ -367,7 +355,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
               </button>
             </div>
 
-            <!-- Clé de récupération -->
             <div class="flex flex-col items-start gap-3 py-5">
               <div class="space-y-1 min-w-0">
                 <h3 class="text-title-small">
@@ -406,7 +393,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
         <mat-divider class="my-8!"></mat-divider>
       }
 
-      <!-- ═══ Section: Données de diagnostic ═══ -->
       <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <div>
           <h2 class="text-title-large mb-2">
@@ -432,7 +418,6 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
 
       <mat-divider class="my-8!"></mat-divider>
 
-      <!-- ═══ Section: Compte ═══ -->
       @if (!isDemo()) {
         <section
           class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 pb-12"
@@ -523,13 +508,8 @@ export default class SettingsPage {
   protected readonly isGeneratingRecoveryKey = signal(false);
   readonly availableDays = Array.from({ length: PAY_DAY_MAX }, (_, i) => i + 1);
 
-  // Pay day settings
   readonly selectedPayDay = linkedSignal(() => this.initialPayDay());
-
-  // Currency settings
   readonly selectedCurrency = linkedSignal(() => this.initialCurrency());
-
-  // Show currency selector toggle
   readonly selectedShowCurrencySelector = linkedSignal(() =>
     this.initialShowCurrencySelector(),
   );
@@ -557,20 +537,8 @@ export default class SettingsPage {
     () => this.selectedCurrency() !== this.initialCurrency(),
   );
 
-  onPayDayChange(event: MatSelectChange): void {
-    this.selectedPayDay.set(event.value);
-  }
-
-  onShowCurrencySelectorChange(value: boolean): void {
-    this.selectedShowCurrencySelector.set(value);
-  }
-
   onDiagnosticSharingChange(enabled: boolean): void {
     this.#postHog.setDiagnosticSharingEnabled(enabled);
-  }
-
-  onCurrencyChange(value: SupportedCurrency): void {
-    this.selectedCurrency.set(value);
   }
 
   async onLanguageChange(value: SupportedLocale): Promise<void> {
@@ -642,12 +610,17 @@ export default class SettingsPage {
         showCurrencySelector: newSelector,
       });
 
-      this.#trackCurrencyAnalytics({
-        previousCurrency,
-        newCurrency,
-        previousSelector,
-        newSelector,
-      });
+      if (previousCurrency !== newCurrency) {
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
+          from: previousCurrency,
+          to: newCurrency,
+        });
+      }
+      if (previousSelector !== newSelector) {
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
+          enabled: newSelector,
+        });
+      }
 
       const saveMessage =
         previousCurrency !== newCurrency
@@ -670,31 +643,6 @@ export default class SettingsPage {
     this.selectedPayDay.set(this.initialPayDay());
     this.selectedCurrency.set(this.initialCurrency());
     this.selectedShowCurrencySelector.set(this.initialShowCurrencySelector());
-  }
-
-  #trackCurrencyAnalytics(args: {
-    previousCurrency: SupportedCurrency;
-    newCurrency: SupportedCurrency;
-    previousSelector: boolean;
-    newSelector: boolean;
-  }): void {
-    const { previousCurrency, newCurrency, previousSelector, newSelector } =
-      args;
-    const currencyChanged = previousCurrency !== newCurrency;
-    const selectorChanged = previousSelector !== newSelector;
-
-    if (currencyChanged) {
-      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
-        from: previousCurrency,
-        to: newCurrency,
-      });
-    }
-
-    if (selectorChanged) {
-      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
-        enabled: newSelector,
-      });
-    }
   }
 
   async onChangePassword(): Promise<void> {

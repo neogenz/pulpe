@@ -87,7 +87,6 @@ describe('TemplateDetailsStore', () => {
 
   it('has nothing to show before a template is chosen', () => {
     expect(store.isLoading()).toBe(false);
-    expect(store.hasValue()).toBe(false);
     expect(store.templateDetails()).toBeNull();
     expect(store.template()).toBeNull();
     expect(store.templateLines()).toEqual([]);
@@ -99,7 +98,6 @@ describe('TemplateDetailsStore', () => {
 
     expect(mockApi.getById$).toHaveBeenCalledWith('template-1');
     expect(mockApi.getTemplateTransactions$).toHaveBeenCalledWith('template-1');
-    expect(store.hasValue()).toBe(true);
     expect(store.templateDetails()).toEqual(mockDetailViewModel);
     expect(store.template()).toEqual(mockTemplate);
     expect(store.templateLines()).toEqual(mockTransactions);

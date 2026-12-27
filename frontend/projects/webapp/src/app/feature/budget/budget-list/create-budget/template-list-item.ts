@@ -171,9 +171,7 @@ import { Amount } from '@ui/amount/amount';
         <div class="flex items-center justify-end">
           <button
             matButton
-            (click)="
-              showDetails.emit(templateViewModel()); $event.stopPropagation()
-            "
+            (click)="showDetails.emit(); $event.stopPropagation()"
           >
             <mat-icon class="shrink-0">info_outline</mat-icon>
             {{ 'template.details' | transloco }}
@@ -194,5 +192,5 @@ export class TemplateListItem {
   readonly currency = input<SupportedCurrency>('CHF');
 
   readonly selectTemplate = output<string>();
-  readonly showDetails = output<TemplateViewModel>();
+  readonly showDetails = output<void>();
 }

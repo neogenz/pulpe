@@ -3,28 +3,45 @@ import { describe, expect, it } from 'vitest';
 
 import { OnboardingProgress } from './onboarding-progress';
 
+function render(currentStep: number): HTMLElement {
+  const fixture = TestBed.createComponent(OnboardingProgress);
+  fixture.componentRef.setInput('currentStep', currentStep);
+  fixture.detectChanges();
+
+  return fixture.nativeElement.querySelector(
+    '[data-testid="onboarding-journey"]',
+  );
+}
+
 describe('OnboardingProgress', () => {
-  it('marks the first two stages as completed on the budget stage', async () => {
-    await TestBed.configureTestingModule({
-      imports: [OnboardingProgress],
-    }).compileComponents();
-
-    const fixture = TestBed.createComponent(OnboardingProgress);
-    fixture.componentRef.setInput('currentStep', 3);
-    fixture.detectChanges();
-
-    const journey = fixture.nativeElement.querySelector(
-      '[data-testid="onboarding-journey"]',
-    ) as HTMLElement;
+  it.each([
+    [1, ['current', 'upcoming', 'upcoming'], 'Compte'],
+    [2, ['completed', 'current', 'upcoming'], 'Sécurité'],
+    [3, ['completed', 'completed', 'current'], 'Premier budget'],
+  ])('says where step %i stands on the way', (step, states, label) => {
+    const journey = render(step);
 
     expect(journey.getAttribute('aria-label')).toBe(
-      'Création de ton espace : étape 3 sur 3',
-    );
-    expect(journey.querySelectorAll('[data-state="completed"]')).toHaveLength(
-      2,
+      `Création de ton espace : étape ${step} sur 3`,
     );
     expect(
-      journey.querySelector('[aria-current="step"]')?.textContent,
-    ).toContain('Premier budget');
+      [...journey.querySelectorAll('li')].map((li) =>
+        li.getAttribute('data-state'),
+      ),
+    ).toEqual(states);
+    const current = journey.querySelectorAll('[aria-current="step"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toContain(label);
+  });
+
+  it('shows the short budget label on mobile and the full one from sm up', () => {
+    const labels = [
+      ...render(1).querySelectorAll('.sm\\:hidden, .sm\\:inline'),
+    ].map((span) => [span.textContent?.trim(), span.className]);
+
+    expect(labels).toEqual([
+      ['Budget', 'sm:hidden'],
+      ['Premier budget', 'hidden sm:inline'],
+    ]);
   });
 });

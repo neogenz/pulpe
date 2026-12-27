@@ -190,9 +190,8 @@ describe('ReconcileCompareStep', () => {
   it('should keep the focus on a row after it is checked and unchecked', async () => {
     const fixture = TestBed.createComponent(ReconcileCompareStep);
     const checked: string[] = [];
-    fixture.componentInstance.check.subscribe((row) => checked.push(row.id));
-    fixture.componentInstance.uncheck.subscribe((row) =>
-      checked.push(`un-${row.id}`),
+    fixture.componentInstance.toggled.subscribe((row) =>
+      checked.push(row.isChecked ? `un-${row.id}` : row.id),
     );
     const first = buildComparison(input());
     fixture.componentRef.setInput('comparison', first);
@@ -241,7 +240,7 @@ describe('ReconcileCompareStep', () => {
   it('should keep a touched row out of the click while a write is out', async () => {
     const fixture = TestBed.createComponent(ReconcileCompareStep);
     let emitted = 0;
-    fixture.componentInstance.check.subscribe(() => emitted++);
+    fixture.componentInstance.toggled.subscribe(() => emitted++);
     fixture.componentRef.setInput('comparison', buildComparison(input()));
     fixture.componentRef.setInput('currency', 'CHF');
     fixture.componentRef.setInput('hasOwe', false);

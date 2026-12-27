@@ -236,17 +236,13 @@ export class AboutDialog {
   }
 
   #formatDate(isoDate: string): string {
-    try {
-      return new Date(isoDate).toLocaleDateString(this.#locale, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return isoDate;
-    }
+    return new Date(isoDate).toLocaleDateString(this.#locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   #truncateUrl(url: string): string {

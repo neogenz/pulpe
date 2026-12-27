@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
-import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
-import { type Observable, of } from 'rxjs';
+import { type CanActivateFn, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import { ClientKeyService } from './client-key.service';
@@ -16,76 +16,37 @@ export const encryptionSetupGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   // Demo mode bypasses vault code setup - demo data is ephemeral and public
-  if (authStore.isDemo()) {
-    return true;
+  if (authStore.isDemo()) return true;
+
+  const key = clientKeyService.clientKeyHex();
+
+  if (!authStore.user()?.user_metadata?.['vaultCodeConfigured']) {
+    // Only a key in memory is stale here: without one, the key this device
+    // remembers after a sign-out is still in local storage and must stay.
+    if (key) clientKeyService.clear();
+    return router.createUrlTree(['/', ROUTES.SETUP_VAULT_CODE]);
   }
 
-  const evaluate = (
-    user: {
-      user_metadata?: Record<string, unknown>;
-    } | null,
-  ): boolean | UrlTree => {
-    const hasClientKey = clientKeyService.hasClientKey();
-    const hasVaultCode = !!user?.user_metadata?.['vaultCodeConfigured'];
-
-    // Client key in memory AND user has vault code configured → allow
-    if (hasClientKey && hasVaultCode) {
-      return true;
-    }
-
-    // User has key but no vault code → stale key material, clear it
-    if (hasClientKey && !hasVaultCode) {
-      clientKeyService.clear();
-    }
-
-    return evaluateUser(user, router);
-  };
+  if (!key) return router.createUrlTree(['/', ROUTES.ENTER_VAULT_CODE]);
+  if (!clientKeyService.needsServerValidation()) return true;
 
   // Validate stale localStorage keys against the server before granting access.
   // Prevents data corruption when vault code was changed on another device.
-  const ensureKeyValid = (
-    result: boolean | UrlTree,
-  ): Observable<boolean | UrlTree> => {
-    if (result !== true || !clientKeyService.needsServerValidation()) {
-      return of(result);
-    }
-
-    const clientKeyHex = clientKeyService.clientKeyHex();
-    if (!clientKeyHex) {
+  return encryptionApi.validateKey$(key).pipe(
+    map(() => {
+      clientKeyService.markValidated();
+      return true;
+    }),
+    catchError((error: unknown) => {
+      if (isApiError(error) && error.status === 429) {
+        // Optimistic passthrough: don't block the user, but don't fake validation.
+        // Cache is NOT written — needsServerValidation stays true. On the next
+        // full page load, the guard will re-attempt. This is safe: 429 responses
+        // are cheap, and validation will succeed once the rate-limit window clears.
+        return of(true);
+      }
+      clientKeyService.clear();
       return of(router.createUrlTree(['/', ROUTES.ENTER_VAULT_CODE]));
-    }
-
-    return encryptionApi.validateKey$(clientKeyHex).pipe(
-      map(() => {
-        clientKeyService.markValidated();
-        return true as const;
-      }),
-      catchError((error: unknown) => {
-        if (isApiError(error) && error.status === 429) {
-          // Optimistic passthrough: don't block the user, but don't fake validation.
-          // Cache is NOT written — needsServerValidation stays true. On the next
-          // full page load, the guard will re-attempt. This is safe: 429 responses
-          // are cheap, and validation will succeed once the rate-limit window clears.
-          return of(true as const);
-        }
-        clientKeyService.clear();
-        return of(router.createUrlTree(['/', ROUTES.ENTER_VAULT_CODE]));
-      }),
-    );
-  };
-
-  return ensureKeyValid(evaluate(authStore.user()));
+    }),
+  );
 };
-
-function evaluateUser(
-  user: {
-    user_metadata?: Record<string, unknown>;
-  } | null,
-  router: Router,
-): UrlTree {
-  if (user?.user_metadata?.['vaultCodeConfigured']) {
-    return router.createUrlTree(['/', ROUTES.ENTER_VAULT_CODE]);
-  }
-
-  return router.createUrlTree(['/', ROUTES.SETUP_VAULT_CODE]);
-}

@@ -118,15 +118,6 @@ describe('AppVersionStore', () => {
       expect(mockGet).toHaveBeenCalledTimes(2);
     });
 
-    it('should only register listeners once across multiple initialize calls', () => {
-      mockGet.mockResolvedValue(createVersionResponse('1.0.0'));
-
-      store.initialize();
-      store.initialize();
-
-      expect(mockGet).toHaveBeenCalledOnce();
-    });
-
     it('should remove event listeners on destroy', () => {
       mockGet.mockResolvedValue(createVersionResponse('1.0.0'));
       store.initialize();

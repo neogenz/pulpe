@@ -6,7 +6,6 @@ import {
 } from 'pulpe-shared';
 import type { StorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
-import { readPersistedLocale } from '../user-settings/locale-snapshot';
 
 /**
  * The language the app starts in, resolved before the first paint.
@@ -26,7 +25,7 @@ export function resolveStartupLanguage(
   storage: StorageService,
   search = typeof location === 'undefined' ? '' : location.search,
 ): SupportedLocale {
-  const persisted = readPersistedLocale(storage);
+  const persisted = storage.get(STORAGE_KEYS.SETTINGS_LANGUAGE);
   if (persisted) return persisted;
 
   const incoming = supportedLocaleSchema.safeParse(

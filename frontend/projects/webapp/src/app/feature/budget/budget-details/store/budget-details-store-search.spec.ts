@@ -181,103 +181,58 @@ describe('BudgetDetailsStore - Search Filtering', () => {
     httpMock?.verify();
   });
 
-  describe('CA2: Real-time filtering on search text', () => {
-    it('filters budget lines when user types search text', () => {
-      expect(store.filteredBudgetLines().length).toBe(4);
+  const ALL_LINES = [
+    'Loyer',
+    'Salaire',
+    'Courses alimentaires',
+    'Épargne mensuelle',
+  ];
+  const ALL_MOVEMENTS = [
+    'tx-allocated',
+    'tx-allocated-courses',
+    'tx-free',
+    'tx-free-checked',
+  ];
 
-      store.setSearchText('Loyer');
+  it.each([
+    ['part of a name', 'cours', ['Courses alimentaires']],
+    ['a name in capitals', 'SALAIRE', ['Salaire']],
+    ['a name without its accents', 'epargne', ['Épargne mensuelle']],
+    ['a whole amount', '400', ['Courses alimentaires']],
+    ['part of an amount', '150', ['Loyer', 'Épargne mensuelle']],
+    ['the name of one of its movements', 'proprietaire', ['Loyer']],
+    ['the amount of one of its movements', '87', ['Courses alimentaires']],
+    ['nothing', 'zzzznotfound', []],
+  ])('lists the forecasts matched by %s', (_, search, names) => {
+    store.setSearchText(search);
 
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Loyer');
-    });
-
-    it('updates results immediately when search text changes', () => {
-      store.setSearchText('Loyer');
-      expect(store.filteredBudgetLines().length).toBe(1);
-
-      store.setSearchText('Salaire');
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Salaire');
-    });
+    expect(store.filteredBudgetLines().map((line) => line.name)).toEqual(names);
   });
 
-  describe('CA3: Partial and case-insensitive name matching', () => {
-    it('matches partial name — "loy" finds "Loyer"', () => {
-      store.setSearchText('loy');
+  it.each([
+    ['its forecast', 'Loyer', ['tx-allocated']],
+    ['another forecast', 'Salaire', []],
+    ['its name without the accents', 'imprevu', ['tx-free']],
+    ['its amount', '150', ['tx-allocated', 'tx-free-checked']],
+    ['nothing', 'zzzznotfound', []],
+  ])('lists the movements when the search matches %s', (_, search, ids) => {
+    store.setSearchText(search);
 
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Loyer');
-    });
-
-    it('matches case-insensitively — "SALAIRE" finds "Salaire"', () => {
-      store.setSearchText('SALAIRE');
-
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Salaire');
-    });
-
-    it('matches partial case-insensitive — "cours" finds "Courses alimentaires"', () => {
-      store.setSearchText('cours');
-
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Courses alimentaires');
-    });
+    expect(store.filteredTransactions().map((tx) => tx.id)).toEqual(ids);
   });
 
-  describe('CA4: Amount matching as string', () => {
-    it('matches exact amount — "400" finds line with amount 400', () => {
-      store.setSearchText('400');
+  it('gives the whole month back once the search is emptied', () => {
+    store.setSearchText('zzzznotfound');
+    expect(store.filteredBudgetLines()).toEqual([]);
 
-      const names = store.filteredBudgetLines().map((l) => l.name);
-      expect(names).toContain('Courses alimentaires');
-    });
+    store.setSearchText('');
 
-    it('matches partial amount — "150" finds lines with 1500 and 150', () => {
-      store.setSearchText('150');
-
-      const results = store.filteredBudgetLines();
-      const amounts = results.map((l) => l.amount);
-      expect(amounts).toContain(1500);
-    });
-
-    it('matches on name OR amount — a line appears if either matches', () => {
-      store.setSearchText('5000');
-
-      expect(store.filteredBudgetLines().length).toBe(1);
-      expect(store.filteredBudgetLines()[0].name).toBe('Salaire');
-    });
-  });
-
-  describe('CA6: Empty results when nothing matches', () => {
-    it('returns empty list when search matches no budget lines', () => {
-      store.setSearchText('zzzznotfound');
-
-      expect(store.filteredBudgetLines()).toHaveLength(0);
-    });
-
-    it('returns empty transactions when no budget lines match (allocated follow parent)', () => {
-      store.setSearchText('zzzznotfound');
-
-      expect(store.filteredTransactions()).toHaveLength(0);
-    });
-  });
-
-  describe('CA7: Clearing search restores all results', () => {
-    it('restores all budget lines when search text is cleared', () => {
-      store.setSearchText('Loyer');
-      expect(store.filteredBudgetLines().length).toBe(1);
-
-      store.setSearchText('');
-      expect(store.filteredBudgetLines().length).toBe(4);
-    });
-
-    it('restores all transactions when search text is cleared', () => {
-      store.setSearchText('zzzznotfound');
-      expect(store.filteredTransactions()).toHaveLength(0);
-
-      store.setSearchText('');
-      expect(store.filteredTransactions().length).toBe(4);
-    });
+    expect(store.filteredBudgetLines().map((line) => line.name)).toEqual(
+      ALL_LINES,
+    );
+    expect(store.filteredTransactions().map((tx) => tx.id)).toEqual(
+      ALL_MOVEMENTS,
+    );
   });
 
   describe('Search + checked filter interaction', () => {
@@ -354,70 +309,6 @@ describe('BudgetDetailsStore - Search Filtering', () => {
       ]);
       expect(store.checkedItemsCount()).toBe(3);
       expect(store.totalItemsCount()).toBe(4);
-    });
-  });
-
-  describe('Transactions follow parent budget line visibility', () => {
-    it('allocated transaction is visible when parent budget line matches search', () => {
-      store.setSearchText('Loyer');
-
-      const transactions = store.filteredTransactions();
-      const allocatedTx = transactions.find((tx) => tx.id === 'tx-allocated');
-      expect(allocatedTx).toBeDefined();
-    });
-
-    it('allocated transaction is hidden when parent budget line does not match search', () => {
-      store.setSearchText('Salaire');
-
-      const transactions = store.filteredTransactions();
-      const allocatedTx = transactions.find((tx) => tx.id === 'tx-allocated');
-      expect(allocatedTx).toBeUndefined();
-    });
-
-    it('allocated transaction name matches → parent budget line is visible', () => {
-      store.setSearchText('Virement');
-
-      const lines = store.filteredBudgetLines();
-      expect(lines.map((l) => l.name)).toContain('Loyer');
-    });
-
-    it('allocated transaction amount matches → parent budget line is visible', () => {
-      store.setSearchText('87');
-
-      const lines = store.filteredBudgetLines();
-      expect(lines.map((l) => l.name)).toContain('Courses alimentaires');
-    });
-
-    it('free transactions are filtered by their own name and amount', () => {
-      store.setSearchText('imprévu');
-
-      const transactions = store.filteredTransactions();
-      expect(transactions.length).toBe(1);
-      expect(transactions[0].name).toBe('Achat imprévu');
-    });
-  });
-
-  describe('Accent-insensitive search', () => {
-    it('matches budget line without accents — "epargne" finds "Épargne mensuelle"', () => {
-      store.setSearchText('epargne');
-
-      const names = store.filteredBudgetLines().map((l) => l.name);
-      expect(names).toContain('Épargne mensuelle');
-    });
-
-    it('matches allocated transaction without accents — "proprietaire" surfaces parent line', () => {
-      store.setSearchText('proprietaire');
-
-      const lines = store.filteredBudgetLines();
-      expect(lines.map((l) => l.name)).toContain('Loyer');
-    });
-
-    it('matches free transaction without accents — "imprevu" finds "Achat imprévu"', () => {
-      store.setSearchText('imprevu');
-
-      const transactions = store.filteredTransactions();
-      expect(transactions.length).toBe(1);
-      expect(transactions[0].name).toBe('Achat imprévu');
     });
   });
 

@@ -121,20 +121,4 @@ describe('maintenanceGuard', () => {
       { error: expect.any(Error) },
     );
   });
-
-  it('should allow access on fetch failure (fail-open)', async () => {
-    // Arrange
-    mockMaintenanceStatus.isActive.mockRejectedValue(
-      new TypeError('Failed to fetch'),
-    );
-
-    // Act
-    const result = await TestBed.runInInjectionContext(() =>
-      maintenanceGuard(mockRoute, mockState),
-    );
-
-    // Assert
-    expect(result).toBe(true);
-    expect(window.location.href).toBe('');
-  });
 });

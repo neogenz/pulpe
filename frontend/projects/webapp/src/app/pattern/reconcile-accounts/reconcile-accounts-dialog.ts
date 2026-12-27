@@ -524,17 +524,10 @@ export class ReconcileAccountsDialog {
     }
   }
 
-  protected check(row: SuggestionRow): Promise<void> {
-    return this.#toggle(row, true);
-  }
-
-  protected uncheck(row: SuggestionRow): Promise<void> {
-    return this.#toggle(row, false);
-  }
-
-  async #toggle(row: SuggestionRow, isChecked: boolean): Promise<void> {
+  protected async toggle(row: SuggestionRow): Promise<void> {
     const view = this.comparison();
     if (!view || this.isBusy()) return;
+    const isChecked = !row.isChecked;
     this.#isOnList.set(true);
     this.#isChecking.set(true);
     const isFirstTouch = !this.#touched().some(

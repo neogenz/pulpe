@@ -12,7 +12,10 @@ import { SpreadBadge } from '@ui/spread-badge';
 import { SavingsWithdrawalBadge } from '@ui/savings-withdrawal-badge';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TagIndicator } from '@ui/tag-indicator';
-import { TransactionLabelPipe } from '@ui/transaction-display';
+import {
+  TransactionIconPipe,
+  TransactionLabelPipe,
+} from '@ui/transaction-display';
 import { formatMatchAnnotation } from '../../../view-models/budget-item-constants';
 import type {
   BudgetLineTableItem,
@@ -32,6 +35,7 @@ import type {
     SavingsWithdrawalBadge,
     SavingsGoalSourceLine,
     TagIndicator,
+    TransactionIconPipe,
     TransactionLabelPipe,
   ],
   template: `
@@ -43,7 +47,7 @@ import type {
           [matTooltip]="line().data.kind | transactionLabel"
           matTooltipPosition="above"
         >
-          {{ line().metadata.kindIcon }}
+          {{ line().data.kind | transactionIcon }}
         </mat-icon>
       </span>
       <div class="flex min-w-0 flex-1 items-start gap-3">
@@ -52,7 +56,7 @@ import type {
             class="ph-no-capture flex min-h-8 items-center gap-1 text-body-medium font-semibold"
             [pulpeFinancialKind]="line().data.kind"
           >
-            {{ line().metadata.displayName }}
+            {{ line().data.name }}
             @if (line().metadata.isPropagationLocked) {
               <mat-icon
                 class="text-base! text-outline"

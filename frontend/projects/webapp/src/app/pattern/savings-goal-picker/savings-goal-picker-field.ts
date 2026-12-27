@@ -385,14 +385,11 @@ export class SavingsGoalPickerField {
     const period = this.budgetPeriod();
     const upToPeriod = period
       ? progress.months.filter(
-          (month) =>
-            periodIndex(month) <= periodIndex(period) &&
-            month.projectedCumulative !== undefined,
+          (month) => periodIndex(month) <= periodIndex(period),
         )
       : [];
     const before = moneyDifference(
-      upToPeriod[upToPeriod.length - 1]?.projectedCumulative ??
-        progress.confirmed,
+      upToPeriod.at(-1)?.projectedCumulative ?? progress.confirmed,
       0,
     );
     return {

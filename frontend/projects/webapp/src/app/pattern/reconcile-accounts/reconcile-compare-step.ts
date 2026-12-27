@@ -492,8 +492,8 @@ export class ReconcileCompareStep {
   readonly isShowingOthers = input(false);
   readonly isBusy = input(false);
 
-  readonly check = output<SuggestionRow>();
-  readonly uncheck = output<SuggestionRow>();
+  /** A row was tapped, as it stands: checked when it is to be unchecked. */
+  readonly toggled = output<SuggestionRow>();
   /** « Oui, le retirer »: the separated account whose money is on the compared account. */
   readonly takeGapMatch = output<string>();
   readonly removeOwe = output<void>();
@@ -523,8 +523,7 @@ export class ReconcileCompareStep {
 
   // aria-disabled keeps the focus on the row: a disabled button would lose it.
   protected pick(row: SuggestionRow): void {
-    if (this.isBusy()) return;
-    (row.isChecked ? this.uncheck : this.check).emit(row);
+    if (!this.isBusy()) this.toggled.emit(row);
   }
 
   // How far the checks of this comparison went toward the accounts.

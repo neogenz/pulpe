@@ -202,7 +202,7 @@ describe('TransactionImportDialog', () => {
     await component.confirm();
 
     expect(importTransactions).toHaveBeenCalledWith(BUDGET_ID, file, []);
-    expect(component.state()).toEqual({ step: 'done', result: outcome });
+    expect(component.state()).toEqual({ step: 'done' });
     expect(dialogRef.close).toHaveBeenCalledWith(outcome);
     expect(dialogRef.disableClose).toBe(false);
   });

@@ -2,8 +2,8 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
-  Injector,
   input,
   LOCALE_ID,
   signal,
@@ -29,6 +29,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   API_ERROR_CODES,
   currentPlanMovement,
+  formatAmount,
   formatMonth,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
@@ -85,7 +86,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     GoalPlanSimulatorToolbar,
     GoalPlanRepairCallout,
   ],
-  providers: [GoalPlanSimulatorStore, AppCurrencyPipe],
+  providers: [GoalPlanSimulatorStore],
   template: `
     <div
       class="flex flex-col gap-4 h-full min-w-0"
@@ -754,11 +755,9 @@ export default class SavingsGoalDetailPage {
   readonly #settings = inject(UserSettingsStore);
   readonly #dialogs = inject(SavingsGoalsDialogService);
   readonly #dialog = inject(MatDialog);
-  readonly #injector = inject(Injector);
   readonly #router = inject(Router);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   protected readonly locale = inject(LOCALE_ID);
   readonly #pageActionBar = inject(PageActionBar);
 
@@ -870,9 +869,8 @@ export default class SavingsGoalDetailPage {
    * target amount or a deadline, and both are optional at creation — a goal
    * with neither is a supported path, not an edge case. The last
    * `projectedCumulative` closes the same curve the chart draws;
-   * `plannedProjection` only closes a payload that predates the field, and it
-   * sums contributions without ever subtracting a withdrawal, so on its own it
-   * made the sentence quote more than the curve ever reached. iOS mirror:
+   * `plannedProjection` only answers for a goal without any month, because it
+   * never subtracts a withdrawal. iOS mirror:
    * `SavingsGoalProgress.displayedProjection`.
    */
   protected readonly displayedProjection = computed(
@@ -902,15 +900,10 @@ export default class SavingsGoalDetailPage {
   });
 
   constructor() {
-    // Route id → store selection is an imperative store sync, not derived
-    // state — a signal-setting effect() is banned (angular-signals.md).
-    toObservable(this.id)
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.store.setSelectedGoalId(id));
+    effect(() => this.store.setSelectedGoalId(this.id()));
 
     // Project the plan action bar into the app-shell's bottom slot while
-    // simulating (same imperative-sync pattern, not an effect). Cleared on
-    // teardown so it never lingers on the next page.
+    // simulating. Cleared on teardown so it never lingers on the next page.
     toObservable(this.simulator.isSimulating)
       .pipe(takeUntilDestroyed())
       .subscribe((simulating) =>
@@ -1070,7 +1063,6 @@ export default class SavingsGoalDetailPage {
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',
-      injector: this.#injector,
     });
     return firstValueFrom(dialogRef.afterClosed());
   }
@@ -1260,7 +1252,7 @@ export default class SavingsGoalDetailPage {
       mode: 'creation',
       changes,
       verdict: this.#transloco.translate('savingsGoals.plan.repairProjection', {
-        amount: this.#currencyPipe.transform(projected, this.currency()),
+        amount: formatAmount(projected, this.currency()),
       }),
     });
     if (!confirmed) return;

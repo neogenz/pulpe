@@ -2,13 +2,9 @@ import { ErrorHandler, Service, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PostHogService } from './posthog';
 import { Logger } from '../logging/logger';
-import { ApiError } from '../api/api-error';
+import { isApiError } from '../api/api-error';
 import { isChunkLoadError } from '../routing/navigation-error-handler';
 
-/**
- * Global error handler following Angular best practices.
- * Leverages PostHog's built-in sanitization for security.
- */
 @Service()
 export class GlobalErrorHandler implements ErrorHandler {
   readonly #postHogService = inject(PostHogService);
@@ -24,7 +20,7 @@ export class GlobalErrorHandler implements ErrorHandler {
     }
 
     // ApiError wrapping an HTTP response is already captured — skip only those
-    if (error instanceof ApiError && error.status > 0) {
+    if (isApiError(error) && error.status > 0) {
       return;
     }
 

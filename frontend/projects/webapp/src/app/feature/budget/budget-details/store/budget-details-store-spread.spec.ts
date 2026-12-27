@@ -2,18 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  type SpreadOccurrence,
-  type BudgetLineSpreadCreate,
-} from 'pulpe-shared';
+import { type SpreadOccurrence } from 'pulpe-shared';
 
 import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApiError } from '@core/api/api-error';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -83,28 +79,6 @@ const SPREAD_OCCURRENCES: SpreadOccurrence[] = [
   }),
 ];
 
-// A spread create that the (always-throwing) API mock will reject — used to
-// prove the onError handler maps the typed code, not a blanket message.
-const SPREAD_INPUT: BudgetLineSpreadCreate = {
-  name: 'Assurance',
-  kind: 'expense',
-  mode: 'total',
-  totalAmount: 1200,
-  months: [
-    { year: 2026, month: 6 },
-    { year: 2026, month: 7 },
-  ],
-};
-
-// The server persists the spread then fails the downstream recalculation —
-// telling the user to "retry" here would duplicate the additive plan.
-const recalcError = new ApiError(
-  'recalc failed',
-  'ERR_BUDGET_LINE_SPREAD_RECALCULATION_FAILED',
-  500,
-  undefined,
-);
-
 describe('BudgetDetailsStore — spread réalisé tracker', () => {
   let store: BudgetDetailsStore;
 
@@ -125,9 +99,6 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
             getSpreadOccurrences$: vi
               .fn()
               .mockReturnValue(of(SPREAD_OCCURRENCES)),
-            createBudgetLineSpread$: vi
-              .fn()
-              .mockReturnValue(throwError(() => recalcError)),
           },
         },
         {
@@ -178,22 +149,5 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
     // 80 (closed, consumed) + 100 (closed, prévu) + 100 (future but checked) = 280.
     expect(tracker.cumulatedAmount).toBe(280);
     expect(tracker.totalAmount).toBe(400);
-  });
-
-  it('excludes a future, unchecked occurrence from the réalisé', () => {
-    const tracker = store.spreadTracker()!;
-
-    // The 4th occurrence (future, unchecked) would push cumulé to 380 if counted.
-    expect(tracker.cumulatedAmount).not.toBe(380);
-    expect(tracker.cumulatedAmount).toBe(280);
-  });
-
-  describe('spread mutation error mapping', () => {
-    it('hands the refusal back and leaves the page up', async () => {
-      await expect(store.createBudgetLineSpread(SPREAD_INPUT)).rejects.toBe(
-        recalcError,
-      );
-      expect(store.error()).toBeUndefined();
-    });
   });
 });

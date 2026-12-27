@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 
@@ -10,7 +10,6 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApiError } from '@core/api/api-error';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -79,13 +78,6 @@ const withdrawalResponse = {
     createdBudget: null,
   },
 };
-
-const conflictError = new ApiError(
-  'conflict',
-  'ERR_SAVINGS_WITHDRAWAL_CONFLICT',
-  409,
-  undefined,
-);
 
 describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
   let store: BudgetDetailsStore;
@@ -171,16 +163,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
       expect(createSavingsWithdrawal$).toHaveBeenCalledWith(WITHDRAWAL_INPUT);
       expect(result.groupId).toBe(WITHDRAWAL_INPUT.groupId);
     });
-
-    it('hands the refusal back and leaves the page up', async () => {
-      createSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-
-      await expect(
-        store.createSavingsWithdrawal(WITHDRAWAL_INPUT),
-      ).rejects.toBe(conflictError);
-
-      expect(store.error()).toBeUndefined();
-    });
   });
 
   describe('deleteSavingsWithdrawal', () => {
@@ -194,16 +176,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
         WITHDRAWAL_INPUT.groupId,
         'repayment',
       );
-    });
-
-    it('hands the refusal back and does NOT collapse the page', async () => {
-      deleteSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-
-      await expect(
-        store.deleteSavingsWithdrawal(WITHDRAWAL_INPUT.groupId!, 'pair'),
-      ).rejects.toBe(conflictError);
-
-      expect(store.error()).toBeUndefined();
     });
   });
 

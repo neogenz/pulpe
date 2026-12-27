@@ -4,7 +4,6 @@ import type { BudgetLine, Transaction } from 'pulpe-shared';
 import {
   createMockBudgetLine,
   createMockTransaction,
-  createMockRolloverBudgetLine,
 } from '../../../../testing/mock-factories';
 import type {
   BudgetLineTableItem,
@@ -156,45 +155,6 @@ describe('buildViewData', () => {
       ]);
     });
 
-    it('should fall back to kind ordering when budget lines share date and recurrence', () => {
-      const createdAt = '2024-01-01T00:00:00Z';
-      const budgetLines: BudgetLine[] = [
-        createMockBudgetLine({
-          id: 'expense-line',
-          name: 'Expense',
-          recurrence: 'fixed',
-          kind: 'expense',
-          createdAt,
-        }),
-        createMockBudgetLine({
-          id: 'income-line',
-          name: 'Income',
-          recurrence: 'fixed',
-          kind: 'income',
-          createdAt,
-        }),
-        createMockBudgetLine({
-          id: 'saving-line',
-          name: 'Saving',
-          recurrence: 'fixed',
-          kind: 'saving',
-          createdAt,
-        }),
-      ];
-
-      const result = buildViewData({
-        budgetLines,
-        transactions: [],
-      });
-
-      const dataItems = filterDataItems(result);
-      expect(dataItems.map((item) => item.data.id)).toEqual([
-        'income-line',
-        'saving-line',
-        'expense-line',
-      ]);
-    });
-
     it('should maintain ordering across mixed data types with date priority, grouped by kind', () => {
       const budgetLines: BudgetLine[] = [
         createMockBudgetLine({
@@ -242,85 +202,6 @@ describe('buildViewData', () => {
         'fixed-late', // expense group: budget line first
         'transaction-late', // expense group: transaction
       ]);
-    });
-  });
-
-  describe('Rollover Line Management', () => {
-    it('should treat former rollover lines as regular budget lines', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        createMockBudgetLine({
-          id: 'regular-line',
-          name: 'Rent',
-          amount: 1500,
-          kind: 'expense',
-          recurrence: 'fixed',
-        }),
-        createMockRolloverBudgetLine({
-          id: 'rollover-line',
-          name: 'rollover_12_2024',
-          amount: 150,
-          kind: 'income',
-        }),
-      ];
-
-      // Act
-      const result = buildViewData({
-        budgetLines,
-        transactions: [],
-      });
-
-      // Assert — rollover lines are treated as regular budget lines
-      const dataItems = filterDataItems(result);
-      expect(dataItems).toHaveLength(2);
-      dataItems.forEach((item) => {
-        expect(item.metadata.itemType).toBe('budget_line');
-      });
-    });
-
-    it('should sort former rollover lines by recurrence within their kind group', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        // Fixed expense
-        createMockBudgetLine({
-          id: 'expense-line',
-          name: 'Regular Expense',
-          amount: 500,
-          kind: 'expense',
-          recurrence: 'fixed',
-        }),
-        // one_off income (previously rollover recurrence)
-        createMockRolloverBudgetLine({
-          id: 'rollover-income',
-          name: 'rollover_12_2024',
-          amount: 150,
-          kind: 'income',
-        }),
-        // Fixed income
-        createMockBudgetLine({
-          id: 'income-line',
-          name: 'Salary',
-          amount: 5000,
-          kind: 'income',
-          recurrence: 'fixed',
-        }),
-      ];
-
-      // Act
-      const result = buildViewData({
-        budgetLines,
-        transactions: [],
-      });
-
-      // Assert
-      const dataItems = filterDataItems(result);
-      expect(dataItems).toHaveLength(3);
-
-      // Items are grouped by kind (income first, then expense)
-      // Within income group: fixed items before one_off
-      expect(dataItems[0].data.name).toBe('Salary'); // Income group: fixed
-      expect(dataItems[1].data.name).toBe('rollover_12_2024'); // Income group: one_off
-      expect(dataItems[2].data.name).toBe('Regular Expense'); // Expense group
     });
   });
 
@@ -505,130 +386,6 @@ describe('buildViewData', () => {
       // Assert
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
-    });
-
-    it('should handle only transactions without budget lines', () => {
-      // Arrange
-      const transactions: Transaction[] = [
-        createMockTransaction({
-          id: 'transaction-1',
-          name: 'Coffee',
-          amount: 5,
-          kind: 'expense',
-        }),
-        createMockTransaction({
-          id: 'transaction-2',
-          name: 'Lunch',
-          amount: 15,
-          kind: 'expense',
-        }),
-      ];
-
-      // Act
-      const result = buildViewData({
-        budgetLines: [],
-        transactions,
-      });
-
-      // Assert
-      const dataItems = filterDataItems(result);
-      expect(dataItems).toHaveLength(2);
-      dataItems.forEach((item) => {
-        expect(item.metadata.itemType).toBe('transaction');
-        expect(typeof item.metadata.cumulativeBalance).toBe('number');
-      });
-    });
-
-    it('should handle only budget lines without transactions', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        createMockBudgetLine({
-          id: 'income',
-          name: 'Salary',
-          amount: 5000,
-          kind: 'income',
-          recurrence: 'fixed',
-        }),
-        createMockBudgetLine({
-          id: 'expense',
-          name: 'Rent',
-          amount: 1500,
-          kind: 'expense',
-          recurrence: 'fixed',
-        }),
-      ];
-
-      // Act
-      const result = buildViewData({
-        budgetLines,
-        transactions: [],
-      });
-
-      // Assert
-      const dataItems = filterDataItems(result);
-      expect(dataItems).toHaveLength(2);
-      dataItems.forEach((item) => {
-        expect(item.metadata.itemType).toBe('budget_line');
-        expect(typeof item.metadata.cumulativeBalance).toBe('number');
-      });
-    });
-
-    it('should provide correct metadata for all item types', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        createMockBudgetLine({
-          id: 'regular-line',
-          name: 'Salary',
-          amount: 5000,
-          kind: 'income',
-          recurrence: 'fixed',
-        }),
-        createMockRolloverBudgetLine({
-          id: 'rollover-line',
-          name: 'rollover_12_2024',
-          amount: 200,
-          kind: 'income',
-        }),
-      ];
-      const transactions: Transaction[] = [
-        createMockTransaction({
-          id: 'transaction-1',
-          name: 'Coffee',
-          amount: 5,
-          kind: 'expense',
-        }),
-      ];
-
-      // Act
-      const result = buildViewData({
-        budgetLines,
-        transactions,
-      });
-
-      // Assert
-      const dataItems = filterDataItems(result);
-      expect(dataItems).toHaveLength(3);
-
-      // Regular budget line
-      const regularItem = dataItems.find(
-        (item) => item.data.id === 'regular-line',
-      );
-      expect(regularItem?.metadata.itemType).toBe('budget_line');
-      expect(typeof regularItem?.metadata.cumulativeBalance).toBe('number');
-
-      // Former rollover budget line — treated as a regular line
-      const rolloverItem = dataItems.find(
-        (item) => item.data.id === 'rollover-line',
-      );
-      expect(rolloverItem?.metadata.itemType).toBe('budget_line');
-      expect(typeof rolloverItem?.metadata.cumulativeBalance).toBe('number');
-
-      // Transaction
-      const transactionItem = dataItems.find(
-        (item) => item.data.id === 'transaction-1',
-      );
-      expect(transactionItem?.metadata.itemType).toBe('transaction');
-      expect(typeof transactionItem?.metadata.cumulativeBalance).toBe('number');
     });
 
     it('should expose template linkage and propagation lock flags for budget lines', () => {

@@ -64,9 +64,7 @@ describe('AnalyticsIdentitySync', () => {
         },
       ],
     });
-    TestBed.runInInjectionContext(() =>
-      TestBed.inject(AnalyticsIdentitySync).initializeAnalyticsTracking(),
-    );
+    TestBed.inject(AnalyticsIdentitySync);
   });
 
   it.each([true, false])(

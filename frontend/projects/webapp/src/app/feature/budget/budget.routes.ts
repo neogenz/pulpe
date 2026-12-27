@@ -2,7 +2,7 @@ import { type Routes } from '@angular/router';
 import { PAGE_TITLES } from '@core/routing';
 import { BudgetListStore } from './budget-list/budget-list-store';
 
-export const budgetRoutes: Routes = [
+export default [
   {
     path: '',
     providers: [BudgetListStore],
@@ -20,6 +20,4 @@ export const budgetRoutes: Routes = [
       },
     ],
   },
-];
-
-export default budgetRoutes;
+] satisfies Routes;

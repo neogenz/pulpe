@@ -1,6 +1,6 @@
 import type { SupportedLocale } from 'pulpe-shared';
 
-export interface WhatsNewRelease {
+interface WhatsNewRelease {
   readonly version: string;
   readonly features: Readonly<Record<SupportedLocale, readonly string[]>>;
 }

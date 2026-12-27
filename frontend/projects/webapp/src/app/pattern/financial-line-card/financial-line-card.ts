@@ -58,23 +58,21 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
 
         <ng-content select="[footer]" />
 
-        @if (recurrence(); as rec) {
-          <div
-            class="financial-card-footer pt-2.5 border-t border-outline-variant/30"
-          >
-            <div class="flex items-center gap-1.5 min-w-0">
-              <mat-chip
-                class="!h-6 !text-label-small bg-surface-container shrink-0"
-              >
-                {{ rec | recurrenceLabel }}
-              </mat-chip>
-              <ng-content select="[recurrenceMeta]" />
-            </div>
-            <div class="financial-card-actions flex items-center gap-2">
-              <ng-content select="[actions]" />
-            </div>
+        <div
+          class="financial-card-footer pt-2.5 border-t border-outline-variant/30"
+        >
+          <div class="flex items-center gap-1.5 min-w-0">
+            <mat-chip
+              class="!h-6 !text-label-small bg-surface-container shrink-0"
+            >
+              {{ recurrence() | recurrenceLabel }}
+            </mat-chip>
+            <ng-content select="[recurrenceMeta]" />
           </div>
-        }
+          <div class="financial-card-actions flex items-center gap-2">
+            <ng-content select="[actions]" />
+          </div>
+        </div>
       </mat-card-content>
     </mat-card>
   `,
@@ -106,7 +104,7 @@ export class FinancialLineCard {
   readonly name = input.required<string>();
   readonly amount = input.required<number>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly recurrence = input<TransactionRecurrence | undefined>(undefined);
+  readonly recurrence = input.required<TransactionRecurrence>();
   readonly isStriked = input<boolean>(false);
-  readonly dataTestId = input<string | undefined>(undefined);
+  readonly dataTestId = input.required<string>();
 }

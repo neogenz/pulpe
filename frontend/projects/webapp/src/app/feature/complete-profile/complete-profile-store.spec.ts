@@ -637,6 +637,28 @@ describe('CompleteProfileStore', () => {
         expect(store.customTransactions()[0].name).toBe('Salle de sport');
         expect(store.customTransactions()[1].name).toBe('Streaming');
       });
+
+      it('should count each kind on its side of the summary', () => {
+        store.updateMonthlyIncome(5000);
+        store.updateCharge('housingCosts', 1500);
+        store.addCustomTransaction({ ...mockTransaction, amount: 50 });
+        store.addCustomTransaction({
+          ...mockTransaction,
+          type: 'saving',
+          amount: 300,
+        });
+        store.addCustomTransaction({
+          ...mockTransaction,
+          type: 'income',
+          amount: 1000,
+        });
+
+        expect(store.budgetSummary()).toEqual({
+          income: 6000,
+          committed: 1850,
+          available: 4150,
+        });
+      });
     });
 
     describe('customTransactionsLimitReached', () => {
@@ -758,6 +780,17 @@ describe('CompleteProfileStore', () => {
         expect(store.customTransactions()[0]).toEqual(
           expect.objectContaining(suggestion),
         );
+      });
+
+      it('should add nothing once the limit is reached', () => {
+        for (let i = 0; i < MAX_CUSTOM_TRANSACTIONS; i++) {
+          store.addCustomTransaction({ ...suggestion, name: `tx-${i}` });
+        }
+        const before = store.customTransactions();
+
+        store.toggleSuggestion(getOnboardingSuggestions('EUR', echoKey)[1]);
+
+        expect(store.customTransactions()).toEqual(before);
       });
 
       it('should remove a suggestion when already present', () => {

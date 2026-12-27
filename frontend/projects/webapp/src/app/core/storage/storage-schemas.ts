@@ -8,7 +8,7 @@ import {
 import { isValidClientKeyHex } from '../encryption/crypto.utils';
 import { STORAGE_KEYS, type StorageKey } from './storage-keys';
 
-export const completeProfileDraftSchema = z.object({
+const completeProfileDraftSchema = z.object({
   version: z.literal(1),
   currentStep: z.union([z.literal(1), z.literal(2)]),
   currency: supportedCurrencySchema,
@@ -39,7 +39,7 @@ export const completeProfileDraftSchema = z.object({
 
 export type CompleteProfileDraft = z.infer<typeof completeProfileDraftSchema>;
 
-export const freeAccountsSchema = z.array(
+const freeAccountsSchema = z.array(
   z.object({ name: z.string().min(1).max(60), side: z.enum(['own', 'owe']) }),
 );
 export type FreeAccount = z.infer<typeof freeAccountsSchema>[number];

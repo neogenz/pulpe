@@ -1,15 +1,5 @@
 import { vi } from 'vitest';
-import { environment } from '@env/environment';
 import { Logger } from './logger';
-
-// Use vi.hoisted to create a controllable environment mock
-const mockEnvironment = vi.hoisted(() => ({
-  production: false,
-}));
-
-vi.mock('@env/environment', () => ({
-  environment: mockEnvironment,
-}));
 
 describe('Logger', () => {
   let logger: Logger;
@@ -36,16 +26,15 @@ describe('Logger', () => {
     });
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
   it('prints errors only in production', () => {
-    environment.production = true;
-    try {
-      logger.debug('quiet');
-      logger.info('quiet');
-      logger.warn('quiet');
-      logger.error('loud');
-    } finally {
-      environment.production = false;
-    }
+    vi.stubGlobal('ngDevMode', false);
+
+    logger.debug('quiet');
+    logger.info('quiet');
+    logger.warn('quiet');
+    logger.error('loud');
 
     expect(consoleDebugSpy).not.toHaveBeenCalled();
     expect(consoleInfoSpy).not.toHaveBeenCalled();
@@ -54,8 +43,6 @@ describe('Logger', () => {
   });
 
   describe('in development mode', () => {
-    // Environment is already mocked as development (production: false)
-
     it('should log debug messages', () => {
       logger.debug('Debug message', { data: 'test' });
       expect(consoleDebugSpy).toHaveBeenCalled();
@@ -102,13 +89,7 @@ describe('Logger', () => {
     });
   });
 
-  // Production mode tests removed due to vi.mock limitations
-  // The environment mock cannot be dynamically changed after module import
-  // These behaviors are tested indirectly through integration tests
-
   describe('data sanitization', () => {
-    // Environment is already mocked as development (production: false)
-
     it('should mask JWT tokens', () => {
       const data = {
         auth: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
@@ -267,8 +248,6 @@ describe('Logger', () => {
   });
 
   describe('edge cases', () => {
-    // Environment is already mocked as development (production: false)
-
     it('should handle null data', () => {
       logger.debug('Null data', null);
       const args =

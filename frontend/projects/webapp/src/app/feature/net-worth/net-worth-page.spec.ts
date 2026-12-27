@@ -281,7 +281,7 @@ describe('NetWorthPage', () => {
     expect(TestBed.inject(LoadingIndicator).isLoading()).toBe(false);
   });
 
-  it('shows no debts block and no second action when I owe nothing', () => {
+  it('shows no debts block when I owe nothing', () => {
     render({
       ...populated,
       totals: { ...populated.totals, debts: 0, net: 10_000 },
@@ -289,7 +289,6 @@ describe('NetWorthPage', () => {
     });
 
     expect(byTestId('net-worth-owe')).toBeNull();
-    expect(byTestId('net-worth-categories-button')).toBeNull();
     expect(sections()).toHaveLength(1);
   });
 

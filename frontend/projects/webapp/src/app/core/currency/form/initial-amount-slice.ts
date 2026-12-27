@@ -2,7 +2,7 @@ import type { SupportedCurrency } from 'pulpe-shared';
 
 import { type AmountFormSlice, createAmountSlice } from './amount-form.types';
 
-export interface InitialAmountSliceArgs {
+interface InitialAmountSliceArgs {
   readonly isPickerVisible: boolean;
   readonly originalAmount: number | null | undefined;
   readonly originalCurrency: SupportedCurrency | null | undefined;

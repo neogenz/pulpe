@@ -54,21 +54,6 @@ const DETAIL_SEGMENT_COUNT = 12;
 /**
  * Responsive dialog showing forecast details and allocated transactions.
  * It is a side sheet on desktop and a full-screen dialog on mobile.
- *
- * Visual structure:
- * ┌────────────────────────────────────┐
- * │ ● Courses              [X]         │
- * │   Dépense                          │
- * ├────────────────────────────────────┤
- * │ Prévu      Dépensé      Reste      │
- * │ CHF 500    CHF 400      CHF 100    │
- * │ ████████████░░░░ 80%               │
- * ├────────────────────────────────────┤
- * │ Transactions (3)        [+ Ajouter]│
- * │ ┌────────────────────────────────┐ │
- * │ │ Migros         CHF 120   ○──── │ │
- * │ └────────────────────────────────┘ │
- * └────────────────────────────────────┘
  */
 @Component({
   selector: 'pulpe-budget-detail-panel',
@@ -259,7 +244,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                     </button>
                   </span>
                 }
-                @if (envelope.metadata.canResetFromTemplate) {
+                @if (envelope.metadata.isPropagationLocked) {
                   <button mat-menu-item (click)="onResetBudgetLine(envelope)">
                     <mat-icon matMenuItemIcon>refresh</mat-icon>
                     <span>{{ 'budget.reset' | transloco }}</span>
@@ -336,7 +321,7 @@ const DETAIL_SEGMENT_COUNT = 12;
             </div>
             <pulpe-amount
               class="ph-no-capture text-title-medium font-semibold"
-              [value]="envelope.consumption?.consumed ?? 0"
+              [value]="envelope.consumption.consumed"
               [currency]="currency()"
             />
           </div>
@@ -345,17 +330,17 @@ const DETAIL_SEGMENT_COUNT = 12;
               {{ 'budget.availableLabel' | transloco }}
             </div>
             @let remaining =
-              envelope.data.amount - (envelope.consumption?.consumed ?? 0);
+              envelope.data.amount - envelope.consumption.consumed;
             <div
               class="ph-no-capture text-title-medium font-semibold"
               [class.text-on-surface-variant]="
-                envelope.consumption?.consumptionState === 'healthy'
+                envelope.consumption.consumptionState === 'healthy'
               "
               [class.text-financial-warning]="
-                envelope.consumption?.consumptionState === 'near-limit'
+                envelope.consumption.consumptionState === 'near-limit'
               "
               [class.text-financial-over-budget]="
-                envelope.consumption?.consumptionState === 'over-budget'
+                envelope.consumption.consumptionState === 'over-budget'
               "
             >
               <pulpe-amount [value]="remaining" [currency]="currency()" />
@@ -365,7 +350,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 
         <!-- Progress Bar (12 segments for more detail) -->
         @let consumption = envelope.consumption;
-        @if (consumption && consumption.hasTransactions) {
+        @if (consumption.hasTransactions) {
           @let progressMessage =
             consumptionProgressMessage(
               envelope.data.amount,
@@ -650,7 +635,7 @@ export class BudgetDetailPanel {
     const { metadata } = this.envelopeItem();
     return !!(
       metadata.canSpread ||
-      metadata.canResetFromTemplate ||
+      metadata.isPropagationLocked ||
       metadata.showPostpone ||
       metadata.isRecurringOutflow
     );

@@ -2,44 +2,37 @@ import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  formatAmount,
-  parseIsoDateLocal,
-  type SupportedCurrency,
-} from 'pulpe-shared';
+import { formatAmount, type SupportedCurrency } from 'pulpe-shared';
+import { formatRateDate } from './format-rate-date';
 
 @Component({
   selector: 'pulpe-currency-conversion-badge',
   imports: [MatIconModule, MatTooltipModule, TranslocoPipe],
   template: `
-    @if (isFallbackMode()) {
+    @if (formattedFallbackDate(); as date) {
       <span
         class="badge badge-fallback"
         [matTooltip]="'currency.fallbackTooltip' | transloco"
         matTooltipClass="whitespace-pre-line"
         matTooltipTouchGestures="on"
         [attr.aria-label]="
-          'currency.rateFromDateAriaLabel'
-            | transloco: { date: formattedFallbackDate() }
+          'currency.rateFromDateAriaLabel' | transloco: { date }
         "
         role="note"
         tabindex="0"
         data-testid="currency-conversion-badge-fallback"
       >
         <mat-icon class="!text-sm !w-4 !h-4 leading-none">cloud_off</mat-icon>
-        <span>{{
-          'currency.rateFromDate' | transloco: { date: formattedFallbackDate() }
-        }}</span>
+        <span>{{ 'currency.rateFromDate' | transloco: { date } }}</span>
       </span>
-    } @else if (hasHistoricalConversion()) {
+    } @else if (formattedOriginalAmount(); as amount) {
       <span
         class="badge badge-historical"
         [matTooltip]="tooltipText()"
         matTooltipClass="whitespace-pre-line"
         matTooltipTouchGestures="on"
         [attr.aria-label]="
-          'currency.convertedFromAriaLabel'
-            | transloco: { amount: formattedOriginalAmount() }
+          'currency.convertedFromAriaLabel' | transloco: { amount }
         "
         role="note"
         tabindex="0"
@@ -48,8 +41,7 @@ import {
           >currency_exchange</mat-icon
         >
         <span class="ph-no-capture">{{
-          'currency.convertedFromInline'
-            | transloco: { amount: formattedOriginalAmount() }
+          'currency.convertedFromInline' | transloco: { amount }
         }}</span>
       </span>
     }
@@ -89,13 +81,8 @@ export class CurrencyConversionBadge {
   // à un utilisateur allemand, sans que rien n'échoue.
   readonly #locale = inject(LOCALE_ID);
 
-  readonly #fallbackDateFormatter = new Intl.DateTimeFormat(this.#locale, {
-    day: '2-digit',
-    month: 'short',
-  });
-
   readonly originalAmount = input<number | null | undefined>(null);
-  readonly originalCurrency = input<string | null | undefined>(null);
+  readonly originalCurrency = input<SupportedCurrency | null | undefined>(null);
   readonly tooltipText = input<string>('');
 
   /**
@@ -106,27 +93,14 @@ export class CurrencyConversionBadge {
    */
   readonly fallbackDate = input<string | null | undefined>(null);
 
-  protected readonly isFallbackMode = computed(() => {
-    const date = this.fallbackDate();
-    return date != null && date !== '';
-  });
-
-  protected readonly hasHistoricalConversion = computed(
-    () => this.originalAmount() != null && this.originalCurrency() != null,
+  protected readonly formattedFallbackDate = computed(() =>
+    formatRateDate(this.fallbackDate(), this.#locale),
   );
-
-  protected readonly formattedFallbackDate = computed(() => {
-    const raw = this.fallbackDate();
-    if (!raw) return '';
-    const parsed = parseIsoDateLocal(raw);
-    if (Number.isNaN(parsed.getTime())) return raw;
-    return this.#fallbackDateFormatter.format(parsed);
-  });
 
   protected readonly formattedOriginalAmount = computed(() => {
     const amount = this.originalAmount();
     const currency = this.originalCurrency();
-    if (amount == null || !currency) return '';
-    return formatAmount(amount, currency as SupportedCurrency);
+    if (amount == null || currency == null) return '';
+    return formatAmount(amount, currency);
   });
 }

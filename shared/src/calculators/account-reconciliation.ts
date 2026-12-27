@@ -143,29 +143,6 @@ export function isEmptyPlan(plan: AccountLinkPlan): boolean {
   return plan.links.length + plan.unlinks.length === 0;
 }
 
-/**
- * Never a saving: the gap is money the ledger does not know about, which came
- * in or went out — it was not set aside.
- */
-export type ReconciliationVerdict =
-  | { readonly kind: 'upToDate' }
-  | { readonly kind: 'income' | 'expense'; readonly amount: number };
-
-/**
- * Settled in cents on both sides, with no tolerance: one cent apart is a cent
- * the user can still see in their banking app.
- */
-export function reconciliationVerdict(
-  totalCents: number,
-  realizedBalance: number,
-): ReconciliationVerdict {
-  const gap = moneyDifference(toUnits(totalCents), realizedBalance);
-  if (gap === 0) return { kind: 'upToDate' };
-  return gap > 0
-    ? { kind: 'income', amount: gap }
-    : { kind: 'expense', amount: -gap };
-}
-
 export interface SeparatedDeduction {
   readonly accountId: string;
   readonly name: string;
@@ -173,7 +150,7 @@ export interface SeparatedDeduction {
   readonly value: number;
 }
 
-/** Summed in integer cents, returned in units like `reconciliationVerdict`. */
+/** Summed in integer cents, returned in units. */
 export interface BankBreakdown {
   /** « À la banque »: the typed total. */
   readonly bank: number;

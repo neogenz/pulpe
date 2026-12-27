@@ -70,10 +70,6 @@ describe('DashboardHistoryChart', () => {
     );
   });
 
-  it('should report hasData false when history is empty', () => {
-    expect(component.hasData()).toBe(false);
-  });
-
   // The Y ticks and the tooltips mask themselves when amounts are hidden; the
   // label was the third reading of the same figures and consulted nothing. It
   // is also the only one of the three that reaches a session replay: rrweb
@@ -203,44 +199,12 @@ describe('DashboardHistoryChart', () => {
     });
   });
 
-  describe('expense color', () => {
-    it('should have an expense dataset with a background color', () => {
-      fixture.componentRef.setInput('history', mockHistoryData);
+  it('should draw the average income as a dashed line across every month', () => {
+    fixture.componentRef.setInput('history', mockHistoryData);
 
-      const chartData = component.chartData();
-      const expenseDataset = chartData.datasets.find(
-        (d) => d.label === 'Dépenses',
-      );
-      expect(expenseDataset).toBeTruthy();
-      // Color is resolved from CSS custom properties after render;
-      // in unit tests (no render cycle), it is an empty initial value.
-      expect(expenseDataset!.backgroundColor).toBeDefined();
-    });
-  });
-
-  describe('average income line', () => {
-    it('should include average income reference line', () => {
-      fixture.componentRef.setInput('history', mockHistoryData);
-
-      const chartData = component.chartData();
-      const avgDataset = chartData.datasets.find(
-        (d) => d.label === 'Revenu moyen',
-      );
-      expect(avgDataset).toBeTruthy();
-      expect(
-        (avgDataset as unknown as Record<string, unknown>)['borderDash'],
-      ).toEqual([6, 4]);
-    });
-
-    it('should compute correct average income', () => {
-      fixture.componentRef.setInput('history', mockHistoryData);
-
-      const chartData = component.chartData();
-      const avgDataset = chartData.datasets.find(
-        (d) => d.label === 'Revenu moyen',
-      );
-      const expectedAvg = (5000 + 5200) / 2;
-      expect(avgDataset!.data).toEqual([expectedAvg, expectedAvg]);
-    });
+    const average = component
+      .chartData()
+      .datasets.find((d) => d.label === 'Revenu moyen');
+    expect(average).toMatchObject({ data: [5100, 5100], borderDash: [6, 4] });
   });
 });

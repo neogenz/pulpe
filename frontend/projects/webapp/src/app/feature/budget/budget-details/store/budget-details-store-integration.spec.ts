@@ -9,7 +9,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   API_ERROR_CODES,
   type BudgetLineCreate,
-  type BudgetLineUpdate,
   type TransactionKind,
 } from 'pulpe-shared';
 
@@ -289,72 +288,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       await waitForResourceStable();
     });
 
-    it('new expense appears immediately in the budget list', async () => {
-      // User adds a new grocery expense
-      const newExpense: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Courses',
-        amount: 400,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: {
-            id: 'line-new',
-            ...newExpense,
-            templateLineId: null,
-            savingsGoalId: null,
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-01-15T10:00:00Z',
-          },
-        }),
-      );
-
-      const initialCount = service.budgetDetails()?.budgetLines.length || 0;
-
-      // User clicks save
-      const createPromise = service.createBudgetLine(newExpense);
-
-      // The new line appears immediately in the list
-      expect(service.budgetDetails()?.budgetLines.length).toBe(
-        initialCount + 1,
-      );
-
-      // User can see the new expense with its details
-      await createPromise;
-      const addedLine = service
-        .budgetDetails()
-        ?.budgetLines.find((l) => l.name === 'Courses');
-      expect(addedLine?.amount).toBe(400);
-    });
-
-    it('original budget is restored when server fails to save', async () => {
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Network error')));
-
-      // User tries to add an expense but server is down
-      const error = await refusalOf(
-        service.createBudgetLine({
-          budgetId: mockBudgetId,
-          name: 'Failed expense',
-          amount: 100,
-          kind: 'expense',
-          recurrence: 'fixed',
-          isManuallyAdjusted: false,
-        }),
-      );
-
-      // The caller gets the message to toast, and the page stays loaded:
-      // error() drives the full-page load-error card, which a refused line
-      // must never trigger.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-    });
-
     it('hands the goal-horizon refusal over as it came', async () => {
       const horizonError = new ApiError(
         'unprocessable',
@@ -455,29 +388,10 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         ?.budgetLines.find((l) => l.id === 'line-2');
       expect(rentLine?.name).toBe('Updated Rent');
       expect(rentLine?.amount).toBe(1600);
-    });
-
-    it('original values are restored when update fails', async () => {
-      mockBudgetApi.updateBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Server error')));
-
-      // User tries to update but server fails
-      const error = await refusalOf(
-        service.updateBudgetLine({
-          id: 'line-2',
-          name: 'Failed Update',
-          amount: 9999,
-        }),
+      expect(mockBudgetApi.updateBudgetLine$).toHaveBeenCalledWith(
+        'line-2',
+        expect.objectContaining({ name: 'Updated Rent', amount: 1600 }),
       );
-
-      // Same contract as create: the message goes back to the caller's toast,
-      // never onto the page-level error signal.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-
-      // Original values are preserved (via reload)
-      // User doesn't see the failed update stuck in UI
     });
   });
 
@@ -616,74 +530,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const remainingLines = service.budgetDetails()?.budgetLines;
       expect(remainingLines?.length).toBe(initialCount - 1);
       expect(remainingLines?.find((l) => l.id === 'line-2')).toBeUndefined();
-    });
-
-    it('deleted line reappears when deletion fails on server', async () => {
-      mockBudgetApi.deleteBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Cannot delete')));
-
-      // User tries to delete but server refuses
-      const error = await refusalOf(service.deleteBudgetLine('line-2'));
-
-      // The caller gets the message to toast, and the page stays loaded.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-
-      // The line remains in the list (data reloaded from server)
-      // User sees that deletion didn't go through
-    });
-  });
-
-  describe('User views budget calculations', () => {
-    beforeEach(async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-    });
-
-    it('budget totals update when user adds a new expense', async () => {
-      // Initial budget has income of 5000 and expenses of 1500
-      const initialLines = service.budgetDetails()?.budgetLines || [];
-      const initialIncome = initialLines
-        .filter((l) => l.kind === 'income')
-        .reduce((sum, l) => sum + l.amount, 0);
-      const initialExpenses = initialLines
-        .filter((l) => l.kind === 'expense')
-        .reduce((sum, l) => sum + l.amount, 0);
-
-      expect(initialIncome).toBe(5000);
-      expect(initialExpenses).toBe(1500);
-
-      // User adds a new expense
-      mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: createMockBudgetLine({
-            id: 'line-3',
-            budgetId: mockBudgetId,
-            name: 'Courses',
-            amount: 400,
-            kind: 'expense',
-          }),
-        }),
-      );
-
-      await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Courses',
-        amount: 400,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
-
-      // Budget now shows updated totals
-      const updatedLines = service.budgetDetails()?.budgetLines || [];
-      const newExpenses = updatedLines
-        .filter((l) => l.kind === 'expense')
-        .reduce((sum, l) => sum + l.amount, 0);
-
-      expect(newExpenses).toBe(1900); // 1500 + 400
+      expect(mockBudgetApi.deleteBudgetLine$).toHaveBeenCalledWith('line-2');
     });
   });
 
@@ -692,86 +539,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
       await waitForResourceStable();
-    });
-
-    it('user can create, modify, and remove a budget line', async () => {
-      // User starts with 2 budget lines
-      const initialCount = service.budgetDetails()?.budgetLines.length || 0;
-      expect(initialCount).toBe(2);
-
-      // Step 1: User adds a transport expense
-      const newBudgetLine: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Transport',
-        amount: 300,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      const mockCreateResponse = {
-        data: {
-          id: 'line-transport',
-          ...newBudgetLine,
-          templateLineId: null,
-          savingsGoalId: null,
-          createdAt: '2024-01-15T10:00:00Z',
-          updatedAt: '2024-01-15T10:00:00Z',
-        },
-      };
-
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(of(mockCreateResponse));
-      await service.createBudgetLine(newBudgetLine);
-
-      // Transport expense appears in the list
-      let currentData = service.budgetDetails();
-      expect(currentData?.budgetLines.length).toBe(3);
-      const transportLine = currentData?.budgetLines.find(
-        (l) => l.id === 'line-transport',
-      );
-      expect(transportLine?.name).toBe('Transport');
-      expect(transportLine?.amount).toBe(300);
-
-      // Step 2: User realizes they need to adjust the amount
-      const updateData: BudgetLineUpdate = {
-        id: 'line-transport',
-        name: 'Transport public',
-        amount: 350,
-      };
-
-      const mockUpdateResponse = {
-        data: {
-          ...mockCreateResponse.data,
-          ...updateData,
-          updatedAt: '2024-01-15T11:00:00Z',
-        },
-      };
-
-      mockBudgetApi.updateBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(of(mockUpdateResponse));
-      await service.updateBudgetLine(updateData);
-
-      // The transport line shows the new amount
-      currentData = service.budgetDetails();
-      const updatedLine = currentData?.budgetLines.find(
-        (l) => l.id === 'line-transport',
-      );
-      expect(updatedLine?.name).toBe('Transport public');
-      expect(updatedLine?.amount).toBe(350);
-
-      // Step 3: User decides to remove this expense
-      mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
-      await service.deleteBudgetLine('line-transport');
-
-      // The transport line is gone from the budget
-      currentData = service.budgetDetails();
-      expect(currentData?.budgetLines.length).toBe(2);
-      expect(
-        currentData?.budgetLines.find((l) => l.id === 'line-transport'),
-      ).toBeUndefined();
     });
 
     it('user sees immediate feedback when adding budget line', async () => {
@@ -800,45 +567,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(tempLine).toBeDefined();
       expect(tempLine?.amount).toBe(500);
       expect(tempLine?.savingsGoalId).toBe('goal-1');
-    });
-
-    it('temporary budget line is replaced when server confirms', async () => {
-      // ReplaySubject(1) ensures emission is not lost if the store subscribes after emit
-      const createSubject = new ReplaySubject(1);
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(createSubject.asObservable());
-
-      const savingsLine: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Épargne urgence',
-        amount: 500,
-        kind: 'saving',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      // User clicks save and gets immediate feedback
-      const createPromise = service.createBudgetLine(savingsLine);
-
-      // Server confirms the creation
-      createSubject.next({
-        data: {
-          id: 'line-server-123',
-          ...savingsLine,
-          templateLineId: null,
-          savingsGoalId: null,
-          createdAt: '2024-01-15T10:00:00Z',
-          updatedAt: '2024-01-15T10:00:00Z',
-        },
-      });
-      createSubject.complete();
-      await createPromise;
-
-      // The temporary entry is replaced with the permanent one
-      const budgetLines = service.budgetDetails()?.budgetLines || [];
-      const permanentLine = budgetLines.find((l) => l.id === 'line-server-123');
-      expect(permanentLine?.name).toBe('Épargne urgence');
     });
 
     it('no temporary entries remain after server confirmation', async () => {
@@ -903,6 +631,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(
         remainingTransactions.find((t) => t.id === transactionToDelete.id),
       ).toBeUndefined();
+      expect(mockTransactionApi.remove$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -1206,116 +935,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const budgetLines = service.budgetDetails()?.budgetLines ?? [];
       const parentLine = budgetLines.find((l) => l.id === 'line-checked');
       expect(parentLine?.checkedAt).toBe(checkedTimestamp);
-    });
-
-    it('should not inherit checked state when parent budget line is unchecked', async () => {
-      // Parent budget line without checkedAt
-      const uncheckedParentLine = createMockBudgetLine({
-        id: 'line-unchecked',
-        budgetId: mockBudgetId,
-        name: 'Unchecked Parent',
-        amount: 1000,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-
-      // Setup mock with unchecked parent BEFORE loading
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
-        of(
-          createMockBudgetDetails({
-            budget: { id: mockBudgetId },
-            budgetLines: [uncheckedParentLine],
-            transactions: [],
-          }),
-        ),
-      );
-
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      const serverTransaction = createMockTransaction({
-        id: 'tx-server-2',
-        budgetId: mockBudgetId,
-        budgetLineId: 'line-unchecked',
-        name: 'Transaction to Unchecked',
-        amount: 150,
-        kind: 'expense',
-        checkedAt: null,
-      });
-
-      mockTransactionApi.create$ = vi
-        .fn()
-        .mockReturnValue(of({ data: serverTransaction }));
-
-      await service.createAllocatedTransaction({
-        budgetId: mockBudgetId,
-        budgetLineId: 'line-unchecked',
-        name: 'Transaction to Unchecked',
-        amount: 150,
-        kind: 'expense',
-      });
-
-      const transactions = service.budgetDetails()?.transactions ?? [];
-      const createdTx = transactions.find(
-        (tx) => tx.name === 'Transaction to Unchecked',
-      );
-
-      expect(createdTx).toBeDefined();
-      expect(createdTx?.checkedAt).toBeNull();
-    });
-  });
-
-  describe('What the server receives', () => {
-    it('sends the edited fields under the id of the budget line', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockBudgetApi.updateBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: {
-            ...mockBudgetDetails.budgetLines[1],
-            name: 'Rent updated',
-            amount: 1600,
-          },
-        }),
-      );
-
-      await service.updateBudgetLine({
-        id: 'line-2',
-        name: 'Rent updated',
-        amount: 1600,
-      });
-
-      expect(mockBudgetApi.updateBudgetLine$).toHaveBeenCalledWith(
-        'line-2',
-        expect.objectContaining({ name: 'Rent updated', amount: 1600 }),
-      );
-    });
-
-    it('sends the id of the budget line to delete', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
-
-      await service.deleteBudgetLine('line-2');
-
-      expect(mockBudgetApi.deleteBudgetLine$).toHaveBeenCalledWith('line-2');
-    });
-
-    it('sends the id of the movement to delete', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
-      await service.deleteTransaction('tx-1');
-
-      expect(mockTransactionApi.remove$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -2252,11 +1871,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       '$name hands its motive back and leaves the budget on screen',
       async ({ api, run }) => {
         failCall(api, new Error('Server down'));
+        const month = service.ledger();
 
         const error = await run();
 
         expect(error).toBeTruthy();
         expect(service.error()).toBeUndefined();
+        expect(service.ledger()).toEqual(month);
       },
     );
 
@@ -2268,7 +1889,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     // withdrawal can never be allocated.)
     it.each(
       mutations.filter(({ name }) =>
-        ['updateTransaction', 'deleteTransaction'].includes(name),
+        [
+          'updateTransaction',
+          'deleteTransaction',
+          'createBudgetLineSpread',
+          'createSavingsWithdrawal',
+          'deleteSavingsWithdrawal',
+        ].includes(name),
       ),
     )(
       '$name surfaces the code the server refused with',

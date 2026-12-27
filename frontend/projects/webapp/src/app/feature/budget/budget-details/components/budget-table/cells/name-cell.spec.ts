@@ -12,23 +12,18 @@ import type {
   BudgetLineTableItem,
   TransactionTableItem,
 } from '../../../view-models/table-items.view-model';
+import { createBudgetLineTableItem } from '../../../view-models/budget-item-data-builder';
 import { NameCell } from './name-cell';
 
-const linkedLine: BudgetLineTableItem = {
-  data: createMockBudgetLine({
+const linkedLine: BudgetLineTableItem = createBudgetLineTableItem({
+  budgetLine: createMockBudgetLine({
     id: 'line-1',
     name: 'Projet vacances',
     kind: 'saving',
     savingsGoalId: 'goal-1',
   }),
-  metadata: {
-    itemType: 'budget_line',
-    cumulativeBalance: 0,
-    kindIcon: 'savings',
-    allocationLabel: 'Ajouter une épargne',
-    displayName: 'Projet vacances',
-  },
-};
+  transactions: [],
+});
 
 describe('NameCell', () => {
   let fixture: ComponentFixture<NameCell>;
@@ -120,9 +115,7 @@ describe('NameCell', () => {
       metadata: {
         itemType: 'transaction',
         cumulativeBalance: 0,
-        kindIcon: 'trending_up',
         allocationLabel: '',
-        displayName: 'Apport cuisine',
       },
     });
 

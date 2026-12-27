@@ -2,7 +2,7 @@ import type { SupportedCurrency } from 'pulpe-shared';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import type { StorageService } from '../storage/storage.service';
 
-export const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
+const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
 
 /**
  * Reads the device-persisted currency snapshot written by `UserSettingsStore`.

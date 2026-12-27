@@ -43,6 +43,7 @@ function buildPlanMonths(): SavingsGoalPlanMonth[] {
       confirmedAmount,
       plannedCumulative,
       confirmedCumulative: index === 0 ? 600 : 900,
+      projectedCumulative: plannedCumulative,
       lines: [],
     };
   });
@@ -300,6 +301,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
             confirmedAmount: 0,
             plannedCumulative: scenario.amount,
             confirmedCumulative: scenario.amount,
+            projectedCumulative: scenario.amount,
             lines: [
               {
                 budgetLineId: '00000000-0000-4000-a000-000000000499',
@@ -380,6 +382,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           confirmedAmount: 0,
           plannedCumulative: 0,
           confirmedCumulative: 0,
+          projectedCumulative: 930,
           lines: [],
         },
         {
@@ -392,6 +395,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           confirmedAmount: 0,
           plannedCumulative: 0,
           confirmedCumulative: 0,
+          projectedCumulative: 930,
           lines: [],
         },
         {
@@ -404,6 +408,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           confirmedAmount: 0,
           plannedCumulative: 1385,
           confirmedCumulative: 0,
+          projectedCumulative: 2315,
           lines: [],
         },
         {
@@ -416,6 +421,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           confirmedAmount: 0,
           plannedCumulative: 1385,
           confirmedCumulative: 0,
+          projectedCumulative: 2315,
           lines: [],
         },
       ],

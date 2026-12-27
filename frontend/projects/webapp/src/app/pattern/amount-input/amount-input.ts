@@ -76,11 +76,10 @@ export type AmountInputMode = 'create' | 'edit';
       </mat-form-field>
 
       <pulpe-conversion-preview-line
-        [amount]="preview().convertedAmount ?? null"
-        [inputCurrency]="currentInputCurrency()"
+        [amount]="preview().convertedAmount"
         [displayCurrency]="displayCurrency()"
-        [rate]="preview().rate ?? null"
-        [cachedDate]="preview().cachedDate ?? null"
+        [rate]="preview().rate"
+        [cachedDate]="preview().cachedDate"
         [status]="preview().status"
       />
     </div>
@@ -134,12 +133,9 @@ export class AmountInput {
     this.displayCurrency,
   );
 
-  protected readonly amountErrorKey = computed(() => {
-    const errors = this.control().amount().errors();
-    if (errors.length === 0) return null;
-    const first = errors[0];
-    return typeof first.message === 'string' ? first.message : null;
-  });
+  protected readonly amountErrorKey = computed(
+    () => this.control().amount().errors()[0]?.message,
+  );
 
   protected readonly amountTouched = computed(() =>
     this.control().amount().touched(),

@@ -53,7 +53,7 @@
             "browser": "projects/webapp/src/main.ts",
             "tsConfig": "projects/webapp/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "allowedCommonJsDependencies": ["ws", "zod", "lottie-web"],
+            "allowedCommonJsDependencies": ["lottie-web"],
             "assets": [
               {
                 "glob": "**/*",
@@ -98,13 +98,7 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "projects/webapp/src/environments/environment.ts",
-                  "with": "projects/webapp/src/environments/environment.development.ts"
-                }
-              ]
+              "sourceMap": true
             }
           },
           "defaultConfiguration": "production"

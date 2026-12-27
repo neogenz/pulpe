@@ -59,11 +59,6 @@ describe('SavingsGoalStore', () => {
       create$: vi.fn(),
       update$: vi.fn(),
       getFutureLines$: vi.fn().mockReturnValue(of({ data: [], success: true })),
-      getDeletionImpact$: vi
-        .fn()
-        .mockReturnValue(
-          of({ data: createMockDeletionImpact(), success: true }),
-        ),
       applyDeletion$: vi
         .fn()
         .mockReturnValue(of({ success: true, message: 'deleted' })),
@@ -107,14 +102,13 @@ describe('SavingsGoalStore', () => {
       .mockReturnValue(of({ data: created, success: true }));
     await settled();
 
-    const result = await store.addGoal({
+    await store.addGoal({
       name: 'Mariage',
       targetAmount: 5000,
       targetDate: '2028-06-01',
       status: 'ACTIVE',
     });
 
-    expect(result.id).toBe('goal-3');
     expect(store.goals().some((g) => g.id === 'goal-3')).toBe(true);
   });
 
@@ -328,13 +322,6 @@ describe('SavingsGoalStore', () => {
     ).rejects.toThrow();
     expect(store.goals().find((g) => g.id === 'goal-1')?.status).toBe('ACTIVE');
     expect(areMonthsAged()).toBe(false);
-  });
-
-  it('fetchDeletionImpact always requests a fresh impact', async () => {
-    const impact = await store.fetchDeletionImpact('goal-1');
-
-    expect(mockApi.getDeletionImpact$).toHaveBeenCalledWith('goal-1');
-    expect(impact.revision).toEqual(deletionCommand.revision);
   });
 
   it('deleteGoal keeps the goal until the deletion commits', async () => {

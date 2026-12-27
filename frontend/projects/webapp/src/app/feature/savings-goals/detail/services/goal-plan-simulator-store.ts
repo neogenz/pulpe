@@ -24,19 +24,8 @@ export interface GoalPlanWithdrawalDecision {
 
 const SLIDER_MIN_CEIL = 100;
 
-/** Le mouvement mensuel est signé : positif = épargne, négatif = retrait. */
-function isApplicableMonthAmount(amount: number): boolean {
-  return Number.isFinite(amount);
-}
-
-/** Le contrôle global reste un effort d'épargne uniforme, donc non négatif. */
-function isApplicableGlobalAmount(amount: number): boolean {
-  return Number.isFinite(amount) && amount >= 0;
-}
-
 /** Rounds up to the nearest power-of-ten multiple for a serene slider max. */
 function niceCeil(value: number): number {
-  if (value <= 0) return SLIDER_MIN_CEIL;
   const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
   return Math.ceil(value / magnitude) * magnitude;
 }
@@ -83,11 +72,6 @@ export class GoalPlanSimulatorStore {
   );
   readonly hasTarget = computed(() => this.targetAmount() != null);
 
-  readonly openMonthCount = computed(
-    () =>
-      this.baseline().filter((month) => isContributivePlanMonth(month)).length,
-  );
-
   /** Slider anchor (ancrage DA) — the amount that holds the deadline. */
   readonly defaultMonthlyAmount = computed(() => {
     const progress = this.#store.progress();
@@ -126,7 +110,7 @@ export class GoalPlanSimulatorStore {
     return (
       progress.status === 'ACTIVE' &&
       progress.linkedLineCount > 0 &&
-      this.openMonthCount() >= 1
+      this.baseline().some((month) => isContributivePlanMonth(month))
     );
   });
 
@@ -192,40 +176,32 @@ export class GoalPlanSimulatorStore {
 
   // ── Actions ──
   enter(): void {
-    this.#reset();
+    this.revert();
     this.#isSimulating.set(true);
   }
 
   exit(): void {
     this.#isSimulating.set(false);
-    this.#reset();
+    this.revert();
   }
 
   /** « Repartir du plan actuel » — efface les overrides sans quitter le mode. */
   revert(): void {
-    this.#reset();
+    this.#overrides.set(new Map());
+    this.#globalAmount.set(null);
+    this.#isGlobalAmountInvalid.set(false);
+    this.#isMonthAmountInvalid.set(false);
   }
 
-  /**
-   * Une saisie refusée n'est pas corrigée en silence : elle laisse le plan tel
-   * quel et le champ garde son erreur. Clamper avec `Math.max(0, …)` écrivait
-   * un montant que l'utilisateur n'avait pas demandé et faisait disparaître le
-   * sien sans rien dire.
-   */
+  /** Signé : positif = épargne, négatif = retrait. Le champ refuse lui-même une saisie invalide. */
   setMonth(month: number, year: number, amount: number): void {
-    if (!isApplicableMonthAmount(amount)) return;
-    const key = periodIndex({ month, year });
-    const target = this.baseline().find((item) => periodIndex(item) === key);
-    if (!target || !isContributivePlanMonth(target)) return;
-
-    const next = new Map(this.#overrides());
-    next.set(key, amount);
-    this.#overrides.set(next);
+    this.#overrides.update((overrides) =>
+      new Map(overrides).set(periodIndex({ month, year }), amount),
+    );
   }
 
   /** Bouger le slider écrase tous les overrides par mois (annoncé par la toolbar). */
   setGlobalAmount(amount: number): void {
-    if (!isApplicableGlobalAmount(amount)) return;
     this.#overrides.set(new Map());
     this.#globalAmount.set(amount);
   }
@@ -341,13 +317,5 @@ export class GoalPlanSimulatorStore {
       );
     }
     this.exit();
-  }
-
-  // ── Helpers ──
-  #reset(): void {
-    this.#overrides.set(new Map());
-    this.#globalAmount.set(null);
-    this.#isGlobalAmountInvalid.set(false);
-    this.#isMonthAmountInvalid.set(false);
   }
 }

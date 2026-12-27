@@ -97,9 +97,8 @@ export function getOnboardingSuggestions(
 export const MAX_CUSTOM_TRANSACTIONS = 50;
 
 /**
- * Keeping a single list + provenance tag (rather than two parallel states)
- * means "which chip is selected" and "which custom rows exist" can never
- * drift out of sync, which is what caused the original name-collision bug.
+ * One list whose rows say which chip added them, so "which chip is selected"
+ * and "which custom rows exist" can never drift apart.
  */
 type DraftTransaction = CompleteProfileDraft['customTransactions'][number];
 
@@ -188,21 +187,15 @@ export class CompleteProfileStore {
   );
 
   readonly budgetSummary = computed(() => {
-    const txs = this.customTransactions();
-    const expenseTotal = txs
-      .filter((t) => t.type === 'expense')
-      .reduce((s, t) => s + t.amount, 0);
-    const savingTotal = txs
-      .filter((t) => t.type === 'saving')
-      .reduce((s, t) => s + t.amount, 0);
-    const incomeTotal = txs
-      .filter((t) => t.type === 'income')
-      .reduce((s, t) => s + t.amount, 0);
+    const customTotal = (type: OnboardingTransaction['type']) =>
+      this.customTransactions()
+        .filter((tx) => tx.type === type)
+        .reduce((sum, tx) => sum + tx.amount, 0);
 
-    const income = (this.monthlyIncome() ?? 0) + incomeTotal;
-    const committed = this.totalFixedCharges() + expenseTotal + savingTotal;
-    const available = income - committed;
-    return { income, committed, available };
+    const income = (this.monthlyIncome() ?? 0) + customTotal('income');
+    const committed =
+      this.totalFixedCharges() + customTotal('expense') + customTotal('saving');
+    return { income, committed, available: income - committed };
   });
 
   readonly isStep1Valid = computed(() => {
@@ -237,8 +230,7 @@ export class CompleteProfileStore {
   }
 
   addCustomTransaction(tx: OnboardingTransaction): void {
-    if (this.#draft().customTransactions.length >= MAX_CUSTOM_TRANSACTIONS)
-      return;
+    if (this.customTransactionsLimitReached()) return;
     this.#patchDraft({
       customTransactions: [...this.#draft().customTransactions, { ...tx }],
     });
@@ -281,18 +273,17 @@ export class CompleteProfileStore {
     );
 
     if (matchIndex === -1) {
-      if (current.length >= MAX_CUSTOM_TRANSACTIONS) return;
+      if (this.customTransactionsLimitReached()) return;
       this.#patchDraft({ customTransactions: [...current, suggestion] });
       this.#trackSuggestionToggled(suggestion, true);
       return;
     }
 
-    // Only remove the suggestion-tagged entry — manually-added rows sharing
-    // the same name+type are left alone. Fixes the data-loss edge case where
-    // tapping a chip previously deleted a colliding user-typed row.
-    const next = current.slice();
-    next.splice(matchIndex, 1);
-    this.#patchDraft({ customTransactions: next });
+    // Only the suggestion-tagged entry goes: rows typed by the user with the
+    // same name and type are left alone.
+    this.#patchDraft({
+      customTransactions: current.filter((_, i) => i !== matchIndex),
+    });
     this.#trackSuggestionToggled(suggestion, false);
   }
 
@@ -358,8 +349,6 @@ export class CompleteProfileStore {
         this.#budgetApi.checkBudgetExists$(),
       );
 
-      this.#isCheckingExistingBudget.set(false);
-
       if (hasExisting) {
         this.#clearDraft();
         this.#logger.info(
@@ -374,8 +363,9 @@ export class CompleteProfileStore {
         context: 'complete-profile',
         action: 'checkExistingBudgets',
       });
-      this.#isCheckingExistingBudget.set(false);
       return false;
+    } finally {
+      this.#isCheckingExistingBudget.set(false);
     }
   }
 

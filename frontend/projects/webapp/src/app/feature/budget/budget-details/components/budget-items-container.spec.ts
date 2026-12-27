@@ -322,6 +322,7 @@ describe('BudgetItemsContainer — separated account sections', () => {
       transactions: [],
       separatedAccounts: [chantier(['deleted-tag'])],
     });
+    mockStore.ledger = computed(() => chantier(['deleted-tag']));
     const fixture = setupComponent(
       mockStore,
       createMockDialogService(),
@@ -341,6 +342,7 @@ describe('BudgetItemsContainer — separated account sections', () => {
       transactions: [],
       separatedAccounts: [chantier([tagId])],
     });
+    mockStore.ledger = computed(() => chantier([tagId]));
     mockStore.separatedSections.set([chantier([tagId])]);
     const fixture = setupComponent(
       mockStore,
@@ -797,9 +799,13 @@ describe('BudgetItemsContainer — orchestration', () => {
   it('shows the server motive when a postpone is refused', async () => {
     mockDialogService.confirmPostpone.mockResolvedValue(true);
     mockStore.nextMonthLabel.set('septembre 2026');
+    mockStore.budgetDetails.set({
+      budgetLines: [createMockBudgetLine({ id: 'line-1' })],
+      transactions: [],
+    });
     mockStore.postponeBudgetLine.mockRejectedValue(REFUSAL);
 
-    await component['handlePostponeBudgetLine']('line-1');
+    await component['handlePostponeItem']('line-1');
 
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       MOTIVE,
@@ -811,8 +817,12 @@ describe('BudgetItemsContainer — orchestration', () => {
   it('confirms the move when a postpone goes through', async () => {
     mockDialogService.confirmPostpone.mockResolvedValue(true);
     mockStore.nextMonthLabel.set('septembre 2026');
+    mockStore.budgetDetails.set({
+      budgetLines: [createMockBudgetLine({ id: 'line-1' })],
+      transactions: [],
+    });
 
-    await component['handlePostponeBudgetLine']('line-1');
+    await component['handlePostponeItem']('line-1');
 
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       expect.stringContaining('septembre 2026'),
@@ -828,6 +838,12 @@ describe('BudgetItemsContainer — what the table asks for', () => {
   const setupTable = (answer: boolean) => {
     const mockStore = createMockStore();
     const mockDialogService = createMockDialogService();
+    mockStore.budgetDetails.set({
+      month: 1,
+      year: 2026,
+      budgetLines: [line],
+      transactions: [],
+    });
     mockStore.filteredBudgetLines.set([line]);
     const fixture = setupComponent(mockStore, mockDialogService, {
       open: vi.fn(),
@@ -863,7 +879,22 @@ describe('BudgetItemsContainer — what the table asks for', () => {
 
     expect(
       mockDialogService.openEditBudgetLineDialog,
-    ).toHaveBeenCalledExactlyOnceWith(line, expect.anything());
+    ).toHaveBeenCalledExactlyOnceWith(line, { month: 1, year: 2026 });
+  });
+
+  it('lists a free movement, which has no envelope and so nothing left to spend', () => {
+    const { mockStore, table } = setupTable(true);
+
+    mockStore.filteredTransactions.set([
+      createMockTransaction({ id: 'free', name: 'Boulangerie', amount: 12 }),
+    ]);
+    TestBed.tick();
+
+    const row: HTMLElement = table.nativeElement.querySelector(
+      '[data-testid="budget-line-Boulangerie"]',
+    );
+    expect(row.textContent).toContain('12 CHF');
+    expect(row.querySelector('pulpe-remaining-cell')).toBeNull();
   });
 });
 

@@ -99,7 +99,10 @@ describe('ChangePasswordDialog', () => {
   });
 
   it('should send once when confirmed twice', async () => {
-    mockAuthSession.verifyPassword.mockResolvedValue({ success: false });
+    mockAuthSession.verifyPassword.mockResolvedValue({
+      success: false,
+      error: 'Mot de passe actuel incorrect',
+    });
     component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',

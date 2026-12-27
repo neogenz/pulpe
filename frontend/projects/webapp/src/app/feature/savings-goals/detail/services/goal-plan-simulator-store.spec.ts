@@ -33,6 +33,20 @@ const openMonth = (
     ...overrides,
   });
 
+/** A month without any forecast, where the plan can create one. */
+const gapMonth = (
+  month: number,
+  overrides: Partial<SavingsGoalPlanMonth> = {},
+) =>
+  createMockPlanMonth({
+    month,
+    state: 'gap',
+    isProvisionable: true,
+    plannedAmount: 0,
+    lines: [],
+    ...overrides,
+  });
+
 const makeProgress = (overrides: Partial<SavingsGoalProgress> = {}) =>
   createMockSavingsGoalProgress({
     targetAmount: 800,
@@ -98,7 +112,6 @@ describe('GoalPlanSimulatorStore', () => {
 
   it('gates canSimulate on ACTIVE + linked lines + open months', () => {
     expect(store.canSimulate()).toBe(true);
-    expect(store.openMonthCount()).toBe(2);
 
     progressSig.set(makeProgress({ status: 'PAUSED' }));
     expect(store.canSimulate()).toBe(false);
@@ -208,21 +221,7 @@ describe('GoalPlanSimulatorStore', () => {
   it('keeps a goal-only negative movement when the month has no budget', () => {
     progressSig.set(
       makeProgress({
-        months: [
-          {
-            month: 9,
-            year: 2026,
-            state: 'gap',
-            isLocked: false,
-            hasBudget: false,
-            isProvisionable: true,
-            plannedAmount: 0,
-            confirmedAmount: 0,
-            plannedCumulative: 0,
-            confirmedCumulative: 0,
-            lines: [],
-          },
-        ],
+        months: [gapMonth(9, { hasBudget: false })],
       }),
     );
     store.enter();
@@ -427,34 +426,10 @@ describe('GoalPlanSimulatorStore', () => {
       }),
     );
 
-    expect(store.openMonthCount()).toBe(0);
     expect(store.canSimulate()).toBe(false);
     store.enter();
     store.setMonth(6, 2026, -3_000);
     expect(store.hasChanges()).toBe(false);
-  });
-
-  it('accepts a signed month amount but ignores a non-finite value', () => {
-    store.enter();
-    store.setMonth(6, 2026, 500);
-
-    store.setMonth(6, 2026, -500);
-    store.setMonth(6, 2026, Number.NaN);
-
-    const june = store.draft()!.months.find((m) => m.month === 6)!;
-    expect(june.simulatedAmount).toBe(-500);
-  });
-
-  it('ignores a negative global amount instead of clamping it to zero', () => {
-    store.enter();
-    store.setGlobalAmount(300);
-
-    store.setGlobalAmount(-500);
-
-    expect(store.globalAmount()).toBe(300);
-    expect(store.draft()!.months.every((m) => m.simulatedAmount === 300)).toBe(
-      true,
-    );
   });
 
   it('closes canApply while an entry is refused, then reopens it', () => {
@@ -581,80 +556,17 @@ describe('GoalPlanSimulatorStore', () => {
     expect(result.perRemainingMonth).toBe(200);
   });
 
-  it('redistributes over 2 materialized budgets and 22 provisionable periods', () => {
-    const startIndex = 2026 * 12 + 6;
-    const periods = Array.from({ length: 24 }, (_, offset) => {
-      const index = startIndex + offset;
-      const year = Math.floor((index - 1) / 12);
-      return { month: index - year * 12, year };
-    });
-    const months = periods.map((period, index): SavingsGoalPlanMonth => {
-      if (index < 2) {
-        return openMonth(
-          period.month,
-          index === 0 ? LINE_CURRENT : LINE_FUTURE,
-          0,
-          { year: period.year },
-        );
-      }
-      return {
-        ...period,
-        state: 'gap',
-        isLocked: false,
-        isProvisionable: true,
-        plannedAmount: 0,
-        confirmedAmount: 0,
-        plannedCumulative: 0,
-        confirmedCumulative: 0,
-        lines: [],
-      };
-    });
-    progressSig.set(
-      makeProgress({
-        targetAmount: 24_000,
-        required: 1000,
-        monthsRemaining: 24,
-        months,
-      }),
-    );
-
-    store.enter();
-    const result = store.redistribute();
-    const payload = store.buildApplyPayload();
-
-    expect(store.openMonthCount()).toBe(24);
-    expect(result.isDistributable).toBe(true);
-    expect(result.perRemainingMonth).toBe(1000);
-    expect(payload.monthAdjustments).toHaveLength(2);
-    expect(payload.missingMonthAdjustments).toEqual(
-      periods.slice(2).map((period) => ({ ...period, amount: 1000 })),
-    );
-    expect('templateAdjustments' in payload).toBe(false);
-  });
-
-  it('preserves non-uniform cents across provisionable periods', () => {
+  it('redistributes to the cent over 2 materialized budgets and 22 provisionable periods', () => {
     const startIndex = 2026 * 12 + 6;
     const months = Array.from({ length: 24 }, (_, offset) => {
       const index = startIndex + offset;
       const year = Math.floor((index - 1) / 12);
       const month = index - year * 12;
-      if (offset < 2) {
-        return openMonth(month, offset === 0 ? LINE_CURRENT : LINE_FUTURE, 0, {
-          year,
-        });
-      }
-      return {
-        month,
-        year,
-        state: 'gap' as const,
-        isLocked: false,
-        isProvisionable: true,
-        plannedAmount: 0,
-        confirmedAmount: 0,
-        plannedCumulative: 0,
-        confirmedCumulative: 0,
-        lines: [],
-      };
+      return offset < 2
+        ? openMonth(month, offset === 0 ? LINE_CURRENT : LINE_FUTURE, 0, {
+            year,
+          })
+        : gapMonth(month, { year });
     });
     progressSig.set(
       makeProgress({
@@ -671,6 +583,10 @@ describe('GoalPlanSimulatorStore', () => {
 
     expect(result.isDistributable).toBe(true);
     expect(result.perRemainingMonth).toBe(1000.01);
+    expect(payload.monthAdjustments).toEqual([
+      { budgetLineId: LINE_CURRENT, amount: 1000.01 },
+      { budgetLineId: LINE_FUTURE, amount: 1000.01 },
+    ]);
     expect(payload.missingMonthAdjustments).toEqual(
       months.slice(2).map((month, index) => ({
         month: month.month,
@@ -741,7 +657,6 @@ describe('GoalPlanSimulatorStore', () => {
     store.setMonth(6, 2026, 500);
 
     const payload = store.buildApplyPayload();
-    expect('templateAdjustments' in payload).toBe(false);
     expect(payload.monthAdjustments).toEqual([
       { budgetLineId: LINE_CURRENT, amount: 500 },
     ]);
@@ -760,18 +675,7 @@ describe('GoalPlanSimulatorStore', () => {
         initialAmount: 200,
         months: [
           openMonth(6, LINE_CURRENT, 200, { plannedCumulative: 200 }),
-          {
-            month: 7,
-            year: 2026,
-            state: 'gap',
-            isLocked: false,
-            isProvisionable: true,
-            plannedAmount: 0,
-            confirmedAmount: 0,
-            plannedCumulative: 200,
-            confirmedCumulative: 0,
-            lines: [],
-          },
+          gapMonth(7, { plannedCumulative: 200 }),
         ],
       }),
     );
@@ -789,62 +693,12 @@ describe('GoalPlanSimulatorStore', () => {
     expect(payload.missingMonthAdjustments).toEqual([]);
   });
 
-  it('keeps a valid adjustment when a zero-valued gap creation is dropped from the same submission', () => {
-    progressSig.set(
-      makeProgress({
-        targetAmount: 500,
-        initialAmount: 0,
-        months: [
-          openMonth(6, LINE_CURRENT, 200, { plannedCumulative: 200 }),
-          {
-            month: 7,
-            year: 2026,
-            state: 'gap',
-            isLocked: false,
-            isProvisionable: true,
-            plannedAmount: 0,
-            confirmedAmount: 0,
-            plannedCumulative: 200,
-            confirmedCumulative: 0,
-            lines: [],
-          },
-        ],
-      }),
-    );
-    store.enter();
-    store.setMonth(6, 2026, 500);
-
-    const result = store.redistribute();
-    expect(result.isDistributable).toBe(true);
-    expect(result.remainingEffort).toBe(0);
-
-    const payload = store.buildApplyPayload();
-
-    expect(payload.monthAdjustments).toEqual([
-      { budgetLineId: LINE_CURRENT, amount: 500 },
-    ]);
-    expect(payload.missingMonthAdjustments).toEqual([]);
-  });
-
   it('skips the apply call when the only change is a zero-valued gap creation', async () => {
     progressSig.set(
       makeProgress({
         targetAmount: 500,
         initialAmount: 500,
-        months: [
-          {
-            month: 7,
-            year: 2026,
-            state: 'gap',
-            isLocked: false,
-            isProvisionable: true,
-            plannedAmount: 0,
-            confirmedAmount: 0,
-            plannedCumulative: 0,
-            confirmedCumulative: 0,
-            lines: [],
-          },
-        ],
+        months: [gapMonth(7)],
       }),
     );
     store.enter();
@@ -870,24 +724,16 @@ describe('GoalPlanSimulatorStore', () => {
         initialAmount: 0,
         months: [
           openMonth(6, LINE_CURRENT, 200, { plannedCumulative: 200 }),
-          {
-            month: 7,
-            year: 2026,
-            state: 'gap',
-            isLocked: false,
-            isProvisionable: true,
-            plannedAmount: 0,
-            confirmedAmount: 0,
-            plannedCumulative: 200,
-            confirmedCumulative: 0,
-            lines: [],
-          },
+          gapMonth(7, { plannedCumulative: 200 }),
         ],
       }),
     );
     store.enter();
     store.setMonth(6, 2026, 500);
-    store.redistribute();
+
+    const result = store.redistribute();
+    expect(result.isDistributable).toBe(true);
+    expect(result.remainingEffort).toBe(0);
 
     expect(store.changes().map((month) => month.month)).toEqual([6]);
 

@@ -3,18 +3,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 
-/**
- * Collapsible section group for budget categories
- *
- * Visual structure:
- * ┌──────────────────────────────────────────────────────────────┐
- * │  📥 Revenus (3)                                    [▼]       │
- * ├──────────────────────────────────────────────────────────────┤
- * │ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐              │
- * │ │   Card 1    │ │   Card 2    │ │   Card 3    │              │
- * │ └─────────────┘ └─────────────┘ └─────────────┘              │
- * └──────────────────────────────────────────────────────────────┘
- */
+/** Collapsible section group for budget categories */
 @Component({
   selector: 'pulpe-budget-grid-section',
   imports: [MatExpansionModule, MatIconModule],

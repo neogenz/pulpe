@@ -27,11 +27,10 @@ html {
         primary: theme.$primary-palette,
         tertiary: theme.$tertiary-palette,
       ),
-      // typography: Roboto,
       typography: (
-          plain-family: #{meta.inspect(variables.$regular-font-family)},
-          brand-family: #{meta.inspect(variables.$heading-font-family)},
-        ),
+        plain-family: #{meta.inspect(variables.$regular-font-family)},
+        brand-family: #{meta.inspect(variables.$heading-font-family)},
+      ),
       density: 0,
     )
   );

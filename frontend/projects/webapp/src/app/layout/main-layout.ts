@@ -605,13 +605,6 @@ interface NavigationItem {
         }
       }
 
-      :host mat-sidenav {
-        --mat-filled-button-container-shape: 50%;
-        --mat-outlined-button-container-shape: 50%;
-        --mat-text-button-container-shape: 50%;
-        --mat-tonal-button-container-shape: 50%;
-      }
-
       /* Smooth transition for icon fill */
       mat-icon {
         transition: font-variation-settings var(--pulpe-motion-base)

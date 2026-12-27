@@ -141,8 +141,7 @@
       "forgotPassword": "Forgot your password?",
       "noAccount": "New to Pulpe?",
       "createAccount": "Create an account",
-      "backToHome": "Back to the home page",
-      "errorDefault": "Wrong email or password — try again"
+      "backToHome": "Back to the home page"
     },
     "scheduledDeletion": "Your account is scheduled for deletion on {{ date }}. If that's a mistake, get in touch with support.",
     "signup": {
@@ -153,7 +152,6 @@
       "alreadyAccount": "Already have an account?",
       "signin": "Sign in",
       "backToHome": "Back to the home page",
-      "errorDefault": "Creating the account failed — try again",
       "implicitConsent": "By creating your account, you accept the",
       "termsOfService": "Terms of Service",
       "privacyPolicy": "Privacy Policy",
@@ -165,8 +163,7 @@
       "submitting": "Sending...",
       "backToLogin": "Back to sign-in",
       "successMessage": "If an account exists with that address, you'll get an email with a reset link.",
-      "checkSpam": "Check your spam folder if you don't see it.",
-      "errorDefault": "Sending failed — try again in a moment"
+      "checkSpam": "Check your spam folder if you don't see it."
     },
     "resetPassword": {
       "subtitle": "Type your new password",
@@ -177,8 +174,7 @@
       "invalidLinkMessage": "This reset link isn't valid any more. Ask for a new one.",
       "requestNewLink": "Ask for a new link",
       "oauthTitle": "Reset not available",
-      "oauthMessage": "Your account signs in through an outside provider (Google, Apple...). You can't set a password.",
-      "errorDefault": "Updating the password failed — try again"
+      "oauthMessage": "Your account signs in through an outside provider (Google, Apple...). You can't set a password."
     },
     "vaultCode": {
       "enterTitle": "Type your PIN",
@@ -419,9 +415,6 @@
     "passwordMinHint": "{{ min }} characters minimum",
     "newPasswordRequired": "The new password is required",
     "passwordMinLengthError": "At least {{ min }} characters",
-    "currentPasswordIncorrect": "Current password is wrong",
-    "changePasswordFailed": "Changing the password failed",
-    "changePasswordError": "Changing the password failed — try again later",
     "deleteAccountTitle": "Delete your account",
     "deleteAccountWarning": "You will be signed out, and your account and all its data will be permanently deleted in 3 days.",
     "pinCodeLabel": "PIN",
@@ -434,8 +427,6 @@
     "passwordMinLength": "At least {{ min }} characters",
     "deleteAccountConfirm": "Confirm deletion",
     "pinIncorrect": "Wrong PIN",
-    "deleteAccountVerificationFailed": "The check failed — try again later",
-    "passwordIncorrect": "Wrong password",
     "regenerateKeyTitle": "Regenerate my key",
     "regenerateKeyWarningTitle": "Careful",
     "regenerateKeyWarning": "This invalidates the old key. Without your PIN or your recovery key, access to your data is lost for good.",
@@ -658,7 +649,6 @@
     "forecastNameRequired": "The name is required",
     "forecastNameMinLength": "The name needs at least 2 characters",
     "forecastTypeLabel": "Type",
-    "forecastTypeRequired": "The type is required",
     "newTransactionTitle": "Note an amount on {{ name }}",
     "newTransactionButton": "Note an amount",
     "descriptionRequired": "The description is required",

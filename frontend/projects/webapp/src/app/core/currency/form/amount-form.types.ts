@@ -9,7 +9,7 @@ export interface AmountFormSlice {
   inputCurrency: SupportedCurrency;
 }
 
-export interface CreateAmountSliceArgs {
+interface CreateAmountSliceArgs {
   readonly initialCurrency: SupportedCurrency;
   readonly initialAmount?: number | null;
 }

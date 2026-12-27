@@ -8,7 +8,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 
-export interface BreadcrumbItem {
+interface BreadcrumbItem {
   readonly label: string;
   readonly url: string;
   readonly icon?: string;

@@ -76,7 +76,6 @@ export class TemplateDetailsStore {
     () => this.#templateDetailsResource.value() ?? null,
   );
   readonly isLoading = this.#templateDetailsResource.isInitialLoading;
-  readonly hasValue = computed(() => this.#templateDetailsResource.hasValue());
   readonly error = this.#templateDetailsResource.error;
 
   readonly template = computed(() => this.templateDetails()?.template ?? null);

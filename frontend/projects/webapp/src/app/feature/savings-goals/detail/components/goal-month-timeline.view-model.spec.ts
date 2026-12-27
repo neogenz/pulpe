@@ -137,14 +137,6 @@ describe('buildGoalMonthTimeline', () => {
     expect(withdrawals(entries)[0].balance).toBe(3100);
   });
 
-  it('should fall back to the planned cumulative on a payload without a projection', () => {
-    const { entries } = buildGoalMonthTimeline(
-      makeInput({ months: [createMockPlanMonth({ plannedCumulative: 3600 })] }),
-    );
-
-    expect(months(entries)[0].balance).toBe(3600);
-  });
-
   it('should fold the real income of a linked forecast into that forecast instead of listing it twice', () => {
     const planned = makePlanned({
       realizedAmount: 300,

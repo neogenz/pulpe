@@ -5,11 +5,9 @@ import {
   type SavingsGoalContribution,
   type SavingsGoalCreate,
   type SavingsGoalDeletionCommand,
-  type SavingsGoalDeletionImpact,
   type SavingsGoalFutureLine,
   type SavingsGoalGenerationStop,
   type SavingsGoalPlanApply,
-  type SavingsGoalPlanApplyResponse,
   type SavingsGoalProgress,
   type SavingsGoalResponse,
   type SavingsGoalUpdate,
@@ -135,7 +133,7 @@ export class SavingsGoalStore {
     const lines = await firstValueFrom(
       this.#api
         .getFutureLines$(goalId, targetDate)
-        .pipe(map((res) => res.data ?? [])),
+        .pipe(map((res) => res.data)),
     );
     if (targetDate === undefined) {
       this.#cache.set(['savings-goals', 'future-lines', goalId], lines);
@@ -158,13 +156,9 @@ export class SavingsGoalStore {
     }
   }
 
-  async applyPlan(
-    goalId: string,
-    plan: SavingsGoalPlanApply,
-  ): Promise<SavingsGoalPlanApplyResponse['data']> {
+  async applyPlan(goalId: string, plan: SavingsGoalPlanApply): Promise<void> {
     try {
-      const { data } = await firstValueFrom(this.#api.applyPlan$(goalId, plan));
-      return data;
+      await firstValueFrom(this.#api.applyPlan$(goalId, plan));
     } finally {
       // The missing months may be created before the amounts are refused.
       this.#cache.written();
@@ -175,7 +169,7 @@ export class SavingsGoalStore {
     this.savingsGoals.reload();
   }
 
-  async addGoal(goal: SavingsGoalCreate): Promise<SavingsGoal> {
+  async addGoal(goal: SavingsGoalCreate): Promise<void> {
     let response: SavingsGoalResponse;
     try {
       response = await firstValueFrom(this.#api.create$(goal));
@@ -191,10 +185,9 @@ export class SavingsGoalStore {
     }
     this.#cache.written();
     this.savingsGoals.update((goals) => [...(goals ?? []), response.data]);
-    return response.data;
   }
 
-  async editGoal(id: string, updates: SavingsGoalUpdate): Promise<SavingsGoal> {
+  async editGoal(id: string, updates: SavingsGoalUpdate): Promise<void> {
     const { reconciliation, ...patch } = updates;
     const previous = this.goals().find((goal) => goal.id === id);
     if (previous) this.#put({ ...previous, ...patch });
@@ -216,13 +209,6 @@ export class SavingsGoalStore {
     }
     this.#cache.written();
     this.#put(response.data);
-    return response.data;
-  }
-
-  async fetchDeletionImpact(id: string): Promise<SavingsGoalDeletionImpact> {
-    return firstValueFrom(
-      this.#api.getDeletionImpact$(id).pipe(map((response) => response.data)),
-    );
   }
 
   async deleteGoal(

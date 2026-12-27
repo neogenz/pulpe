@@ -7,12 +7,7 @@ import {
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
-import type {
-  CaptureOptions,
-  CaptureResult,
-  PostHog,
-  Properties,
-} from 'posthog-js';
+import type { CaptureOptions, PostHog, Properties } from 'posthog-js';
 import {
   ANALYTICS_EVENTS,
   type AnalyticsEventName,
@@ -47,10 +42,7 @@ function expireLegacySharedCookie(apiKey: string): void {
   }
 }
 
-/**
- * PostHog service for analytics and error tracking.
- * Uses PostHog's built-in privacy protection and minimal configuration.
- */
+/** PostHog service for analytics and error tracking. */
 @Service()
 export class PostHogService implements OnDestroy {
   readonly #applicationConfiguration = inject(ApplicationConfiguration);
@@ -63,7 +55,6 @@ export class PostHogService implements OnDestroy {
   readonly #flagsVersion = signal<number>(0);
   readonly #diagnosticSharingEnabled = signal(true);
   #isTrackingEnabled = false;
-  #resumeTrackingAfterOptIn = false;
   #sessionReplayEnabled = false;
   #autocaptureClickListener?: (event: MouseEvent) => void;
   #navigationSubscription?: Subscription;
@@ -83,6 +74,9 @@ export class PostHogService implements OnDestroy {
     const config = this.#applicationConfiguration.postHogConfig();
     return config?.enabled ?? false;
   });
+  readonly canCapture = computed(
+    () => this.#isInitialized() && this.#diagnosticSharingEnabled(),
+  );
 
   /**
    * Bumped every time PostHog resolves or refreshes feature flags: 0 means the
@@ -90,10 +84,6 @@ export class PostHogService implements OnDestroy {
    */
   readonly flagsVersion = this.#flagsVersion.asReadonly();
 
-  /**
-   * Initialize PostHog with minimal configuration.
-   * Leverages PostHog's built-in privacy defaults.
-   */
   async initialize(): Promise<void> {
     const config = this.#applicationConfiguration.postHogConfig();
 
@@ -174,7 +164,7 @@ export class PostHogService implements OnDestroy {
         cross_subdomain_cookie: false,
 
         // Sanitize application events; PostHog replay internals stay opaque.
-        before_send: this.#sanitizeEvent.bind(this),
+        before_send: sanitizeEventPayload,
 
         loaded: () => {
           this.#diagnosticSharingEnabled.set(
@@ -219,7 +209,6 @@ export class PostHogService implements OnDestroy {
   setDiagnosticSharingEnabled(enabled: boolean): void {
     if (
       !this.#isInitialized() ||
-      !this.isEnabled() ||
       enabled === this.#diagnosticSharingEnabled()
     ) {
       return;
@@ -229,16 +218,11 @@ export class PostHogService implements OnDestroy {
       if (enabled) {
         this.#posthog?.opt_in_capturing({ captureEventName: false });
         this.#diagnosticSharingEnabled.set(true);
-        this.#isTrackingEnabled = false;
         this.#registerGlobalProperties();
         if (this.#sessionReplayEnabled) {
           this.#posthog?.startSessionRecording();
         }
-        if (this.#resumeTrackingAfterOptIn) {
-          this.enableTracking();
-        }
       } else {
-        this.#resumeTrackingAfterOptIn = this.#isTrackingEnabled;
         this.#stopSanitizedAutocapture();
         this.#stopNavigationTracking();
         this.#posthog?.stopSessionRecording();
@@ -288,25 +272,15 @@ export class PostHogService implements OnDestroy {
   }
 
   /**
-   * Enable tracking after user consent
+   * Starts sending clicks and page views. Does nothing while diagnostics are
+   * off: `AnalyticsIdentitySync` calls it again once they are back on.
    */
   enableTracking(): void {
-    if (this.#isTrackingEnabled) return;
-    if (!this.#canCapture()) {
-      if (
-        this.#isInitialized() &&
-        this.isEnabled() &&
-        !this.#diagnosticSharingEnabled()
-      ) {
-        this.#resumeTrackingAfterOptIn = true;
-      }
-      return;
-    }
+    if (this.#isTrackingEnabled || !this.canCapture()) return;
 
     try {
-      // Keep SDK pageview capture disabled: posthog-js 1.364.4 does not install
-      // HistoryAutocapture when this option is enabled after initialization.
-      // Pulpe owns Angular NavigationEnd tracking after authentication instead.
+      // Pulpe sends its own page view on each Angular NavigationEnd after
+      // sign-in: turning the SDK's on would count every page twice.
       this.#posthog?.set_config({
         capture_pageview: false,
         // The unload listener is installed during SDK initialization and reads
@@ -337,7 +311,7 @@ export class PostHogService implements OnDestroy {
     if (this.#autocaptureClickListener) return;
 
     this.#autocaptureClickListener = (event: MouseEvent) => {
-      if (!this.#canCapture()) return;
+      if (!this.canCapture()) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
 
@@ -401,7 +375,7 @@ export class PostHogService implements OnDestroy {
     if (this.#navigationSubscription) return;
 
     this.#navigationSubscription = this.#router.events.subscribe((event) => {
-      if (event instanceof NavigationEnd && this.#canCapture()) {
+      if (event instanceof NavigationEnd && this.canCapture()) {
         this.#posthog?.capture('$pageview');
       }
     });
@@ -426,7 +400,7 @@ export class PostHogService implements OnDestroy {
     properties?: Properties,
     options?: CaptureOptions,
   ): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     try {
       const sanitizedProperties = properties
@@ -443,12 +417,8 @@ export class PostHogService implements OnDestroy {
     }
   }
 
-  /**
-   * Capture exception using official PostHog method
-   * PostHog automatically handles: timestamp, url, stack traces, fingerprinting, grouping
-   */
   captureException(error: unknown, context?: Properties): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     try {
       const sanitizedContext = context
@@ -468,11 +438,8 @@ export class PostHogService implements OnDestroy {
     }
   }
 
-  /**
-   * Identify user
-   */
   identify(userId: string, properties?: Properties): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     try {
       // Supabase UUIDs must match Swift's UUID representation across devices.
@@ -488,14 +455,11 @@ export class PostHogService implements OnDestroy {
     }
   }
 
-  /**
-   * Set person properties (modern method)
-   */
   setPersonProperties(
     properties?: Properties,
     propertiesOnce?: Properties,
   ): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     try {
       const sanitizedProperties = properties
@@ -516,7 +480,7 @@ export class PostHogService implements OnDestroy {
 
   setLocale(locale: SupportedLocale): void {
     this.#activeLocale = locale;
-    if (this.#canCapture()) {
+    if (this.canCapture()) {
       this.#posthog?.register({ locale });
     }
   }
@@ -540,7 +504,7 @@ export class PostHogService implements OnDestroy {
    * Called after user identification to link the event to the person profile.
    */
   capturePendingSignupCompleted(): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     const method = this.#storageService.get(STORAGE_KEYS.PENDING_SIGNUP_METHOD);
     if (!method) return;
@@ -559,27 +523,18 @@ export class PostHogService implements OnDestroy {
    * for consistent filtering and cohort matching.
    */
   reset(): void {
-    if (!this.#canCapture()) return;
+    if (!this.canCapture()) return;
 
     try {
       this.#stopSanitizedAutocapture();
       this.#stopNavigationTracking();
       this.#posthog?.reset();
       this.#isTrackingEnabled = false;
-      this.#resumeTrackingAfterOptIn = false;
       this.#registerGlobalProperties();
       this.#logger.debug('PostHog state reset');
     } catch (error) {
       this.#logger.error('Failed to reset PostHog', error);
     }
-  }
-
-  #canCapture(): boolean {
-    return (
-      this.#isInitialized() &&
-      this.isEnabled() &&
-      this.#diagnosticSharingEnabled()
-    );
   }
 
   #registerGlobalProperties(): void {
@@ -595,7 +550,6 @@ export class PostHogService implements OnDestroy {
       this.#posthog?.register(globalProperties);
       this.#logger.info('PostHog global properties registered');
 
-      // Use modern setPersonProperties instead of deprecated people.set_once
       this.setPersonProperties(undefined, {
         first_app_version: buildInfo.version,
         first_commit: buildInfo.shortCommitHash,
@@ -608,18 +562,5 @@ export class PostHogService implements OnDestroy {
   ngOnDestroy(): void {
     this.#stopSanitizedAutocapture();
     this.#stopNavigationTracking();
-  }
-
-  /** Sanitize application events while preserving PostHog internals. */
-  #sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
-    if (!event) return null;
-
-    try {
-      return sanitizeEventPayload(event);
-    } catch (error) {
-      this.#logger.error('Error sanitizing event', error);
-      // Drop event on sanitization failure — data loss is preferable to financial data leakage
-      return null;
-    }
   }
 }

@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { passwordCriteria } from './password-criteria';
 
 describe('passwordCriteria', () => {
-  const MIN_LENGTH = 8;
-
   function met(password: string): Record<string, boolean> {
     return Object.fromEntries(
-      passwordCriteria(password, MIN_LENGTH).map((criterion) => [
+      passwordCriteria(password).map((criterion) => [
         criterion.labelKey,
         criterion.isMet,
       ]),
@@ -19,6 +17,10 @@ describe('passwordCriteria', () => {
       'form.passwordCriteria.hasNumber': false,
       'form.passwordCriteria.hasLetter': false,
     });
+  });
+
+  it('counts seven characters as too short', () => {
+    expect(met('abcd123')['form.passwordCriteria.minLength']).toBe(false);
   });
 
   it('flags only the missing number on a long letters-only password', () => {

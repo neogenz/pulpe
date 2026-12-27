@@ -40,6 +40,7 @@ const planMonth = (
   confirmedAmount: 0,
   plannedCumulative: 0,
   confirmedCumulative: 0,
+  projectedCumulative: 0,
   lines: [
     {
       budgetLineId: `${overrides.year}-${overrides.month}`,

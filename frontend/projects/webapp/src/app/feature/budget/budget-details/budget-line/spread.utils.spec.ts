@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_SPREAD_MONTHS,
   defaultSpreadEnd,
   enumerateMonths,
   monthKey,
@@ -79,12 +78,6 @@ describe('spread.utils', () => {
         year: 2027,
         month: 3,
       });
-    });
-
-    it('never produces a window longer than the cap', () => {
-      const start = { year: 2026, month: 1 };
-      const end = defaultSpreadEnd(start, MAX_SPREAD_MONTHS + 12);
-      expect(monthSpan(start, end)).toBeLessThanOrEqual(MAX_SPREAD_MONTHS);
     });
   });
 

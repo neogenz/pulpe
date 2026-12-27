@@ -8,6 +8,7 @@ it('shows the name struck once the line is pointed, its amount and its frequency
   fixture.componentRef.setInput('name', 'Loyer');
   fixture.componentRef.setInput('amount', 1500);
   fixture.componentRef.setInput('recurrence', 'fixed');
+  fixture.componentRef.setInput('dataTestId', 'line-card');
   fixture.componentRef.setInput('isStriked', true);
   await fixture.whenStable();
 

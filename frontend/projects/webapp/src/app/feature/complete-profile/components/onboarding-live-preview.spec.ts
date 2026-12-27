@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CompleteProfileStore } from '../complete-profile-store';
 import { OnboardingLivePreview } from './onboarding-live-preview';
 
 describe('OnboardingLivePreview', () => {
@@ -10,6 +12,18 @@ describe('OnboardingLivePreview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OnboardingLivePreview],
+      providers: [
+        {
+          provide: CompleteProfileStore,
+          useValue: {
+            firstName: signal('Maxime'),
+            monthlyIncome: signal(5000),
+            payDayOfMonth: signal(3),
+            currency: signal('CHF'),
+            isStep1Valid: signal(true),
+          },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -26,13 +40,7 @@ describe('OnboardingLivePreview', () => {
     );
 
     fixture = TestBed.createComponent(OnboardingLivePreview);
-    fixture.componentRef.setInput('firstName', 'Maxime');
-    fixture.componentRef.setInput('monthlyIncome', 5000);
-    fixture.componentRef.setInput('payDayOfMonth', 3);
-    fixture.componentRef.setInput('currencyCode', 'CHF');
-    fixture.componentRef.setInput('currencyFlag', '🇨🇭');
     fixture.componentRef.setInput('monthLabel', 'août');
-    fixture.componentRef.setInput('isReady', true);
     fixture.detectChanges();
   }
 
@@ -45,6 +53,9 @@ describe('OnboardingLivePreview', () => {
     );
     expect(preview?.getAttribute('role')).toBe('region');
     expect(preview?.getAttribute('aria-label')).toBe('Aperçu');
+    for (const shown of ['août', '🇨🇭', 'Maxime', '5’000', '3']) {
+      expect(preview?.textContent).toContain(shown);
+    }
   });
 
   it('disables component animations when reduced motion is preferred', async () => {

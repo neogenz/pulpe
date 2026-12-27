@@ -179,24 +179,15 @@ export class DeleteAccountDialog {
     const { password } = this.deleteForm().value();
     this.errorMessage.set('');
 
-    try {
-      const verifyResult = await this.#authSession.verifyPassword(password);
-      if (!verifyResult.success) {
-        return {
-          kind: 'incorrect',
-          message:
-            verifyResult.error ??
-            this.#transloco.translate('settings.passwordIncorrect'),
-          fieldTree: this.deleteForm.password,
-        };
-      }
-
-      this.#dialogRef.close(true);
-    } catch (error) {
-      this.#logger.error('Account deletion verification failed', error);
-      this.errorMessage.set(
-        this.#transloco.translate('settings.deleteAccountVerificationFailed'),
-      );
+    const verifyResult = await this.#authSession.verifyPassword(password);
+    if (!verifyResult.success) {
+      return {
+        kind: 'incorrect',
+        message: verifyResult.error,
+        fieldTree: this.deleteForm.password,
+      };
     }
+
+    this.#dialogRef.close(true);
   }
 }

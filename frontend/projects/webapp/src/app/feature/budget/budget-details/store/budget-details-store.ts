@@ -181,8 +181,8 @@ export class BudgetDetailsStore {
   }
 
   // PUL-17 — single source of the spread occurrences derived view, shared by all
-  // 5 detail surfaces (was duplicated in each). Pure builders live in the
-  // view-model; the store wires them reactively. Reference = the VIEWED budget
+  // 5 detail surfaces. Pure builders live in the view-model; the store wires
+  // them reactively. Reference = the VIEWED budget
   // period (display: dimming/"Ici"); live = today, payDay-aware (realization:
   // "clôturé"). These are intentionally distinct axes.
   readonly #spreadReferencePeriod = computed<BudgetPeriod | null>(() => {
@@ -210,12 +210,16 @@ export class BudgetDetailsStore {
     buildSpreadTracker(this.spreadOccurrenceViewModels()),
   );
 
-  // Pay-day aware: the viewed budget is the one today falls in.
-  readonly isViewingCurrentPeriod = computed<boolean>(() => {
+  /** Months from today's pay period to the viewed month, NaN (so never past, current or future) without a budget. */
+  readonly #monthsAhead = computed<number>(() => {
     const reference = this.#spreadReferencePeriod();
-    if (!reference) return false;
-    return periodIndex(reference) === periodIndex(this.#spreadLivePeriod());
+    return reference
+      ? periodIndex(reference) - periodIndex(this.#spreadLivePeriod())
+      : NaN;
   });
+
+  // Pay-day aware: the viewed budget is the one today falls in.
+  readonly isViewingCurrentPeriod = computed(() => this.#monthsAhead() === 0);
 
   // ── 4. Public selectors (readonly/computed) ──
   /** Both sides in one list. The selectors below read the budget side only. */
@@ -324,33 +328,18 @@ export class BudgetDetailsStore {
     };
   });
 
-  // PUL-292 — the viewed month is current OR future (payDay-aware). Never a
-  // closed/past month: the "piocher dans son épargne" nudge only makes sense
-  // for a month you can still act on. Reuses the spread period axes.
-  readonly #isViewedMonthCurrentOrFuture = computed<boolean>(() => {
-    const reference = this.#spreadReferencePeriod();
-    if (!reference) return false;
-    return periodIndex(reference) >= periodIndex(this.#spreadLivePeriod());
-  });
-
   // PUL-361 — only a month AFTER the live payday-aware period can be deleted.
   // The server owns the rule (409 otherwise); this only decides whether the
   // action is offered.
-  readonly isViewedMonthFuture = computed<boolean>(() => {
-    const reference = this.#spreadReferencePeriod();
-    if (!reference) return false;
-    return periodIndex(reference) > periodIndex(this.#spreadLivePeriod());
-  });
+  readonly isViewedMonthFuture = computed(() => this.#monthsAhead() > 0);
 
   // The recovery action shows whenever the viewed current/future month runs a
-  // deficit worth acting on. An existing pioche does not hide it: a month can
+  // deficit worth acting on, never a closed month: nothing can be done there. An existing pioche does not hide it: a month can
   // dip back into deficit after a first withdrawal. Gated on the cent-level
   // deficit rather than raw `remaining`, so float dust cannot open the dialog.
-  readonly shouldShowSavingsWithdrawalAction = computed<boolean>(() => {
-    if (!this.budgetDetails()) return false;
-    if (this.savingsWithdrawalDeficit() <= 0) return false;
-    return this.#isViewedMonthCurrentOrFuture();
-  });
+  readonly shouldShowSavingsWithdrawalAction = computed(
+    () => this.savingsWithdrawalDeficit() > 0 && this.#monthsAhead() >= 0,
+  );
 
   // The deficit to display, pre-fill and submit (positive magnitude, 0 when the
   // month is not in deficit). Quantizing once keeps those surfaces identical.

@@ -16,8 +16,6 @@ import {
   provideBrowserGlobalErrorListeners,
   provideAppInitializer,
   inject,
-  Injector,
-  runInInjectionContext,
 } from '@angular/core';
 import {
   provideLottieOptions,
@@ -34,7 +32,6 @@ import { ApplicationConfiguration } from './config/application-configuration';
 import { PostHogService } from './analytics/posthog';
 import { AnalyticsIdentitySync } from './analytics/analytics-identity-sync';
 import { provideGlobalErrorHandler } from './analytics/global-error-handler';
-import { Logger } from './logging/logger';
 import { provideSplashRemoval } from './lifecycle/splash-removal';
 import { ClientKeyService } from './encryption/client-key.service';
 import { PreloadService } from './preload/preload.service';
@@ -102,18 +99,16 @@ export function provideCore({ routes }: { routes: Routes }) {
       const applicationConfig = inject(ApplicationConfiguration);
       const postHogService = inject(PostHogService);
       const authSession = inject(AuthSessionService);
-      const analyticsIdentitySync = inject(AnalyticsIdentitySync);
       const clientKeyService = inject(ClientKeyService);
-      const resumeRefresh = inject(ResumeRefreshService);
       const appVersionStore = inject(AppVersionStore);
-      const injector = inject(Injector);
-      const logger = inject(Logger);
 
-      // Force instantiation — effect() inside will preload data when authenticated
+      // Force instantiation: their constructors start the work (preloading,
+      // theme, analytics identity, refresh on resume).
       // Must be called before any await to stay in injection context
       inject(PreloadService);
       inject(ThemeService);
-      resumeRefresh.initialize();
+      inject(AnalyticsIdentitySync);
+      inject(ResumeRefreshService);
 
       // 0. Restore client encryption key from sessionStorage (if available)
       clientKeyService.initialize();
@@ -125,32 +120,10 @@ export function provideCore({ routes }: { routes: Routes }) {
       appVersionStore.initialize();
 
       // 2. Initialiser PostHog et Auth en parallèle (les deux ne dépendent que de la config)
-      const initPostHog = async () => {
-        try {
-          await postHogService.initialize();
-          runInInjectionContext(injector, () => {
-            analyticsIdentitySync.initializeAnalyticsTracking();
-            logger.debug('Analytics service ready', {
-              isActive: analyticsIdentitySync.isActive(),
-            });
-          });
-        } catch (postHogError) {
-          if (applicationConfig.isDevelopment()) {
-            throw postHogError;
-          }
-          logger.warn(
-            'PostHog initialization failed, continuing without analytics',
-            postHogError,
-          );
-        }
-      };
-
-      try {
-        await Promise.all([initPostHog(), authSession.initializeAuthState()]);
-      } catch (error) {
-        logger.error("Erreur lors de l'initialisation", error);
-        throw error;
-      }
+      await Promise.all([
+        postHogService.initialize(),
+        authSession.initializeAuthState(),
+      ]);
     }),
 
     ...provideLocale(),

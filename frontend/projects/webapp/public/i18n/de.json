@@ -141,8 +141,7 @@
       "forgotPassword": "Passwort vergessen?",
       "noAccount": "Neu bei Pulpe?",
       "createAccount": "Konto erstellen",
-      "backToHome": "Zurück zur Startseite",
-      "errorDefault": "E-Mail oder Passwort falsch — versuch es nochmal"
+      "backToHome": "Zurück zur Startseite"
     },
     "scheduledDeletion": "Dein Konto ist zur Löschung am {{ date }} vorgemerkt. Falls das ein Versehen ist, melde dich beim Support.",
     "signup": {
@@ -153,7 +152,6 @@
       "alreadyAccount": "Schon ein Konto?",
       "signin": "Anmelden",
       "backToHome": "Zurück zur Startseite",
-      "errorDefault": "Das Erstellen des Kontos ist fehlgeschlagen — versuch es nochmal",
       "implicitConsent": "Mit dem Erstellen deines Kontos akzeptierst du die",
       "termsOfService": "Nutzungsbedingungen",
       "privacyPolicy": "Datenschutzerklärung",
@@ -165,8 +163,7 @@
       "submitting": "Wird gesendet...",
       "backToLogin": "Zurück zur Anmeldung",
       "successMessage": "Falls es zu dieser Adresse ein Konto gibt, bekommst du eine E-Mail mit einem Link zum Zurücksetzen.",
-      "checkSpam": "Schau auch im Spam nach, falls du sie nicht siehst.",
-      "errorDefault": "Das Senden ist fehlgeschlagen — versuch es gleich nochmal"
+      "checkSpam": "Schau auch im Spam nach, falls du sie nicht siehst."
     },
     "resetPassword": {
       "subtitle": "Gib dein neues Passwort ein",
@@ -177,8 +174,7 @@
       "invalidLinkMessage": "Dieser Link zum Zurücksetzen gilt nicht mehr. Fordere einen neuen an.",
       "requestNewLink": "Neuen Link anfordern",
       "oauthTitle": "Zurücksetzen nicht möglich",
-      "oauthMessage": "Dein Konto meldet sich über einen externen Anbieter an (Google, Apple...). Du kannst kein Passwort festlegen.",
-      "errorDefault": "Das Aktualisieren des Passworts ist fehlgeschlagen — versuch es nochmal"
+      "oauthMessage": "Dein Konto meldet sich über einen externen Anbieter an (Google, Apple...). Du kannst kein Passwort festlegen."
     },
     "vaultCode": {
       "enterTitle": "Gib deinen PIN ein",
@@ -419,9 +415,6 @@
     "passwordMinHint": "Mindestens {{ min }} Zeichen",
     "newPasswordRequired": "Das neue Passwort ist nötig",
     "passwordMinLengthError": "Mindestens {{ min }} Zeichen",
-    "currentPasswordIncorrect": "Aktuelles Passwort falsch",
-    "changePasswordFailed": "Das Ändern des Passworts ist fehlgeschlagen",
-    "changePasswordError": "Das Ändern des Passworts ist fehlgeschlagen — versuch es später nochmal",
     "deleteAccountTitle": "Dein Konto löschen",
     "deleteAccountWarning": "Du wirst abgemeldet. Dein Konto und alle deine Daten werden in 3 Tagen endgültig gelöscht.",
     "pinCodeLabel": "PIN",
@@ -434,8 +427,6 @@
     "passwordMinLength": "Mindestens {{ min }} Zeichen",
     "deleteAccountConfirm": "Löschung bestätigen",
     "pinIncorrect": "Falscher PIN",
-    "deleteAccountVerificationFailed": "Die Prüfung ist fehlgeschlagen — versuch es später nochmal",
-    "passwordIncorrect": "Falsches Passwort",
     "regenerateKeyTitle": "Meinen Schlüssel neu erzeugen",
     "regenerateKeyWarningTitle": "Achtung",
     "regenerateKeyWarning": "Damit wird der alte Schlüssel ungültig. Ohne deinen PIN oder deinen Wiederherstellungsschlüssel ist der Zugang zu deinen Daten endgültig weg.",
@@ -658,7 +649,6 @@
     "forecastNameRequired": "Der Name ist nötig",
     "forecastNameMinLength": "Der Name braucht mindestens 2 Zeichen",
     "forecastTypeLabel": "Art",
-    "forecastTypeRequired": "Der Typ ist nötig",
     "newTransactionTitle": "Betrag auf {{ name }} notieren",
     "newTransactionButton": "Betrag notieren",
     "descriptionRequired": "Die Beschreibung ist nötig",

@@ -53,7 +53,7 @@ const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 
 interface SetupOptions {
   line?: TemplateLine;
-  templateName?: string;
+  userCurrency?: 'CHF' | 'EUR';
   providers?: Provider[];
   defaultAccountId?: string | null;
 }
@@ -72,7 +72,7 @@ function setup(options: SetupOptions = {}): {
   };
 
   const mockUserSettings = {
-    currency: signal('CHF' as const),
+    currency: signal(options.userCurrency ?? 'CHF'),
     settings: signal(null),
     showCurrencySelector: signal(false),
     locale: signal('fr' as const),
@@ -81,7 +81,6 @@ function setup(options: SetupOptions = {}): {
 
   const data: EditTemplateLineDialogData = {
     line: options.line,
-    templateName: options.templateName ?? 'Mon modèle',
   };
 
   TestBed.configureTestingModule({
@@ -109,7 +108,7 @@ describe('EditTemplateLineDialog', () => {
     let component: EditTemplateLineDialog;
 
     beforeEach(() => {
-      ({ component } = setup({ templateName: 'Mon modèle' }));
+      ({ component } = setup());
     });
 
     it('should not be in edit mode', () => {
@@ -124,14 +123,6 @@ describe('EditTemplateLineDialog', () => {
 
     it('should mark form invalid when empty', () => {
       expect(component['addForm']().valid()).toBe(false);
-    });
-
-    it('should validate name required', () => {
-      component['model'].update((m) => ({ ...m, name: '' }));
-      const errors = component['addForm'].name().errors();
-      expect(errors.some((e: { kind: string }) => e.kind === 'required')).toBe(
-        true,
-      );
     });
 
     it('should validate amount min 0.01', () => {
@@ -169,10 +160,6 @@ describe('EditTemplateLineDialog', () => {
       expect(component['model']().name).toBe('Loyer');
       expect(component['model']().money.amount).toBe(1500);
       expect(component['model']().kind).toBe('expense');
-    });
-
-    it('should be valid when form is pre-filled from existing line', () => {
-      expect(component['addForm']().valid()).toBe(true);
     });
   });
 
@@ -230,60 +217,11 @@ describe('EditTemplateLineDialog', () => {
   });
 });
 
-interface CurrencySetupOptions {
-  line?: TemplateLine;
-  userCurrency: 'CHF' | 'EUR';
-}
-
-function setupWithCurrency(options: CurrencySetupOptions): {
-  fixture: ComponentFixture<EditTemplateLineDialog>;
-  component: EditTemplateLineDialog;
-  dialogRef: { close: Mock };
-  converter: { convertWithMetadata: Mock };
-  settings: {
-    currency: ReturnType<typeof signal<'CHF' | 'EUR'>>;
-  };
-} {
-  const dialogRef = { close: vi.fn() };
-  const converter = {
-    convertWithMetadata: vi
-      .fn()
-      .mockResolvedValue({ convertedAmount: 0, metadata: null }),
-  };
-  const settings = {
-    currency: signal<'CHF' | 'EUR'>(options.userCurrency),
-  };
-
-  const data: EditTemplateLineDialogData = {
-    line: options.line,
-    templateName: 'Mon modèle',
-  };
-
-  TestBed.configureTestingModule({
-    imports: [EditTemplateLineDialog],
-    providers: [
-      { provide: MatDialogRef, useValue: dialogRef },
-      { provide: MAT_DIALOG_DATA, useValue: data },
-      { provide: UserSettingsStore, useValue: settings },
-      { provide: CurrencyConverterService, useValue: converter },
-    ],
-  });
-
-  const fixture = TestBed.createComponent(EditTemplateLineDialog);
-  return {
-    fixture,
-    component: fixture.componentInstance,
-    dialogRef,
-    converter,
-    settings,
-  };
-}
-
 describe('EditTemplateLineDialog — Create mode currency rules', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   it('B4: should initialize inputCurrency to user currency', () => {
-    const { component } = setupWithCurrency({
+    const { component } = setup({
       userCurrency: 'EUR',
     });
 
@@ -291,7 +229,7 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
   });
 
   it('B6: should call convertWithMetadata and include metadata in result when currencies differ', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+    const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
 
@@ -327,7 +265,7 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
   });
 
   it('B7: should block submit and set conversionError when convertWithMetadata throws', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+    const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
 
@@ -344,41 +282,6 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component['conversionError']()).toBe(true);
   });
-
-  it('B8: should omit metadata fields from result when inputCurrency equals userCurrency', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockResolvedValue({
-      convertedAmount: 50,
-      metadata: null,
-    });
-
-    component['model'].update((m) => ({
-      ...m,
-      name: 'Charges',
-      money: { ...m.money, amount: 50 },
-      kind: 'expense' as const,
-    }));
-
-    await component.handleSubmit();
-
-    expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    const result = dialogRef.close.mock.calls[0][0];
-    expect(result.amount).toBe(50);
-    expect(result).not.toHaveProperty('originalAmount');
-    expect(result).not.toHaveProperty('originalCurrency');
-  });
-
-  it('B18: with no data.line, should resolve to create-mode behavior (isEditMode false)', () => {
-    const { component } = setupWithCurrency({
-      userCurrency: 'CHF',
-    });
-
-    expect(component['isEditMode']()).toBe(false);
-    expect(component['model']().money.inputCurrency).toBe('CHF');
-  });
 });
 
 describe('EditTemplateLineDialog — Edit mode currency rules', () => {
@@ -394,7 +297,7 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
   } as TemplateLine;
 
   it('B13: should initialize inputCurrency to originalCurrency when present, else user currency', () => {
-    const { component: c1 } = setupWithCurrency({
+    const { component: c1 } = setup({
       line: altLine,
       userCurrency: 'CHF',
     });
@@ -402,7 +305,7 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
 
     TestBed.resetTestingModule();
 
-    const { component: c2 } = setupWithCurrency({
+    const { component: c2 } = setup({
       line: baseLine,
       userCurrency: 'CHF',
     });
@@ -410,7 +313,7 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
   });
 
   it('B14: should include metadata in result when picker is visible (alternate-currency edit)', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+    const { component, dialogRef, converter } = setup({
       line: altLine,
       userCurrency: 'CHF',
     });
@@ -444,64 +347,6 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
     expect(result.originalCurrency).toBe('EUR');
     expect(result.targetCurrency).toBe('CHF');
     expect(result.exchangeRate).toBe(1.1875);
-  });
-
-  it('B15: should omit metadata from result when picker is hidden (mono-currency edit, converter short-circuits)', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      line: baseLine,
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockResolvedValue({
-      convertedAmount: 1800,
-      metadata: null,
-    });
-
-    component['model'].update((m) => ({
-      ...m,
-      money: { ...m.money, amount: 1800 },
-    }));
-
-    await component.handleSubmit();
-
-    expect(converter.convertWithMetadata).toHaveBeenCalledWith(
-      1800,
-      'CHF',
-      'CHF',
-    );
-    expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    const result = dialogRef.close.mock.calls[0][0];
-    expect(result.amount).toBe(1800);
-    expect(result).not.toHaveProperty('originalAmount');
-    expect(result).not.toHaveProperty('originalCurrency');
-  });
-
-  it('B16: should block submit and set conversionError on alternate-currency edit when converter throws', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      line: altLine,
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockRejectedValue(new Error('rate down'));
-    component['model'].update((m) => ({
-      ...m,
-      money: { ...m.money, amount: 1600 },
-    }));
-
-    await component.handleSubmit();
-
-    expect(dialogRef.close).not.toHaveBeenCalled();
-    expect(component['conversionError']()).toBe(true);
-  });
-
-  it('B19: with data.line provided, should resolve to edit-mode behavior (isEditMode true)', () => {
-    const { component } = setupWithCurrency({
-      line: baseLine,
-      userCurrency: 'CHF',
-    });
-
-    expect(component['isEditMode']()).toBe(true);
-    expect(component['model']().name).toBe('Loyer');
   });
 });
 

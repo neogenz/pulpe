@@ -58,7 +58,6 @@ Review every target screen against these 15 dimensions. Miss nothing.
 ### 10. Loading States
 - Are skeleton screens, spinners, or placeholders consistent?
 - Does the app feel alive while waiting or frozen?
-- Using `pulpe-state-card` with `variant='loading'`?
 
 ### 11. Error States
 - Are error messages styled consistently?

@@ -64,9 +64,6 @@ describe('ReconcileAddAccountSheet', () => {
     });
 
     expect(view.host.textContent).toContain('Depuis Mon patrimoine');
-    expect(view.host.textContent).not.toContain(
-      'Mis à jour avec ce que tu tapes',
-    );
     expect(view.host.textContent).toContain('Cartes et crédits');
     view.host
       .querySelectorAll<HTMLElement>(

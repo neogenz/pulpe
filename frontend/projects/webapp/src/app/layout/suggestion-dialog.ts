@@ -16,7 +16,7 @@ import {
 } from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics';
-import { ApiError } from '@core/api/api-error';
+import { isApiError } from '@core/api/api-error';
 import { SuggestionApi } from '@core/suggestion/suggestion-api';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
@@ -203,7 +203,7 @@ export class SuggestionDialog {
   }
 
   #errorKey(error: unknown): string {
-    if (!(error instanceof ApiError)) return 'suggestion.error';
+    if (!isApiError(error)) return 'suggestion.error';
     if (error.code === API_ERROR_CODES.SUGGESTION_DAILY_LIMIT) {
       return 'suggestion.limit';
     }

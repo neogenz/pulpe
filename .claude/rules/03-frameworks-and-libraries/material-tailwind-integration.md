@@ -198,7 +198,7 @@ Component folder names: `autocomplete`, `badge`, `bottom-sheet`, `button`, `butt
 
 ## Density System
 
-`.density-1` applies Material density -1, generated in `styles/_sizes.scss`:
+`.density-1` applies Material density -1, defined in `styles/_sizes.scss`:
 
 ```html
 <!-- Compact form -->
@@ -207,11 +207,11 @@ Component folder names: `autocomplete`, `badge`, `bottom-sheet`, `button`, `butt
 
 ## Dark Theme
 
-Three mechanisms work together:
+These mechanisms work together:
 
 | Mechanism | File | What it does |
 |-----------|------|-------------|
-| `color-scheme: light dark` on `html` | `styles.scss` | Enables browser-level dark color scheme |
+| `color-scheme: light` on `html` | `styles.scss` | Light by default, whatever the system asks |
 | `.dark-theme { color-scheme: dark }` | `styles/themes/_dark.scss` | Class-based toggle |
 | `@custom-variant dark` | `_tailwind.css` | Tailwind `dark:` variant scoped to `.dark-theme` |
 | `@media (prefers-color-scheme: dark)` | Various | System preference fallback |

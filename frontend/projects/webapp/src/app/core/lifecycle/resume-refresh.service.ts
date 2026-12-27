@@ -24,7 +24,7 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { StorageService } from '@core/storage/storage.service';
 import { UserSettingsStore } from '@core/user-settings';
 
-export const PAGE_RELOAD_COOLDOWN_MS = 60 * 1000;
+const PAGE_RELOAD_COOLDOWN_MS = 60 * 1000;
 
 /** Authenticated routes whose server-derived state may go stale on resume. */
 const ROUTES_REFRESHED_ON_RESUME = [
@@ -47,7 +47,6 @@ type ResumeTriggerReason =
 @Service()
 export class ResumeRefreshService {
   readonly #document = inject(DOCUMENT);
-  readonly #destroyRef = inject(DestroyRef);
   readonly #router = inject(Router);
   readonly #authStore = inject(AuthStore);
   readonly #authSession = inject(AuthSessionService);
@@ -57,7 +56,6 @@ export class ResumeRefreshService {
   readonly #reload = inject(PAGE_RELOAD);
   readonly #storage = inject(StorageService);
 
-  #isInitialized = false;
   #isRefreshInFlight = false;
 
   readonly #onPageShow = (event: PageTransitionEvent): void => {
@@ -83,16 +81,12 @@ export class ResumeRefreshService {
     }
   };
 
-  initialize(): void {
-    if (this.#isInitialized) return;
-    this.#isInitialized = true;
-
+  constructor() {
     const win = this.#document.defaultView!;
     win.addEventListener('pageshow', this.#onPageShow);
-
-    this.#destroyRef.onDestroy(() => {
-      win.removeEventListener('pageshow', this.#onPageShow);
-    });
+    inject(DestroyRef).onDestroy(() =>
+      win.removeEventListener('pageshow', this.#onPageShow),
+    );
   }
 
   /**

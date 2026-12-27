@@ -2,15 +2,10 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
-import {
-  AUTH_ERROR_KEYS,
-  AuthOAuthService,
-  type OAuthProvider,
-} from '@core/auth';
-import { Logger } from '@core/logging/logger';
+import { AuthOAuthService, type OAuthProvider } from '@core/auth';
 
 const PROVIDERS: { id: OAuthProvider; labelKey: string }[] = [
   { id: 'apple', labelKey: 'auth.continueWithApple' },
@@ -62,8 +57,6 @@ const PROVIDERS: { id: OAuthProvider; labelKey: string }[] = [
 })
 export class OAuthButtons {
   readonly #authOAuth = inject(AuthOAuthService);
-  readonly #transloco = inject(TranslocoService);
-  readonly #logger = inject(Logger);
   readonly #postHog = inject(PostHogService);
 
   readonly testIdSuffix = input.required<string>();
@@ -102,23 +95,16 @@ export class OAuthButtons {
         this.returnUrl(),
       );
 
-      if (!result.success) this.#fail(result.error);
-    } catch (err) {
-      this.#logger.error(`${provider} OAuth error`, err);
-      this.#fail();
+      if (!result.success) {
+        if (this.tracksSignup()) this.#postHog.clearPendingSignupMethod();
+        this.authError.emit(result.error);
+      }
     } finally {
       // Pas de clear ici : le succès OAuth passe par ce point avant que le
       // redirect n'emporte la page — effacer tue le signup_completed lu au
-      // retour. La clé est consommée à la lecture ; l'échec avéré passe par #fail.
+      // retour. La clé est consommée à la lecture, ou effacée par un échec avéré.
       this.leavingFor.set(null);
       this.busyChange.emit(false);
     }
-  }
-
-  #fail(
-    message = this.#transloco.translate(AUTH_ERROR_KEYS.OAUTH_CONNECTION_ERROR),
-  ): void {
-    if (this.tracksSignup()) this.#postHog.clearPendingSignupMethod();
-    this.authError.emit(message);
   }
 }

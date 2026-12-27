@@ -7,7 +7,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FinancialKindDirective } from '@ui/financial-kind';
-import { RecurrenceLabelPipe } from '@ui/transaction-display';
+import {
+  RecurrenceLabelPipe,
+  TransactionIconPipe,
+} from '@ui/transaction-display';
 import { type BudgetLine, type Transaction } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
@@ -36,6 +39,7 @@ import {
     Amount,
     FinancialKindDirective,
     RecurrenceLabelPipe,
+    TransactionIconPipe,
     NameCell,
     ActionsCell,
     RemainingCell,
@@ -90,13 +94,12 @@ import {
           <td mat-cell *matCellDef="let line">
             @if (
               line.metadata.itemType === 'budget_line' &&
-              line.consumption?.hasTransactions
+              line.consumption.hasTransactions
             ) {
               <button
                 matButton
                 class="text-body-small h-8! px-3!"
                 [matBadge]="line.consumption.transactionCount"
-                matBadgeColor="primary"
                 (click)="viewTransactions.emit(line); $event.stopPropagation()"
                 [matTooltip]="
                   'budget.viewTransactionsCount'
@@ -122,7 +125,9 @@ import {
             {{ 'budget.tableRemaining' | transloco }}
           </th>
           <td mat-cell *matCellDef="let line" class="text-right!">
-            <pulpe-remaining-cell [line]="line" />
+            @if (line.metadata.itemType === 'budget_line') {
+              <pulpe-remaining-cell [line]="line" />
+            }
           </td>
         </ng-container>
 
@@ -179,7 +184,9 @@ import {
             class="!py-3 !px-4"
           >
             <div class="flex items-center gap-2">
-              <mat-icon class="text-lg">{{ row.metadata.groupIcon }}</mat-icon>
+              <mat-icon class="text-lg">{{
+                row.metadata.groupKind | transactionIcon
+              }}</mat-icon>
               <span class="text-title-medium font-semibold">
                 {{ row.metadata.groupLabel }}
               </span>
@@ -221,7 +228,7 @@ import {
           class="hover:bg-surface-container-low transition-opacity"
           [class.cursor-pointer]="row.metadata?.itemType === 'budget_line'"
           [class.line-through]="row.data?.checkedAt"
-          [attr.data-testid]="'budget-line-' + row.metadata?.displayName"
+          [attr.data-testid]="'budget-line-' + row.data?.name"
           (click)="viewLineDetail(row, $event)"
         ></tr>
 

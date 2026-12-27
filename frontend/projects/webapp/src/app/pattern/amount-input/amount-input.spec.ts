@@ -97,12 +97,13 @@ describe('AmountInput', () => {
   });
 
   it('exposes required + min(0.01) errors via field state', () => {
-    const { fixture, model, testForm } = configure({
+    const { fixture, component, model, testForm } = configure({
       userCurrency: 'CHF',
     });
 
     expect(testForm.amount().value()).toBeNull();
     expect(testForm.amount().invalid()).toBe(true);
+    expect(component['amountErrorKey']()).toBe('form.amountRequired');
 
     model.update((m) => ({ ...m, amount: 0 }));
     fixture.detectChanges();
@@ -114,6 +115,7 @@ describe('AmountInput', () => {
         .errors()
         .some((e) => e.kind === 'min'),
     ).toBe(true);
+    expect(component['amountErrorKey']()).toBe('form.amountTooLow');
   });
 
   it.each([

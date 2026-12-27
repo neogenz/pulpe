@@ -1,7 +1,7 @@
 import { type Routes } from '@angular/router';
 import { PAGE_TITLES, ROUTES } from '@core/routing';
 
-const routes: Routes = [
+export default [
   {
     path: '',
     title: PAGE_TITLES.SETTINGS,
@@ -19,6 +19,4 @@ const routes: Routes = [
     data: { breadcrumb: 'pageTitle.settingsConnections', icon: 'smart_toy' },
     loadComponent: () => import('./connections/connections'),
   },
-];
-
-export default routes;
+] satisfies Routes;

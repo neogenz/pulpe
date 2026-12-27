@@ -172,7 +172,6 @@ export default class SetupVaultCode {
   readonly #transloco = inject(TranslocoService);
   readonly #recoveryKeyConfirmed = signal(false);
 
-  protected readonly ROUTES = ROUTES;
   protected readonly isLoggingOut = this.#logoutFlow.isRunning;
   protected readonly errorMessage = signal('');
   protected readonly userEmail = computed(() =>

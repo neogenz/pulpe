@@ -438,7 +438,7 @@ describe('SettingsPage', () => {
     }
 
     it('should ask for confirmation with no-conversion copy before persisting a currency change', async () => {
-      fixture.componentInstance.onCurrencyChange('EUR');
+      fixture.componentInstance.selectedCurrency.set('EUR');
 
       await saveSettings();
 
@@ -459,7 +459,7 @@ describe('SettingsPage', () => {
     });
 
     it('should show the no-conversion snackbar after a confirmed currency change', async () => {
-      fixture.componentInstance.onCurrencyChange('EUR');
+      fixture.componentInstance.selectedCurrency.set('EUR');
 
       await saveSettings();
 
@@ -484,7 +484,7 @@ describe('SettingsPage', () => {
 
     it('should not persist and revert the selector when confirmation is cancelled', async () => {
       mockDialogRef.afterClosed = () => of(false);
-      fixture.componentInstance.onCurrencyChange('EUR');
+      fixture.componentInstance.selectedCurrency.set('EUR');
 
       await saveSettings();
 
@@ -496,8 +496,8 @@ describe('SettingsPage', () => {
     it('should persist unrelated changes with the previous currency when confirmation is cancelled', async () => {
       mockDialogRef.afterClosed = () => of(false);
       fixture.componentInstance.selectedPayDay.set(28);
-      fixture.componentInstance.onShowCurrencySelectorChange(true);
-      fixture.componentInstance.onCurrencyChange('EUR');
+      fixture.componentInstance.selectedShowCurrencySelector.set(true);
+      fixture.componentInstance.selectedCurrency.set('EUR');
 
       await saveSettings();
 
@@ -532,6 +532,21 @@ describe('SettingsPage', () => {
       await fixture.whenStable();
     }
 
+    function pickEuro(): void {
+      const toggles: HTMLElement[] = [
+        ...fixture.nativeElement.querySelectorAll(
+          '[data-testid="currency-toggle"] button',
+        ),
+      ];
+      toggles.find((toggle) => toggle.textContent?.includes('EUR'))?.click();
+    }
+
+    function showSelector(): void {
+      fixture.nativeElement
+        .querySelector('[data-testid="show-currency-selector-toggle"] button')
+        .click();
+    }
+
     it('should not capture any event when neither currency nor selector change', async () => {
       await saveSettings();
 
@@ -539,7 +554,7 @@ describe('SettingsPage', () => {
     });
 
     it('should capture currency_changed when currency changes', async () => {
-      fixture.componentInstance.onCurrencyChange('EUR');
+      pickEuro();
 
       await saveSettings();
 
@@ -550,7 +565,7 @@ describe('SettingsPage', () => {
     });
 
     it('should capture currency_selector_toggled when toggle changes', async () => {
-      fixture.componentInstance.onShowCurrencySelectorChange(true);
+      showSelector();
 
       await saveSettings();
 
@@ -561,8 +576,8 @@ describe('SettingsPage', () => {
     });
 
     it('should capture both events when both currency and selector change', async () => {
-      fixture.componentInstance.onCurrencyChange('EUR');
-      fixture.componentInstance.onShowCurrencySelectorChange(true);
+      pickEuro();
+      showSelector();
 
       await saveSettings();
 
@@ -581,7 +596,7 @@ describe('SettingsPage', () => {
       mockUserSettingsStore.updateSettings.mockRejectedValueOnce(
         new Error('boom'),
       );
-      fixture.componentInstance.onCurrencyChange('EUR');
+      pickEuro();
 
       await saveSettings();
 

@@ -78,7 +78,7 @@ export type TransactionImportDialogState =
       readonly file: File;
       readonly preview: TransactionImportPreview;
     }
-  | { readonly step: 'done'; readonly result: TransactionImportDialogResult }
+  | { readonly step: 'done' }
   | {
       readonly step: 'failed';
       readonly file: File;
@@ -429,7 +429,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                             <button
                               matButton
                               [disabled]="isImporting()"
-                              (click)="refuse(row.position)"
+                              (click)="keepFree(row.position)"
                               data-testid="refuse-suggestion-button"
                             >
                               {{
@@ -485,7 +485,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                             <button
                               matButton
                               [disabled]="isImporting()"
-                              (click)="detach(row.position)"
+                              (click)="keepFree(row.position)"
                               data-testid="remove-attachment-button"
                             >
                               {{
@@ -834,12 +834,7 @@ export class TransactionImportDialog {
     this.#focusAfterRender(`#import-attachment-${position}`);
   }
 
-  protected refuse(position: number): void {
-    this.#decisions.update((decisions) => leaveFree(decisions, position));
-    this.#focusAfterRender(`#import-attachment-${position}`);
-  }
-
-  protected detach(position: number): void {
+  protected keepFree(position: number): void {
     this.#decisions.update((decisions) => leaveFree(decisions, position));
     this.#focusAfterRender(`#import-attachment-${position}`);
   }
@@ -935,7 +930,7 @@ export class TransactionImportDialog {
       return;
     }
 
-    this.#state.set({ step: 'done', result: outcome });
+    this.#state.set({ step: 'done' });
     this.#dialogRef.close(outcome);
   }
 }

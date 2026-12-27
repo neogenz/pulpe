@@ -2,7 +2,7 @@ import { type Routes } from '@angular/router';
 import { PAGE_TITLES } from '@core/routing';
 import { DashboardStore } from './services/dashboard-store';
 
-export const currentMonthRoutes: Routes = [
+export default [
   {
     path: '',
     providers: [DashboardStore],
@@ -14,6 +14,4 @@ export const currentMonthRoutes: Routes = [
       },
     ],
   },
-];
-
-export default currentMonthRoutes;
+] satisfies Routes;

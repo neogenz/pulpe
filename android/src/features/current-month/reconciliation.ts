@@ -1,16 +1,15 @@
 import {
   CURRENCY_METADATA,
   hasCents,
-  type ReconciliationVerdict,
   type SupportedCurrency,
   type TransactionCreate,
 } from "pulpe-shared";
 
 /** Never a saving: the gap came in or went out, it was not set aside. */
-export type ReconciliationAdjustment = Exclude<
-  ReconciliationVerdict,
-  { kind: "upToDate" }
->;
+export interface ReconciliationAdjustment {
+  readonly kind: "income" | "expense";
+  readonly amount: number;
+}
 
 /**
  * One checked, free entry on the budget the reconciliation was opened on.

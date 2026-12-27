@@ -15,9 +15,7 @@ export class PulpeTitleStrategy extends TitleStrategy {
     const titleKey = this.buildTitle(routerState);
 
     if (titleKey) {
-      const translated = this.#transloco.translate(titleKey);
-      const finalTitle = `${translated}${this.#SEPARATOR}${this.#APP_NAME}`;
-      this.#title.setTitle(finalTitle);
+      this.setTitle(this.#transloco.translate(titleKey));
     } else {
       this.#title.setTitle(this.#APP_NAME);
     }
@@ -28,7 +26,6 @@ export class PulpeTitleStrategy extends TitleStrategy {
    * Used for dynamic titles that cannot be set via routing (e.g., from API data).
    */
   setTitle(title: string): void {
-    const finalTitle = `${title}${this.#SEPARATOR}${this.#APP_NAME}`;
-    this.#title.setTitle(finalTitle);
+    this.#title.setTitle(`${title}${this.#SEPARATOR}${this.#APP_NAME}`);
   }
 }

@@ -2,11 +2,6 @@ import { vi, type Mock } from 'vitest';
 import type { Session, User } from '@supabase/supabase-js';
 
 /**
- * Typed result for Supabase signOut operation
- */
-export type SignOutResult = { error: null } | { error: Error };
-
-/**
  * Typed result for Supabase auth operations that return session
  */
 export type AuthSessionResult =
@@ -22,7 +17,7 @@ export type AuthSessionResult =
 /**
  * Mock interface for Supabase auth methods
  */
-export interface MockSupabaseAuth {
+interface MockSupabaseAuth {
   signOut: Mock;
   signInWithPassword: Mock;
   signUp: Mock;
