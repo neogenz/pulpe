@@ -59,7 +59,6 @@ describe('Dashboard (TestBed)', () => {
       deleteTransaction: vi.fn().mockResolvedValue({ status: 'applied' }),
       isRefreshing: signal(false),
       isLoading: signal(false),
-      isHistoryLoading: signal(false),
       isInitialLoading: signal(false),
       error: signal<unknown>(null),
       currentBudgetPeriod: signal({ month: 4, year: 2026 }),
@@ -70,7 +69,7 @@ describe('Dashboard (TestBed)', () => {
       ]),
       setChecked: vi.fn().mockResolvedValue({ status: 'applied' }),
       remaining: signal(3491),
-      historyError: signal<unknown>(undefined),
+      hasHistoryError: signal(false),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
       budgetLines: signal([]),
       transactions: signal([]),
@@ -1036,7 +1035,7 @@ describe('Dashboard (TestBed)', () => {
       );
     });
 
-    // Every consumer of historyError() lives inside the outlook fold, which is
+    // Every consumer of hasHistoryError() lives inside the outlook fold, which is
     // closed on the daily visit: reporting that failure there names something
     // the user cannot see, diagnose or act on, and every retry repeats it.
     it('should stay quiet about a history failure hidden behind the closed fold', async () => {
@@ -1049,7 +1048,7 @@ describe('Dashboard (TestBed)', () => {
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
-      mockStore.historyError.set(new Error('history unreachable'));
+      mockStore.hasHistoryError.set(true);
       mockStore.isLoading.set(false);
       TestBed.tick();
 
@@ -1071,7 +1070,7 @@ describe('Dashboard (TestBed)', () => {
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
-      mockStore.historyError.set(new Error('history unreachable'));
+      mockStore.hasHistoryError.set(true);
       mockStore.isLoading.set(false);
       TestBed.tick();
 
@@ -1080,41 +1079,6 @@ describe('Dashboard (TestBed)', () => {
         expect.any(String),
         expect.anything(),
       );
-    });
-
-    // The verdict reads historyError(), so it has to outlast the request that
-    // sets it. Settling on the dashboard alone judged the outcome mid-flight,
-    // and a failing call is by construction the slower one: the toast said the
-    // figures were up to date and the two cards under it went "indisponible"
-    // a moment later.
-    it('should wait for the history request before judging the refresh', async () => {
-      const { component, mockStore, mockSnackBar } = await setup(
-        budgetId,
-        undefined,
-      );
-
-      component['syncOutlookExpanded'](true);
-      showNoBudget(mockStore);
-      component['refresh']();
-      mockStore.isLoading.set(true);
-      mockStore.isHistoryLoading.set(true);
-      TestBed.tick();
-
-      // The dashboard half comes back first, and clean.
-      mockStore.isLoading.set(false);
-      TestBed.tick();
-      expect(mockSnackBar.open).not.toHaveBeenCalled();
-
-      mockStore.historyError.set(new Error('history unreachable'));
-      mockStore.isHistoryLoading.set(false);
-      TestBed.tick();
-
-      expect(mockSnackBar.open).not.toHaveBeenCalledWith(
-        'Chiffres à jour',
-        expect.any(String),
-        expect.anything(),
-      );
-      expect(mockSnackBar.open).toHaveBeenCalled();
     });
 
     it('should stay quiet when nothing asked for a reload', async () => {

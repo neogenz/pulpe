@@ -6,7 +6,6 @@ import {
   signal,
 } from '@angular/core';
 import {
-  BudgetApi,
   calculateAllConsumptions,
   injectBudgetListResource,
   injectBudgetMonth,
@@ -16,11 +15,9 @@ import {
   type CheckOutcome,
   type CheckTarget,
 } from '@core/budget';
-import { MoneyCache } from '@core/cache/money-cache';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Logger } from '@core/logging/logger';
-import { cachedResource } from 'ngx-ziflux';
 import { filter, fromEvent } from 'rxjs';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -79,7 +76,6 @@ export const DASHBOARD_NOW = new InjectionToken<() => Date>('DASHBOARD_NOW', {
 @Service({ autoProvided: false })
 export class DashboardStore {
   // ── 1. Dependencies ──
-  readonly #budgetApi = inject(BudgetApi);
   readonly #transactionApi = inject(TransactionApi);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
@@ -132,13 +128,27 @@ export class DashboardStore {
 
   readonly #month = injectBudgetMonth(this.#budgetId);
 
-  readonly #historyResource = cachedResource<HistoryDataPoint[], object>({
-    cache: inject(MoneyCache),
-    cacheKey: ['budget', 'history'],
-    loader: () => this.#budgetApi.getHistoryData$(),
-  });
-
   // ── 4. Selectors ──
+  // The server leaves the totals out of a month whose amounts it could not
+  // read. Such a month is unknown and never counts as 0.
+  readonly #monthTotals = computed<HistoryDataPoint[]>(() =>
+    (this.#budgets.value() ?? []).flatMap(
+      ({ id, month, year, totalIncome, totalExpenses, totalSavings }) =>
+        totalIncome === undefined ||
+        totalExpenses === undefined ||
+        totalSavings === undefined
+          ? []
+          : {
+              id,
+              month,
+              year,
+              income: totalIncome,
+              expenses: totalExpenses,
+              savings: totalSavings,
+            },
+    ),
+  );
+
   /** The month of the current period, its movements included. */
   readonly budget = this.#month.details;
 
@@ -176,17 +186,12 @@ export class DashboardStore {
     this.#userSettingsStore.isLoading(),
   );
 
-  // Not every request: history only feeds folded blocks, which show their own
-  // loading and errors.
   readonly isLoading = computed(
     () =>
       this.#isSettingsLoading() ||
       this.#budgets.isLoading() ||
       this.#month.isLoading(),
   );
-  // For the refresh confirmation, which waits for history before judging the
-  // result.
-  readonly isHistoryLoading = computed(() => this.#historyResource.isLoading());
   // Shown as a full-page error card, so only what stops the month from loading
   // counts. The settings do, since nothing is asked without them. A refused
   // write returns its own reason.
@@ -207,9 +212,19 @@ export class DashboardStore {
       ? this.#transloco.translate('currentMonth.loadErrorMessage')
       : this.#apiErrorLocalizer.localizeApiError(error);
   });
-  // Separate from `error`: a failed history must not blank a page whose figures
-  // loaded, and its charts would read the empty list as « no budgets yet ».
-  readonly historyError = computed(() => this.#historyResource.error());
+  // Separate from `error`: a month without totals must not blank a page whose
+  // figures loaded, and its charts would read it as « no budget yet ». Months
+  // older than the charts do not count, or one bad amount would hide them for
+  // good.
+  readonly hasHistoryError = computed(() => {
+    if (this.#budgets.error() !== undefined) return true;
+    const beforeHistory =
+      periodIndex(this.currentBudgetPeriod()) - HISTORY_MONTHS_LIMIT;
+    return (this.#budgets.value() ?? []).some(
+      (budget) =>
+        budget.totalIncome === undefined && periodIndex(budget) > beforeHistory,
+    );
+  });
 
   readonly isInitialLoading = computed(
     () => this.isLoading() && !this.budget() && !this.isBudgetMissing(),
@@ -402,9 +417,9 @@ export class DashboardStore {
   readonly previousMonthRecap = computed<MonthRecap | null>(() => {
     if (!this.budget()) return null;
     const previous = addMonths(this.currentBudgetPeriod(), -1);
-    const closed = this.#historyResource
-      .value()
-      ?.find((b) => b.month === previous.month && b.year === previous.year);
+    const closed = this.#monthTotals().find(
+      (b) => b.month === previous.month && b.year === previous.year,
+    );
     if (!closed) return null;
 
     // `expenses` is the raw feed, savings inside: the figure the month's
@@ -495,9 +510,8 @@ export class DashboardStore {
   // `totalExpenses` contains the savings, and the chart draws both side by
   // side. Subtracted here so that bars, tooltip and spoken sentence agree.
   readonly historyData = computed<HistoryDataPoint[]>(() => {
-    const all = this.#historyResource.value() ?? [];
     const current = this.currentBudgetPeriod();
-    return all
+    return this.#monthTotals()
       .filter((b) => periodIndex(b) <= periodIndex(current))
       .toSorted((a, b) => periodIndex(b) - periodIndex(a))
       .slice(0, HISTORY_MONTHS_LIMIT)
@@ -506,7 +520,7 @@ export class DashboardStore {
   });
 
   readonly upcomingBudgetsData = computed<UpcomingMonthForecast[]>(() => {
-    const all = this.#historyResource.value() ?? [];
+    const all = this.#monthTotals();
     const current = this.currentBudgetPeriod();
     return Array.from({ length: UPCOMING_MONTHS_LIMIT }, (_, i) => {
       const period = addMonths(current, i + 1);
@@ -592,7 +606,6 @@ export class DashboardStore {
     this.#userSettingsStore.reload();
     this.#budgets.reload();
     this.#month.reload();
-    this.#historyResource.reload();
   }
 
   // Shown once the server accepts it, and only in the month it was written to:

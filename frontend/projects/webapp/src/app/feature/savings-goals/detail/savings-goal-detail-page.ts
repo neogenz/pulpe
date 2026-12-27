@@ -33,6 +33,7 @@ import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
   periodIndex,
+  roundUpToCentime,
   type SavingsGoalDeletionCommand,
   type SavingsGoalFutureLine,
   type SavingsGoalPaceStatus,
@@ -780,8 +781,8 @@ export default class SavingsGoalDetailPage {
   protected readonly chartMonths = computed(
     () => this.progress()?.months ?? [],
   );
-  protected readonly repairAmount = computed(
-    () => Math.ceil((this.progress()?.required ?? 0) * 100) / 100,
+  protected readonly repairAmount = computed(() =>
+    roundUpToCentime(this.progress()?.required ?? 0),
   );
   protected readonly repairableMonths = computed(() => {
     const progress = this.progress();

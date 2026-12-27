@@ -1036,10 +1036,13 @@ describe('SavingsGoalDetailPage', () => {
     ).toBeTruthy();
   });
 
-  it('previews and sends a positive sub-cent recovery as one cent', async () => {
+  it.each([
+    ['one cent for less than a cent', 0.004, 0.01],
+    ['the amount itself when it is exact', 1.1, 1.1],
+  ])('previews and sends %s', async (_, required, amount) => {
     progressSig.set(
       createMockSavingsGoalProgress({
-        required: 0.004,
+        required,
         months: [makePlanMonth()],
       }),
     );
@@ -1047,7 +1050,7 @@ describe('SavingsGoalDetailPage', () => {
     fixture.detectChanges();
 
     expect(query('stat-required').nativeElement.textContent).toContain(
-      '0.01 CHF',
+      `${amount.toFixed(2)} CHF`,
     );
 
     triggerRepairPreview();
@@ -1060,14 +1063,14 @@ describe('SavingsGoalDetailPage', () => {
             month: 8,
             year: 2026,
             before: 0,
-            after: 0.01,
+            after: amount,
           },
         ],
       }),
     );
     expect(mockStore.applyPlan).toHaveBeenCalledWith('goal-1', {
       monthAdjustments: [],
-      missingMonthAdjustments: [{ month: 8, year: 2026, amount: 0.01 }],
+      missingMonthAdjustments: [{ month: 8, year: 2026, amount }],
     });
   });
 

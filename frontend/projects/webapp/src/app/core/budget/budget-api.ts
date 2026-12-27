@@ -15,7 +15,6 @@ import {
   budgetGenerateResponseSchema,
   budgetListResponseSchema,
   budgetResponseSchema,
-  budgetSparseListResponseSchema,
   type BudgetLine,
   type SeparatedAccountMovements,
   type BudgetLineCreate,
@@ -135,40 +134,6 @@ export class BudgetApi {
       `/budgets/${budgetId}?confirmLinks=${confirmLinks}`,
       deleteResponseSchema,
     );
-  }
-
-  getHistoryData$(): Observable<
-    {
-      id: string;
-      month: number;
-      year: number;
-      income: number;
-      expenses: number;
-      savings: number;
-    }[]
-  > {
-    return this.#api
-      .get$(
-        '/budgets?fields=month,year,totalIncome,totalExpenses,totalSavings&limit=24',
-        budgetSparseListResponseSchema,
-      )
-      .pipe(
-        map((response) =>
-          response.data
-            .filter(
-              (b): b is typeof b & { month: number; year: number } =>
-                b.month != null && b.year != null,
-            )
-            .map((b) => ({
-              id: b.id,
-              month: b.month,
-              year: b.year,
-              income: b.totalIncome ?? 0,
-              expenses: b.totalExpenses ?? 0,
-              savings: b.totalSavings ?? 0,
-            })),
-        ),
-      );
   }
 
   exportAllBudgets$() {

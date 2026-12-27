@@ -299,7 +299,7 @@ type UndoableAction =
             @defer (on viewport; prefetch on idle) {
               <pulpe-dashboard-future-projection-chart
                 [forecasts]="store.upcomingBudgetsData()"
-                [hasError]="store.historyError() !== undefined"
+                [hasError]="store.hasHistoryError()"
                 (createMissingBudgets)="navigateToBudgetList()"
                 (retry)="store.refreshData()"
                 data-testid="dashboard-block-projection"
@@ -339,7 +339,7 @@ type UndoableAction =
               <pulpe-dashboard-next-month
                 [forecast]="store.upcomingBudgetsData()[0]"
                 [estimatedRollover]="store.remaining()"
-                [hasError]="store.historyError() !== undefined"
+                [hasError]="store.hasHistoryError()"
                 [currency]="currency()"
                 (navigateToBudgets)="navigateToBudgetList()"
                 (retry)="store.refreshData()"
@@ -351,7 +351,7 @@ type UndoableAction =
             @defer (on viewport; prefetch on idle) {
               <pulpe-dashboard-history-chart
                 [history]="store.historyData()"
-                [hasError]="store.historyError() !== undefined"
+                [hasError]="store.hasHistoryError()"
                 (retry)="store.refreshData()"
                 data-testid="dashboard-block-history"
               />
@@ -614,11 +614,7 @@ export default class Dashboard {
     // itself. Two phases, because confirming on the first quiet tick would come
     // before the reload starts.
     effect(() => {
-      // The verdict below reads `historyError()` and `store.isLoading()` leaves
-      // history out, so wait for it too when its cards are open.
-      const isLoading =
-        this.store.isLoading() ||
-        (this.isOutlookExpanded() && this.store.isHistoryLoading());
+      const isLoading = this.store.isLoading();
       const phase = untracked(this.#refreshPhase);
       if (phase === 'idle') return;
       if (isLoading) {
@@ -632,7 +628,7 @@ export default class Dashboard {
         // screen shows what failed.
         const failed =
           !!this.store.error() ||
-          (this.isOutlookExpanded() && !!this.store.historyError());
+          (this.isOutlookExpanded() && this.store.hasHistoryError());
         this.#notify(
           this.#transloco.translate(
             failed ? 'currentMonth.refreshFailed' : 'currentMonth.refreshed',

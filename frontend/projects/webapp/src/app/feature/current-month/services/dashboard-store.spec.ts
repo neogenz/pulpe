@@ -37,7 +37,6 @@ function createMocks() {
     budgetApi: {
       getAllBudgets$: vi.fn().mockReturnValue(of([])),
       getBudgetWithDetails$: vi.fn(),
-      getHistoryData$: vi.fn().mockReturnValue(of([])),
       toggleBudgetLineCheck$: vi.fn(),
     },
     transactionApi: {
@@ -176,7 +175,6 @@ describe('DashboardStore - the month is found through the list', () => {
     budgetApi.toggleBudgetLineCheck$.mockReturnValue(
       of({ data: { ...line, checkedAt: '2025-06-15T12:00:00Z' } }),
     );
-    const historyReads = budgetApi.getHistoryData$.mock.calls.length;
 
     await store.setChecked(forecast('line-a'), true);
     await vi.waitFor(() =>
@@ -185,7 +183,6 @@ describe('DashboardStore - the month is found through the list', () => {
     await vi.waitFor(() => expect(store.isLoading()).toBe(false));
 
     expect(budgetApi.getAllBudgets$).toHaveBeenCalledOnce();
-    expect(budgetApi.getHistoryData$).toHaveBeenCalledTimes(historyReads);
   });
 
   it('should keep the figures after a check on a page left open for a while', async () => {
@@ -2099,34 +2096,27 @@ describe('DashboardStore - Savings', () => {
 
 // ── Section 4: History & Upcoming Data ──
 
+/** A month as the full list sends it, its totals included. */
+const listedMonth = (overrides: Partial<Budget>): Budget =>
+  createMockBudget({
+    totalIncome: 0,
+    totalExpenses: 0,
+    totalSavings: 0,
+    ...overrides,
+  });
+
 async function setupWithHistory(
-  historyEntries: {
-    id: string;
-    month: number;
-    year: number;
-    totalIncome?: number;
-    totalExpenses?: number;
-    totalSavings?: number;
-  }[],
+  months: Partial<Budget>[],
+  now: Date = FIXED_DATE,
 ) {
   const mocks = createMocks();
-  mocks.budgetApi.getHistoryData$.mockReturnValue(
-    of(
-      historyEntries.map((e) => ({
-        id: e.id,
-        month: e.month,
-        year: e.year,
-        income: e.totalIncome ?? 0,
-        expenses: e.totalExpenses ?? 0,
-        savings: e.totalSavings ?? 0,
-      })),
-    ),
-  );
-  const result = setup(mocks);
+  mocks.budgetApi.getAllBudgets$.mockReturnValue(of(months.map(listedMonth)));
+  mocks.budgetApi.getBudgetWithDetails$.mockReturnValue(NEVER);
+  const result = setup(mocks, now);
 
   TestBed.tick();
   await vi.waitFor(() => {
-    expect(mocks.budgetApi.getHistoryData$).toHaveBeenCalled();
+    expect(mocks.budgetApi.getAllBudgets$).toHaveBeenCalled();
   });
   TestBed.tick();
 
@@ -2252,6 +2242,38 @@ describe('DashboardStore - History Data', () => {
   });
 });
 
+describe('DashboardStore - A month without totals', () => {
+  const unreadable = (month: number, year: number): Partial<Budget> => ({
+    month,
+    year,
+    totalIncome: undefined,
+    totalExpenses: undefined,
+    totalSavings: undefined,
+  });
+
+  it.each([
+    ['the oldest month drawn', 1, 2025],
+    ['the next month', 7, 2025],
+  ])('should be an error for %s, never a zero', async (_, month, year) => {
+    const { store } = await setupWithHistory([unreadable(month, year)]);
+
+    await vi.waitFor(() => expect(store.hasHistoryError()).toBe(true));
+    expect(store.historyData()).toEqual([]);
+    expect(store.upcomingBudgetsData()[0].income).toBeNull();
+    expect(store.error()).toBeUndefined();
+  });
+
+  it('should not hide the charts for a month older than what they draw', async () => {
+    const { store } = await setupWithHistory([
+      unreadable(12, 2024),
+      { month: 6, year: 2025 },
+    ]);
+
+    await vi.waitFor(() => expect(store.historyData()).toHaveLength(1));
+    expect(store.hasHistoryError()).toBe(false);
+  });
+});
+
 describe('DashboardStore - First transaction activation', () => {
   async function setupActivation(options: {
     transactions?: Transaction[];
@@ -2339,22 +2361,20 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
     });
   });
 
-  it('should still fill twelve months when the history request fails', async () => {
+  it('should still fill twelve months when the list cannot be read', async () => {
     const mocks = createMocks();
-    mocks.budgetApi.getHistoryData$.mockReturnValue(
-      throwError(() => new Error('history unreachable')),
-    );
+    refuseMonth(mocks.budgetApi, new Error('list unreachable'));
     const { store } = setup(mocks);
 
     TestBed.tick();
     await vi.waitFor(() => {
-      expect(store.historyError()).toBeDefined();
+      expect(store.hasHistoryError()).toBe(true);
     });
 
     // The list is a calendar, not a result set: it is generated from the
     // current period and stays full whatever came back. So its length can
     // never tell a caller whether the fetch worked, and the "Mois prochain"
-    // block has to ask historyError() first — behind a length test, its error
+    // block has to ask hasHistoryError() first — behind a length test, its error
     // state is unreachable and a dead request renders as "no budget yet".
     expect(store.upcomingBudgetsData().length).toBe(12);
     expect(store.upcomingBudgetsData()[0].hasBudget).toBe(false);
@@ -2554,18 +2574,7 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
 
   it('should handle year rollover correctly', async () => {
     // Set payDay to cause December period
-    const mocks = createMocks();
-    // Use a date in December
-    const decemberDate = new Date(2025, 11, 15); // December 15, 2025
-    mocks.budgetApi.getHistoryData$.mockReturnValue(of([]));
-
-    const { store } = setup(mocks, decemberDate);
-
-    TestBed.tick();
-    await vi.waitFor(() => {
-      expect(mocks.budgetApi.getHistoryData$).toHaveBeenCalled();
-    });
-    TestBed.tick();
+    const { store } = await setupWithHistory([], new Date(2025, 11, 15));
 
     await vi.waitFor(() => {
       const upcoming = store.upcomingBudgetsData();
@@ -2583,20 +2592,11 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
 
 describe('DashboardStore - Previous month recap', () => {
   async function setupRecap(
-    history: {
-      id: string;
-      month: number;
-      year: number;
-      income: number;
-      expenses: number;
-    }[],
-    budget = juneBudget({ rollover: 300 }),
+    earlierMonths: Partial<Budget>[],
+    budget = listedMonth(juneBudget({ rollover: 300 })),
     now: Date = FIXED_DATE,
   ) {
     const mocks = createMocks();
-    mocks.budgetApi.getHistoryData$.mockReturnValue(
-      of(history.map((h) => ({ ...h, savings: 0 }))),
-    );
     serveMonth(mocks.budgetApi, {
       budget,
       transactions: [],
@@ -2604,11 +2604,13 @@ describe('DashboardStore - Previous month recap', () => {
         createMockBudgetLine({ id: 'inc', kind: 'income', amount: 5000 }),
       ],
     });
+    mocks.budgetApi.getAllBudgets$.mockReturnValue(
+      of([...earlierMonths.map(listedMonth), budget]),
+    );
     const result = setup(mocks, now);
     TestBed.tick();
     await vi.waitFor(() => {
       expect(result.store.budget()?.id).toBe(budget.id);
-      expect(mocks.budgetApi.getHistoryData$).toHaveBeenCalled();
     });
     TestBed.tick();
     return result;
@@ -2616,8 +2618,13 @@ describe('DashboardStore - Previous month recap', () => {
 
   it('should report what the closed month left and where the new one starts', async () => {
     const { store } = await setupRecap([
-      { id: 'may', month: 5, year: 2025, income: 5000, expenses: 4700 },
-      { id: 'june', month: 6, year: 2025, income: 5000, expenses: 1200 },
+      {
+        id: 'may',
+        month: 5,
+        year: 2025,
+        totalIncome: 5000,
+        totalExpenses: 4700,
+      },
     ]);
 
     await vi.waitFor(() => {
@@ -2645,7 +2652,13 @@ describe('DashboardStore - Previous month recap', () => {
     'should read %d of expenses against 4800 of income as %s',
     async (expenses, outcome) => {
       const { store } = await setupRecap([
-        { id: 'may', month: 5, year: 2025, income: 4800, expenses },
+        {
+          id: 'may',
+          month: 5,
+          year: 2025,
+          totalIncome: 4800,
+          totalExpenses: expenses,
+        },
       ]);
 
       await vi.waitFor(() => {
@@ -2656,7 +2669,7 @@ describe('DashboardStore - Previous month recap', () => {
 
   it('should cross the year boundary in January', async () => {
     const { store } = await setupRecap(
-      [{ id: 'dec', month: 12, year: 2024, income: 100, expenses: 50 }],
+      [{ id: 'dec', month: 12, year: 2024 }],
       juneBudget({ month: 1, year: 2025 }),
       new Date(2025, 0, 15),
     );
@@ -2667,9 +2680,7 @@ describe('DashboardStore - Previous month recap', () => {
   });
 
   it('should have nothing to recap on the first month', async () => {
-    const { store } = await setupRecap([
-      { id: 'june', month: 6, year: 2025, income: 5000, expenses: 1200 },
-    ]);
+    const { store } = await setupRecap([]);
 
     await vi.waitFor(() => {
       expect(store.historyData().length).toBe(1);

@@ -4,7 +4,6 @@ import { MoneyCache } from './money-cache';
 
 const LISTS = [
   ['budget', 'list'],
-  ['budget', 'history'],
   ['templates', 'list'],
   ['savings-goals', 'list'],
 ];

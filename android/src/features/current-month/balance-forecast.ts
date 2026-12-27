@@ -14,7 +14,7 @@ export interface MonthlyForecast {
  * The coming months' planned end balances, from the period in force on and
  * across the new year — a forecast that stopped at December would show two
  * bars in November and none in December. A month without a budget is left out.
- * Mirrors `DashboardStore.balanceForecasts` on iOS.
+ * Mirrors `BudgetListStore.balanceForecasts` on iOS.
  */
 export function balanceForecasts(
   budgets: BudgetSparse[],
