@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 import UIKit
 
-/// The accueil's left pane on the open iPhone Duo.
+/// The left pane on the open iPhone Duo: the accueil's own, and the top inset it shares with the list pages.
 @MainActor
 struct HomePanesTests {
     private static func pane(height: CGFloat, top: CGFloat = 82, bottom: CGFloat = 21) -> HomeHeroPane {
@@ -49,6 +49,31 @@ struct HomePanesTests {
         }
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         #expect(bottom?.rounded() == height)
+    }
+
+    /// The left pane's title is placed from the page's top inset, on the accueil as beside a list.
+    /// Only the setting is read: no bar steps aside in a window that nobody scrolls.
+    @available(iOS 27.0, *)
+    @Test func topInset_staysWhenTheBarStepsAside() {
+        let accueil = NavigationStack { HomePanes { _ in Color.clear } details: { Color.clear } }
+        let list = ListBesideDetail(path: .constant(NavigationPath())) { Color.clear } detail: { Color.clear }
+        for (name, page) in [("accueil", AnyView(accueil)), ("list", AnyView(list))] {
+            let host = UIHostingController(rootView: page)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.isHidden = true }
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            let keepsInset = Self.navigationItems(in: host)
+                .contains { $0.navigationBarMinimization.safeAreaAdjustment == .disabled }
+            #expect(keepsInset, "\(name)")
+        }
+    }
+
+    private static func navigationItems(in controller: UIViewController) -> [UINavigationItem] {
+        let own = (controller as? UINavigationController)?.topViewController.map { [$0.navigationItem] } ?? []
+        return own + controller.children.flatMap(navigationItems)
     }
 
     private static func scrollView(in view: UIView) -> UIScrollView? {
