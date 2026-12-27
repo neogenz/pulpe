@@ -110,15 +110,11 @@ final class WhatsNewStore {
 
     /// The newest published release note, fetched on demand (Compte > Nouveautés). Leaves the
     /// seen marker and the launch presentation untouched; `nil` when offline or nothing is published.
-    static func latestEntry(
-        service: WhatsNewServiceProtocol = WhatsNewService.shared,
-        currentVersion: String = AppConfiguration.appVersion,
-        locale: SupportedLocale = AppLocale.current
-    ) async -> WhatsNewEntry? {
-        let data = try? await service.fetch(
-            currentVersion: currentVersion,
+    static func latestEntry() async -> WhatsNewEntry? {
+        let data = try? await WhatsNewService.shared.fetch(
+            currentVersion: AppConfiguration.appVersion,
             lastSeenVersion: "0.0.0",
-            locale: locale
+            locale: AppLocale.current
         )
         return data?.entries.last
     }

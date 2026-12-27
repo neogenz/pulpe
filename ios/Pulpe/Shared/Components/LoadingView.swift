@@ -44,7 +44,7 @@ struct LoadingOverlay: View {
                     }
                 }
                 .padding(DesignTokens.Spacing.xxl)
-                .pulpeFloatingGlass(cornerRadius: DesignTokens.CornerRadius.lg)
+                .pulpeFloatingGlass()
             }
         }
     }

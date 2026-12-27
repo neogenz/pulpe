@@ -39,12 +39,6 @@ struct SavingsGoal: Codable, Identifiable, Hashable, Sendable {
     /// existing call site compilable.
     var initialAmount: Decimal?
 
-    // Currency conversion metadata (dormant in v1 — always null)
-    var originalTargetAmount: Decimal?
-    var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
-    var exchangeRate: Decimal?
-
     /// The `targetDate` parsed into a `Date` for display / editing, or `nil` if
     /// the API ever returns a malformed value.
     var targetDateValue: Date? {

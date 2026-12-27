@@ -12,7 +12,6 @@ struct VaultStatusResponse: Codable, Sendable {
 struct EncryptionSaltResponse: Codable, Sendable {
     let salt: String
     let kdfIterations: Int
-    let hasRecoveryKey: Bool
 }
 
 struct RecoveryKeyResponse: Codable, Sendable {

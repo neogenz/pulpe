@@ -150,7 +150,7 @@ struct DetailPagesLoadingTests {
             month: now.month ?? 1, year: now.year ?? 0, state: .current, isLocked: false,
             isContributionEligible: page != .unreadGoalWithinOneMonthToCome, hasBudget: true, isProvisionable: true,
             plannedAmount: 100, confirmedAmount: 0, plannedCumulative: 400, confirmedCumulative: 300,
-            lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil, isManuallyAdjusted: false)]
+            lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil)]
         )
         let endsInItsFirstMonth = [.unreadGoalDueThisMonth, .unreadGoalWithinOneMonthToCome].contains(page)
         return TestDataFactory.createGoalProgress(

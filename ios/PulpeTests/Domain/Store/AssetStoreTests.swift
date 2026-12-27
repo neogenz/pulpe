@@ -296,7 +296,6 @@ struct AssetStoreTests {
 
         #expect(store.netWorth == nil)
         #expect(store.hasLoadedOnce == false)
-        #expect(store.isLoading == false)
     }
 
     @Test("CA7: the « Compte » list ends with the separated accounts, the default account list leaves them out")

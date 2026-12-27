@@ -55,8 +55,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: amount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -105,8 +104,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: plannedAmount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ] : []
         )

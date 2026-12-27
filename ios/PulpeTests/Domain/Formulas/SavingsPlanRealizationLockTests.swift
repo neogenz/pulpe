@@ -40,8 +40,7 @@ private func planMonth(
             SavingsGoalPlanLine(
                 budgetLineId: "\(year)-\(month)",
                 amount: 500,
-                checkedAt: nil,
-                isManuallyAdjusted: false
+                checkedAt: nil
             ),
         ]
     )

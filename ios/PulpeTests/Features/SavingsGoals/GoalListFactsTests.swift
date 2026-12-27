@@ -19,7 +19,7 @@ struct GoalListFactsTests {
             isContributionEligible: isEligible, plannedAmount: 0, confirmedAmount: 0,
             plannedCumulative: 0, confirmedCumulative: 0,
             lines: linked
-                ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil, isManuallyAdjusted: false)] : []
+                ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil)] : []
         )
     }
 

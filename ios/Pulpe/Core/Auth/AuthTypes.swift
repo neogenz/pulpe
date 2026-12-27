@@ -64,10 +64,3 @@ struct UserInfo: Codable, Equatable, Sendable {
 
 /// Nothing in it is read, but decoding it still refuses an answer that says `success: false`.
 struct DeleteAccountResponse: Decodable, Sendable {}
-
-struct PasswordRecoveryContext: Equatable, Sendable {
-    let userId: String
-    let email: String
-    let firstName: String?
-    let hasVaultCodeConfigured: Bool
-}

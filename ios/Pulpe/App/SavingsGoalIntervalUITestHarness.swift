@@ -127,16 +127,13 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
 
     func getDeletionImpact(id: String) async throws -> SavingsGoalDeletionImpact {
         SavingsGoalDeletionImpact(
-            goalId: id,
             summary: SavingsGoalDeletionSummary(
                 templateLineCount: 0,
                 templateLineTotal: 0,
-                budgetCount: 0,
                 budgetLineCount: 0,
                 budgetLineTotal: 0,
                 transactionCount: 0,
                 transactionTotal: 0,
-                withdrawalCount: 0,
                 withdrawalTotal: 0
             ),
             templateLines: [],
@@ -185,8 +182,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
                 SavingsGoalPlanLine(
                     budgetLineId: "goal-spread-line",
                     amount: 413,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -235,8 +231,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
                 SavingsGoalPlanLine(
                     budgetLineId: "plan-\(month)",
                     amount: 300,
-                    checkedAt: isChecked ? "2027-05-15T00:00:00Z" : nil,
-                    isManuallyAdjusted: false
+                    checkedAt: isChecked ? "2027-05-15T00:00:00Z" : nil
                 ),
             ]
         )

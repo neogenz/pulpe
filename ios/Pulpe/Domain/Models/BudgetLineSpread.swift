@@ -50,7 +50,6 @@ struct SpreadFromExistingCreate: Encodable, Sendable {
 /// Response of the fan-out: the created lines, the budgets auto-created from the
 /// user's default template, and the months skipped for lack of a default template.
 struct BudgetLineSpreadResponse: Decodable, Sendable {
-    let spreadGroupId: UUID
     let lines: [BudgetLine]
     let createdBudgets: [Budget]
     let skippedMonths: [BudgetPeriod]

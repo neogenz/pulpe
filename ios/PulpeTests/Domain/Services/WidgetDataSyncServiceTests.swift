@@ -69,10 +69,7 @@ struct WidgetDataSyncContentTests {
 
     private func budget(month: Int, year: Int, remaining: Decimal = 100) -> BudgetWithDetails {
         BudgetWithDetails(
-            id: "b-\(month)-\(year)", month: month, year: year, description: "", templateId: "t",
-            endingBalance: nil, rollover: 0, remaining: remaining, previousBudgetId: nil,
-            transactions: [], budgetLines: [], createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            id: "b-\(month)-\(year)", month: month, year: year, remaining: remaining, transactions: []
         )
     }
 

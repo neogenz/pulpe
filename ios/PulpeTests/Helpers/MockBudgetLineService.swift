@@ -65,7 +65,6 @@ final class MockBudgetLineService: BudgetLineServicing {
         createdSpreads.append(data)
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []
@@ -96,7 +95,6 @@ final class MockBudgetLineService: BudgetLineServicing {
         spreadFromLineCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []

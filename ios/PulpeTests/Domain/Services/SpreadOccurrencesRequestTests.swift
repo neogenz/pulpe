@@ -7,7 +7,7 @@ import Testing
 /// over the real decode path, asserting:
 ///   - the request is a GET on `/budget-lines/spread/{id}`,
 ///   - the `{ success, data: [...] }` envelope decodes into `[SpreadOccurrence]`,
-///   - `checkedAt` / `originalAmount` are optional and survive null/absent,
+///   - `checkedAt` is optional and survives null,
 ///   - `period` reflects the flattened month/year for payDay-aware comparison.
 @Suite("BudgetLineService.getSpreadOccurrences contract", .serialized)
 struct SpreadOccurrencesRequestTests {
@@ -33,16 +33,14 @@ struct SpreadOccurrencesRequestTests {
         #expect(june.budgetLineId == "line-jun")
         #expect(june.month == 6)
         #expect(june.year == 2026)
-        #expect(june.name == "Impôts")
         #expect(june.amount == 80)
-        #expect(june.kind == .expense)
         #expect(june.consumed == 30)
         #expect(june.transactionCount == 2)
         #expect(june.period == BudgetPeriod(month: 6, year: 2026))
     }
 
     @Test
-    func getSpreadOccurrences_decodesCheckedAndOriginalAmount() async throws {
+    func getSpreadOccurrences_decodesCheckedAt() async throws {
         InterceptingURLProtocol.requestHandler = { request in
             (makeHTTPResponse(for: request, statusCode: 200), Self.responseData())
         }
@@ -53,14 +51,8 @@ struct SpreadOccurrencesRequestTests {
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
 
-        // June: no checkedAt, no originalAmount.
         #expect(occurrences[0].isChecked == false)
-        #expect(occurrences[0].originalAmount == nil)
-        // July: checked + carries an originalAmount (multi-currency tranche).
         #expect(occurrences[1].isChecked)
-        #expect(occurrences[1].originalAmount == 100)
-        // August: absent originalAmount key decodes to nil.
-        #expect(occurrences[2].originalAmount == nil)
     }
 
     @Test

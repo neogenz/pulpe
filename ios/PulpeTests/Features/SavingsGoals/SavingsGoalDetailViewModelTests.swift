@@ -421,8 +421,7 @@ struct GoalPlanSimulatorViewModelTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "line-\(month)",
                     amount: planned,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )

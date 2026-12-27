@@ -94,7 +94,7 @@ struct LargestTextTests {
             isContributionEligible: true, hasBudget: true, isProvisionable: true,
             plannedAmount: planned, confirmedAmount: 0, plannedCumulative: 0, confirmedCumulative: 0,
             lines: [SavingsGoalPlanLine(
-                budgetLineId: "line-\(month)", amount: planned, checkedAt: nil, isManuallyAdjusted: false
+                budgetLineId: "line-\(month)", amount: planned, checkedAt: nil
             )]
         )
     }
@@ -159,8 +159,7 @@ struct LargestTextTests {
         let service = MockBudgetLineService()
         service.stubbedSpreadOccurrences = [8, 9, 10].map { month in
             SpreadOccurrence(
-                budgetLineId: "\(month)", budgetId: "\(month)", month: month, year: 2026, name: line.name,
-                amount: 1_250.50, kind: .expense, checkedAt: nil, originalAmount: nil,
+                budgetLineId: "\(month)", month: month, year: 2026, amount: 1_250.50, checkedAt: nil,
                 consumed: month == 9 ? 1_234.50 : 0, transactionCount: month == 9 ? 2 : 0
             )
         }

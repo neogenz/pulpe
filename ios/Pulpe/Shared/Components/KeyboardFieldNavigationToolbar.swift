@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// Keyboard toolbar with previous / next field navigation and an optional dismiss control.
+    /// Keyboard toolbar with previous / next field navigation and a dismiss button.
     ///
     /// Matches Apple's documented pattern for `ToolbarItemPlacement.keyboard`:
     /// Uses a `ToolbarItemGroup` with a flexible `Spacer` so prev/next stay **leading**
@@ -11,11 +11,9 @@ extension View {
     ///   - focus: The current focused field binding.
     ///   - order: The array defining the logical navigation order of the fields. Empty: no toolbar at
     ///     all, for a form with a pinned button.
-    ///   - showsKeyboardDismiss: When false (e.g. onboarding), only field navigation is shown.
     func keyboardFieldNavigation<Field: Hashable>(
         focus: FocusState<Field?>.Binding,
-        order: [Field],
-        showsKeyboardDismiss: Bool = true
+        order: [Field]
     ) -> some View {
         toolbar {
             if !order.isEmpty {
@@ -42,24 +40,22 @@ extension View {
 
                     Spacer()
 
-                    if showsKeyboardDismiss {
-                        Button {
-                            focus.wrappedValue = nil
-                            // A field with its own internal focus is not in `focus`: resign
-                            // whatever holds the keyboard.
-                            UIApplication.shared.sendAction(
-                                #selector(UIResponder.resignFirstResponder),
-                                to: nil,
-                                from: nil,
-                                for: nil
-                            )
-                        } label: {
-                            // Standard Apple icon for dismissing the keyboard
-                            Image(systemName: "keyboard.chevron.compact.down")
-                        }
-                        .accessibilityLabel(AppLocale.string("Fermer le clavier"))
-                        .accessibilityIdentifier("keyboardDismissButton")
+                    Button {
+                        focus.wrappedValue = nil
+                        // A field with its own internal focus is not in `focus`: resign
+                        // whatever holds the keyboard.
+                        UIApplication.shared.sendAction(
+                            #selector(UIResponder.resignFirstResponder),
+                            to: nil,
+                            from: nil,
+                            for: nil
+                        )
+                    } label: {
+                        // Standard Apple icon for dismissing the keyboard
+                        Image(systemName: "keyboard.chevron.compact.down")
                     }
+                    .accessibilityLabel(AppLocale.string("Fermer le clavier"))
+                    .accessibilityIdentifier("keyboardDismissButton")
                 }
             }
         }

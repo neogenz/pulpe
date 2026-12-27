@@ -20,7 +20,7 @@ struct GoalPlanFiguresTests {
             lines: planned == 0 ? [] : [
                 SavingsGoalPlanLine(
                     budgetLineId: "\(year)-\(month)", amount: planned,
-                    checkedAt: confirmed > 0 && !isLineOpen ? "2026-12-05T08:00:00Z" : nil, isManuallyAdjusted: false
+                    checkedAt: confirmed > 0 && !isLineOpen ? "2026-12-05T08:00:00Z" : nil
                 ),
             ]
         )

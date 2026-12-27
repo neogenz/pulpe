@@ -39,7 +39,6 @@ struct SpreadFromExistingCoordinatorTests {
     func spreadBudgetLineFromExisting_onSuccess_removesSource_graftsM0_andToasts() async {
         let mockLine = MockBudgetLineService()
         mockLine.stubbedSpreadResponse = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [
                 TestDataFactory.createBudgetLine(id: "tranche-m0", budgetId: budgetId),
                 TestDataFactory.createBudgetLine(id: "tranche-m1", budgetId: "other-budget"),
@@ -83,7 +82,6 @@ struct SpreadFromExistingCoordinatorTests {
     func spreadTransactionFromExisting_onSuccess_removesTransaction_graftsLine() async {
         let mockTx = MockTransactionService()
         mockTx.stubbedSpreadResponse = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [TestDataFactory.createBudgetLine(id: "tranche-m0", budgetId: budgetId)],
             createdBudgets: [],
             skippedMonths: []

@@ -339,9 +339,9 @@ final class OnboardingState {
     }
 
     /// Navigate to a specific step for editing, with a return bookmark.
-    /// Both nextStep() and previousStep() will return to `returnTo` instead of navigating sequentially.
-    func jumpToStepForEdit(_ step: OnboardingStep, returnTo: OnboardingStep = .budgetPreview) {
-        editReturnStep = returnTo
+    /// Both nextStep() and previousStep() will return to the budget preview instead of navigating sequentially.
+    func jumpToStepForEdit(_ step: OnboardingStep) {
+        editReturnStep = .budgetPreview
         isMovingForward = false
         withAnimation(DesignTokens.Animation.stepTransition) {
             currentStep = step

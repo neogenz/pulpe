@@ -29,7 +29,7 @@ struct GoalMonthByMonthPresentationTests {
             confirmedCumulative: cumulative ?? Decimal(month) * 100,
             lines: linked
                 ? [SavingsGoalPlanLine(
-                    budgetLineId: "l\(month)", amount: 300, checkedAt: nil, isManuallyAdjusted: false
+                    budgetLineId: "l\(month)", amount: 300, checkedAt: nil
                 )]
                 : []
         )

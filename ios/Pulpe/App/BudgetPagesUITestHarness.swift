@@ -152,10 +152,8 @@ struct BudgetGoalSpreadUITestHarness: View {
             let seed = Self.goalSpreadSeed(now: now)
             months = [BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line])]
             occurrences = [
-                Self.occurrence(
-                    budgetLineId: "goal-spread-july", budgetId: "goal-spread-july-budget", month: 7, amount: 137
-                ),
-                Self.occurrence(budgetLineId: Self.lineId, budgetId: Self.budgetId, month: 8, amount: 413),
+                Self.occurrence(budgetLineId: "goal-spread-july", month: 7, amount: 137),
+                Self.occurrence(budgetLineId: Self.lineId, month: 8, amount: 413),
             ]
         }
         let budgets = months.map { BudgetSparse(from: $0.budget) }
@@ -178,13 +176,10 @@ struct BudgetGoalSpreadUITestHarness: View {
         _tagStore = State(initialValue: TagStore(service: routeService))
     }
 
-    private static func occurrence(
-        budgetLineId: String, budgetId: String, month: Int, amount: Decimal
-    ) -> SpreadOccurrence {
+    private static func occurrence(budgetLineId: String, month: Int, amount: Decimal) -> SpreadOccurrence {
         SpreadOccurrence(
-            budgetLineId: budgetLineId, budgetId: budgetId, month: month, year: 2026,
-            name: "Voyage au Japon", amount: amount, kind: .saving, checkedAt: nil,
-            originalAmount: nil, consumed: 0, transactionCount: 0
+            budgetLineId: budgetLineId, month: month, year: 2026, amount: amount, checkedAt: nil,
+            consumed: 0, transactionCount: 0
         )
     }
 
@@ -324,8 +319,8 @@ extension View {
     func uiTestTwoPanes() -> some View { modifier(UITestTwoPanes()) }
 }
 
-/// Lays a harness out as the open iPhone Duo does, on any simulator: its width class and its
-/// width, shrunk to fit the window, at the height the test gives. Sending the app to the
+/// Lays a harness out as the open iPhone Duo does, on an ordinary iPhone simulator: its width class
+/// and its width, shrunk to fit the window, at the height the test gives. Sending the app to the
 /// background folds it, then unfolds it: a sheet covers every control a test could tap. Off
 /// unless the test asks for it.
 private struct UITestTwoPanes: ViewModifier {

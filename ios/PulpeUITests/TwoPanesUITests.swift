@@ -1,7 +1,9 @@
 import XCTest
 
 /// A list beside the page it opens, as on the open iPhone Duo: the eye and the avatar act on the
-/// whole app, so the page's side carries them, once.
+/// whole app, so the page's side carries them, once. Run it on an ordinary iPhone simulator, where
+/// the harness draws the open Duo inside the window; on an iPhone Duo simulator several of these
+/// tests fail, on main too, so a failure there does not show an app defect by itself.
 @MainActor
 final class TwoPanesUITests: XCTestCase {
     private var app = XCUIApplication()

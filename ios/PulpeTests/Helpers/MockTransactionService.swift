@@ -69,7 +69,6 @@ final class MockTransactionService: TransactionServicing {
         spreadFromTxnCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []

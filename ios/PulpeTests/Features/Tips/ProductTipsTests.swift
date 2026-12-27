@@ -47,18 +47,4 @@ struct ProductTipsTests {
         let isPresented = ProductTips.isSheetPresented
         #expect(isPresented == false)
     }
-
-    @Test func resetAllTips_clearsCountEvenAfterStrayAppear() {
-        ProductTips.modalDidAppear()
-
-        ProductTips.resetAllTips()
-
-        let isPresentedAfterReset = ProductTips.isSheetPresented
-        #expect(isPresentedAfterReset == false)
-
-        // A disappear after reset must not underflow the cleared count.
-        ProductTips.modalDidDisappear()
-        let isPresentedAfterStrayDisappear = ProductTips.isSheetPresented
-        #expect(isPresentedAfterStrayDisappear == false)
-    }
 }

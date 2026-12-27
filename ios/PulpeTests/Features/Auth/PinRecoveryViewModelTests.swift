@@ -296,8 +296,7 @@ struct PinRecoveryFlowTests {
         let encryption = StubPinRecoveryEncryption(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: true
+                kdfIterations: 1
             ),
             recoverError: recoverError,
             getSaltError: getSaltError,
@@ -417,8 +416,7 @@ struct PinRecoveryErrorHandlingTests {
         let encryption = StubPinRecoveryEncryption(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: true
+                kdfIterations: 1
             ),
             recoverError: recoverError,
             getSaltError: getSaltError

@@ -22,16 +22,12 @@ struct SavingsGoalStoreTests {
         )
     }
 
-    private func makeDeletionImpact(goalId: String = "g1") -> SavingsGoalDeletionImpact {
-        TestDataFactory.createDeletionImpact(goalId: goalId)
-    }
-
     private func deletionCommand(
         mode: SavingsGoalDeletionMode = .goalOnly
     ) -> SavingsGoalDeletionCommand {
         SavingsGoalDeletionCommand(
             mode: mode,
-            revision: makeDeletionImpact().revision
+            revision: TestDataFactory.createDeletionImpact().revision
         )
     }
 
@@ -264,7 +260,7 @@ struct SavingsGoalStoreTests {
     @Test("getDeletionImpact always asks the service for a fresh preview")
     func getDeletionImpact_fetchesFresh() async throws {
         let service = MockSavingsGoalService()
-        service.stubbedDeletionImpact = makeDeletionImpact()
+        service.stubbedDeletionImpact = TestDataFactory.createDeletionImpact()
         let store = SavingsGoalStore(service: service)
 
         _ = try await store.getDeletionImpact(id: "g1")

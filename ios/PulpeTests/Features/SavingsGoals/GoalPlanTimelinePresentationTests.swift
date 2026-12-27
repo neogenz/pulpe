@@ -253,8 +253,7 @@ struct GoalPlanTimelinePresentationTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "line-\(month)",
                     amount: 500,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
             : []

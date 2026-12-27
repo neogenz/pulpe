@@ -57,8 +57,8 @@ struct ContextualCreationUITestHarness: View {
         FirstTransactionTracker.shared.answerForTesting(hasTransaction: !isFreshSignup)
         #endif
 
-        // Warm on purpose: these tests exercise contextual creation and the home, and
-        // `testHomeShortcutPushesTheBudgetDetail` opens the page without a stub service.
+        // Warm on purpose: these tests exercise contextual creation and the home, and the
+        // month's page opens there without a stub service.
         // The cold list → page path is `BudgetOpensFromListUITests`, on its own harness.
         BudgetDetailCache.shared.invalidateAll()
         BudgetDetailCache.shared.store(

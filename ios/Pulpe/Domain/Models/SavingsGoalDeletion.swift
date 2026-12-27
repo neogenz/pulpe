@@ -27,12 +27,9 @@ struct SavingsGoalDeletionCommand: Codable, Hashable, Sendable {
 
 struct SavingsGoalDeletionTemplateLine: Codable, Identifiable, Hashable, Sendable {
     let lineId: String
-    let templateId: String
     let templateName: String
     let name: String
     let amount: Decimal
-    let recurrence: TransactionRecurrence
-    let updatedAt: String
 
     var id: String { lineId }
 }
@@ -41,9 +38,6 @@ struct SavingsGoalDeletionBudgetLine: Codable, Identifiable, Hashable, Sendable 
     let lineId: String
     let name: String
     let amount: Decimal
-    let recurrence: TransactionRecurrence
-    let checkedAt: Date?
-    let updatedAt: String
     let transactions: [Transaction]
     /// Filed under a separated account: deleting it frees nothing of the disponible (PUL-389).
     var separated: Bool?
@@ -63,19 +57,16 @@ struct SavingsGoalDeletionBudget: Codable, Identifiable, Hashable, Sendable {
 struct SavingsGoalDeletionSummary: Codable, Hashable, Sendable {
     let templateLineCount: Int
     let templateLineTotal: Decimal
-    let budgetCount: Int
     let budgetLineCount: Int
     let budgetLineTotal: Decimal
     let transactionCount: Int
     let transactionTotal: Decimal
     /// Incomes drawn from this goal (PUL-329). They are never deleted, whatever
     /// the mode: the money already landed in a budget the user has lived through.
-    let withdrawalCount: Int
     let withdrawalTotal: Decimal
 }
 
 struct SavingsGoalDeletionImpact: Codable, Hashable, Sendable {
-    let goalId: String
     let summary: SavingsGoalDeletionSummary
     let templateLines: [SavingsGoalDeletionTemplateLine]
     let budgets: [SavingsGoalDeletionBudget]

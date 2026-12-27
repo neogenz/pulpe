@@ -38,8 +38,7 @@ struct SavingsPlanCalculatorTests {
             SavingsGoalPlanLine(
                 budgetLineId: "\(year)-\(month)",
                 amount: plannedAmount,
-                checkedAt: nil,
-                isManuallyAdjusted: false
+                checkedAt: nil
             )
         ]
         return SavingsGoalPlanMonth(
@@ -91,14 +90,12 @@ struct SavingsPlanCalculatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "checked",
                     amount: 500,
-                    checkedAt: "2026-03-10T00:00:00Z",
-                    isManuallyAdjusted: false
+                    checkedAt: "2026-03-10T00:00:00Z"
                 ),
                 SavingsGoalPlanLine(
                     budgetLineId: "open",
                     amount: 500,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )

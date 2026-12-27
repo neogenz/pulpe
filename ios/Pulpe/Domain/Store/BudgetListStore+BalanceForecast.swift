@@ -9,9 +9,8 @@ extension BudgetListStore {
     /// `remaining` field (income + rollover - expenses) to match the "disponible" amounts
     /// shown in the budget list.
     func balanceForecasts(from start: BudgetPeriod) -> [MonthlyForecast] {
-        let startIndex = BudgetPeriodCalculator.periodIndex(start)
-        return (0..<Self.forecastHorizonMonths).compactMap { offset -> MonthlyForecast? in
-            let period = BudgetPeriodCalculator.periodFromIndex(startIndex + offset)
+        (0..<Self.forecastHorizonMonths).compactMap { offset -> MonthlyForecast? in
+            let period = BudgetPeriodCalculator.addMonths(start, offset)
             guard let budget = budgets.first(where: { $0.month == period.month && $0.year == period.year }),
                   let remaining = budget.remaining else {
                 return nil

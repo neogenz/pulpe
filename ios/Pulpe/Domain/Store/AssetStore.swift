@@ -24,7 +24,6 @@ final class AssetStore {
     private(set) var netWorth: NetWorth?
     private(set) var isSaving = false
 
-    var isLoading: Bool { loader.isLoading }
     var error: APIError? { loader.error }
     var hasLoadedOnce: Bool { loader.hasLoadedOnce }
 
