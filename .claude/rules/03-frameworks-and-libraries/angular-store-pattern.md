@@ -52,6 +52,7 @@ readonly #progress = cachedResource({
 ```
 
 - Spinner on `isInitialLoading()` only. With a value on screen, a refresh shows on the page's top bar.
+- A list page calls `cache.opened(LIST_KEY)` in its constructor: another device may have written since the list was read. One read less than a second ago, by the preload, is not asked for twice.
 - `error` means one thing: could not be loaded. Pages replace the whole screen with it, so a refused write never goes there.
 - `resource()` and `rxResource()` are for data one component reads and drops.
 

@@ -121,6 +121,24 @@ it("takes an id the server already holds as the retry's success", async () => {
   expect(client.invalidateQueries).toHaveBeenCalled();
 });
 
+it("takes a saved row holding every tag asked for as a success", async () => {
+  mockedCreate.mockRejectedValueOnce(alreadyWritten);
+  mockedFetch.mockResolvedValueOnce({
+    ...persisted(PAYLOAD),
+    tagIds: ["tag-trip", "tag-food"],
+  });
+  const { hook } = await renderCreate();
+
+  await act(async () => {
+    await expect(
+      hook.result.current.mutateAsync({
+        ...PAYLOAD,
+        tagIds: ["tag-food", "tag-trip"],
+      }),
+    ).resolves.toMatchObject({ id: PAYLOAD.id });
+  });
+});
+
 it("still fails a create whose saved row lacks a tag asked for", async () => {
   mockedCreate.mockRejectedValueOnce(alreadyWritten);
   mockedFetch.mockResolvedValueOnce({

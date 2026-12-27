@@ -1120,8 +1120,9 @@ export class BudgetItemsContainer {
   }
 
   /**
-   * A forecast loses against another write of the same month before anything is
-   * saved: the usual text of that code, « déjà effectuée », would be wrong.
+   * A forecast linked to a savings goal can lose to another write on that goal.
+   * Nothing is saved then: the usual text of that code, « déjà effectuée »,
+   * would be wrong.
    */
   #reasonNotAdded(error: unknown): string {
     return this.#errorLocalizer.localizeApiError(error, {
