@@ -1,3 +1,4 @@
+import { CATEGORY_NAME_MAX_LENGTH } from "pulpe-shared";
 import { type ComponentProps, useState } from "react";
 import type { TextInput as NativeTextInput } from "react-native";
 import { TextInput } from "react-native-paper";
@@ -11,8 +12,6 @@ import { FormModal } from "@/core/ui/sheet";
 
 import type { NetWorthGroup } from "../net-worth-sections";
 import { useRenameAssetCategory } from "../net-worth-queries";
-
-const TYPE_MAX_LENGTH = 30;
 
 /** Inside the sheet, where the field can wait for it to be on screen. */
 function NameInput(props: ComponentProps<typeof TextInput>) {
@@ -76,7 +75,7 @@ export function RenameTypeSheet({
         label={t("netWorth.typeName")}
         value={name}
         onChangeText={setName}
-        maxLength={TYPE_MAX_LENGTH}
+        maxLength={CATEGORY_NAME_MAX_LENGTH}
         onSubmitEditing={save}
       />
     </FormModal>

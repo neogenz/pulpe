@@ -1,6 +1,7 @@
 import {
   type BudgetPeriodDates,
   keptCounterpart,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
   type Transaction,
   type TransactionCreate,
@@ -100,8 +101,6 @@ import {
   useRefreshAfterTransactionWrite,
   useUpdateTransaction,
 } from "../transaction-mutations";
-
-const NAME_MAX_LENGTH = 100;
 
 /** « Aucune prévision : ton disponible baisse de 80 · Chantier Dupont : 20 000 → 19 920 », from the block's own verdict. */
 function unplannedHintOf(

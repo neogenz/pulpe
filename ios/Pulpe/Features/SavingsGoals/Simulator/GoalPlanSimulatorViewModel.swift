@@ -162,7 +162,8 @@ final class GoalPlanSimulatorViewModel {
         let result = redistributePreview
         guard result.isDistributable else { return }
         let redistributed = Dictionary(uniqueKeysWithValues: result.adjustments.map { adjustment in
-            (adjustment.year * 12 + adjustment.month, adjustment.amount)
+            let period = BudgetPeriod(month: adjustment.month, year: adjustment.year)
+            return (BudgetPeriodCalculator.periodIndex(period), adjustment.amount)
         })
         overrides.merge(redistributed) { _, redistributedAmount in redistributedAmount }
         globalAmount = nil

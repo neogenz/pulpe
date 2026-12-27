@@ -1,8 +1,10 @@
 import {
+  NAME_MAX_LENGTH,
   parseIsoDateLocal,
   periodIndex,
   type SavingsGoal,
   type SupportedCurrency,
+  toIsoDate,
 } from "pulpe-shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -20,7 +22,6 @@ import {
   elidedKey,
   formatIsoDate,
   formatMonthName,
-  toIsoDate,
 } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
@@ -60,8 +61,6 @@ import {
 } from "../goal-draft";
 import { useAvailableAfterSaving } from "../goal-impact";
 import { useCreateSavingsGoal, useUpdateSavingsGoal } from "../goals-queries";
-
-const NAME_MAX_LENGTH = 100;
 
 /** Which of the two optional dates the calendar is currently answering. */
 type DateField = "startDate" | "targetDate";

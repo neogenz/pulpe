@@ -1,4 +1,4 @@
-import type { BudgetTemplate } from "pulpe-shared";
+import { type BudgetTemplate, NAME_MAX_LENGTH } from "pulpe-shared";
 import { useState } from "react";
 import { Switch } from "react-native-paper";
 
@@ -18,7 +18,6 @@ import { FieldError } from "@/core/ui/field-error";
 
 import { useCreateTemplate, useUpdateTemplate } from "../template-queries";
 
-const NAME_MAX_LENGTH = 100;
 const DESCRIPTION_MAX_LENGTH = 500;
 
 interface TemplateFormSheetProps {

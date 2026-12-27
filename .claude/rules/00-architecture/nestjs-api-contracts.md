@@ -26,8 +26,8 @@ shared/schemas.ts → createZodDto (nestjs-zod) → Controller @Body() dto
 
 ```typescript
 // Request: [domain][Action]RequestSchema
-export const encryptionChangePinRequestSchema = z.object({ ... });
-export type EncryptionChangePinRequest = z.infer<typeof encryptionChangePinRequestSchema>;
+export const encryptionValidateKeyRequestSchema = z.object({ ... });
+export type EncryptionValidateKeyRequest = z.infer<typeof encryptionValidateKeyRequestSchema>; // only when code names it
 
 // Response: [domain][Action]ResponseSchema
 export const encryptionChangePinResponseSchema = z.object({ ... });

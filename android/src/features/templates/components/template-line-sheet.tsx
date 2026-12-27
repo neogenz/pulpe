@@ -1,5 +1,6 @@
 import {
   keptCounterpart,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
   type TemplateLine,
   type TransactionKind,
@@ -53,8 +54,6 @@ import {
   propagationAvailableImpact,
   templateStartEffect,
 } from "../template-vm";
-
-const NAME_MAX_LENGTH = 100;
 
 const KIND_ICONS = {
   expense: "arrow-up",

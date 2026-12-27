@@ -1,4 +1,8 @@
-import type { BudgetPeriod, SupportedCurrency } from "pulpe-shared";
+import {
+  type BudgetPeriod,
+  NAME_MAX_LENGTH,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
@@ -26,7 +30,6 @@ import {
 import { useCreateSavingsWithdrawal } from "../withdrawal-mutations";
 import { repaymentPeriod } from "../withdrawal-gate";
 
-const NAME_MAX_LENGTH = 100;
 interface SavingsWithdrawalSheetProps {
   isVisible: boolean;
   onDismiss: () => void;

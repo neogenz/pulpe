@@ -1,4 +1,4 @@
-import { daysBetween, parseIsoDateLocal } from "pulpe-shared";
+import { daysBetween, parseIsoDateLocal, toIsoDate } from "pulpe-shared";
 
 // Dates follow the interface language, never the account currency.
 const RELATIVE_DAY_LABELS: Record<string, readonly [string, string]> = {
@@ -204,16 +204,4 @@ export function formatInstantDayShort(
   return date.getFullYear() === now.getFullYear()
     ? formatDayMonthShort(date, locale)
     : formatInstantDay(instant, locale);
-}
-
-export function parseIsoDate(iso: string): Date {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-/** `2026-11-30`, the inverse of `parseIsoDateLocal`, for a day the user picked. */
-export function toIsoDate(date: Date): string {
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
 }

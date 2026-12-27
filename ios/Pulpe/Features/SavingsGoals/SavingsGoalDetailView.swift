@@ -19,7 +19,6 @@ struct SavingsGoalDetailView: View {
     // Sibling aggregate stores invalidated after a plan apply (PUL-270 seam).
     @Environment(CurrentMonthStore.self) var currentMonthStore
     @Environment(BudgetListStore.self) var budgetListStore
-    @Environment(DashboardStore.self) private var dashboardStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestGoalWithdrawal) var requestGoalWithdrawal
 
@@ -240,7 +239,6 @@ extension SavingsGoalDetailView {
     private func handlePlanApplied() async {
         currentMonthStore.invalidateCache()
         budgetListStore.invalidateCache()
-        dashboardStore.invalidateCache()
         BudgetDetailCache.shared.invalidateAll()
         store.invalidateCache()
         await viewModel.load()

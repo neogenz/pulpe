@@ -13,17 +13,7 @@ struct GoalPlanSimulatorTests {
     private static let lineId = "line-current"
 
     private static func simulatorSource(_ fileName: String) throws -> String {
-        var url = URL(fileURLWithPath: #filePath)
-        url = url.deletingLastPathComponent() // SavingsGoals/
-        url = url.deletingLastPathComponent() // Features/
-        url = url.deletingLastPathComponent() // PulpeTests/
-        url = url.deletingLastPathComponent() // ios/
-        return try String(
-            contentsOf: url.appendingPathComponent(
-                "Pulpe/Features/SavingsGoals/Simulator/\(fileName)"
-            ),
-            encoding: .utf8
-        )
+        try SourceFile.read("Pulpe/Features/SavingsGoals/Simulator/\(fileName)")
     }
 
     /// The recap spans two files since its withdrawal rows moved to an extension.

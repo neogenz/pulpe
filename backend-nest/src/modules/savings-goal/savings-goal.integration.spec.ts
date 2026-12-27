@@ -646,7 +646,10 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     const seed = await seedDeletionImpact(76);
     const impact = await getDeletionImpact(seed);
 
-    expect(impact.budgets).toHaveLength(76);
+    // The seed creates the months in order.
+    expect(impact.budgets.map(({ budgetId }) => budgetId)).toEqual(
+      seed.budgetIds,
+    );
     const { data, error } = await seed.user.client.rpc(
       'apply_savings_goal_deletion',
       {

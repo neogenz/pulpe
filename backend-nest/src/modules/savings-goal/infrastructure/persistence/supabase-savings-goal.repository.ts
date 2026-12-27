@@ -3,6 +3,7 @@ import type { Buffer } from 'node:buffer';
 import type { PostgrestError, QueryData } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import {
+  periodIndex,
   savingsGoalDeletionImpactSchema,
   separatedAccountIds,
   type BudgetLine,
@@ -870,7 +871,7 @@ export class SupabaseSavingsGoalRepository {
       row.lines.map(({ monthly_budget: month }) => [month.budgetId, month]),
     );
     const budgets = [...months.values()]
-      .sort((a, b) => a.year - b.year || a.month - b.month)
+      .sort((a, b) => periodIndex(a) - periodIndex(b))
       .map((month) => ({
         ...month,
         lines: budgetLines.filter(

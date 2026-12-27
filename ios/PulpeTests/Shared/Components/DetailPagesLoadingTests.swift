@@ -114,7 +114,6 @@ struct DetailPagesLoadingTests {
                 .environment(goalStore)
                 .environment(UserSettingsStore())
                 .environment(CurrentMonthStore())
-                .environment(DashboardStore())
                 .environment(AssetStore())
                 .environment(TagStore())
                 .environment(FeatureFlagsStore())

@@ -315,7 +315,6 @@ struct SavingsGoalIntervalUITestHarness: View {
     @State private var toastManager = ToastManager()
     @State private var currentMonthStore = CurrentMonthStore()
     @State private var budgetListStore = BudgetListStore()
-    @State private var dashboardStore = DashboardStore()
     // SavingsGoalDetailView reads AppState (budget navigation); without this
     // injection every DETAIL_* scenario traps on the environment lookup.
     @State private var appState = AppState()
@@ -337,7 +336,6 @@ struct SavingsGoalIntervalUITestHarness: View {
             .environment(toastManager)
             .environment(currentMonthStore)
             .environment(budgetListStore)
-            .environment(dashboardStore)
             .overlay(alignment: .bottomTrailing) {
                 stateProbes
             }

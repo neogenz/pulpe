@@ -16,7 +16,6 @@ struct NetWorthAccountsUITestHarness: View {
     @State private var featureFlagsStore: FeatureFlagsStore
     @State private var currentMonthStore = CurrentMonthStore()
     @State private var budgetListStore = BudgetListStore()
-    @State private var dashboardStore = DashboardStore()
     @State private var savingsGoalStore = SavingsGoalStore()
     @State private var tagStore = TagStore()
     @State private var uiPreferences = UIPreferencesState()
@@ -79,7 +78,6 @@ struct NetWorthAccountsUITestHarness: View {
             .environment(featureFlagsStore)
             .environment(currentMonthStore)
             .environment(budgetListStore)
-            .environment(dashboardStore)
             .environment(savingsGoalStore)
             .environment(tagStore)
             .environment(appVersionStore)

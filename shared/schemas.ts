@@ -166,13 +166,6 @@ export type BudgetTemplateCreateFromOnboarding = z.infer<
   typeof budgetTemplateCreateFromOnboardingSchema
 >;
 
-export const budgetUpdateSchema = z.strictObject({
-  description: z.string().optional(),
-  month: z.number().optional(),
-  year: z.number().optional(),
-});
-export type BudgetUpdate = z.infer<typeof budgetUpdateSchema>;
-
 export const MAX_GENERATE_COUNT = 36;
 const DEFAULT_GENERATE_COUNT = 12;
 
@@ -2589,9 +2582,6 @@ export const encryptionRecoverRequestSchema = z.strictObject({
   recoveryKey: z.string(),
   newClientKey: hexKey64,
 });
-export type EncryptionRecoverRequest = z.infer<
-  typeof encryptionRecoverRequestSchema
->;
 
 /** POST /verify-recovery-key — read-only unwrap check */
 export const encryptionVerifyRecoveryKeyRequestSchema = z.object({
@@ -2606,9 +2596,6 @@ export const encryptionChangePinRequestSchema = z.strictObject({
   oldClientKey: hexKey64,
   newClientKey: hexKey64,
 });
-export type EncryptionChangePinRequest = z.infer<
-  typeof encryptionChangePinRequestSchema
->;
 
 // -- Response schemas --
 
@@ -3204,7 +3191,6 @@ export const reconciliationStateSchema = z.object({
   /** @deprecated Read by no current client; kept for iOS 1.14.2. */
   hasCompletedComparison: z.boolean(),
 });
-export type ReconciliationState = z.infer<typeof reconciliationStateSchema>;
 
 export const reconciliationContextSchema = reconciliationStateSchema.extend({
   /**
@@ -3219,7 +3205,6 @@ export const reconciliationContextSchema = reconciliationStateSchema.extend({
    */
   priorItems: z.array(z.unknown()).max(0),
 });
-export type ReconciliationContext = z.infer<typeof reconciliationContextSchema>;
 
 export const reconciliationContextResponseSchema = createSuccessResponse(
   reconciliationContextSchema,
@@ -3240,9 +3225,6 @@ export const updateReconciliationStateSchema = z
   .refine((patch) => Object.keys(patch).length > 0, {
     error: 'Au moins un champ à modifier est requis.',
   });
-export type UpdateReconciliationState = z.infer<
-  typeof updateReconciliationStateSchema
->;
 
 export const reconciliationStateResponseSchema = createSuccessResponse(
   reconciliationStateSchema,

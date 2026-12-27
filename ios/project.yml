@@ -100,7 +100,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
-        INFOPLIST_KEY_CFBundleDisplayName: Pulpe
       # Named by the App Store archive only: empty, Xcode picks the profile itself.
       configs:
         Prod:
@@ -219,7 +218,6 @@ targets:
         PRODUCT_NAME: "Pulpe Widget"
         SKIP_INSTALL: true
         TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_KEY_CFBundleDisplayName: "Pulpe Widget"
         # The intent's network body is app-only: the extension only declares the button.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
       configs:

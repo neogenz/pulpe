@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import {
   currentPlanMovement,
   getBudgetPeriodForDate,
+  parseIsoDateLocal,
   periodIndex,
 } from "pulpe-shared";
 import { Text, useTheme } from "react-native-paper";
@@ -37,7 +38,6 @@ import {
   elidedKey,
   formatMonthLabel,
   formatMonthName,
-  parseIsoDate,
 } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 
@@ -117,7 +117,7 @@ export function GoalPlanSimulatorSheet({
     progress.targetDate === null
       ? null
       : getBudgetPeriodForDate(
-          parseIsoDate(progress.targetDate),
+          parseIsoDateLocal(progress.targetDate),
           payDayOfMonth,
         );
   const isEarly =

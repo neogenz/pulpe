@@ -1,4 +1,4 @@
-import type { SupportedCurrency } from "pulpe-shared";
+import { NAME_MAX_LENGTH, type SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -20,8 +20,6 @@ import {
   createCustomTransaction,
   type OnboardingTransaction,
 } from "../onboarding-transaction";
-
-const NAME_MAX_LENGTH = 100;
 
 /**
  * Adds or edits one hand-entered line. Editing reuses the same form so the two

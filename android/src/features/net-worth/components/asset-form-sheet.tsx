@@ -2,9 +2,11 @@ import {
   API_ERROR_CODES,
   type Asset,
   type AssetBudgetImpact,
+  CATEGORY_NAME_MAX_LENGTH,
   CURRENCY_METADATA,
   FEATURE_FLAGS,
   isAccountOffered,
+  NAME_MAX_LENGTH,
   type NetWorth,
   type SupportedCurrency,
 } from "pulpe-shared";
@@ -78,8 +80,6 @@ import {
   useUpdateAsset,
 } from "../net-worth-queries";
 
-const NAME_MAX_LENGTH = 100;
-const TYPE_MAX_LENGTH = 30;
 const CURRENCIES = Object.keys(CURRENCY_METADATA) as SupportedCurrency[];
 
 interface AssetFormSheetProps {
@@ -705,7 +705,7 @@ export function AssetFormSheet({
             autoFocus
             label={t("netWorth.typeName")}
             value={typedType}
-            maxLength={TYPE_MAX_LENGTH}
+            maxLength={CATEGORY_NAME_MAX_LENGTH}
             onChangeText={(name) => {
               setTypedType(name);
               change({ category: choiceForName(name, categories) });

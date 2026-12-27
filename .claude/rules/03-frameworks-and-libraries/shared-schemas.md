@@ -47,8 +47,8 @@ export const budgetCreateSchema = z.object({ ... });
 export type BudgetCreate = z.infer<typeof budgetCreateSchema>;
 
 // Update schema (partial)
-export const budgetUpdateSchema = budgetCreateSchema.partial();
-export type BudgetUpdate = z.infer<typeof budgetUpdateSchema>;
+export const tagUpdateSchema = tagCreateSchema.partial();
+export type TagUpdate = z.infer<typeof tagUpdateSchema>;
 
 // Response wrapper: a schema, no `BudgetResponse` type unless code reads the envelope by name
 export const budgetResponseSchema = createSuccessResponse(budgetSchema);

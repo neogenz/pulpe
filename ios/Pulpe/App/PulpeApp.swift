@@ -20,7 +20,6 @@ struct PulpeApp: App {
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
     @State private var budgetListStore: BudgetListStore
-    @State private var dashboardStore = DashboardStore()
     @State private var userSettingsStore: UserSettingsStore
     @State private var savingsGoalStore: SavingsGoalStore
     @State private var tagStore: TagStore
@@ -96,7 +95,6 @@ struct PulpeApp: App {
                     .environment(uiPreferences)
                     .environment(currentMonthStore)
                     .environment(budgetListStore)
-                    .environment(dashboardStore)
                     .environment(userSettingsStore)
                     .environment(savingsGoalStore)
                     .environment(tagStore)

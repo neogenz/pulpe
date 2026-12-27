@@ -82,17 +82,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 @Component({
   imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
 })
 ```
+
+Two exceptions: only a component opened as a dialog imports `MatDialogModule`, and nothing imports `MatSnackBarModule`. Pages inject `MatDialog` and `Toasts` (reason in `angular-store-pattern.md`, § Scope).
 
 ## Removed APIs in v21
 

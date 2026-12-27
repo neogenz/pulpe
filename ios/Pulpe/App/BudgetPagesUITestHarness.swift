@@ -122,7 +122,6 @@ struct BudgetGoalSpreadUITestHarness: View {
     @State private var userSettingsStore = UserSettingsStore()
     @State private var currentMonthStore = CurrentMonthStore()
     @State private var budgetListStore: BudgetListStore
-    @State private var dashboardStore = DashboardStore()
     @State private var tagStore: TagStore
 
     init(scenario: UITestLaunchScenario = .budgetGoalSpreadMetadata) {
@@ -294,7 +293,6 @@ struct BudgetGoalSpreadUITestHarness: View {
         .environment(userSettingsStore)
         .environment(currentMonthStore)
         .environment(budgetListStore)
-        .environment(dashboardStore)
         .environment(savingsGoalStore)
         .injectingNetWorthStores()
         .environment(tagStore)
