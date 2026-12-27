@@ -104,8 +104,13 @@ accepts exactly these contents and refuses any other change to a published file.
 
 Recreate a database of the last two kinds: `bun run supabase:reset` locally, a branch reset
 in the Supabase dashboard for a preview. To keep its rows, push the files of v0.67.0 to it
-before the current ones. No version up to `20261126120000` may appear in the dry-run of a
-release: stop there if one does.
+before the current ones. This works only if the current files were never pushed to it: even a
+failed push records the stubs as applied, and the changes they replaced can no longer run.
+
+A release applies its migrations right after the dry-run, with no pause to read it. So before
+merging the release that ships the squash, check with
+`supabase migration list --remote=<project ref>` that staging holds every version up to
+`20261126120000`. Production does: the v0.67.0 release run listed all 126.
 
 #### Maintenance window
 
