@@ -211,7 +211,6 @@ const TOP_SLACK_RATIO = 10 / 140;
 const MINIMUM_DOMAIN_SPAN = 1;
 /** Keeps a gap of a few francs quiet in a month that barely moves. */
 const SPAN_FLOOR_RATIO = 0.05;
-/** Mirror of `DesignTokens.Chart.gapLabelMinimumRatio` on iOS. */
 const GAP_LABEL_MINIMUM_RATIO = 0.08;
 
 /** The plan's straight fall, opening amount to planned remaining. */

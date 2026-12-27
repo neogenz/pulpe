@@ -1,7 +1,8 @@
-import type {
-  BudgetPeriod,
-  SupportedCurrency,
-  Transaction,
+import {
+  addMonths,
+  type BudgetPeriod,
+  type SupportedCurrency,
+  type Transaction,
 } from "pulpe-shared";
 import { useState } from "react";
 
@@ -14,10 +15,7 @@ import {
   ImpactConfirmSheet,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 import type { MonthEffect } from "@/features/budget-details/month-impact";
-import {
-  hasBudgetForPeriod,
-  postponeTargetPeriod,
-} from "@/features/budget-details/postpone-gate";
+import { selectBudgetIdForPeriod } from "@/features/current-month/current-month-view-model";
 
 import { isMovementPostponeEligible } from "../movement-postpone-gate";
 import { usePostponeTransaction } from "../transaction-mutations";
@@ -44,7 +42,7 @@ export function MovementPostponeAction({
   onPostponed,
 }: MovementPostponeActionProps) {
   const { locale, t } = useTranslation();
-  const target = postponeTargetPeriod(period);
+  const target = addMonths(period, 1);
   const periods = useBudgetPeriods(target.year);
   const postpone = usePostponeTransaction();
   const [isConfirming, setConfirming] = useState(false);
@@ -52,7 +50,7 @@ export function MovementPostponeAction({
   if (
     !isMovementPostponeEligible(transaction) ||
     !periods.isSuccess ||
-    !hasBudgetForPeriod(periods.data, target)
+    selectBudgetIdForPeriod(periods.data, target) === null
   ) {
     return null;
   }

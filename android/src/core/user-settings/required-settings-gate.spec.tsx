@@ -5,9 +5,7 @@ import { RequiredSettingsGate } from "./required-settings-gate";
 import { useUserSettings } from "./user-settings-queries";
 
 jest.mock("./user-settings-queries", () => ({ useUserSettings: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const mockedUseSettings = jest.mocked(useUserSettings);
 const refetch = jest.fn();

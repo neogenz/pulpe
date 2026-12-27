@@ -1,19 +1,12 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import { V2_COLORS, FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { MonthSplit, monthGauge } from "./month-split";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 // The two months of the boards: 6’540 of income, 79 % then 101 % of it committed.
 const NORMAL = { expenses: 4094.8, savings: 1088, available: 1357.2 };

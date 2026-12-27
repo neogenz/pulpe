@@ -13,6 +13,7 @@ import { PaperProvider } from "react-native-paper";
 import NetWorthStackLayout from "@/app/(main)/(tabs)/(net-worth)/_layout";
 import { api } from "@/core/api/api";
 import { ApiError } from "@/core/api/api-error";
+import { setLocale } from "@/core/i18n/locale-store";
 import { queryClient } from "@/core/query/query-client";
 import {
   COMPTE_COURANT,
@@ -20,6 +21,9 @@ import {
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
 import { netWorthKeys } from "@/features/net-worth/net-worth-keys";
+
+// Every case renders the two real screens, which can pass Jest's five seconds on a busy machine.
+jest.setTimeout(30_000);
 
 // The tab's stack, reduced to what matters here: the list stays mounted under the detail.
 let mockDetailId: string | null = null;
@@ -69,21 +73,7 @@ jest.mock("@/core/vault/vault-store", () => ({
   useVaultStore: (select: (state: { status: string }) => unknown) =>
     select({ status: "unlocked" }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/features/net-worth/net-worth-intro-gate", () => ({
   hasSeenNetWorthIntro: () => true,
   markNetWorthIntroSeen: jest.fn(),
@@ -139,6 +129,8 @@ jest.mock("@/features/net-worth/components/delete-asset-dialog", () => {
       ),
   };
 });
+
+beforeAll(() => setLocale("fr"));
 
 const NOTICE = "Compte courant est dans les archives.";
 const WRITE_ERROR = "L'enregistrement a échoué. Réessaie.";
@@ -223,7 +215,6 @@ describe.each([
     for (const step of steps) await fireEvent.press(screen.getByText(step));
   }
 
-  // The first test to run loads both screens: more than Jest's five seconds on a busy machine.
   it("names the account on the list, and « Annuler » takes it back", async () => {
     defaultAccountId = REVOLUT;
     await archive();
@@ -237,7 +228,7 @@ describe.each([
     await waitFor(() => expect(archivedAt).toBeNull());
     expect(await screen.findByLabelText(/^Compte courant, /)).toBeTruthy();
     expect(api.put).not.toHaveBeenCalled();
-  }, 30_000);
+  });
 
   it("gives the default role back with « Annuler »", async () => {
     defaultAccountId = COMPTE_COURANT;

@@ -4,16 +4,11 @@ import { IconButton } from "react-native-paper";
 
 import { TabHeader } from "./tab-header";
 
-jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
-}));
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: { user: unknown }) => unknown) =>
     select({ user: null }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 it("puts the eye and the account in the bar and the title in the content", async () => {
   const push = jest.spyOn(router, "push").mockImplementation(() => undefined);

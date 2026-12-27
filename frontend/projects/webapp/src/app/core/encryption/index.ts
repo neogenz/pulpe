@@ -7,5 +7,4 @@ export {
   DEMO_CLIENT_KEY,
   DERIVE_CLIENT_KEY,
   deriveClientKey,
-  isValidClientKeyHex,
 } from './crypto.utils';

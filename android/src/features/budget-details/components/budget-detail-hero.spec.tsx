@@ -1,17 +1,11 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { BudgetDetailHero } from "./budget-detail-hero";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 const BOARD_METRICS = {
   available: 6540,

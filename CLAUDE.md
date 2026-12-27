@@ -12,9 +12,10 @@ pnpm dev:android              # Expo on a device — needs JAVA_HOME=jdk17 + AND
 pnpm test                     # Unit tests           (pnpm test:e2e → Playwright)
 
 # Quality — run from the root (backend-nest and android define their own `quality`)
-pnpm quality                  # turbo quality + format:check:automation + test:ci-security + test:public-surface + test:lexicon
-                              # lefthook runs it pre-commit, but scoped `--filter="...[HEAD]"` and SKIPPED on merge/rebase
-                              # Angular templates (strictTemplates) are only checked by `ng build` → dedicated CI job
+pnpm quality                  # turbo quality + quality:automation (formatting and every test of .github/scripts)
+                              # lefthook pre-commit: turbo quality --filter="...[HEAD]" + the public-surface and lexicon tests,
+                              # quality:automation if .github/** is staged, swiftlint --strict on staged Swift; SKIPPED on merge/rebase
+                              # Angular templates (strictTemplates) are only checked by `ng build` → CI job `workspace`, step « Build all projects »
 
 # Single test file — `pnpm test -- <path>` does NOT filter
 cd frontend && pnpm exec ng test --include "**/foo.spec.ts"

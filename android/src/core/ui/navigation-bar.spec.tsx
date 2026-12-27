@@ -3,10 +3,6 @@ import type { ComponentProps } from "react";
 
 import { NavigationBar } from "./navigation-bar";
 
-jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
-}));
-
 const TABS = [
   ["home", "Accueil"],
   ["budgets", "Budgets"],

@@ -11,10 +11,7 @@ let mockKeyboardHeight = 0;
 jest.mock("@/core/ui/keyboard-inset", () => ({
   useKeyboardHeight: () => mockKeyboardHeight,
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticCommit: jest.fn() }));
+jest.mock("@/core/i18n/locale-store");
 // The store persists a draft through the native crypto binding; only the step
 // it is on matters to the frame.
 jest.mock("../onboarding-store", () => ({
@@ -25,10 +22,6 @@ jest.mock("../onboarding-selectors", () => ({
   isStepInProgressBar: () => false,
   progressBarSteps: () => [],
   wouldExitOnBack: () => false,
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
 }));
 
 type Element = ReturnType<Awaited<ReturnType<typeof render>>["getByText"]>;

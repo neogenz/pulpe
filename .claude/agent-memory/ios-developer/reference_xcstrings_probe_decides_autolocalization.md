@@ -53,5 +53,3 @@ tree, and the bare one is the smaller diff.
 
 Probe with:
 `python3 -c "import json;s=json.load(open('Pulpe/Resources/Localizable.xcstrings'))['strings'];print('clé' in s)"`
-
-Related: [[applocale-not-string-localized]]

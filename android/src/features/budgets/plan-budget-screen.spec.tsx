@@ -35,18 +35,12 @@ const removeBackHandler = jest.fn();
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), dismissTo: jest.fn(), replace: jest.fn() },
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
     t: (key: string, options?: Record<string, unknown>) =>
       options?.count === undefined ? key : `${key}:${String(options.count)}`,
   }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/ui/date-format", () => ({
   formatMonthName: (month: number, year: number) => `${year}-${month}`,

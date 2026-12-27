@@ -6,22 +6,14 @@ import {
   type Transaction,
 } from "pulpe-shared";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { gapCauses } from "../calculation-presentation";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
 import { heroPresentation } from "../home-hero-presentation";
 import { CalculationSheet } from "./calculation-sheet";
 
 let mockHidden = false;
-jest.mock("@/core/i18n/locale-store", () => {
-  const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
-  return {
-    useTranslation: () => ({
-      t: (key: string, options?: object) =>
-        translateForLocale("fr", key, options),
-      locale: "fr",
-    }),
-  };
-});
 jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => mockHidden,
   useAmountVisibility: (select: (state: object) => boolean) =>
@@ -118,6 +110,8 @@ jest.mock("react-native-paper", () => {
     }),
   };
 });
+
+beforeAll(() => setLocale("fr"));
 
 const line = (
   id: string,

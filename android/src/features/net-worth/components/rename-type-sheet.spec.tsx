@@ -8,10 +8,7 @@ const mockRename = { mutate: jest.fn(), isPending: false, isError: false };
 jest.mock("../net-worth-queries", () => ({
   useRenameAssetCategory: () => mockRename,
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const onDismiss = jest.fn();
 

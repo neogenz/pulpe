@@ -8,18 +8,9 @@ jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ replace: jest.fn() }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/observability/product-events", () => ({
-  captureOnboardingHandoffCompleted: jest.fn(),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/onboarding/onboarding-store", () => ({
   acknowledgeHandoff: jest.fn(),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
 }));
 
 it("scrolls its last step into view when large text pushes it under the button", async () => {

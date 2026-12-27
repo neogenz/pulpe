@@ -17,9 +17,6 @@ jest.mock("expo-notifications", () => ({
   scheduleNotificationAsync: jest.fn(async () => "id"),
   SchedulableTriggerInputTypes: { DATE: "date", MONTHLY: "monthly" },
 }));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
 
 const details = {
   budget: { month: 11, year: 2026, rollover: 0 },

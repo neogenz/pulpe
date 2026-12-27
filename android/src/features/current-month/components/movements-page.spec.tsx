@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { Transaction } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { MovementsPage } from "./movements-page";
 
 const mockPoint = jest.fn(async () => true);
@@ -21,16 +23,6 @@ const mockMonth = {
 const translate = (key: string, options?: Record<string, unknown>): string =>
   jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 jest.mock("../use-movement-editor", () => ({
   useMovementEditor: () => ({ edit: mockEdit, element: null }),
@@ -53,6 +45,8 @@ jest.mock("./month-page", () => ({
     children: (month: typeof mockMonth) => React.ReactNode;
   }) => children(mockMonth),
 }));
+
+beforeAll(() => setLocale("fr"));
 
 const movement = (
   name: string,

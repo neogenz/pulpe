@@ -19,7 +19,6 @@ jest.mock("@/core/i18n/locale-store", () => {
     }),
   };
 });
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 jest.mock("@/core/ui/hero-amount", () => {
   const { Text } = jest.requireActual("react-native");
   const { formatCurrency } = jest.requireActual("@/core/ui/amount-format");

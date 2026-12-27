@@ -1,6 +1,6 @@
 import { Service, inject, computed, signal } from '@angular/core';
 
-import { isValidClientKeyHex } from './crypto.utils';
+import { isValidClientKeyHex } from 'pulpe-shared';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 

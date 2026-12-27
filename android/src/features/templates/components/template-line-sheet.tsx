@@ -55,12 +55,6 @@ import {
   templateStartEffect,
 } from "../template-vm";
 
-const KIND_ICONS = {
-  expense: "arrow-up",
-  income: "arrow-down",
-  saving: "piggy-bank-outline",
-} as const;
-
 interface TemplateLineSheetProps {
   onDismiss: () => void;
   templateId: string;
@@ -375,10 +369,7 @@ export function TemplateLineSheet({
         <SegmentedPicker
           value={kind}
           onValueChange={changeKind}
-          buttons={kindOptions(t).map((button) => ({
-            ...button,
-            icon: KIND_ICONS[button.value],
-          }))}
+          buttons={kindOptions(t)}
         />
 
         <View style={styles.block}>

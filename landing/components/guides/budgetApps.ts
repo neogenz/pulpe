@@ -14,9 +14,6 @@ export interface BudgetApp {
   limit: Localized;
 }
 
-/** Day the facts below were last read on each app's own site. */
-export const BUDGET_APPS_CHECKED_AT = "2026-12-06";
-
 const unverified: Localized = {
   fr: "Non vérifié",
   de: "Nicht geprüft",

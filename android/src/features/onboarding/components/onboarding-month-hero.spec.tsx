@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { OnboardingMonthHero } from "./onboarding-month-hero";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr-CH", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const renderHero = (props: {
   income: number;

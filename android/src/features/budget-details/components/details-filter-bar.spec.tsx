@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { DetailsFilterBar } from "./details-filter-bar";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 type Props = React.ComponentProps<typeof DetailsFilterBar>;
 const filters = {

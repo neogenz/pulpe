@@ -9,21 +9,7 @@ import { PinSetupStep } from "./pin-setup-step";
 const mockSetupVaultPin = jest.fn();
 const mockSubmit = jest.fn(async () => undefined);
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticCommit: jest.fn(),
-  hapticFailure: jest.fn(),
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
+jest.mock("@/core/i18n/locale-store");
 jest.mock("react-native-quick-crypto", () => ({ randomUUID: () => "id" }));
 jest.mock("@/core/vault/vault-store", () => ({
   setupVaultPin: (pin: string) => mockSetupVaultPin(pin),

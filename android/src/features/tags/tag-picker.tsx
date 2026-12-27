@@ -1,4 +1,4 @@
-import { MAX_TAGS_PER_TRANSACTION } from "pulpe-shared";
+import { MAX_TAGS_PER_TRANSACTION, TAG_NAME_MAX_LENGTH } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -21,7 +21,6 @@ import { useCreateTag, useTags } from "./tag-queries";
 import {
   canCreateTag,
   findTagByName,
-  TAG_NAME_MAX_LENGTH,
   tagNameIssue,
   tagsMatching,
   tagsSelectedFirst,

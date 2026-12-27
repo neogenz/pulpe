@@ -459,7 +459,7 @@ export default function HomeScreen() {
               <HomeStartCard
                 uncheckedNames={[
                   ...viewModel.uncheckedItems,
-                  ...viewModel.separatedToPoint.flatMap(({ items }) => items),
+                  ...viewModel.separatedToPoint,
                 ].map((item) => item.name)}
                 uncheckedCount={viewModel.uncheckedCount}
                 onAddFirstExpense={() => setAddOpen(true)}

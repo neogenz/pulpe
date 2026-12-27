@@ -17,9 +17,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
   setLocaleWritePending: jest.fn(),
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
 jest.mock("@/core/ui/screen-app-bar", () => ({ ScreenAppBar: () => null }));
 jest.mock("@/core/user-settings/user-settings-api", () => ({
   updateUserSettings: (patch: unknown) => mockUpdate(patch),

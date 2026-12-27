@@ -20,8 +20,8 @@ import {
   updateAsset,
   updateTransfer,
 } from "./net-worth-api";
+import { netWorthKeys } from "./net-worth-keys";
 import {
-  netWorthKeys,
   useAssetBudgetImpact,
   useCreateAsset,
   useCreateCrossSideTransfer,

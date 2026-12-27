@@ -15,12 +15,7 @@ jest.mock("./system-store", () => ({
   useSystemStore: (selector: (state: typeof mockSystem) => unknown) =>
     selector(mockSystem),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const mockedCheckSystemGate = jest.mocked(checkSystemGate);
 

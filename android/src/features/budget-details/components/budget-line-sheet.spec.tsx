@@ -94,14 +94,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
         : key,
   }),
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("../spread/components/spread-form-section", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {

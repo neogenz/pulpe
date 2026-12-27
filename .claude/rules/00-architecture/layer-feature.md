@@ -28,9 +28,8 @@ feature/ ──❌──> feature/ (FORBIDDEN - complete isolation)
 feature/ ──❌──> layout/  (layout is eager, features are lazy)
 ```
 
-Enforced by `eslint-plugin-boundaries` in `frontend/eslint.config.js` (`default: "disallow"`,
-18 element types) — an illegal import fails lint. Read that config, not this block, when the
-two disagree.
+Enforced by `eslint-plugin-boundaries` in `frontend/eslint.config.js` (`default: "disallow"`) — an
+illegal import fails lint. Read that config, not this block, when the two disagree.
 
 ## Key Concepts
 
@@ -127,7 +126,3 @@ export default [
   }
 ] satisfies Routes;
 ```
-
-## More Information
-
-Features follow the black-box architectural pattern to maximize isolation, enable rapid iteration, and support independent deployment and scaling.

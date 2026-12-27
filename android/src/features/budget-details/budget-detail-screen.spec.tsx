@@ -59,10 +59,6 @@ jest.mock("expo-router", () => {
       React.useEffect(effect, [effect]),
   };
 });
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 let mockReducedMotion = false;
 let mockRowTransition: unknown;
 jest.mock("react-native-reanimated", () => {
@@ -204,9 +200,6 @@ jest.mock("@/core/ui/placeholder-screen", () => {
     ),
   };
 });
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: mockTranslate }),
 }));

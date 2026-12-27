@@ -1,5 +1,4 @@
-import type { BudgetLine, BudgetPeriod, BudgetSparse } from "pulpe-shared";
-import { periodFromIndex, periodIndex } from "pulpe-shared";
+import type { BudgetLine } from "pulpe-shared";
 
 /**
  * Port of `BudgetLine.isPostponeEligible` (`ios/Pulpe/Domain/Models/BudgetLine.swift`),
@@ -9,7 +8,7 @@ import { periodFromIndex, periodIndex } from "pulpe-shared";
  *
  * The allocation count is a parameter because a line does not carry its own
  * transactions; whether the target month exists is a budget-wide question, and
- * `hasBudgetForPeriod` answers that one separately — it is the only refusal the
+ * `selectBudgetIdForPeriod` answers that one separately — it is the only refusal the
  * user can lift, which is why it stays visible instead of hiding the entry.
  */
 export function isPostponeEligible(
@@ -23,19 +22,5 @@ export function isPostponeEligible(
     line.spreadGroupId == null &&
     line.savingsWithdrawalGroupId == null &&
     allocatedTransactionCount === 0
-  );
-}
-
-/** The month a report lands in — always the next calendar one. */
-export function postponeTargetPeriod(period: BudgetPeriod): BudgetPeriod {
-  return periodFromIndex(periodIndex(period) + 1);
-}
-
-export function hasBudgetForPeriod(
-  budgets: BudgetSparse[],
-  period: BudgetPeriod,
-): boolean {
-  return budgets.some(
-    (budget) => budget.year === period.year && budget.month === period.month,
   );
 }

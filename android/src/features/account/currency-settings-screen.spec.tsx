@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import CurrencyScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/currency";
+import { setLocale } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 
 const mockRefetch = jest.fn();
@@ -17,15 +18,6 @@ let mockCurrency = "CHF";
 const mockUseRate = jest.fn((_from: string, _to: string) => mockRate);
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("@/core/ui/screen-app-bar", () => ({ ScreenAppBar: () => null }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => ({ data: { currency: mockCurrency } }),
@@ -33,6 +25,8 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
 jest.mock("@/features/account/currency-queries", () => ({
   useCurrencyRate: (from: string, to: string) => mockUseRate(from, to),
 }));
+
+beforeAll(() => setLocale("fr"));
 
 const translate = (key: string, options?: Record<string, unknown>): string =>
   jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);

@@ -30,9 +30,6 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => true,
   useNavigationContainerRef: jest.fn(),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("react-native-paper", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   const Action = ({

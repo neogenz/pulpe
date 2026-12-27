@@ -49,8 +49,7 @@ export interface ForeignLeg {
 }
 
 /**
- * Port of `EditTransactionLogic.shouldShowAlternateCurrency` / `initialAmount`:
- * a movement booked from another currency is edited in that currency, `null`
+ * A movement booked from another currency is edited in that currency, `null`
  * for one typed in the display currency.
  */
 export function foreignLegOf(

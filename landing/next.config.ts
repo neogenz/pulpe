@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // `next dev` would write its own AGENTS.md here; the instructions for agents are the root CLAUDE.md.
+  agentRules: false,
   env: {
     NEXT_PUBLIC_POSTHOG_KEY:
       process.env.PUBLIC_POSTHOG_API_KEY ||

@@ -51,10 +51,8 @@ Group by domain, NOT by building block type:
 ```
 core/
 ├── auth/           # Authentication domain
-│   ├── auth.service.ts
-│   └── auth.guard.ts
-├── user/           # User domain
-│   └── user.service.ts
+│   ├── auth-session.service.ts
+│   └── auth-guard.ts
 ├── analytics/      # PostHog + error capture
 │   └── global-error-handler.ts
 └── core.ts         # provideCore() export
@@ -85,7 +83,3 @@ export const appConfig: ApplicationConfig = {
   providers: [provideCore({ routes })]
 };
 ```
-
-## Implementation Notes
-
-Adapt paths to your project structure. The patterns and organization rules above remain consistent across different project layouts.

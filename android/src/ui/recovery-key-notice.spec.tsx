@@ -6,12 +6,6 @@ import { RecoveryKeyNotice } from "./recovery-key-notice";
 
 let mockClipboard = "";
 
-jest.mock("@/core/observability/product-events", () => ({
-  captureLogoutCompleted: jest.fn(),
-  capturePinChanged: jest.fn(),
-  capturePinEntered: jest.fn(),
-  captureRecoveryKeyAcknowledged: jest.fn(),
-}));
 jest.mock("expo-clipboard", () => ({
   getStringAsync: async () => mockClipboard,
   setStringAsync: async (text: string) => {
@@ -19,10 +13,7 @@ jest.mock("expo-clipboard", () => ({
     return true;
   },
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/vault/vault-store", () => {
   const { create } = jest.requireActual<typeof import("zustand")>("zustand");
   const useVaultStore = create(() => ({

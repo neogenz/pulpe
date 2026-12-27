@@ -2,7 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { ANALYTICS_EVENTS } from "pulpe-shared";
 import type { ReactNode } from "react";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { BEAT_MS } from "@/core/ui/step-guide";
 
 import { NetWorthIntroSheet } from "./net-worth-intro-sheet";
@@ -14,7 +14,7 @@ jest.mock("react-native-reanimated", () =>
     .requireActual("@/core/testing/reanimated-mock")
     .reanimatedMock(() => mockReduced),
 );
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({

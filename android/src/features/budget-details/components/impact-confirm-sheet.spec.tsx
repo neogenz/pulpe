@@ -3,6 +3,7 @@ import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
 import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   DUPONT,
@@ -35,15 +36,7 @@ jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
     createElement(View, { testID: `icon-${name}` });
 });
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 const t = (key: string, options?: Record<string, unknown>) =>
   jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);

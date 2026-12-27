@@ -1,4 +1,4 @@
-import { repaymentPeriod, shouldOfferWithdrawal } from "./withdrawal-gate";
+import { shouldOfferWithdrawal } from "./withdrawal-gate";
 
 const NOW = new Date();
 const CURRENT = { year: NOW.getFullYear(), month: NOW.getMonth() + 1 };
@@ -37,21 +37,5 @@ describe("shouldOfferWithdrawal", () => {
         payDayOfMonth: null,
       }),
     ).toBe(false);
-  });
-});
-
-describe("repaymentPeriod", () => {
-  it("takes the next month", () => {
-    expect(repaymentPeriod({ year: 2026, month: 8 })).toEqual({
-      year: 2026,
-      month: 9,
-    });
-  });
-
-  it("rolls over the year in December", () => {
-    expect(repaymentPeriod({ year: 2026, month: 12 })).toEqual({
-      year: 2027,
-      month: 1,
-    });
   });
 });

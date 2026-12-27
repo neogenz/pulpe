@@ -5,13 +5,7 @@ import { useOnboardingStore } from "../onboarding-store";
 import { createCustomTransaction } from "../onboarding-transaction";
 import { TransactionDialog } from "./transaction-dialog";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+jest.mock("@/core/i18n/locale-store");
 // A host element carrying the props, so the spec can see where the field sits
 // and how it is set without loading the real input.
 let mockTypeAmount: (amount: number | null) => void = () => undefined;
@@ -29,12 +23,6 @@ jest.mock("@/core/ui/amount-field", () => {
 });
 // The store reaches the notification scheduler through the session store,
 // which needs a native module no test can load.
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
 // Mints ids through the native crypto binding, which no test can load.
 jest.mock("../onboarding-transaction", () => ({
   createCustomTransaction: jest.fn(),

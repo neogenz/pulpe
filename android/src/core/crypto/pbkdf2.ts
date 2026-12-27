@@ -1,10 +1,9 @@
-import { pbkdf2 } from "react-native-quick-crypto";
-
 import {
   CLIENT_KEY_LENGTH_BYTES,
   hexToUint8Array,
   uint8ArrayToHex,
-} from "./client-key-format";
+} from "pulpe-shared";
+import { pbkdf2 } from "react-native-quick-crypto";
 
 /**
  * Client-key derivation, bit-compatible with the web.

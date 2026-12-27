@@ -19,6 +19,7 @@ export * from './src/calculators/spread-split.js';
 export * from './src/calculators/transfer-form.js';
 export * from './src/calendar-days.js';
 export * from './src/checking-order.js';
+export * from './src/client-key.js';
 export * from './src/currency-format.js';
 export * from './src/currency.js';
 export * from './src/error-codes.js';

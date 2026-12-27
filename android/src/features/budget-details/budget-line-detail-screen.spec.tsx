@@ -28,10 +28,6 @@ jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
   useLocalSearchParams: () => ({ id: "budget-1", lineId: mockLineId }),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
@@ -40,9 +36,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
         ? `${key}:${options?.amount}`
         : key,
   }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => mockSettings(),

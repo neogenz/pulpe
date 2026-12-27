@@ -1,6 +1,6 @@
 import { ANALYTICS_EVENTS } from "pulpe-shared";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { captureSignupStarted } from "@/core/observability/product-events";
 
 import {

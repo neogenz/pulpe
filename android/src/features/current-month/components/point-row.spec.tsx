@@ -3,10 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { PointRow } from "./point-row";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
+jest.mock("@/core/i18n/locale-store");
 
 async function renderRow(isIncome?: boolean, isPointed = false) {
   return render(

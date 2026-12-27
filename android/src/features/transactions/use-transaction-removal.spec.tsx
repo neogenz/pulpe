@@ -15,9 +15,6 @@ jest.mock("@/core/observability/feature-flags", () => ({
 jest.mock("./first-movement-tracker", () => ({
   recordMovementCreated: jest.fn(),
 }));
-jest.mock("@/core/observability/product-events", () => ({
-  captureTransactionCreated: jest.fn(),
-}));
 
 interface Pending {
   resolve: () => void;

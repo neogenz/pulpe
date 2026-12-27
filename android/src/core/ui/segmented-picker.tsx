@@ -15,7 +15,6 @@ interface Segment<T extends string> {
   value: T;
   label: string;
   disabled?: boolean;
-  testID?: string;
 }
 
 interface SegmentedPickerProps<T extends string> {
@@ -77,7 +76,6 @@ export function SegmentedPicker<T extends string>({
         return (
           <Pressable
             key={segment.value}
-            testID={segment.testID}
             disabled={isDisabled}
             onPress={() => {
               if (isSelected) return;

@@ -9,9 +9,7 @@ jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: { user: unknown }) => unknown) =>
     select(mockSession),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const wrap = (node: React.ReactElement) =>
   render(<PaperProvider>{node}</PaperProvider>);

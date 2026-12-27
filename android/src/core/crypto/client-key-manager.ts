@@ -1,8 +1,7 @@
 import * as SecureStore from "expo-secure-store";
+import { isValidClientKeyHex } from "pulpe-shared";
 
 import { translate } from "@/core/i18n/i18n";
-
-import { isValidClientKeyHex } from "./client-key-format";
 
 /**
  * Owns the client key's lifetime, mirroring `ClientKeyManager.swift`.

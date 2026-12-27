@@ -1,10 +1,5 @@
 import type { BudgetPeriod } from "pulpe-shared";
-import {
-  compareBudgetPeriods,
-  getBudgetPeriodForDate,
-  periodFromIndex,
-  periodIndex,
-} from "pulpe-shared";
+import { compareBudgetPeriods, getBudgetPeriodForDate } from "pulpe-shared";
 
 /**
  * Whether « Couvrir avec mon épargne » belongs under the month's gauge.
@@ -25,9 +20,4 @@ export function shouldOfferWithdrawal(input: {
     ) >= 0;
 
   return input.available < 0 && isCurrentOrFuture;
-}
-
-/** The month that repays a withdrawal taken on `period` — always the next one. */
-export function repaymentPeriod(period: BudgetPeriod): BudgetPeriod {
-  return periodFromIndex(periodIndex(period) + 1);
 }

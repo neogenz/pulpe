@@ -36,10 +36,11 @@ Pour chaque changement marqué **OUI** ou **Risque**:
 ### 1. Inventaire des clients
 
 Vérifier l'impact sur:
-- **Webapp prod** (Angular) — `frontend/projects/webapp/src/app/core/**/api/*.ts` + form schemas
+- **Webapp prod** (Angular) — tous les fichiers de `git grep 'inject(ApiClient)' -- frontend/projects/webapp/src/app`, et les deux schémas de formulaire restants : `asset-form-dialog.schema.ts`, `savings-goal-form-dialog.schema.ts`
 - **iOS App Store actuel** — `ios/Pulpe/Domain/Models/*.swift` (Encodable structs)
 - **iOS TestFlight builds en circulation** — vérifier si DTOs alignés
-- **Intégrations externes** — N/A actuellement, mais documenter si ajouté
+- **Android** (test fermé Google Play) — `android/src` ; chaque version installée lit les réponses avec la copie des schémas `pulpe-shared` qu'elle embarque
+- **Assistants connectés** (serveur MCP) — les outils de `backend-nest/src/modules/mcp`
 
 ### 2. Vérifier alignement DTO ↔ schema
 
@@ -47,8 +48,8 @@ Vérifier l'impact sur:
 # iOS DTOs
 grep -rn "struct.*: Encodable" ios/Pulpe/Domain/Models --include="*.swift"
 
-# Webapp form/wire schemas
-grep -rn "<schemaName>" frontend/projects/webapp/src --include="*.ts"
+# Webapp + Android + outils MCP
+grep -rn "<schemaName>" frontend/projects/webapp/src android/src backend-nest/src/modules/mcp --include="*.ts" --include="*.tsx"
 ```
 
 Pour chaque client: champ par champ, le DTO/struct doit matcher le nouveau schema.
@@ -66,9 +67,9 @@ Pour chaque client: champ par champ, le DTO/struct doit matcher le nouveau schem
 - Garder `/v1/...` redirect vers ancienne logique ou alias schema
 - Sunset documenté
 
-**Option C — Synchronized release** (acceptable si webapp-only ou si iOS pas encore en prod):
+**Option C — Synchronized release** (acceptable si webapp-only ou si ni iOS ni Android n'ont encore publié la fonctionnalité):
 - Confirmer que tous les clients déployés ont DTOs alignés au moment du merge
-- Documenter la fenêtre de risque (ex: "iOS TestFlight builds antérieurs au YYYY-MM-DD cassent")
+- Documenter la fenêtre de risque (ex: "builds TestFlight et Google Play antérieurs au YYYY-MM-DD cassent")
 
 ### 4. Post-merge monitoring
 
@@ -89,8 +90,8 @@ Le body de la création additive passe de tranches pré-calculées côté client
 
 | Don't | Do |
 |---|---|
-| Bump `z.object` → `z.strictObject` sans audit clients | Vérifier DTOs iOS + intégrations 1:1 d'abord |
-| Retirer champ optional "puisque personne l'utilise" | Grep frontend + iOS + backend, vérifier vraie absence |
+| Bump `z.object` → `z.strictObject` sans audit clients | Vérifier DTOs iOS, Android et outils MCP 1:1 d'abord |
+| Retirer champ optional "puisque personne l'utilise" | Grep frontend + iOS + Android + backend, vérifier vraie absence |
 | Affirmer "déjà en prod, pas de risque" sans `git branch --contains <sha>` | Vérifier sur quelle branche le commit vit avant |
 | Ajouter validator strict sans tester payloads existants | Logger payloads prod un cycle, puis bump |
 
@@ -101,9 +102,9 @@ Tous les `*CreateSchema` / `*UpdateSchema` / `*BulkUpdateSchema` dans `shared/sc
 Webapp parse client-side avec `requestSchema` dans `ApiClient.post$/patch$/put$` — extras → `ZodError` local. iOS structs `Encodable` auto-synth omettent `nil` → pas de fuite de champ.
 
 **Quand ajouter un nouveau strict schema:**
-1. Vérifier DTO iOS + form webapp 1:1
+1. Vérifier DTO iOS, corps envoyés par Android et form webapp 1:1
 2. Vérifier qu'aucune mutation côté serveur n'injecte un champ extra avant validation
-3. Tester e2e webapp + iOS local avant merge
+3. Tester e2e webapp + iOS et Android en local avant merge
 
 ## Reference
 

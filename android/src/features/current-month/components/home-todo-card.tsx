@@ -1,4 +1,4 @@
-import type { SupportedCurrency } from "pulpe-shared";
+import type { BudgetLine, SupportedCurrency } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
@@ -15,7 +15,7 @@ import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 
-import type { CheckableItem, DriftLine } from "../current-month-view-model";
+import type { CheckableItem } from "../current-month-view-model";
 import {
   driftNames,
   driftTitle,
@@ -33,7 +33,7 @@ interface HomeTodoCardProps {
   items: CheckableItem[];
   uncheckedCount: number;
   uncheckedMovementCount: number;
-  drifts: DriftLine[];
+  drifts: BudgetLine[];
   currency: SupportedCurrency;
   isPending: (item: CheckableItem) => boolean;
   onPoint: () => void;
@@ -106,7 +106,7 @@ export function HomeTodoCard({
         testID="home-todo-drift"
         leading={<IconDisc name="trending-up" tint={financial.overBudget} />}
         title={driftTitle(t, drifts.length)}
-        subtitle={driftNames(drifts.map((drift) => drift.line.name))}
+        subtitle={driftNames(drifts.map((line) => line.name))}
         hasChevron
         onPress={onCatchUp}
       />,

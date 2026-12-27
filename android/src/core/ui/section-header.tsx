@@ -18,13 +18,7 @@ interface SectionHeaderProps {
   /** A quiet word at the right of the title: `3 à pointer`, `8`. */
   caption?: string;
   /** Where the section leads, named — `Tout voir`. */
-  link?: {
-    label: string;
-    onPress: () => void;
-    accessibilityLabel?: string;
-    /** Trails the label — Material's `chevron-down` for a section that unfolds in place. */
-    icon?: string;
-  };
+  link?: { label: string; onPress: () => void };
 }
 
 /**
@@ -93,8 +87,7 @@ export function SectionHeader({
           mode="text"
           compact
           onPress={link.onPress}
-          accessibilityLabel={link.accessibilityLabel ?? link.label}
-          icon={link.icon}
+          accessibilityLabel={link.label}
           contentStyle={styles.linkContent}
           style={styles.link}
         >
@@ -125,5 +118,5 @@ const styles = StyleSheet.create({
       -(TOUCH_TARGET - (BRAND_TYPE.sectionTitle.lineHeight ?? TOUCH_TARGET)) /
       2,
   },
-  linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },
+  linkContent: { minHeight: TOUCH_TARGET },
 });

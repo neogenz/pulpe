@@ -4,9 +4,7 @@ import { PaperProvider } from "react-native-paper";
 import type { AllocationShare } from "../net-worth-sections";
 import { NetWorthAllocation } from "./net-worth-allocation";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 it("lets a Type's figures go under its name rather than break either", async () => {
   const shares = [

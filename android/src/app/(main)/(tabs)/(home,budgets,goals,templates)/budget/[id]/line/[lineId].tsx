@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { BudgetFormulas } from "pulpe-shared";
+import { addMonths, BudgetFormulas } from "pulpe-shared";
 import { useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
@@ -33,13 +33,10 @@ import {
   usePendingCheck,
   useToggleCheck,
 } from "@/features/budgets/toggle-check-mutation";
+import { selectBudgetIdForPeriod } from "@/features/current-month/current-month-view-model";
 import { monthOf } from "@/features/budget-details/month-impact";
 import { isOverrun } from "@/features/budget-details/budget-details-selectors";
-import {
-  hasBudgetForPeriod,
-  isPostponeEligible,
-  postponeTargetPeriod,
-} from "@/features/budget-details/postpone-gate";
+import { isPostponeEligible } from "@/features/budget-details/postpone-gate";
 import { TransactionRow } from "@/features/budget-details/components/transaction-row";
 import {
   BudgetLineDetailOverlays,
@@ -63,9 +60,7 @@ export default function BudgetLineDetailScreen() {
   const settings = useUserSettings();
   const details = useBudgetDetails(id);
   const targetPeriods = useBudgetPeriods(
-    details.data === undefined
-      ? null
-      : postponeTargetPeriod(details.data.budget).year,
+    details.data === undefined ? null : addMonths(details.data.budget, 1).year,
   );
   const tags = useTags();
   const toggle = useToggleCheck(id);
@@ -123,15 +118,12 @@ export default function BudgetLineDetailScreen() {
     (transaction) => transaction.budgetLineId === lineId,
   );
   const consumption = BudgetFormulas.calculateConsumption(line, transactions);
-  const postponeTarget = postponeTargetPeriod({
-    year: budget.year,
-    month: budget.month,
-  });
+  const postponeTarget = addMonths(budget, 1);
   // Only claim the month is missing once the period lookup has answered:
   // pending, the entry stays live and a real failure still speaks for itself.
   const isPostponeTargetMissing =
     targetPeriods.isSuccess &&
-    !hasBudgetForPeriod(targetPeriods.data, postponeTarget);
+    selectBudgetIdForPeriod(targetPeriods.data, postponeTarget) === null;
   // Nothing went through yet: the figure is what was planned, highlighted like the month's.
   const isUntouched = consumption.allocated === 0;
   const isOverrunLine = line.kind === "expense" && consumption.available < 0;

@@ -20,7 +20,7 @@ import Animated, {
 
 import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { Amount } from "@/core/ui/amount";
 import { formatSampleCurrency } from "@/core/ui/amount-format";
 import { HandTick } from "@/core/ui/hand-marks";

@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { MonthRecapSheet } from "./month-recap-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/budgets/budget-queries", () => ({
   useBudgetDetails: () => ({ data: undefined }),
 }));

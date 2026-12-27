@@ -23,10 +23,7 @@ jest.mock("../template-api", () => ({
   createTemplate: jest.fn(),
   updateTemplate: jest.fn(),
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const NAME = "templates.form.name";
 const DESCRIPTION = "templates.form.description";

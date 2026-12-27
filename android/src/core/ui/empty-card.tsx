@@ -11,7 +11,7 @@ interface EmptyCardProps {
   icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
   title: string;
   hint?: string;
-  action: { label: string; onPress: () => void; testID?: string };
+  action: { label: string; onPress: () => void };
 }
 
 const DISC = 56;
@@ -56,11 +56,7 @@ export function EmptyCard({ icon, title, hint, action }: EmptyCardProps) {
           {hint}
         </Text>
       )}
-      <ActionButton
-        variant="primary"
-        testID={action.testID}
-        onPress={action.onPress}
-      >
+      <ActionButton variant="primary" onPress={action.onPress}>
         {action.label}
       </ActionButton>
     </View>

@@ -2,6 +2,7 @@ import { fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   contractAssets,
@@ -12,15 +13,6 @@ import {
 
 import { AssetGroupCard, AssetRows } from "./asset-group-card";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("../net-worth-api", () => ({ fetchAssetHistory: jest.fn() }));
 const mockPrefetch = jest.fn();
 jest.mock("@/core/query/query-client", () => ({
@@ -73,10 +65,8 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
     fontScale: mockFontScale,
   }),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+
+beforeAll(() => setLocale("fr"));
 
 const NOW = new Date("2026-11-24T12:00:00.000Z");
 const actions = {

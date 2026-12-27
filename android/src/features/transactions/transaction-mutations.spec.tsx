@@ -31,10 +31,6 @@ import {
   usePostponeTransaction,
 } from "./transaction-mutations";
 
-jest.mock("@/core/observability/product-events", () => ({
-  captureTransactionCreated: jest.fn(),
-}));
-
 jest.mock("./first-movement-tracker", () => ({
   recordMovementCreated: jest.fn(),
 }));
@@ -477,11 +473,11 @@ describe("a created movement of a separated account (PUL-389)", () => {
         },
       ],
     } as unknown as BudgetDetails);
-    const unplanned = {
+    const unplanned: Transaction = {
       ...created,
       budgetLineId: "unknown",
       accountId: "dupont",
-    } as Transaction;
+    };
 
     addToBudgetDetails(client, unplanned);
 

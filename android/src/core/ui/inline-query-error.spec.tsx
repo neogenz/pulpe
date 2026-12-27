@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { InlineQueryError } from "./inline-query-error";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 it("offers a retry that asks again", async () => {
   const onRetry = jest.fn();

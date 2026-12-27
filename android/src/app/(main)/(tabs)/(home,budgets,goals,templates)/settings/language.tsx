@@ -14,7 +14,7 @@ import {
   useTranslation,
 } from "@/core/i18n/locale-store";
 import { languageWriter } from "@/core/i18n/language-writer";
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";

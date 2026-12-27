@@ -116,13 +116,14 @@ PR CI stays read-only and emits the tested-tree evidence used by staging. Native
 pnpm quality
 ```
 
-This runs package quality tasks through Turbo, checks automation formatting, and executes the
-CI security, public-surface, and product-lexicon tests. Angular templates are compiled by the
-build job; `tsc` alone does not validate them.
+This runs package quality tasks through Turbo, checks automation formatting, and executes every
+test of `.github/scripts`. Angular templates are compiled by the `Build all projects` step of the
+`workspace` job; `tsc` alone does not validate them.
 
 Before an ordinary commit, Lefthook runs the quality tasks of the changed packages and their
 dependents, plus the public-surface and lexicon tests; a commit that touches `.github/` also
-runs `pnpm quality:automation`. It skips merges and rebases. CI always runs the complete gate.
+runs `pnpm quality:automation`, and one that touches Swift files runs `swiftlint --strict` on them.
+It skips merges and rebases. CI always runs the complete gate.
 
 ## Local equivalents
 

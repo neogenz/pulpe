@@ -30,14 +30,8 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/auth-error", () => ({
   isInvalidCredentials: (error: unknown) => error === mockInvalidCredentials,
 }));
@@ -62,7 +56,6 @@ jest.mock("@/features/account/account-queries", () => ({
   useDeleteAccount: () => mockDelete,
   useUserProfile: () => mockProfile,
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
 // The real module reads `ENV`, which has no variables under Jest.
 jest.mock("@/core/vault/auto-lock", () => ({ AUTO_LOCK_DELAY_MINUTES: 5 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
