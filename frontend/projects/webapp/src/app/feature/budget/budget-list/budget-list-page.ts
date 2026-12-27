@@ -17,7 +17,9 @@ import { Toasts } from '@core/toasts/toasts';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, Scroll } from '@angular/router';
+import { BUDGET_LIST_KEY } from '@core/budget/budget-resources';
 import { ExcelExportService } from '@core/budget/excel-export.service';
+import { MoneyCache } from '@core/cache/money-cache';
 import { FileDownloadService } from '@core/file-download';
 import { ROUTES } from '@core/routing';
 import { type CalendarMonth, YearCalendar } from '@ui/calendar';
@@ -228,6 +230,7 @@ export default class BudgetListPage {
   protected readonly isExportingExcel = signal(false);
 
   constructor() {
+    inject(MoneyCache).opened(BUDGET_LIST_KEY);
     const { isLoading, isInitialLoading } = this.state.budgets;
     trackLoading(() => isLoading() && !isInitialLoading());
 

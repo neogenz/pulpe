@@ -15,7 +15,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { isRetryableFailure } from '@core/api/api-error';
+import { isApiError, isRetryableFailure } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Toasts } from '@core/toasts/toasts';
 import { MatDialog } from '@angular/material/dialog';
@@ -31,6 +31,7 @@ import {
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
   addMonths,
+  API_ERROR_CODES,
   FEATURE_FLAGS,
   formatAmount,
   type BudgetLine,
@@ -652,7 +653,7 @@ export class BudgetItemsContainer {
     try {
       spread = await write;
     } catch (error) {
-      this.#toasts.error(error);
+      this.#toasts.error(this.#reasonNotAdded(error));
       return;
     }
     const snackbarRef = this.#toasts.show(
@@ -1112,7 +1113,22 @@ export class BudgetItemsContainer {
       await this.openSavingsWithdrawal(result.prefill);
       return;
     }
-    await this.#toasts.attempt(() => this.store.createBudgetLine(result.value));
+    try {
+      await this.store.createBudgetLine(result.value);
+    } catch (error) {
+      this.#toasts.error(this.#reasonNotAdded(error));
+    }
+  }
+
+  /**
+   * A forecast loses against another write of the same month before anything is
+   * saved: the usual text of that code, « déjà effectuée », would be wrong.
+   */
+  #reasonNotAdded(error: unknown): string {
+    return this.#errorLocalizer.localizeApiError(error, {
+      [API_ERROR_CODES.CONCURRENT_MODIFICATION]:
+        'apiError.ERR_BUDGET_LINE_CREATE_FAILED',
+    });
   }
 
   async openSavingsWithdrawal(
@@ -1151,16 +1167,16 @@ export class BudgetItemsContainer {
     try {
       result = await send();
     } catch (error) {
-      const isRetryable = isRetryableFailure(error);
-      const toast = this.#toasts.show(
-        this.#errorLocalizer.localizeApiError(error),
-        {
-          action: this.#transloco.translate(
-            isRetryable ? 'common.retry' : 'common.close',
-          ),
-          duration: 8000,
-        },
-      );
+      const lostToAnotherWrite =
+        isApiError(error) &&
+        error.code === API_ERROR_CODES.CONCURRENT_MODIFICATION;
+      const isRetryable = lostToAnotherWrite || isRetryableFailure(error);
+      const toast = this.#toasts.show(this.#reasonNotAdded(error), {
+        action: this.#transloco.translate(
+          isRetryable ? 'common.retry' : 'common.close',
+        ),
+        duration: 8000,
+      });
       if (!isRetryable) return;
       toast
         .onAction()

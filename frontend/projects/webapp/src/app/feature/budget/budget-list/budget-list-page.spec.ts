@@ -262,11 +262,11 @@ describe('BudgetListPage', () => {
 });
 
 describe('BudgetListPage over its real store', () => {
-  it('should light the top bar while months that never loaded are asked for again', async () => {
-    const getAllBudgets$ = vi
-      .fn()
-      .mockReturnValueOnce(throwError(() => new Error('down')))
-      .mockReturnValue(NEVER);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function render(getAllBudgets$: () => unknown) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -281,6 +281,28 @@ describe('BudgetListPage over its real store', () => {
     });
     const fixture = TestBed.createComponent(BudgetListPage);
     await fixture.whenStable();
+    return fixture;
+  }
+
+  it('should ask for the months once on the first visit, and again on the next', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const getAllBudgets$ = vi.fn(() => of([]));
+    const fixture = await render(getAllBudgets$);
+    expect(getAllBudgets$).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    vi.setSystemTime(5_000);
+    await TestBed.createComponent(BudgetListPage).whenStable();
+
+    expect(getAllBudgets$).toHaveBeenCalledTimes(2);
+  });
+
+  it('should light the top bar while months that never loaded are asked for again', async () => {
+    const getAllBudgets$ = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('down')))
+      .mockReturnValue(NEVER);
+    const fixture = await render(getAllBudgets$);
     const { isLoading } = TestBed.inject(LoadingIndicator);
     expect(isLoading()).toBe(false);
 

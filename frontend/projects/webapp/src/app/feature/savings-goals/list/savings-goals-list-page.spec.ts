@@ -1,7 +1,9 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { describe, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, beforeEach, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { ApiError } from '@core/api/api-error';
+import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import SavingsGoalsListPage from './savings-goals-list-page';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -67,5 +69,32 @@ describe('SavingsGoalsListPage', () => {
       'Fermer',
       expect.any(Object),
     );
+  });
+});
+
+describe('SavingsGoalsListPage over its real store', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('should ask for the goals once on the first visit, and again on the next', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const getAll$ = vi.fn(() => of({ data: [] }));
+    TestBed.configureTestingModule({
+      providers: [
+        SavingsGoalStore,
+        { provide: SavingsGoalsDialogService, useValue: {} },
+        { provide: SavingsGoalApi, useValue: { getAll$ } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SavingsGoalsListPage);
+    await fixture.whenStable();
+    expect(getAll$).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    vi.setSystemTime(5_000);
+    await TestBed.createComponent(SavingsGoalsListPage).whenStable();
+
+    expect(getAll$).toHaveBeenCalledTimes(2);
   });
 });

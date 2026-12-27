@@ -137,14 +137,16 @@ VALUES
   -- Épargne
   ('bbbb2222-bbbb-2222-bbbb-222222222222', 'Épargne', 50.00, 'saving', 'fixed', 'Économies');
 
--- Every deadline falls after this year: no goal is late, and each of its twelve
--- months may carry a contribution. The pace divides the contributions by the
--- months since `created_at`, so a goal starts with the year they start.
+-- Every deadline falls after this year: no goal is late, and each of its months
+-- may carry a contribution. The pace divides the contributions by the months
+-- since `created_at`. A goal is six months old at least, so that January does
+-- not show it empty.
 INSERT INTO public.savings_goal (id, user_id, name, target_amount, target_date, status, created_at)
 SELECT
   goal.id::uuid, '11111111-1111-1111-8111-111111111111', goal.name, goal.target_amount,
   make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int + goal.years_ahead, goal.month, 1),
-  'ACTIVE', date_trunc('year', CURRENT_DATE)
+  'ACTIVE',
+  LEAST(date_trunc('year', CURRENT_DATE), date_trunc('month', CURRENT_DATE) - INTERVAL '6 months')
 FROM (VALUES
   ('aaaaaaaa-1111-1111-8111-111111111111', 'Vacances Japon', 3000.00, 1, 8),
   ('aaaaaaaa-2222-2222-8222-222222222222', 'MacBook Pro', 2500.00, 1, 4),
@@ -193,7 +195,7 @@ INSERT INTO public.budget_line
 SELECT
   budget.id, goal.id::uuid, goal.line_name, goal.monthly_amount, 'saving', 'fixed',
   CASE
-    WHEN budget.month < EXTRACT(MONTH FROM CURRENT_DATE)
+    WHEN make_date(budget.year, budget.month, 1) < date_trunc('month', CURRENT_DATE)
     THEN make_timestamptz(budget.year, budget.month, 5, 12, 0, 0)
   END
 FROM public.monthly_budget budget
@@ -202,7 +204,8 @@ CROSS JOIN (VALUES
   ('aaaaaaaa-1111-1111-8111-111111111111', 'Épargne Vacances Japon', '150.00'),
   ('aaaaaaaa-3333-3333-8333-333333333333', 'Épargne Fond d''urgence', '100.00')
 ) AS goal(id, line_name, monthly_amount)
-WHERE budget.year = EXTRACT(YEAR FROM CURRENT_DATE);
+JOIN public.savings_goal ON savings_goal.id = goal.id::uuid
+WHERE make_date(budget.year, budget.month, 1) >= savings_goal.created_at;
 
 -- One statement, because the Supabase CLI parses them all before it runs the
 -- first: none can use a temporary table that another one creates.

@@ -55,8 +55,8 @@ const unsavedCreates = new WeakSet<object>();
 /**
  * A failed response may still have committed the write, so the chosen id is
  * read back. An id is only ever retried with the values first sent: the forms
- * hold them until the server is known to hold nothing. The row can lack its
- * tags, when the server failed to link them and then to delete it.
+ * hold them until the server is known to hold nothing. A row without the tags
+ * asked for is no success: the server failed to link them, then to delete it.
  */
 export async function createOnce(
   payload: TransactionCreate,
@@ -66,7 +66,11 @@ export async function createOnce(
   } catch (error) {
     if (payload.id !== undefined) {
       try {
-        return await fetchTransaction(payload.id);
+        const written = await fetchTransaction(payload.id);
+        const isTagged = (payload.tagIds ?? []).every((id) =>
+          written.tagIds?.includes(id),
+        );
+        if (isTagged) return written;
       } catch (readError) {
         // A read that also failed cannot confirm the write. Preserve the
         // original failure so the unchanged request remains retryable —

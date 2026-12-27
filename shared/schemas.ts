@@ -117,8 +117,8 @@ export const budgetSchema = z.object({
   // Correspond au "Disponible CHF" de la barre de progression
   remaining: z.number().optional(),
   // The month's totals without the rollover, in the full list of budgets only;
-  // totalExpenses includes the savings. Absent, never 0, when an amount of the
-  // month could not be read or the server is older.
+  // totalExpenses includes the savings. Absent, never 0, when the movements could
+  // not be read or the server is older.
   totalIncome: z.number().optional(),
   totalExpenses: z.number().optional(),
   totalSavings: z.number().optional(),

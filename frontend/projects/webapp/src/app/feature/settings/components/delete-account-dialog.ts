@@ -5,7 +5,6 @@ import {
   minLength,
   required,
   submit,
-  type TreeValidationResult,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -175,17 +174,14 @@ export class DeleteAccountDialog {
     }
   }
 
-  async #verifyPassword(): Promise<TreeValidationResult> {
+  async #verifyPassword(): Promise<void> {
     const { password } = this.deleteForm().value();
     this.errorMessage.set('');
 
     const verifyResult = await this.#authSession.verifyPassword(password);
     if (!verifyResult.success) {
-      return {
-        kind: 'incorrect',
-        message: verifyResult.error,
-        fieldTree: this.deleteForm.password,
-      };
+      this.errorMessage.set(verifyResult.error);
+      return;
     }
 
     this.#dialogRef.close(true);

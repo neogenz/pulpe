@@ -58,6 +58,14 @@ const REFUSAL = new ApiError(
 const MOTIVE =
   "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché";
 
+const LOST_TO_ANOTHER_WRITE = new ApiError(
+  'conflict',
+  API_ERROR_CODES.CONCURRENT_MODIFICATION,
+  409,
+  undefined,
+);
+const NOT_ADDED = "L'ajout de la prévision a échoué — réessaie";
+
 const mockStorageService = {
   get: (key: string) =>
     key === STORAGE_KEYS.BUDGET_DESKTOP_VIEW ? 'table' : null,
@@ -688,6 +696,23 @@ describe('BudgetItemsContainer — orchestration', () => {
     expect(mockStore.createBudgetLine).toHaveBeenCalledWith(newLine);
   });
 
+  it('says a new forecast was not added when it loses to another write', async () => {
+    mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
+    mockDialogService.openAddBudgetLineDialog.mockResolvedValue({
+      mode: 'single',
+      value: { name: 'Loyer' },
+    });
+    mockStore.createBudgetLine.mockRejectedValue(LOST_TO_ANOTHER_WRITE);
+
+    await component.openAddBudgetLineDialog();
+
+    expect(mockSnackBar.open).toHaveBeenCalledExactlyOnceWith(
+      NOT_ADDED,
+      'Fermer',
+      { panelClass: ['pulpe-snackbar-error'] },
+    );
+  });
+
   it('fans out a spread when add dialog returns a spread value', async () => {
     mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
     const spread = {
@@ -795,6 +820,25 @@ describe('BudgetItemsContainer — orchestration', () => {
       });
     },
   );
+
+  it('can send a spread again after it lost to another write, which saved nothing', async () => {
+    mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
+    mockDialogService.openAddBudgetLineDialog.mockResolvedValue({
+      mode: 'spread',
+      value: { mode: 'total', totalAmount: 600, months: [] },
+    });
+    mockStore.createBudgetLineSpread.mockRejectedValue(LOST_TO_ANOTHER_WRITE);
+    const retry$ = new Subject<void>();
+    mockSnackBar.open.mockReturnValue({ onAction: () => retry$ });
+
+    await component.openAddBudgetLineDialog();
+    expect(mockSnackBar.open).toHaveBeenLastCalledWith(NOT_ADDED, 'Réessayer', {
+      duration: 8000,
+    });
+    retry$.next();
+
+    expect(mockStore.createBudgetLineSpread).toHaveBeenCalledTimes(2);
+  });
 
   it('shows the server motive when a postpone is refused', async () => {
     mockDialogService.confirmPostpone.mockResolvedValue(true);
@@ -1058,25 +1102,31 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
     },
   );
 
-  it('announces a refused spread of an existing forecast', async () => {
-    const line = createMockBudgetLine({ id: LINE_ID, amount: 600 });
-    mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
-    mockStore.filteredBudgetLines.set([line]);
-    mockDialogService.openSpreadExisting.mockResolvedValue({
-      periods: [{ year: 2026, month: 2 }],
-    });
-    mockStore.spreadExistingBudgetLine.mockRejectedValue(REFUSAL);
+  it.each([
+    ['a refusal', REFUSAL, MOTIVE],
+    ['a lost race', LOST_TO_ANOTHER_WRITE, NOT_ADDED],
+  ])(
+    'announces %s when spreading an existing forecast',
+    async (_, failure, reason) => {
+      const line = createMockBudgetLine({ id: LINE_ID, amount: 600 });
+      mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
+      mockStore.filteredBudgetLines.set([line]);
+      mockDialogService.openSpreadExisting.mockResolvedValue({
+        periods: [{ year: 2026, month: 2 }],
+      });
+      mockStore.spreadExistingBudgetLine.mockRejectedValue(failure);
 
-    await component['handleSpreadBudgetLine'](component.budgetLineItems()[0]);
+      await component['handleSpreadBudgetLine'](component.budgetLineItems()[0]);
 
-    expect(mockSnackBar.open).toHaveBeenCalledWith(
-      MOTIVE,
-      'Fermer',
-      expect.objectContaining({
-        panelClass: ['pulpe-snackbar-error'],
-      }),
-    );
-  });
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        reason,
+        'Fermer',
+        expect.objectContaining({
+          panelClass: ['pulpe-snackbar-error'],
+        }),
+      );
+    },
+  );
 
   it.each(gestures.filter((gesture) => gesture.confirmation))(
     'keeps the confirmation of $name when it goes through',

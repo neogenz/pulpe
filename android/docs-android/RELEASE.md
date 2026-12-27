@@ -347,8 +347,8 @@ image installed.
   it then joins every refresh. Headlines live in the generator, French first.
 - **Seed.** The captures show the current month, as the App Store ones do: the
   emulator follows the Mac's clock. The seed ticks the savings goals only for
-  this year's months already over when it was loaded, so reset the database in
-  the month of the captures; early in the year the goals look almost empty.
+  the months already over when it was loaded, six at least, so reset the
+  database in the month of the captures.
   Every row a test or a hand edit adds to `demo@pulpe.test` lands in the
   captures too (a few transfers in December are enough to turn the year-end
   balance negative): capture from a freshly seeded database

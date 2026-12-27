@@ -556,11 +556,11 @@ describe('Dashboard (TestBed)', () => {
       ).toBeNull();
     });
 
-    it('should keep the no-budget card when a later refresh fails', async () => {
+    it('should keep the no-budget card when only the settings fail to refresh', async () => {
       const { fixture, mockStore } = await setup(budgetId, undefined);
 
       showNoBudget(mockStore);
-      mockStore.error.set(new Error('offline'));
+      mockStore.error.set(new Error('settings unreachable'));
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;

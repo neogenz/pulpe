@@ -125,6 +125,24 @@ it("takes an id the server already holds as the retry's success", async () => {
   expect(client.invalidateQueries).toHaveBeenCalled();
 });
 
+it("still fails a create whose saved row lacks a tag asked for", async () => {
+  mockedCreate.mockRejectedValueOnce(alreadyWritten);
+  mockedFetch.mockResolvedValueOnce({
+    ...persisted(PAYLOAD),
+    tagIds: ["tag-food"],
+  });
+  const { hook } = await renderCreate();
+
+  await act(async () => {
+    await expect(
+      hook.result.current.mutateAsync({
+        ...PAYLOAD,
+        tagIds: ["tag-food", "tag-trip"],
+      }),
+    ).rejects.toBe(alreadyWritten);
+  });
+});
+
 it("still fails a create that named no id", async () => {
   mockedCreate.mockRejectedValueOnce(alreadyWritten);
   const { hook } = await renderCreate();
