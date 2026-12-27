@@ -14,7 +14,6 @@ final class UserSettingsStore {
     /// Seeded from the persisted snapshot so the first frame paints in the user's language,
     /// before the settings request answers.
     private(set) var locale: SupportedLocale = AppLocale.current
-    private(set) var isLoading = false
     private(set) var error: APIError?
 
     // MARK: - Cache Metadata
@@ -66,9 +65,7 @@ final class UserSettingsStore {
                 }
 
                 try Task.checkCancellation()
-                isLoading = true
                 error = nil
-                defer { isLoading = false }
 
                 let settings = try await service.getSettings()
 

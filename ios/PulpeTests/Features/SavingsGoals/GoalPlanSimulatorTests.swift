@@ -118,28 +118,20 @@ struct GoalPlanSimulatorTests {
         months: [SavingsGoalPlanMonth]
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1",
-            status: .active,
             targetAmount: targetAmount,
             targetDate: "2026-12-31",
-            plannedCumulative: 0,
+            plannedProjection: 0,
             confirmed: 0,
             initialAmount: initialAmount,
             achievementPercent: 0,
-            monthsElapsed: 0,
             monthsRemaining: 6,
             isOverdue: false,
             pace: 0,
             confirmedPace: 0,
             required: nil,
             projected: nil,
-            paceStatus: nil,
             suggestCompletion: nil,
             linkedLineCount: 1,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }

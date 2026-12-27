@@ -2,7 +2,6 @@ import Foundation
 
 /// API error types with French localized messages
 enum APIError: LocalizedError {
-    case invalidURL
     case invalidResponse
     case unauthorized
     case forbidden
@@ -88,8 +87,6 @@ enum APIError: LocalizedError {
     /// Split from `message(in:)` so neither half trips the cyclomatic-complexity budget.
     private var catalogKey: String.LocalizationValue {
         switch self {
-        case .invalidURL:
-            return "L'adresse n'est pas valide — vérifie le lien"
         case .invalidResponse:
             return "Le serveur a répondu de façon inattendue — réessaie"
         case .unauthorized:

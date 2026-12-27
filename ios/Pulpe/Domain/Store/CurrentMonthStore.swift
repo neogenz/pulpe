@@ -65,8 +65,6 @@ final class CurrentMonthStore {
     private var checkingDays: [String: Int] = [:]
     private(set) var error: APIError?
 
-    var isLoading: Bool { contentState == .loading }
-
     /// Custom pay day used for period resolution (set via loadBudgetSummary)
     private(set) var payDayOfMonth: Int?
 

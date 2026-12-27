@@ -102,28 +102,20 @@ struct GoalHistoryPresentationTests {
 
     private func makeProgress(months: [SavingsGoalPlanMonth]) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1",
-            status: .active,
             targetAmount: 3_000,
             targetDate: "2027-06-01",
-            plannedCumulative: 1_200,
+            plannedProjection: 1_200,
             confirmed: 600,
             initialAmount: 300,
             achievementPercent: 20,
-            monthsElapsed: 3,
             monthsRemaining: 8,
             isOverdue: false,
             pace: 300,
             confirmedPace: 250,
             required: 300,
             projected: 3_000,
-            paceStatus: .onTrack,
             suggestCompletion: false,
             linkedLineCount: 4,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }

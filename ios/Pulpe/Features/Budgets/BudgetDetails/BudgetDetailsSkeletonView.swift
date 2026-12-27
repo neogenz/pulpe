@@ -27,7 +27,7 @@ struct BudgetDetailsSkeletonView: View {
 
     /// `BudgetTypeFilter`: three chips, the first one wider.
     private var filterRailSkeleton: some View {
-        HStack(spacing: DesignTokens.ChipMetrics.Standard.interChipGap) {
+        HStack(spacing: DesignTokens.ChipMetrics.interChipGap) {
             chipSkeleton(width: DesignTokens.Skeleton.compactTextWidth)
             chipSkeleton(width: DesignTokens.Skeleton.mediumTextWidth)
             chipSkeleton(width: DesignTokens.Skeleton.shortTextWidth)
@@ -35,10 +35,10 @@ struct BudgetDetailsSkeletonView: View {
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
-    /// A `PulpeChip` at `.standard` size: a 36pt capsule.
+    /// A `PulpeChip`: a 36pt capsule.
     private func chipSkeleton(width: CGFloat) -> some View {
         SkeletonShape(
-            width: width + DesignTokens.ChipMetrics.Standard.horizontalPadding * 2,
+            width: width + DesignTokens.ChipMetrics.horizontalPadding * 2,
             height: DesignTokens.FrameHeight.chip,
             cornerRadius: .infinity
         )

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The Test Scope of the web `reconcile-account-links.spec.ts`, plus the write on completion.
+/// The rows of « Comparer avec mes comptes », and what completing it writes to Mon patrimoine.
 @MainActor
 struct ReconcileLinkedAccountsTests {
     private let bcge = TestDataFactory.makeAsset(id: "bcge", name: "BCGE", inPulpe: true)

@@ -25,7 +25,7 @@ struct PulpeSearchField: View {
                 .accessibilityLabel(AppLocale.string("Effacer"))
             }
         }
-        .padding(.horizontal, DesignTokens.ChipMetrics.Standard.horizontalPadding)
+        .padding(.horizontal, DesignTokens.ChipMetrics.horizontalPadding)
         .frame(minHeight: DesignTokens.TapTarget.minimum)
         .background(Color.surface, in: .capsule)
         .overlay { Capsule().strokeBorder(Color.outline, lineWidth: DesignTokens.BorderWidth.thin) }

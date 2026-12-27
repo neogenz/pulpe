@@ -35,34 +35,25 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         let hasDeadline = goal.targetDate != nil
         let hasPlan = hasTarget
         return SavingsGoalProgress(
-            goalId: id,
-            status: goal.status,
             startDate: goal.startDate,
             targetAmount: goal.targetAmount,
             targetDate: goal.targetDate,
-            plannedCumulative: 1_200,
             plannedProjection: 3_600,
             confirmed: 600,
             initialAmount: goal.initialAmount ?? 0,
             achievementPercent: hasTarget
                 ? (scenario == .savingsGoalDetailTargetOnly ? 120 : 20)
                 : nil,
-            monthsElapsed: 3,
             monthsRemaining: hasDeadline ? 12 : nil,
             isOverdue: false,
             pace: 300,
             confirmedPace: 225,
             required: hasTarget && hasDeadline ? 300 : nil,
             projected: hasTarget && hasDeadline ? 3_600 : nil,
-            paceStatus: hasTarget && hasDeadline ? .onTrack : nil,
             suggestCompletion: hasTarget
                 ? scenario == .savingsGoalDetailTargetOnly
                 : nil,
             linkedLineCount: hasPlan ? 1 : 0,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: hasPlan ? Self.planMonths : [],
             estimatedCompletion: hasTarget ? BudgetPeriod(month: 6, year: 2027) : nil
         )
@@ -200,32 +191,22 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
             ]
         )
         return SavingsGoalProgress(
-            goalId: goal.id,
-            status: goal.status,
             startDate: goal.startDate,
             targetAmount: goal.targetAmount,
             targetDate: goal.targetDate,
-            plannedCumulative: 413,
             plannedProjection: 713,
             confirmed: 300,
             initialAmount: goal.initialAmount ?? 0,
             achievementPercent: nil,
-            monthsElapsed: 1,
             monthsRemaining: nil,
             isOverdue: false,
             pace: 413,
             confirmedPace: 300,
             required: nil,
             projected: nil,
-            paceStatus: nil,
             suggestCompletion: nil,
             linkedLineCount: 1,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
-            months: [planMonth],
-            estimatedCompletion: nil
+            months: [planMonth]
         )
     }
 

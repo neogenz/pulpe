@@ -1,15 +1,5 @@
 import Foundation
 
-/// Plan verdict for a savings goal (PUL-8). Computed server-side from the
-/// planned balance projection vs the target, with a ±5 % tolerance. `nil` when there is no
-/// verdict to give (PAUSED goal, or échéance dépassée — see `docs/SAVINGS.md`
-/// §4.2 / §6). Épargne is never an alert, so this drives neutral copy only.
-enum SavingsGoalPaceStatus: String, Decodable, Sendable, Equatable {
-    case behind
-    case onTrack = "on_track"
-    case ahead
-}
-
 /// Derived progression of a savings goal (PUL-8, `GET /savings-goals/:id/progress`).
 ///
 /// The backend computes **every** figure — the confirmed balance, the planned
@@ -17,30 +7,25 @@ enum SavingsGoalPaceStatus: String, Decodable, Sendable, Equatable {
 /// dérived states D1 (`isOverdue`) / D2 (`suggestCompletion`). The client renders,
 /// it never recomputes (see `docs/SAVINGS.md` §4).
 ///
-/// Kept dependency-light (Foundation + `SupportedCurrency` + `SavingsGoalPaceStatus`)
-/// because `Domain/Models` is globbed into the `PulpeWidget` target — mirror
-/// `SavingsGoal.swift`. `targetDate` stays a `String` for the same reason
-/// `SavingsGoal.targetDate` does (bare `YYYY-MM-DD`, not a datetime).
+/// Only the fields a screen reads are declared; the response carries more.
+/// Foundation only, because `Domain/Models` is globbed into the `PulpeWidget` target.
+/// `targetDate` stays a `String` for the same reason `SavingsGoal.targetDate` does
+/// (bare `YYYY-MM-DD`, not a datetime).
 struct SavingsGoalProgress: Decodable, Sendable, Equatable {
-    let goalId: String
-    let status: SavingsGoalStatus
-    let startDate: String?
+    var startDate: String?
     let targetAmount: Decimal?
     let targetDate: String?
 
-    /// Σ `line.amount` of linked Épargne prévisions up to now — the engagement.
-    let plannedCumulative: Decimal
     /// Stock + toutes les prévisions connues jusqu'à l'échéance éventuelle.
     let plannedProjection: Decimal
     /// Checked-only realised total — the money actually pointé.
     let confirmed: Decimal
     /// Stock already saved before tracking started (PUL-293), already folded
-    /// into `confirmed`. Defaults to 0 for a legacy payload without the field.
+    /// into `confirmed`.
     let initialAmount: Decimal
-    /// 0…100, computed on `confirmed` (never on `plannedCumulative`).
+    /// 0…100, computed on `confirmed`, never on what was planned.
     let achievementPercent: Int?
 
-    let monthsElapsed: Int
     /// Can be ≤ 0 once the échéance is reached/passed (current month inclusive).
     let monthsRemaining: Int?
     let isOverdue: Bool
@@ -51,26 +36,16 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     let required: Decimal?
     /// Confirmed balance + remaining planned contributions through the deadline.
     let projected: Decimal?
-    /// `nil` for PAUSED or échéance dépassée (no rhythm verdict then).
-    let paceStatus: SavingsGoalPaceStatus?
     /// D2 — the backend suggests marking COMPLETED; it never auto-flips.
     let suggestCompletion: Bool?
     let linkedLineCount: Int
 
-    // Currency conversion metadata (dormant in v1 — always null).
-    let originalTargetAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-
-    // MARK: - Plan enrichment (PUL-12+, docs/SAVINGS.md §10.2 — additive)
-
-    /// Monthly plan timeline, ancrage → cible inclusive. Empty when the goal has
-    /// no linked line (or when the server gates `months` behind `?include=`).
+    /// Monthly plan timeline (docs/SAVINGS.md §10.2), ancrage → cible inclusive.
+    /// Empty when the goal has no linked line.
     let months: [SavingsGoalPlanMonth]
     /// Attainment period at the confirmed pace, or `nil` (PAUSED / no pace /
     /// degenerate horizon). PayDay-aware `{month, year}` — format via the period.
-    let estimatedCompletion: BudgetPeriod?
+    var estimatedCompletion: BudgetPeriod?
 
     /// `targetDate` parsed for display, or `nil` on a malformed value.
     var targetDateValue: Date? {
@@ -113,113 +88,5 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     /// The month « échéance » is written on. The server's list runs past it when a withdrawal is planned later.
     var deadlineMonthId: Int? {
         targetDate == nil ? nil : months.last(where: \.isContributionEligible)?.id
-    }
-
-    // MARK: - Init
-
-    /// Memberwise init kept explicit (a custom `init(from:)` would otherwise
-    /// suppress it). New plan fields default to empty so existing callers and
-    /// previews stay source-compatible.
-    init(
-        goalId: String,
-        status: SavingsGoalStatus,
-        startDate: String? = nil,
-        targetAmount: Decimal?,
-        targetDate: String?,
-        plannedCumulative: Decimal,
-        plannedProjection: Decimal? = nil,
-        confirmed: Decimal,
-        initialAmount: Decimal = 0,
-        achievementPercent: Int?,
-        monthsElapsed: Int,
-        monthsRemaining: Int?,
-        isOverdue: Bool,
-        pace: Decimal,
-        confirmedPace: Decimal,
-        required: Decimal?,
-        projected: Decimal?,
-        paceStatus: SavingsGoalPaceStatus?,
-        suggestCompletion: Bool?,
-        linkedLineCount: Int,
-        originalTargetAmount: Decimal?,
-        originalCurrency: SupportedCurrency?,
-        targetCurrency: SupportedCurrency?,
-        exchangeRate: Decimal?,
-        months: [SavingsGoalPlanMonth] = [],
-        estimatedCompletion: BudgetPeriod? = nil
-    ) {
-        self.goalId = goalId
-        self.status = status
-        self.startDate = startDate
-        self.targetAmount = targetAmount
-        self.targetDate = targetDate
-        self.plannedCumulative = plannedCumulative
-        self.plannedProjection = plannedProjection ?? plannedCumulative
-        self.confirmed = confirmed
-        self.initialAmount = initialAmount
-        self.achievementPercent = achievementPercent
-        self.monthsElapsed = monthsElapsed
-        self.monthsRemaining = monthsRemaining
-        self.isOverdue = isOverdue
-        self.pace = pace
-        self.confirmedPace = confirmedPace
-        self.required = required
-        self.projected = projected
-        self.paceStatus = paceStatus
-        self.suggestCompletion = suggestCompletion
-        self.linkedLineCount = linkedLineCount
-        self.originalTargetAmount = originalTargetAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-        self.months = months
-        self.estimatedCompletion = estimatedCompletion
-    }
-
-    // MARK: - Decoding
-
-    /// Custom decode so the PUL-12+ plan fields stay tolerant of absence: an
-    /// older cached payload — or a future `?include=months` gating (§4.2) — decodes
-    /// with an empty timeline instead of failing the whole progress.
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        goalId = try container.decode(String.self, forKey: .goalId)
-        status = try container.decode(SavingsGoalStatus.self, forKey: .status)
-        startDate = try container.decodeIfPresent(String.self, forKey: .startDate)
-        targetAmount = try container.decodeIfPresent(Decimal.self, forKey: .targetAmount)
-        targetDate = try container.decodeIfPresent(String.self, forKey: .targetDate)
-        plannedCumulative = try container.decode(Decimal.self, forKey: .plannedCumulative)
-        plannedProjection = try container.decodeIfPresent(
-            Decimal.self,
-            forKey: .plannedProjection
-        ) ?? plannedCumulative
-        confirmed = try container.decode(Decimal.self, forKey: .confirmed)
-        initialAmount = try container.decodeIfPresent(Decimal.self, forKey: .initialAmount) ?? 0
-        achievementPercent = try container.decodeIfPresent(Int.self, forKey: .achievementPercent)
-        monthsElapsed = try container.decode(Int.self, forKey: .monthsElapsed)
-        monthsRemaining = try container.decodeIfPresent(Int.self, forKey: .monthsRemaining)
-        isOverdue = try container.decode(Bool.self, forKey: .isOverdue)
-        pace = try container.decode(Decimal.self, forKey: .pace)
-        confirmedPace = try container.decode(Decimal.self, forKey: .confirmedPace)
-        required = try container.decodeIfPresent(Decimal.self, forKey: .required)
-        projected = try container.decodeIfPresent(Decimal.self, forKey: .projected)
-        paceStatus = try container.decodeIfPresent(SavingsGoalPaceStatus.self, forKey: .paceStatus)
-        suggestCompletion = try container.decodeIfPresent(Bool.self, forKey: .suggestCompletion)
-        linkedLineCount = try container.decode(Int.self, forKey: .linkedLineCount)
-        originalTargetAmount = try container.decodeIfPresent(Decimal.self, forKey: .originalTargetAmount)
-        originalCurrency = try container.decodeIfPresent(SupportedCurrency.self, forKey: .originalCurrency)
-        targetCurrency = try container.decodeIfPresent(SupportedCurrency.self, forKey: .targetCurrency)
-        exchangeRate = try container.decodeIfPresent(Decimal.self, forKey: .exchangeRate)
-        months = try container.decodeIfPresent([SavingsGoalPlanMonth].self, forKey: .months) ?? []
-        estimatedCompletion = try container.decodeIfPresent(BudgetPeriod.self, forKey: .estimatedCompletion)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case goalId, status, startDate, targetAmount, targetDate
-        case plannedCumulative, plannedProjection, confirmed, initialAmount, achievementPercent
-        case monthsElapsed, monthsRemaining, isOverdue
-        case pace, confirmedPace, required, projected, paceStatus, suggestCompletion, linkedLineCount
-        case originalTargetAmount, originalCurrency, targetCurrency, exchangeRate
-        case months, estimatedCompletion
     }
 }

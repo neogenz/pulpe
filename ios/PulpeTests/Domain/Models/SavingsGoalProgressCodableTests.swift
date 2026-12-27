@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 /// Locks the PUL-8 iOS ↔ API contract for `GET /savings-goals/:id/progress`:
-/// full decode, the null shape (échéance dépassée → `required`/`paceStatus`
-/// null, `isOverdue` true), and the derived bar fractions. `targetDate` must
+/// full decode, the null shape (échéance dépassée → `required` null,
+/// `isOverdue` true), and the derived bar fractions. `targetDate` must
 /// stay a `String` (known ISO-datetime decoder trap).
 struct SavingsGoalProgressCodableTests {
     @Test("SavingsGoalPlanMonth decodes availability and defaults legacy payloads to unavailable")
@@ -121,17 +121,17 @@ struct SavingsGoalProgressCodableTests {
             "originalTargetAmount": null,
             "originalCurrency": null,
             "targetCurrency": null,
-            "exchangeRate": null
+            "exchangeRate": null,
+            "cumulativeGap": 0,
+            "estimatedCompletion": null,
+            "months": []
         }
         """.utf8)
 
         let progress = try JSONDecoder().decode(SavingsGoalProgress.self, from: json)
 
-        #expect(progress.goalId == "11111111-1111-1111-1111-111111111111")
-        #expect(progress.status == .active)
         #expect(progress.targetAmount == 50000)
         #expect(progress.targetDate == "2027-12-31")
-        #expect(progress.plannedCumulative == 12000)
         #expect(progress.plannedProjection == 36000)
         #expect(progress.confirmed == 9000)
         #expect(progress.initialAmount == 3000)
@@ -142,10 +142,8 @@ struct SavingsGoalProgressCodableTests {
         // float literal — so compare the rounded value against an exact Decimal
         // (string-parsed) at the 2-decimal precision the UI shows.
         #expect(progress.required?.rounded(2) == Decimal(string: "2277.78"))
-        #expect(progress.paceStatus == .behind)
         #expect(progress.suggestCompletion == false)
         #expect(progress.linkedLineCount == 2)
-        #expect(progress.originalTargetAmount == nil)
         #expect(progress.targetDateValue == SavingsGoalDateFormatter.parse("2027-12-31"))
         // Bar fractions: confirmed from the server %, displayed projection vs target.
         #expect(progress.confirmedFraction == 0.18)
@@ -175,7 +173,10 @@ struct SavingsGoalProgressCodableTests {
             "projected": null,
             "paceStatus": null,
             "suggestCompletion": null,
-            "linkedLineCount": 1
+            "linkedLineCount": 1,
+            "cumulativeGap": 0,
+            "estimatedCompletion": null,
+            "months": []
         }
         """.utf8)
 
@@ -193,7 +194,7 @@ struct SavingsGoalProgressCodableTests {
         #expect(progress.displayedProjection == 600, "no deadline projection: the plan's stands in")
     }
 
-    @Test("SavingsGoalProgress decodes the overdue null shape (required/paceStatus null)")
+    @Test("SavingsGoalProgress decodes the overdue null shape (required null)")
     func progress_decodesOverdueNulls() throws {
         let json = Data("""
         {
@@ -202,7 +203,9 @@ struct SavingsGoalProgressCodableTests {
             "targetAmount": 10000,
             "targetDate": "2025-01-01",
             "plannedCumulative": 8000,
+            "plannedProjection": 8000,
             "confirmed": 6000,
+            "initialAmount": 0,
             "achievementPercent": 60,
             "monthsElapsed": 12,
             "monthsRemaining": -2,
@@ -217,7 +220,10 @@ struct SavingsGoalProgressCodableTests {
             "originalTargetAmount": null,
             "originalCurrency": null,
             "targetCurrency": null,
-            "exchangeRate": null
+            "exchangeRate": null,
+            "cumulativeGap": 0,
+            "estimatedCompletion": null,
+            "months": []
         }
         """.utf8)
 
@@ -225,17 +231,8 @@ struct SavingsGoalProgressCodableTests {
 
         #expect(progress.isOverdue == true)
         #expect(progress.monthsRemaining == -2)
-        #expect(progress.initialAmount == 0, "legacy payload without the field defaults to 0")
         #expect(progress.required == nil)
-        #expect(progress.paceStatus == nil)
         #expect(progress.targetDate == "2025-01-01")
-    }
-
-    @Test("SavingsGoalPaceStatus maps the snake_case on_track raw value")
-    func paceStatus_rawValues() {
-        #expect(SavingsGoalPaceStatus(rawValue: "behind") == .behind)
-        #expect(SavingsGoalPaceStatus(rawValue: "on_track") == .onTrack)
-        #expect(SavingsGoalPaceStatus(rawValue: "ahead") == .ahead)
     }
 
     @Test("confirmedFraction guards against a zero / undecrypted target")
@@ -247,7 +244,9 @@ struct SavingsGoalProgressCodableTests {
             "targetAmount": 0,
             "targetDate": "2027-01-01",
             "plannedCumulative": 500,
+            "plannedProjection": 500,
             "confirmed": 0,
+            "initialAmount": 0,
             "achievementPercent": 0,
             "monthsElapsed": 1,
             "monthsRemaining": 12,
@@ -262,7 +261,10 @@ struct SavingsGoalProgressCodableTests {
             "originalTargetAmount": null,
             "originalCurrency": null,
             "targetCurrency": null,
-            "exchangeRate": null
+            "exchangeRate": null,
+            "cumulativeGap": 0,
+            "estimatedCompletion": null,
+            "months": []
         }
         """.utf8)
 

@@ -6,8 +6,8 @@ struct SpreadMonth: Identifiable, Hashable, Sendable {
     let year: Int
     let month: Int
 
-    /// Months since year 0 — a total order used for sorting and range maths.
-    var ordinal: Int { year * 12 + (month - 1) }
+    /// A total order used for sorting and range maths.
+    var ordinal: Int { BudgetPeriodCalculator.periodIndex(BudgetPeriod(month: month, year: year)) }
 
     var id: Int { ordinal }
 
@@ -21,7 +21,8 @@ struct SpreadMonth: Identifiable, Hashable, Sendable {
     var shortLabel: String { "\(Formatters.shortMonthName(for: month)) \(String(format: "%02d", year % 100))" }
 
     static func from(ordinal: Int) -> SpreadMonth {
-        SpreadMonth(year: ordinal / 12, month: ordinal % 12 + 1)
+        let period = BudgetPeriodCalculator.periodFromIndex(ordinal)
+        return SpreadMonth(year: period.year, month: period.month)
     }
 
     /// Every month from `start` through `end` inclusive, ascending.

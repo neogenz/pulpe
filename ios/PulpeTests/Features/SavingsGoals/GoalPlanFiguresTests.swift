@@ -32,12 +32,10 @@ struct GoalPlanFiguresTests {
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "voyage", status: .active, startDate: "2026-08-01", targetAmount: target,
-            targetDate: targetDate, plannedCumulative: 0, plannedProjection: 0, confirmed: confirmed,
-            initialAmount: initial, achievementPercent: 50, monthsElapsed: 5, monthsRemaining: 7,
+            startDate: "2026-08-01", targetAmount: target, targetDate: targetDate, plannedProjection: 0,
+            confirmed: confirmed, initialAmount: initial, achievementPercent: 50, monthsRemaining: 7,
             isOverdue: false, pace: 0, confirmedPace: confirmedPace, required: required, projected: nil,
-            paceStatus: nil, suggestCompletion: false, linkedLineCount: months.count,
-            originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+            suggestCompletion: false, linkedLineCount: months.count, months: months
         )
     }
 

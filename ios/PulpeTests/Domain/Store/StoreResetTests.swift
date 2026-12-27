@@ -29,7 +29,6 @@ struct StoreResetTests {
         #expect(store.syncingTransactionIds.isEmpty, "syncingTransactionIds must be empty after reset")
         #expect(store.syncingBudgetLineIds.isEmpty, "syncingBudgetLineIds must be empty after reset")
         #expect(store.error == nil, "error must be nil after reset")
-        #expect(store.isLoading == false, "isLoading must be false after reset")
     }
 
     @Test("CurrentMonthStore.reset() is idempotent")

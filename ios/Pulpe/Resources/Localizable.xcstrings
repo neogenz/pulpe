@@ -12633,28 +12633,6 @@
         }
       }
     },
-    "L'adresse n'est pas valide — vérifie le lien" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Adresse ist ungültig — prüf den Link"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The address is not valid — check the link"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'indirizzo non è valido — controlla il link"
-          }
-        }
-      }
-    },
     "L'authentification n'a pas fonctionné — réessaie" : {
       "localizations" : {
         "de" : {
@@ -15127,10 +15105,6 @@
         }
       }
     },
-    "Muted" : {
-      "localizations" : {},
-      "shouldTranslate" : false
-    },
     "Nature" : {
       "localizations" : {
         "de" : {
@@ -16952,10 +16926,6 @@
           }
         }
       }
-    },
-    "Prominent" : {
-      "localizations" : {},
-      "shouldTranslate" : false
     },
     "Provenance de l'épargne" : {
       "localizations" : {
@@ -19348,10 +19318,6 @@
           }
         }
       }
-    },
-    "Standard" : {
-      "localizations" : {},
-      "shouldTranslate" : false
     },
     "Suggestions" : {
       "localizations" : {
@@ -21897,10 +21863,6 @@
           }
         }
       }
-    },
-    "With icon + trailing" : {
-      "localizations" : {},
-      "shouldTranslate" : false
     },
     "XXXX-XXXX-XXXX-XXXX-..." : {
       "localizations" : {
