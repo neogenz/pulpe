@@ -1,12 +1,15 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import {
+  type BudgetLine,
+  buildComparison,
+  type Transaction,
+} from "pulpe-shared";
 import { AccessibilityInfo, Text } from "react-native";
 
 import { budgetLine } from "@/core/testing/budget-line";
 import { movement } from "@/core/testing/movement";
 import { contractAssets } from "@/core/testing/net-worth-accounts";
 
-import { buildComparison } from "../reconciliation";
 import {
   arrowed,
   money,

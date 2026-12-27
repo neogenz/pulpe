@@ -1,5 +1,9 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import type { SupportedCurrency } from "pulpe-shared";
+import type {
+  Comparison,
+  SuggestionRow,
+  SupportedCurrency,
+} from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -34,7 +38,7 @@ import {
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 
-import { type Comparison, plain, type SuggestionRow } from "../reconciliation";
+import { plain } from "../reconciliation";
 
 /** Above the app's 56dp rows: a suggestion carries a second line (spec.md §4.2). */
 const SUGGESTION_MIN_HEIGHT = 64;

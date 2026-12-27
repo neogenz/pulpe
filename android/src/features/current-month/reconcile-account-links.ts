@@ -1,24 +1,13 @@
 import {
-  type AccountLinkPlan,
   type AccountRow,
   type Asset,
   type BudgetLine,
   NAME_MAX_LENGTH,
   parseAccountAmount,
-  planAccountLinks as linkPlan,
 } from "pulpe-shared";
 
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 import type { FreeAccount } from "./reconcile-free-accounts";
-
-export {
-  type AccountLinkPlan,
-  type AccountRow,
-  isEmptyPlan,
-  NAME_MAX_LENGTH as ACCOUNT_NAME_MAX_LENGTH,
-  type RowsSummary,
-  summarizeRows,
-} from "pulpe-shared";
 
 export type RowSide = FreeAccount["side"];
 
@@ -92,17 +81,6 @@ export function comparedBalances(rows: AccountRow[]): AccountRow[] {
   return rows.filter(
     ({ amountText, side }) =>
       side === "own" && parseAccountAmount(amountText).status === "valid",
-  );
-}
-
-/** What finishing writes to « Mon patrimoine », against the accounts followed now. */
-export function planAccountLinks(
-  rows: AccountRow[],
-  accounts: Asset[],
-): AccountLinkPlan {
-  return linkPlan(
-    rows,
-    accounts.filter((asset) => asset.inPulpe).map((asset) => asset.id),
   );
 }
 

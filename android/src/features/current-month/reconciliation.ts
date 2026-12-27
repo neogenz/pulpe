@@ -6,13 +6,6 @@ import {
   type TransactionCreate,
 } from "pulpe-shared";
 
-export {
-  buildComparison,
-  type Comparison,
-  type SuggestionRow,
-  type TouchedRow,
-} from "pulpe-shared";
-
 /** Never a saving: the gap came in or went out, it was not set aside. */
 export type ReconciliationAdjustment = Exclude<
   ReconciliationVerdict,

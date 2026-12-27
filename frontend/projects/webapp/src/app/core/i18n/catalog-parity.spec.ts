@@ -181,10 +181,12 @@ describe('i18n catalogs', () => {
     const sources = webappSources();
     const prefixes = [...sources.matchAll(DYNAMIC_PREFIX)].map(([, p]) => p);
 
+    // Whole words, so a dead key that starts a longer one is still found.
+    const words = new Set(sources.match(/[\w.]+/g));
+
     const orphans = [...source.keys()].filter(
       (key) =>
-        !sources.includes(key) &&
-        !prefixes.some((prefix) => key.startsWith(prefix)),
+        !words.has(key) && !prefixes.some((prefix) => key.startsWith(prefix)),
     );
 
     // A key costs four translations, and an unused one costs them for nothing.

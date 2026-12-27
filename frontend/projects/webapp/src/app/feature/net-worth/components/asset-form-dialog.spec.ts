@@ -9,6 +9,7 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   buildAsset,
   CARTE_PRO,
@@ -85,12 +86,13 @@ describe('AssetFormDialog', () => {
         { provide: MAT_DIALOG_DATA, useValue: data },
         {
           provide: NetWorthStore,
-          useValue: {
+          useFactory: () => ({
+            netWorth: injectNetWorthResource(),
             categories: signal(categories),
             assets: signal(assets),
             addAsset,
             saveAsset,
-          },
+          }),
         },
         { provide: MatSnackBar, useValue: { open: openSnackBar } },
         {

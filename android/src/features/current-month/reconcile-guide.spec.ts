@@ -1,9 +1,6 @@
-import {
-  GUIDE_BEATS,
-  GUIDE_SCENES,
-  guideAction,
-  guideFigures,
-} from "./reconcile-guide";
+import { RECONCILE_GUIDE_SCENES } from "pulpe-shared";
+
+import { GUIDE_BEATS, guideAction, guideFigures } from "./reconcile-guide";
 
 describe("reconcile guide content", () => {
   it.each([
@@ -18,7 +15,7 @@ describe("reconcile guide content", () => {
   });
 
   it("brings the two totals together on the beat the figure swaps, then says so", () => {
-    for (const scene of GUIDE_SCENES) {
+    for (const scene of RECONCILE_GUIDE_SCENES) {
       expect(GUIDE_BEATS[scene].matched).toBeGreaterThan(
         GUIDE_BEATS[scene].swap,
       );

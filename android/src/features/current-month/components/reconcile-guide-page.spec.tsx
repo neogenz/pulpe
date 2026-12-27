@@ -1,11 +1,14 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { View } from "react-native";
 
 import { captureEvent } from "@/core/observability/analytics";
 import { BEAT_MS } from "@/core/ui/step-guide";
 
-import type { GuideSource } from "../reconcile-guide";
 import { plain } from "../reconciliation";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
 

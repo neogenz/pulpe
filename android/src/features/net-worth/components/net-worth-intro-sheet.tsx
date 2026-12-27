@@ -1,4 +1,10 @@
-import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  INTRO_STEPS,
+  introTotals,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, useTheme } from "react-native-paper";
@@ -36,11 +42,8 @@ import {
   countAt,
   INTRO_LAST_BEATS,
   INTRO_SAMPLE,
-  INTRO_STEPS,
-  introTotals,
   primaryAction,
   type IntroAction,
-  type IntroSource,
   type IntroStep,
 } from "../net-worth-intro";
 
@@ -49,7 +52,7 @@ export type IntroOutcome =
   | { kind: "skipped"; step: number };
 
 interface NetWorthIntroSheetProps {
-  source: IntroSource;
+  source: GuideSource;
   isEmpty: boolean;
   currency: SupportedCurrency;
   /** Fires once per opening; the parent unmounts the sheet. */

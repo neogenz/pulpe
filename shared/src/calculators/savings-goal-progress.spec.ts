@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { roundUpToCentime } from '../money.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
   PACE_TOLERANCE_PERCENT,
@@ -638,7 +639,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     });
 
     expect(progress.required).not.toBeNull();
-    expect(suggestion).toBe(Math.ceil(progress.required! * 100) / 100);
+    expect(suggestion).toBe(roundUpToCentime(progress.required!));
   });
 
   it('should be payDay-aware — a payDay before today shifts the current period forward', () => {
@@ -744,7 +745,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     });
 
     expect(progress.required).not.toBeNull();
-    expect(suggestion).toBe(Math.ceil(progress.required! * 100) / 100);
+    expect(suggestion).toBe(roundUpToCentime(progress.required!));
   });
 
   it('should return null on a non-positive target', () => {

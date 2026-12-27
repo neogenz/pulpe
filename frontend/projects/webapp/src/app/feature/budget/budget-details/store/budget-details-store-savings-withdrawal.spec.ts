@@ -92,18 +92,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
   let createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
   let deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;
 
-  const waitFor = async (
-    ready: () => boolean,
-    timeout = 1000,
-  ): Promise<void> => {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      if (ready()) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('store did not stabilize in time');
-  };
-
   // Swaps the loaded budget, then waits for the store to leave the default
   // fixture's deficit of 1000 behind.
   const reloadWith = async (
@@ -113,7 +101,9 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
       of(month),
     );
     store.reloadBudgetDetails();
-    await waitFor(() => store.savingsWithdrawalDeficit() !== 1000);
+    await vi.waitFor(() =>
+      expect(store.savingsWithdrawalDeficit()).not.toBe(1000),
+    );
   };
 
   beforeEach(async () => {
@@ -171,7 +161,7 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
     store = TestBed.inject(BudgetDetailsStore);
     store.setBudgetId(mockBudgetId);
     TestBed.tick();
-    await waitFor(() => store.budgetDetails() !== null);
+    await vi.waitFor(() => expect(store.budgetDetails()).not.toBeNull());
   });
 
   describe('createSavingsWithdrawal', () => {

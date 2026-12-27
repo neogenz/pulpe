@@ -1,11 +1,5 @@
 import { SEPARATED_GUIDE_STEPS } from "pulpe-shared";
 
-export {
-  type GuideSource as SeparatedGuideSource,
-  SEPARATED_GUIDE_SAMPLE,
-  SEPARATED_GUIDE_STEPS,
-  separatedGuideFigures,
-} from "pulpe-shared";
 export type SeparatedGuideStep = (typeof SEPARATED_GUIDE_STEPS)[number];
 
 /** The beat the last element of each scene enters on, so « Rejouer » waits for the end of its own scene. */

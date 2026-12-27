@@ -109,7 +109,7 @@ export interface ChartThemeColors {
   tooltipBg: string;
 }
 
-export function resolveChartThemeColors(doc: Document): ChartThemeColors {
+function resolveChartThemeColors(doc: Document): ChartThemeColors {
   const resolved = resolveColors(
     {
       income: 'var(--pulpe-financial-income)',

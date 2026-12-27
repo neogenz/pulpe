@@ -108,18 +108,6 @@ const recalcError = new ApiError(
 describe('BudgetDetailsStore — spread réalisé tracker', () => {
   let store: BudgetDetailsStore;
 
-  const waitFor = async (
-    ready: () => boolean,
-    timeout = 1000,
-  ): Promise<void> => {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      if (ready()) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('store did not stabilize in time');
-  };
-
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -177,11 +165,11 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
     // The viewed budget must load first — its period is the tracker reference.
     store.setBudgetId(mockBudgetId);
     TestBed.tick();
-    await waitFor(() => store.budgetDetails() !== null);
+    await vi.waitFor(() => expect(store.budgetDetails()).not.toBeNull());
 
     store.setSpreadGroupId('grp-1');
     TestBed.tick();
-    await waitFor(() => store.spreadOccurrences().length === 4);
+    await vi.waitFor(() => expect(store.spreadOccurrences()).toHaveLength(4));
   });
 
   it('counts closed + checked occurrences, using consumed when sub-transactions exist else the prévu', () => {

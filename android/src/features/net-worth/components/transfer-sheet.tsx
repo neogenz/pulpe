@@ -3,13 +3,28 @@ import {
   accountChoices,
   type AccountListRequest,
   type AssetHistoryTransfer,
+  canSubmitTransfer,
+  changeTransferFrom,
+  changeTransferTo,
+  crossSideDescription,
+  crossSideEffectItem,
+  crossSideTransactionCreate,
+  effectiveCrossSideKind,
   getBudgetPeriodForDate,
   isAccountOffered,
+  isBudgetToSeparatedDraft,
+  isCrossSideDraft,
+  NAME_MAX_LENGTH,
   type NetWorth,
   nameStartsWithVowel,
+  newTransferDraft,
   separatedAccountIds,
+  storedTransferDraft,
   type TransactionCreate,
+  transferCreateBody,
+  transferItems,
   transferToHint,
+  transferUpdateBody,
 } from "pulpe-shared";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -46,23 +61,6 @@ import {
 import { convertMovementAmount } from "@/features/transactions/movement-conversion";
 import { isUnsavedCreate } from "@/features/transactions/transaction-mutations";
 
-import {
-  canSubmitTransfer,
-  changeTransferFrom,
-  CROSS_SIDE_DESCRIPTION_MAX_LENGTH,
-  changeTransferTo,
-  crossSideDescription,
-  crossSideEffectItem,
-  crossSideTransactionCreate,
-  effectiveCrossSideKind,
-  isBudgetToSeparatedDraft,
-  isCrossSideDraft,
-  newTransferDraft,
-  storedTransferDraft,
-  transferCreateBody,
-  transferItems,
-  transferUpdateBody,
-} from "../transfer-draft";
 import { transferLabelText } from "../transfer-label";
 import {
   useCreateCrossSideTransfer,
@@ -542,7 +540,7 @@ export function TransferSheet({
                   onChangeText={(customDescription) =>
                     setDraft((current) => ({ ...current, customDescription }))
                   }
-                  maxLength={CROSS_SIDE_DESCRIPTION_MAX_LENGTH}
+                  maxLength={NAME_MAX_LENGTH}
                 />
                 {isMissingBudget && (
                   <FieldError visible>

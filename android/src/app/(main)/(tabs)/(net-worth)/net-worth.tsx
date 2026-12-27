@@ -1,4 +1,4 @@
-import type { Asset } from "pulpe-shared";
+import type { Asset, GuideSource } from "pulpe-shared";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -34,7 +34,6 @@ import {
   hasSeenNetWorthIntro,
   markNetWorthIntroSeen,
 } from "@/features/net-worth/net-worth-intro-gate";
-import type { IntroSource } from "@/features/net-worth/net-worth-intro";
 import {
   type AssetActions,
   AssetGroupCard,
@@ -127,7 +126,7 @@ export default function NetWorthScreen() {
   // The explainer opens by itself the first time the tab shows its content.
   // Tabs stay mounted: a load that lands after the user left must not cover another tab.
   const isFocused = useIsFocused();
-  const [requestedIntro, setRequestedIntro] = useState<IntroSource | null>(
+  const [requestedIntro, setRequestedIntro] = useState<GuideSource | null>(
     null,
   );
   const [hasSeenIntro, setHasSeenIntro] = useState(hasSeenNetWorthIntro);

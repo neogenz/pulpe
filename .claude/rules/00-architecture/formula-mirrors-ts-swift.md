@@ -8,6 +8,13 @@ paths:
   - "ios/Pulpe/Features/CurrentMonth/Reconciliation/ReconcileAccountsFlow+Comparison.swift"
   - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift"
   - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationSeparatedTests.swift"
+  - "ios/Pulpe/Features/NetWorth/AssetFormDraft.swift"
+  - "ios/Pulpe/Features/NetWorth/TransferFormDraft.swift"
+  - "ios/Pulpe/Features/NetWorth/TransferLabel.swift"
+  - "ios/Pulpe/Features/NetWorth/NetWorthSections.swift"
+  - "ios/PulpeTests/Features/NetWorth/AssetFormDraft*Tests.swift"
+  - "ios/PulpeTests/Features/NetWorth/TransferFormDraftTests.swift"
+  - "ios/PulpeTests/Features/NetWorth/NetWorthSectionsTests.swift"
 ---
 
 # Formula Mirrors (TypeScript ↔ Swift)
@@ -16,7 +23,7 @@ paths:
 
 `shared/src/calculators/` is the source of truth for every business formula.
 Eight of its files have a hand-written Swift twin in `ios/Pulpe/Domain/Formulas/`.
-The account reconciliation and comparison calculators have a feature-local twin in their flow.
+The account reconciliation, the comparison, the account form, the transfer form and the groups of « Mon patrimoine » have a feature-local twin.
 
 **Changing a formula on one side is a change on BOTH sides, plus both test suites, in the same commit.** A silent divergence does not fail any build: web and iOS simply display two different amounts for the same account, and nobody finds out until a user does.
 
@@ -34,6 +41,9 @@ The account reconciliation and comparison calculators have a feature-local twin 
 | `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`, `MovementEffect+Transfer.swift`       |
 | `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift`            |
 | `shared/src/calculators/account-comparison.ts`     | `ios/Pulpe/Features/CurrentMonth/Reconciliation/ReconcileAccountsFlow+Comparison.swift` |
+| `shared/src/calculators/asset-form.ts`             | `ios/Pulpe/Features/NetWorth/AssetFormDraft.swift`                                      |
+| `shared/src/calculators/transfer-form.ts`          | `ios/Pulpe/Features/NetWorth/TransferFormDraft.swift`, `TransferLabel.swift`            |
+| `shared/src/calculators/net-worth-groups.ts`       | `ios/Pulpe/Features/NetWorth/NetWorthSections.swift`                                    |
 
 The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Likewise the value rules of `account-value.ts` that `movement-effect.ts` reads are private helpers of `MovementEffect.swift` (the transfer rules, `transferSign`, `transferCounts` and `transferredSince`, of `MovementEffect+Transfer.swift`). The transfer specs `account-sides-transfer.spec.ts` and `movement-effect-transfer.spec.ts` have the twins `AccountSidesTransferTests` and `MovementEffectTransferTests`. The French « d' » before an account name, `nameStartsWithVowel` (`account-sides.ts`), is `AccountSides.nameStartsWithVowel(_:)` in `AccountSides+Transfer.swift`; the server's transfer label reads the TS one. Grep the function name across both trees before assuming it has no twin.
 
@@ -52,7 +62,7 @@ Do not extend the doctrine. A **new** formula belongs server-side unless it must
 ## Checklist for any formula change
 
 1. Edit the TypeScript calculator + its `*.spec.ts`.
-2. Edit the Swift twin + its suite in `ios/PulpeTests/Domain/Formulas/`, or `ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift` and `AccountReconciliationSeparatedTests.swift` beside it for reconciliation.
+2. Edit the Swift twin + its suite in `ios/PulpeTests/Domain/Formulas/`, or `ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift` and `AccountReconciliationSeparatedTests.swift` beside it for reconciliation, or the suite of the same name in `ios/PulpeTests/Features/NetWorth/` for the forms and the groups.
 3. Give both suites the **same numeric fixture**, so a divergence shows up as a failing assertion and not as a reading exercise.
 4. Watch each new assertion fail once: break the line it covers on its side (flip an operator, drop a term), see it red, then restore. An assertion that stays green under the break proves nothing, however plausible it reads.
 5. Run both: `cd shared && pnpm test` and the iOS `PulpeTests` target.

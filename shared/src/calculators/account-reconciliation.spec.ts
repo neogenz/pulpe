@@ -123,6 +123,9 @@ describe('summarizeRows', () => {
 
     expect(summarizeRows([own('4000'), owe('800')])).toEqual(expected);
     expect(summarizeRows([own('4000'), owe('-800')])).toEqual(expected);
+    expect(
+      summarizeRows([own('3000'), own('1000'), owe('750'), owe('-50')]),
+    ).toEqual(expected);
     expect(summarizeRows([own('4000')]).hasOwe).toBe(false);
   });
 });
