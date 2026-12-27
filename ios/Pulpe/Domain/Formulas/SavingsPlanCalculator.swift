@@ -24,16 +24,6 @@ enum SavingsPlanCalculator {
         let month: Int
         let year: Int
         let amount: Decimal
-
-        init(
-            month: Int,
-            year: Int,
-            amount: Decimal
-        ) {
-            self.month = month
-            self.year = year
-            self.amount = amount
-        }
     }
 
     /// A timeline month enriched with its simulated figures.
@@ -106,7 +96,7 @@ enum SavingsPlanCalculator {
         var attainedPeriod: BudgetPeriod?
 
         for month in timeline {
-            let key = periodKey(month: month.month, year: month.year)
+            let key = BudgetPeriodCalculator.periodIndex(month.period)
             let isContributive = isContributivePlanMonth(month)
             let movement = resolveMonthMovement(
                 month: month,
@@ -189,7 +179,7 @@ enum SavingsPlanCalculator {
         let adjustmentsByKey = latestAdjustmentsByPeriod(adjustments)
         let contributiveKeys = Set(timeline
             .filter(isContributivePlanMonth)
-            .map { periodKey(month: $0.month, year: $0.year) })
+            .map { BudgetPeriodCalculator.periodIndex($0.period) })
         guard adjustmentsByKey.keys.allSatisfy(contributiveKeys.contains) else {
             throw SimulationError.adjustmentTargetsLockedOrGapMonth
         }
@@ -200,7 +190,7 @@ enum SavingsPlanCalculator {
         _ adjustments: [Adjustment]
     ) -> [Int: Adjustment] {
         Dictionary(
-            adjustments.map { (periodKey(month: $0.month, year: $0.year), $0) },
+            adjustments.map { (BudgetPeriodCalculator.periodIndex(BudgetPeriod(month: $0.month, year: $0.year)), $0) },
             uniquingKeysWith: { _, latest in latest }
         )
     }
@@ -228,14 +218,14 @@ extension SavingsPlanCalculator {
     ) -> RedistributeResult {
         let pinnedByKey = latestAdjustmentsByPeriod(pinnedAdjustments)
         let openMonths = timeline.filter { isContributivePlanMonth($0) }
-        let openUnpinned = openMonths.filter { pinnedByKey[periodKey(month: $0.month, year: $0.year)] == nil }
+        let openUnpinned = openMonths.filter { pinnedByKey[BudgetPeriodCalculator.periodIndex($0.period)] == nil }
 
         // Only open months are adjusted, so the simulation cannot throw: nil means no target.
         guard let gap = try? simulate(
             timeline: timeline,
             targetAmount: targetAmount,
             adjustments: openMonths.map { month in
-                pinnedByKey[periodKey(month: month.month, year: month.year)]
+                pinnedByKey[BudgetPeriodCalculator.periodIndex(month.period)]
                     ?? Adjustment(month: month.month, year: month.year, amount: 0)
             },
             initialAmount: initialAmount
@@ -377,11 +367,10 @@ extension SavingsPlanCalculator {
             BudgetPeriodCalculator.periodForDate($0, payDayOfMonth: payDayOfMonth)
         }
         let target = BudgetPeriodCalculator.periodForDate(targetDate, payDayOfMonth: payDayOfMonth)
-        let currentIndex = periodKey(month: current.month, year: current.year)
-        let startIndex = start.map { periodKey(month: $0.month, year: $0.year) } ?? currentIndex
+        let currentIndex = BudgetPeriodCalculator.periodIndex(current)
+        let startIndex = start.map(BudgetPeriodCalculator.periodIndex) ?? currentIndex
         let effectiveStartIndex = max(currentIndex, startIndex)
-        let monthsRemaining = periodKey(month: target.month, year: target.year)
-            - effectiveStartIndex + 1
+        let monthsRemaining = BudgetPeriodCalculator.periodIndex(target) - effectiveStartIndex + 1
         guard monthsRemaining > 0, targetAmount > 0 else { return nil }
         let remaining = targetAmount.rounded(2) - initialAmount.rounded(2)
         guard remaining > 0 else { return nil }
@@ -390,12 +379,6 @@ extension SavingsPlanCalculator {
         var roundedCents = Decimal()
         NSDecimalRound(&roundedCents, &rawCents, 0, .up)
         return roundedCents / Decimal(centsPerUnit)
-    }
-
-    // MARK: - Helpers
-
-    private static func periodKey(month: Int, year: Int) -> Int {
-        year * 12 + month
     }
 }
 

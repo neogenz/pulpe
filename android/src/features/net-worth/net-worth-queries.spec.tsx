@@ -200,8 +200,7 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
 
     expect(createTransaction).toHaveBeenCalledWith(payload);
     expect(filtersSeen).toContainEqual({ queryKey: netWorthKeys.all });
-    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.details() });
-    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.list() });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.all });
     expect(filtersSeen).toContainEqual({ queryKey: goalKeys.all });
   });
 
@@ -241,7 +240,7 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
 
     expect(fetchTransaction).toHaveBeenCalledWith(payload.id);
     expect(saved).toBe(written);
-    expect(invalidated).toContainEqual(budgetKeys.details());
+    expect(invalidated).toContainEqual(budgetKeys.all);
   });
 });
 

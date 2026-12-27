@@ -1,41 +1,32 @@
 import {
-  type Tag,
-  type TagCreate,
   tagCreateSchema,
   tagListResponseSchema,
   tagResponseSchema,
-  type TagUpdate,
   tagUpdateSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function fetchTags(): Promise<Tag[]> {
-  return api
-    .get(ENDPOINTS.tags, tagListResponseSchema)
-    .then((response) => response.data);
+export async function fetchTags() {
+  return (await api.get(ENDPOINTS.tags, tagListResponseSchema)).data;
 }
 
-export function createTag(name: string): Promise<Tag> {
-  return api
-    .post<
-      { data: Tag },
-      TagCreate
-    >(ENDPOINTS.tags, { name }, tagResponseSchema, tagCreateSchema)
-    .then((response) => response.data);
+export async function createTag(name: string) {
+  return (
+    await api.post(ENDPOINTS.tags, { name }, tagResponseSchema, tagCreateSchema)
+  ).data;
 }
 
-export function renameTag(input: {
-  tagId: string;
-  name: string;
-}): Promise<Tag> {
-  return api
-    .patch<
-      { data: Tag },
-      TagUpdate
-    >(ENDPOINTS.tag(input.tagId), { name: input.name }, tagResponseSchema, tagUpdateSchema)
-    .then((response) => response.data);
+export async function renameTag(input: { tagId: string; name: string }) {
+  return (
+    await api.patch(
+      ENDPOINTS.tag(input.tagId),
+      { name: input.name },
+      tagResponseSchema,
+      tagUpdateSchema,
+    )
+  ).data;
 }
 
 /**

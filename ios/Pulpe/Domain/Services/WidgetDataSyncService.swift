@@ -216,12 +216,12 @@ actor WidgetDataSyncService {
         )
         .map { item in
             switch item {
-            case .transaction(let transaction, _):
+            case .transaction(let transaction):
                 return WidgetToPointItem(
                     id: transaction.id, origin: .movement, name: transaction.name,
                     amount: transaction.amount, kind: transaction.kind, expectedDay: nil, isChecked: false
                 )
-            case .budgetLine(let line, _):
+            case .budgetLine(let line):
                 return WidgetToPointItem(
                     id: line.id, origin: .forecast, name: line.name, amount: line.amount, kind: line.kind,
                     expectedDay: checkingDays[line.id].map {

@@ -79,7 +79,7 @@ describe("landing dictionaries", () => {
       for (const [path, value] of leaves(translation)) {
         assert.doesNotMatch(
           value,
-          /[  ]/,
+          /[\u202f\u00a0]/,
           `${code} : « ${path} » porte une insécable française`,
         );
       }

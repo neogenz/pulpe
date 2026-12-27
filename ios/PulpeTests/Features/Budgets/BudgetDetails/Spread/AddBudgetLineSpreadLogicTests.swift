@@ -256,7 +256,7 @@ struct AddBudgetLineSpreadLogicTests {
             name: "X",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 
@@ -340,7 +340,7 @@ struct AddBudgetLineSpreadLogicTests {
             spreadGroupId: UUID(),
             lines: [TestDataFactory.createBudgetLine(id: "s-0", kind: .saving)],
             createdBudgets: [TestDataFactory.createBudget(id: "b-0")],
-            skippedMonths: [SpreadSkippedMonth(month: 1, year: 2026)]
+            skippedMonths: [BudgetPeriod(month: 1, year: 2026)]
         )
 
         #expect(
@@ -373,7 +373,7 @@ struct AddBudgetLineSpreadLogicTests {
             TestDataFactory.createBudget(id: "budget-\(index)")
         }
         let skipped = (0..<skippedCount).map { index in
-            SpreadSkippedMonth(month: index + 1, year: 2026)
+            BudgetPeriod(month: index + 1, year: 2026)
         }
         return BudgetLineSpreadResponse(
             spreadGroupId: groupId,

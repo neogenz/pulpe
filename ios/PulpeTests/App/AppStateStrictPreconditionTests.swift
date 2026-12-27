@@ -20,12 +20,12 @@ struct AppStateStrictPreconditionTests {
             keychain: StubBiometricKeychain(initial: false),
             defaults: StubBiometricDefaults(initial: false)
         )
-        return AppState(
+        return AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: destination),
             biometricPreferenceStore: store,
             biometricCapability: { true },
             biometricAuthenticate: onAuthenticate ?? { }
-        )
+        ))
     }
 
     // MARK: - completePinEntry: only valid from .needsPinEntry
@@ -156,7 +156,6 @@ struct AppStateStrictPreconditionTests {
 
         #expect(sut.authState == .authenticated)
         #expect(await spy.callCount() == 0, "Direct authenticated path must not trigger biometric enrollment")
-        #expect(sut.enrollmentPolicy.lastDecision == .skip(.sourceNotEligible))
     }
 }
 

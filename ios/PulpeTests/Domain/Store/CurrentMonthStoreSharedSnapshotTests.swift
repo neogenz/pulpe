@@ -44,7 +44,6 @@ struct CurrentMonthStoreSharedSnapshotTests {
         )
         coordinator.bind(
             budgetListStore: BudgetListStore(),
-            dashboardStore: DashboardStore(),
             currentMonthStore: accueil,
             savingsGoalStore: SavingsGoalStore(),
             assetStore: AssetStore()
@@ -102,7 +101,7 @@ struct CurrentMonthStoreSharedSnapshotTests {
         #expect(accueil.adoptSharedSnapshotIfFresh(), "Setup: the accueil's TTL is fresh")
 
         let otherRow = TestDataFactory.createTransaction(id: "tx-other", budgetId: other.id)
-        await coordinator.dispatch(.addTransaction(otherRow))
+        coordinator.addTransaction(otherRow)
 
         #expect(accueil.transactions.map(\.id) == ["tx-a", "tx-b"], "Untouched")
         // Stale: the next load reads the shared entry again instead of being skipped.

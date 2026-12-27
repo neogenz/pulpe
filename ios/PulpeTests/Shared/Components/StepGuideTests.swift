@@ -49,4 +49,27 @@ struct StepGuideTests {
         #expect(IntroTimeline.sceneDuration(step: 0) < IntroTimeline.sceneDuration(step: 2))
         #expect(SeparatedGuideTimeline.sceneDuration(step: 0) < SeparatedGuideTimeline.sceneDuration(step: 1))
     }
+
+    /// The parent marks the guide seen on the one end of an opening: every exit must produce it, first.
+    @MainActor
+    @Test("every exit ends the opening once", arguments: [
+        // The final button, then the view disappears.
+        [ReconcileGuideOutcome.completed, .skipped],
+        // « Passer » or the close button, then the view disappears.
+        [.skipped, .skipped],
+        // A swipe down: only the disappearance reports.
+        [.skipped],
+    ])
+    func everyExitEndsTheOpeningOnce(exits: [ReconcileGuideOutcome]) {
+        let opening = stepGuideEmissions(source: .auto, outcomes: exits)
+        #expect(opening.counted.first == true)
+        #expect(!opening.counted.dropFirst().contains(true))
+        #expect(opening.sent.map(\.event) == [ReconcileGuideOutcome.viewedEvent, exits[0].event])
+    }
+
+    @Test func scenesAreSettledFromTheFirstFrameUnderReduceMotion() {
+        #expect(ReconcileGuideTimeline(isPlaying: false, reduceMotion: true).isSettled)
+        #expect(!ReconcileGuideTimeline(isPlaying: false, reduceMotion: false).isSettled)
+        #expect(ReconcileGuideTimeline(isPlaying: true, reduceMotion: false).isSettled)
+    }
 }

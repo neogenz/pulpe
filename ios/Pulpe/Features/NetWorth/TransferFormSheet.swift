@@ -28,8 +28,7 @@ struct TransferFormSheet: View {
     @State private var errorMessage: String?
     @State private var isConfirmingDelete = false
     @State private var now = Date()
-    @State private var targetLedger: MonthLedger?
-    @State private var loadedBudgetId: String?
+    @State private var target: (budgetId: String, ledger: MonthLedger)?
     @State private var convertedAmount: Decimal?
     @State private var hasConversionFailed = false
     @State private var isSubmitting = false
@@ -102,12 +101,12 @@ struct TransferFormSheet: View {
 
     private var effect: MovementImpact? {
         if isCrossSide {
-            guard let targetLedger, loadedBudgetId == targetBudgetId, let baseAmount = crossSideBaseAmount else {
+            guard let target, target.budgetId == targetBudgetId, let baseAmount = crossSideBaseAmount else {
                 return nil
             }
             return draft.crossSideEffect(
                 accounts: accounts,
-                ledger: store.informing(targetLedger, flagEnabled: true),
+                ledger: store.informing(target.ledger, flagEnabled: true),
                 baseAmount: baseAmount,
                 now: now
             )
@@ -366,44 +365,35 @@ private extension TransferFormSheet {
 
     func loadTargetBudgetDetails() async {
         guard let budgetId = targetBudgetId else {
-            targetLedger = nil
-            loadedBudgetId = nil
-            return
-        }
-        if let cached = BudgetDetailCache.shared.get(budgetId: budgetId) {
-            targetLedger = MonthLedger(
-                lines: cached.budgetLines,
-                transactions: cached.transactions,
-                rollover: cached.budget.rollover ?? 0,
-                sides: LedgerSides(sections: cached.separatedAccounts)
-            )
-            loadedBudgetId = budgetId
+            target = nil
             return
         }
         do {
-            let details = try await BudgetService.shared.getBudgetWithDetails(id: budgetId)
-            try Task.checkCancellation()
-            let sections = details.separatedAccounts ?? []
-            BudgetDetailCache.shared.store(
-                budgetId: budgetId,
-                budget: details.budget,
-                budgetLines: details.budgetLines,
-                transactions: details.transactions,
-                separatedAccounts: sections
-            )
-            targetLedger = MonthLedger(
-                lines: details.budgetLines,
-                transactions: details.transactions,
-                rollover: details.budget.rollover ?? 0,
-                sides: LedgerSides(sections: sections)
-            )
-            loadedBudgetId = budgetId
+            let entry = try await budgetEntry(budgetId)
+            target = (budgetId, MonthLedger(
+                lines: entry.budgetLines,
+                transactions: entry.transactions,
+                rollover: entry.budget.rollover ?? 0,
+                sides: LedgerSides(sections: entry.separatedAccounts)
+            ))
         } catch where error.isCancellationOrURLCancellation {
             // Superseded by another month selection.
         } catch {
-            targetLedger = nil
-            loadedBudgetId = nil
+            target = nil
         }
+    }
+
+    func budgetEntry(_ budgetId: String) async throws -> BudgetDetailCache.CachedEntry {
+        if let cached = BudgetDetailCache.shared.get(budgetId: budgetId) { return cached }
+        let details = try await BudgetService.shared.getBudgetWithDetails(id: budgetId)
+        try Task.checkCancellation()
+        return BudgetDetailCache.shared.store(
+            budgetId: budgetId,
+            budget: details.budget,
+            budgetLines: details.budgetLines,
+            transactions: details.transactions,
+            separatedAccounts: details.separatedAccounts
+        )
     }
 
     func refreshCrossSideConversion() async {
@@ -439,15 +429,12 @@ private extension TransferFormSheet {
                 if let body = draft.updateBody(now: now) { try await store.updateTransfer(id: stored.id, body) }
             } else if isCrossSide {
                 guard let budgetId = targetBudgetId, let amount = draft.amount else { return }
-                let conversion: CurrencyConversion? = if needsFx {
-                    try await CurrencyConversionService.shared.convert(
-                        amount: amount,
-                        from: currency,
-                        to: baseCurrency
-                    )
-                } else {
-                    nil
-                }
+                // Converted again rather than read from the preview, whose figure may be the previous amount's.
+                let conversion = try await CurrencyConversionService.shared.convert(
+                    amount: amount,
+                    from: currency,
+                    to: baseCurrency
+                )
                 guard let body = draft.crossSideTransactionCreate(
                     accounts: accounts,
                     budgetId: budgetId,

@@ -4,18 +4,12 @@ import SwiftUI
 struct ToastView: View {
     let toast: ToastManager.Toast
     let onDismiss: () -> Void
-    let onUndo: (() -> Void)?
+    var onUndo: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var offset: CGFloat = DesignTokens.Control.toastTravel
     @State private var opacity: Double = 0
-
-    init(toast: ToastManager.Toast, onDismiss: @escaping () -> Void, onUndo: (() -> Void)? = nil) {
-        self.toast = toast
-        self.onDismiss = onDismiss
-        self.onUndo = onUndo
-    }
 
     private var accessibilitySummary: String {
         if let detail = toast.detail, !detail.isEmpty {

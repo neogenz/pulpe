@@ -15,7 +15,7 @@ struct AppStateSocialAuthTests {
     func crossUserBiometric_staleKey_rejected() async {
         let validateCalled = AtomicFlag()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(lastUsedEmail: "old-apple@privaterelay.appleid.com"),
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
@@ -26,7 +26,7 @@ struct AppStateSocialAuthTests {
                 validateCalled.set()
                 return false
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         sut.hasReturningUser = true
@@ -48,7 +48,7 @@ struct AppStateSocialAuthTests {
     func crossUserBiometric_noKey_noServerCall() async {
         let validateCalled = AtomicFlag()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(lastUsedEmail: "old-apple@privaterelay.appleid.com"),
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
@@ -59,7 +59,7 @@ struct AppStateSocialAuthTests {
                 validateCalled.set()
                 return false
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         sut.hasReturningUser = true

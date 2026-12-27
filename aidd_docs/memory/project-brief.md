@@ -1,7 +1,7 @@
 # Project Brief
 
 ## What it is
-- Pulpe is French-language personal-budget planning for Swiss residents on web and native iOS, built for non-experts.
+- Pulpe is personal-budget planning for Swiss residents, in French, German, English and Italian, on web and native iOS, with an Android app in closed test, built for non-experts.
 
 ## Why it exists
 - Planning ahead and a clear “Disponible à dépenser” reduce budget anxiety compared with reactive accounting.

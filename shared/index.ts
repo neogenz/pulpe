@@ -6,6 +6,7 @@ export * from './src/calculators/account-value.js';
 export * from './src/calculators/balance-trajectory.js';
 export * from './src/calculators/budget-formulas.js';
 export * from './src/calculators/budget-period.js';
+export * from './src/calculators/budget-sections.js';
 export * from './src/calculators/movement-effect.js';
 export * from './src/calculators/savings-goal-periods.js';
 export * from './src/calculators/savings-goal-plan.js';

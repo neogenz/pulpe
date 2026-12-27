@@ -18,14 +18,6 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
     // MARK: - Computed Properties
 
     var monthYear: String {
-        formatted(with: Formatters.monthYear)
-    }
-
-    var shortMonthYear: String {
-        formatted(with: Formatters.shortMonthYear)
-    }
-
-    private func formatted(with formatter: DateFormatter) -> String {
         var components = DateComponents()
         components.month = month
         components.year = year
@@ -34,14 +26,7 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
         guard let date = Calendar.current.date(from: components) else {
             return "\(month)/\(year)"
         }
-        return formatter.string(from: date).capitalized
-    }
-
-    var isCurrentMonth: Bool {
-        let now = Date()
-        let calendar = Calendar.current
-        return month == calendar.component(.month, from: now) &&
-               year == calendar.component(.year, from: now)
+        return Formatters.monthYear.string(from: date).capitalized
     }
 
     /// Payday-aware check: uses BudgetPeriodCalculator when payDay > 1
@@ -51,19 +36,13 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Create/Update DTOs
+// MARK: - Create DTOs
 
 struct BudgetCreate: Encodable {
     let month: Int
     let year: Int
     let description: String
     let templateId: String
-}
-
-struct BudgetUpdate: Encodable {
-    var description: String?
-    var month: Int?
-    var year: Int?
 }
 
 struct BudgetGenerate: Encodable, Sendable {
@@ -75,20 +54,10 @@ struct BudgetGenerate: Encodable, Sendable {
 
 struct BudgetGenerateResponse: Decodable, Sendable {
     let budgets: [Budget]
-    let skippedMonths: [BudgetGenerateSkippedPeriod]
-}
-
-struct BudgetGenerateSkippedPeriod: Decodable, Equatable, Sendable {
-    let month: Int
-    let year: Int
+    let skippedMonths: [BudgetPeriod]
 }
 
 // MARK: - Response Types
-
-struct BudgetDetailsResponse: Decodable {
-    let success: Bool
-    let data: BudgetDetails
-}
 
 /// The movements of one separated account for the month (PUL-389). They are kept out of
 /// `budgetLines` and `transactions`, which every budget total reads.
@@ -107,10 +76,6 @@ struct EarlierSeparatedMonth: Decodable, Equatable, Sendable {
     let month: Int
     let year: Int
     let separatedAccounts: [SeparatedAccountMovements]
-}
-
-struct EarlierSeparatedMovementsResponse: Decodable {
-    let data: [EarlierSeparatedMonth]
 }
 
 struct BudgetDetails: Decodable {
@@ -136,14 +101,7 @@ struct DriftHistory: Codable, Equatable, Sendable {
     let driftProfile: [Decimal]
 }
 
-struct BudgetExportResponse: Decodable {
-    let success: Bool
-    let data: BudgetExportData
-}
-
 struct BudgetExportData: Decodable {
-    let exportDate: String
-    let totalBudgets: Int
     let budgets: [BudgetWithDetails]
 }
 
@@ -215,29 +173,13 @@ extension BudgetWithDetails {
 /// Used for dashboard and lists to avoid fetching full budget details
 struct BudgetSparse: Decodable, Identifiable, Sendable, Hashable {
     let id: String
-    let month: Int?
-    let year: Int?
-    let totalExpenses: Decimal?
-    let totalSavings: Decimal?
-    let totalIncome: Decimal?
-    let remaining: Decimal?
-    let rollover: Decimal?
-
-    var emotionState: BudgetFormulas.EmotionState {
-        BudgetFormulas.emotionState(
-            remaining: remaining,
-            totalIncome: totalIncome,
-            totalExpenses: totalExpenses,
-            rollover: rollover
-        )
-    }
-
-    var isCurrentMonth: Bool {
-        let now = Date()
-        let calendar = Calendar.current
-        return month == calendar.component(.month, from: now) &&
-               year == calendar.component(.year, from: now)
-    }
+    var month: Int?
+    var year: Int?
+    var totalExpenses: Decimal?
+    var totalSavings: Decimal?
+    var totalIncome: Decimal?
+    var remaining: Decimal?
+    var rollover: Decimal?
 
     /// Payday-aware check: uses BudgetPeriodCalculator when payDay > 1
     func isCurrentPeriod(payDayOfMonth: Int?) -> Bool {
@@ -245,56 +187,16 @@ struct BudgetSparse: Decodable, Identifiable, Sendable, Hashable {
         let currentPeriod = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
         return month == currentPeriod.month && year == currentPeriod.year
     }
-
-    init(
-        id: String,
-        month: Int? = nil,
-        year: Int? = nil,
-        totalExpenses: Decimal? = nil,
-        totalSavings: Decimal? = nil,
-        totalIncome: Decimal? = nil,
-        remaining: Decimal? = nil,
-        rollover: Decimal? = nil
-    ) {
-        self.id = id
-        self.month = month
-        self.year = year
-        self.totalExpenses = totalExpenses
-        self.totalSavings = totalSavings
-        self.totalIncome = totalIncome
-        self.remaining = remaining
-        self.rollover = rollover
-    }
-
-    init(from budget: Budget) {
-        self.id = budget.id
-        self.month = budget.month
-        self.year = budget.year
-        self.totalExpenses = nil
-        self.totalSavings = nil
-        self.totalIncome = nil
-        self.remaining = budget.remaining ?? 0
-        self.rollover = budget.rollover
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(String.self, forKey: .id)
-        month = try container.decodeIfPresent(Int.self, forKey: .month)
-        year = try container.decodeIfPresent(Int.self, forKey: .year)
-        totalExpenses = try container.decodeIfPresent(Decimal.self, forKey: .totalExpenses)
-        totalSavings = try container.decodeIfPresent(Decimal.self, forKey: .totalSavings)
-        totalIncome = try container.decodeIfPresent(Decimal.self, forKey: .totalIncome)
-        remaining = try container.decodeIfPresent(Decimal.self, forKey: .remaining)
-        rollover = try container.decodeIfPresent(Decimal.self, forKey: .rollover)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, month, year, totalExpenses, totalSavings, totalIncome, remaining, rollover
-    }
 }
 
-struct BudgetSparseListResponse: Decodable {
-    let success: Bool
-    let data: [BudgetSparse]
+extension BudgetSparse {
+    init(from budget: Budget) {
+        self.init(
+            id: budget.id,
+            month: budget.month,
+            year: budget.year,
+            remaining: budget.remaining ?? 0,
+            rollover: budget.rollover
+        )
+    }
 }

@@ -13,16 +13,15 @@ import Testing
 ///   - a single frozen `exchangeRate` + single `perMonthOriginalAmount` cover the
 ///     whole spread; FX keys are absent for a same-currency spread.
 ///
-/// Response decoding lives in `BudgetLineSpreadResponseTests`; shared fixtures
-/// (`BudgetLineSpreadFixtures.makeAPIClient()`, canned JSON, `SpreadRequestRecorder`)
-/// live in `BudgetLineSpreadTestFixtures`.
+/// Response decoding lives in `BudgetLineSpreadResponseTests`; the canned JSON and
+/// `DecodedSpreadBody` live in `BudgetLineSpreadTestFixtures`.
 @Suite("BudgetLineService.createSpread contract", .serialized)
 struct BudgetLineSpreadRequestTests {
     // MARK: - Request body: per-month amount + one month ref per selected month
 
     @Test
     func createSpread_postsPerMonthAmountAndOneRefPerSelectedMonth() async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -32,13 +31,13 @@ struct BudgetLineSpreadRequestTests {
         let calculator = await SpreadCalculator(anchorMonth: 11, anchorYear: 2026)
         await calculator.setEnd(SpreadMonth(year: 2027, month: 1)) // Nov, Dec, Jan
         let months = await calculator.selectedMonths.map {
-            SpreadMonthRef(year: $0.year, month: $0.month)
+            BudgetPeriod(month: $0.month, year: $0.year)
         }
         let body = BudgetLineSpreadCreate(
             name: "Impôts", kind: .expense, mode: .perMonth, months: months, perMonthAmount: 80
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
@@ -47,7 +46,7 @@ struct BudgetLineSpreadRequestTests {
         #expect(request.httpMethod == "POST")
         #expect(request.url?.path == "/budget-lines/spread")
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         #expect(decoded.kind == "expense")
         #expect(decoded.name == "Impôts")
         #expect(decoded.mode == "perMonth")
@@ -65,7 +64,7 @@ struct BudgetLineSpreadRequestTests {
         (TransactionKind.saving, "saving"),
     ])
     func createSpread_serializesSpreadableKind(kind: TransactionKind, expected: String) async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -76,16 +75,16 @@ struct BudgetLineSpreadRequestTests {
             name: "Épargne",
             kind: kind,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 200
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         #expect(decoded.kind == expected)
     }
 
@@ -93,7 +92,7 @@ struct BudgetLineSpreadRequestTests {
 
     @Test
     func createSpread_sendsOneFrozenExchangeRateAndOnePerMonthOriginalAmount() async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -105,7 +104,7 @@ struct BudgetLineSpreadRequestTests {
         let calculator = await SpreadCalculator(anchorMonth: 1, anchorYear: 2026)
         await calculator.setEnd(SpreadMonth(year: 2026, month: 3)) // 3 months
         let months = await calculator.selectedMonths.map {
-            SpreadMonthRef(year: $0.year, month: $0.month)
+            BudgetPeriod(month: $0.month, year: $0.year)
         }
         let body = BudgetLineSpreadCreate(
             name: "Assurance",
@@ -119,12 +118,12 @@ struct BudgetLineSpreadRequestTests {
             exchangeRate: Decimal(string: "0.93")
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         // Exactly ONE exchangeRate + ONE perMonthOriginalAmount at request level (FX figé).
         #expect(decoded.exchangeRate == Decimal(string: "0.93"))
         #expect(decoded.perMonthOriginalAmount == 100)
@@ -138,7 +137,7 @@ struct BudgetLineSpreadRequestTests {
 
     @Test
     func createSpread_totalMode_serializesTotalAmountAndOmitsPerMonth() async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -150,19 +149,19 @@ struct BudgetLineSpreadRequestTests {
             kind: .expense,
             mode: .total,
             months: [
-                SpreadMonthRef(year: 2026, month: 6),
-                SpreadMonthRef(year: 2026, month: 7),
-                SpreadMonthRef(year: 2026, month: 8),
+                BudgetPeriod(month: 6, year: 2026),
+                BudgetPeriod(month: 7, year: 2026),
+                BudgetPeriod(month: 8, year: 2026),
             ],
             totalAmount: 90
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         #expect(decoded.mode == "total")
         #expect(decoded.totalAmount == 90)
         // Per-month + FX keys are omitted (auto-synth Encodable drops nil).
@@ -177,7 +176,7 @@ struct BudgetLineSpreadRequestTests {
 
     @Test
     func createSpread_omitsFXFieldsForSameCurrencySpread() async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -188,16 +187,16 @@ struct BudgetLineSpreadRequestTests {
             name: "Loyer ponctuel",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 500
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         #expect(decoded.exchangeRate == nil)
         #expect(decoded.originalCurrency == nil)
         #expect(decoded.targetCurrency == nil)
@@ -210,7 +209,7 @@ struct BudgetLineSpreadRequestTests {
 
     @Test
     func createSpread_sendsClientSpreadGroupIdUnderTheSpreadGroupIdKey() async throws {
-        let recorder = SpreadRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), BudgetLineSpreadFixtures.successResponseData())
@@ -222,17 +221,17 @@ struct BudgetLineSpreadRequestTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80,
             spreadGroupId: groupId
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let _: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        let decoded = try #require(recorder.decodedBody)
+        let decoded = try recorder.decodeBody(as: DecodedSpreadBody.self)
         // The idempotency key rides on the wire under the `spreadGroupId` JSON key.
         #expect(decoded.spreadGroupId == groupId)
     }

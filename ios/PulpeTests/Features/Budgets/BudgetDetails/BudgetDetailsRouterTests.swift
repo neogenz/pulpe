@@ -113,7 +113,7 @@ struct BudgetDetailsRouterTests {
         #expect(page.sheet?.id == "realizedBalance")
         #expect(tab.sheet == nil)
 
-        page.dismissSheet()
+        page.sheet = nil
         page.takeSheet(from: tab, for: "november")
         #expect(page.sheet == nil)
     }
@@ -145,7 +145,7 @@ struct BudgetDetailsRouterTests {
         #expect(folded.router.sheet?.id == "realizedBalance")
 
         // Closed on the folded page, it stays closed once unfolded again.
-        folded.router.dismissSheet()
+        folded.router.sheet = nil
         let unfoldedAgain = loadedPage("december")
         tab.keepSheet(on: unfoldedAgain, isBesideList: true)
         #expect(unfoldedAgain.router.sheet == nil)

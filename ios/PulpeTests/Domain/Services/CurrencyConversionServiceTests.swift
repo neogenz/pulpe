@@ -4,12 +4,6 @@ import Testing
 
 @Suite(.serialized)
 struct CurrencyConversionServiceTests {
-    private let baseURL: URL
-
-    init() {
-        self.baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-    }
-
     // MARK: - Decimal rounding
 
     @Test
@@ -101,18 +95,7 @@ struct CurrencyConversionServiceTests {
     // MARK: - Helpers
 
     private func makeSUT(cacheDuration: TimeInterval = 86400) -> CurrencyConversionService {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-
-        let apiClient = APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-
-        return CurrencyConversionService(apiClient: apiClient, cacheDuration: cacheDuration)
+        CurrencyConversionService(apiClient: makeInterceptedAPIClient(), cacheDuration: cacheDuration)
     }
 
     private static func rateHandler(

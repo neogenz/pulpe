@@ -53,12 +53,6 @@ final class OnboardingBootstrapper {
         }
     }
 
-    func setPendingData(_ data: BudgetTemplateCreateFromOnboarding?, signupMethod: String?) {
-        pendingOnboardingData = data
-        pendingSignupMethod = data == nil ? nil : signupMethod
-        if data == nil { pendingCurrency = nil }
-    }
-
     func setPendingData(
         _ data: BudgetTemplateCreateFromOnboarding?,
         signupMethod: String?,

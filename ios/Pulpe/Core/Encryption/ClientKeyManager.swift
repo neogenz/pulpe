@@ -42,14 +42,12 @@ actor ClientKeyManager {
 
     private var cachedClientKeyHex: String?
     private let keychainManager: KeychainManager
-    private let biometricService: BiometricService
 
     /// Coalescing task to prevent concurrent keychain reads
     private var resolveTask: Task<String?, Never>?
 
-    init(keychainManager: KeychainManager = .shared, biometricService: BiometricService = .shared) {
+    init(keychainManager: KeychainManager = .shared) {
         self.keychainManager = keychainManager
-        self.biometricService = biometricService
     }
 
     // MARK: - Query

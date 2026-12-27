@@ -22,12 +22,6 @@ enum SavingsGoalPaceStatus: String, Decodable, Sendable, Equatable {
 /// `SavingsGoal.swift`. `targetDate` stays a `String` for the same reason
 /// `SavingsGoal.targetDate` does (bare `YYYY-MM-DD`, not a datetime).
 struct SavingsGoalProgress: Decodable, Sendable, Equatable {
-    /// Miroir Swift de `PACE_TOLERANCE_PERCENT`
-    /// (`shared/src/calculators/savings-goal-progress.ts`) — la bande relative
-    /// ±5 % du verdict de rythme serveur. Toute comparaison de rythmes côté
-    /// affichage doit pointer ici, jamais un littéral.
-    static let paceTolerancePercent: Decimal = 5
-
     let goalId: String
     let status: SavingsGoalStatus
     let startDate: String?
@@ -74,9 +68,6 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     /// Monthly plan timeline, ancrage → cible inclusive. Empty when the goal has
     /// no linked line (or when the server gates `months` behind `?include=`).
     let months: [SavingsGoalPlanMonth]
-    /// `plannedCumulative − confirmed` — signed, never clamped. Neutral info
-    /// (RG-002): a positive gap is a pointing lag, not an alert.
-    let cumulativeGap: Decimal
     /// Attainment period at the confirmed pace, or `nil` (PAUSED / no pace /
     /// degenerate horizon). PayDay-aware `{month, year}` — format via the period.
     let estimatedCompletion: BudgetPeriod?
@@ -155,7 +146,6 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
         targetCurrency: SupportedCurrency?,
         exchangeRate: Decimal?,
         months: [SavingsGoalPlanMonth] = [],
-        cumulativeGap: Decimal = 0,
         estimatedCompletion: BudgetPeriod? = nil
     ) {
         self.goalId = goalId
@@ -183,7 +173,6 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
         self.targetCurrency = targetCurrency
         self.exchangeRate = exchangeRate
         self.months = months
-        self.cumulativeGap = cumulativeGap
         self.estimatedCompletion = estimatedCompletion
     }
 
@@ -191,7 +180,7 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
 
     /// Custom decode so the PUL-12+ plan fields stay tolerant of absence: an
     /// older cached payload — or a future `?include=months` gating (§4.2) — decodes
-    /// with an empty timeline and a zero gap instead of failing the whole progress.
+    /// with an empty timeline instead of failing the whole progress.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         goalId = try container.decode(String.self, forKey: .goalId)
@@ -222,7 +211,6 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
         targetCurrency = try container.decodeIfPresent(SupportedCurrency.self, forKey: .targetCurrency)
         exchangeRate = try container.decodeIfPresent(Decimal.self, forKey: .exchangeRate)
         months = try container.decodeIfPresent([SavingsGoalPlanMonth].self, forKey: .months) ?? []
-        cumulativeGap = try container.decodeIfPresent(Decimal.self, forKey: .cumulativeGap) ?? 0
         estimatedCompletion = try container.decodeIfPresent(BudgetPeriod.self, forKey: .estimatedCompletion)
     }
 
@@ -232,6 +220,6 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
         case monthsElapsed, monthsRemaining, isOverdue
         case pace, confirmedPace, required, projected, paceStatus, suggestCompletion, linkedLineCount
         case originalTargetAmount, originalCurrency, targetCurrency, exchangeRate
-        case months, cumulativeGap, estimatedCompletion
+        case months, estimatedCompletion
     }
 }

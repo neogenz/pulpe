@@ -19,19 +19,12 @@ enum AccountReconciliation {
     /// One row of the accounts step. Lives only in the mounted flow: never persisted,
     /// never synced, never sent to analytics.
     struct Account: Identifiable, Equatable, Sendable {
-        let id: UUID
-        var label: String
-        var amountText: String
+        var id = UUID()
+        var label = ""
+        var amountText = ""
         /// The « Je dois » side: the decimal pad has no minus key, so a balance that counts against the
         /// user (an overdraft, but also a credit card's spending to come) is said explicitly.
-        var isOwed: Bool
-
-        init(id: UUID = UUID(), label: String = "", amountText: String = "", isOwed: Bool = false) {
-            self.id = id
-            self.label = label
-            self.amountText = amountText
-            self.isOwed = isOwed
-        }
+        var isOwed = false
 
         /// The switch only ever makes a balance negative: a pasted minus stays one.
         var amount: Amount {

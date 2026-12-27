@@ -53,7 +53,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
             transactionService: service
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord?.dispatch(.addTransaction(tx))
+        coord?.addTransaction(tx)
 
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord?.dispatch(.softDeleteTransaction(tx, ctx))
@@ -132,13 +132,13 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
             transactionService: service
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         // A reload races the undo window and re-injects the not-yet-deleted row.
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
         #expect(coord.dataStore.transactions.count == 1)
 
         toastManager.dismiss()
@@ -196,7 +196,7 @@ struct BudgetDetailsCoordinatorNavFlushTests {
         let toastManager = ToastManager()
         let coord = BudgetDetailsCoordinator(budgetId: "month-a", transactionService: service)
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
@@ -216,7 +216,7 @@ struct BudgetDetailsCoordinatorNavFlushTests {
         let toastManager = ToastManager()
         let coord = BudgetDetailsCoordinator(budgetId: "month-a", transactionService: service)
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))

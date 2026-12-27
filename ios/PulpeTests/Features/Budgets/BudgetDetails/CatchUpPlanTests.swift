@@ -104,7 +104,7 @@ struct CatchUpPlanTests {
             )
         )
         let state = BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
         #expect(state.consumptionByLineId["carreleur"]?.available == -500)
 
@@ -126,7 +126,7 @@ struct CatchUpPlanTests {
             TestDataFactory.createTransaction(id: "t-courses", budgetLineId: "courses", amount: 150)
         )
         let state = BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
         #expect(state.canCatchUp)
     }

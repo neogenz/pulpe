@@ -21,7 +21,7 @@ ios/Pulpe/
 │   └── Background/         # BackgroundTaskService
 ├── Domain/                 # Business logic
 │   ├── Models/             # Sendable structs (Budget, Transaction, BudgetLine)
-│   ├── Store/              # StoreProtocol, feature stores
+│   ├── Store/              # Feature stores, CachedLoader
 │   ├── Services/           # Actor-based services (BudgetService, etc.)
 │   └── Formulas/           # Pure calculation functions
 ├── Features/               # UI organized by feature
@@ -37,7 +37,7 @@ ios/Pulpe/
 │   ├── Extensions/         # Date, Decimal, String extensions
 │   ├── Formatters/         # Currency, date formatters
 │   └── Styles/             # Button, text styles
-└── Resources/              # Assets, Lottie animations
+└── Resources/              # Assets, string catalog, fonts
 ```
 
 ## Dependency Flow
@@ -63,39 +63,40 @@ Shared/  ───────▶ Domain/ (display components may consume domain
 
 ## Store Pattern (Global State)
 
-Global stores in `Domain/Store/`, implement `StoreProtocol`:
+Global stores in `Domain/Store/`, with the same four cache functions (`reset()` runs at sign-out):
 
 ```swift
 @Observable @MainActor
-final class CurrentMonthStore: StoreProtocol {
+final class CurrentMonthStore {
     private(set) var contentState: ContentState = .idle
     private(set) var budget: Budget?
     private(set) var transactions: [Transaction] = []
     private(set) var error: APIError?
 
-    // StoreProtocol requirements, derived rather than stored
+    // Derived rather than stored
     var isLoading: Bool { contentState == .loading }
-    var hasError: Bool { contentState == .failed }
 
     private let budgetService: BudgetService
 
     func loadIfNeeded() async   // Smart cache (30s TTL)
     func forceRefresh() async   // Bypass cache
     func invalidateCache()      // Mark stale → next loadIfNeeded() refetches
+    func reset()                // Forget everything at sign-out
 }
 ```
 
 **Key rules:**
 - Always `@Observable @MainActor final class`
 - `private(set)` all published state
-- Implement `StoreProtocol` for cache management
+- A store whose load is one plain read delegates freshness, cancellation, `isLoading` and `error` to a `CachedLoader` (`TagStore`, `AssetStore`, `SavingsGoalStore`)
+- Reset it in `LiveSessionDataResetter`, or the next account signed in on the device sees its data
 - Constructor injection, `.shared` defaults
 - Inject via `.environment()` in views
 
 **Cross-store invalidation (PUL-270):**
 - Any mutation surface whose data overlaps an app-scoped store MUST call that store's `invalidateCache()` after the mutation — otherwise the TTL silently serves stale aggregates on the next screen.
 - A surface states ONE fact ("I mutated budget data") through a single `onMutation: (@MainActor () -> Void)?` seam fired by its mutation choke point — never a hand-enumerated store list at each mutation site. Wiring lives at app level (`PulpeApp.init`) or in the view's `.task` (`coordinator.bind(...)`).
-- Existing seams: `BudgetDataStore.onMutation` (fired by `syncCache()`), `CurrentMonthStore.onMutation` (fired by amount-changing mutations; toggles don't change aggregates).
+- Existing seams: `BudgetDataStore.onMutation` (fired by `syncCache()`), `CurrentMonthStore.onMutation` (fired by `addTransaction`; toggles change no aggregate).
 
 ## ViewModel Pattern (Feature-Level State)
 
@@ -127,7 +128,7 @@ final class TemplateDetailsViewModel {
 - Owned by view via `@State private var viewModel`
 - Use when feature needs local state beyond global store
 - A page body renders exactly one of loading / failed / loaded through a `switch` on a content enum (`CurrentMonthStore.ContentState`, `BudgetDetailsScreenState.Content`, `TemplateDetailsViewModel.Content`), never through `if` chains on booleans: a container that renders nothing never runs its modifiers, `.task` included, so the load never starts.
-- **Ceiling**: a single ViewModel stops holding once **all five** criteria in `budget-details-feature-architecture.md` are met at once — then split into Stores + Projector + Coordinator + Router. Meeting one or two is not enough; that rule says so and warns against over-engineering. `Features/Budgets/BudgetDetails` went through that split, and `PulpeTests/Architecture/BudgetDetailsArchitectureTests.swift` keeps the monolithic `BudgetDetailsViewModel.swift` from coming back — leaf-sheet ViewModels still live in the folder.
+- **Ceiling**: a single ViewModel stops holding once **all five** criteria in `budget-details-feature-architecture.md` are met at once — then split into Stores + Projector + Coordinator + Router. Meeting one or two is not enough; that rule says so and warns against over-engineering. `Features/Budgets/BudgetDetails` went through that split, so its rule 10 forbids a monolithic `BudgetDetailsViewModel` — leaf-sheet ViewModels still live in the folder.
 
 ## Service Pattern (Data Access)
 
@@ -216,8 +217,6 @@ struct BudgetListView: View {
 | Don't | Do |
 |-------|-----|
 | `class` for services | `actor` for thread safety |
-| `ObservableObject` + `@Published` | `@Observable @MainActor` |
-| `@StateObject` / `@ObservedObject` | `@State` / `@Environment` |
 | Public mutable state in stores | `private(set)` for all state |
 | Models as classes | Models as `Sendable` structs |
 | ViewModel in separate file | Co-locate ViewModel in view file (split out past SwiftLint's `file_length` warning at 500 lines; inside `Features/Budgets/BudgetDetails` the cap is 350 lines per file, asserted by `PulpeTests/Architecture/BudgetDetailsArchitectureTests.swift`) |

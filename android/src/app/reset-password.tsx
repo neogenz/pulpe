@@ -60,7 +60,7 @@ type Phase =
  * mid-flow. Mirrors `ResetPasswordFlowView` on iOS, whose sheet lives above the
  * navigation state for the same reason.
  *
- * The routing decision itself mirrors `ResetPasswordDeepLinkPolicy`: defer
+ * The routing decision itself mirrors `DeepLinkHandler` on iOS: defer
  * while the session is still loading, run the flow when signed out, ignore the
  * link when a real session is already open — consuming it would swap the
  * signed-in user out from under them.

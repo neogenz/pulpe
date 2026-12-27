@@ -380,16 +380,18 @@ struct SavingsGoalCodableTests {
 
     @Test("TemplateLineUpdateWithId tri-states the link (bulk-propagate path)")
     func templateLineUpdateWithId_triState() throws {
-        let unset = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", name: "Épargne"))
-        #expect(unset["savingsGoalId"] == nil)
+        var update = TemplateLineUpdate(name: "Épargne", tagIds: [])
+        let unset = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(Set(unset.keys) == ["id", "name", "tagIds"], "the id sits beside the fields, in one flat object")
+        #expect(unset["id"] as? String == "tl-1")
 
-        var untag = TemplateLineUpdateWithId(id: "tl-1")
-        untag.savingsGoalId = .some(nil)
-        #expect(try encodedObject(untag)["savingsGoalId"] is NSNull)
+        update.savingsGoalId = .some(nil)
+        let untag = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(untag["savingsGoalId"] is NSNull)
 
-        var tag = TemplateLineUpdateWithId(id: "tl-1")
-        tag.savingsGoalId = .some("goal-9")
-        #expect(try encodedObject(tag)["savingsGoalId"] as? String == "goal-9")
+        update.savingsGoalId = .some("goal-9")
+        let tag = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(tag["savingsGoalId"] as? String == "goal-9")
     }
 
     @Test("TemplateLineCreate omits link when nil, sends id when set")

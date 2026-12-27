@@ -20,7 +20,7 @@ struct PulpeApp: App {
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
     @State private var budgetListStore: BudgetListStore
-    @State private var dashboardStore: DashboardStore
+    @State private var dashboardStore = DashboardStore()
     @State private var userSettingsStore: UserSettingsStore
     @State private var savingsGoalStore: SavingsGoalStore
     @State private var tagStore: TagStore
@@ -38,7 +38,6 @@ struct PulpeApp: App {
         let appState = AppState()
         let currentMonthStore = CurrentMonthStore()
         let budgetListStore = BudgetListStore()
-        let dashboardStore = DashboardStore()
         let userSettingsStore = UserSettingsStore()
         let savingsGoalStore = SavingsGoalStore()
         let tagStore = TagStore()
@@ -48,7 +47,6 @@ struct PulpeApp: App {
         appState.sessionDataResetter = LiveSessionDataResetter(
             currentMonthStore: currentMonthStore,
             budgetListStore: budgetListStore,
-            dashboardStore: dashboardStore,
             userSettingsStore: userSettingsStore,
             savingsGoalStore: savingsGoalStore,
             tagStore: tagStore,
@@ -56,13 +54,12 @@ struct PulpeApp: App {
             featureFlagsStore: featureFlagsStore
         )
 
-        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore, assetStore)
+        Self.wireStores(currentMonthStore, budgetListStore, savingsGoalStore, assetStore)
         Self.wireCurrencyPersistence(appState, userSettingsStore)
 
         _appState = State(initialValue: appState)
         _currentMonthStore = State(initialValue: currentMonthStore)
         _budgetListStore = State(initialValue: budgetListStore)
-        _dashboardStore = State(initialValue: dashboardStore)
         _userSettingsStore = State(initialValue: userSettingsStore)
         _savingsGoalStore = State(initialValue: savingsGoalStore)
         _tagStore = State(initialValue: tagStore)
@@ -72,7 +69,6 @@ struct PulpeApp: App {
             appState: appState,
             currentMonthStore: currentMonthStore,
             budgetListStore: budgetListStore,
-            dashboardStore: dashboardStore,
             onAppOpened: { [weak appState] in Self.recordActiveDay(for: appState) }
         ))
 

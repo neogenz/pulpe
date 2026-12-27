@@ -1,31 +1,27 @@
+import { PageShell } from "@/components/PageShell";
 import { Container, MarkerDraw, SignupCta, StickyCTA } from "@/components/ui";
 import {
-  Header,
   Hero,
   HowItWorks,
   Testimonials,
   Platforms,
   WhyFree,
-  Footer,
 } from "@/components/sections";
-import type { Dictionary } from "@/content/dictionary";
+import { getDictionary } from "@/content/dictionary";
 import type { Locale } from "@/lib/i18n";
 
-export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
+export async function Home({ locale }: { locale: Locale }) {
+  const dict = await getDictionary(locale);
   const home = dict.home;
 
   return (
     <div className="bg-background">
-      <a
-        href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:bg-primary focus-visible:text-on-primary focus-visible:px-4 focus-visible:py-2 focus-visible:rounded-lg"
+      <PageShell
+        locale={locale}
+        route="/"
+        home
+        footerLinks={<Platforms dict={home.platforms} locale={locale} />}
       >
-        {dict.common.skipToContent}
-      </a>
-
-      <Header dict={dict.header} locale={locale} home />
-
-      <main id="main-content" tabIndex={-1}>
         <Hero
           dict={home.hero}
           yearBoardDict={home.yearBoard}
@@ -57,16 +53,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
             </div>
           </Container>
         </section>
-      </main>
-
-      <Footer
-        dict={dict.footer}
-        language={dict.language}
-        locale={locale}
-        route="/"
-      >
-        <Platforms dict={home.platforms} locale={locale} />
-      </Footer>
+      </PageShell>
       <MarkerDraw />
       <StickyCTA
         label={home.stickyCta}

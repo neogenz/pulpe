@@ -90,13 +90,7 @@ struct FeutreBoardWordingTests {
 
     @Test("« au total » stays under the figure once it is typed (V2 « Nouvelle prévision »)")
     func amountCaptionStaysUnderTypedFigure() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let source = try String(
-            contentsOf: root.appendingPathComponent("Pulpe/Features/Budgets/BudgetDetails/AddBudgetLineSheet.swift"),
-            encoding: .utf8
-        )
+        let source = try SourceFile.read("Pulpe/Features/Budgets/BudgetDetails/AddBudgetLineSheet.swift")
         #expect(source.contains("caption: amountCaption"))
     }
 

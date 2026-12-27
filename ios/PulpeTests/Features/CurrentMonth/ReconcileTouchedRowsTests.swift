@@ -228,7 +228,7 @@ struct ReconcileTouchedRowsTests {
             items: [], transactions: [checkedEssence], budgetLines: [],
             syncingTransactionIds: [], syncingBudgetLineIds: [],
             toggle: { item in
-                if case .transaction(let transaction, _) = item { received = transaction.isChecked }
+                if case .transaction(let transaction) = item { received = transaction.isChecked }
                 return true
             }
         )

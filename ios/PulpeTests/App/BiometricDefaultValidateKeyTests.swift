@@ -13,21 +13,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BiometricDefaultValidateKeyTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
     private let clientKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
     private func makeValidateClosure() -> @Sendable (String) async -> Bool {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        let apiClient = APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-auth-token" },
-            clientKeyProvider: { self.clientKey }
-        )
-        let encryptionAPI = EncryptionAPI(apiClient: apiClient)
-        return BiometricManager.defaultValidateKey(encryptionAPI)
+        let apiClient = makeInterceptedAPIClient(token: "test-auth-token", clientKey: clientKey)
+        return BiometricManager.defaultValidateKey(EncryptionAPI(apiClient: apiClient))
     }
 
     /// RED before the fix (the wrapped `APIError.networkError` falls into `catch { return false }`).

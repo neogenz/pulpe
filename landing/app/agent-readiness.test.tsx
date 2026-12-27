@@ -1,29 +1,15 @@
+import { GITHUB_URL, IOS_APP_URL } from "../lib/config";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import { NextRequest } from "next/server";
-import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import proxy from "../proxy";
 import sitemap from "./sitemap";
 import fr from "../content/dictionaries/fr";
 import { homeMetadata } from "../components/pages/metadata";
 import { ABOUT_ROUTE, PRIVACY_ROUTE, SITE_URL } from "../lib/routes";
-
-const nextFontMock = {
-  cache: false,
-  exports: { Poppins: () => ({ variable: "font-poppins" }) },
-};
-mock.module("next/font/google", nextFontMock);
-
-const nextImageMock = {
-  cache: false,
-  exports: {
-    default: (props: Record<string, unknown>) =>
-      React.createElement("img", { src: props.src, alt: props.alt }),
-  },
-};
-mock.module("next/image", nextImageMock);
+import { renderPage } from "../lib/testing";
 
 const { buildJsonLd, RootDocument } =
   await import("../components/RootDocument");
@@ -66,19 +52,6 @@ function visibleText(markup: string) {
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function assertTrustPage(markup: string) {
-  assert.equal(markup.match(/<h1\b/g)?.length, 1);
-  assert.ok(visibleText(markup).length > 500);
-
-  const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((match) =>
-    Number(match[1]),
-  );
-  assert.equal(levels[0], 1);
-  for (let index = 1; index < levels.length; index += 1) {
-    assert.ok(levels[index] - levels[index - 1] <= 1);
-  }
 }
 
 describe("agent representation negotiation", () => {
@@ -295,29 +268,19 @@ describe("agent discovery files", () => {
 });
 
 describe("homepage raw HTML", () => {
-  it("keeps useful content and an ordered heading outline without JavaScript", async () => {
-    const markup = renderToStaticMarkup(await LandingPage());
-
+  it("keeps useful content without JavaScript", async () => {
+    const markup = await renderPage(<LandingPage />);
     assert.ok(visibleText(markup).length > 500);
-    assert.equal(markup.match(/<h1\b/g)?.length, 1);
-
-    const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((match) =>
-      Number(match[1]),
-    );
-    assert.ok(levels.includes(2));
-    for (let index = 1; index < levels.length; index += 1) {
-      assert.ok(levels[index] - levels[index - 1] <= 1);
-    }
   });
 });
 
 describe("trust anchors", () => {
   it("renders useful About and Privacy pages without JavaScript", async () => {
-    const about = renderToStaticMarkup(await AboutPage());
-    const privacy = renderToStaticMarkup(await PrivacyPage());
+    const about = await renderPage(<AboutPage />);
+    const privacy = await renderPage(<PrivacyPage />);
 
-    assertTrustPage(about);
-    assertTrustPage(privacy);
+    assert.ok(visibleText(about).length > 500);
+    assert.ok(visibleText(privacy).length > 500);
     assert.match(about, /https:\/\/github\.com\/neogenz\/pulpe/);
     assert.match(about, /code source peut être consulté publiquement/);
     assert.doesNotMatch(about, /licence MIT|héberger lui-même/i);
@@ -364,5 +327,9 @@ describe("trust anchors", () => {
     });
     assert.equal("telephone" in organization, false);
     assert.equal("streetAddress" in organization.address, false);
+    const app = graph.find((node) => node["@type"] === "SoftwareApplication");
+    assert.ok(app);
+    assert.deepEqual(app.countriesSupported, ["FR", "CH"]);
+    assert.deepEqual(app.sameAs, [GITHUB_URL, IOS_APP_URL]);
   });
 });

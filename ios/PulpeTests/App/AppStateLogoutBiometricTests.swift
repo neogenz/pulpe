@@ -18,14 +18,14 @@ struct AppStateLogoutBiometricTests {
     func logout_biometricEnabled_signsOutAndDisablesBiometric() async throws {
         let signOutCalled = AtomicFlag()
         let user = UserInfo(id: "user-1", email: "test@pulpe.app", firstName: "Max")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(
                 destination: .authenticated(needsRecoveryKeyConsent: false)
             ),
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             biometricCapability: { true },
             performSignOut: { _ in signOutCalled.set() }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -45,11 +45,11 @@ struct AppStateLogoutBiometricTests {
         UserDefaults.standard.set(true, forKey: Self.hasLaunchedBeforeKey)
         defer { UserDefaults.standard.removeObject(forKey: Self.hasLaunchedBeforeKey) }
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -60,10 +60,10 @@ struct AppStateLogoutBiometricTests {
 
     @Test("System logout preserves the Face ID preference without usable credentials")
     func systemLogout_preservesPreferenceAndClearsCredentials() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             performSignOut: { _ in }
-        )
+        ))
         await sut.bootstrap()
         sut.biometricCredentialsAvailable = true
 
@@ -76,9 +76,9 @@ struct AppStateLogoutBiometricTests {
 
     @Test("startRecovery sets manual biometric retry flag")
     func startRecovery_setsManualRetryFlag() {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         sut.startRecovery()
 
@@ -88,9 +88,9 @@ struct AppStateLogoutBiometricTests {
 
     @Test("cancelRecovery clears manual biometric retry flag")
     func cancelRecovery_clearsManualRetryFlag() {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         UserDefaults.standard.set(true, forKey: Self.manualBiometricRetryRequiredKey)
         sut.cancelRecovery()
@@ -102,12 +102,12 @@ struct AppStateLogoutBiometricTests {
     @Test("completeRecovery clears manual biometric retry flag")
     func completeRecovery_clearsManualRetryFlag() async {
         let user = UserInfo(id: "recovery-user", email: "recovery@pulpe.app", firstName: "Recovery")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
             ),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         await sut.resolvePostAuth(user: user)
         sut.startRecovery()
@@ -120,9 +120,9 @@ struct AppStateLogoutBiometricTests {
 
     @Test("enterSignupFlow clears pending onboarding data")
     func enterSignupFlow_clearsPendingOnboardingData() {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
         sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding(name: "Stale Onboarding Data")
 
         sut.enterSignupFlow()
@@ -136,7 +136,7 @@ struct AppStateLogoutBiometricTests {
         let deleteCalled = AtomicFlag()
         let signOutScope = AtomicProperty<SignOutScope?>(nil)
         let keychain = AppStateTestFactory.keychainStore(lastUsedEmail: user.email)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             postAuthResolver: MockPostAuthResolver(
                 destination: .authenticated(needsRecoveryKeyConsent: false)
@@ -144,14 +144,10 @@ struct AppStateLogoutBiometricTests {
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             deleteAccountRequest: {
                 deleteCalled.set()
-                return DeleteAccountResponse(
-                    success: true,
-                    message: "scheduled",
-                    scheduledDeletionAt: "2026-03-01T00:00:00Z"
-                )
+                return DeleteAccountResponse()
             },
             performSignOut: { scope in signOutScope.set(scope) }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -185,9 +181,9 @@ struct AppStateLogoutBiometricTests {
         let onboardingState = OnboardingState()
         onboardingState.firstName = "TestUser"
         onboardingState.saveToStorage()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         sut.enterSignupFlow()
 

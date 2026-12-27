@@ -53,8 +53,8 @@ Use these French terms consistently:
 | Code | French (UI) |
 |------|-------------|
 | `budget_lines` | Previsions |
-| `fixed` | Recurrent |
-| `one_off` | Prevu |
+| `fixed` | Mensuel |
+| `one_off` | Ponctuel |
 | `transaction` | Reel |
 | `income` | Revenu |
 | `expense` | Depense |

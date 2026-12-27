@@ -24,8 +24,6 @@ final class AppRuntimeCoordinator {
     private let appState: AppState
     private let currentMonthStore: CurrentMonthStore
     private let budgetListStore: BudgetListStore
-    private let dashboardStore: DashboardStore
-    private let widgetSyncViewModel: WidgetSyncViewModel
     private let onAppOpened: @MainActor () -> Void
     private var foregroundTask: Task<Void, Never>?
     @ObservationIgnored private var hasRequestedVisibleStartup = false
@@ -35,15 +33,11 @@ final class AppRuntimeCoordinator {
         appState: AppState,
         currentMonthStore: CurrentMonthStore,
         budgetListStore: BudgetListStore,
-        dashboardStore: DashboardStore,
-        widgetSyncViewModel: WidgetSyncViewModel = WidgetSyncViewModel(),
         onAppOpened: @escaping @MainActor () -> Void = {}
     ) {
         self.appState = appState
         self.currentMonthStore = currentMonthStore
         self.budgetListStore = budgetListStore
-        self.dashboardStore = dashboardStore
-        self.widgetSyncViewModel = widgetSyncViewModel
         self.onAppOpened = onAppOpened
     }
 
@@ -131,7 +125,13 @@ final class AppRuntimeCoordinator {
         AnalyticsService.shared.flush()
         appState.handleEnterBackground()
         if appState.authState == .authenticated {
-            Task { await widgetSyncViewModel.syncWidgetData() }
+            Task {
+                do {
+                    try await BackgroundTaskService.shared.refreshWidgetData()
+                } catch {
+                    Logger.sync.error("AppRuntimeCoordinator: widget refresh failed - \(error)")
+                }
+            }
             BackgroundTaskService.shared.scheduleWidgetRefresh()
         }
     }
@@ -151,8 +151,7 @@ final class AppRuntimeCoordinator {
             if appState.authState == .authenticated {
                 async let r1: Void = currentMonthStore.loadIfNeeded()
                 async let r2: Void = budgetListStore.loadIfNeeded()
-                async let r3: Void = dashboardStore.loadIfNeeded()
-                _ = await (r1, r2, r3)
+                _ = await (r1, r2)
             }
         }
     }

@@ -12,7 +12,7 @@ flowchart LR
   start -->|landing page| landing["actions/03-landing.md"]
   roster --> refresh
   refresh --> done([inspected PNGs pass the gate])
-  landing --> webp([WebP in landing/public/app])
+  landing --> webp([WebP in landing/public/screenshots])
 ```
 
 ## Transversal rules

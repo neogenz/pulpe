@@ -59,11 +59,6 @@ actor TemplateService: TemplateServicing {
         return response.data.template
     }
 
-    /// Update a template
-    func updateTemplate(id: String, data: BudgetTemplateUpdate) async throws -> BudgetTemplate {
-        try await apiClient.request(.template(id: id), body: data, method: .patch)
-    }
-
     /// Delete a template
     func deleteTemplate(id: String) async throws {
         try await apiClient.requestVoid(.template(id: id), method: .delete)
@@ -100,11 +95,6 @@ actor TemplateService: TemplateServicing {
         try await apiClient.request(.templateLine(templateId: templateId, lineId: lineId), body: data, method: .patch)
     }
 
-    /// Delete a template line
-    func deleteTemplateLine(templateId: String, lineId: String) async throws {
-        try await apiClient.requestVoid(.templateLine(templateId: templateId, lineId: lineId), method: .delete)
-    }
-
     /// Bulk update template lines with optional propagation
     func bulkUpdateTemplateLines(
         templateId: String, operations: TemplateLinesBulkOperations
@@ -122,11 +112,5 @@ actor TemplateService: TemplateServicing {
     func getDefaultTemplate() async throws -> BudgetTemplate? {
         let templates = try await getAllTemplates()
         return templates.first { $0.isDefaultTemplate }
-    }
-
-    /// Check if template limit is reached
-    func isTemplateLimitReached() async throws -> Bool {
-        let templates = try await getAllTemplates()
-        return templates.count >= AppConfiguration.maxTemplates
     }
 }

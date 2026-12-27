@@ -25,7 +25,6 @@ struct AppRuntimeCoordinatorTests {
             appState: appState,
             currentMonthStore: CurrentMonthStore(),
             budgetListStore: BudgetListStore(),
-            dashboardStore: DashboardStore(),
             onAppOpened: onAppOpened
         )
     }
@@ -98,7 +97,7 @@ struct AppRuntimeCoordinatorTests {
     // MARK: - Privacy Shield: Activation
 
     @Test func scenePhaseActive_thenBackground_activatesPrivacyShield_whenAuthenticated() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
 
@@ -108,7 +107,7 @@ struct AppRuntimeCoordinatorTests {
     }
 
     @Test func scenePhaseActive_thenInactive_doesNotActivatePrivacyShield_whenAuthenticated() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
 
@@ -118,7 +117,7 @@ struct AppRuntimeCoordinatorTests {
     }
 
     @Test func scenePhaseActive_thenBackground_activatesPrivacyShield_whenNeedsPinEntry() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await appState.resolvePostAuth(user: testUser)
         // authState is now .needsPinEntry
         let sut = makeCoordinator(appState: appState)
@@ -129,7 +128,7 @@ struct AppRuntimeCoordinatorTests {
     }
 
     @Test func scenePhaseInactive_thenBackground_activatesPrivacyShield_whenAuthenticated() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
 
@@ -164,7 +163,7 @@ struct AppRuntimeCoordinatorTests {
     // MARK: - Privacy Shield: Deactivation
 
     @Test func scenePhaseBackground_thenActive_deactivatesPrivacyShield() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
 
@@ -181,7 +180,7 @@ struct AppRuntimeCoordinatorTests {
 
     @Test func scenePhaseBackground_callsHandleEnterBackground() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let appState = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         appState.biometricEnabled = false
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
@@ -199,7 +198,7 @@ struct AppRuntimeCoordinatorTests {
 
     @Test func scenePhaseActive_callsPrepareForForeground() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let appState = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         appState.biometricEnabled = false
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
@@ -217,7 +216,7 @@ struct AppRuntimeCoordinatorTests {
     // MARK: - shouldShowPrivacyShield Computed Property
 
     @Test func shouldShowPrivacyShield_trueWhenPrivacyShieldActive() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)
 
@@ -228,7 +227,7 @@ struct AppRuntimeCoordinatorTests {
 
     @Test func shouldShowPrivacyShield_trueWhenRestoringSession() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let appState = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         appState.biometricEnabled = false
         await authenticateViaPinEntry(appState)
         let sut = makeCoordinator(appState: appState)

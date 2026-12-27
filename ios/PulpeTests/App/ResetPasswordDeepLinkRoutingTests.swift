@@ -43,36 +43,13 @@ struct ResetPasswordDeepLinkRoutingTests {
         #expect(DeepLinkDestination.resolve(budgetURL) == .viewBudget(budgetId: budgetId))
     }
 
-    // MARK: - Disposition Policy Tests
+    @Test(arguments: [AppState.AuthStatus.needsPinSetup, .needsPinEntry, .needsPinRecovery])
+    func deepLinkOnAPinScreen_isConsumedAndDropped(authState: AppState.AuthStatus) {
+        let handler = DeepLinkHandler()
+        handler.setPending(.resetPassword(url: testURL))
 
-    @Test func disposition_whenLoading_isDefer() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .loading)
-        #expect(disposition == .defer)
-    }
-
-    @Test func disposition_whenUnauthenticated_isPresent() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .unauthenticated)
-        #expect(disposition == .present)
-    }
-
-    @Test func disposition_whenAuthenticated_isDrop() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .authenticated)
-        #expect(disposition == .drop)
-    }
-
-    @Test func disposition_whenNeedsPinSetup_isDrop() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .needsPinSetup)
-        #expect(disposition == .drop)
-    }
-
-    @Test func disposition_whenNeedsPinEntry_isDrop() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .needsPinEntry)
-        #expect(disposition == .drop)
-    }
-
-    @Test func disposition_whenNeedsPinRecovery_isDrop() {
-        let disposition = ResetPasswordDeepLinkPolicy.disposition(for: .needsPinRecovery)
-        #expect(disposition == .drop)
+        #expect(handler.processResetPassword(authState: authState) == .dropped)
+        #expect(handler.processResetPassword(authState: authState) == .noPending)
     }
 
     // MARK: - Integration with AppState
@@ -85,10 +62,8 @@ struct ResetPasswordDeepLinkRoutingTests {
         let handler = DeepLinkHandler()
         handler.setPending(.resetPassword(url: testURL))
 
-        let result = handler.processResetPassword(authState: sut.authState)
-
-        #expect(result == .deferred)
-        #expect(handler.hasPendingResetPassword)
+        #expect(handler.processResetPassword(authState: sut.authState) == .deferred)
+        #expect(handler.processResetPassword(authState: sut.authState) == .deferred)
     }
 
     @Test func deepLinkWhenUnauthenticated_isConsumedAndPresented() async {
@@ -101,7 +76,7 @@ struct ResetPasswordDeepLinkRoutingTests {
         let result = handler.processResetPassword(authState: sut.authState)
 
         #expect(result == .present(testURL))
-        #expect(!handler.hasPendingResetPassword)
+        #expect(handler.processResetPassword(authState: sut.authState) == .noPending)
     }
 
     @Test func deepLinkWhenAuthenticated_isConsumedAndDropped() async {
@@ -109,7 +84,7 @@ struct ResetPasswordDeepLinkRoutingTests {
             destination: .needsPinEntry(needsRecoveryKeyConsent: false)
         )
         let testUser = UserInfo(id: "test", email: "test@pulpe.app", firstName: "Test")
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
 
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
@@ -121,7 +96,7 @@ struct ResetPasswordDeepLinkRoutingTests {
         let result = handler.processResetPassword(authState: sut.authState)
 
         #expect(result == .dropped)
-        #expect(!handler.hasPendingResetPassword)
+        #expect(handler.processResetPassword(authState: sut.authState) == .noPending)
     }
 
     @Test func deferredDeepLink_isPresentedWhenAuthStateBecomesUnauthenticated() async {
@@ -134,7 +109,6 @@ struct ResetPasswordDeepLinkRoutingTests {
         // First attempt during loading - deferred
         let firstResult = handler.processResetPassword(authState: sut.authState)
         #expect(firstResult == .deferred)
-        #expect(handler.hasPendingResetPassword)
 
         // Auth state changes to unauthenticated
         sut.authState = .unauthenticated
@@ -142,7 +116,7 @@ struct ResetPasswordDeepLinkRoutingTests {
         // Second attempt - now presented
         let secondResult = handler.processResetPassword(authState: sut.authState)
         #expect(secondResult == .present(testURL))
-        #expect(!handler.hasPendingResetPassword)
+        #expect(handler.processResetPassword(authState: sut.authState) == .noPending)
     }
 
     @Test func deferredDeepLink_isDroppedWhenAuthStateBecomesAuthenticated() async {
@@ -150,7 +124,7 @@ struct ResetPasswordDeepLinkRoutingTests {
             destination: .needsPinEntry(needsRecoveryKeyConsent: false)
         )
         let testUser = UserInfo(id: "test", email: "test@pulpe.app", firstName: "Test")
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
         #expect(sut.authState == .loading)
 
         let handler = DeepLinkHandler()
@@ -168,6 +142,6 @@ struct ResetPasswordDeepLinkRoutingTests {
         // Second attempt - now dropped
         let secondResult = handler.processResetPassword(authState: sut.authState)
         #expect(secondResult == .dropped)
-        #expect(!handler.hasPendingResetPassword)
+        #expect(handler.processResetPassword(authState: sut.authState) == .noPending)
     }
 }

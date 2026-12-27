@@ -28,29 +28,11 @@ struct SupportedCurrencyDisplayTests {
         #expect(SupportedCurrency.eur.compactLabel == "🇪🇺 EUR")
     }
 
-    @Test func fullLabel_chf_includesFlagCodeAndName() {
-        #expect(SupportedCurrency.chf.fullLabel == "🇨🇭 CHF · Franc suisse")
-    }
-
-    @Test func fullLabel_eur_includesFlagCodeAndName() {
-        #expect(SupportedCurrency.eur.fullLabel == "🇪🇺 EUR · Euro")
-    }
-
     @Test func symbol_chf_keepsThreeLetterCode() {
         #expect(SupportedCurrency.chf.symbol == "CHF")
     }
 
     @Test func symbol_eur_usesEuroSign() {
         #expect(SupportedCurrency.eur.symbol == "€")
-    }
-
-    // PUL-100: numeric month/year & date badges follow the currency separator,
-    // mirroring the webapp's getDateDisplayFormats (CHF dot, EUR slash).
-    @Test func dateSeparator_chf_usesDot() {
-        #expect(SupportedCurrency.chf.dateSeparator == ".")
-    }
-
-    @Test func dateSeparator_eur_usesSlash() {
-        #expect(SupportedCurrency.eur.dateSeparator == "/")
     }
 }

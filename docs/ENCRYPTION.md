@@ -16,7 +16,7 @@ DEK = HKDF-SHA256(clientKey + masterKey, salt, "pulpe-dek-{userId}")
 | Facteur     | Origine                                                     | Stockage                                                                                                                                                                                                                     |
 | ----------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clientKey` | Dérivé du **code PIN** (4 chiffres) côté frontend (PBKDF2). | Conservé en `sessionStorage` par défaut (ou `localStorage` via « Se souvenir de cet appareil »). Effacé au logout. Envoyé dans le header `X-Client-Key` à chaque requête. Voir section « Stockage du clientKey » ci-dessous. |
-| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. GitHub Secrets en prod, `.env` en local.                                                                                                                                                                 |
+| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. Variable Railway en prod, `.env` en local.                                                                                                                                                               |
 | `salt`      | Généré aléatoirement par utilisateur                        | Table `user_encryption_key` (accessible uniquement au `service_role`).                                                                                                                                                       |
 
 La DEK n'est jamais stockée. Un cache mémoire de 5 minutes évite de répéter la dérivation, mais chaque nouvelle requête de mutation revalide son entrée avec le `key_check` courant. Une lecture qui doit dériver la clé la contrôle aussi : une clé refusée répond `ERR_ENCRYPTION_KEY_CHECK_FAILED`, jamais des montants à 0.
@@ -246,7 +246,7 @@ L'endpoint `validate-key` est limité à 5 tentatives par minute par utilisateur
 
 ## Brute-force du code PIN hors ligne (risque accepté)
 
-Le code PIN 4 chiffres comporte 10 000 combinaisons. Si la table `user_encryption_key` fuit (salt + key_check), un attaquant peut brute-forcer la clé client hors ligne en ~16ms avec PBKDF2-600K itérations.
+Le code PIN 4 chiffres comporte 10 000 combinaisons. Si la table `user_encryption_key` fuit (salt + key_check), un attaquant peut brute-forcer la clé client hors ligne : 600 000 itérations PBKDF2 ne protègent pas un espace de 10 000 valeurs (quelques minutes sur un cœur de processeur, bien moins sur une carte graphique).
 
 Cependant, l'architecture split-key atténue ce risque : DEK = HKDF(clientKey + masterKey, salt). La clé client seule est inutile — l'attaquant aurait aussi besoin de la `masterKey` (variable d'environnement serveur, jamais stockée en base de données). Une fuite simultanée de la base de données ET des variables d'environnement serveur représente un compromis catastrophique où même un code PIN 6–8 chiffres serait insuffisant.
 
@@ -276,7 +276,7 @@ Décision : pas d'AAD pour l'instant. Si elle est implémentée un jour, la conc
 
 ## Transport du client key via header HTTP (risque accepté)
 
-Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints marqués `@SkipClientKey()` ne l'exigent pas : `vault-status`, `salt`, `validate-key`, `recover`, `verify-recovery-key` et `change-pin` côté chiffrement, ainsi que le feedback, les suggestions, la lecture et le refus d'une demande de consentement MCP (l'approbation, elle, exige la clé) et les connexions MCP.
+Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints qui s’en passent portent `@SkipClientKey()` ; la liste à jour : `grep -rn "@SkipClientKey" backend-nest/src`.
 
 Atténuations :
 
@@ -378,8 +378,8 @@ Le `clientKey` est géré par `ClientKeyManager` (actor) avec trois niveaux de s
 | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Grace period (`backgroundGracePeriod`) | `clearCache()`                                          | Cache mémoire effacé, keychain intacts                                          |
 | Client key périmé                      | `clearAll()`                                            | Tout effacé (cache + keychain standard + biométrique)                           |
-| Logout                                 | `clearSession()`                                        | Cache + keychain standard effacés, biométrique **préservé** pour prochain login |
-| Logout (sans biométrie)                | via `clearSession()` puis `clearAll()` dans logout flow | Tout effacé                                                                     |
+| Logout demandé par l'utilisateur       | `biometric.disable()` puis `clearSession()`             | Cache + keychain standard + clé biométrique effacés, biométrie désactivée       |
+| Logout par le système                  | `biometric.handleSessionExpired()` puis `clearSession()` | Cache + keychain standard + clé biométrique effacés, préférence conservée       |
 | Reset mot de passe                     | `clearAll()` + `biometricEnabled = false`               | Tout effacé, biométrie désactivée                                               |
 
 #### Mémoire non-zéroable du clientKey (risque accepté)
@@ -413,7 +413,7 @@ openssl rand -hex 32
 
 Cette valeur doit être configurée dans :
 
-- **GitHub Secrets** : `ENCRYPTION_MASTER_KEY` (pour le déploiement)
+- **Railway** : `ENCRYPTION_MASTER_KEY`, dans les variables du service backend. Pour reconstruire un environnement existant, réutiliser sa clé : voir [DEPLOYMENT.md](./DEPLOYMENT.md#backend-railway)
 - **CI** : déjà configuré dans `ci.yml` avec une valeur de test
 - **Local** : dans `backend-nest/.env` (gitignored)
 

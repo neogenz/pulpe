@@ -64,7 +64,6 @@ struct LargestTextTests {
                 .environment(UserSettingsStore())
                 .environment(UIPreferencesState())
                 .environment(CurrentMonthStore())
-                .environment(DashboardStore())
                 .environment(assets)
                 .environment(TagStore())
                 .environment(FeatureFlagsStore(defaults: flags))
@@ -251,7 +250,7 @@ struct LargestTextTests {
                 ),
                 period: BudgetPeriod(month: 1, year: 2027), onReconcile: {}
             )
-            .environment(DashboardStore(initialBudgets: forecasts))
+            .environment(BudgetListStore(initialBudgets: forecasts))
         },
         Page("Activer les rappels") { NotificationPrimeSheet {} },
         Page("Comparer avec mes comptes") {

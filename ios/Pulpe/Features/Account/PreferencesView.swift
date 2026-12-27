@@ -189,12 +189,10 @@ struct PreferencesView: View {
     /// otherwise a rapid ON→OFF let the stale enable resume last and re-persist `true`
     /// under an OFF toggle, which the next foreground reconcile then "restored".
     /// Analytics fire HERE — after grant/deny resolves — so a denied enable never emits
-    /// a phantom `enabled: true`. Permission events fire only when the OS prompt
-    /// actually resolved (prior status `.notDetermined`): `requestAuthorization` replays
-    /// the stored verdict on every later call, so re-emitting would count toggle churn
-    /// as grants/denials — and they fire even if superseded, because the prompt verdict
-    /// is a fact regardless of where the toggle landed. On denial, flip the toggle back
-    /// so it never claims reminders are on when the system won't deliver them.
+    /// a phantom `enabled: true`. Permission events (`askForAuthorization`) fire even if
+    /// superseded, because the prompt verdict is a fact regardless of where the toggle
+    /// landed. On denial, flip the toggle back so it never claims reminders are on when
+    /// the system won't deliver them.
     private func applyReminderPreference(_ enabled: Bool) async {
         guard !Task.isCancelled else { return }
         guard enabled else {
@@ -203,7 +201,7 @@ struct PreferencesView: View {
             await NotificationScheduler.shared.cancelMonthlyReminder()
             return
         }
-        let granted = await authorizeNotifications()
+        let granted = await NotificationScheduler.askForAuthorization()
         guard !Task.isCancelled else { return }
         guard granted else {
             reminderPrefs.setRemindersEnabled(false)
@@ -229,7 +227,7 @@ struct PreferencesView: View {
             await NotificationScheduler.shared.cancelWeeklyRecaps()
             return
         }
-        let granted = await authorizeNotifications()
+        let granted = await NotificationScheduler.askForAuthorization()
         guard !Task.isCancelled else { return }
         reminderPrefs.setWeeklyRecapEnabled(granted)
         guard granted else {
@@ -244,21 +242,6 @@ struct PreferencesView: View {
         AnalyticsService.shared.capture(
             .reminderToggled, properties: ["enabled": enabled, "reminder": reminder.rawValue]
         )
-    }
-
-    /// Fires the one-shot OS prompt, unless the toggle was already superseded: then
-    /// `false`, and the caller's cancellation check bails before touching anything.
-    /// Permission events only when the prompt actually resolved (see above).
-    private func authorizeNotifications() async -> Bool {
-        let promptShown = await NotificationScheduler.shared.authorizationStatus() == .notDetermined
-        guard !Task.isCancelled else { return false }
-        let granted = await NotificationScheduler.shared.requestAuthorization()
-        if promptShown {
-            AnalyticsService.shared.capture(
-                granted ? .notificationPermissionGranted : .notificationPermissionDenied
-            )
-        }
-        return granted
     }
 
     /// Reconciles stale ON toggles: if reminders were enabled but notifications have
@@ -284,6 +267,5 @@ struct PreferencesView: View {
             .environment(FeatureFlagsStore())
             .environment(CurrentMonthStore())
             .environment(BudgetListStore())
-            .environment(DashboardStore())
     }
 }

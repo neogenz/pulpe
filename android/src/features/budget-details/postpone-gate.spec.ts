@@ -1,29 +1,20 @@
 import type { BudgetLine, BudgetSparse } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+
 import {
   hasBudgetForPeriod,
   isPostponeEligible,
   postponeTargetPeriod,
 } from "./postpone-gate";
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
-    id: "line-1",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     name: "Assurance",
     amount: 120,
-    kind: "expense",
     recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 describe("isPostponeEligible", () => {
   it("offers the move on an untouched one-off", () => {

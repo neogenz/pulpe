@@ -308,7 +308,7 @@ struct OnboardingBootstrapperTests {
             }
         )
         // setPendingData WITHOUT currency — pendingCurrency stays nil
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding(), signupMethod: "email")
+        sut.setPendingData(BudgetTemplateCreateFromOnboarding(), signupMethod: "email", currency: nil)
 
         await sut.bootstrapIfNeeded()
 

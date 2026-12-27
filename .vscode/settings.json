@@ -5,7 +5,7 @@
       "pattern": "frontend/"
     },
     {
-      "pattern": "backend/"
+      "pattern": "backend-nest/"
     }
   ],
   "eslint.format.enable": true,
@@ -21,12 +21,6 @@
   "[javascript]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true
-  },
-
-  // Configuration spécifique Flutter (si besoin)
-  "[dart]": {
-    "editor.formatOnSave": true,
-    "editor.rulers": [80]
   },
 
   "search.exclude": {

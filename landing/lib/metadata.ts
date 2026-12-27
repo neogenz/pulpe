@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import type { Dictionary } from "@/content/dictionary";
+import { type Dictionary, getDictionary } from "@/content/dictionary";
 import { DEFAULT_LOCALE, type Locale } from "./i18n";
 import {
   alternatesFor,
@@ -30,7 +30,7 @@ export const APP_ICONS = {
  * d'origine : cette URL circule déjà dans des partages, et la renommer
  * remplacerait la vignette de chacun d'eux par un carré vide.
  *
- * `scripts/generate-og-image.ts` écrit ces fichiers ; le nom vient d'ici pour
+ * `scripts/generate-og-image.tsx` écrit ces fichiers ; le nom vient d'ici pour
  * que la balise et le PNG ne puissent pas désigner deux choses différentes.
  */
 export function socialPreviewFile(locale: Locale): string {
@@ -74,6 +74,7 @@ export function rootMetadata(
   locale: Locale,
   site: Dictionary["site"],
 ): Metadata {
+  const alternates = alternatesFor(locale, "/");
   return {
     metadataBase: new URL(SITE_URL),
     title: {
@@ -89,33 +90,57 @@ export function rootMetadata(
       index: true,
       follow: true,
     },
-    alternates: alternatesFor(locale, "/"),
-    openGraph: {
+    alternates,
+    ...socialMetadata({
+      locale,
+      path: alternates.canonical,
       title: site.titleDefault,
       description: site.description,
-      siteName: "Pulpe",
+      imageAlt: site.socialImageAlt,
       type: "website",
-      url: alternatesFor(locale, "/").canonical,
-      locale: OPEN_GRAPH_LOCALE[locale],
-      alternateLocale: openGraphAlternates(locale),
-      images: socialImages(locale, site.socialImageAlt),
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: site.titleDefault,
-      description: site.description,
-      images: socialImages(locale, site.socialImageAlt),
-    },
+    }),
     icons: APP_ICONS,
   };
 }
 
 /**
- * Les métadonnées sociales d'une page qui parle d'elle-même plutôt que du site,
- * comme le guide. Les pages qui n'en déclarent pas héritent de celles du
- * layout, ce qui reste le comportement d'origine.
+ * Metadata of a page that speaks for itself: its own title and description,
+ * shared under the same pair on Open Graph and X.
  */
-export function socialMetadata({
+export async function pageMetadata({
+  locale,
+  title,
+  description,
+  alternates,
+  type = "website",
+  alternateLocale,
+}: {
+  locale: Locale;
+  title: string;
+  description: string;
+  alternates: { canonical: string; languages?: Record<string, string> };
+  type?: "article" | "website";
+  alternateLocale?: string[];
+}): Promise<Metadata> {
+  const { site } = await getDictionary(locale);
+  return {
+    title,
+    description,
+    alternates,
+    ...socialMetadata({
+      locale,
+      path: alternates.canonical,
+      title: `${title} | Pulpe`,
+      description,
+      imageAlt: site.socialImageAlt,
+      type,
+      alternateLocale,
+    }),
+  };
+}
+
+/** A page that declares no social tags inherits those of its root layout. */
+function socialMetadata({
   locale,
   path,
   title,

@@ -43,10 +43,10 @@ extension AppState {
             // background timestamp, so consume it here: a leftover date re-locks on the next
             // `.inactive` → `.active` bounce once maintenance lifts and the user has unlocked.
             sessionLifecycleCoordinator.clearBackgroundDate()
-            // `.needsPinEntry` first: the reducer promotes maintenance from `.locked`, never
-            // from `.authenticated`. No await separates the two, so the PIN screen never renders.
+            // `.needsPinEntry` first: maintenance replaces the unlock screens, never the home of an
+            // authenticated user. No await separates the two, so the PIN screen never renders.
             authState = .needsPinEntry
-            send(.maintenanceChecked(isInMaintenance: true))
+            send(.maintenanceDetected)
             return
         }
         // A foreground bounce cancels this run and starts another (AppRuntimeCoordinator):
@@ -109,10 +109,6 @@ extension AppState {
                 )
             }
         }
-    }
-
-    func resetTips() {
-        ProductTips.resetAllTips()
     }
 
     // MARK: - Stale Client Key
@@ -301,7 +297,6 @@ extension AppState {
         case startupRetryAbandoned = "startup_retry_abandoned"
         case accountDeleted = "account_deleted"
         case signupAbandoned = "signup_abandoned"
-        case sessionRefreshFailed = "session_refresh_failed"
 
         var diagnosticOutcome: String { rawValue }
 
@@ -310,13 +305,10 @@ extension AppState {
             case .userLogout, .passwordReset, .startupRetryAbandoned,
                  .accountDeleted, .signupAbandoned:
                 true
-            case .systemLogout, .sessionExpiry, .recoverySessionExpiry,
-                 .backgroundSessionMissing, .sessionRefreshFailed:
+            case .systemLogout, .sessionExpiry, .recoverySessionExpiry, .backgroundSessionMissing:
                 false
             }
         }
-
-        var clearsUIState: Bool { true }
 
         var clearsNavigation: Bool {
             switch self {
@@ -344,7 +336,7 @@ extension AppState {
     }
 
     func resetSession(_ scope: SessionResetScope) {
-        let diagnostic = AnalyticsService.makeAuthSessionDiagnosticSnapshot(
+        let diagnostic = AuthSessionDiagnosticSnapshot(
             source: "session_reset",
             outcome: scope.diagnosticOutcome,
             isExpectedUserAction: scope.isExpectedUserAction
@@ -352,7 +344,7 @@ extension AppState {
         AnalyticsService.shared.captureAuthSessionDiagnostic(diagnostic)
         authDebug(
             "AUTH_RESET_SESSION",
-            "scope=\(scope) clearsNav=\(scope.clearsNavigation) clearsUI=\(scope.clearsUIState)"
+            "scope=\(scope) clearsNav=\(scope.clearsNavigation)"
         )
         currentUser = nil
         authState = .unauthenticated
@@ -364,10 +356,7 @@ extension AppState {
         // Reset feature stores atomically with session state
         sessionDataResetter?.resetStores()
 
-        if scope.clearsUIState {
-            recoveryFlowCoordinator.reset()
-            enrollmentPolicy.resetForNewTransition()
-        }
+        recoveryFlowCoordinator.reset()
         if scope.clearsPostAuthError { showPostAuthError = false }
         if scope.clearsNavigation {
             currentMonthPath = NavigationPath()

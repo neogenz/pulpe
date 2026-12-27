@@ -5,12 +5,9 @@ import { translate } from "@/core/i18n/i18n";
 import { useLocaleStore } from "@/core/i18n/locale-store";
 import { updateUserSettings } from "@/core/user-settings/user-settings-api";
 import { cacheUserSettings } from "@/core/user-settings/user-settings-queries";
+import { deleteTemplate } from "@/features/templates/template-api";
 
-import {
-  createTemplateFromOnboarding,
-  deleteTemplate,
-  generateInitialBudgets,
-} from "./api";
+import { createTemplateFromOnboarding, generateInitialBudgets } from "./api";
 import { captureFirstBudgetCreated } from "./onboarding-analytics";
 import { completeOnboarding, useOnboardingStore } from "./onboarding-store";
 import { toTemplatePayload } from "./template-payload";

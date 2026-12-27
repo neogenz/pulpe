@@ -76,13 +76,6 @@ enum TransactionRecurrence: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    var longLabel: String {
-        switch self {
-        case .fixed: AppLocale.string("Tous les mois")
-        case .oneOff: AppLocale.string("Une seule fois")
-        }
-    }
-
     /// Only the repeating rhythm has a mark. "1.circle" named a count, not a cadence, and
     /// a reader who saw it asked what the 1 counted — so the absence of the arrows is what
     /// says "this month only", which is the same thing the word says.

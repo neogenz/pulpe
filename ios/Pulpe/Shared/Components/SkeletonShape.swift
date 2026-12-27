@@ -74,21 +74,3 @@ struct SkeletonCircle: View {
             .accessibilityHidden(true)
     }
 }
-
-/// Common list row skeleton: circle + two text lines
-struct SkeletonRow: View {
-    var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            SkeletonCircle(size: DesignTokens.IconSize.listRow)
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(width: 120, height: 14)
-                SkeletonShape(width: 80, height: 11)
-            }
-
-            Spacer()
-
-            SkeletonShape(width: 70, height: 14)
-        }
-    }
-}

@@ -323,10 +323,6 @@ final class PlanBudgetsViewModel {
         return nil
     }
 
-    var showsPeriodCount: Bool {
-        validationMessage == nil
-    }
-
     struct PlannedMonth: Equatable {
         let period: BudgetPeriod
         let exists: Bool

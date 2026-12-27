@@ -82,7 +82,7 @@ struct EditTemplateLineSheet: View {
         initialTagIds = tagIds
 
         let inputCurrency = templateLine.originalCurrency ?? userCurrency
-        let editableAmount = Self.initialAmount(for: templateLine, userCurrency: userCurrency)
+        let editableAmount = templateLine.editableAmount(for: userCurrency)
         _amount = State(initialValue: editableAmount)
         initialAmount = editableAmount
         let amountString = Formatters.amountInput(for: inputCurrency)
@@ -90,7 +90,7 @@ struct EditTemplateLineSheet: View {
         _amountText = State(initialValue: amountString)
 
         self.inputCurrency = inputCurrency
-        self.isAlternateCurrency = Self.shouldShowAlternateCurrency(for: templateLine, userCurrency: userCurrency)
+        self.isAlternateCurrency = templateLine.isInAlternateCurrency(for: userCurrency)
     }
 
     private var canSubmit: Bool {
@@ -312,7 +312,7 @@ struct EditTemplateLineSheet: View {
 
         do {
             let operations = TemplateLinesBulkOperations(
-                update: [Self.propagationUpdate(id: templateLine.id, data: data)],
+                update: [TemplateLineUpdateWithId(id: templateLine.id, update: data)],
                 propagateToBudgets: true
             )
             let response = try await dependencies.bulkUpdateWithPropagation(templateLine.templateId, operations)
@@ -347,22 +347,6 @@ struct EditTemplateLineSheet: View {
 extension EditTemplateLineSheet {
     // MARK: - Pure Helpers (testable)
 
-    static func shouldShowAlternateCurrency(
-        for line: TemplateLine,
-        userCurrency: SupportedCurrency
-    ) -> Bool {
-        guard let lineCurrency = line.originalCurrency else { return false }
-        return lineCurrency != userCurrency
-    }
-
-    static func initialAmount(for line: TemplateLine, userCurrency: SupportedCurrency) -> Decimal {
-        if shouldShowAlternateCurrency(for: line, userCurrency: userCurrency),
-           let originalAmount = line.originalAmount {
-            return originalAmount
-        }
-        return line.amount
-    }
-
     static func accountChange(line: TemplateLine, accountId: String?) -> String?? {
         assetLinkChange(initial: line.accountId, current: accountId)
     }
@@ -382,44 +366,16 @@ extension EditTemplateLineSheet {
         conversion: CurrencyConversion?,
         tagIds: [String]? = nil
     ) -> TemplateLineUpdate {
-        guard let conversion else {
-            return TemplateLineUpdate(
-                name: name,
-                amount: amount,
-                kind: kind,
-                recurrence: recurrence,
-                tagIds: tagIds
-            )
-        }
-        return TemplateLineUpdate(
+        TemplateLineUpdate(
             name: name,
-            amount: conversion.convertedAmount,
+            amount: conversion?.convertedAmount ?? amount,
             kind: kind,
             recurrence: recurrence,
-            originalAmount: conversion.originalAmount,
-            originalCurrency: conversion.originalCurrency,
-            targetCurrency: conversion.targetCurrency,
-            exchangeRate: conversion.exchangeRate,
+            originalAmount: conversion?.originalAmount,
+            originalCurrency: conversion?.originalCurrency,
+            targetCurrency: conversion?.targetCurrency,
+            exchangeRate: conversion?.exchangeRate,
             tagIds: tagIds
-        )
-    }
-
-    static func propagationUpdate(id: String, data: TemplateLineUpdate) -> TemplateLineUpdateWithId {
-        TemplateLineUpdateWithId(
-            id: id,
-            name: data.name,
-            amount: data.amount,
-            kind: data.kind,
-            recurrence: data.recurrence,
-            description: data.description,
-            savingsGoalId: data.savingsGoalId,
-            assetId: data.assetId,
-            accountId: data.accountId,
-            originalAmount: data.originalAmount,
-            originalCurrency: data.originalCurrency,
-            targetCurrency: data.targetCurrency,
-            exchangeRate: data.exchangeRate,
-            tagIds: data.tagIds
         )
     }
 }

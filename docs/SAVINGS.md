@@ -17,7 +17,7 @@ La fonctionnalité reste volontairement minimale afin de préserver le parcours 
 - Une **contribution** = le rattachement manuel d'une Prévision Épargne existante à cet objectif. Pas de nouveau geste de saisie, de priorité ni de sollicitation.
 - Une **progression** dérivée des Prévisions liées et de leur pointage, exprimée en deux couches (prévu / confirmé).
 
-Sur iOS, **Objectifs** est un onglet principal permanent. La **carte Épargne du dashboard** reste un résumé mensuel indépendant des objectifs et propose l'action explicite « Voir mes objectifs ». Elle n'affiche pas de pourcentage global vers les objectifs : son pourcentage décrit le mois courant, pas la progression d'un objectif.
+Sur iOS, **Objectifs** est un onglet principal permanent.
 
 ---
 
@@ -126,7 +126,6 @@ linkedSavingLines =
   budget_line
   WHERE kind = 'saving'
     AND savingsGoalId = goal.id
-    AND isRollover ≠ true        // exclut les lignes de report
   (tous budgets, tous mois)
 ```
 
@@ -177,7 +176,7 @@ projected = confirmed + Σ remaining(period)
 //   = null sans cible ou sans échéance ; = confirmed si monthsRemaining ≤ 0
 
 // 7. Statut de rythme (tolérance ±5 %, projected vs targetAmount)
-paceStatus = behind | on_track | ahead          // via paceStatus(projected, targetAmount, PACE_TOLERANCE_PERCENT)
+paceStatus = behind | on_track | ahead          // via calculatePaceStatus(projected, targetAmount)
 //   PAUSED          → pas de status (null)
 //   échéance dépassée → état dédié (cf. §6), PAS « behind » générique
 ```
@@ -536,6 +535,5 @@ Symétriquement, au bord des 120 périodes du plan : seuls les retraits **réels
 
 ## Références
 
-- Workflows modélisés : `docs/diagrams/savings-goals.c4`.
 - Formules : `shared/src/calculators/budget-formulas.ts`, `shared/src/calculators/budget-period.ts`, `shared/src/calculators/savings-goal-progress.ts` et `shared/src/calculators/savings-goal-plan.ts`.
 - Chiffrement : `docs/ENCRYPTION.md`. Couleurs : `DESIGN.md`. Sync template↔budget : `docs/BUSINESS_RULES.md` § Propagation du Mois Type.

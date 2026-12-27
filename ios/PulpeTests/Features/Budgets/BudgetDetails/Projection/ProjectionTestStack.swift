@@ -48,8 +48,7 @@ enum ProjectionTestStack {
         BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         ).checkedTickHash
     }
 }

@@ -3,26 +3,18 @@ node_modules
 **/node_modules
 .pnpm-store
 
-# Build outputs (except those needed for production)
+# Build outputs: the image compiles shared and the backend itself
 **/dist
-!backend-nest/dist
-!shared/dist
 
 # Development files
 **/*.log
 **/*.spec.ts
 **/*.test.ts
 **/coverage
-**/.nyc_output
 
 # Source maps and dev builds
 **/*.map
 **/.tsbuildinfo
-
-# TypeScript configs needed for build
-!shared/tsconfig.json
-!shared/tsconfig.esm.json
-!backend-nest/tsconfig.json
 
 # Git and version control
 .git
@@ -30,15 +22,11 @@ node_modules
 **/.DS_Store
 
 # Documentation
-README.md
-**/README.md
 LICENSE
 **/*.md
-!package.json
 
 # Docker files themselves
 Dockerfile*
-docker-compose*
 .dockerignore
 
 # IDE and editor files
@@ -56,7 +44,6 @@ docker-compose*
 
 # CI/CD
 .github
-.gitlab-ci.yml
 
 # Cache directories
 .cache
@@ -64,14 +51,12 @@ docker-compose*
 .turbo
 **/.turbo
 
-# Frontend specific (not needed for backend deployment)
+# Apps the backend image does not contain
 frontend/
-mobile/
+android/
+ios/
 
 # Development tools
-.editorconfig
-.prettierrc
-.eslintrc*
 **/lefthook.yml
 
 # Temporary files

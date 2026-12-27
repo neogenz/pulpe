@@ -10,9 +10,7 @@ export function toUnits(cents: number): number {
 
 /** Returns `left - right`, quantized to the nearest cent. */
 export function moneyDifference(left: number, right: number): number {
-  const cents =
-    Math.round(left * CENTS_PER_UNIT) - Math.round(right * CENTS_PER_UNIT);
-  return cents === 0 ? 0 : cents / CENTS_PER_UNIT;
+  return toUnits(toCents(left) - toCents(right));
 }
 
 /**
@@ -21,5 +19,5 @@ export function moneyDifference(left: number, right: number): number {
  * amount, which never shows one.
  */
 export function hasCents(value: number): boolean {
-  return Math.round(Math.abs(value) * CENTS_PER_UNIT) % CENTS_PER_UNIT !== 0;
+  return toCents(Math.abs(value)) % CENTS_PER_UNIT !== 0;
 }

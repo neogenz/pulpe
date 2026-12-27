@@ -1,5 +1,4 @@
 import {
-  type BudgetTemplate,
   type BudgetTemplateCreate,
   budgetTemplateCreateSchema,
   budgetTemplateListResponseSchema,
@@ -14,11 +13,9 @@ import {
   templateLineResponseSchema,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsResponseSchema,
-  type TemplateLinesBulkOperationsResponse,
   templateLinesBulkOperationsSchema,
   type TemplateLineUpdate,
   templateLineUpdateSchema,
-  type TemplateUsageResponse,
   templateUsageResponseSchema,
 } from "pulpe-shared";
 
@@ -29,20 +26,16 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 
 /** `pulpe-shared` exports the schema but not its inferred type. */
 export type TemplateLineCreate = z.infer<typeof templateLineCreateSchema>;
-type TemplateLineCreateBody = z.infer<
-  typeof templateLineCreateWithoutTemplateIdSchema
->;
 
-export function fetchTemplates(): Promise<BudgetTemplate[]> {
-  return api
-    .get(ENDPOINTS.templates, budgetTemplateListResponseSchema)
-    .then((response) => response.data);
+export async function fetchTemplates() {
+  return (await api.get(ENDPOINTS.templates, budgetTemplateListResponseSchema))
+    .data;
 }
 
-export function fetchTemplate(templateId: string): Promise<BudgetTemplate> {
-  return api
-    .get(ENDPOINTS.template(templateId), budgetTemplateResponseSchema)
-    .then((response) => response.data);
+export async function fetchTemplate(templateId: string) {
+  return (
+    await api.get(ENDPOINTS.template(templateId), budgetTemplateResponseSchema)
+  ).data;
 }
 
 /** The budget's lines, and apart from them the lines of each separated account. */
@@ -66,65 +59,70 @@ export function fetchTemplateLines(
  * Which budgets were generated from this model. Read before any edit: it is
  * what decides whether the user is asked to propagate.
  */
-export function fetchTemplateUsage(
-  templateId: string,
-): Promise<TemplateUsageResponse["data"]> {
-  return api
-    .get(ENDPOINTS.templateUsage(templateId), templateUsageResponseSchema)
-    .then((response) => response.data);
+export async function fetchTemplateUsage(templateId: string) {
+  return (
+    await api.get(
+      ENDPOINTS.templateUsage(templateId),
+      templateUsageResponseSchema,
+    )
+  ).data;
 }
 
-export function createTemplate(
-  payload: BudgetTemplateCreate,
-): Promise<BudgetTemplate> {
-  return api
-    .post<
-      { data: BudgetTemplate },
-      BudgetTemplateCreate
-    >(ENDPOINTS.templates, payload, budgetTemplateResponseSchema, budgetTemplateCreateSchema)
-    .then((response) => response.data);
+export async function createTemplate(payload: BudgetTemplateCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.templates,
+      payload,
+      budgetTemplateResponseSchema,
+      budgetTemplateCreateSchema,
+    )
+  ).data;
 }
 
-export function updateTemplate(input: {
+export async function updateTemplate(input: {
   templateId: string;
   changes: BudgetTemplateUpdate;
-}): Promise<BudgetTemplate> {
-  return api
-    .patch<
-      { data: BudgetTemplate },
-      BudgetTemplateUpdate
-    >(ENDPOINTS.template(input.templateId), input.changes, budgetTemplateResponseSchema, budgetTemplateUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.template(input.templateId),
+      input.changes,
+      budgetTemplateResponseSchema,
+      budgetTemplateUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteTemplate(templateId: string): Promise<void> {
   return api.deleteVoid(ENDPOINTS.template(templateId));
 }
 
-export function createTemplateLine(
-  payload: TemplateLineCreate,
-): Promise<TemplateLine> {
+export async function createTemplateLine(payload: TemplateLineCreate) {
   const { templateId, ...body } = payload;
 
-  return api
-    .post<
-      { data: TemplateLine },
-      TemplateLineCreateBody
-    >(ENDPOINTS.templateLines(templateId), body, templateLineResponseSchema, templateLineCreateWithoutTemplateIdSchema)
-    .then((response) => response.data);
+  return (
+    await api.post(
+      ENDPOINTS.templateLines(templateId),
+      body,
+      templateLineResponseSchema,
+      templateLineCreateWithoutTemplateIdSchema,
+    )
+  ).data;
 }
 
-export function updateTemplateLine(input: {
+export async function updateTemplateLine(input: {
   templateId: string;
   lineId: string;
   changes: TemplateLineUpdate;
-}): Promise<TemplateLine> {
-  return api
-    .patch<
-      { data: TemplateLine },
-      TemplateLineUpdate
-    >(ENDPOINTS.templateLine(input.templateId, input.lineId), input.changes, templateLineResponseSchema, templateLineUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.templateLine(input.templateId, input.lineId),
+      input.changes,
+      templateLineResponseSchema,
+      templateLineUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteTemplateLine(input: {
@@ -138,14 +136,16 @@ export function deleteTemplateLine(input: {
  * The only path that reaches the budgets already generated from the model.
  * Everything else stops at the model itself.
  */
-export function bulkTemplateLines(input: {
+export async function bulkTemplateLines(input: {
   templateId: string;
   operations: TemplateLinesBulkOperations;
-}): Promise<TemplateLinesBulkOperationsResponse["data"]> {
-  return api
-    .post<
-      TemplateLinesBulkOperationsResponse,
-      TemplateLinesBulkOperations
-    >(ENDPOINTS.templateLinesBulk(input.templateId), input.operations, templateLinesBulkOperationsResponseSchema, templateLinesBulkOperationsSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.post(
+      ENDPOINTS.templateLinesBulk(input.templateId),
+      input.operations,
+      templateLinesBulkOperationsResponseSchema,
+      templateLinesBulkOperationsSchema,
+    )
+  ).data;
 }

@@ -12,10 +12,10 @@ import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type BudgetLine,
+  flattenSections,
   type SeparatedAccountMovements,
   type Transaction,
 } from 'pulpe-shared';
-import { flattenSections } from '@core/budget';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';

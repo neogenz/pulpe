@@ -14,10 +14,6 @@ enum ProductTips {
     @Parameter
     private(set) static var isSheetPresented: Bool = false
 
-    /// Tracks whether the user has seen the pessimistic check explanation
-    @Parameter
-    static var pessimisticCheckSeen: Bool = false
-
     /// Count of currently-presented modals suppressing tips. `isSheetPresented`
     /// derives from this — the counter is its SINGLE writer, so overlapping
     /// modals (e.g. a sheet pushed while another is still dismissing) can't
@@ -81,74 +77,9 @@ enum ProductTips {
         }
     }
 
-    // MARK: - Pessimistic Check Tip
-
-    struct PessimisticCheckTip: Tip {
-        var title: Text {
-            Text("Budget protégé")
-        }
-
-        var message: Text? {
-            Text("Quand tu dépenses moins que prévu, Pulpe garde le montant prévu pour protéger ton budget.")
-                .foregroundStyle(Color.textSecondary)
-        }
-
-        var image: Image? {
-            Image(systemName: "shield.checkered")
-        }
-
-        var rules: [Rule] {
-            [
-                #Rule(ProductTips.$tourDismissed) { $0 == false },
-                #Rule(ProductTips.$isSheetPresented) { $0 == false },
-                #Rule(ProductTips.$pessimisticCheckSeen) { $0 == true }
-            ]
-        }
-    }
-
-    // MARK: - First Expense Tip
-
-    /// PUL-306 — rendered by the home only while `FirstTransactionTracker` says the account
-    /// has recorded nothing; the tracker, reset at every identity boundary, decides when it
-    /// retires. Its close button lets the user ignore it.
-    struct FirstExpenseTip: Tip {
-        static let addExpenseActionId = "add-expense"
-
-        var id: String { "first-expense-v1" }
-
-        var title: Text {
-            Text("Note ta première dépense")
-        }
-
-        var message: Text? {
-            Text("""
-                Un café, un plein, des courses : note-la dès qu'elle passe. \
-                Ton « disponible à dépenser » se met à jour aussitôt.
-                """)
-                .foregroundStyle(Color.textSecondary)
-        }
-
-        var image: Image? {
-            Image(systemName: "square.and.pencil")
-        }
-
-        var actions: [Action] {
-            [Action(id: Self.addExpenseActionId, title: AppLocale.string("Noter une dépense"))]
-        }
-
-        var rules: [Rule] {
-            [
-                #Rule(ProductTips.$tourDismissed) { $0 == false },
-                #Rule(ProductTips.$isSheetPresented) { $0 == false }
-            ]
-        }
-    }
-
     // MARK: - Shared Instances
 
     static let checking = CheckingTip()
-    static let pessimisticCheck = PessimisticCheckTip()
-    static let firstExpense = FirstExpenseTip()
 
     // MARK: - Reset
 
@@ -157,7 +88,6 @@ enum ProductTips {
         tourDismissed = false
         modalPresentationCount = 0
         isSheetPresented = false
-        pessimisticCheckSeen = false
         try? Tips.resetDatastore()
     }
 }
@@ -179,12 +109,5 @@ extension View {
     /// `ProductTips.isSheetPresented` only reflects modals that call this.
     func suppressesTips() -> some View {
         modifier(SuppressesTipsModifier())
-    }
-
-    /// Shared surface for inline `TipView`s: the row-card token, so education
-    /// banners lift off the canvas like every other card. TipKit's default
-    /// gray fill is near-indistinguishable from `appBackground`.
-    func pulpeTipBackground() -> some View {
-        tipBackground(Color.surfaceContainerLowest)
     }
 }

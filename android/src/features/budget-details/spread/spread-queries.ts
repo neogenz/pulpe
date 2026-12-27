@@ -1,7 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type MutationFunctionContext,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { budgetKeys } from "@/features/budgets/budget-queries";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
+import { refreshAllMonths } from "@/features/budgets/refresh-after-write";
 import { useVaultStore } from "@/core/vault/vault-store";
 
 import {
@@ -18,32 +22,26 @@ export const spreadKeys = {
 };
 
 /**
- * A spread writes into several months at once, so both mutations sweep the
- * whole budget prefix rather than going through `invalidateAfterBudgetWrite`
- * — the months the server had to create along the way are new list entries
- * and new periods. A goal-linked line hands its goal to every part, so the goal
- * pages are swept too.
+ * A spread writes into several months at once, so both mutations sweep every
+ * month rather than the written one: the months the server had to create along
+ * the way are new list entries and new periods. A goal-linked line hands its
+ * goal to every part, so the goal pages are swept too.
  */
-function useSpreadMutation<TInput, TResult>(
-  mutationFn: (input: TInput) => Promise<TResult>,
+function onSuccess(
+  _data: unknown,
+  _input: unknown,
+  _none: unknown,
+  { client }: MutationFunctionContext,
 ) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
-      void queryClient.invalidateQueries({ queryKey: goalKeys.all });
-    },
-  });
+  void refreshAllMonths(client);
 }
 
 export function useCreateSpread() {
-  return useSpreadMutation(createSpread);
+  return useMutation({ mutationFn: createSpread, onSuccess });
 }
 
 export function useSpreadExistingLine() {
-  return useSpreadMutation(spreadExistingLine);
+  return useMutation({ mutationFn: spreadExistingLine, onSuccess });
 }
 
 export function useSpreadOccurrences(spreadGroupId: string | null) {

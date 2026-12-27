@@ -3,6 +3,7 @@ import type { Asset, AssetCategory } from "pulpe-shared";
 import {
   COMPTE_COURANT,
   DUPONT,
+  element,
   REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
@@ -34,24 +35,11 @@ const categories: AssetCategory[] = [
   { id: B, name: "Épargne", total: 0 },
 ];
 
-function asset(overrides: Partial<Asset>): Asset {
-  return {
-    id: "00000000-0000-4000-8000-0000000000aa",
+const asset = (overrides: Partial<Asset>) =>
+  element("00000000-0000-4000-8000-0000000000aa", "UBS", "own", 100, {
     categoryId: A,
-    name: "UBS",
-    currency: "CHF",
-    direction: "own",
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
-    latestValue: 100,
-    recordedValue: 100,
-    latestRecordedAt: "2026-11-01T10:00:00.000Z",
-    convertedValue: 100,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
 describe("typeOptions", () => {
   it("lists used Types most used first and drops starters a Type already carries", () => {

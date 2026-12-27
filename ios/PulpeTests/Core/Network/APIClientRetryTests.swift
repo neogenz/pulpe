@@ -4,9 +4,6 @@ import Testing
 
 @Suite(.serialized)
 struct APIClientRetryTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
-    // `.tags` is a GET endpoint sent as POST: the decision must follow the method on the wire.
     @Test(arguments: [URLError.Code.timedOut, .networkConnectionLost, .dataLengthExceedsMaximum])
     func request_postFailsAfterReachingServer_isSentOnceAndSurfacesNetworkError(code: URLError.Code) async {
         let attempts = AttemptCounter()
@@ -17,7 +14,8 @@ struct APIClientRetryTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         await expectNetworkError(code) {
-            let _: Payload = try await makeSUT().request(.tags, body: ["name": "Vacances"], method: .post)
+            let _: Payload = try await makeInterceptedAPIClient()
+                .request(.tags, body: ["name": "Vacances"], method: .post)
         }
         #expect(attempts.value == 1)
     }
@@ -31,7 +29,7 @@ struct APIClientRetryTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         await expectNetworkError(.networkConnectionLost) {
-            try await makeSUT().requestVoid(.feedback, body: ["message": "Une idée"])
+            try await makeInterceptedAPIClient().requestVoid(.feedback, body: ["message": "Une idée"], method: .post)
         }
         #expect(attempts.value == 1)
     }
@@ -45,7 +43,8 @@ struct APIClientRetryTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let payload: Payload = try await makeSUT().request(.tags, body: ["name": "Vacances"], method: .post)
+        let payload: Payload = try await makeInterceptedAPIClient()
+            .request(.tags, body: ["name": "Vacances"], method: .post)
 
         #expect(payload.id == "tag-1")
         #expect(attempts.value == 2)
@@ -59,7 +58,7 @@ struct APIClientRetryTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let payload: Payload = try await makeSUT().request(.userProfile)
+        let payload: Payload = try await makeInterceptedAPIClient().request(.userSettings)
 
         #expect(payload.id == "user-1")
         #expect(attempts.value == 2)
@@ -74,17 +73,6 @@ struct APIClientRetryTests {
         } catch {
             Issue.record("Expected APIError.networkError, got \(error)")
         }
-    }
-
-    private func makeSUT() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
     }
 }
 

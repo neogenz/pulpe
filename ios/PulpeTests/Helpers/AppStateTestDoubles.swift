@@ -192,7 +192,7 @@ enum AppStateTestFactory {
         InMemoryBiometricOptOutStore(initial: optedOut)
     }
 
-    /// Clean in-memory opt-out store (false). Pass to AppState convenience init
+    /// Clean in-memory opt-out store (false). Pass to AppStateDependencies
     /// to avoid UserDefaults pollution in tests.
     static var cleanOptOutStore: InMemoryBiometricOptOutStore { InMemoryBiometricOptOutStore() }
 }
@@ -201,13 +201,9 @@ enum AppStateTestFactory {
 
 final class InMemoryBiometricOptOutStore: BiometricOptOutStoring, @unchecked Sendable {
     private var value: Bool
-    private(set) var lastSaved: Bool?
 
     init(initial: Bool = false) { self.value = initial }
 
     func loadOptOut() -> Bool { value }
-    func saveOptOut(_ newValue: Bool) {
-        value = newValue
-        lastSaved = newValue
-    }
+    func saveOptOut(_ newValue: Bool) { value = newValue }
 }

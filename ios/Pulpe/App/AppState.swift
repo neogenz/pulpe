@@ -3,7 +3,6 @@ import Supabase
 import SwiftUI
 
 @Observable @MainActor
-// swiftlint:disable:next type_body_length
 final class AppState {
     // MARK: - Auth State
 
@@ -205,7 +204,7 @@ final class AppState {
 
     let toastManager = ToastManager()
 
-    init(dependencies: AppStateDependencies = .default) {
+    init(dependencies: AppStateDependencies = AppStateDependencies()) {
         let deps = dependencies
         let biometricService = deps.biometricService
         let biometricCapability = deps.biometricCapability ?? { [biometricService] in
@@ -305,56 +304,6 @@ final class AppState {
             session: session,
             startup: startup
         )
-    }
-
-    /// Backward-compatible convenience init — delegates to `init(dependencies:)`.
-    /// Preserves the existing call-site API used by all tests.
-    convenience init(
-        authService: AuthService = .shared,
-        biometricService: BiometricService = .shared,
-        clientKeyManager: ClientKeyManager = .shared,
-        keychainManager: any KeychainEmailStoring = KeychainManager.shared,
-        encryptionAPI: EncryptionAPI = .shared,
-        postAuthResolver: (any PostAuthResolving)? = nil,
-        biometricPreferenceStore: BiometricPreferenceStore = BiometricPreferenceStore(),
-        biometricCapability: (@Sendable () -> Bool)? = nil,
-        biometricAuthenticate: (@Sendable () async throws -> Void)? = nil,
-        storeBiometricKey: (@Sendable () async -> Bool)? = nil,
-        resolveBiometricKey: (@Sendable () async -> String?)? = nil,
-        validateBiometricKey: (@Sendable (String) async -> Bool)? = nil,
-        biometricOptOutStore: (any BiometricOptOutStoring)? = nil,
-        setupRecoveryKey: (@Sendable () async throws -> String)? = nil,
-        validateRegularSession: (@Sendable () async throws -> UserInfo?)? = nil,
-        deleteAccountRequest: (@Sendable () async throws -> DeleteAccountResponse)? = nil,
-        performSignOut: (@Sendable (SignOutScope) async throws -> Void)? = nil,
-        maintenanceChecking: @escaping @Sendable () async throws -> Bool = {
-            try await MaintenanceService.shared.checkStatus()
-        },
-        nowProvider: @escaping @Sendable () -> Date = { Date() },
-        foregroundUnlockTimeout: Duration = AppConfiguration.foregroundUnlockTimeout
-    ) {
-        self.init(dependencies: AppStateDependencies(
-            authService: authService,
-            clientKeyManager: clientKeyManager,
-            keychainManager: keychainManager,
-            encryptionAPI: encryptionAPI,
-            postAuthResolver: postAuthResolver,
-            biometricService: biometricService,
-            biometricPreferenceStore: biometricPreferenceStore,
-            biometricCapability: biometricCapability,
-            biometricAuthenticate: biometricAuthenticate,
-            storeBiometricKey: storeBiometricKey,
-            resolveBiometricKey: resolveBiometricKey,
-            validateBiometricKey: validateBiometricKey,
-            biometricOptOutStore: biometricOptOutStore,
-            setupRecoveryKey: setupRecoveryKey,
-            validateRegularSession: validateRegularSession,
-            deleteAccountRequest: deleteAccountRequest,
-            performSignOut: performSignOut,
-            maintenanceChecking: maintenanceChecking,
-            nowProvider: nowProvider,
-            foregroundUnlockTimeout: foregroundUnlockTimeout
-        ))
     }
 
     // MARK: - Default Closure Factories
@@ -458,7 +407,7 @@ enum Tab: String, CaseIterable, Identifiable {
 
 /// A user mid-onboarding whose session needs to resume after a cold start
 /// or provider-aware redirect. The case determines recovery behavior:
-/// `.social` starts fresh (clearStorage); `.email` restores the persisted draft.
+/// `.social` starts fresh (clearPersistedData); `.email` restores the persisted draft.
 enum PendingOnboardingUser: Equatable, Sendable {
     case email(UserInfo)
     case social(UserInfo)

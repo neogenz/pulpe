@@ -4,11 +4,9 @@ import Testing
 
 @Suite("Feedback service", .serialized)
 struct FeedbackServiceTests {
-    private let baseURL = URL(string: "https://pulpe.test/v1") ?? URL(fileURLWithPath: "/")
-
     @Test
     func submit_sendsAuthenticatedPostWithMinimalPayload_andAccepts204() async throws {
-        let recorder = FeedbackRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 204), Data())
@@ -29,7 +27,7 @@ struct FeedbackServiceTests {
         #expect(request.url?.path == "/v1/feedback")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer feedback-token")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        #expect(try jsonObject(from: request) == [
+        #expect(recorder.json == [
             "overallRating": 4,
             "appVersion": "1.4.3",
             "iosVersion": "26.0",
@@ -38,7 +36,7 @@ struct FeedbackServiceTests {
 
     @Test
     func submit_encodesEveryOptionalFieldWithContractNames() async throws {
-        let recorder = FeedbackRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 204), Data())
@@ -62,8 +60,7 @@ struct FeedbackServiceTests {
             )
         )
 
-        let request = try #require(recorder.request)
-        #expect(try jsonObject(from: request) == [
+        #expect(recorder.json == [
             "overallRating": 5,
             "onboarding": 4,
             "budgetClarity": 3,
@@ -78,7 +75,7 @@ struct FeedbackServiceTests {
 
     @Test
     func hasSubmitted_onSuccess_getsAuthenticatedStatus() async throws {
-        let recorder = FeedbackRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"hasSubmitted":true}"#.utf8))
@@ -107,50 +104,6 @@ struct FeedbackServiceTests {
     }
 
     private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: baseURL,
-            authTokenProvider: { "feedback-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-
-    private func jsonObject(from request: URLRequest) throws -> NSDictionary {
-        let body = try #require(request.httpBody)
-        return try #require(JSONSerialization.jsonObject(with: body) as? NSDictionary)
-    }
-}
-
-private final class FeedbackRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedRequest: URLRequest?
-
-    func record(_ request: URLRequest) {
-        var capturedRequest = request
-        if capturedRequest.httpBody == nil, let stream = capturedRequest.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-
-            var body = Data()
-            var buffer = [UInt8](repeating: 0, count: 1_024)
-            while stream.hasBytesAvailable {
-                let count = stream.read(&buffer, maxLength: buffer.count)
-                guard count > 0 else { break }
-                body.append(buffer, count: count)
-            }
-            capturedRequest.httpBody = body
-        }
-
-        lock.lock()
-        defer { lock.unlock() }
-        storedRequest = capturedRequest
-    }
-
-    var request: URLRequest? {
-        lock.lock()
-        defer { lock.unlock() }
-        return storedRequest
+        makeInterceptedAPIClient(baseURL: "https://pulpe.test/v1", token: "feedback-token")
     }
 }

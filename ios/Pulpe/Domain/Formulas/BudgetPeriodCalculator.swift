@@ -112,17 +112,6 @@ enum BudgetPeriodCalculator {
         return BudgetPeriodDates(startDate: startDate, endDate: endDate)
     }
 
-    // MARK: - Time Elapsed
-
-    /// Percentage of the budget period that has elapsed (0-100)
-    static func timeElapsedPercentage(month: Int, year: Int, payDayOfMonth: Int?, now: Date = Date()) -> Double {
-        let dates = periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        let totalDuration = dates.endDate.timeIntervalSince(dates.startDate)
-        guard totalDuration > 0 else { return 0 }
-        let elapsed = now.timeIntervalSince(dates.startDate)
-        return min(max(elapsed / totalDuration * 100, 0), 100)
-    }
-
     // MARK: - Format Period
 
     /// "5 mars - 4 avr." — a day and an abbreviated month name, so the label follows the
@@ -159,13 +148,7 @@ enum BudgetPeriodCalculator {
     }
 
     static func comparePeriods(_ lhs: BudgetPeriod, _ rhs: BudgetPeriod) -> Int {
-        if lhs.year != rhs.year {
-            return lhs.year < rhs.year ? -1 : 1
-        }
-        if lhs.month != rhs.month {
-            return lhs.month < rhs.month ? -1 : 1
-        }
-        return 0
+        (periodIndex(lhs) - periodIndex(rhs)).signum()
     }
 
     // MARK: - Private Helpers

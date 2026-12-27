@@ -35,9 +35,6 @@ extension Decimal {
         "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"
     }
 
-    /// Format as CHF currency using Swiss locale
-    var asCHF: String { asCurrency(.chf) }
-
     /// Format as amount only (no currency symbol) using the currency's locale, with its cents
     /// only when it has some: `50`, `50.50`, never `50.00` nor `50.5`, totals included.
     /// Decided at the cent, so a residue like `112.229999` reads `112.23` and `50.001` reads `50`.
@@ -51,22 +48,6 @@ extension Decimal {
     /// Format as signed amount (no currency symbol) using the currency's locale.
     func asSignedAmount(for kind: TransactionKind, in currency: SupportedCurrency) -> String {
         signedFormatted(absoluteValue.asAmount(for: currency), for: kind)
-    }
-
-    /// Format as signed CHF based on transaction kind — "+1'234.56 CHF" for income, "-1'234 CHF" for expense/saving
-    func asSignedCHF(for kind: TransactionKind) -> String {
-        signedFormatted(absoluteValue.asCHF, for: kind)
-    }
-
-    /// Format as signed CHF — "+1'234.56 CHF" for positive, "-1'234 CHF" for negative, "0 CHF" for zero.
-    /// Sign reflects the value's sign — for transaction-kind signing use `asSignedCHF(for:)`.
-    var asSignedCHF: String {
-        "\(signPrefix)\(asCHF)"
-    }
-
-    /// Format as arithmetic-signed currency — sign reflects the value's sign.
-    func asArithmeticSignedCurrency(_ currency: SupportedCurrency) -> String {
-        "\(signPrefix)\(asCurrency(currency))"
     }
 
     /// Check if the decimal is a whole number
@@ -107,11 +88,7 @@ extension Decimal {
 }
 
 private extension Decimal {
-    var signPrefix: String {
-        rounded(2) > 0 ? "+" : ""
-    }
-
-    /// Nothing moved, so no direction: zero stays unsigned, as `signPrefix` leaves it.
+    /// Nothing moved, so no direction: zero stays unsigned.
     func signedFormatted(_ base: String, for kind: TransactionKind) -> String {
         guard rounded(2) != 0 else { return base }
         return switch kind {
@@ -151,10 +128,5 @@ extension Optional where Wrapped == Decimal {
     /// Safely get value or zero
     var orZero: Decimal {
         self ?? .zero
-    }
-
-    /// Format as CHF, or return fallback if nil
-    func asCHF(fallback: String = "-") -> String {
-        self?.asCHF ?? fallback
     }
 }

@@ -1,33 +1,37 @@
 ---
 description: Cross-platform PostHog event contract and naming
+paths:
+  - "shared/src/feature-flags.ts"
+  - "frontend/**/analytics/**"
+  - "ios/Pulpe/Core/Analytics/**"
+  - "android/src/**"
+  - "landing/lib/posthog.ts"
+  - "landing/components/PostHogProvider.tsx"
 ---
 
 # PostHog Events
 
 ## Sources of truth
 
-- Web app and shared event names: `ANALYTICS_EVENTS` in `shared/src/feature-flags.ts`.
-- Landing-only CTA contract: `landing/lib/posthog.ts`.
-- iOS mirror: `AnalyticsEvent` in `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift`.
-
-When an event is cross-platform, update both files and their tests in the same change. The
-JSDoc on `ANALYTICS_EVENTS` owns the event purpose and property names. Allowed values and
-idempotency guarantees live beside the platform code and focused tests; do not copy the full
-catalog into documentation.
-
-## Contract locations
-
-- Shared names, purposes, and property keys: `shared/src/feature-flags.ts`.
-- Landing CTA name, properties, and delivery: `landing/lib/posthog.ts` and
+- Shared names, purposes, and property keys: `ANALYTICS_EVENTS` in `shared/src/feature-flags.ts`.
+- Landing-only CTA name, properties, and delivery: `landing/lib/posthog.ts` and
   `landing/app/accessibility.test.tsx`.
-- iOS names and payload sanitization: `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift` and
+- iOS mirror of the names, and payload sanitization:
+  `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift` and
   `ios/Pulpe/Core/Analytics/AnalyticsService.swift`.
+- Android client: `android/src/core/observability/`.
 - Onboarding value spaces and idempotency: `ios/Pulpe/Features/Onboarding/OnboardingFlow.swift`
   and `ios/PulpeTests/Features/Onboarding/OnboardingStateTests.swift`.
 - Auth diagnostics and session-reset classification: `ios/Pulpe/Core/Auth/AuthService.swift`,
   `ios/Pulpe/App/AppState+SessionReset.swift`,
   `ios/PulpeTests/Core/Analytics/AnalyticsServiceTests.swift`, and
   `ios/PulpeTests/App/AppStateLogoutScopeTests.swift`.
+
+When iOS emits a shared event, update `ANALYTICS_EVENTS`, the iOS mirror and its test in the
+same change; `pnpm test:public-surface` fails when iOS holds a name the map lacks. The JSDoc on
+`ANALYTICS_EVENTS` owns the event purpose and property names. Allowed values and idempotency
+guarantees live beside the platform code and focused tests; do not copy the full catalog into
+documentation.
 
 ## Naming
 
@@ -41,8 +45,8 @@ catalog into documentation.
 
 ## Adding or changing an event
 
-1. Search the event and its property values across `shared/`, `frontend/`, `landing/`, and
-   `ios/`; inspect every emitter and focused test before editing the contract.
+1. Search the event and its property values across `shared/`, `frontend/`, `landing/`, `ios/`
+   and `android/`; inspect every emitter and focused test before editing the contract.
 2. Add or update `ANALYTICS_EVENTS`, including its property contract in JSDoc.
 3. Update the platform-owned value space and mirror `AnalyticsEvent.swift` when iOS emits or
    queries the event.

@@ -118,18 +118,13 @@ function validateExpand(sql, path) {
   }
 }
 
-function containsContent(candidate, trusted) {
-  const merged = spawnSync("git", ["merge-tree", "--write-tree", "--no-messages", candidate, trusted], { encoding: "utf8" });
-  return merged.status === 0 && merged.stdout.trim() === git("rev-parse", `${candidate}^{tree}`);
-}
-
 function validate(path, sql, baseline) {
   const { phase, safeAfter } = metadata(sql, path);
   if (phase === "expand") return validateExpand(sql, path);
   lex(sql, path);
   if (!safeAfter) throw Error(`${path}: contract migrations require -- pulpe:safe-after vX.Y.Z`);
   const tag = `refs/tags/${safeAfter}^{commit}`;
-  if (!gitOk("rev-parse", "--verify", "--quiet", tag) || (!gitOk("merge-base", "--is-ancestor", tag, baseline) && !containsContent(baseline, tag))) throw Error(`${path}: safe-after tag ${safeAfter} must be integrated into the release baseline`);
+  if (!gitOk("merge-base", "--is-ancestor", tag, baseline)) throw Error(`${path}: safe-after tag ${safeAfter} must be integrated into the release baseline`);
 }
 
 function main() {

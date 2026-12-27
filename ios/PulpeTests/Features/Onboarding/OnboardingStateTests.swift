@@ -68,86 +68,60 @@ struct OnboardingStateTests {
         #expect(properties["resumed_at_step"] as? String == "charges")
     }
 
-    // MARK: - canProceed: Required Steps
+    // MARK: - Step rules
 
     @Test
-    func canProceed_welcomeStep_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .welcome))
-    }
-
-    @Test
-    func canProceed_firstName_falseWhenEmpty() {
+    func isFirstNameValid_falseWhenEmpty() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = ""
-        #expect(!state.canProceed(from: .firstName))
+        #expect(!state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_firstName_falseWhenWhitespaceOnly() {
+    func isFirstNameValid_falseWhenWhitespaceOnly() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = "   "
-        #expect(!state.canProceed(from: .firstName))
+        #expect(!state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_firstName_trueWhenValid() {
+    func isFirstNameValid_trueWhenValid() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = "Max"
-        #expect(state.canProceed(from: .firstName))
+        #expect(state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_income_falseWhenNil() {
+    func isIncomeValid_falseWhenNil() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = nil
-        #expect(!state.canProceed(from: .income))
+        #expect(!state.isIncomeValid)
     }
 
     @Test
-    func canProceed_income_falseWhenZero() {
+    func isIncomeValid_falseWhenZero() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = 0
-        #expect(!state.canProceed(from: .income))
+        #expect(!state.isIncomeValid)
     }
 
     @Test
-    func canProceed_income_trueWhenPositive() {
+    func isIncomeValid_trueWhenPositive() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = 3000
-        #expect(state.canProceed(from: .income))
-    }
-
-    // MARK: - canProceed: Optional Steps
-
-    @Test
-    func canProceed_charges_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .charges))
-    }
-
-    @Test
-    func canProceed_savings_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .savings))
+        #expect(state.isIncomeValid)
     }
 
     // MARK: - Navigation: Forward Blocked When Invalid
@@ -334,36 +308,6 @@ struct OnboardingStateTests {
         #expect(state.availableToSpend == -1500)
     }
 
-    // MARK: - Progress
-
-    @Test
-    func progressPercentage_welcomeIsZero() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        state.currentStep = .welcome
-        #expect(state.progressPercentage == 0)
-    }
-
-    @Test
-    func progressPercentage_budgetPreviewIs100() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        state.currentStep = .budgetPreview
-        #expect(state.progressPercentage == 100)
-    }
-
-    @Test
-    func progressPercentage_increasesMonotonically() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        var previousPercentage: Double = -1
-        for step in OnboardingStep.allCases {
-            state.currentStep = step
-            #expect(state.progressPercentage >= previousPercentage)
-            previousPercentage = state.progressPercentage
-        }
-    }
-
     // MARK: - Persistence
 
     @Test
@@ -487,13 +431,13 @@ struct OnboardingStateTests {
     }
 
     @Test
-    func clearStorage_removesPersistedData() {
+    func clearPersistedData_removesTheDraft() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
         state.firstName = "Marie"
         state.currentStep = .charges
         state.saveToStorage()
-        state.clearStorage()
+        OnboardingState.clearPersistedData()
 
         let restored = OnboardingState()
         #expect(restored.firstName.isEmpty)
@@ -614,45 +558,6 @@ struct OnboardingStateTests {
         #expect(template.customTransactions[0].amount == 50)
         #expect(template.customTransactions[0].type == .expense)
         #expect(template.customTransactions[0].expenseType == .fixed)
-    }
-
-    @Test
-    func updateCustomTransactionAmount_updatesCorrectIndex() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        let tx1 = OnboardingTransaction(
-            amount: 50, type: .expense, name: "Spotify",
-            description: nil
-        )
-        let tx2 = OnboardingTransaction(
-            amount: 30, type: .saving, name: "Épargne",
-            description: nil
-        )
-        state.addCustomTransaction(tx1)
-        state.addCustomTransaction(tx2)
-        state.updateCustomTransactionAmount(at: 1, amount: 100)
-
-        #expect(state.customTransactions[0].amount == 50)
-        #expect(state.customTransactions[1].amount == 100)
-        #expect(state.customTransactions[1].name == "Épargne")
-        #expect(state.customTransactions[1].type == .saving)
-    }
-
-    @Test
-    func updateCustomTransactionAmount_outOfBounds_doesNothing() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        let tx = OnboardingTransaction(
-            amount: 50, type: .expense, name: "Spotify",
-            description: nil
-        )
-        state.addCustomTransaction(tx)
-        state.updateCustomTransactionAmount(at: 5, amount: 100)
-
-        #expect(state.customTransactions.count == 1)
-        #expect(state.customTransactions[0].amount == 50)
     }
 
     // MARK: - Suggestion Toggle

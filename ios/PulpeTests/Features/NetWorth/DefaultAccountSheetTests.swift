@@ -25,5 +25,6 @@ struct DefaultAccountSheetTests {
     func confirmTitle_byMode() {
         #expect(DefaultAccountMode.set.confirmTitle == "Utiliser par défaut")
         #expect(DefaultAccountMode.unset.confirmTitle == "Ne plus utiliser par défaut")
+        #expect(DefaultAccountMode.explanation.hasPrefix("Pulpe choisira toujours ce compte par défaut"))
     }
 }

@@ -99,7 +99,7 @@ serve: a one-shot lookup inside a component (`search-transactions-dialog.ts`,
 
 ```typescript
 async createItem(data: ItemCreate): Promise<string | null> {
-  const tempId = `temp-${uuidv4()}`;
+  const tempId = `temp-${crypto.randomUUID()}`;
 
   // 1. Optimistic update
   this.#resource.update((current) => {

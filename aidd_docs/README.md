@@ -4,12 +4,10 @@ Structured context the AI assistant reads to work on this project, so it does no
 
 ## What lives here
 
-- `memory/`: the project memory bank loaded each session. See [`memory/README.md`](memory/README.md).
-- `GUIDELINES.md`: how this team operates the AI on this project.
-- `CONTRIBUTING.md`: how to add or change project context.
+- `memory/`: the project memory bank. See [`memory/README.md`](memory/README.md).
 - `tasks/`: specs, plans, and run summaries, created as work happens.
 
-The project memory block inside each AI context file (`CLAUDE.md`, `AGENTS.md`, and the rest) is generated and kept in sync, never edited by hand. To change what the AI sees, add or remove files under `memory/`. See [`memory/README.md`](memory/README.md) for the load tiers and the current file index.
+`CLAUDE.md` (and its `AGENTS.md` symlink) lists the memory files as plain links, so a session opens the ones its task needs instead of loading them all.
 
 ## The framework
 

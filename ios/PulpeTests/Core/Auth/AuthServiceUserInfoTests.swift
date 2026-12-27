@@ -25,8 +25,7 @@ struct AuthServiceUserInfoTests {
 
     /// Guards the OAuth contract: `signInWithApple` / `signInWithGoogle` pass
     /// `fallbackEmail: ""`. If Supabase ever returns a nil `user.email` for an
-    /// OAuth session, the resulting `UserInfo.email` is an empty string. This
-    /// is the exact behavior we preserved when removing `extractEmailFromToken`.
+    /// OAuth session, the resulting `UserInfo.email` is an empty string.
     @Test func oAuthSessionWithNilEmail_producesEmptyEmailUserInfo() {
         let user = makeUser(email: nil)
 

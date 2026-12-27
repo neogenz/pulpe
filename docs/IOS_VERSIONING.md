@@ -46,7 +46,7 @@ cd ios
 ./scripts/bump-version.sh build     # build N+1
 ./scripts/bump-version.sh set X.Y.Z # Définir une version iOS explicite
 
-xcodegen generate                   # Après bump, régénérer le projet
+xcodegen generate --use-cache       # Après bump, régénérer le projet
 ```
 
 Avant un bump de build, consulter App Store Connect : le dépôt peut être en retard sur

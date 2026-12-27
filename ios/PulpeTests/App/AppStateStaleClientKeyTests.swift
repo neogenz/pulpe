@@ -11,7 +11,7 @@ struct AppStateStaleClientKeyTests {
     private let testUser = UserInfo(id: "stale-key-user", email: "stale@pulpe.app", firstName: "Stale")
 
     @Test func handleStaleClientKey_whenAuthenticated_transitionsToPinEntry() async {
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
         sut.biometricEnabled = false
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
@@ -33,7 +33,7 @@ struct AppStateStaleClientKeyTests {
     }
 
     @Test func handleStaleClientKey_clearsClientKeyFully() async {
-        let sut = AppState(postAuthResolver: pinResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver))
         let clientKeyManager = ClientKeyManager.shared
 
         await clientKeyManager.clearAll()

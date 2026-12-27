@@ -126,7 +126,7 @@
 **Workflow** : Menu de navigation > Aller sur la page des modèles
 
 **Critères** :
-- Le compteur affiche le nombre de modèles sur le maximum (ex: "1 modèle(s) sur 3 maximum")
+- Le compteur affiche le nombre de modèles sur le maximum (ex: "1 modèle(s) sur 5 maximum")
 - Le modèle par défaut est identifiable
 
 ### 4.2 Créer un modèle
@@ -807,66 +807,6 @@ Si l'enveloppe à 2000 CHF n'avait aucune transaction :
 
 ---
 
-## Annexe : Couverture E2E existante
-
-> Référence rapide pour identifier les scénarios déjà couverts par les tests Playwright.
-
-| Scénario | Couvert | Fichier(s) E2E |
-|----------|---------|----------------|
-| 1.1 Créer un compte email | Partiellement | `vault-code.spec.ts` |
-| 1.3 Se connecter email | Oui | `authentication.spec.ts`, `session.spec.ts` |
-| 1.4 Se connecter Google | Oui | `google-oauth.spec.ts` |
-| 1.5 Se souvenir appareil | Oui | `vault-code.spec.ts` |
-| 1.6 Mot de passe oublié | Oui | `password-recovery.spec.ts` |
-| 1.7 Code PIN oublié | Oui | `vault-code.spec.ts` |
-| 1.8 Se déconnecter | Oui | `core-navigation.spec.ts`, `session.spec.ts` |
-| 1.9 Multi-onglets | Oui | `multi-tab-session.spec.ts` |
-| 1.10 Protection routes | Oui | `authentication.spec.ts`, `navigation.spec.ts` |
-| 2.1 Onboarding | Oui | `complete-profile.spec.ts` |
-| 3.1 Mode démo | Oui | `demo-mode.spec.ts` |
-| 4.1–4.3 Modèles | Partiellement | `budget-template-management.spec.ts`, `template-details-view.spec.ts` |
-| 4.4 Modifier modèle | Oui | `template-propagation.spec.ts` |
-| 4.5 Supprimer modèle | Oui | `budget-template-deletion.spec.ts` |
-| 5.2 Créer budget | Partiellement | `template-selection-behavior.spec.ts` |
-| 5.3 Détails budget | Oui | `monthly-budget-management.spec.ts` |
-| 5.5 Modifier prévision | Oui | `budget-line-editing.spec.ts`, `budget-line-edit-mobile.spec.ts` |
-| 5.6 Supprimer prévision | Oui | `budget-line-deletion.spec.ts` |
-| 6.1 Dashboard mois courant | Oui | `monthly-budget-management.spec.ts` |
-| 7.4 Calcul enveloppes | Oui | `envelope-allocation.spec.ts` |
-| 8.1 Jour de paie | Oui | `payday-settings.spec.ts` |
-| 8.3 Changer mot de passe | Oui | `settings-change-password.spec.ts` |
-| 8.4 Régénérer clé | Oui | `settings-recovery-key.spec.ts` |
-| 8.5 Changer code PIN | Non | — |
-| **Non couvert** | | |
-| 1.2 Créer compte Google | Non | — |
-| 5.4 Ajouter prévision | Non | — |
-| 5.7 Cycle de vie transaction allouée | Non | — |
-| 5.8 Dialog cascade pointage | Non | — |
-| 5.9 pointer enveloppe sans transactions | Non | — |
-| 5.10 pointer transaction n'affecte pas parent | Non | — |
-| 5.11 Badge et dépensé enveloppe | Non | — |
-| 5.12 Export JSON | Non | — |
-| 5.13 Export Excel | Non | — |
-| 5.14 Filtre local budget détails | Non | — |
-| 5.15 Recherche globale transactions | Non | — |
-| 6.2 Transaction rapide FAB | Non | — |
-| 6.3–6.4 Modifier/Supprimer transaction | Non | — |
-| 7.1–7.3 Calculs, solde final & rollover | Non | — |
-| 7.5 Solde réalisé — sans dépassement | Non | — |
-| 7.6 Solde réalisé — avec dépassement | Non | — |
-| 7.7 Solde réalisé — pas de double comptage | Non | — |
-| 7.8 Solde réalisé — enveloppe non pointée | Non | — |
-| 7.9 Suppression enveloppe avec transactions | Non | — |
-| 7.10 Dépassement d'enveloppe | Non | — |
-| 7.11 Alertes dépassement | Non | — |
-| 8.2 Annuler réglages | Non | — |
-| 8.5 Supprimer compte | Non | — |
-| 9.1–9.4 À propos & légal | Non | — |
-| 10.4 Navigation rapide | Non | — |
-| 11.1–11.3 Cas limites | Non | — |
-
----
-
 ## 12. iOS — Authentification & Sécurité
 
 > Scénarios spécifiques à l'app iOS (SwiftUI). L'authentification iOS diffère du web : biométrie native, keychain, grace period, widget.
@@ -874,31 +814,36 @@ Si l'enveloppe à 2000 CHF n'avait aucune transaction :
 
 ### 12.1 Inscription — onboarding complet
 
-**Workflow** : Ouvrir l'app pour la première fois > Parcourir les 5 étapes d'onboarding > S'inscrire
+**Workflow** : Ouvrir l'app pour la première fois > S'inscrire à la 3e étape > Terminer l'onboarding
 
 **Détail technique** :
 ```
-OnboardingFlow (5 étapes) :
+OnboardingFlow (7 étapes) :
   1. WelcomeStep       → Écran d'accueil
-  2. PersonalInfoStep   → Prénom (optionnel)
-  3. ExpensesStep       → Revenus + dépenses estimées
-  4. BudgetPreviewStep  → Aperçu du budget généré
-  5. RegistrationStep   → Email + mot de passe (8+ chars, 1+ chiffre)
+  2. FirstNameStep     → Prénom
+  3. RegistrationStep  → Email + mot de passe (8+ chars, 1+ chiffre)
+  4. IncomeStep        → Revenus
+  5. ChargesStep       → Dépenses
+  6. SavingsStep       → Épargne
+     PIN + clé de récupération (12.2), par-dessus l'aperçu
+  7. BudgetPreviewStep → Aperçu du budget généré
 ```
-Après inscription :
+Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fournisseur le donne.
+
+À l'inscription puis à la fin de l'onboarding :
 1. `AuthService.signup()` → Supabase crée le compte
 2. Tokens sauvegardés dans le Keychain régulier
-3. `completeOnboarding()` → sauvegarde `last_used_email` + `hasReturningUser = true`
-4. `PostAuthResolver.resolve()` → `.needsPinSetup`
+3. `completeOnboarding()` (dernière étape) → sauvegarde `last_used_email` + `hasReturningUser = true`
+4. `PostAuthResolver.resolve()` → `.authenticated` → création du budget, entrée directe dans l'app
 
 **Critères** :
 - L'inscription crée immédiatement une session (pas d'email de confirmation)
 - `last_used_email` est persisté dans le Keychain (survit à la désinstallation, sert d'indicateur "returning user")
-- L'utilisateur est redirigé vers le setup du code PIN (12.2)
+- Le code PIN est demandé avant l'aperçu du budget (12.2), et la fin de l'onboarding entre directement dans l'app
 
 ### 12.2 Configuration du code PIN et création du budget
 
-**Workflow** : Après inscription (12.1) > PinSetupView > Saisir un code PIN (4 chiffres) > Sauvegarder la recovery key > Arriver sur le dashboard
+**Workflow** : Onboarding (12.1), après l'épargne > PinSetupView > Saisir un code PIN (4 chiffres) > Sauvegarder la recovery key > Voir l'aperçu du budget > Arriver sur le dashboard
 
 **Détail technique** :
 1. PinSetupView → l'utilisateur crée son PIN (4 chiffres)
@@ -907,27 +852,26 @@ Après inscription :
 4. Validation de la clé avec le serveur (endpoint key_check)
 5. Stockage de la clé client dans le Keychain régulier + cache mémoire
 6. Génération de la recovery key (52 caractères) → l'utilisateur doit la sauvegarder
-7. Si onboarding : création du template + budget du mois courant depuis les données d'onboarding
-8. `transitionToAuthenticated()`
+7. Retour à l'aperçu du budget
+8. Dernière étape de l'onboarding : création du template + budget du mois courant, puis entrée dans l'app
 
 **Critères** :
 - Le PIN n'est jamais stocké, seule la clé dérivée est conservée
 - La recovery key doit être sauvegardée avant de continuer
 - Le template "Mois standard" et le budget du mois courant sont créés
 - Si la création du budget échoue, un toast d'erreur est affiché
-- L'alerte Face ID est proposée après le setup réussi (12.3)
+- L'alerte Face ID est proposée à l'entrée dans l'app (12.3)
 
 ### 12.3 Activation de Face ID après le setup du PIN
 
 **Workflow** : Après le setup PIN (12.2) > Une alerte "Activer Face ID ?" apparaît
 
 **Détail technique** :
-- `enterAuthenticated(context: .pinSetup)` → `BiometricAutomaticEnrollmentPolicy.shouldAttempt(...)` vérifie (par ordre) :
-  1. `attemptedThisTransition == false` (politique par transition, pas globale)
-  2. `inFlight == false` (pas d'enrollment concurrent en cours)
-  3. `biometricCapable == true` (appareil compatible Face ID / Touch ID)
-  4. `biometricEnabled == false` (pas déjà activé)
-  5. `recoveryFlowState.isModalActive == false` (pas de modale recovery visible)
+- `enterAuthenticated(context: .pinSetup)` → `runEnrollmentPipeline(context:hasActiveModal:)` ne propose Face ID que si :
+  1. Le contexte le permet (`allowsAutomaticEnrollment` : tous sauf `.directAuthenticated`)
+  2. L'utilisateur n'a pas désactivé Face ID lui-même (`enrollmentPolicy.userExplicitlyDisabled == false`)
+  3. Aucune modale recovery n'est visible (`recoveryFlowCoordinator.isModalActive == false`)
+- `BiometricManager.enable(source:reason:)` vérifie ensuite (par ordre) : appareil compatible Face ID / Touch ID, Face ID pas déjà activé, aucun prompt en cours
 - "Activer" → `biometric.enable(source: .automatic, reason: "pin_setup")` :
   1. Prompt Face ID via `BiometricService.authenticate()`
   2. Sauvegarde des tokens biométriques (access + refresh) dans le Keychain biométrique
@@ -938,7 +882,7 @@ Après inscription :
 **Critères** :
 - L'alerte est présentée automatiquement si Face ID est disponible et pas encore activé
 - "Activer" : Face ID est configuré, 3 éléments sauvés dans le Keychain biométrique (tokens + clé client)
-- "Plus tard" : pas d'activation, PIN requis à chaque retour ; la proposition réapparaît à la prochaine session (politique par transition)
+- "Plus tard" : pas d'activation, PIN requis à chaque retour ; la proposition réapparaît à la prochaine saisie du PIN
 - Stockage biométrique protégé par `SecAccessControl(.biometryCurrentSet)` + `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
 
 ### 12.4 Connexion email/mot de passe
@@ -986,8 +930,7 @@ Après inscription :
 **Workflow** : Saisie du PIN réussie (12.5) > L'alerte "Activer Face ID ?" apparaît
 
 **Détail technique** :
-- `enterAuthenticated(context: .pinEntry)` déclenche `BiometricAutomaticEnrollmentPolicy.shouldAttempt(...)` (mêmes règles que 12.3)
-- Politique par transition (in-memory) : la proposition réapparaît à chaque nouvelle session d'authentification
+- `enterAuthenticated(context: .pinEntry)` déclenche `runEnrollmentPipeline(context:hasActiveModal:)` (mêmes règles que 12.3)
 - Si une modale recovery key est visible au moment de la transition, l'enrollment est différé jusqu'à la fermeture de la modale
 
 **Critères** :
@@ -1027,7 +970,7 @@ Après inscription :
    c. Si biométrique activée → tente `resolveBiometricKey()` (Face ID)
    d. Si Face ID réussit → reprise transparente
    e. Si Face ID échoue/annulé → `authState = .needsPinEntry`
-5. `flowState` retourne `.locked(.backgroundTimeout)` grâce à `lastLockReason` (déterministe, ne dépend pas du flag transitoire `isRestoringSession`)
+5. `lastLockReason` vaut `.backgroundTimeout` (déterministe, ne dépend pas du flag transitoire `isRestoringSession`)
 6. `AppRuntimeCoordinator.handleScenePhaseChange()` orchestre le cycle foreground/background et déclenche `forceRefresh()` sur les stores
 
 **Critères** :
@@ -1053,7 +996,7 @@ Après inscription :
 **Workflow** : Être authentifié > Quitter l'app > Ouvrir le sélecteur d'apps (app switcher)
 
 **Critères** :
-- Un voile flou recouvre l'écran : les formes se devinent, aucun montant ne se lit dans l'aperçu de l'app switcher
+- Un voile flou recouvre l'écran : les formes se devinent, aucun montant ne se lit dans l'aperçu de l'app switcher, même à la plus grande taille de texte
 - L'écran disparaît quand l'app revient au premier plan
 - Activé quand l'app passe en arrière-plan (`scenePhase == .background`) ET (`authenticated` OU `needsPinEntry`)
 - Une notification, le centre de contrôle ou le sélecteur d'apps ouvert directement depuis Pulpe ne l'activent pas : l'écran reste lisible
@@ -1165,16 +1108,16 @@ Ce qui est **perdu** :
 **Workflow** : Réglages > Compte > Désactiver Face ID
 
 **Détail technique** :
-1. `authService.clearBiometricTokens()` → efface `biometric_access_token`, `biometric_refresh_token`, `biometric_client_key`
+1. `enrollmentPolicy.markUserExplicitlyDisabled()` → retient le refus de l'utilisateur
 2. `clientKeyManager.disableBiometric()` → efface `biometric_client_key` du Keychain
 3. `biometricEnabled = false` → persisté dans le Keychain via `BiometricPreferenceStore`
 
 **Critères** :
-- Les tokens biométriques et le client key biométrique sont effacés du keychain
+- Le client key biométrique est effacé du keychain
 - Au prochain lancement, le PIN est demandé (pas de Face ID)
 - Au prochain background lock : seul le PIN sera demandé
 - Le bouton Face ID disparaît du numpad PinEntryView
-- L'alerte d'activation peut réapparaître après la prochaine saisie de PIN
+- L'alerte d'activation ne réapparaît plus d'elle-même : Face ID se réactive depuis les réglages
 
 ### 12.18 Code PIN oublié — recovery (RG-007)
 
@@ -1198,10 +1141,10 @@ Ce qui est **perdu** :
 3. `AuthService.beginPasswordRecovery(from: url)` crée une session de recovery Supabase
 4. `AuthService.updatePassword(newPassword)` met à jour le mot de passe
 5. `completePasswordResetFlow()` :
-   a. `authService.logout()` → révoque les tokens
-   b. `clearBiometricTokens()` → nettoie tout le Keychain biométrique
-   c. `clientKeyManager.clearAll()` → efface toutes les clés (cache + régulier + biométrique)
-   d. `biometricEnabled = false`
+   a. `authService.logout(scope: .global)` → révoque toutes les sessions
+   b. `biometric.disable()` → efface `biometric_client_key` et passe `biometricEnabled` à `false`
+   c. `clientKeyManager.clearSession()` → efface le client key (cache + Keychain)
+   d. `resetSession(.passwordReset)` → vide les stores et ramène à l'écran de login
 
 **Critères** :
 - Si l'utilisateur est déjà authentifié et clique un deep link reset password : le deep link est ignoré silencieusement (pas de logout surprise)
@@ -1220,7 +1163,7 @@ Ce qui est **perdu** :
 **Détail technique** :
 - **Rafraîchissement automatique** : le SDK Supabase rafraîchit les tokens à chaque accès à `supabase.auth.session`
 - **Clé client périmée** : notification `.clientKeyCheckFailed` → `handleStaleClientKey()` → efface toutes les clés → `authState = .needsPinEntry`
-- **401 non-récupérable en cours de session** : `APIClient.refreshTokenAndRetry()` échoue → `AuthService.shared.logout()` + notification `.sessionExpired` → `RootView.onReceive` → `appState.send(.sessionExpired)` → `resetSession(.sessionExpiry)` → `clearSession()`, `currentUser = nil`, `authState = .unauthenticated`, stores reset atomiquement via `SessionDataResetting`, `biometricError = "Ta session a expiré, reconnecte-toi"`
+- **401 non-récupérable en cours de session** : `APIClient.refreshTokenForRetry()` échoue → `AuthService.shared.logout()` + notification `.sessionExpired` → `RootView.onReceive` → `appState.send(.sessionExpired)` → `resetSession(.sessionExpiry)` → `clearSession()`, `currentUser = nil`, `authState = .unauthenticated`, stores reset atomiquement via `SessionDataResetting`, `biometricError = "Ta session a expiré, reconnecte-toi"`
 - **Refresh token invalide au cold start** : `PostAuthResolver` détecte un 401 sur vault-status → tente un refresh → si échec → `.unauthenticatedSessionExpired`
 
 **Critères** :
@@ -1235,17 +1178,17 @@ Ce qui est **perdu** :
 **Workflow** : Ouvrir l'app sans connexion réseau
 
 **Détail technique** :
-1. `checkMaintenanceStatus()` est appelé en premier
+1. `StartupCoordinator` vérifie la maintenance en premier
 2. Si `URLError` → `isNetworkUnavailable = true` → `NetworkUnavailableView`
 3. Si erreur serveur → `isInMaintenance = true` → `MaintenanceView`
-4. Si OK → poursuit avec `checkAuthState()`
-5. `StartupCoordinator` enforce un timeout de 30 secondes. Si le startup ne termine pas à temps : `send(.startupTimedOut)` → transition reducer → `NetworkUnavailableView`
+4. Si OK → valide la session, puis `applyStartupResult()` choisit l'écran
+5. `StartupCoordinator` enforce un timeout de 30 secondes. Si le startup ne termine pas à temps : résultat `.timeout` → `isNetworkUnavailable = true` → `NetworkUnavailableView`
 6. Le `currentRunId` (UUID) garantit que les side-effects (stockage clé, biométrie) d'un startup annulé/timeout sont bloqués — seul le dernier `start()` peut écrire
 
 **Critères** :
 - Un écran dédié "Réseau indisponible" est affiché (pas un écran de login)
 - Un bouton "Réessayer" est disponible
-- `retryNetworkCheck()` re-vérifie la maintenance puis l'auth
+- `retryStartup()` re-vérifie la maintenance puis l'auth
 - Si le réseau revient et que la maintenance est OK : l'auth check reprend normalement
 - Aucune donnée locale n'est accessible hors-ligne (API-first)
 - Après timeout (30s), les closures du startup précédent sont invalidées par le `runId` (pas de side-effects fantômes)
@@ -1305,8 +1248,8 @@ Ce qui est **perdu** :
 **Detail technique** :
 1. `resetSession(_:scope)` dans `AppState+SessionReset.swift` :
    a. `currentUser = nil`, `authState = .unauthenticated`
-   b. `sessionDataResetter?.resetStores()` — reset atomique des 3 feature stores (`CurrentMonthStore`, `BudgetListStore`, `DashboardStore`) via le protocole `SessionDataResetting`
-   c. Reset coordinators (`RecoveryFlowCoordinator.reset()`, `BiometricAutomaticEnrollmentPolicy.resetForNewTransition()`)
+   b. `sessionDataResetter?.resetStores()` — reset atomique de tous les stores (`CurrentMonthStore`, `BudgetListStore`, `UserSettingsStore`…) via le protocole `SessionDataResetting`
+   c. Reset coordinator (`RecoveryFlowCoordinator.reset()`)
    d. Reset navigation (`budgetPath`, `templatePath`, `selectedTab`) selon le scope
    e. Widget data cleared selon le scope
 2. `LiveSessionDataResetter` est injecte dans `AppState` dans `PulpeApp.init()` apres creation des stores
@@ -1333,95 +1276,3 @@ Ce qui est **perdu** :
 - L'utilisateur est redirigé vers l'écran d'onboarding (pas le login, car `hasReturningUser == false`)
 - Si erreur : toast "La suppression du compte a échoué", pas de changement d'état
 - Le backend retourne une `scheduledDeletionAt` (délai de grâce avant suppression définitive)
-
----
-
-## 13. iOS — Écarts avec les bonnes pratiques UX/UI
-
-> Comparaison entre les standards recommandés (Apple HIG, apps bancaires, conventions mobiles)
-> et l'implémentation actuelle de Pulpe iOS.
-
-### 13.1 Écarts critiques (sécurité / UX)
-
-| # | Sujet | Bonne pratique standard | Implémentation Pulpe | Impact |
-|---|-------|-------------------------|---------------------|--------|
-| 1 | **PIN : limite de tentatives client** | 5-6 tentatives max avec lockout progressif (30s → 5min → 15min) et compteur visible | Aucune limite côté client. Rate limiting serveur uniquement, message "Trop de tentatives" sans détail | Sécurité : brute force en boucle non limité côté client (10 000 combinaisons pour un PIN 4 chiffres). Le rate limit serveur atténue le risque mais le client ne freine pas l'attaquant |
-| 2 | **PIN : séquences interdites** | Bloquer les séquences évidentes (1234, 0000, 1111, 9876, date de naissance) côté client | Aucune restriction : n'importe quelle combinaison est acceptée | Sécurité : PINs prévisibles acceptés, réduit l'entropie effective |
-
-### 13.2 Écarts mineurs (améliorations UX)
-
-| # | Sujet | Bonne pratique standard | Implémentation Pulpe | Impact |
-|---|-------|-------------------------|---------------------|--------|
-| 3 | Sign in with Apple | Recommandé / obligatoire si d'autres SSO sont proposés (App Store Review) | Non implémenté (email/password uniquement) | Moins d'options de connexion, pas de SSO natif |
-| 4 | PIN : tentatives restantes | Afficher un compteur "X tentatives restantes" après un échec | Erreur générique "Ce code ne semble pas correct" sans compteur | L'utilisateur ne sait pas combien de tentatives restent avant le rate limit |
-| 5 | Grace period configurable | L'utilisateur choisit la durée (immédiat, 1min, 5min, 15min) dans les réglages | Fixe à 30 secondes (`AppConfiguration.backgroundGracePeriod`), non configurable | Pas de personnalisation selon les préférences de sécurité de l'utilisateur |
-| 6 | ~~Pré-remplir email au login~~ | Mémoriser le dernier email utilisé (Keychain ou UserDefaults) | ✓ Dernier email sauvegardé dans le Keychain (`last_used_email`), pré-rempli dans `LoginViewModel.init()`, effacé à la suppression de compte | - |
-| 7 | PIN longueur fixe | 6 chiffres recommandé pour les apps financières (1M combinaisons vs 10K) | 4 chiffres exactement (`AppConfiguration.pinLength = 4`) | Espace de recherche plus petit (10K combinaisons pour 4 chiffres) |
-
-### 13.3 Points conformes aux bonnes pratiques
-
-| Sujet | Implémentation | Détail |
-|-------|---------------|--------|
-| PIN : confirmation à la création | Saisie sur un écran + confirmation sur un second écran | Mode `.chooseAndSetupRecovery` : 2-step flow avec détection de mismatch |
-| Réinstallation : nettoyage Keychain | Détection via `UserDefaults` flag, keychain nettoyé automatiquement | Sécurité renforcée : auto-login involontaire évité après réinstall |
-| Logout : confirmation | Dialogue de confirmation "Tu devras te reconnecter avec ton email et mot de passe." | UX : prévient les déconnexions accidentelles |
-| Face ID disable : confirmation | Dialogue "Tu devras utiliser ton code PIN pour te connecter." | UX : prévient les désactivations accidentelles |
-| Validation mot de passe temps réel | Critères visibles en temps réel (8 chars min, 1+ chiffre) | RegistrationStep + ResetPasswordFlowView : live criteria avec checkmarks verts |
-| Biométrie : ne pas reproposer après refus | Refus persiste via UserDefaults jusqu'à réinstall ou réactivation biométrique | Pas d'agacement après refus |
-| Feedback haptique | `.sensoryFeedback(.error)` sur PIN invalide, `.sensoryFeedback(.success)` sur succès | PinEntryView + PinSetupView : feedback sensoriel natif iOS |
-| Face ID opt-in explicite | Alerte avec choix "Activer" / "Plus tard" | Pas d'activation silencieuse |
-| Face ID prompt unique | `LAContext` pré-authentifié réutilisé pour lire tokens + clé | Pas de double prompt |
-| Fallback Face ID → PIN | Automatique sur cancel/échec Face ID | L'utilisateur n'est jamais bloqué |
-| Privacy shield (app switcher) | `PrivacyShieldOverlay` : voile flou, sans logo ni texte | Aucun montant lisible dans le multitâche une fois l'app quittée, même à la plus grande taille de texte |
-| Keychain protection niveau | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | Pas de sync iCloud, accessible uniquement appareil déverrouillé |
-| Biometric SecAccessControl | `.biometryCurrentSet` | Invalidé si les biométries de l'appareil changent |
-| Dérivation de clé | PBKDF2-SHA256, 600 000 itérations minimum | Conforme aux standards crypto modernes |
-| Recovery key | 52 caractères, sauvegarde obligatoire | Mécanisme de récupération robuste |
-| API source de vérité | Aucun stockage local de données métier | Pas de SQLite/CoreData local |
-| Token refresh automatique | SDK Supabase + sauvegarde Keychain à chaque accès | Transparent pour l'utilisateur |
-| Navigation préservée | `NavigationPath` maintenu après background/foreground | L'utilisateur revient où il était |
-| Deep link password reset | Universal link `https://app.pulpe.app/reset-password` validé strictement | Flow natif possédé par le domaine de l’app; repli web sans l’app |
-| Logout complet | `signOut(scope: .local)` puis purge des slots biométriques | Aucun refresh token réutilisable après déconnexion |
-| Séparation Keychain régulier / biométrique | Tokens et clés séparés avec niveaux d'accès distincts | Pas de mélange de credentials |
-| Pré-remplir email au login | Dernier email sauvegardé dans Keychain (`last_used_email`) | Pré-rempli dans `LoginViewModel.init()`, effacé à la suppression de compte |
-| 401 non-récupérable mid-session | Notification `.sessionExpired` → `handleSessionExpired()` | L'UI passe à `.unauthenticated` immédiatement |
-| Deep link reset password sécurisé | Ignoré silencieusement si déjà authentifié | Pas de logout surprise via deep link |
-| Cold start sans réentrée biométrique | Seule la session SDK Supabase est validée | Face ID reste un verrou local de session active |
-
-### 13.4 Résumé des recommandations prioritaires
-
-### Items implémentés ✓
-
-1. **Détecter la réinstallation** — ✓ Flag `UserDefaults("hasLaunchedBefore")` au premier lancement, keychain nettoyé automatiquement.
-
-2. **Ajouter la confirmation du PIN** — ✓ Deux écrans lors du setup (`.chooseAndSetupRecovery`) : saisie → confirmation avec détection de mismatch.
-
-3. **Ajouter un logout confirmation** — ✓ Dialogue de confirmation : "Tu devras te reconnecter avec ton email et mot de passe."
-
-4. **Face ID disable confirmation** — ✓ Dialogue : "Tu devras utiliser ton code PIN pour te connecter."
-
-5. **Validation mot de passe temps réel** — ✓ Critères visibles en temps réel (8 chars, 1+ chiffre) avec checkmarks verts dans RegistrationStep et ResetPasswordFlowView.
-
-6. **Feedback haptique** — ✓ `.sensoryFeedback(.error)` sur PIN invalide, `.sensoryFeedback(.success)` sur succès.
-
-7. **Biométrie : ne pas reproposer après refus** — ✓ Refus persiste via UserDefaults jusqu'à réinstall ou réactivation.
-
-8. **Pré-remplir email au login** — ✓ Dernier email sauvegardé dans Keychain (`last_used_email`), pré-rempli dans `LoginViewModel.init()`, effacé à la suppression de compte.
-
-9. **401 mid-session notifie AppState** — ✓ `APIClient.refreshTokenAndRetry()` poste `.sessionExpired` → `handleSessionExpired()` reset l'UI.
-
-10. **Deep link reset password sécurisé** — ✓ Ignoré si déjà authentifié, pas de logout surprise.
-
-11. **Cold start sans réentrée biométrique** — ✓ Le démarrage valide uniquement la session persistée par le SDK Supabase.
-
-12. **Logout biométrique complet** — ✓ `signOut(scope: .local)` puis purge des tokens, clés et préférence biométriques.
-
-### Recommandations restantes
-
-1. **Ajouter un lockout progressif côté client** — Compteur de tentatives en mémoire (reset à chaque succès ou kill app). Après 5 échecs : délai de 30s. Après 8 : 5min. Afficher le compteur.
-
-2. **Interdire les PINs triviaux** — Blacklist côté client : `0000`, `1111`, `1234`, `4321`, `9876`, séquences répétées. Message : "Ce code est trop simple, choisis-en un autre."
-
-3. **Ajouter le Sign in with Apple** — Recommandé / obligatoire si d'autres SSO proposés (App Store Review).
-
-4. **Grace period configurable** — L'utilisateur choisit la durée (immédiat, 1min, 5min, 15min) dans les réglages.

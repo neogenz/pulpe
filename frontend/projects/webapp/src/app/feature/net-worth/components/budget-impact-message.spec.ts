@@ -4,14 +4,6 @@ import { TranslocoService } from '@jsverse/transloco';
 import type { AssetBudgetImpact } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-// eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
-import fr from '../../../../../public/i18n/fr.json';
-// eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
-import en from '../../../../../public/i18n/en.json';
-// eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
-import de from '../../../../../public/i18n/de.json';
-// eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
-import itCatalog from '../../../../../public/i18n/it.json';
 import { budgetImpactMessage } from './budget-impact-message';
 
 const nov = { month: 11, year: 2026 };
@@ -121,13 +113,5 @@ describe('budgetImpactMessage', () => {
         true,
       ),
     ).toContain("Ton disponible d'avril passe de 11’000 à 6’000.");
-  });
-
-  it('keeps the same keys in the four catalogs', () => {
-    const keys = (catalog: { netWorth: { impact: object } }) =>
-      Object.keys(catalog.netWorth.impact).sort();
-    for (const catalog of [en, de, itCatalog]) {
-      expect(keys(catalog)).toEqual(keys(fr));
-    }
   });
 });

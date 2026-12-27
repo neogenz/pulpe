@@ -194,12 +194,6 @@ final class BiometricManager {
         await _validateKey(clientKeyHex)
     }
 
-    // MARK: - Capability
-
-    func canEnroll() -> Bool {
-        capability()
-    }
-
     // MARK: - Post-Auth Sync
 
     /// Re-creates the biometric client-key slot after PIN authentication.

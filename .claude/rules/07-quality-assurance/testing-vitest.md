@@ -96,8 +96,7 @@ const adapter = TestBed.inject(DateAdapter);
 
 `createMockDataCache()` in `core/testing/test-utils.ts` tracks the `ngx-ziflux` `DataCache`
 surface. A hand-rolled object compiles today and drifts on the next upgrade, so the spec goes
-green while the real cache has moved. `pnpm typecheck:spec` is the only gate that compiles
-spec files — plain `pnpm typecheck` will not see the break.
+green while the real cache has moved.
 
 ## Specs read `shared/` as built, not as source
 

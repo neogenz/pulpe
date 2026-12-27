@@ -23,6 +23,10 @@ Consequences:
 - Do not add a global `maskTextSelector: '*'` or broad `blockSelector`: both make replays structurally present but too incomplete for product analysis and support. The one `blockSelector` in place only targets the copies listed below. Replay page and network URLs are sanitized separately by `maskCapturedNetworkRequestFn`.
 - Keep native `posthog-js` `autocapture` disabled. Pulpe's authenticated click tracking uses the structure-only listener in `core/analytics/posthog.ts`, which emits `$autocapture` with tag names and numeric sibling positions only. It must never read or forward DOM text, input values, classes, IDs, selectors, URLs, attributes, or `data-ph-capture-attribute-*`; `before_send` rebuilds the same allowlisted structure as a second barrier.
 
+## Events
+
+Never attach a financial amount or a user-entered text to an analytics event or its properties.
+
 ## What the class does not cover
 
 `ph-no-capture` protects the text and the descendants of the element that carries it, and that
@@ -72,12 +76,12 @@ Wrap **only the amount text** in a `<span class="ph-no-capture">`, or add the cl
 ```html
 <!-- CORRECT — class on a display-only span -->
 <span class="ph-no-capture">
-  {{ line.amount | appCurrency: currency() : '1.2-2' }}
+  {{ line.amount | appCurrency: currency() }}
 </span>
 
 <!-- CORRECT — class on a display-only div -->
 <div class="ph-no-capture text-headline-medium font-bold">
-  {{ totalAmount | appCurrency: currency() : '1.0-0' }}
+  {{ totalAmount | appCurrency: currency() }}
 </div>
 ```
 
@@ -88,14 +92,14 @@ Wrap **only the amount text** in a `<span class="ph-no-capture">`, or add the cl
 ```html
 <!-- WRONG — button becomes unclickable when amounts are hidden -->
 <button class="ph-no-capture" (click)="doSomething()">
-  {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+  {{ tx.amount | appCurrency: currency() }}
 </button>
 
 <!-- CORRECT — only the amount text is wrapped -->
 <button (click)="doSomething()">
   <mat-icon>receipt_long</mat-icon>
   <span class="ph-no-capture">
-    {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+    {{ tx.amount | appCurrency: currency() }}
   </span>
 </button>
 ```

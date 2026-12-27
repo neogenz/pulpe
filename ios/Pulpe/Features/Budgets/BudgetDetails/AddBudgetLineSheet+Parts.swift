@@ -7,7 +7,7 @@ extension AddBudgetLineSheet {
     /// A month before the one in progress is closed: nothing new can be written into it.
     var isClosedMonth: Bool {
         let live = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
-        return anchorYear * 12 + anchorMonth < live.year * 12 + live.month
+        return BudgetPeriodCalculator.comparePeriods(BudgetPeriod(month: anchorMonth, year: anchorYear), live) < 0
     }
 
     /// "Chaque mois" writes into the model, so it needs one and an open month. A withdrawal, planned

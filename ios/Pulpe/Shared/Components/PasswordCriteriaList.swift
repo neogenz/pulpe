@@ -1,7 +1,6 @@
 import SwiftUI
 
 /// Reusable password criteria list that displays validation state.
-/// Replaces duplicated VStack+PasswordCriteriaRow blocks across auth flows.
 struct PasswordCriteriaList: View {
     let validator: PasswordValidator
 

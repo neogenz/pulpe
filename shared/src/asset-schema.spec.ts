@@ -226,6 +226,12 @@ describe('net worth read contract (PUL-377)', () => {
     expect(asset.suggestion).toBeNull();
   });
 
+  it('should read an asset without the deprecated suggestion key', () => {
+    const { suggestion: _, ...withoutSuggestion } = livret;
+
+    expect(assetSchema.safeParse(withoutSuggestion).success).toBe(true);
+  });
+
   it('should still read for an installed app that knows no recordedValue (CA18)', () => {
     // The shape iOS 1.14.x and Android parse: no `recordedValue`, loose object.
     const installedAssetSchema = assetSchema.omit({ recordedValue: true });

@@ -9,11 +9,10 @@ struct ProgressiveBlurEdge: View {
 
     let edge: Edge
     let height: CGFloat
-    var maxBlurRadius: CGFloat = 8
 
     var body: some View {
         VariableBlurView(
-            maxBlurRadius: maxBlurRadius,
+            maxBlurRadius: 8,
             direction: edge == .top ? .blurredTopClearBottom : .blurredBottomClearTop
         )
         .frame(height: height)

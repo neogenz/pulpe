@@ -40,7 +40,6 @@ struct SeparatedAccountSection: View {
                         currency: currency,
                         savingsGoalName: item.line.savingsGoalId.flatMap { goalNamesById[$0] },
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
-                        savingsWithdrawalOriginMonthName: nil,
                         counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: false,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },

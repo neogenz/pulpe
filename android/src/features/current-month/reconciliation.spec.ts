@@ -5,6 +5,7 @@ import {
   type Transaction,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import {
@@ -51,21 +52,12 @@ describe("buildAdjustmentPayload", () => {
 
 describe("buildComparison", () => {
   const STAMP = "2026-11-18T10:00:00.000Z";
-  const assurance = {
+  const assurance = budgetLine({
     id: "l-assurance",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Assurance",
     amount: 100,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: STAMP,
-    updatedAt: STAMP,
-  } satisfies BudgetLine;
+  });
   // Realized by its real income: the API refuses to check it, « À pointer » never lists it.
   const withdrawal: BudgetLine = {
     ...assurance,

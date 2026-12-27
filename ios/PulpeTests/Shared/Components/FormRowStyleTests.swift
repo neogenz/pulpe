@@ -13,14 +13,10 @@ import Testing
 
     /// A form's source plus its `+Form` companion when the LOC budget forced a split.
     private static func source(_ relativePath: String) throws -> String {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let url = root.appendingPathComponent("Pulpe/\(relativePath)")
-        let main = try String(contentsOf: url, encoding: .utf8)
+        let main = try SourceFile.read("Pulpe/\(relativePath)")
         let extra = ["+Form", "+Details", "+Parts"].map { suffix in
-            let companion = url.path.replacingOccurrences(of: ".swift", with: "\(suffix).swift")
-            return (try? String(contentsOfFile: companion, encoding: .utf8)) ?? ""
+            let companion = relativePath.replacingOccurrences(of: ".swift", with: "\(suffix).swift")
+            return (try? SourceFile.read("Pulpe/\(companion)")) ?? ""
         }
         return ([main] + extra).joined()
     }

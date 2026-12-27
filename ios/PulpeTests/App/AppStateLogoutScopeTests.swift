@@ -25,7 +25,6 @@ struct AppStateLogoutScopeTests {
             (.sessionExpiry, ("api_session_expired", false)),
             (.recoverySessionExpiry, ("recovery_session_expired", false)),
             (.backgroundSessionMissing, ("background_session_missing", false)),
-            (.sessionRefreshFailed, ("session_refresh_failed", false)),
             (.systemLogout, ("system_unspecified", false))
         ]
         #expect(Set(cases.map(\.0)) == Set(AppState.SessionResetScope.allCases))
@@ -42,18 +41,12 @@ struct AppStateLogoutScopeTests {
     func deleteAccount_triggersGlobalSignOutScope() async {
         let receivedScope = AtomicProperty<SignOutScope?>(nil)
         let user = UserInfo(id: "user-del-scope", email: "delscope@pulpe.app", firstName: "Del")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
-            deleteAccountRequest: {
-                DeleteAccountResponse(
-                    success: true,
-                    message: "scheduled",
-                    scheduledDeletionAt: "2026-03-01T00:00:00Z"
-                )
-            },
+            deleteAccountRequest: { DeleteAccountResponse() },
             performSignOut: { scope in receivedScope.set(scope) }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -72,11 +65,11 @@ struct AppStateLogoutScopeTests {
     func logout_userInitiated_defaultsToLocalScope() async throws {
         let receivedScope = AtomicProperty<SignOutScope?>(nil)
         let user = UserInfo(id: "user-local-scope", email: "local@pulpe.app", firstName: "Local")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             performSignOut: { scope in receivedScope.set(scope) }
-        )
+        ))
 
         await sut.resolvePostAuth(user: user)
         try #require(sut.authState == .authenticated)
@@ -92,10 +85,10 @@ struct AppStateLogoutScopeTests {
     @Test("abandonInProgressSignup() triggers performSignOut with .global scope")
     func abandonInProgressSignup_triggersGlobalSignOutScope() async {
         let receivedScope = AtomicProperty<SignOutScope?>(nil)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             performSignOut: { scope in receivedScope.set(scope) }
-        )
+        ))
 
         await sut.abandonInProgressSignup()
 
@@ -109,11 +102,11 @@ struct AppStateLogoutScopeTests {
     func completePasswordResetFlow_triggersGlobalSignOutScope() async {
         let receivedScope = AtomicProperty<SignOutScope?>(nil)
         let user = UserInfo(id: "user-pwd-reset", email: "pwdreset@pulpe.app", firstName: "Reset")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             performSignOut: { scope in receivedScope.set(scope) }
-        )
+        ))
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .authenticated, "Setup: should be authenticated")
@@ -131,11 +124,11 @@ struct AppStateLogoutScopeTests {
     func cancelPasswordResetFlow_triggersGlobalSignOutScope() async {
         let receivedScope = AtomicProperty<SignOutScope?>(nil)
         let user = UserInfo(id: "user-pwd-cancel", email: "pwdcancel@pulpe.app", firstName: "Cancel")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             performSignOut: { scope in receivedScope.set(scope) }
-        )
+        ))
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .authenticated, "Setup: should be authenticated")

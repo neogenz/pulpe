@@ -50,41 +50,12 @@ enum BudgetLineKindFilter: String, CaseIterable, Identifiable {
         case .expense: kind == .expense
         }
     }
-
-    var accessibilityLabel: String {
-        switch self {
-        case .all: AppLocale.string("Afficher tous les types")
-        case .income: AppLocale.string("Afficher uniquement les revenus")
-        case .saving: AppLocale.string("Afficher uniquement l'épargne")
-        case .expense: AppLocale.string("Afficher uniquement les dépenses")
-        }
-    }
 }
 
 // MARK: - Counts
 
-/// Per-kind item counts displayed in the type pills.
-/// Values are pre-computed by the view model so the filter is a pure presentation component.
-struct BudgetLineKindCounts: Equatable {
-    let all: Int
-    let income: Int
-    let saving: Int
-    let expense: Int
-
-    static let zero = BudgetLineKindCounts(all: 0, income: 0, saving: 0, expense: 0)
-
-    func count(for kind: BudgetLineKindFilter) -> Int {
-        switch kind {
-        case .all: all
-        case .income: income
-        case .saving: saving
-        case .expense: expense
-        }
-    }
-}
-
-/// Per-état item counts displayed in the leading icon's contextual menu.
-/// Pre-computed by the view model AFTER the type filter so each option mirrors
+/// Per-état item counts displayed on the filter chips.
+/// Pre-computed by the projector AFTER the type filter so each option mirrors
 /// "what tapping this would show" given the current type filter.
 struct CheckedFilterCounts: Equatable {
     let unchecked: Int

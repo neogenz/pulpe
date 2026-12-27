@@ -17,8 +17,8 @@ EXCLUDE="studio,mailpit,imgproxy,edge-runtime,realtime,storage-api,logflare,vect
 if [ "${SUPABASE_SKIP_PG_META:-0}" = "1" ]; then
   EXCLUDE="$EXCLUDE,postgres-meta"
 fi
-ATTEMPTS="${SUPABASE_START_ATTEMPTS:-3}"
-BACKOFF="${SUPABASE_START_BACKOFF:-60}"
+ATTEMPTS=3
+BACKOFF=60
 
 for attempt in $(seq 1 "$ATTEMPTS"); do
   if supabase start --exclude "$EXCLUDE"; then

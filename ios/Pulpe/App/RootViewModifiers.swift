@@ -16,7 +16,7 @@ struct RootViewAlerts: ViewModifier {
                     Task { await appState.retryOnboardingPostAuth() }
                 }
                 Button("Se déconnecter", role: .destructive) {
-                    appState.send(.logoutRequested(source: .userInitiated))
+                    appState.send(.logoutRequested)
                 }
             } message: {
                 Text("La configuration de ton compte n'a pas abouti — vérifie ta connexion et réessaie.")
@@ -120,7 +120,7 @@ struct RootViewLifecycle: ViewModifier {
         content
             .environment(appState.toastManager)
             .onReceive(NotificationCenter.default.publisher(for: .maintenanceModeDetected)) { _ in
-                appState.send(.maintenanceChecked(isInMaintenance: true))
+                appState.send(.maintenanceDetected)
             }
             .onReceive(NotificationCenter.default.publisher(for: .clientKeyCheckFailed)) { _ in
                 onClientKeyCheckFailed()

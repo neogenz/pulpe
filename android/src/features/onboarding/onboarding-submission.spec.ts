@@ -21,8 +21,10 @@ jest.mock("react-native-quick-crypto", () => ({
 jest.mock("./api", () => ({
   createTemplateFromOnboarding: (...args: unknown[]) =>
     mockCreateTemplate(...args),
-  deleteTemplate: jest.fn(),
   generateInitialBudgets: jest.fn(),
+}));
+jest.mock("@/features/templates/template-api", () => ({
+  deleteTemplate: jest.fn(),
 }));
 jest.mock("./onboarding-analytics", () => ({
   captureFirstBudgetCreated: jest.fn(),

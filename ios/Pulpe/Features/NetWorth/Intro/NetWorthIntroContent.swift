@@ -7,13 +7,6 @@ enum NetWorthIntroStep: Int, CaseIterable {
     var next: NetWorthIntroStep? { Self(rawValue: rawValue + 1) }
 }
 
-/// Where the explainer was opened from, sent with every intro event.
-enum NetWorthIntroSource: String, Identifiable {
-    case auto, help
-
-    var id: String { rawValue }
-}
-
 /// What the primary button does.
 enum NetWorthIntroAction: Equatable {
     case next, done, add
@@ -26,9 +19,11 @@ enum NetWorthIntroAction: Equatable {
 }
 
 /// How one opening of the explainer ended.
-enum NetWorthIntroOutcome: Equatable {
+enum NetWorthIntroOutcome: StepGuideOutcome, Equatable {
     case completed(NetWorthIntroAction)
     case skipped(NetWorthIntroStep)
+
+    static let viewedEvent = AnalyticsEvent.netWorthIntroViewed
 
     var event: AnalyticsEvent {
         switch self {
@@ -37,26 +32,11 @@ enum NetWorthIntroOutcome: Equatable {
         }
     }
 
-    /// Contract in `ANALYTICS_EVENTS` (shared/src/feature-flags.ts).
-    func properties(source: NetWorthIntroSource) -> [String: Any] {
+    var details: [String: Any] {
         switch self {
-        case .completed(let action):
-            ["source": source.rawValue, "action": action == .add ? "add_asset" : "close"]
-        case .skipped(let step):
-            ["source": source.rawValue, "step": step.rawValue]
+        case .completed(let action): ["action": action == .add ? "add_asset" : "close"]
+        case .skipped(let step): ["step": step.rawValue]
         }
-    }
-}
-
-/// Lets exactly one end event out per opening: the final button and the sheet's disappearance
-/// both report, only the first one counts.
-struct NetWorthIntroCompletion {
-    private var hasFinished = false
-
-    mutating func finish(_ outcome: NetWorthIntroOutcome) -> NetWorthIntroOutcome? {
-        guard !hasFinished else { return nil }
-        hasFinished = true
-        return outcome
     }
 }
 

@@ -24,7 +24,7 @@ struct SessionDataResetterTests {
     @Test("resetSession with userLogout scope calls sessionDataResetter")
     func resetSession_userLogout_callsResetter() async {
         let resetCalled = AtomicFlag()
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
 
         appState.sessionDataResetter = MockSessionDataResetter(onReset: { resetCalled.set() })
@@ -36,7 +36,7 @@ struct SessionDataResetterTests {
     @Test("resetSession with systemLogout scope calls sessionDataResetter")
     func resetSession_systemLogout_callsResetter() async {
         let resetCalled = AtomicFlag()
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
 
         appState.sessionDataResetter = MockSessionDataResetter(onReset: { resetCalled.set() })
@@ -48,7 +48,7 @@ struct SessionDataResetterTests {
     @Test("resetSession with sessionExpiry scope calls sessionDataResetter")
     func resetSession_sessionExpiry_callsResetter() async {
         let resetCalled = AtomicFlag()
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
 
         appState.sessionDataResetter = MockSessionDataResetter(onReset: { resetCalled.set() })
@@ -59,7 +59,7 @@ struct SessionDataResetterTests {
 
     @Test("resetSession without sessionDataResetter does not crash")
     func resetSession_noResetter_doesNotCrash() async {
-        let appState = AppState(postAuthResolver: pinResolver)
+        let appState = AppState(dependencies: .init(postAuthResolver: pinResolver))
         await authenticateViaPinEntry(appState)
 
         // sessionDataResetter is nil by default
@@ -74,7 +74,6 @@ struct SessionDataResetterTests {
     func liveResetter_resetsAllStores() async {
         let currentMonthStore = CurrentMonthStore()
         let budgetListStore = BudgetListStore()
-        let dashboardStore = DashboardStore()
         let userSettingsStore = UserSettingsStore()
         let savingsGoalStore = SavingsGoalStore()
         let tagStore = TagStore()
@@ -95,7 +94,6 @@ struct SessionDataResetterTests {
         let sut = LiveSessionDataResetter(
             currentMonthStore: currentMonthStore,
             budgetListStore: budgetListStore,
-            dashboardStore: dashboardStore,
             userSettingsStore: userSettingsStore,
             savingsGoalStore: savingsGoalStore,
             tagStore: tagStore,
@@ -111,7 +109,6 @@ struct SessionDataResetterTests {
         #expect(currentMonthStore.transactions.isEmpty)
         #expect(budgetListStore.budgets.isEmpty)
         #expect(budgetListStore.hasLoadedOnce == false)
-        #expect(dashboardStore.sparseBudgets.isEmpty)
         #expect(userSettingsStore.payDayOfMonth == nil)
         #expect(savingsGoalStore.goals.isEmpty)
         #expect(tagStore.tags.isEmpty)

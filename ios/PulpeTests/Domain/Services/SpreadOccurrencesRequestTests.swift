@@ -11,19 +11,16 @@ import Testing
 ///   - `period` reflects the flattened month/year for payDay-aware comparison.
 @Suite("BudgetLineService.getSpreadOccurrences contract", .serialized)
 struct SpreadOccurrencesRequestTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test
     func getSpreadOccurrences_getsCorrectPath_andDecodesEnvelope() async throws {
-        let recorder = OccurrencesRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
-            recorder.path = request.url?.path
-            recorder.method = request.httpMethod
+            recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), Self.responseData())
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -39,6 +36,8 @@ struct SpreadOccurrencesRequestTests {
         #expect(june.name == "Impôts")
         #expect(june.amount == 80)
         #expect(june.kind == .expense)
+        #expect(june.consumed == 30)
+        #expect(june.transactionCount == 2)
         #expect(june.period == BudgetPeriod(month: 6, year: 2026))
     }
 
@@ -49,7 +48,7 @@ struct SpreadOccurrencesRequestTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -71,7 +70,7 @@ struct SpreadOccurrencesRequestTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -81,18 +80,6 @@ struct SpreadOccurrencesRequestTests {
 
     // MARK: - Helpers
 
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-
     private static func responseData() -> Data {
         let json = """
         {
@@ -101,37 +88,22 @@ struct SpreadOccurrencesRequestTests {
             {
               "budgetLineId": "line-jun", "budgetId": "budget-jun",
               "month": 6, "year": 2026, "name": "Impôts", "amount": 80,
-              "kind": "expense", "checkedAt": null
+              "kind": "expense", "checkedAt": null, "consumed": 30, "transactionCount": 2
             },
             {
               "budgetLineId": "line-jul", "budgetId": "budget-jul",
               "month": 7, "year": 2026, "name": "Impôts", "amount": 93,
-              "kind": "expense", "checkedAt": "2026-07-02T00:00:00Z", "originalAmount": 100
+              "kind": "expense", "checkedAt": "2026-07-02T00:00:00Z", "originalAmount": 100,
+              "consumed": 0, "transactionCount": 0
             },
             {
               "budgetLineId": "line-aug", "budgetId": "budget-aug",
               "month": 8, "year": 2026, "name": "Impôts", "amount": 80,
-              "kind": "expense", "checkedAt": null
+              "kind": "expense", "checkedAt": null, "consumed": 0, "transactionCount": 0
             }
           ]
         }
         """
         return Data(json.utf8)
-    }
-}
-
-private final class OccurrencesRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedMethod: String?
-
-    var path: String? {
-        get { lock.withLock { storedPath } }
-        set { lock.withLock { storedPath = newValue } }
-    }
-
-    var method: String? {
-        get { lock.withLock { storedMethod } }
-        set { lock.withLock { storedMethod = newValue } }
     }
 }

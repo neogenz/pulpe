@@ -1,23 +1,20 @@
 import Foundation
 
 /// The sections of the separated accounts (PUL-389). They sit after the budget's own sections and read
-/// the same pointed filter and search; their totals read the whole section.
+/// the same pointed filter; their totals read the whole section.
 extension BudgetDetailsProjector {
     static func makeSeparatedSections(
         dataStore: BudgetDataStore,
         filtersStore: FiltersStore,
         syncStore: SyncStateStore,
-        searchText: String,
         consumptionByLineId: [String: BudgetFormulas.Consumption]
     ) -> [BudgetDetailsScreenState.SeparatedSection] {
         dataStore.separatedSections.compactMap { account in
-            let lines = filtersStore
+            let shownLines = filtersStore
                 .displayedSections(for: account.budgetLines, consumptionByLineId: consumptionByLineId)
                 .flatMap(\.items)
-            let shownLines = filtersStore
-                .filteredLines(lines, searchText: searchText, transactions: account.transactions)
-            let shownFree = filtersStore.combinedFilteredFreeTransactions(
-                account.transactions.filter { $0.budgetLineId == nil }, searchText: searchText
+            let shownFree = FiltersStore.applyCheckedFilter(
+                account.transactions.filter { $0.budgetLineId == nil }, filter: filtersStore.checkedFilter
             )
             guard !shownLines.isEmpty || !shownFree.isEmpty else { return nil }
             return BudgetDetailsScreenState.SeparatedSection(

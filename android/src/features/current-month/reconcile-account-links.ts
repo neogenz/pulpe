@@ -1,5 +1,7 @@
 import { type Asset, type BudgetLine, parseAccountAmount } from "pulpe-shared";
 
+import type { AccountLinkPlan } from "@/features/net-worth/follow-accounts";
+
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 import type { FreeAccount } from "./reconcile-free-accounts";
 
@@ -14,14 +16,6 @@ export interface AccountRow {
   amountText: string;
   side: RowSide;
   account: RowAccount;
-}
-
-/** `ReconcileAccountsFlow.LinkPlan` on iOS, `planAccountLinks` on the web. */
-export interface AccountLinkPlan {
-  /** Accounts picked here that were not followed yet. */
-  links: string[];
-  /** Followed accounts that no row holds any more. */
-  unlinks: string[];
 }
 
 // The API refuses a longer name; a free row is only ever remembered by name.

@@ -4,6 +4,7 @@ import {
   type BudgetLine,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import {
   COMPTE_COMMUN,
   DUPONT,
@@ -21,24 +22,15 @@ import {
 
 const BUDGET_ID = "3f1a9c2e-5b6d-4f8a-9c1e-2d3b4a5c6d7e";
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     id: "9a8b7c6d-5e4f-4a3b-8c9d-0e1f2a3b4c5d",
     budgetId: BUDGET_ID,
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1650,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 describe("buildBudgetLineCreate", () => {
   it("produces a payload the shared schema accepts", () => {

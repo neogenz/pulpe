@@ -12,9 +12,6 @@ struct HomeHeroCard: View {
     /// caller can see at the call site that this value does not always reach the screen.
     let fallbackPlannedBalance: Decimal
     let trajectory: BudgetFormulas.BalanceTrajectory?
-    /// A home entry is still on its way to the server: the projection is drawn from an
-    /// optimistic store and says so by shimmering until the response lands.
-    var isSettling = false
     /// Prévisions already beyond their plan: « À faire » says so on its first row, so the
     /// sentence steps aside rather than say the month is fine.
     var hasOverrunForecasts = false
@@ -30,7 +27,6 @@ struct HomeHeroCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(HomeHeroFollowUp.storageKey) private var lastFollowUp = HomeHeroFollowUp.sentence
     @State private var tapTrigger = false
-    @State var settlePulse = false
     /// The day under the finger while the plot is being scrubbed, `nil` at rest.
     @State var scrubDay: Int?
     /// The plot and its two dates as drawn: « aujourd'hui » keeps clear of the dates.

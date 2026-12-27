@@ -17,7 +17,7 @@ struct AssetFormSheet: View {
     @State private var isTypingType = false
     @State private var errorMessage: String?
     @State private var pendingAnnouncement: Announcement?
-    @State private var guideSource: SeparatedGuideSource?
+    @State private var guideSource: StepGuideSource?
     @State private var isCheckingImpact = false
     @AppStorage(SeparatedGuideGate.storageKey) private var hasSeenSeparatedGuide = false
     @FocusState private var focus: Field?
@@ -404,7 +404,7 @@ extension AssetFormSheet {
     }
 
     /// One sheet at a time: never over the announcement, nor while the guide is already up.
-    private func openGuide(_ source: SeparatedGuideSource) {
+    private func openGuide(_ source: StepGuideSource) {
         guard guideSource == nil, pendingAnnouncement == nil, !isCheckingImpact else { return }
         focus = nil
         hasSeenSeparatedGuide = true

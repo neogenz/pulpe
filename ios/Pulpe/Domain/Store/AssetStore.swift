@@ -18,13 +18,15 @@ struct AssetEdit: Equatable {
 /// is followed by a refetch, also on failure. No amount is computed here: the server owns
 /// totals and conversions.
 @Observable @MainActor
-final class AssetStore: StoreProtocol {
+final class AssetStore {
     // MARK: - State
 
     private(set) var netWorth: NetWorth?
-    private(set) var isLoading = false
     private(set) var isSaving = false
-    private(set) var error: APIError?
+
+    var isLoading: Bool { loader.isLoading }
+    var error: APIError? { loader.error }
+    var hasLoadedOnce: Bool { loader.hasLoadedOnce }
 
     var hasError: Bool {
         error != nil && netWorth == nil
@@ -32,10 +34,7 @@ final class AssetStore: StoreProtocol {
 
     // MARK: - Cache Metadata
 
-    private(set) var hasLoadedOnce = false
-    private var lastLoadTime: Date?
-    private var loadTask: Task<Void, Never>?
-    private var loadGeneration = 0
+    private let loader = CachedLoader(taskName: "Assets.load")
 
     /// Called after a write that moves movements between the budget and the accounts (a side
     /// change, a deletion), so the months, the dashboard and the templates are read again.
@@ -61,7 +60,6 @@ final class AssetStore: StoreProtocol {
     // MARK: - Reads
 
     var activeAssets: [Asset] { (netWorth?.assets ?? []).filter { $0.archivedAt == nil } }
-    var archivedAssets: [Asset] { (netWorth?.assets ?? []).filter { $0.archivedAt != nil } }
     var categories: [AssetCategory] { netWorth?.categories ?? [] }
     var totals: NetWorthTotals? { netWorth?.totals }
 
@@ -116,66 +114,29 @@ final class AssetStore: StoreProtocol {
         return MovementImpact.separatedAccountNote(accountName: name, kind: kind)
     }
 
-    // MARK: - Smart Loading (StoreProtocol)
+    // MARK: - Smart Loading
 
     func loadIfNeeded() async {
-        if let lastLoad = lastLoadTime,
-           Date().timeIntervalSince(lastLoad) < AppConfiguration.shortCacheValidity {
-            return
-        }
+        guard !loader.isFresh else { return }
         await forceRefresh()
     }
 
     func forceRefresh() async {
-        loadTask?.cancel()
-        loadGeneration += 1
-        let currentGeneration = loadGeneration
-
-        let task = Task(name: "Assets.load") {
-            guard loadGeneration == currentGeneration else { return }
-            isLoading = true
-            error = nil
-            defer {
-                if loadGeneration == currentGeneration { isLoading = false }
-            }
-
-            do {
-                let fetched = try await service.getNetWorth()
-                try Task.checkCancellation()
-                guard loadGeneration == currentGeneration else { return }
-                netWorth = fetched
-                lastLoadTime = Date()
-                hasLoadedOnce = true
-            } catch where error.isCancellationOrURLCancellation {
-                // Cancelled — keep existing state.
-            } catch let apiError as APIError {
-                if loadGeneration == currentGeneration { self.error = apiError }
-            } catch {
-                if loadGeneration == currentGeneration {
-                    self.error = .networkError(error)
-                }
-            }
+        await loader.refresh {
+            try await self.service.getNetWorth()
+        } apply: {
+            self.netWorth = $0
         }
-
-        loadTask = task
-        await task.value
-        if loadGeneration == currentGeneration { loadTask = nil }
     }
 
     func invalidateCache() {
-        lastLoadTime = nil
+        loader.invalidate()
     }
 
     func reset() {
-        loadTask?.cancel()
-        loadTask = nil
-        loadGeneration += 1
+        loader.reset()
         netWorth = nil
-        isLoading = false
         isSaving = false
-        hasLoadedOnce = false
-        lastLoadTime = nil
-        error = nil
         budgetMutationVersion = 0
     }
 
@@ -224,10 +185,6 @@ final class AssetStore: StoreProtocol {
             try await self.service.delete(id: id)
             self.notifyBudgetDataMutation()
         }
-    }
-
-    func recordSnapshots(_ data: AssetSnapshotsCreate) async throws {
-        try await write { _ = try await self.service.recordSnapshots(data) }
     }
 
     /// What a reconciliation leaves in « Mon patrimoine », as one write: the ones now

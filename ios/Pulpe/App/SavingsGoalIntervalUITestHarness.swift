@@ -64,7 +64,6 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
             targetCurrency: nil,
             exchangeRate: nil,
             months: hasPlan ? Self.planMonths : [],
-            cumulativeGap: hasPlan ? 600 : 0,
             estimatedCompletion: hasTarget ? BudgetPeriod(month: 6, year: 2027) : nil
         )
     }
@@ -73,7 +72,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         id _: String,
         _ payload: SavingsGoalPlanApply
     ) async throws -> SavingsGoalPlanApplyResult {
-        SavingsGoalPlanApplyResult(updatedLines: [])
+        SavingsGoalPlanApplyResult()
     }
 
     func getFutureLines(
@@ -226,7 +225,6 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
             targetCurrency: nil,
             exchangeRate: nil,
             months: [planMonth],
-            cumulativeGap: 113,
             estimatedCompletion: nil
         )
     }

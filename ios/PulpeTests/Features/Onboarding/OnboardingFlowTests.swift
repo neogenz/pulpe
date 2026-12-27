@@ -22,11 +22,11 @@ struct OnboardingFlowTests {
         // so the store is now untouched until `bootstrapIfNeeded` runs (post-PIN).
         _ = UserSettingsStore(service: mockSettingsService)
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: AppStateTestFactory.keychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         // Wait for AppState init to settle.
         try? await Task.sleep(for: .milliseconds(50))
@@ -47,11 +47,11 @@ struct OnboardingFlowTests {
 
     @Test("completeOnboarding stashes the picked currency on OnboardingBootstrapper")
     func completeOnboarding_stashesPendingCurrency() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: AppStateTestFactory.keychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         try? await Task.sleep(for: .milliseconds(50))
 

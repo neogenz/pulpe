@@ -204,7 +204,7 @@ struct BudgetDetailsCoordinatorDeleteMonthTests {
             budgetService: service,
             transactionService: transactionService
         )
-        coordinator.dataStore.setBudget(budget)
+        coordinator.dataStore.load(budget)
         cache.store(budgetId: budgetId, budget: budget, budgetLines: [], transactions: [])
         cache.store(budgetId: neighbourId, budget: neighbour, budgetLines: [], transactions: [])
         return (coordinator, service)

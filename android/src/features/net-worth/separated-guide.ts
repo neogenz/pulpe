@@ -1,7 +1,6 @@
 /**
- * Content of the « Séparé du budget » guide, kept apart from the sheet so
- * every figure and button is tested without rendering. Web and iOS tell the
- * same story with the same numbers.
+ * Content of the « Séparé du budget » guide. Web and iOS tell the same story
+ * with the same numbers.
  */
 export const SEPARATED_GUIDE_STEPS = ["separate", "spend", "share"] as const;
 export type SeparatedGuideStep = (typeof SEPARATED_GUIDE_STEPS)[number];
@@ -26,12 +25,9 @@ export interface SeparatedGuideFigures {
 }
 
 /** The arrival figures are computed, never typed, so no scene contradicts the sample. */
-export function separatedGuideFigures(sample: {
-  available: number;
-  account: number;
-  rent: number;
-  share: number;
-}): SeparatedGuideFigures {
+export function separatedGuideFigures(
+  sample: typeof SEPARATED_GUIDE_SAMPLE,
+): SeparatedGuideFigures {
   const accountAfterRent = sample.account - sample.rent;
   return {
     accountAfterRent,

@@ -10,8 +10,8 @@ import Testing
 struct SpreadFromExistingCoordinatorTests {
     private let budgetId = "test-budget"
 
-    private func period(_ month: Int) -> SpreadFromExistingPeriod {
-        SpreadFromExistingPeriod(year: 2026, month: month)
+    private func period(_ month: Int) -> BudgetPeriod {
+        BudgetPeriod(month: month, year: 2026)
     }
 
     private func toast() -> (ToastManager, ToastContext) {
@@ -91,9 +91,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))
@@ -112,9 +110,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))

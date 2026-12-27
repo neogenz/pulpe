@@ -1,4 +1,3 @@
-import { memo } from "react";
 import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
@@ -28,7 +27,7 @@ type ButtonAsAnchor = ButtonBaseProps &
 type ButtonProps = ButtonAsButton | ButtonAsAnchor;
 
 const BASE_STYLES =
-  "inline-flex items-center justify-center font-semibold transition-[background-color,color,box-shadow,scale,translate] duration-200 rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none [transition-timing-function:var(--ease-smooth)] motion-reduce:transition-none motion-reduce:scale-100 motion-reduce:translate-y-0";
+  "inline-flex items-center justify-center font-semibold transition-[background-color,color,box-shadow,scale,translate] duration-200 rounded-full cursor-pointer [transition-timing-function:var(--ease-smooth)] motion-reduce:transition-none motion-reduce:scale-100 motion-reduce:translate-y-0";
 
 const SIZE_STYLES = {
   sm: "min-h-[44px] px-4 text-sm",
@@ -47,7 +46,7 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
     "bg-on-panel text-panel shadow-[0_4px_18px_rgba(0,60,20,0.16)] active:scale-[0.96] md:hover:-translate-y-0.5 md:hover:bg-on-panel/90",
 };
 
-export const Button = memo(function Button({
+export function Button({
   variant = "primary",
   size = "default",
   glow = false,
@@ -77,4 +76,4 @@ export const Button = memo(function Button({
       {children}
     </button>
   );
-});
+}

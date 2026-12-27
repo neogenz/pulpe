@@ -5,8 +5,6 @@
  * via `getBudgetPeriodForDate`. Le backend fournit des montants DÉCHIFFRÉS ;
  * aucune formule ne divise par une cible potentiellement non déchiffrée
  * (garde `targetAmount ≤ 0`).
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js.
  */
 
 import type {
@@ -18,8 +16,6 @@ import type {
 import { moneyDifference } from '../money.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
   periodFromIndex,
   periodIndex,
   type BudgetPeriod,
@@ -37,16 +33,13 @@ export const MAX_ESTIMATED_HORIZON_MONTHS = 600;
 
 /**
  * Prévision Épargne liée à l'objectif, avec la période budgétaire (month/year)
- * du budget qui la porte. `isRollover` est une garde défensive pour les
- * consommateurs client qui injectent des lignes de report virtuelles — côté
- * DB la colonne n'existe pas.
+ * du budget qui la porte.
  */
 export interface LinkedSavingLine {
   id: string;
   amount: number;
   kind: TransactionKind;
   checkedAt?: string | null;
-  isRollover?: boolean;
   month: number;
   year: number;
   /**
@@ -216,9 +209,8 @@ function computeEstimatedCompletion(input: {
 export function calculatePaceStatus(
   projected: number,
   targetAmount: number,
-  tolerancePercent: number = PACE_TOLERANCE_PERCENT,
 ): SavingsGoalPaceStatus {
-  const tolerance = tolerancePercent / 100;
+  const tolerance = PACE_TOLERANCE_PERCENT / 100;
   const ratio = projected / targetAmount;
   if (ratio < 1 - tolerance) return 'behind';
   if (ratio > 1 + tolerance) return 'ahead';
@@ -254,26 +246,13 @@ export function suggestedMonthlyContribution(
   input: SuggestedMonthlyContributionInput,
 ): number | null {
   const now = input.now ?? new Date();
-  const indexCurrent = periodIndex(
-    getBudgetPeriodForDate(now, input.payDayOfMonth),
+  const { first, target } = savingsGoalPeriods(
+    { ...input, createdAt: now.toISOString() },
+    input.payDayOfMonth,
+    now,
   );
-  const indexStart =
-    input.startDate == null
-      ? indexCurrent
-      : periodIndex(
-          getBudgetPeriodForDate(
-            parseIsoDateLocal(input.startDate),
-            input.payDayOfMonth,
-          ),
-        );
-  const effectiveStartIndex = Math.max(indexCurrent, indexStart);
-  const indexTarget = periodIndex(
-    getBudgetPeriodForDate(
-      parseIsoDateLocal(input.targetDate),
-      input.payDayOfMonth,
-    ),
-  );
-  const monthsRemaining = indexTarget - effectiveStartIndex + 1;
+  // `targetDate` est requis ici, donc `target` existe toujours.
+  const monthsRemaining = target! - first + 1;
   if (monthsRemaining <= 0 || input.targetAmount <= 0) return null;
   const remaining = moneyDifference(
     input.targetAmount,
@@ -302,11 +281,8 @@ export function computeSavingsGoalProgress(
   const isOverdue =
     indexTarget == null ? false : indexTarget - indexCurrent + 1 <= 0;
 
-  // Double garde kind=saving (le lien est déjà kind-guardé à l'écriture) +
-  // exclusion des lignes de report virtuelles côté client.
-  const allSavingLines = input.lines.filter(
-    (line) => line.kind === 'saving' && line.isRollover !== true,
-  );
+  // Double garde kind=saving (le lien est déjà kind-guardé à l'écriture).
+  const allSavingLines = input.lines.filter((line) => line.kind === 'saving');
   const savingLines = allSavingLines.filter(
     (line) => periodIndex(line) >= historicalAnchorIndex,
   );

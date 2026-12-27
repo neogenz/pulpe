@@ -7,8 +7,6 @@
  * Swift enum has to carry it because the endpoint value is what gets executed.
  */
 export const ENDPOINTS = {
-  validateSession: "/auth/validate",
-
   userProfile: "/users/me",
   userProfileUpdate: "/users/profile",
   userAccount: "/users/account",
@@ -24,14 +22,11 @@ export const ENDPOINTS = {
   budgetEarlierSeparated: (id: string) =>
     `/budgets/${id}/earlier-separated-movements`,
   budgetDeletionImpact: (id: string) => `/budgets/${id}/deletion-impact`,
-  budgetsExport: "/budgets/export",
 
   budgetLines: "/budget-lines",
   budgetLine: (id: string) => `/budget-lines/${id}`,
   budgetLineToggle: (id: string) => `/budget-lines/${id}/toggle-check`,
   budgetLinePostpone: (id: string) => `/budget-lines/${id}/postpone`,
-  budgetLineResetFromTemplate: (id: string) =>
-    `/budget-lines/${id}/reset-from-template`,
   budgetLinesSpread: "/budget-lines/spread",
   budgetLinesSpreadOccurrences: (spreadGroupId: string) =>
     `/budget-lines/spread/${spreadGroupId}`,
@@ -42,13 +37,9 @@ export const ENDPOINTS = {
 
   transactions: "/transactions",
   transaction: (id: string) => `/transactions/${id}`,
-  transactionsByBudget: (budgetId: string) =>
-    `/transactions/budget/${budgetId}`,
   transactionToggle: (id: string) => `/transactions/${id}/toggle-check`,
   transactionPostpone: (id: string) => `/transactions/${id}/postpone`,
   transactionsExists: "/transactions/exists",
-  transactionSpreadFromTransaction: (id: string) =>
-    `/transactions/${id}/spread`,
 
   templates: "/budget-templates",
   template: (id: string) => `/budget-templates/${id}`,

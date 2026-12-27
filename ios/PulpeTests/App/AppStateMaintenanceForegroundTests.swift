@@ -21,7 +21,7 @@ struct AppStateMaintenanceForegroundTests {
         maintenanceChecking: @escaping @Sendable () async throws -> Bool
     ) async -> AppState {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
             ),
@@ -33,7 +33,7 @@ struct AppStateMaintenanceForegroundTests {
             validateBiometricKey: { _ in true },
             maintenanceChecking: maintenanceChecking,
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = biometricEnabled
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
@@ -53,7 +53,7 @@ struct AppStateMaintenanceForegroundTests {
 
         #expect(sut.isInMaintenance)
         #expect(sut.authState != .needsPinEntry)
-        #expect(sut.flowState == .maintenance)
+        #expect(sut.currentRoute == .maintenance)
     }
 
     /// The maintenance resume returns before `handleEnterForeground`, the only other consumer
@@ -84,7 +84,7 @@ struct AppStateMaintenanceForegroundTests {
 
         #expect(resolveCalls == 0, "Under maintenance the unlock never runs, so Face ID never prompts")
         #expect(sut.isInMaintenance)
-        #expect(sut.flowState == .maintenance)
+        #expect(sut.currentRoute == .maintenance)
         #expect(sut.authState != .needsPinEntry)
     }
 

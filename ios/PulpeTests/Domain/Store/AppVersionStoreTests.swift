@@ -329,22 +329,14 @@ private extension AppVersionResponse {
     static func makeFixture(
         iosMin: String = "1.0.0",
         iosLatest: String = "1.0.0",
-        iosStoreURL: String? = nil,
-        webMin: String = "0.0.1",
-        webLatest: String = "0.0.1"
+        iosStoreURL: String? = nil
     ) -> AppVersionResponse {
         AppVersionResponse(
-            success: true,
             data: AppVersionData(
                 ios: PlatformVersion(
                     minVersion: iosMin,
                     latestVersion: iosLatest,
                     storeUrl: iosStoreURL
-                ),
-                web: PlatformVersion(
-                    minVersion: webMin,
-                    latestVersion: webLatest,
-                    storeUrl: nil
                 )
             )
         )

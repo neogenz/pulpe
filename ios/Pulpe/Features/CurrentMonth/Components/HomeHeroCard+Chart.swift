@@ -23,7 +23,7 @@ extension HomeHeroCard {
                 }
                 .sensoryFeedback(.selection, trigger: scrubDay)
                 .chartXScale(domain: 0 ... trajectory.totalDays)
-                // The projection springs to its new end once the server has settled an entry;
+                // The projection springs to its new end when an entry moves it;
                 // under reduced motion it crossfades there instead.
                 .animation(
                     reduceMotion
@@ -31,15 +31,6 @@ extension HomeHeroCard {
                         : DesignTokens.Animation.defaultSpring,
                     value: Self.trend(for: trajectory)
                 )
-                .animation(
-                    settlePulse && !reduceMotion
-                        ? .easeInOut(duration: 1.0).repeatForever(autoreverses: true)
-                        : .easeInOut(duration: DesignTokens.Animation.fast),
-                    value: settlePulse
-                )
-                .onChange(of: isSettling, initial: true) { _, settling in
-                    settlePulse = settling
-                }
                 .chartPlotStyle { $0.padding(0) }
                 .chartYScale(domain: Self.chartYDomain(for: trajectory))
                 .chartXAxis(.hidden)
@@ -108,7 +99,6 @@ extension HomeHeroCard {
                     dash: DesignTokens.HomeChart.trendDash
                 ))
                 .foregroundStyle(Color.textTertiary)
-                .opacity(settlingOpacity)
             }
 
             todayMark(
@@ -223,14 +213,6 @@ extension HomeHeroCard {
 
     /// Today's dot steps aside while the finger's is on the plot.
     var restingOpacity: Double { scrubDay == nil ? 1 : 0 }
-
-    /// The skeleton's own pulse on the dashed stroke while an entry settles —
-    /// the same material the loading state uses, so "not final yet" reads the same way
-    /// twice. Reduced motion holds the faded level without pulsing.
-    var settlingOpacity: Double {
-        guard isSettling else { return 1 }
-        return settlePulse || reduceMotion ? DesignTokens.Opacity.settling : 1
-    }
 
     /// How far the end date rises from the plot's bottom to clear the strokes that cross its width.
     nonisolated static func endDateLift(

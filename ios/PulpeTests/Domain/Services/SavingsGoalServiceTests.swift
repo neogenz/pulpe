@@ -7,8 +7,6 @@ import Testing
 /// are part of the contract, not an assumption.
 @Suite("SavingsGoal withdrawal endpoints", .serialized)
 struct SavingsGoalServiceTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test
     func withdrawalOptions_callsTheCollectionRoute_andDecodesBalances() async throws {
         let recorder = RequestRecorder()
@@ -32,7 +30,7 @@ struct SavingsGoalServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let options: [SavingsGoalWithdrawalOption] = try await makeAPIClient()
+        let options: [SavingsGoalWithdrawalOption] = try await makeInterceptedAPIClient()
             .request(.savingsGoalWithdrawalOptions, method: .get)
 
         #expect(recorder.method == "GET")
@@ -78,55 +76,20 @@ struct SavingsGoalServiceTests {
                     "realizedAmount": 800,
                     "remainingAmount": 3700,
                     "status": "partially_realized"
-                  }]
+                  }],
+                  "planOnly": []
                 }
                 """.utf8)
             )
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let readModel: SavingsGoalWithdrawalsReadModel = try await makeAPIClient()
+        let readModel: SavingsGoalWithdrawalsReadModel = try await makeInterceptedAPIClient()
             .request(.savingsGoalWithdrawals(id: "goal-1"), method: .get)
 
         #expect(recorder.method == "GET")
         #expect(recorder.path == "/savings-goals/goal-1/withdrawals")
         #expect(readModel.withdrawals.map(\.name) == ["Apport cuisine", "Apport imprévu"])
         #expect(readModel.planned.first?.remainingAmount == 3700)
-    }
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-}
-
-private final class RequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedMethod: String?
-
-    func record(_ request: URLRequest) {
-        lock.lock()
-        defer { lock.unlock() }
-        storedPath = request.url?.path
-        storedMethod = request.httpMethod
-    }
-
-    var path: String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return storedPath
-    }
-
-    var method: String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return storedMethod
     }
 }

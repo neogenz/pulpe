@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { validateReleaseManifest } from "./validate-release-manifest.mjs";
+
+const script = fileURLToPath(
+  new URL("./validate-release-manifest.mjs", import.meta.url),
+);
 
 const valid = {
   productVersion: "0.49.0",
@@ -55,4 +64,17 @@ test("rejects mutable-shape extras and oversized notes", () => {
       ),
     /githubReleaseNotes/,
   );
+});
+
+test("the command exits 0 only for the approved identity", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "pulpe-release-manifest-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "input.json");
+  writeFileSync(file, JSON.stringify(valid));
+  const run = (...args) =>
+    spawnSync(process.execPath, [script, "--file", file, ...args]).status;
+
+  assert.equal(run("--product-version", "0.49.0"), 0);
+  assert.notEqual(run("--product-version", "0.49.1"), 0);
+  assert.notEqual(run("--product-version"), 0);
 });

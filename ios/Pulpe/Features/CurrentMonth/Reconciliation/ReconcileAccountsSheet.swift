@@ -81,7 +81,7 @@ struct ReconcileAccountsSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var flow: ReconcileAccountsFlow
     /// The guide page, shown instead of the form while set; `nil` shows the form.
-    @State private var guideSource: ReconcileGuideSource?
+    @State private var guideSource: StepGuideSource?
     @AppStorage(ReconcileGuideGate.storageKey) private var hasSeenGuide = false
 
     init(

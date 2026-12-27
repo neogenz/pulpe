@@ -20,7 +20,7 @@ only what neither the guidelines nor the linter cover.
 | `class` | Reference type | Only when `@Observable` required (stores) |
 | `enum` | Value type | Typed destinations, error cases, variants |
 
-**Default `struct`**. `class` only for `@Observable` stores. `StoreProtocol`'s own shape
+**Default `struct`**. `class` only for `@Observable` stores, whose shape
 lives in `ios-architecture.md`.
 
 ## Access Control
@@ -88,6 +88,9 @@ for task in tasks { await task.value }
 | `as!` force cast | `as?` conditional cast |
 | `Any` / `AnyObject` | Concrete types or generics |
 | `class` for models | `struct` with `Sendable` |
-| `.onAppear { Task { } }` | `.task { }` modifier |
 | `Task {` for stored tasks | `Task(name: "Context.action") {` |
 | `nonisolated(unsafe)` in prod | `actor` or `@MainActor` isolation |
+
+## Analytics
+
+Never attach a financial amount or a user-entered text to an analytics event or its properties.

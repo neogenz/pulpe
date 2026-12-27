@@ -6,7 +6,8 @@ import {
 
 /**
  * Les périodes (au sens `periodIndex`, payDay-aware) qui bornent un objectif.
- * Pas de miroir Swift : iOS lit la timeline calculée par le serveur.
+ * Côté Swift, seul `SavingsPlanCalculator.suggestedMonthlyContribution` calcule
+ * ces bornes ; le reste vient de la timeline envoyée par le serveur.
  */
 export function savingsGoalPeriods(
   goal: {

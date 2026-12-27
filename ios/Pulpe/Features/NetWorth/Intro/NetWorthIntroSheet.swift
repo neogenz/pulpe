@@ -5,16 +5,27 @@ import SwiftUI
 ///
 /// `onFinish` fires once per opening with how it ended; the parent dismisses the sheet.
 struct NetWorthIntroSheet: View {
-    let source: NetWorthIntroSource
     let isEmpty: Bool
     let currency: SupportedCurrency
     let onFinish: (NetWorthIntroOutcome) -> Void
 
     @State private var stepIndex = 0
-    @State private var completion = NetWorthIntroCompletion()
+    @State private var session: StepGuideSession<NetWorthIntroOutcome>
 
     private var step: NetWorthIntroStep { Self.step(stepIndex) }
     private var action: NetWorthIntroAction { .primaryAction(step: step, isEmpty: isEmpty) }
+
+    init(
+        source: StepGuideSource,
+        isEmpty: Bool,
+        currency: SupportedCurrency,
+        onFinish: @escaping (NetWorthIntroOutcome) -> Void
+    ) {
+        self.isEmpty = isEmpty
+        self.currency = currency
+        self.onFinish = onFinish
+        _session = State(initialValue: StepGuideSession(source: source))
+    }
 
     var body: some View {
         // In a navigation bar, « Plus tard » gets the system's place and margins, like every sheet's close button
@@ -26,7 +37,7 @@ struct NetWorthIntroSheet: View {
         }
         .standardSheetPresentation()
         .trackScreen("NetWorth_Intro")
-        .onAppear { AnalyticsService.shared.capture(.netWorthIntroViewed, properties: ["source": source.rawValue]) }
+        .onAppear { session.open() }
         // A swipe down, or any dismissal the buttons did not cause, ends the intro as skipped.
         .onDisappear { finish(.skipped(step)) }
     }
@@ -90,8 +101,7 @@ struct NetWorthIntroSheet: View {
     }
 
     private func finish(_ outcome: NetWorthIntroOutcome) {
-        guard let outcome = completion.finish(outcome) else { return }
-        AnalyticsService.shared.capture(outcome.event, properties: outcome.properties(source: source))
+        guard session.finish(outcome) else { return }
         onFinish(outcome)
     }
 }

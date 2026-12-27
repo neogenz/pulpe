@@ -25,7 +25,7 @@ Three placement traps:
 of these traps has already produced a silently-passing or unfindable element in this suite.
 
 **How to apply:** any time a UI test queries by visible copy. Query with
-`app.descendants(matching: .any)["id"]` (the convention in `BudgetLineLongPressTests`) —
+`app.descendants(matching: .any)["id"]` (the convention in `BudgetLinePageUITests`) —
 it resolves whether the identifier landed on the container or on its leaves. Assertions on
 harness fixture data (seeded names, ids) may stay literal; they are not product copy.
 Related: [[uitest-harness-locale-split]].

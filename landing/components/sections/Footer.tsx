@@ -11,7 +11,6 @@ import {
   DE_PREMIUMS_SLUG,
 } from "@/components/guides/guides.de";
 import {
-  ABOUT_LABEL_FR,
   ABOUT_ROUTE,
   ADVICE_LABEL_FR,
   ADVICE_INDEX_ROUTE,
@@ -19,75 +18,74 @@ import {
   CALCULATOR_ROUTE,
   DE_ADVICE_LABEL,
   DE_ADVICE_SECTION_PATH,
-  DE_COMPARISON_GUIDE_LABEL,
   IT_ADVICE_LABEL,
   IT_ADVICE_SECTION_PATH,
-  DE_PREMIUMS_GUIDE_LABEL,
   localizedPath,
   type Route,
 } from "@/lib/routes";
 
-type FooterLinkId = keyof Dictionary["footer"]["links"];
-
-// Destination et nature du lien restent ici, seuls les libellés changent de
-// langue. L'ordre des groupes et de leurs liens est l'ordre affiché.
+// Destination reste ici, seuls les libellés changent de langue. L'ordre des
+// groupes et de leurs liens est l'ordre affiché. L'adresse dit la nature du
+// lien : `/legal/` mène à l'application, `/` à une page du site, `https:` dehors.
+// Un `label` écrit ici est celui d'une page publiée dans une seule langue : le
+// lien se retire des autres footers (`onlyIn`), une traduction serait morte.
 const FOOTER_GROUPS = [
   {
     id: "discover",
     links: [
-      { id: "about", href: ABOUT_ROUTE, internal: true, onlyIn: "fr" },
+      { id: "about", href: ABOUT_ROUTE, label: "À propos", onlyIn: "fr" },
       {
         id: "guides",
         href: ADVICE_INDEX_ROUTE,
-        internal: true,
+        label: ADVICE_LABEL_FR,
         onlyIn: "fr",
       },
       {
         id: "calculator",
         href: CALCULATOR_ROUTE,
-        internal: true,
+        label: CALCULATOR_LABEL_FR,
         onlyIn: "fr",
       },
       {
         id: "deGuides",
         href: DE_ADVICE_SECTION_PATH,
-        internal: true,
+        label: DE_ADVICE_LABEL,
         onlyIn: "de",
       },
       {
         id: "itGuides",
         href: IT_ADVICE_SECTION_PATH,
-        internal: true,
+        label: IT_ADVICE_LABEL,
         onlyIn: "it",
       },
       {
         id: "deComparison",
         href: `${DE_ADVICE_SECTION_PATH}/${DE_COMPARISON_SLUG}`,
-        internal: true,
+        label: "Beste Budget-App Schweiz",
         onlyIn: "de",
       },
       {
         id: "dePremiums",
         href: `${DE_ADVICE_SECTION_PATH}/${DE_PREMIUMS_SLUG}`,
-        internal: true,
+        label: "Krankenkassenprämien budgetieren",
         onlyIn: "de",
       },
-      { id: "changelog", href: "/changelog", internal: true },
-      { id: "source", href: GITHUB_URL, external: true },
+      { id: "changelog", href: "/changelog" },
+      { id: "source", href: GITHUB_URL },
     ],
   },
   {
     id: "help",
     links: [
-      { id: "support", href: "/support", internal: true },
+      { id: "support", href: "/support" },
       { id: "contact", href: `mailto:${CONTACT_EMAIL}` },
     ],
   },
   {
     id: "legal",
     links: [
-      { id: "terms", href: "/legal/cgu", angular: true },
-      { id: "privacy", href: "/legal/confidentialite", angular: true },
+      { id: "terms", href: "/legal/cgu" },
+      { id: "privacy", href: "/legal/confidentialite" },
     ],
   },
 ] as const satisfies readonly {
@@ -95,11 +93,8 @@ const FOOTER_GROUPS = [
   links: readonly {
     id: string;
     href: string;
-    external?: boolean;
-    internal?: boolean;
-    /** A page published in one language only: the other footers drop it. */
+    label?: string;
     onlyIn?: Locale;
-    angular?: boolean;
   }[];
 }[];
 
@@ -120,19 +115,6 @@ export function Footer({
   /** `null` sur une page qui n'existe qu'en français : rien vers quoi basculer. */
   route: Route | null;
 }) {
-  // Les libellés des pages non traduites ne vivent pas dans les dictionnaires :
-  // chaque page n'existe que dans une langue, donc le lien se retire des autres et
-  // une traduction resterait inatteignable.
-  const labelOf = (id: string) => {
-    if (id === "about") return ABOUT_LABEL_FR;
-    if (id === "guides") return ADVICE_LABEL_FR;
-    if (id === "calculator") return CALCULATOR_LABEL_FR;
-    if (id === "deGuides") return DE_ADVICE_LABEL;
-    if (id === "itGuides") return IT_ADVICE_LABEL;
-    if (id === "deComparison") return DE_COMPARISON_GUIDE_LABEL;
-    if (id === "dePremiums") return DE_PREMIUMS_GUIDE_LABEL;
-    return dict.links[id as FooterLinkId];
-  };
   return (
     <footer className="border-t border-text/10 bg-transparent py-12">
       <Container>
@@ -170,43 +152,42 @@ export function Footer({
                     .filter(
                       (link) => !("onlyIn" in link) || link.onlyIn === locale,
                     )
-                    .map((link) => (
-                      <li key={link.id}>
-                        {"internal" in link && link.internal ? (
-                          <Link
-                            href={localizedPath(locale, link.href)}
-                            className={linkClassName}
-                          >
-                            {labelOf(link.id)}
-                          </Link>
-                        ) : (
-                          <a
-                            href={
-                              "angular" in link && link.angular
-                                ? angularUrl(
-                                    link.href,
-                                    `footer_${link.id}`,
-                                    locale,
-                                  )
-                                : link.href
-                            }
-                            className={linkClassName}
-                            target={
-                              "external" in link && link.external
-                                ? "_blank"
-                                : undefined
-                            }
-                            rel={
-                              "external" in link && link.external
-                                ? "noopener noreferrer"
-                                : undefined
-                            }
-                          >
-                            {labelOf(link.id)}
-                          </a>
-                        )}
-                      </li>
-                    ))}
+                    .map((link) => {
+                      const label =
+                        "label" in link ? link.label : dict.links[link.id];
+                      // `/legal/` first: it also starts with `/`.
+                      const toApp = link.href.startsWith("/legal/");
+                      const external = link.href.startsWith("https:");
+                      return (
+                        <li key={link.id}>
+                          {!toApp && link.href.startsWith("/") ? (
+                            <Link
+                              href={localizedPath(locale, link.href)}
+                              className={linkClassName}
+                            >
+                              {label}
+                            </Link>
+                          ) : (
+                            <a
+                              href={
+                                toApp
+                                  ? angularUrl(
+                                      link.href,
+                                      `footer_${link.id}`,
+                                      locale,
+                                    )
+                                  : link.href
+                              }
+                              className={linkClassName}
+                              target={external ? "_blank" : undefined}
+                              rel={external ? "noopener noreferrer" : undefined}
+                            >
+                              {label}
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
                 </ul>
               </div>
             ))}

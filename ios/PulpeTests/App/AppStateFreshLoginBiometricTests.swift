@@ -20,7 +20,7 @@ struct AppStateFreshLoginBiometricTests {
     func staleBiometricKey_afterSocialLogin_silentFailure() async {
         let validateCalled = AtomicFlag()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
@@ -31,7 +31,7 @@ struct AppStateFreshLoginBiometricTests {
                 validateCalled.set()
                 return false // Server rejects stale key
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         sut.hasReturningUser = true
@@ -54,7 +54,7 @@ struct AppStateFreshLoginBiometricTests {
     func clearedBiometricKey_afterFreshLogin_noServerCall() async {
         let validateCalled = AtomicFlag()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(
                 destination: .needsPinEntry(needsRecoveryKeyConsent: false)
@@ -65,7 +65,7 @@ struct AppStateFreshLoginBiometricTests {
                 validateCalled.set()
                 return false
             }
-        )
+        ))
 
         sut.biometricEnabled = true
         sut.hasReturningUser = true

@@ -3,17 +3,15 @@
  *
  * Source de vérité métier : docs/SAVINGS.md §10.3. Fonctions PURES, payDay-aware.
  *
- * `buildSavingsGoalTimeline` est utilisée par le SERVEUR (pour `/progress.months[]`)
- * ET par les clients (pour rebaser le sandbox de simulation). Les trois autres
- * fonctions alimentent le simulateur client (< 400 ms, aucun I/O) et sont
- * mirroir-ées en Swift (`ios/.../Domain/Formulas/SavingsPlanCalculator.swift`).
+ * `buildSavingsGoalTimeline` ne tourne que sur le SERVEUR (`/progress.months[]`).
+ * Les trois autres fonctions alimentent le simulateur client (< 400 ms, aucun
+ * I/O) et sont mirroir-ées en Swift
+ * (`ios/.../Domain/Formulas/SavingsPlanCalculator.swift`).
  *
  * Rupture assumée de la doctrine « le client n'implémente AUCUNE formule » : le
  * serveur reste autoritaire à l'écriture (il recalcule la progression après apply) ;
  * la parité est garantie par un calculateur unique testé + un miroir Swift testé
  * (même mitigation que PUL-17 / spread).
- *
- * NOTE: imports en `.js` — exigence ESM Node.js.
  */
 
 import { BudgetFormulas } from './budget-formulas.js';
@@ -23,14 +21,10 @@ import {
   periodIndex,
   type BudgetPeriod,
 } from './budget-period.js';
-import type {
-  SavingsGoalProgressInput,
-  LinkedPlannedWithdrawal,
-  LinkedSavingLine,
-  LinkedSavingTransaction,
-  LinkedSavingWithdrawal,
+import {
+  remainingPlannedWithdrawal,
+  type SavingsGoalProgressInput,
 } from './savings-goal-progress.js';
-import { remainingPlannedWithdrawal } from './savings-goal-progress.js';
 import { savingsGoalPeriods } from './savings-goal-periods.js';
 import { splitTotalPreserving } from './spread-split.js';
 import {
@@ -40,15 +34,6 @@ import {
 } from '../../schemas.js';
 
 export type SavingsPlanTimelineMonth = SavingsGoalPlanMonth;
-
-function toBudgetFormulaLine(line: LinkedSavingLine) {
-  return {
-    id: line.id,
-    amount: line.amount,
-    kind: line.kind,
-    checkedAt: line.checkedAt ?? null,
-  };
-}
 
 /**
  * Un mois est éditable dans le simulateur s'il porte au moins une ligne
@@ -99,9 +84,7 @@ export function buildSavingsGoalTimeline(
   const historicalAnchorIndex = Math.max(periods.created, periods.start);
   const indexTarget = periods.target;
 
-  const savingLines = input.lines.filter(
-    (line) => line.kind === 'saving' && line.isRollover !== true,
-  );
+  const savingLines = input.lines.filter((line) => line.kind === 'saving');
 
   const lineIndices = savingLines.map((line) => periodIndex(line));
   const withdrawals = input.withdrawals ?? [];
@@ -175,7 +158,7 @@ export function buildSavingsGoalTimeline(
       0,
     );
     const confirmedAmount = BudgetFormulas.calculateRealizedSavings(
-      monthLines.map(toBudgetFormulaLine),
+      monthLines,
       input.transactions,
     );
     const isInHistoricalInterval = index >= historicalAnchorIndex;
@@ -358,8 +341,18 @@ function managedPlanWithdrawalAmount(month: SavingsPlanTimelineMonth): number {
   );
 }
 
-function normalizedWithdrawalRemainder(amount: number): number {
-  return Math.max(0, moneyDifference(amount, 0));
+/**
+ * Le reliquat annoncé qui sort encore du stock ce mois-ci, sans le retrait géré
+ * du plan quand la simulation le remplace.
+ */
+function announcedWithdrawal(
+  month: SavingsPlanTimelineMonth,
+  replacesExistingPlanWithdrawal: boolean,
+): number {
+  const remaining =
+    (month.remainingPlannedWithdrawalAmount ?? 0) -
+    (replacesExistingPlanWithdrawal ? managedPlanWithdrawalAmount(month) : 0);
+  return Math.max(0, moneyDifference(remaining, 0));
 }
 
 /** Mouvement réellement affiché avant édition : retrait géré, sinon contribution. */
@@ -453,13 +446,7 @@ export function simulateSavingsPlan(input: {
     // annoncé le suit : il porte déjà sa propre fenêtre, posée à la construction.
     simulatedCumulative -=
       (month.withdrawnAmount ?? 0) +
-      normalizedWithdrawalRemainder(
-        (month.remainingPlannedWithdrawalAmount ?? 0) -
-          (replacesExistingPlanWithdrawal
-            ? (month.planOnlyWithdrawalAmount ?? 0) +
-              (month.planLinkedWithdrawalAmount ?? 0)
-            : 0),
-      );
+      announcedWithdrawal(month, replacesExistingPlanWithdrawal);
     if (
       attainedPeriod == null &&
       month.isContributionEligible !== false &&

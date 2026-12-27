@@ -50,8 +50,8 @@ struct TemplateUsageDataTests {
 
     private func makeUsage(_ periods: [BudgetPeriod]) -> TemplateUsageData {
         let budgets = periods.map {
-            TemplateUsageBudget(id: "\($0.year)-\($0.month)", month: $0.month, year: $0.year, description: "Budget")
+            TemplateUsageBudget(month: $0.month, year: $0.year)
         }
-        return TemplateUsageData(isUsed: !budgets.isEmpty, budgetCount: budgets.count, budgets: budgets)
+        return TemplateUsageData(budgetCount: budgets.count, budgets: budgets)
     }
 }

@@ -82,17 +82,3 @@ export function openGroups(state: GateState): RouteGroup[] {
 
   return groups;
 }
-
-/** The group each landing route lives in, by the folder it sits under. */
-const GROUP_OF_ROUTE: Record<string, RouteGroup> = {
-  "/(onboarding)": "(onboarding)",
-  "/sign-in": "(auth)",
-  "/vault-setup": "(vault)",
-  "/vault-unlock": "(vault)",
-  "/home": "(main)",
-  "/post-onboarding": "(main)",
-};
-
-export function groupOfRoute(route: string): RouteGroup | undefined {
-  return GROUP_OF_ROUTE[route];
-}

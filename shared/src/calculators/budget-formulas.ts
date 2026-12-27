@@ -19,28 +19,12 @@ import type { TransactionKind } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
 import { periodIndex } from './budget-period.js';
 
-/**
- * Interface d'abstraction pour les entités financières
- * Utilisée pour unifier budget_lines et transactions dans les calculs
- *
- * @example
- * // Pour une ligne budgétaire (prévision)
- * { kind: 'income', amount: 5000 }  // Salaire prévu
- *
- * @example
- * // Pour une transaction (réalisation)
- * { kind: 'expense', amount: 150 }  // Restaurant saisi
- */
 interface FinancialItem {
   kind: TransactionKind;
   amount: number;
   checkedAt?: string | null;
 }
 
-/**
- * Extended interface for envelope-aware calculations
- * Requires `id` on budget lines and `budgetLineId` on transactions
- */
 interface FinancialItemWithId extends FinancialItem {
   id: string;
   isRollover?: boolean;
@@ -80,10 +64,6 @@ export interface TemplateTotals {
   balance: number;
 }
 
-/**
- * Classe contenant toutes les formules métier
- * Toutes les méthodes sont statiques et pures (pas d'effets de bord)
- */
 export class BudgetFormulas {
   static #indexByLineId(
     transactions: TransactionWithBudgetLineId[],
@@ -210,10 +190,6 @@ export class BudgetFormulas {
   /**
    * Calcule le revenu réalisé (uniquement les éléments pointés), avec la même
    * logique d'enveloppe que `calculateRealizedExpenses`
-   *
-   * @param budgetLines - Lignes budgétaires planifiées avec IDs
-   * @param transactions - Transactions réelles avec budgetLineId optionnel
-   * @returns Montant total des revenus pointés (sans double comptage)
    */
   static calculateRealizedIncome(
     budgetLines: FinancialItemWithId[],
@@ -227,16 +203,12 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule les dépenses réalisées (uniquement les éléments pointés) avec logique d'enveloppe
+   * Calcule les dépenses et épargnes réalisées (uniquement les éléments pointés) avec logique d'enveloppe
    *
    * Règle métier:
    * - Pour une prévision pointée, on utilise max(montant_enveloppe, montant_consommé_par_transactions)
    * - Les transactions allouées à une prévision pointée ne sont pas comptées une deuxième fois
    * - Les transactions libres (sans budgetLineId) pointées sont comptées directement
-   *
-   * @param budgetLines - Lignes budgétaires planifiées avec IDs
-   * @param transactions - Transactions réelles avec budgetLineId optionnel
-   * @returns Montant total des dépenses + épargnes pointées (sans double comptage)
    */
   static calculateRealizedExpenses(
     budgetLines: FinancialItemWithId[],
@@ -278,11 +250,6 @@ export class BudgetFormulas {
    * Le report arrive par `rollover`, pas par les flux : le solde observé est le
    * même qu'au temps où la ligne virtuelle toujours pointée gonflait les revenus
    * (report positif) ou les dépenses (report négatif).
-   *
-   * @param budgetLines - Lignes budgétaires planifiées
-   * @param transactions - Transactions réelles
-   * @param rollover - Report du mois précédent (peut être négatif)
-   * @returns Solde calculé depuis les éléments pointés, report inclus
    */
   static calculateRealizedBalance(
     budgetLines: FinancialItemWithId[],
@@ -300,26 +267,11 @@ export class BudgetFormulas {
     return realizedIncome - realizedExpenses + rollover;
   }
 
-  /**
-   * Calcule le montant disponible total
-   * Formule : available_M = income_M + rollover_M
-   *
-   * @param totalIncome - Revenus totaux calculés
-   * @param rollover - Report du mois précédent (peut être négatif)
-   * @returns Montant total disponible pour le mois
-   */
+  /** `rollover`, le report du mois précédent, peut être négatif. */
   static calculateAvailable(totalIncome: number, rollover: number): number {
     return totalIncome + rollover;
   }
 
-  /**
-   * Calcule le ending balance du mois
-   * Formule : ending_balance_M = available_M - expenses_M
-   *
-   * @param available - Montant disponible total
-   * @param totalExpenses - Dépenses totales calculées
-   * @returns Solde de fin de mois
-   */
   static calculateEndingBalance(
     available: number,
     totalExpenses: number,
@@ -328,17 +280,10 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule toutes les métriques avec logique d'enveloppe
-   *
-   * Business Rule:
+   * Toutes les métriques du mois, avec logique d'enveloppe :
    * - Les transactions allouées sont "couvertes" par leur enveloppe
    * - Seul le DÉPASSEMENT (consumed > envelope.amount) impacte le budget
    * - Les transactions libres impactent directement le budget
-   *
-   * @param budgetLines - Lignes budgétaires avec IDs (pour calcul enveloppe)
-   * @param transactions - Transactions avec budgetLineId optionnel
-   * @param rollover - Report du mois précédent
-   * @returns Toutes les métriques calculées avec logique d'enveloppe
    */
   static calculateAllMetrics(
     budgetLines: FinancialItemWithId[],
@@ -409,10 +354,7 @@ export class BudgetFormulas {
   /**
    * Calcule le rollover pour un budget donné (port TypeScript de get_budget_with_rollover SQL).
    * L'ordre des mois suffit : le jour de paie ne change pas l'ordre des périodes.
-   *
-   * @param budgets - All user budgets with month, year, endingBalance
-   * @param targetBudgetId - The budget to calculate rollover for
-   * @returns Rollover data for the target budget, zeros when it is unknown
+   * Zéros quand `targetBudgetId` n'est pas dans la liste.
    */
   static calculateRollover(
     budgets: {

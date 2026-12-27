@@ -117,8 +117,8 @@ Chaque intention = un vrai moment de vie. Chaque feature de Pulpe doit servir au
 - **Epargne** --- ce qu'on met de cote (traite comme une depense pour garantir la realisation)
 
 **2 recurrences** :
-- **Recurrent** --- chaque mois (salaire, loyer)
-- **Prevu** --- ponctuel (cadeau, reparation)
+- **Mensuel** --- chaque mois (salaire, loyer)
+- **Ponctuel** --- une seule fois (cadeau, reparation)
 
 **Protection** : un budget ajuste manuellement n'est jamais ecrase par une propagation.
 
@@ -243,6 +243,8 @@ Chaque intention = un vrai moment de vie. Chaque feature de Pulpe doit servir au
 
 ### 10. "Je veux comprendre ou va mon argent et comment optimiser"
 
+**Statut** : pas livre, aucun plan.
+
 **Besoin** : avoir des insights intelligents sur ses habitudes de depense et recevoir des suggestions pour mieux gerer son budget.
 
 **Douleurs** : D1, D3
@@ -281,7 +283,7 @@ Chaque intention = un vrai moment de vie. Chaque feature de Pulpe doit servir au
 | **1x / mois** | 7. Epargner, 8. Changer (si besoin), 9. Suivi objectif long terme |
 | **Chaque jour** | 5. Consulter / noter |
 | **Quand ca arrive** | 6. Depassement |
-| **Continu (passif)** | 10. Insights IA, 11. Securite |
+| **Continu (passif)** | 10. Insights IA (pas livres), 11. Securite |
 
 **Le coeur du produit** : 90% du temps passe dans l'app = Intention 5. Tout le reste existe pour que ce moment quotidien de 10 secondes soit possible et fiable.
 

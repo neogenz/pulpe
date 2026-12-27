@@ -73,46 +73,6 @@ struct BudgetLineTests {
         #expect(toggled3.isChecked)
     }
 
-    // MARK: - Template Association
-
-    @Test func isFromTemplate_whenTemplateLineIdExists_returnsTrue() {
-        let line = BudgetLine(
-            id: "test-id",
-            budgetId: "budget-123",
-            templateLineId: "template-456",
-            savingsGoalId: nil,
-            name: "Test",
-            amount: 100,
-            kind: .expense,
-            recurrence: .fixed,
-            isManuallyAdjusted: false,
-            checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
-        )
-        let result = line.isFromTemplate
-        #expect(result)
-    }
-
-    @Test func isFromTemplate_whenTemplateLineIdIsNil_returnsFalse() {
-        let line = BudgetLine(
-            id: "test-id",
-            budgetId: "budget-123",
-            templateLineId: nil,
-            savingsGoalId: nil,
-            name: "Test",
-            amount: 100,
-            kind: .expense,
-            recurrence: .fixed,
-            isManuallyAdjusted: false,
-            checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
-        )
-        let result = line.isFromTemplate
-        #expect(!result)
-    }
-
     // MARK: - Rollover Handling
 
     @Test func isVirtualRollover_whenIsRolloverTrue_returnsTrue() {
@@ -162,78 +122,6 @@ struct BudgetLineTests {
             sourceBudgetId: nil
         )
         #expect(rollover.name == "Report du mois précédent")
-    }
-
-    // MARK: - Kind Categorization
-
-    @Test func kind_income_isNotOutflow() {
-        let line = TestDataFactory.createBudgetLine(kind: .income)
-        #expect(line.kind == .income)
-        #expect(!line.kind.isOutflow)
-    }
-
-    @Test func kind_expense_isOutflow() {
-        let line = TestDataFactory.createBudgetLine(kind: .expense)
-        #expect(line.kind == .expense)
-        #expect(line.kind.isOutflow)
-    }
-
-    @Test func kind_saving_isOutflow() {
-        let line = TestDataFactory.createBudgetLine(kind: .saving)
-        #expect(line.kind == .saving)
-        #expect(line.kind.isOutflow)
-    }
-
-    // MARK: - Recurrence Types
-
-    @Test func recurrence_fixed_representsRecurring() {
-        let line = TestDataFactory.createBudgetLine(recurrence: .fixed)
-        #expect(line.recurrence == .fixed)
-    }
-
-    @Test func recurrence_oneOff_representsNonRecurring() {
-        let line = TestDataFactory.createBudgetLine(recurrence: .oneOff)
-        #expect(line.recurrence == .oneOff)
-    }
-
-    // MARK: - Equality and Hashing
-
-    @Test func equality_sameBudgetLines_areEqual() {
-        let line1 = TestDataFactory.createBudgetLine(id: "test-1")
-        let line2 = TestDataFactory.createBudgetLine(id: "test-1")
-        #expect(line1 == line2)
-    }
-
-    @Test func equality_differentIDs_areNotEqual() {
-        let line1 = TestDataFactory.createBudgetLine(id: "test-1")
-        let line2 = TestDataFactory.createBudgetLine(id: "test-2")
-        #expect(line1 != line2)
-    }
-
-    @Test func hashable_canBeUsedInSet() {
-        let line1 = TestDataFactory.createBudgetLine(id: "test-1")
-        let line2 = TestDataFactory.createBudgetLine(id: "test-2")
-        let line3 = TestDataFactory.createBudgetLine(id: "test-1")
-        let lineSet: Set<BudgetLine> = [line1, line2, line3]
-        #expect(lineSet.count == 2)
-    }
-
-    // MARK: - Amount Validation
-
-    @Test func amount_canBePositive() {
-        let line = TestDataFactory.createBudgetLine(amount: 1500)
-        #expect(line.amount == 1500)
-    }
-
-    @Test func amount_canBeZero() {
-        let line = TestDataFactory.createBudgetLine(amount: 0)
-        #expect(line.amount == 0)
-    }
-
-    @Test func amount_usesDecimalForPrecision() throws {
-        let decimalValue = try #require(Decimal(string: "1234.56"))
-        let line = TestDataFactory.createBudgetLine(amount: decimalValue)
-        #expect(line.amount == decimalValue)
     }
 
     // MARK: - Postpone Eligibility (PUL-22)

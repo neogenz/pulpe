@@ -122,7 +122,7 @@ struct HomeTodoCard: View {
         let amount: Decimal
         let isSyncing: Bool
         switch item {
-        case .transaction(let transaction, _):
+        case .transaction(let transaction):
             subtitle = ToPointPresentation.movementFact(
                 for: transaction,
                 lineName: transaction.budgetLineId.flatMap { id in store.budgetLines.first { $0.id == id }?.name },
@@ -130,11 +130,10 @@ struct HomeTodoCard: View {
             )
             amount = transaction.amount
             isSyncing = store.syncingTransactionIds.contains(transaction.id)
-        case .budgetLine(let line, let consumption):
+        case .budgetLine(let line):
             let fact = ToPointPresentation.lineFact(
                 for: line,
-                consumption: consumption
-                    ?? BudgetFormulas.calculateConsumption(for: line, transactions: store.transactions),
+                consumption: BudgetFormulas.calculateConsumption(for: line, transactions: store.transactions),
                 currency: currency
             )
             subtitle = fact.text

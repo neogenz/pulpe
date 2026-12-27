@@ -251,11 +251,7 @@ export function transferEffect(input: {
 
   const item = after ?? before;
   const effects = input.accounts.flatMap((account): AccountEffect[] => {
-    const rate =
-      account.currency === input.baseCurrency
-        ? 1
-        : input.rates[account.currency];
-    if (account.archivedAt !== null || rate === undefined) return [];
+    if (rateOf(account, input) === undefined) return [];
 
     const since = Date.parse(account.latestRecordedAt);
     const sinceFor = (move: TransferItem | null) =>
@@ -282,17 +278,33 @@ export function transferEffect(input: {
       },
     ];
   });
-  // Money's way: « De » then « Vers ».
-  const order = [item?.fromAssetId, item?.toAssetId];
-  const rank = ({ accountId }: AccountEffect) => {
-    const index = order.indexOf(accountId);
-    return index === -1 ? order.length : index;
-  };
   return {
     available: { before: 0, after: 0, delta: 0 },
-    accounts: effects.sort((a, b) => rank(a) - rank(b)),
+    // « De » then « Vers ».
+    accounts: inMoneyOrder(effects, [item?.fromAssetId, item?.toAssetId]),
     onceChecked: false,
   };
+}
+
+/** `undefined` for an account that shows no line: archived, or without a rate. */
+function rateOf(
+  account: EffectAccount,
+  { rates, baseCurrency }: Pick<MovementEffectInput, 'rates' | 'baseCurrency'>,
+): number | undefined {
+  if (account.archivedAt !== null) return undefined;
+  return account.currency === baseCurrency ? 1 : rates[account.currency];
+}
+
+/** The account the money leaves first, the one it reaches next, then the others. */
+function inMoneyOrder(
+  effects: AccountEffect[],
+  ends: (string | null | undefined)[],
+): AccountEffect[] {
+  const rank = ({ accountId }: AccountEffect) => {
+    const index = ends.indexOf(accountId);
+    return index === -1 ? ends.length : index;
+  };
+  return effects.sort((a, b) => rank(a) - rank(b));
 }
 
 function changes(before: EffectItem, after: EffectItem): boolean {
@@ -412,11 +424,8 @@ function accountEffects(
   item: EffectItem | null,
 ): AccountEffect[] {
   const effects = input.accounts.flatMap((account) => {
-    const rate =
-      account.currency === input.baseCurrency
-        ? 1
-        : input.rates[account.currency];
-    if (account.archivedAt !== null || rate === undefined) return [];
+    const rate = rateOf(account, input);
+    if (rate === undefined) return [];
 
     const since = Date.parse(account.latestRecordedAt);
     const deltaCents =
@@ -437,14 +446,9 @@ function accountEffects(
       },
     ];
   });
-  // Money's way: a Revenu leaves its origin for its « Compte », the rest the other way.
+  // A Revenu leaves its origin for its « Compte », the rest the other way.
   const ends = [item?.accountId, item?.assetId];
-  const order = item?.kind === 'income' ? ends.reverse() : ends;
-  const rank = ({ accountId }: AccountEffect) => {
-    const index = order.indexOf(accountId);
-    return index === -1 ? order.length : index;
-  };
-  return effects.sort((a, b) => rank(a) - rank(b));
+  return inMoneyOrder(effects, item?.kind === 'income' ? ends.reverse() : ends);
 }
 
 /**

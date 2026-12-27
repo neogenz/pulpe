@@ -9,7 +9,7 @@ import { queryClient } from "@/core/query/query-client";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 import { budgetKeys } from "@/features/budgets/budget-queries";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
+import { refreshAllMonths } from "@/features/budgets/refresh-after-write";
 import { templateKeys } from "@/features/templates/template-queries";
 import { createOnce } from "@/features/transactions/transaction-mutations";
 import type { TransactionCreate } from "pulpe-shared";
@@ -60,10 +60,6 @@ export function useNetWorth(isWanted = true) {
   });
 }
 
-/**
- * An element and its history, page by page. The element comes with every page;
- * the first one is the freshest, since a refetch reloads the pages in order.
- */
 export function useAssetHistory(assetId: string) {
   const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
@@ -183,11 +179,7 @@ export function useCreateCrossSideTransfer() {
     try {
       return await createOnce(payload);
     } finally {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: budgetKeys.details() }),
-        queryClient.invalidateQueries({ queryKey: budgetKeys.list() }),
-        queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-      ]);
+      await refreshAllMonths(queryClient);
     }
   });
 }

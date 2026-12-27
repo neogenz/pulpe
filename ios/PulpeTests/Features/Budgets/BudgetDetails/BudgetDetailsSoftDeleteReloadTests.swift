@@ -75,7 +75,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
@@ -193,7 +193,6 @@ struct BudgetDetailsSoftDeleteReloadTests {
         )
         coord.bind(
             budgetListStore: listStore,
-            dashboardStore: DashboardStore(),
             currentMonthStore: CurrentMonthStore(),
             savingsGoalStore: SavingsGoalStore(service: MockSavingsGoalService()),
             assetStore: AssetStore(service: MockAssetService())

@@ -277,21 +277,6 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
     }
 }
 
-// MARK: - List Row Styling
-
-extension View {
-    /// Modifier for self-styled cards in List context.
-    /// Use this when a card applies its own glass/background and shouldn't get List section styling.
-    func listRowCustomStyled(
-        insets: EdgeInsets = EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16)
-    ) -> some View {
-        self
-            .listRowInsets(insets)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-    }
-}
-
 // MARK: - Card Modifiers
 
 /// Flat card surface — depth via color contrast, not shadows (Liquid Glass era)
@@ -311,15 +296,11 @@ private struct GlassEffectModifier: ViewModifier {
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
         } else {
             content.background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius))
         }
-        #else
-        content.background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius))
-        #endif
     }
 }
 

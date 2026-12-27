@@ -2,13 +2,8 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Tests for the `send()` event pipeline routing in `AppState+FlowState.swift`.
-///
-/// Verifies that events are correctly dispatched through the three processing tiers:
-/// 1. **Immediate** (synchronous): `recoveryInitiated`, `recoveryCancelled`
-/// 2. **Reducer** (pure state transition): `maintenanceChecked`, `networkBecameUnavailable`,
-///    `startupTimedOut`, `foregroundLockRequired`, `foregroundNoLockNeeded`, `biometricUnlockFailed`
-/// 3. **Async** (serialized via `eventQueue`): everything else
+/// What maintenance and the recovery events sent through `AppState.send(_:)` do to the state.
+/// Sign-out, session expiry and PIN entry are in `AppStateFlowBridgeTests`.
 @Suite(.serialized)
 @MainActor
 struct AppFlowEventRoutingTests {
@@ -16,22 +11,22 @@ struct AppFlowEventRoutingTests {
 
     // MARK: - Helpers
 
-    /// Creates an AppState in `.initializing` (default) state.
+    /// Creates an AppState that is still loading.
     private func makeSUT() -> AppState {
-        AppState(
+        AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
     }
 
     /// Creates an AppState that is fully authenticated.
     private func makeAuthenticatedSUT() async -> AppState {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
         return sut
@@ -39,181 +34,64 @@ struct AppFlowEventRoutingTests {
 
     /// Creates an AppState in locked (needsPinEntry) state.
     private func makeLockedSUT() async -> AppState {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             resolveBiometricKey: { nil }
-        )
+        ))
         await sut.resolvePostAuth(user: testUser)
         return sut
     }
 
-    // MARK: - Reducer-Tier Events (synchronous via send())
+    // MARK: - Maintenance (PUL-337)
 
-    @Test("send(.startupTimedOut) from initializing transitions via reducer")
-    func startupTimedOut_fromInitializing_transitionsToNetworkUnavailable() {
+    @Test(
+        "Maintenance replaces every screen before the home",
+        arguments: [AppState.AuthStatus.loading, .unauthenticated, .needsPinSetup, .needsPinEntry, .needsPinRecovery]
+    )
+    func maintenanceDetected_beforeTheHome_showsMaintenance(authState: AppState.AuthStatus) {
         let sut = makeSUT()
-        #expect(sut.flowState == .initializing)
+        sut.authState = authState
 
-        sut.send(.startupTimedOut)
+        sut.send(.maintenanceDetected)
 
-        #expect(sut.flowState == .networkUnavailable(retryable: true))
-        #expect(sut.isNetworkUnavailable == true)
+        #expect(sut.currentRoute == .maintenance)
+        #expect(sut.authState == .loading)
     }
 
-    @Test("send(.maintenanceChecked(true)) from initializing transitions via reducer")
-    func maintenanceCheckedTrue_fromInitializing_transitionsToMaintenance() {
-        let sut = makeSUT()
-        #expect(sut.flowState == .initializing)
+    @Test("Maintenance mid-session never ejects the user from the home")
+    func maintenanceDetected_onTheHome_changesNothing() async {
+        let sut = await makeAuthenticatedSUT()
 
-        sut.send(.maintenanceChecked(isInMaintenance: true))
+        sut.send(.maintenanceDetected)
 
-        #expect(sut.flowState == .maintenance)
-        #expect(sut.isInMaintenance == true)
+        #expect(sut.currentRoute == .main)
+        #expect(sut.authState == .authenticated)
     }
 
-    @Test("send(.maintenanceChecked(false)) from maintenance transitions via reducer")
-    func maintenanceCheckedFalse_fromMaintenance_transitionsToInitializing() {
+    @Test("Maintenance replaces the recovery key consent shown over the home")
+    func maintenanceDetected_duringRecoveryConsent_showsMaintenance() {
         let sut = makeSUT()
-        sut.isInMaintenance = true
-        #expect(sut.flowState == .maintenance)
+        sut.authState = .authenticated
+        sut.recoveryFlowCoordinator.setConsentPrompt()
 
-        sut.send(.maintenanceChecked(isInMaintenance: false))
+        sut.send(.maintenanceDetected)
 
-        #expect(sut.flowState == .initializing)
+        #expect(sut.currentRoute == .maintenance)
+    }
+
+    @Test("Maintenance leaves the startup retry screen in place")
+    func maintenanceDetected_onNetworkError_changesNothing() {
+        let sut = makeSUT()
+        sut.isNetworkUnavailable = true
+
+        sut.send(.maintenanceDetected)
+
+        #expect(sut.currentRoute == .networkError)
         #expect(sut.isInMaintenance == false)
     }
 
-    @Test("send(.networkBecameUnavailable) from initializing transitions via reducer")
-    func networkBecameUnavailable_fromInitializing_transitionsToNetworkUnavailable() {
-        let sut = makeSUT()
-        #expect(sut.flowState == .initializing)
-
-        sut.send(.networkBecameUnavailable)
-
-        #expect(sut.flowState == .networkUnavailable(retryable: true))
-        #expect(sut.isNetworkUnavailable == true)
-    }
-
-    @Test("send(.foregroundLockRequired) from authenticated transitions via reducer")
-    func foregroundLockRequired_fromAuthenticated_transitionsToLocked() async {
-        let sut = await makeAuthenticatedSUT()
-        #expect(sut.flowState == .authenticated)
-
-        sut.send(.foregroundLockRequired)
-
-        #expect(sut.authState == .needsPinEntry)
-    }
-
-    @Test("send(.biometricUnlockFailed) from locked stays locked")
-    func biometricUnlockFailed_fromLocked_staysLocked() async {
-        let sut = await makeLockedSUT()
-        #expect(sut.authState == .needsPinEntry)
-
-        sut.send(.biometricUnlockFailed)
-
-        // biometricUnlockFailed returns nil from reducer (no-op transition),
-        // so it stays in needsPinEntry
-        #expect(sut.authState == .needsPinEntry)
-    }
-
-    // MARK: - Immediate-Tier Events
-
-    @Test("send(.recoveryInitiated) calls startRecovery()")
-    func recoveryInitiated_callsStartRecovery() async {
-        let sut = await makeLockedSUT()
-        #expect(sut.authState == .needsPinEntry)
-
-        sut.send(.recoveryInitiated)
-
-        #expect(sut.authState == .needsPinRecovery)
-    }
-
-    @Test("send(.recoveryCancelled) calls cancelRecovery()")
-    func recoveryCancelled_callsCancelRecovery() async {
-        let sut = await makeLockedSUT()
-        sut.send(.recoveryInitiated)
-        #expect(sut.authState == .needsPinRecovery)
-
-        sut.send(.recoveryCancelled)
-
-        #expect(sut.authState == .needsPinEntry)
-    }
-
-    // MARK: - No-Op / Invalid Transitions
-
-    @Test("send(.pinEntrySucceeded) from unauthenticated is no-op")
-    func pinEntrySucceeded_fromUnauthenticated_isNoOp() async {
-        let sut = makeSUT()
-        sut.authState = .unauthenticated
-
-        sut.send(.pinEntrySucceeded)
-
-        // Allow async queue processing to complete
-        try? await Task.sleep(for: .milliseconds(100))
-
-        #expect(sut.authState == .unauthenticated)
-    }
-
-    @Test("send(.foregroundLockRequired) from unauthenticated is no-op")
-    func foregroundLockRequired_fromUnauthenticated_isNoOp() {
-        let sut = makeSUT()
-        sut.authState = .unauthenticated
-
-        sut.send(.foregroundLockRequired)
-
-        // Reducer returns nil for this invalid transition, event is not enqueued
-        #expect(sut.authState == .unauthenticated)
-    }
-
-    @Test("send(.startupTimedOut) from authenticated is no-op")
-    func startupTimedOut_fromAuthenticated_isNoOp() async {
-        let sut = await makeAuthenticatedSUT()
-        #expect(sut.authState == .authenticated)
-
-        sut.send(.startupTimedOut)
-
-        // Reducer returns nil for startupTimedOut when not in initializing state
-        #expect(sut.authState == .authenticated)
-    }
-
-    // MARK: - Async-Tier Events (via eventQueue)
-
-    @Test("send(.logoutRequested) from authenticated transitions to unauthenticated")
-    func logoutRequested_fromAuthenticated_transitionsToUnauthenticated() async {
-        let sut = await makeAuthenticatedSUT()
-        #expect(sut.authState == .authenticated)
-
-        sut.send(.logoutRequested(source: .userInitiated))
-
-        await waitForCondition("authState should become unauthenticated") {
-            sut.authState == .unauthenticated
-        }
-    }
-
-    @Test("send(.sessionExpired) from authenticated transitions to unauthenticated")
-    func sessionExpired_fromAuthenticated_transitionsToUnauthenticated() async {
-        let sut = await makeAuthenticatedSUT()
-        #expect(sut.authState == .authenticated)
-
-        sut.send(.sessionExpired)
-
-        await waitForCondition("authState should become unauthenticated") {
-            sut.authState == .unauthenticated
-        }
-    }
-
-    @Test("send(.pinEntrySucceeded) from locked transitions to authenticated")
-    func pinEntrySucceeded_fromLocked_transitionsToAuthenticated() async {
-        let sut = await makeLockedSUT()
-        #expect(sut.authState == .needsPinEntry)
-
-        sut.send(.pinEntrySucceeded)
-
-        await waitForCondition("authState should become authenticated") {
-            sut.authState == .authenticated
-        }
-    }
+    // MARK: - Recovery
 
     @Test("send(.recoveryCompleted) from needsPinRecovery transitions to authenticated")
     func recoveryCompleted_fromRecovery_transitionsToAuthenticated() async {
@@ -252,30 +130,5 @@ struct AppFlowEventRoutingTests {
         await waitForCondition("authState should become unauthenticated") {
             sut.authState == .unauthenticated
         }
-    }
-
-    // MARK: - Reducer-Tier Prevents Async Processing
-
-    @Test("reducer-tier events are synchronous and do not hit async queue")
-    func reducerTierEvents_areSynchronous() {
-        let sut = makeSUT()
-        #expect(sut.flowState == .initializing)
-
-        // These are all reducer-tier events: they should complete synchronously
-        sut.send(.startupTimedOut)
-        #expect(sut.isNetworkUnavailable == true)
-
-        // Reset state
-        sut.isNetworkUnavailable = false
-        sut.authState = .loading
-        #expect(sut.flowState == .initializing)
-
-        sut.send(.maintenanceChecked(isInMaintenance: true))
-        #expect(sut.isInMaintenance == true)
-
-        // Verify maintenance -> initializing
-        sut.send(.maintenanceChecked(isInMaintenance: false))
-        #expect(sut.isInMaintenance == false)
-        #expect(sut.authState == .loading)
     }
 }

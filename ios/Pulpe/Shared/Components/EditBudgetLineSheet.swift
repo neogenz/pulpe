@@ -64,7 +64,7 @@ struct EditBudgetLineSheet: View {
         initialTagIds = tagIds
 
         let inputCurrency = budgetLine.originalCurrency ?? userCurrency
-        let editableAmount = Self.initialAmount(for: budgetLine, userCurrency: userCurrency)
+        let editableAmount = budgetLine.editableAmount(for: userCurrency)
         _amount = State(initialValue: editableAmount)
         initialAmount = editableAmount
         let amountString = Formatters.amountInput(for: inputCurrency)
@@ -72,7 +72,7 @@ struct EditBudgetLineSheet: View {
         _amountText = State(initialValue: amountString)
 
         self.inputCurrency = inputCurrency
-        self.isAlternateCurrency = Self.shouldShowAlternateCurrency(for: budgetLine, userCurrency: userCurrency)
+        self.isAlternateCurrency = budgetLine.isInAlternateCurrency(for: userCurrency)
     }
 
     private var canSubmit: Bool {
@@ -302,24 +302,6 @@ struct EditBudgetLineSheet: View {
 
     // MARK: - Pure Helpers (testable)
 
-    static func shouldShowAlternateCurrency(
-        for line: BudgetLine,
-        userCurrency: SupportedCurrency
-    ) -> Bool {
-        guard let lineCurrency = line.originalCurrency else { return false }
-        return lineCurrency != userCurrency
-    }
-
-    /// Amount to pre-fill in the input. Uses `originalAmount` only when the line is
-    /// in an alternate currency — otherwise the converted amount would confuse users.
-    static func initialAmount(for line: BudgetLine, userCurrency: SupportedCurrency) -> Decimal {
-        if shouldShowAlternateCurrency(for: line, userCurrency: userCurrency),
-           let originalAmount = line.originalAmount {
-            return originalAmount
-        }
-        return line.amount
-    }
-
     /// Builds the update DTO. When the line is mono-currency (or flag-off fallback),
     /// currency metadata is omitted so the backend preserves the existing values.
     /// The savings-goal link is applied by the caller (see `updateBudgetLine`).
@@ -331,26 +313,16 @@ struct EditBudgetLineSheet: View {
         conversion: CurrencyConversion?,
         tagIds: [String]? = nil
     ) -> BudgetLineUpdate {
-        guard let conversion else {
-            return BudgetLineUpdate(
-                id: id,
-                name: name,
-                amount: amount,
-                kind: kind,
-                isManuallyAdjusted: true,
-                tagIds: tagIds
-            )
-        }
-        return BudgetLineUpdate(
+        BudgetLineUpdate(
             id: id,
             name: name,
-            amount: conversion.convertedAmount,
+            amount: conversion?.convertedAmount ?? amount,
             kind: kind,
             isManuallyAdjusted: true,
-            originalAmount: conversion.originalAmount,
-            originalCurrency: conversion.originalCurrency,
-            targetCurrency: conversion.targetCurrency,
-            exchangeRate: conversion.exchangeRate,
+            originalAmount: conversion?.originalAmount,
+            originalCurrency: conversion?.originalCurrency,
+            targetCurrency: conversion?.targetCurrency,
+            exchangeRate: conversion?.exchangeRate,
             tagIds: tagIds
         )
     }

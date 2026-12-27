@@ -14,17 +14,9 @@ struct DestructiveMenuStyleTests {
 
     private static let deletingMenuFiles = actionMenuFiles.filter { !$0.hasSuffix("NetWorthView.swift") }
 
-    private static func source(at path: String) throws -> String {
-        var iosDirectory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<5 {
-            iosDirectory.deleteLastPathComponent()
-        }
-        return try String(contentsOf: iosDirectory.appendingPathComponent("Pulpe/\(path)"), encoding: .utf8)
-    }
-
     @Test("Destructive menu entry uses the role-aware initializer and reds its icon")
     func destructiveMenuButtonIsRoleAwareAndTinted() throws {
-        let source = try Self.source(at: "Shared/Components/DeleteMenuButton.swift")
+        let source = try SourceFile.read("Pulpe/Shared/Components/DeleteMenuButton.swift")
 
         // The role reds the title; without the tint the SF Symbol keeps the
         // ambient colour and the trash sits black beside a red label.
@@ -39,7 +31,7 @@ struct DestructiveMenuStyleTests {
         arguments: deletingMenuFiles
     )
     func headerMenusUseSharedDeleteEntry(path: String) throws {
-        let source = try Self.source(at: path)
+        let source = try SourceFile.read("Pulpe/\(path)")
 
         #expect(source.contains("DeleteMenuButton"))
         // An inlined copy would drift away from the shared tint.
@@ -51,7 +43,7 @@ struct DestructiveMenuStyleTests {
         arguments: actionMenuFiles
     )
     func actionMenusApplyMenuContentStyling(path: String) throws {
-        let source = try Self.source(at: path)
+        let source = try SourceFile.read("Pulpe/\(path)")
 
         // `PulpeApp` tints the app green; SwiftUI paints menu icons with it
         // while leaving titles at the label colour.

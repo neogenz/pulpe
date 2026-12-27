@@ -142,7 +142,7 @@ struct OnboardingSocialSignupTests {
         defer { OnboardingState.clearPersistedData() }
         state.configureSocialUser(UserInfo(id: "apple-2b", email: "apple@relay.appleid.com", firstName: nil))
         state.monthlyIncome = 3000
-        #expect(!state.canProceed(from: .firstName))
+        #expect(!state.isFirstNameValid)
     }
 
     @Test
@@ -250,26 +250,6 @@ struct OnboardingSocialSignupTests {
         #expect(recovered.housingCosts == 1500)
         #expect(recovered.currency == .eur)
         #expect(recovered.currentStep == .charges)
-    }
-
-    @Test
-    func progressPercentage_socialUser_budgetPreviewHigherThanNonSocial() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        // Without social: budgetPreview is last of 6 visible steps → 100%
-        state.currentStep = .budgetPreview
-        let nonSocialPercentage = state.progressPercentage
-
-        // With social: registration excluded → 5 visible steps → 100%.
-        // Re-set step after `configureSocialUser` (PUL-196 resets it to .welcome).
-        state.configureSocialUser(UserInfo(id: "social-1", email: "social@pulpe.app", firstName: "Max"))
-        state.currentStep = .budgetPreview
-        let socialPercentage = state.progressPercentage
-
-        // Both hit 100% at budgetPreview (last step for both paths)
-        #expect(socialPercentage == 100)
-        #expect(nonSocialPercentage == 100)
     }
 }
 

@@ -9,7 +9,7 @@ import Testing
 struct EditedMovementCheckTests {
     private func coordinator(with tx: Transaction, service: MockTransactionService) async -> BudgetDetailsCoordinator {
         let coord = BudgetDetailsCoordinator(budgetId: tx.budgetId, transactionService: service)
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
         return coord
     }
 

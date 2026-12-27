@@ -10,13 +10,6 @@ Standard SwiftUI composition applies as written. The layer structure, store inje
 navigation shape live in `ios-architecture.md`. What follows is what this project has been
 bitten by.
 
-## FORBIDDEN Wrappers
-
-- `@StateObject` → `@State` with `@Observable`
-- `@ObservedObject` → `@Environment` or `@Bindable`
-- `@EnvironmentObject` → `@Environment(Type.self)`
-- `@Published` → `@Observable` properties directly
-
 ## Sheet Presentation (iOS 26 Liquid Glass)
 
 All sheets **must** have an explicit presentation background. Without one, iOS 26 Liquid
@@ -44,22 +37,18 @@ Deployment target is **iOS 18.0** (`ios/project.yml`), so `glassEffect` is never
 ```swift
 // Shared/Styles/GlassBackgroundModifier.swift — the real shape
 func body(content: Content) -> some View {
-    #if compiler(>=6.2)
     if #available(iOS 26.0, *) {
         let glass: Glass = if let tint { .regular.tint(tint) } else { .regular }
         content.glassEffect(glass, in: .capsule)
     } else {
         content.background(.ultraThinMaterial, in: Capsule())
     }
-    #else
-    content.background(.ultraThinMaterial, in: Capsule())
-    #endif
 }
 ```
 
 **Rules:**
-- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground(tint:)` and `.pulpeFloatingGlass(cornerRadius:)` cover the common cases; a feature-local modifier is fine when the rendering differs, as `HeroBalanceCard` does
-- New glass site: gate with `#if compiler(>=6.2)` + `if #available(iOS 26.0, *)` and always ship a pre-26 fallback
+- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground(tint:)` and `.pulpeFloatingGlass(cornerRadius:)` cover the common cases; a feature-local modifier is fine when the rendering differs
+- New glass site: gate with `if #available(iOS 26.0, *)` and always ship a pre-26 fallback
 - Apply glass ONLY to navigation elements (toolbars, tabs, floating buttons), NEVER to content (lists, cards, text)
 - Remove explicit backgrounds that block glass transparency
 
@@ -138,13 +127,15 @@ child extends:
 
 | Don't | Do |
 |-------|-----|
-| `@StateObject` / `@ObservedObject` | `@State` / `@Environment` with `@Observable` |
-| `ObservableObject` + `@Published` | `@Observable` macro |
+| `@StateObject` | `@State` with `@Observable` |
+| `@ObservedObject` | `@Environment` or `@Bindable` |
+| `@EnvironmentObject` | `@Environment(Type.self)` |
+| `ObservableObject` + `@Published` | `@Observable` macro, plain properties |
 | `.onAppear { Task { } }` | `.task { }` modifier |
 | `NavigationView` | `NavigationStack(path:)` |
 | Inline date/number formatters | Shared `Formatters/` singleton |
 | Glass on content views | Glass on navigation elements only |
-| `AsyncImage` without caching | NSCache wrapper or Nuke/Kingfisher |
+| `AsyncImage` without caching | `CachedAsyncImage` (`Shared/Components/`) |
 | `DispatchQueue.main.asyncAfter` / `Task.sleep` for animation delay | `withAnimation { } completion: { }` |
 | Hard-coded `.easeInOut(duration:)` | `DesignTokens.Animation` springs |
 | `UIImpactFeedbackGenerator` | `.sensoryFeedback()` modifier |

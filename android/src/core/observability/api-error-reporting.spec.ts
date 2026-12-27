@@ -2,14 +2,16 @@ import { API_ERROR_CODES } from "pulpe-shared";
 
 import { ApiError, CLIENT_ERROR_CODES } from "@/core/api/api-error";
 
-import { reportApiError, setApiErrorCapture } from "./api-error-reporting";
+import { captureException } from "./analytics-client";
+import { reportApiError } from "./api-error-reporting";
 
-const mockedCapture = jest.fn();
+jest.mock("./analytics-client", () => ({ captureException: jest.fn() }));
+
+const mockedCapture = jest.mocked(captureException);
 
 describe("API error reporting", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    setApiErrorCapture(mockedCapture);
   });
 
   it("captures only filtered technical correlation data", () => {

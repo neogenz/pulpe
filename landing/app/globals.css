@@ -43,17 +43,10 @@
   --shadow-screenshot:
     0 2px 4px rgba(0, 60, 20, 0.04), 0 12px 28px rgba(0, 60, 20, 0.1);
   --shadow-glass: 0 8px 32px rgba(0, 60, 20, 0.1);
-  --shadow-liquid-glass:
-    0 0 0 1px rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 60, 20, 0.02),
-    0 8px 16px rgba(0, 60, 20, 0.05), 0 16px 32px rgba(0, 60, 20, 0.07);
-
-  --radius-button: 12px;
   --radius-card: 16px;
   --radius-large: 20px;
 
-  /* Compatibility alias while sections migrate: never overshoots. */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: var(--ease-smooth);
 }
 
 :root {
@@ -191,11 +184,6 @@ body {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
-/* Tabular figures for money / data so digits don't wobble between updates */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Let the browser rebalance headline line breaks; avoids orphan words */
 h1,
 h2,
@@ -238,10 +226,6 @@ h3,
   -webkit-box-decoration-break: clone;
 }
 
-.marker-highlight-strong {
-  --marker-color: var(--color-marker-highlight-strong);
-}
-
 .marker-highlight-proof {
   --marker-color: var(--color-marker-highlight-proof);
 
@@ -261,7 +245,7 @@ h3,
 }
 
 .marker-highlight-drawn {
-  animation: marker-draw 0.7s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: marker-draw 0.7s 0.3s var(--ease-smooth) both;
 }
 
 @media (prefers-reduced-motion: reduce), (scripting: none) {
@@ -333,11 +317,11 @@ h3,
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-label {
-  animation: arrow-note-write 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: arrow-note-write 0.32s var(--ease-smooth) both;
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-path {
-  animation: arrow-note-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+  animation: arrow-note-draw 0.45s var(--ease-smooth) 0.18s both;
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-head {
@@ -867,73 +851,8 @@ h3,
   }
 }
 
-@keyframes fade-in-opacity {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes fade-in-scale {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 .animate-fade-in {
   animation: fade-in 0.5s ease-out both;
-}
-
-.animate-fade-in-opacity {
-  animation: fade-in-opacity 0.5s ease-out both;
-}
-
-.animate-fade-in-scale {
-  animation: fade-in-scale 0.6s ease-out both;
-}
-
-/* Legacy grain hooks remain for secondary routes, but the marketing page uses
-   tonal fields instead of raster-like noise. */
-.grain {
-  position: relative;
-}
-
-.grain::after {
-  content: none;
-}
-
-.section-grain {
-  position: relative;
-  background: transparent;
-}
-
-.section-grain::after {
-  content: none;
-}
-
-/* Blur-in animation */
-@keyframes blur-in {
-  from {
-    opacity: 0;
-    filter: blur(8px);
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
-  }
-}
-
-.animate-blur-in {
-  animation: blur-in 0.6s ease-out both;
 }
 
 /* Glow effect for CTA buttons */
@@ -947,21 +866,11 @@ h3,
     0 0 48px rgba(0, 110, 37, 0.1);
 }
 
-/* Organic decorative blob */
-.organic-blob {
-  border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
-  filter: blur(60px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-fade-in-opacity,
-  .animate-fade-in-scale,
-  .animate-blur-in {
+  .animate-fade-in {
     animation: none;
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 

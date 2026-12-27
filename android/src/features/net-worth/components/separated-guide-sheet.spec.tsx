@@ -6,27 +6,13 @@ import { captureEvent } from "@/core/observability/analytics";
 
 import { SeparatedGuideSheet } from "./separated-guide-sheet";
 
-// The official mock pulls react-native-worklets' native module, which Jest 29
-// cannot load. `mockReduced` is Reduce Motion: on, every figure shows its end
-// value at once.
+// `mockReduced` is Reduce Motion: on, every figure shows its end value at once.
 let mockReduced = true;
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => mockReduced,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => mockReduced),
+);
 jest.mock("@/core/observability/analytics", () => ({
   captureEvent: jest.fn(),
 }));

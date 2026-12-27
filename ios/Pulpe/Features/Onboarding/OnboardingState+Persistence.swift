@@ -83,10 +83,6 @@ extension OnboardingState {
         }
     }
 
-    func clearStorage() {
-        UserDefaults.standard.removeObject(forKey: Self.storageKey)
-    }
-
     static func clearPersistedData() {
         UserDefaults.standard.removeObject(forKey: storageKey)
     }

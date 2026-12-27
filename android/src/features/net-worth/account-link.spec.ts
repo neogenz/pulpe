@@ -1,4 +1,4 @@
-import { accountChoices, isAccountOffered } from "pulpe-shared";
+import { accountChoices } from "pulpe-shared";
 
 import {
   CARTE,
@@ -23,49 +23,7 @@ const list = { list: "account" } as const;
 const choices = accountChoices(assets, list);
 const separated = contractAssets([{}, { separatedFromBudget: true }]);
 
-describe("the « Compte » list comes from the shared function (CA7, CA18)", () => {
-  it("lists what I have, then what I owe, then the separated ones", () => {
-    const grouped = accountChoices(separated, list);
-    expect(grouped.own.map((asset) => asset.name)).toEqual([
-      "Compte courant",
-      "Livret",
-    ]);
-    expect(grouped.owe.map((asset) => asset.name)).toEqual([
-      "Leasing",
-      "Carte de crédit",
-    ]);
-    expect(grouped.separated.map((asset) => asset.name)).toEqual(["Revolut"]);
-  });
-
-  it("keeps the archived account a movement already has, in its own group (CA18)", () => {
-    const archived = contractAssets([
-      {},
-      { separatedFromBudget: true, archivedAt: "2026-11-02T00:00:00.000Z" },
-    ]);
-    expect(accountChoices(archived, list).separated.map((a) => a.id)).toEqual(
-      [],
-    );
-    expect(
-      accountChoices(archived, {
-        list: "account",
-        selectedId: REVOLUT,
-      }).separated.map((a) => a.id),
-    ).toEqual([REVOLUT]);
-  });
-});
-
 describe("the default account is never separated (CA5)", () => {
-  it("leaves a separated account out of the setting and its menu entry", () => {
-    const request = { list: "defaultAccount" } as const;
-    const offered = accountChoices(separated, request);
-    expect(offered.separated).toEqual([]);
-    expect([...offered.own, ...offered.owe].map((a) => a.id)).not.toContain(
-      REVOLUT,
-    );
-    expect(isAccountOffered(separated, request, REVOLUT)).toBe(false);
-    expect(isAccountOffered(separated, request, LIVRET)).toBe(true);
-  });
-
   it("does not start a movement on a separated default", () => {
     expect(startAccount(REVOLUT, accountChoices(separated, list))).toBeNull();
   });

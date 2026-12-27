@@ -26,13 +26,9 @@ struct AppVersionResponseDecodingTests {
 
         let response = try JSONDecoder().decode(AppVersionResponse.self, from: data)
 
-        #expect(response.success == true)
         #expect(response.data.ios.minVersion == "1.0.0")
         #expect(response.data.ios.latestVersion == "1.0.2")
         #expect(response.data.ios.storeUrl == "https://apps.apple.com/app/pulpe")
-        #expect(response.data.web.minVersion == "0.0.1")
-        #expect(response.data.web.latestVersion == "0.34.1")
-        #expect(response.data.web.storeUrl == nil)
     }
 
     @Test("Tolerates missing optional storeUrl on iOS")

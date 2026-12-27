@@ -1,8 +1,6 @@
 // @ts-check
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
-const prettier = require('eslint-plugin-prettier');
-const prettierConfig = require('eslint-config-prettier');
 
 module.exports = tseslint.config(
   {
@@ -17,16 +15,13 @@ module.exports = tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
-  prettierConfig,
+  {
+    // Prettier breaks a line before `[` when a statement is too long.
+    rules: { 'no-unexpected-multiline': 'off' },
+  },
   {
     files: ['src/**/*.ts'],
-    plugins: {
-      prettier: prettier,
-    },
     rules: {
-      // === PRETTIER INTEGRATION ===
-      'prettier/prettier': 'error',
-
       // === TYPESCRIPT BASIC RULES ===
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [

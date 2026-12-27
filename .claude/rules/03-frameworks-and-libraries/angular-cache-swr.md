@@ -25,6 +25,7 @@ Component → Store → Feature API → ApiClient
 - Singletons survive navigation → cache persists
 - Multiple stores share one cache → no duplication
 - Store reads `this.#api.cache`, never instantiates `DataCache`
+- No local invalidation service or version signal around `DataCache`
 
 ## DataCache (ngx-ziflux)
 

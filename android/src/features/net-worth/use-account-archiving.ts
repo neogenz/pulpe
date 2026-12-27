@@ -22,10 +22,10 @@ export function useAccountArchiving(
     ArchivedAccountContext,
   );
 
-  function unarchive(asset: Asset, onSuccess?: () => void) {
+  function unarchive(asset: Asset) {
     updateAsset.mutate(
       { assetId: asset.id, changes: { archived: false } },
-      { onError, onSuccess },
+      { onError },
     );
   }
 

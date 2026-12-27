@@ -79,7 +79,6 @@ struct DriftHistoryCodableTests {
             )
         )
         let before = try #require(store.balanceTrajectory)
-        #expect(!store.isSettling)
 
         store.addTransaction(TestDataFactory.createTransaction(
             id: "impulse", budgetId: budget.id, amount: 600, kind: .expense

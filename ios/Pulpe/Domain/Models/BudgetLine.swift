@@ -63,10 +63,6 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         checkedAt != nil
     }
 
-    var isFromTemplate: Bool {
-        templateLineId != nil
-    }
-
     /// `true` when this line is one occurrence of a "Lisser" expense (PUL-17),
     /// i.e. it carries a `spreadGroupId`. Read by the projector / detail page to
     /// surface the "Lissé" indicator — never recomputed inline in a view body.
@@ -179,64 +175,26 @@ extension BudgetLine {
 
 struct BudgetLineCreate: Encodable {
     let budgetId: String
-    let templateLineId: String?
-    let savingsGoalId: String?
     let name: String
     let amount: Decimal
     let kind: TransactionKind
     let recurrence: TransactionRecurrence
-    let isManuallyAdjusted: Bool
-    let checkedAt: Date?
-    let originalAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-    let tagIds: [String]?
+    var templateLineId: String?
+    var savingsGoalId: String?
     /// Only ever set at creation (PUL-329 v2). The origin is immutable
     /// afterwards, so `BudgetLineUpdate` deliberately has no counterpart —
     /// the same asymmetry `TransactionCreate` already carries.
-    let sourceSavingsGoalId: String?
-    let assetId: String?
+    var sourceSavingsGoalId: String?
+    var assetId: String?
     /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
-    let accountId: String??
-
-    init(
-        budgetId: String,
-        name: String,
-        amount: Decimal,
-        kind: TransactionKind,
-        recurrence: TransactionRecurrence,
-        templateLineId: String? = nil,
-        savingsGoalId: String? = nil,
-        sourceSavingsGoalId: String? = nil,
-        assetId: String? = nil,
-        accountId: String?? = nil,
-        isManuallyAdjusted: Bool = false,
-        checkedAt: Date? = nil,
-        originalAmount: Decimal? = nil,
-        originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
-        exchangeRate: Decimal? = nil,
-        tagIds: [String]? = nil
-    ) {
-        self.budgetId = budgetId
-        self.templateLineId = templateLineId
-        self.savingsGoalId = savingsGoalId
-        self.sourceSavingsGoalId = sourceSavingsGoalId
-        self.assetId = assetId
-        self.accountId = accountId
-        self.name = name
-        self.amount = amount
-        self.kind = kind
-        self.recurrence = recurrence
-        self.isManuallyAdjusted = isManuallyAdjusted
-        self.checkedAt = checkedAt
-        self.originalAmount = originalAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-        self.tagIds = tagIds
-    }
+    var accountId: String??
+    var isManuallyAdjusted = false
+    var checkedAt: Date?
+    var originalAmount: Decimal?
+    var originalCurrency: SupportedCurrency?
+    var targetCurrency: SupportedCurrency?
+    var exchangeRate: Decimal?
+    var tagIds: [String]?
 }
 
 struct BudgetLineUpdate: Encodable {

@@ -56,12 +56,9 @@ enum NetWorthSankeyLayout {
         }
     }
 
-    /// `labelWidth` is kept free on both sides for the first and last column labels.
-    static func layout(
-        _ graph: NetWorthSankey.Graph,
-        in size: CGSize,
-        labelWidth: CGFloat = DesignTokens.Chart.sankeyLabelWidth
-    ) -> Result {
+    /// A label's width is kept free on both sides for the first and last column labels.
+    static func layout(_ graph: NetWorthSankey.Graph, in size: CGSize) -> Result {
+        let labelWidth = DesignTokens.Chart.sankeyLabelWidth
         let nodeWidth = DesignTokens.Chart.sankeyNodeWidth
         let minHeight = DesignTokens.Chart.sankeyMinNodeHeight
         let columns = columnIndexes(graph)
@@ -80,7 +77,6 @@ enum NetWorthSankeyLayout {
         let scale = sharedScale(
             ordered: ordered, through: through, height: size.height, gaps: gaps, minHeight: minHeight
         )
-        let left = labelWidth
         let step = columnCount > 1 ? (size.width - 2 * labelWidth - nodeWidth) / CGFloat(columnCount - 1) : 0
 
         var rects: [String: CGRect] = [:]
@@ -92,12 +88,12 @@ enum NetWorthSankeyLayout {
             let total = heights.reduce(0, +) + gap * CGFloat(max(ids.count - 1, 0))
             var y = (size.height - total) / 2
             for (id, height) in zip(ids, heights) {
-                let rect = CGRect(x: left + step * CGFloat(column), y: y, width: nodeWidth, height: height)
+                let rect = CGRect(x: labelWidth + step * CGFloat(column), y: y, width: nodeWidth, height: height)
                 rects[id] = rect
                 let labelRect = isMiddle ? CGRect(
-                    x: rect.midX - DesignTokens.Chart.sankeyLabelWidth / 2,
+                    x: rect.midX - labelWidth / 2,
                     y: rect.minY - DesignTokens.Spacing.xs - DesignTokens.Chart.sankeyPillHeight,
-                    width: DesignTokens.Chart.sankeyLabelWidth, height: DesignTokens.Chart.sankeyPillHeight
+                    width: labelWidth, height: DesignTokens.Chart.sankeyPillHeight
                 ) : nil
                 frames.append(NodeFrame(
                     id: id, kind: graph.nodes[id]?.kind ?? .category, column: column, rect: rect, labelRect: labelRect

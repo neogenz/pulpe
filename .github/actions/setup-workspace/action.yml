@@ -1,0 +1,18 @@
+name: "Setup workspace"
+description: "Install pnpm, Node and the locked dependencies at the versions the repository declares"
+
+runs:
+  using: "composite"
+  steps:
+    # Without `version`, reads `packageManager` in package.json.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    # Angular 22 requires >= 22.22.3 / 24.15.0 / 26. Vercel's 22.x image sits at
+    # 22.22.2, so the whole pipeline runs on 24 to match engines.node.
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - shell: bash
+      run: pnpm install --frozen-lockfile

@@ -193,21 +193,6 @@ describe('computeSavingsGoalProgress — les deux couches', () => {
     expect(result.plannedCumulative).toBe(0); // futur — exclu du prévu
   });
 
-  it('exclut les lignes de report virtuelles (isRollover)', () => {
-    const rollover = savingLine(
-      9_999,
-      { month: 6, year: 2026 },
-      {
-        isRollover: true,
-        checkedAt: '2026-06-01T00:00:00Z',
-      },
-    );
-    const result = computeSavingsGoalProgress(baseInput({ lines: [rollover] }));
-    expect(result.plannedCumulative).toBe(0);
-    expect(result.confirmed).toBe(0);
-    expect(result.linkedLineCount).toBe(0);
-  });
-
   it('achievementPercent est sur le CONFIRMÉ, jamais le prévu, plafonné à 100 (CA2, CA13)', () => {
     const planned = savingLine(12_000, { month: 6, year: 2026 });
     const confirmed = savingLine(

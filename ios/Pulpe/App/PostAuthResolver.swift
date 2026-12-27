@@ -128,42 +128,16 @@ struct PostAuthResolver: PostAuthResolving {
 
     private func loadVaultStatusWithRetry() async -> VaultLoadResult {
         do {
-            return .success(try await vaultStatusProvider.getVaultStatus())
-        } catch let error as APIError {
-            switch error {
-            case .unauthorized:
-                let refreshed: Bool
-                do {
-                    refreshed = try await sessionRefresher.refreshSessionForVaultCheck()
-                } catch {
-                    // Refresh failed without proving the persisted session is terminal.
-                    // Preserve it and surface the retry path instead of forcing a login.
-                    Logger.auth.warning("PostAuthResolver: session refresh unavailable - \(error)")
-                    return .unavailable
-                }
-                guard refreshed else { return .sessionExpired }
-                do {
-                    return .success(try await vaultStatusProvider.getVaultStatus())
-                } catch let retryError as APIError {
-                    if case .unauthorized = retryError {
-                        Logger.auth.warning("PostAuthResolver: backend rejected a freshly refreshed session")
-                        return .unavailable
-                    }
-                    Logger.auth.error("PostAuthResolver: vault-status retry failed - \(retryError)")
-                    return .unavailable
-                } catch let retryError {
-                    Logger.auth.error("PostAuthResolver: vault-status retry failed - \(retryError)")
-                    return .unavailable
-                }
-            case .networkError:
-                Logger.auth.warning("PostAuthResolver: network error on vault-status")
-                return .unavailable
-            default:
-                Logger.auth.error("PostAuthResolver: API error on vault-status - \(error)")
-                return .unavailable
+            do {
+                return .success(try await vaultStatusProvider.getVaultStatus())
+            } catch APIError.unauthorized {
+                guard try await sessionRefresher.refreshSessionForVaultCheck() else { return .sessionExpired }
+                return .success(try await vaultStatusProvider.getVaultStatus())
             }
         } catch {
-            Logger.auth.error("PostAuthResolver: unexpected vault-status error - \(error)")
+            // A failed refresh does not prove that the session is dead: keep it and offer
+            // a retry instead of a login.
+            Logger.auth.error("PostAuthResolver: vault-status unavailable - \(error)")
             return .unavailable
         }
     }

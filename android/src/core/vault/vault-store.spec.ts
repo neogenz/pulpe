@@ -3,7 +3,6 @@ import { API_ERROR_CODES } from "pulpe-shared";
 import { ApiError } from "@/core/api/api-error";
 import {
   clearAllKeys,
-  clearLegacyClientKey,
   clearSessionKey,
   disableBiometricUnlock,
   enableBiometricUnlock,
@@ -80,7 +79,6 @@ const mocked = {
   storeClientKey: jest.mocked(storeClientKey),
   clearSessionKey: jest.mocked(clearSessionKey),
   clearAllKeys: jest.mocked(clearAllKeys),
-  clearLegacyClientKey: jest.mocked(clearLegacyClientKey),
   resolveViaBiometric: jest.mocked(resolveViaBiometric),
   hasBiometricKey: jest.mocked(hasBiometricKey),
   hasLegacyBiometricKeyCandidate: jest.mocked(hasLegacyBiometricKeyCandidate),
@@ -115,7 +113,6 @@ beforeEach(() => {
   mocked.deriveClientKey.mockResolvedValue(CLIENT_KEY);
   mocked.hasBiometricKey.mockResolvedValue(false);
   mocked.hasLegacyBiometricKeyCandidate.mockResolvedValue(false);
-  mocked.clearLegacyClientKey.mockResolvedValue(undefined);
 });
 
 describe("bootstrapVault", () => {
@@ -134,7 +131,7 @@ describe("bootstrapVault", () => {
 
     await expect(bootstrapVault()).resolves.toBe("locked");
 
-    expect(mocked.clearLegacyClientKey).toHaveBeenCalled();
+    expect(mocked.clearSessionKey).toHaveBeenCalled();
     expect(useVaultStore.getState().status).toBe("locked");
   });
 
@@ -349,9 +346,7 @@ describe("recoverVaultWithKey", () => {
     await recoverVaultWithKey("AAAA-BBBB", "4321");
 
     expect(mocked.recoverVault).toHaveBeenCalledWith("AAAA-BBBB", CLIENT_KEY);
-    expect(mocked.storeClientKey).toHaveBeenCalledWith(CLIENT_KEY, {
-      enableBiometric: false,
-    });
+    expect(mocked.storeClientKey).toHaveBeenCalledWith(CLIENT_KEY);
     expect(useVaultStore.getState().status).toBe("unlocked");
   });
 
@@ -437,9 +432,7 @@ describe("changeVaultPin", () => {
     await changeVaultPin("1234", "4321");
 
     expect(mocked.changePin).toHaveBeenCalledWith(CLIENT_KEY, NEW_CLIENT_KEY);
-    expect(mocked.storeClientKey).toHaveBeenCalledWith(NEW_CLIENT_KEY, {
-      enableBiometric: false,
-    });
+    expect(mocked.storeClientKey).toHaveBeenCalledWith(NEW_CLIENT_KEY);
   });
 
   it("should show the recovery key the change just minted", async () => {

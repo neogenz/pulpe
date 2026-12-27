@@ -194,7 +194,7 @@ struct AccountLinkTests {
         #expect(try json(update)["accountId"] == nil)
         update.accountId = EditTemplateLineSheet.accountChange(line: templateLine, accountId: "revolut")
         #expect(try json(update)["accountId"] as? String == "revolut")
-        #expect(EditTemplateLineSheet.propagationUpdate(id: "t", data: update).accountId == .some("revolut"))
+        #expect(try json(TemplateLineUpdateWithId(id: "t", update: update))["accountId"] as? String == "revolut")
 
         var movement = TransactionUpdate(name: "Restaurant")
         movement.accountId = AccountLink.onUpdate(lineId: nil, initial: "checking", account: "checking")

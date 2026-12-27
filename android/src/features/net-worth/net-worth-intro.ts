@@ -1,7 +1,7 @@
 /**
  * Content of the « Mon patrimoine » explainer, kept apart from the sheet so
- * every figure and every button choice is tested without rendering. iOS and
- * the web tell the same story with the same numbers.
+ * every figure is tested without rendering. iOS and the web tell the same
+ * story with the same numbers.
  */
 export const INTRO_STEPS = ["overview", "netWorth", "update"] as const;
 export type IntroStep = (typeof INTRO_STEPS)[number];

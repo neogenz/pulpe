@@ -55,22 +55,6 @@ struct GoalGenerationStopSheet: View {
     @State private var isApplying = false
     @State private var error: Error?
 
-    init(
-        lines: [SavingsGoalFutureLine],
-        context: GoalGenerationStopContext,
-        currency: SupportedCurrency,
-        goalName: String? = nil,
-        savedAmount: Decimal? = nil,
-        onApply: @escaping (SavingsGoalGenerationStopMode) async throws -> Void
-    ) {
-        self.lines = lines
-        self.context = context
-        self.currency = currency
-        self.goalName = goalName
-        self.savedAmount = savedAmount
-        self.onApply = onApply
-    }
-
     private var totalAmount: Decimal {
         lines.reduce(0) { $0 + $1.amount }
     }
