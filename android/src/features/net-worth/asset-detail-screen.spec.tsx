@@ -525,7 +525,7 @@ describe("the detail of an element", () => {
       await act(() => jest.advanceTimersByTimeAsync(0));
     }
 
-    it("Q29 goes back after archiving without saying the element is gone", async () => {
+    it("goes back after archiving without saying the element is gone", async () => {
       await removeWith("sheet:archive");
 
       expect(
@@ -545,7 +545,7 @@ describe("the detail of an element", () => {
       expect(api.delete).not.toHaveBeenCalled();
     });
 
-    it("Q29 goes back after deleting without saying the element is gone", async () => {
+    it("goes back after deleting without saying the element is gone", async () => {
       await removeWith("sheet:delete", "dialog:confirm");
 
       expect(

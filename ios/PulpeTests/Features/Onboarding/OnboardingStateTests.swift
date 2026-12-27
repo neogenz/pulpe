@@ -703,14 +703,14 @@ struct OnboardingStateTests {
         }
     }
 
-    // MARK: - T1.1 Regression: toggle → edit amount → re-toggle does not duplicate
+    // MARK: - Regression: toggle → edit amount → re-toggle does not duplicate
 
     /// Reproduction sequence for the original duplicate-entry bug:
     ///   1. Toggle chip ON (suggestion appended at its static amount)
     ///   2. User opens the edit sheet on the row, mutates the amount via `replaceCustomTransaction`
     ///   3. Triple-match identity USED to fail because the amount changed → chip rendered as unselected
     ///   4. Re-tap appended a duplicate → `availableToSpend` inflated
-    /// After the fix, identity is `name + type` only, so the chip stays selected after edit
+    /// Identity is now the stable suggestion UUID, so the chip stays selected after edit
     /// and re-tap removes (not duplicates) the entry. Iterates over every suggestion to
     /// guarantee both expense and saving paths are covered.
     @Test
@@ -738,7 +738,7 @@ struct OnboardingStateTests {
             #expect(state.customTransactions.count == 1)
             #expect(state.customTransactions[0].amount == original.amount + 200)
 
-            // Chip stays selected — identity is (name, type) only.
+            // Chip stays selected — identity is by id, not amount.
             #expect(state.isSuggestionSelected(suggestion))
 
             // Re-toggle removes the entry — does NOT append a duplicate.
@@ -772,15 +772,15 @@ struct OnboardingStateTests {
         #expect(state.availableToSpend == 5000)
     }
 
-    // MARK: - M1 Regression: suggestion chip must not clobber manual rows
+    // MARK: - Regression: suggestion chip must not clobber manual rows
 
-    /// Reproduction sequence for the M1 name-collision bug:
+    /// Reproduction sequence for the name-collision bug:
     ///   1. User manually adds a row named exactly "Courses" (800 CHF)
     ///   2. Under the old `name + type` identity, the Courses chip silently
     ///      flipped to "selected" on the next render.
     ///   3. Tapping the chip called `toggleSuggestion` which matched by
     ///      `name + type` and removed the user's 800 CHF row.
-    /// After the M1 fix, identity is the stable suggestion UUID. Manual rows
+    /// Identity is now the stable suggestion UUID. Manual rows
     /// use a fresh `UUID()` and are immune to the chip's toggle.
     @Test
     func toggleSuggestion_doesNotClobberManualRowWithSameName() {
@@ -812,7 +812,7 @@ struct OnboardingStateTests {
         #expect(state.customTransactions.first?.amount == 800)
     }
 
-    // MARK: - H2 Regression: budget_preview completion is idempotent
+    // MARK: - Regression: budget_preview completion is idempotent
 
     @Test
     func nextStep_budgetPreview_analyticsGuardIsIdempotent_completionReArms() {
@@ -837,7 +837,7 @@ struct OnboardingStateTests {
         #expect(state.readyToComplete)
     }
 
-    // MARK: - H3 Regression: custom-tx UUIDs survive cold-start
+    // MARK: - Regression: custom-tx UUIDs survive cold-start
 
     @Test
     func saveAndLoad_preservesCustomTransactionIds() {

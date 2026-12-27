@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Hosts an operation's « Modifier » sheet on its own, for the accueil. The sheet is written
 /// against the budget feature's stores, so the host owns a coordinator and a projector exactly
-/// like the budget page does, and binds them to the app stores (rule 11): every mutation made
+/// like the budget page does, and binds them to the app stores: every mutation made
 /// here reaches the accueil and the list. The budget opens from the cache the accueil already
 /// primed.
 ///

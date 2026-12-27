@@ -1,4 +1,4 @@
--- Bug #2 verification: create_budget_from_template restricted to template owner.
+-- create_budget_from_template is restricted to template owner.
 -- 1. Owner can create budget from their own template (control case — must succeed).
 -- 2. Other user's private template is rejected (always was, still is).
 -- NOTE: schema enforces template.user_id NOT NULL, so public templates

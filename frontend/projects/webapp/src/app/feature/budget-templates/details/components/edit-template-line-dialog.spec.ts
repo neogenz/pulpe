@@ -296,7 +296,7 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
     exchangeRate: 1.2,
   } as TemplateLine;
 
-  it('B13: should initialize inputCurrency to originalCurrency when present, else user currency', () => {
+  it('should initialize inputCurrency to originalCurrency when present, else user currency', () => {
     const { component: c1 } = setup({
       line: altLine,
       userCurrency: 'CHF',
@@ -312,7 +312,7 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
     expect(c2['model']().money.inputCurrency).toBe('CHF');
   });
 
-  it('B14: should include metadata in result when picker is visible (alternate-currency edit)', async () => {
+  it('should include metadata in result when picker is visible (alternate-currency edit)', async () => {
     const { component, dialogRef, converter } = setup({
       line: altLine,
       userCurrency: 'CHF',

@@ -64,42 +64,42 @@ struct EditTransactionLogicTests {
         )
     }
 
-    @Test("Case 1: alternate currency — picker shown")
+    @Test("alternate currency — picker shown")
     func isInAlternateCurrency_differentCurrencies_returnsTrue() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
         #expect(tx.isInAlternateCurrency(for: .chf) == true)
     }
 
-    @Test("Case 2: same currency — picker hidden")
+    @Test("same currency — picker hidden")
     func isInAlternateCurrency_sameCurrency_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
         #expect(tx.isInAlternateCurrency(for: .eur) == false)
     }
 
-    @Test("Case 3: mono-currency — picker hidden")
+    @Test("mono-currency — picker hidden")
     func isInAlternateCurrency_nilOriginal_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: nil)
 
         #expect(tx.isInAlternateCurrency(for: .chf) == false)
     }
 
-    @Test("Case 1: editableAmount uses originalAmount for alternate currency")
+    @Test("editableAmount uses originalAmount for alternate currency")
     func editableAmount_alternateCurrency_returnsOriginalAmount() {
         let tx = Self.makeTransaction(amount: 95, originalAmount: 100, originalCurrency: .eur)
 
         #expect(tx.editableAmount(for: .chf) == 100)
     }
 
-    @Test("Case 3: editableAmount uses transaction.amount for mono-currency")
+    @Test("editableAmount uses transaction.amount for mono-currency")
     func editableAmount_monoCurrency_returnsLineAmount() {
         let tx = Self.makeTransaction(amount: 42)
 
         #expect(tx.editableAmount(for: .chf) == 42)
     }
 
-    @Test("Case 5: mono-currency submit omits all currency metadata")
+    @Test("mono-currency submit omits all currency metadata")
     func buildUpdate_monoCurrency_omitsCurrencyFields() {
         let update = EditTransactionLogic.buildUpdate(
             name: "Groceries",
@@ -116,7 +116,7 @@ struct EditTransactionLogicTests {
         #expect(update.exchangeRate == nil)
     }
 
-    @Test("Case 6: alternate currency submit includes fresh conversion metadata")
+    @Test("alternate currency submit includes fresh conversion metadata")
     func buildUpdate_alternateCurrency_includesConversionMetadata() {
         let conversion = CurrencyConversion(
             convertedAmount: 95,

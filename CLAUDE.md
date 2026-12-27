@@ -41,7 +41,7 @@ Product-facing copy is French. Code and docs are English.
 
 - `budget_line` (table; `budgetLines` on the wire) → "prévisions" | `fixed` → "Chaque mois" (web : "Mensuel") | `one_off` → "Une fois" (web : "Ponctuel")
 - `transaction` has no single word but three scopes: "Réel" for the aggregate facing "Prévu"; "Mouvements" for a collection; the nature ("dépense", "revenu", "épargne") or a verb for a single object. The word "transaction" itself never shows on screen — `pnpm test:lexicon` enforces it.
-- `asset` (table, `feature/net-worth/`) → "compte", on the page "Patrimoine". `account` in a folder name is the user's own account (`ios/Pulpe/Features/Account/`)
+- `asset` (table, `feature/net-worth/`) → "compte", on the page "Patrimoine". In code, `account` means an `asset` too (`pattern/account-picker/`, `account-sides.ts`), except in the mobile `account` features (`ios/Pulpe/Features/Account/`), sign-in and account deletion: there it is the user's own account
 - `income` → "Revenu" | `expense` → "Dépense" | `saving` → "Épargne"
 - `checked` → "Pointé" | `unchecked` → "À pointer"
 - Labels: "Disponible à dépenser", "Épargne prévue", "Fréquence"

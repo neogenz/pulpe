@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Push detail page for a budget line (DM2.1.c spec).
+/// Push detail page for a budget line.
 ///
 /// The page reads its model reactively from `BudgetDetailsProjector.screenState`, so
 /// external mutations — sync, FX rate refresh, transaction toggle — flow back into the

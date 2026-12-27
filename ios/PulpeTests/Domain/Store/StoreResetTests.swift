@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression tests for Bug 1: Store reset on logout (stale data).
+/// Regression tests for the store reset on logout (stale data).
 /// Verifies that `reset()` on each store clears all cached data and cancels in-flight tasks,
 /// preventing stale data from leaking across user sessions.
 @MainActor

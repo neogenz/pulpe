@@ -817,7 +817,7 @@ describe('CompleteProfileStore', () => {
       });
 
       it('should not clobber a manual transaction with the same name+type as a suggestion', () => {
-        // M1 regression: if a user types a custom row literally named
+        // Regression: if a user types a custom row literally named
         // "Courses / alimentation" (amount 800) and THEN taps the Courses chip,
         // the old code matched the row as suggestion-selected and erased it
         // on the next chip tap. With the __suggestionId tag, manual rows are
@@ -939,7 +939,7 @@ describe('CompleteProfileStore', () => {
       });
 
       it('should NOT include manually added transactions even when the name matches a suggestion', () => {
-        // Post-M1 contract: chip selection is tracked by the __suggestionId
+        // Chip selection is tracked by the __suggestionId
         // tag, not by name+type. A manually typed "Courses / alimentation"
         // must never flip the chip into the selected state.
         store.addCustomTransaction({
@@ -954,14 +954,14 @@ describe('CompleteProfileStore', () => {
       });
     });
 
-    describe('toggle → edit amount → re-toggle (T1.1 regression)', () => {
+    describe('toggle → edit amount → re-toggle', () => {
       it('should not duplicate the suggestion when amount is edited then re-toggled', () => {
         // Reproduction sequence for the original bug:
         //   1. Toggle chip ON (suggestion appended at its static amount)
         //   2. User inline-edits the amount (mutates the stored entry)
         //   3. Identity USED to be (name, type, amount) → edit broke it → chip rendered as unselected
         //   4. Re-tap appended a duplicate → "Disponible à dépenser" inflated
-        // After the M1 fix, identity is carried by the __suggestionId tag,
+        // Identity is now carried by the __suggestionId tag,
         // which survives amount edits. Chip stays selected after edit and
         // re-tap removes (not duplicates) the entry.
         const suggestion = getOnboardingSuggestions('EUR', echoKey)[0]; // Courses / alimentation, 600

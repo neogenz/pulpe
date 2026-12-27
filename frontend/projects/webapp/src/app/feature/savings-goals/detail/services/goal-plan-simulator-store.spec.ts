@@ -155,7 +155,7 @@ describe('GoalPlanSimulatorStore', () => {
 
   it('seeds the slider on the current plan amount, not the deadline anchor', () => {
     // makeProgress: open months planned 200/mo; required (deadline anchor) 400.
-    // Option C — the slider must open where the plan actually is (200), so it
+    // The slider must open where the plan actually is (200), so it
     // stays consistent with the verdict; the anchor (400) is only a target hint.
     expect(store.currentMonthlyAmount()).toBe(200);
     expect(store.defaultMonthlyAmount()).toBe(400);

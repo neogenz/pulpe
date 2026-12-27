@@ -4,8 +4,6 @@ import { ENCRYPTION_PORT } from './domain/ports/encryption.port';
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 
 /**
- * CR-03 regression guard.
- *
  * EncryptionModule MUST expose only ENCRYPTION_PORT to other modules.
  * Exporting the concrete AesGcmCryptoService class would let any module
  * @Inject(AesGcmCryptoService) and reach wrap/unwrap/recovery primitives
@@ -14,7 +12,7 @@ import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-serv
  * If this test fails because someone re-added AesGcmCryptoService to the
  * exports array, DO NOT update the assertion. Remove the export instead.
  */
-describe('EncryptionModule public surface (CR-03 guard)', () => {
+describe('EncryptionModule public surface', () => {
   const exports = Reflect.getMetadata('exports', EncryptionModule) as unknown[];
 
   it('exports the ENCRYPTION_PORT token', () => {

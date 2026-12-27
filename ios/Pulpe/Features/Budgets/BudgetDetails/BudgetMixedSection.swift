@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Mixed-list section for the budget detail screen (DM2.1.b.c5).
+/// Mixed-list section for the budget detail screen.
 ///
 /// One grouped card of `BudgetLineMixedRow`s under a `SectionHeader`, inside the parent
 /// scroll of `BudgetDetailsView` (The One Ledger Rule). Each item is a pre-shaped `LineItem` carrying its

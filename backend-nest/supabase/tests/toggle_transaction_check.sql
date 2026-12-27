@@ -1,6 +1,6 @@
 -- Integration test for toggle_transaction_check RPC.
 -- Validates: toggle null→now, toggle now→null, ownership enforcement,
--- and that ending_balance is NOT touched (Option A: checkedAt is UI-only).
+-- and that ending_balance is NOT touched (checkedAt is UI-only).
 -- Wraps in a transaction and rolls back at the end so DB state is unaffected.
 
 BEGIN;
@@ -91,7 +91,7 @@ BEGIN
   RAISE NOTICE 'PASS [2] re-toggle now → null';
 
   ----------------------------------------------------------------------
-  -- ASSERTION 3: ending_balance is NOT modified by toggle (Option A).
+  -- ASSERTION 3: ending_balance is NOT modified by toggle.
   -- This is a regression guard: if a future contributor accidentally
   -- couples toggle to recalc, this will fail.
   ----------------------------------------------------------------------
@@ -100,10 +100,10 @@ BEGIN
   WHERE id = v_budget_id;
 
   IF v_check_balance != v_initial_balance THEN
-    RAISE EXCEPTION 'FAIL [3]: ending_balance changed (% → %), Option A violated', v_initial_balance, v_check_balance;
+    RAISE EXCEPTION 'FAIL [3]: ending_balance changed (% → %)', v_initial_balance, v_check_balance;
   END IF;
 
-  RAISE NOTICE 'PASS [3] ending_balance untouched by toggle (Option A)';
+  RAISE NOTICE 'PASS [3] ending_balance untouched by toggle';
 
   ----------------------------------------------------------------------
   -- ASSERTION 4: ownership enforcement — other user's txn raises.

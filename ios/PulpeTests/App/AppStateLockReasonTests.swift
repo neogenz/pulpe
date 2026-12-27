@@ -4,10 +4,10 @@ import Testing
 
 /// Tests for lock reason derivation and recovery consent race conditions.
 ///
-/// Gap 3 (fixed): `lastLockReason` is now stored explicitly on `AppState`, set to
+/// `lastLockReason` is stored explicitly on `AppState`, set to
 /// `.backgroundTimeout` in `handleEnterForeground` before the defer clears `isRestoringSession`.
 ///
-/// Gap 4 (fixed): Recovery consent guards now require `authState == .authenticated`,
+/// Recovery consent guards require `authState == .authenticated`,
 /// so a late callback that fires after session expiry + retry startup is a no-op.
 @Suite(.serialized)
 @MainActor
@@ -23,7 +23,7 @@ struct AppStateLockReasonTests {
         await sut.completePinEntry()
     }
 
-    // MARK: - Gap 3: backgroundTimeout Lock Reason Is Unreachable
+    // MARK: - Background Timeout Lock Reason
 
     @Test("Foreground return beyond grace period should lock for .backgroundTimeout")
     func foregroundReturn_beyondGracePeriod_lockReasonIsBackgroundTimeout() async {
@@ -106,7 +106,7 @@ struct AppStateLockReasonTests {
         #expect(sut.lastLockReason == .backgroundTimeout)
     }
 
-    // MARK: - Gap 4: Recovery Consent Late-Callback Race Condition
+    // MARK: - Recovery Consent Late-Callback Race Condition
 
     @Test("Recovery consent error during session expiry then retry startup should not corrupt state")
     func recoveryConsent_sessionExpiryDuringAsync_thenRetryStartup_noStateCorruption() async {
@@ -167,7 +167,7 @@ struct AppStateLockReasonTests {
         continueOperation.set()
         await acceptTask.value
 
-        // Gap 4 fixed: guard now checks == .authenticated || == .needsPinEntry; .loading is rejected
+        // The guard now checks == .authenticated || == .needsPinEntry; .loading is rejected
         // Late callback from acceptConsent is a no-op since
         // the session context that initiated it is no longer valid.
         #expect(

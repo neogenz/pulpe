@@ -127,7 +127,7 @@ export class ApiClient {
   }
 
   /**
-   * DELETE for endpoints returning 204 with no body (AC-1.3)
+   * DELETE for endpoints returning 204 with no body
    */
   deleteVoid$(path: string): Observable<void> {
     return this.#mutate(

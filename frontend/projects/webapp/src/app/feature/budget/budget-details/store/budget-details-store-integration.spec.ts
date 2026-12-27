@@ -788,7 +788,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             id: payload.id,
             budgetId: mockBudgetId,
             budgetLineId: 'line-2',
-            name: 'DR-005 Tx',
+            name: 'Migros',
             amount: 42,
             kind: 'expense',
             checkedAt: null,
@@ -804,7 +804,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       await service.createAllocatedTransaction({
         budgetId: mockBudgetId,
         budgetLineId: 'line-2',
-        name: 'DR-005 Tx',
+        name: 'Migros',
         amount: 42,
         kind: 'expense',
       });
@@ -1044,7 +1044,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(mockBudgetApi.toggleBudgetLineCheck$).not.toHaveBeenCalled();
     });
 
-    it('check-all preserves transaction amounts from optimistic state (BUG #1)', async () => {
+    it('check-all preserves transaction amounts from optimistic state, not from the response', async () => {
       const parentLine = createMockBudgetLine({
         id: 'line-envelope',
         budgetId: mockBudgetId,

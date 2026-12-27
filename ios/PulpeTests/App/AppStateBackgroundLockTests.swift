@@ -390,7 +390,7 @@ struct AppStateBackgroundLockTests {
         )
     }
 
-    // MARK: - Session Refresh After Biometric Foreground Unlock (C2-2)
+    // MARK: - Session Refresh After Biometric Foreground Unlock
 
     @Test func foregroundBiometricUnlock_refreshesSupabaseSession() async {
         let sessionRefreshed = AtomicFlag()

@@ -19,7 +19,7 @@ extension CurrentMonthView {
 
     var dashboardContent: some View {
         // Pinned to the width offered, read before anything inside is laid out: nothing can
-        // widen the page and let it pan sideways (#704). Neither `containerRelativeFrame` nor
+        // widen the page and let it pan sideways. Neither `containerRelativeFrame` nor
         // a width kept in state: both held the open iPhone Duo's width once it closed.
         GeometryReader { geometry in
             ScrollView {

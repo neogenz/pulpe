@@ -63,7 +63,7 @@ function baseInput(
 }
 
 describe('BudgetFormulas.calculateRealizedSavings', () => {
-  it('filtre kind=saving STRICT — une dépense pointée sur la même ligne ne compte pas (bug #1)', () => {
+  it('filtre kind=saving STRICT — une dépense pointée sur la même ligne ne compte pas', () => {
     const line = savingLine(500, { month: 6, year: 2026 });
     const confirmed = BudgetFormulas.calculateRealizedSavings(
       [line],

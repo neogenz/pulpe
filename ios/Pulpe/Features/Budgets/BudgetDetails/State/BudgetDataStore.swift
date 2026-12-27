@@ -276,7 +276,7 @@ final class BudgetDataStore {
     /// Wipe EVERY budget's detail cache. Used after a cross-month spread, which
     /// restructures N budgets this store doesn't own — each must refetch the
     /// server-authoritative state. Keeps the cache singleton behind the store so
-    /// the coordinator never reaches `BudgetDetailCache.shared` directly (Rule 11).
+    /// the coordinator never reaches `BudgetDetailCache.shared` directly.
     func invalidateAllCache() {
         cache.invalidateAll()
     }

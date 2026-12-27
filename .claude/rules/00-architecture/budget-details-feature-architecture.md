@@ -23,9 +23,10 @@ This feature uses a layered split that other complex iOS features should adopt w
 
 ## Hard rules
 
-SwiftLint refuses in this folder a `BudgetFormulas` call, a `.filter` or a `.sorted` in a view, `UserSettingsStore` read by a row, `appState.budgetPath` written outside the router, `Task.sleep` outside `Helpers/AutoPopView.swift`, a literal delay, and a `swiftlint:disable` of the length limits; `BudgetDetailsArchitectureTests` holds every file to 350 lines. No tool sees these:
+SwiftLint refuses in this folder a `BudgetFormulas` calculation in a view, a `.filter` or a `.sorted` in a file named `*View`, `*Page`, `*Row`, `*Section` or `*Hero`, `UserSettingsStore` read by a row, `appState.budgetPath` written outside the router, `Task.sleep(for:)` outside `Helpers/AutoPopView.swift`, a delay of 150, 200 or 300 ms, and a `swiftlint:disable` of the length limits; `BudgetDetailsArchitectureTests` holds every file to 350 lines. No tool sees these:
 
-- **No `.map` that shapes data in a view body.** Pre-shape in the DTO.
+- **No `.map` that shapes data in a view body, and no `.filter` or `.sorted` in the body of a sheet, a dialog or a `+Extension` file.** Pre-shape in the DTO.
+- **No other form of sleep and no other literal delay.** Use `AutoPopView` and the `DesignTokens.Animation` values.
 - **All mutations go through `BudgetDetailsCoordinator.dispatch(_:)`.** Views never call `*Service.shared.*` for a mutation.
 - **No `BudgetDetailsViewModel`.** State lives in the stores, mutations in the coordinator.
 - **Every mutation ends in `dataStore.syncCache()`**, the one place that recomputes the metrics, syncs `BudgetDetailCache` and fires `onMutation`, which invalidates the app-wide stores. Sole exception: deleting the month (`BudgetDetailsCoordinator+DeleteMonth.swift`) fires `onMutation` directly and wipes the cache, since there is no month left to sync. A new entry point that builds the coordinator calls `bind(...)` in its `.task`, or the other pages keep stale amounts on the way back.

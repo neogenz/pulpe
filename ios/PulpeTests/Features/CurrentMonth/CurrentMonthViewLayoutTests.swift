@@ -5,7 +5,7 @@ struct CurrentMonthViewLayoutTests {
     @Test func loadedDashboardPinsVerticalScrollContentToTheViewportWidth() throws {
         let source = try SourceFile.read("Pulpe/Features/CurrentMonth/CurrentMonthView+Dashboard.swift")
 
-        // #704: the scroll content is sized to the width the reader is offered, so no child can
+        // The scroll content is sized to the width the reader is offered, so no child can
         // widen the page into a sideways pan, and nothing kept in state outlives a resize (the
         // iPhone Duo closing).
         let rootViewportConstraint = #"GeometryReader \{ geometry in\n {12}ScrollView \{"#

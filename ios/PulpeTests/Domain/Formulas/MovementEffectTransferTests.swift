@@ -96,7 +96,7 @@ struct MovementEffectTransferTests {
         }
     }
 
-    // MARK: - what counts (case 10)
+    // MARK: - what counts
 
     @Test
     func counts_aTransferAtTheEntryIsAlreadyInIt_aCreationLineCountsForItsToOnly() {

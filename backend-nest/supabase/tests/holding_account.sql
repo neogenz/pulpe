@@ -6,7 +6,7 @@
 -- Run from backend-nest/.
 BEGIN;
 
--- Decision E: the migration links nothing, so the seed holds no link.
+-- The migration links nothing, so the seed holds no link.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.asset WHERE holding_account_id IS NOT NULL) THEN

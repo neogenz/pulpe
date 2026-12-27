@@ -3,9 +3,8 @@ import Foundation
 // MARK: - Section + free-transaction builders
 
 /// Pure section/free-item builders for `BudgetDetailsProjector.project(...)`.
-/// Split out of the projector to keep every BudgetDetails file ≤350 LOC
-/// (feature architecture rule #8). All filtering/mapping stays in the
-/// projection layer — never in a view body.
+/// Split out of the projector to keep every BudgetDetails file ≤350 LOC.
+/// All filtering/mapping stays in the projection layer — never in a view body.
 extension BudgetDetailsProjector {
     static func makeSections(
         dataStore: BudgetDataStore,

@@ -12,7 +12,7 @@ struct HomePanes<Hero: View, Details: View>: View {
 
     var body: some View {
         // Shares of the space offered, read before anything inside is laid out: a chart or a
-        // card asking for more room can never widen a pane (#704), and they follow a resize.
+        // card asking for more room can never widen a pane, and they follow a resize.
         GeometryReader { geometry in
             let insets = Self.insets(of: geometry, windowHeight: windowHeight)
             let heroWidth = max(

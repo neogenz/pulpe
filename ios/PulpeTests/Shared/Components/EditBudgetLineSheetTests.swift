@@ -39,21 +39,21 @@ struct EditBudgetLineSheetTests {
 
     // MARK: - isInAlternateCurrency
 
-    @Test("Case 1: alternate currency (EUR line, CHF user) — picker shown")
+    @Test("alternate currency (EUR line, CHF user) — picker shown")
     func isInAlternateCurrency_differentCurrencies_returnsTrue() {
         let line = Self.makeLine(originalCurrency: .eur)
 
         #expect(line.isInAlternateCurrency(for: .chf) == true)
     }
 
-    @Test("Case 2: same currency (EUR line, EUR user) — picker hidden")
+    @Test("same currency (EUR line, EUR user) — picker hidden")
     func isInAlternateCurrency_sameCurrency_returnsFalse() {
         let line = Self.makeLine(originalCurrency: .eur)
 
         #expect(line.isInAlternateCurrency(for: .eur) == false)
     }
 
-    @Test("Case 3: mono-currency line (no originalCurrency) — picker hidden")
+    @Test("mono-currency line (no originalCurrency) — picker hidden")
     func isInAlternateCurrency_nilOriginal_returnsFalse() {
         let line = Self.makeLine(originalCurrency: nil)
 
@@ -62,7 +62,7 @@ struct EditBudgetLineSheetTests {
 
     // MARK: - editableAmount
 
-    @Test("Case 1: alternate currency — uses originalAmount")
+    @Test("alternate currency — uses originalAmount")
     func editableAmount_alternateCurrency_returnsOriginalAmount() {
         let line = Self.makeLine(
             amount: 95,              // converted CHF
@@ -73,7 +73,7 @@ struct EditBudgetLineSheetTests {
         #expect(line.editableAmount(for: .chf) == 100)
     }
 
-    @Test("Case 2: same currency — uses line.amount")
+    @Test("same currency — uses line.amount")
     func editableAmount_sameCurrency_returnsLineAmount() {
         let line = Self.makeLine(
             amount: 100,
@@ -84,7 +84,7 @@ struct EditBudgetLineSheetTests {
         #expect(line.editableAmount(for: .eur) == 100)
     }
 
-    @Test("Case 3: mono-currency — uses line.amount")
+    @Test("mono-currency — uses line.amount")
     func editableAmount_monoCurrency_returnsLineAmount() {
         let line = Self.makeLine(amount: 42, originalCurrency: nil)
 
@@ -104,7 +104,7 @@ struct EditBudgetLineSheetTests {
 
     // MARK: - buildUpdate — mono-currency (conversion = nil)
 
-    @Test("Case 5: mono-currency submit omits all currency metadata")
+    @Test("mono-currency submit omits all currency metadata")
     func buildUpdate_monoCurrency_omitsCurrencyFields() {
         let update = EditBudgetLineSheet.buildUpdate(
             id: "line-1",
@@ -127,7 +127,7 @@ struct EditBudgetLineSheetTests {
 
     // MARK: - buildUpdate — alternate currency
 
-    @Test("Case 6: alternate currency submit includes fresh conversion metadata")
+    @Test("alternate currency submit includes fresh conversion metadata")
     func buildUpdate_alternateCurrency_includesConversionMetadata() {
         let conversion = CurrencyConversion(
             convertedAmount: 95,
@@ -167,9 +167,9 @@ struct EditBudgetLineSheetTests {
         #expect(update.tagIds == ["tag-1"])
     }
 
-    // MARK: - Matrix (cases 1-7)
+    // MARK: - Matrix
 
-    @Test("Case 4: helper reports an alternate currency")
+    @Test("helper reports an alternate currency")
     func isInAlternateCurrency_reportsAlternateCurrency() {
         let line = Self.makeLine(originalCurrency: .eur)
 
@@ -177,7 +177,7 @@ struct EditBudgetLineSheetTests {
     }
 
     @Test(
-        "Matrix: isInAlternateCurrency across cases 1-3",
+        "Matrix: isInAlternateCurrency across line and user currencies",
         arguments: [
             (SupportedCurrency.eur as SupportedCurrency?, SupportedCurrency.chf, true),
             (SupportedCurrency.eur as SupportedCurrency?, SupportedCurrency.eur, false),

@@ -272,7 +272,7 @@ struct AddBudgetLineSpreadLogicTests {
         #expect(recorder.invalidationFired == false)
     }
 
-    // MARK: - P2: refresh the currently-open budget on spread success
+    // MARK: - Refresh the currently-open budget on spread success
 
     @Test
     func onSuccess_feedsTheOpenBudgetOccurrenceBackThroughOnAdd() {

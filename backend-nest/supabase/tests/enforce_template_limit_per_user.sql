@@ -1,4 +1,4 @@
--- Integration test for HI-30: per-user template limit trigger.
+-- Integration test for the per-user template limit trigger.
 -- Validates that the BEFORE INSERT trigger on public.template prevents a user
 -- from exceeding the cap of 5 templates, regardless of how many parallel
 -- callers raced through the application-level check, and that another user's

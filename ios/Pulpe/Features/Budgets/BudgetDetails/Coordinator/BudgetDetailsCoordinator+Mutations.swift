@@ -115,7 +115,7 @@ extension BudgetDetailsCoordinator {
     // through `dispatch(_:)` would require shipping the error back via a
     // callback or a transient store; instead, expose typed throwing async
     // methods on the coordinator so views never reach into
-    // `TransactionService.shared` directly (Rule 9 — feature architecture).
+    // `TransactionService.shared` directly.
 
     func createAllocatedTransaction(
         _ data: TransactionCreate
