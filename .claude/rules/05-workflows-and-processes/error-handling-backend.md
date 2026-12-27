@@ -83,5 +83,5 @@ this.logger.info({ operation: 'budget.create', userId, budgetId }, 'Budget creat
 
 ## Privacy
 
-- Never log amounts, labels typed by a user, emails, tokens, keys, request bodies or raw provider answers. Redaction in `src/app.module.ts` is a second line of defence, not a permission. `src/test/redaction.spec.ts` is its executable contract.
+- Never log amounts, labels typed by a user, emails, tokens, keys, request bodies or raw provider answers. The masking (field names in `src/common/utils/log-anonymization.ts`, headers in `src/app.module.ts`) is a second line of defence, not a permission. `src/test/redaction.spec.ts` is its executable contract.
 - `DEBUG_HTTP_FULL=true` adds HTTP detail on preview. Production ignores it.
