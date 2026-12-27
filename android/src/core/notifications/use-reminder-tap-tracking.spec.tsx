@@ -17,9 +17,6 @@ jest.mock("expo-notifications", () => ({
   scheduleNotificationAsync: jest.fn(),
   SchedulableTriggerInputTypes: {},
 }));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
 
 const tapped = (identifier: string, actionIdentifier = "default") =>
   jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue({

@@ -1,5 +1,6 @@
 import { useLinkingURL } from "expo-linking";
 import { Redirect, useRouter } from "expo-router";
+import { PASSWORD_MIN_LENGTH } from "pulpe-shared";
 import {
   type ReactNode,
   useCallback,
@@ -20,7 +21,6 @@ import { updatePassword } from "@/core/auth/supabase";
 import {
   isAcceptablePassword,
   PASSWORD_CRITERIA,
-  PASSWORD_MIN_LENGTH,
 } from "@/core/auth/password-rules";
 import { preferSignIn } from "@/core/navigation/landing-preference";
 import { endRecoverySession, useSessionStore } from "@/core/auth/session-store";

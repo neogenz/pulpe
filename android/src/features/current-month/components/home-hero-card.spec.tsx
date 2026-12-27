@@ -13,10 +13,6 @@ jest.mock("victory-native", () => ({
   Area: () => null,
   Line: () => null,
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticCommit: jest.fn(),
-  hapticSelection: jest.fn(),
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",

@@ -1,5 +1,5 @@
 import fr from "@/core/i18n/catalogs/fr.json";
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 
 import {
   clearDraft,
@@ -79,13 +79,9 @@ jest.mock("./draft-storage", () => {
  * has. Mocking the seam also makes the funnel assertable: what the flow reports
  * is a behaviour of the state machine, not a detail of the SDK.
  */
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
-// The product events reach the same exit through its leaf module.
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
 
 const captured = jest.mocked(captureEvent);
 

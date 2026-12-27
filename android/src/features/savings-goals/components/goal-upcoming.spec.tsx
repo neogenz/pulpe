@@ -9,12 +9,7 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({ fontScale: mockFontScale, width: 411, height: 914 }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string) => key,
-  }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const run = (title: string, amount: number | null): MonthRun => ({
   kind: "planned",

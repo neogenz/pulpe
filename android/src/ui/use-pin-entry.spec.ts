@@ -7,7 +7,6 @@ import { ApiError, NO_HTTP_RESPONSE_STATUS } from "@/core/api/api-error";
 import { usePinEntry } from "./use-pin-entry";
 
 jest.mock("@/core/i18n/i18n", () => ({ translate: (key: string) => key }));
-jest.mock("@/core/ui/haptics", () => ({ hapticFailure: jest.fn() }));
 jest.mock("./pin-pad", () => ({ PIN_LENGTH: 4 }));
 
 it("submits the fourth digit once while validation is in flight", async () => {

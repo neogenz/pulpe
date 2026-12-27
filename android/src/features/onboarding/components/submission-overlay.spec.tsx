@@ -9,9 +9,7 @@ import { SubmissionOverlay } from "./submission-overlay";
 
 const mockSubmit = jest.fn(async () => undefined);
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("../onboarding-submission", () => {
   const { create } = jest.requireActual("zustand");
   const store = create(() => ({ status: "idle" }));

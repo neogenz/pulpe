@@ -317,8 +317,8 @@ same block with an information icon, at the top of a sheet that says what it wil
 An amount a sheet lets you try is a slider, `AmountSlider`: a rail from 0, a thumb, the whole row taking the
 touch, and for a screen reader an adjustable control that moves one step at a time. The amounts worth choosing
 are `ChoiceChip`s under it, the one that just reaches the target flagged « requis ». The goal simulator is
-the example: its chart (`GoalProjectionChart`, `variant="simulation"`), the figure, the slider, the chips, then
-the `ImpactBlock` of the first month it moves.
+the example: its chart (`PlanChart`), the figure, the slider, the chips, then the `ImpactBlock` of the first month it
+moves.
 
 A thing deleted from a page that closes leaves its word on the month under it: `Notice` with `confirms`, the
 hand-drawn tick, the message and a caption (`useRemovedLineNotice`). Only an act the server can take back

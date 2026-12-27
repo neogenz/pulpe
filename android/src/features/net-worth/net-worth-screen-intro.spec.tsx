@@ -20,17 +20,11 @@ jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
   useIsFocused: () => mockIsFocused,
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: { user: unknown }) => unknown) =>
     select({ user: null }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/net-worth/net-worth-intro-gate", () => ({
   hasSeenNetWorthIntro: () => mockHasSeenIntro,
   markNetWorthIntroSeen: () => {

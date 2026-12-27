@@ -39,6 +39,22 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
 });
 
 /**
+ * The safe area is measured by a native view: `SafeAreaView` renders as a plain
+ * one, and the insets are those a spec gives `SafeAreaProvider`, else zero.
+ */
+jest.mock("react-native-safe-area-context", () => {
+  const { useContext } = jest.requireActual("react");
+  const actual = jest.requireActual("react-native-safe-area-context");
+  const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  return {
+    ...actual,
+    SafeAreaView: jest.requireActual("react-native").View,
+    useSafeAreaInsets: () =>
+      useContext(actual.SafeAreaInsetsContext) ?? noInsets,
+  };
+});
+
+/**
  * Skia draws on a native canvas no JS test environment has. A pointed row
  * draws its tick with it, so every spec that lists rows would need its own
  * stand-in: the canvas renders as an empty view and the path as a plain object.

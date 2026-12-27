@@ -18,8 +18,6 @@ import {
   useDiagnosticsConsent,
 } from "./diagnostics-consent";
 
-export { captureEvent, captureException } from "./analytics-client";
-
 let client: PostHog | null = null;
 let identifiedUserId: string | null = null;
 let identitySignature: string | null = null;

@@ -18,9 +18,7 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ isFocused: mockIsFocused }),
 }));
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 const mockSignOut = jest.fn(async () => undefined);
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: unknown) => unknown) =>
@@ -34,9 +32,6 @@ jest.mock("@/core/system/whats-new-store", () => ({
 }));
 jest.mock("@/core/observability/feature-flags", () => ({
   useFeatureFlag: () => false,
-}));
-jest.mock("@/core/observability/product-events", () => ({
-  captureStoreReviewRequested: jest.fn(),
 }));
 jest.mock("@/core/ui/screen-app-bar", () => {
   const { Text } = jest.requireActual("react-native");

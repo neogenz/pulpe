@@ -3,6 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import DefaultAccountScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/default-account";
 import PreferencesScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences";
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   contractAssets,
   COMPTE_COURANT,
@@ -22,19 +23,6 @@ jest.mock("expo-router", () => ({
     back: () => mockRouter.back(),
     push: (path: string) => mockRouter.push(path),
   },
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
@@ -69,6 +57,8 @@ jest.mock("@/core/notifications/reminder-flags", () => ({
   readRemindersEnabled: () => false,
   readWeeklyRecapEnabled: () => false,
 }));
+
+beforeAll(() => setLocale("fr"));
 
 beforeEach(() => {
   jest.clearAllMocks();

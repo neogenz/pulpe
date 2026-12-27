@@ -1,11 +1,11 @@
 import * as z from 'zod';
 import {
+  isValidClientKeyHex,
   onboardingTransactionSchema,
   PAY_DAY_MAX,
   supportedCurrencySchema,
   supportedLocaleSchema,
 } from 'pulpe-shared';
-import { isValidClientKeyHex } from '../encryption/crypto.utils';
 import { STORAGE_KEYS, type StorageKey } from './storage-keys';
 
 const completeProfileDraftSchema = z.object({

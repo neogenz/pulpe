@@ -6,7 +6,7 @@ import {
 } from "pulpe-shared";
 import { View } from "react-native";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { BEAT_MS } from "@/core/ui/step-guide";
 
 import { plain } from "../reconciliation";
@@ -19,14 +19,10 @@ jest.mock("react-native-reanimated", () =>
     .requireActual("@/core/testing/reanimated-mock")
     .reanimatedMock(() => mockReducedMotion),
 );
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
-}));
+jest.mock("@/core/i18n/locale-store");
 let mockAmountsHidden = false;
 jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => mockAmountsHidden,

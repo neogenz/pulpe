@@ -21,10 +21,7 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
   );
   return { __esModule: true, default: Swipeable };
 });
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticCommit: jest.fn() }));
+jest.mock("@/core/i18n/locale-store");
 
 async function renderRow(
   overrides: Partial<Parameters<typeof SwipeToPoint>[0]> = {},

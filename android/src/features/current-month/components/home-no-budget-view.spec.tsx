@@ -15,9 +15,7 @@ let mockHasFailed = false;
 const mockCreate = jest.fn();
 const mockRefetch = jest.fn();
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/budgets/create-budget-mutation", () => ({
   useCreateBudget: () => ({
     mutate: mockCreate,

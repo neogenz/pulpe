@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { AssetBudgetImpact } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import { DeleteAssetDialog } from "./delete-asset-dialog";
@@ -34,19 +35,8 @@ const mockImpact = jest.fn();
 jest.mock("../net-worth-queries", () => ({
   useAssetBudgetImpact: (...args: unknown[]) => mockImpact(...args),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+
+beforeAll(() => setLocale("fr"));
 
 const [courant, dupont] = separatedAccounts();
 const handlers = {

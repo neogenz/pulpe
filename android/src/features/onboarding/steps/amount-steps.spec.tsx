@@ -6,23 +6,7 @@ import { ChargesStep } from "./charges-step";
 import { IncomeStep } from "./income-step";
 import { SavingsStep } from "./savings-step";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string) => key,
-  }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
+jest.mock("@/core/i18n/locale-store");
 jest.mock("react-native-quick-crypto", () => ({
   randomUUID: () => "custom-id",
 }));

@@ -49,14 +49,8 @@ jest.mock("expo-router", () => ({
     }),
   }),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "de", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/ui/date-format", () => ({
   elidedKey: (key: string) => key,

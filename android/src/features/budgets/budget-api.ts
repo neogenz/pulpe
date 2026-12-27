@@ -14,7 +14,6 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 
 export type BudgetDetails = BudgetDetailsResponse["data"];
 
-/** The same fieldset as `BudgetService.defaultSparseFields`. */
 const SPARSE_FIELDS =
   "month,year,totalIncome,totalExpenses,totalSavings,rollover,remaining";
 export const BUDGET_PAGE_SIZE = 36;

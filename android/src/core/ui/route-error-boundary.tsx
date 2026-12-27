@@ -4,7 +4,7 @@ import { useColorScheme } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { captureException } from "@/core/observability/analytics";
+import { captureException } from "@/core/observability/analytics-client";
 
 import { PlaceholderScreen } from "./placeholder-screen";
 import { pulpeDarkTheme, pulpeLightTheme } from "./theme";

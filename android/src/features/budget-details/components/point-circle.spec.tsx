@@ -3,10 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { PointCircle } from "./point-circle";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
+jest.mock("@/core/i18n/locale-store");
 
 const mockPathEnds: number[] = [];
 jest.mock("@shopify/react-native-skia", () => {

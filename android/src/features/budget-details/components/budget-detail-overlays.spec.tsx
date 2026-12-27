@@ -34,9 +34,7 @@ jest.mock("./catch-up-sheet", () => {
     ),
   };
 });
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 const mockRemoval = {
   last: null as Transaction | null,
   undoable: [] as Transaction[],

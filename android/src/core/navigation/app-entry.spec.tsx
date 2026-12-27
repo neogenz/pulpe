@@ -96,9 +96,7 @@ jest.mock("@/core/auth/session-invalidation", () => ({
 jest.mock("@/core/auth/supabase", () => ({
   startSupabaseAutoRefresh: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/i18n/locale-sync", () => ({ LocaleSync: () => null }));
 jest.mock("@/core/linking/deep-link-router", () => ({
   DeepLinkRouter: () => null,
@@ -109,7 +107,6 @@ jest.mock("@/core/navigation/landing-preference", () => ({
   ) => selector({ prefersSignIn: null }),
 }));
 jest.mock("@/core/observability/analytics", () => ({
-  captureException: jest.fn(),
   startAnalytics: jest.fn(),
   useScreenTracking: jest.fn(),
 }));

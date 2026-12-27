@@ -1,6 +1,8 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { SavingsWithdrawalSheet } from "./savings-withdrawal-sheet";
 
 const mockMutate = jest.fn();
@@ -16,16 +18,8 @@ let mockUuids = 0;
 jest.mock("react-native-quick-crypto", () => ({
   randomUUID: () => `group-${++mockUuids}`,
 }));
-jest.mock("@/core/i18n/locale-store", () => {
-  const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
-  return {
-    useTranslation: () => ({
-      t: (key: string, options?: object) =>
-        translateForLocale("fr", key, options),
-      locale: "fr",
-    }),
-  };
-});
+
+beforeAll(() => setLocale("fr"));
 
 const props = {
   isVisible: true,
@@ -55,6 +49,8 @@ it("opens on what the month is short of and covers exactly that", async () => {
   expect(view.getByTestId("amount-field-hero")).toHaveTextContent("71.50");
   expect(view.getByText("+71.50")).toBeTruthy();
   expect(view.getByText("Ce que je mets en place")).toBeTruthy();
+  // Put back the month after the one it covers.
+  expect(view.getByText("Décembre")).toBeTruthy();
   expect(view.getByText("D'où vient l'argent ? (optionnel)")).toBeTruthy();
 
   await fireEvent.press(view.getByText("Couvrir 71.50 CHF"));

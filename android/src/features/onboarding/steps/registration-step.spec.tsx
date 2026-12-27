@@ -13,13 +13,8 @@ const mockResetOnboarding = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr-CH", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/sign-up", () => ({ signUpWithEmail: jest.fn() }));
-jest.mock("@/core/observability/product-events", () => ({
-  captureSignupFailed: jest.fn(),
-}));
 jest.mock("../onboarding-analytics", () => ({
   captureEmailSignupStarted: jest.fn(),
   captureSignupCompleted: jest.fn(),

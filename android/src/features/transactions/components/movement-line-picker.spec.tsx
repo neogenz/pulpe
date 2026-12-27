@@ -6,12 +6,7 @@ import { TOUCH_TARGET } from "@/core/ui/theme";
 import { lineSections } from "../movement-line-choices";
 import { MovementLinePicker } from "./movement-line-picker";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 
 function line(id: string, name: string, amount = 100): BudgetLine {

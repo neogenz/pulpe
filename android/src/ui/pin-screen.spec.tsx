@@ -9,10 +9,6 @@ let mockKeyboardHeight = 0;
 jest.mock("@/core/ui/keyboard-inset", () => ({
   useKeyboardHeight: () => mockKeyboardHeight,
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 
 type Element = ReturnType<Awaited<ReturnType<typeof render>>["getByText"]>;
 

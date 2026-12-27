@@ -2,7 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { ANALYTICS_EVENTS } from "pulpe-shared";
 import type { ReactNode } from "react";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 
 import { SeparatedGuideSheet } from "./separated-guide-sheet";
 
@@ -13,7 +13,7 @@ jest.mock("react-native-reanimated", () =>
     .requireActual("@/core/testing/reanimated-mock")
     .reanimatedMock(() => mockReduced),
 );
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
 // The real French catalog: the sentences the ticket promises are under test.

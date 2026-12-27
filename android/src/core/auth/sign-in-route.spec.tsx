@@ -44,9 +44,7 @@ jest.mock("@/core/observability/product-events", () => ({
   captureLoginCompleted: jest.fn(),
   captureLoginFailed: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const page = () => (
   <PaperProvider>

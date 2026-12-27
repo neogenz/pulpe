@@ -5,7 +5,6 @@ import {
   TAG_NAME_MAX_LENGTH,
 } from "pulpe-shared";
 
-export { TAG_NAME_MAX_LENGTH };
 export type TagNameIssue = "tooLong" | "duplicate" | "selectionLimit";
 
 /**

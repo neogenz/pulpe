@@ -29,14 +29,8 @@ jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (selector: (state: { status: string }) => unknown) =>
     selector({ status: mockStatus }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/keyboard-inset", () => ({ useKeyboardHeight: () => 0 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 
 const mockedBeginRecovery = jest.mocked(beginPasswordRecovery);
 const mockedUpdatePassword = jest.mocked(updatePassword);

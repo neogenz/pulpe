@@ -1,11 +1,10 @@
 import {
+  addMonths,
   BudgetFormulas,
   type BudgetLine,
   type BudgetPeriod,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
-  periodFromIndex,
-  periodIndex,
   type SupportedCurrency,
   type Transaction,
 } from "pulpe-shared";
@@ -45,8 +44,6 @@ import {
   type MonthLedger,
 } from "../month-impact";
 import { announceRemovedLine } from "../removed-line-notice";
-import { postponeTargetPeriod } from "../postpone-gate";
-import { repaymentPeriod } from "../savings-withdrawal/withdrawal-gate";
 import { useDeleteSavingsWithdrawal } from "../savings-withdrawal/withdrawal-mutations";
 import { SpreadExistingSheet } from "../spread/components/spread-existing-sheet";
 import { SpreadOccurrencesSheet } from "../spread/components/spread-occurrences-sheet";
@@ -155,13 +152,13 @@ export const BudgetLineDetailOverlays = forwardRef<
     showToggleFailure: () => setToggleFailed(true),
   }));
 
-  const incomePeriod = line.kind === "income" ? period : previousPeriod(period);
+  const incomePeriod = line.kind === "income" ? period : addMonths(period, -1);
   const incomeMonthName = formatMonthName(
     incomePeriod.month,
     incomePeriod.year,
     locale,
   );
-  const postponeTarget = postponeTargetPeriod(period);
+  const postponeTarget = addMonths(period, 1);
   const nextMonthName = formatMonthName(
     postponeTarget.month,
     postponeTarget.year,
@@ -227,7 +224,7 @@ export const BudgetLineDetailOverlays = forwardRef<
   ]
     .filter((paragraph) => paragraph !== null && paragraph !== "")
     .join("\n");
-  const repayment = repaymentPeriod(incomePeriod);
+  const repayment = addMonths(incomePeriod, 1);
   const repaymentMonthName = formatMonthName(
     repayment.month,
     repayment.year,
@@ -431,7 +428,3 @@ export const BudgetLineDetailOverlays = forwardRef<
     </>
   );
 });
-
-function previousPeriod(period: BudgetPeriod): BudgetPeriod {
-  return periodFromIndex(periodIndex(period) - 1);
-}

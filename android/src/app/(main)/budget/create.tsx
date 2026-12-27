@@ -1,9 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  getBudgetPeriodDates,
-  periodFromIndex,
-  periodIndex,
-} from "pulpe-shared";
+import { addMonths, getBudgetPeriodDates } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Divider } from "react-native-paper";
@@ -186,7 +182,7 @@ export default function CreateBudgetScreen() {
     period.year,
     settings.data?.payDayOfMonth ?? null,
   );
-  const previous = periodFromIndex(periodIndex(period) - 1);
+  const previous = addMonths(period, -1);
   const previousName = formatMonthName(previous.month, previous.year, locale);
   const available =
     selectedTemplateId === null

@@ -6,12 +6,10 @@ import { RouteErrorBoundary } from "./route-error-boundary";
 
 const mockCaptureException = jest.fn();
 
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureException: (...args: unknown[]) => mockCaptureException(...args),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 let shouldThrow = true;
 

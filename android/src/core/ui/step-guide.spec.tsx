@@ -21,9 +21,7 @@ jest.mock("react-native-reanimated", () =>
     .requireActual("@/core/testing/reanimated-mock")
     .reanimatedMock(() => mockReduced),
 );
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 describe("swipeTarget", () => {
   it("turns to the next step on a pull to the left", () => {

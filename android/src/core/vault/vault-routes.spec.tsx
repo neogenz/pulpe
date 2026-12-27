@@ -28,15 +28,8 @@ jest.mock("@/core/auth/session-store", () => ({
     selector: (state: { signOut: typeof mockSignOut }) => unknown,
   ) => selector({ signOut: mockSignOut }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/i18n/i18n", () => ({ translate: (key: string) => key }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticCommit: jest.fn(),
-  hapticFailure: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => undefined }));
 jest.mock("@/core/api/api-error", () => ({
   ...jest.requireActual("@/core/api/api-error"),

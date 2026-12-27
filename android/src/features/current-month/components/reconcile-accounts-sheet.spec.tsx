@@ -15,7 +15,7 @@ import type {
   Transaction,
 } from "pulpe-shared";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { movement } from "@/core/testing/movement";
 import { element } from "@/core/testing/net-worth-accounts";
 
@@ -148,21 +148,14 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
     data: { payDayOfMonth: mockPayDay, defaultAccountId: mockDefaultAccountId },
   }),
 }));
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
-}));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSuccess: jest.fn(),
-  hapticFailure: jest.fn(),
 }));
 const mockToggle = { mutateAsync: jest.fn(() => Promise.resolve()) };
 const mockChecksSettled = jest.fn(() => Promise.resolve());
 jest.mock("@/features/budgets/toggle-check-mutation", () => ({
   useToggleCheck: () => mockToggle,
   useChecksSettled: () => () => mockChecksSettled(),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({

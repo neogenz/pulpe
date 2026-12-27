@@ -2,6 +2,7 @@ import { render } from "@testing-library/react-native";
 import { accountChoices } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   counterpartAccounts,
   separatedAccounts,
@@ -10,15 +11,7 @@ import {
 
 import { AccountChoiceList } from "./account-choice-list";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 describe("AccountChoiceList (CA7)", () => {
   it("badges each account of the « Séparés du budget » group, and only those", async () => {

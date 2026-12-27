@@ -17,9 +17,7 @@ jest.mock("@/core/vault/vault-store", () => ({ useVaultStore: () => false }));
 jest.mock("@/core/ui/sheet", () => ({
   FormModal: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 it("splits a feed line into its title and detail, without markdown", () => {
   expect(parseNote("- **Pointage** — Plus rapide")).toEqual({

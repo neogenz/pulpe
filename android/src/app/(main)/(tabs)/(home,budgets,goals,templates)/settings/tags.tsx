@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import type { Tag } from "pulpe-shared";
+import { type Tag, TAG_NAME_MAX_LENGTH } from "pulpe-shared";
 import { useState } from "react";
 import {
   RefreshControl,
@@ -37,7 +37,6 @@ import { FieldError } from "@/core/ui/field-error";
 import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { SettingsSectionTitle } from "@/features/account/components/settings-section";
-import { TAG_NAME_MAX_LENGTH } from "@/features/tags/tag-selection";
 
 /**
  * Personal tags, editable here rather than read-only as on iOS: this is the

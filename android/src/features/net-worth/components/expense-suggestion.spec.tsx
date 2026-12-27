@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { TransactionKind } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COMMUN,
   counterpartAccounts,
@@ -18,15 +19,8 @@ jest.mock("@/core/observability/feature-flags", () => ({
 jest.mock("../net-worth-queries", () => ({
   useNetWorth: () => ({ data: { assets: mockAssets() } }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+
+beforeAll(() => setLocale("fr"));
 
 const SENTENCE =
   "Si ces 1’500 paient un loyer ou des courses, c'est une Dépense.";

@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { PASSWORD_MIN_LENGTH } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -6,7 +7,6 @@ import { useTheme } from "react-native-paper";
 import {
   isAcceptablePassword,
   PASSWORD_CRITERIA,
-  PASSWORD_MIN_LENGTH,
 } from "@/core/auth/password-rules";
 import { isInvalidCredentials } from "@/core/auth/auth-error";
 import { useTranslation } from "@/core/i18n/locale-store";

@@ -32,6 +32,7 @@ import { MonthSplit } from "@/features/budget-details/components/month-split";
 import { monthOf } from "@/features/budget-details/month-impact";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 import { useNow } from "@/features/current-month/current-month-queries";
+import { selectBudgetIdForPeriod } from "@/features/current-month/current-month-view-model";
 import { TemplateFormSheet } from "@/features/templates/components/template-form-sheet";
 import { TemplateLines } from "@/features/templates/components/template-lines";
 import { TemplateLineSheet } from "@/features/templates/components/template-line-sheet";
@@ -78,11 +79,7 @@ export default function TemplateDetailScreen() {
   const currentBudget = useBudgetDetails(
     currentPeriodNow === null
       ? null
-      : (usage.data?.budgets.find(
-          (budget) =>
-            budget.month === currentPeriodNow.month &&
-            budget.year === currentPeriodNow.year,
-        )?.id ?? null),
+      : selectBudgetIdForPeriod(usage.data?.budgets ?? [], currentPeriodNow),
   );
   const monthLedger =
     currentPeriodNow === null || currentBudget.data === undefined

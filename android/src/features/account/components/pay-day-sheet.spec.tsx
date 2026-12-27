@@ -9,10 +9,6 @@ const mockT = jest.fn((key: string, _options?: object) => key);
 let mockRemindersEnabled = false;
 let mockLocale = "fr";
 
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: mockLocale, t: mockT }),
 }));

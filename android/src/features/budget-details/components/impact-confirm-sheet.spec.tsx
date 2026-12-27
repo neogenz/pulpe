@@ -3,6 +3,7 @@ import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
 import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   DUPONT,
@@ -35,15 +36,7 @@ jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
     createElement(View, { testID: `icon-${name}` });
 });
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 const t = (key: string, options?: Record<string, unknown>) =>
   jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);
@@ -475,11 +468,6 @@ describe("deleting « Carreleur » once pointed (CA29)", () => {
 });
 
 describe("the optional secondary choice of the confirmation sheet (PUL-390)", () => {
-  jest.mock("react-native-safe-area-context", () => ({
-    ...jest.requireActual("react-native-safe-area-context"),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-  }));
-
   async function renderSheet(
     secondary: { secondaryLabel?: string; onSecondary?: () => void } = {},
   ) {

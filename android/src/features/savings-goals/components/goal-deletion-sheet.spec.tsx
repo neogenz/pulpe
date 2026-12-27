@@ -36,9 +36,7 @@ jest.mock("../goal-impact", () => ({
       : { before: 1248.5, after: 1598.5, delta: 350, tone: "ok" };
   },
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
 jest.mock("@/core/ui/amount-format", () => ({
   formatCurrency: (amount: number) => `amount:${amount}`,

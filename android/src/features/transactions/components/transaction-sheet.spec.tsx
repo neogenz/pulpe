@@ -79,20 +79,7 @@ jest.mock("../first-movement-tracker", () => ({
 jest.mock("@/features/savings-goals/goals-queries", () => ({
   useSavingsGoalWithdrawalOptions: () => mockWithdrawalOptions,
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 let mockDetails: { data: unknown } = { data: undefined };
 jest.mock("@/features/budgets/budget-queries", () => ({

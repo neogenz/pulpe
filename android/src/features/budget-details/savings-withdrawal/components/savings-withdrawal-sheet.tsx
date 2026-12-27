@@ -1,4 +1,5 @@
 import {
+  addMonths,
   type BudgetPeriod,
   NAME_MAX_LENGTH,
   type SupportedCurrency,
@@ -28,7 +29,6 @@ import {
   ImpactBlock,
 } from "../../components/impact-confirm-sheet";
 import { useCreateSavingsWithdrawal } from "../withdrawal-mutations";
-import { repaymentPeriod } from "../withdrawal-gate";
 
 interface SavingsWithdrawalSheetProps {
   isVisible: boolean;
@@ -70,7 +70,7 @@ export function SavingsWithdrawalSheet({
   // pair, never create a second one.
   const [groupId, setGroupId] = useState(() => randomUUID());
 
-  const repayment = repaymentPeriod(viewedPeriod);
+  const repayment = addMonths(viewedPeriod, 1);
   const monthName = formatMonthName(
     viewedPeriod.month,
     viewedPeriod.year,

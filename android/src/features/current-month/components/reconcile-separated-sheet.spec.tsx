@@ -6,12 +6,7 @@ import { separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import { ReconcileSeparatedSheet } from "./reconcile-separated-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({ color: "gray" }) }));
 // The sheet writes amounts with the comparison's `money`, whose module reads these sizes on load.
 jest.mock("@/core/ui/theme", () => ({

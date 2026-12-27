@@ -41,16 +41,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
       params === undefined ? key : `${key}:${JSON.stringify(params)}`,
   }),
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => ({
     data: { currency: "CHF", payDayOfMonth: null },

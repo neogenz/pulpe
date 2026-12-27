@@ -5,12 +5,7 @@ import OnboardingRoute from "@/app/(onboarding)/index";
 import { useOnboardingStore } from "@/features/onboarding/onboarding-store";
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: jest.fn() }) }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("react-native-quick-crypto", () => ({ randomUUID: () => "id" }));
 jest.mock("@/core/ui/confirm-alert", () => ({ ConfirmAlert: () => null }));
 const mockNotice = jest.fn((_props: { wrapperStyle?: ViewStyle }) => null);

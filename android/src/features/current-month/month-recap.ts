@@ -1,10 +1,11 @@
 import {
+  addMonths,
   BudgetFormulas,
+  type BudgetLine,
+  type BudgetSparse,
   isPointableLine,
   periodFromIndex,
   periodIndex,
-  type BudgetLine,
-  type BudgetSparse,
   type Transaction,
 } from "pulpe-shared";
 
@@ -47,7 +48,7 @@ export function monthRecap(
   budgets: BudgetSparse[],
   carriedOver: number,
 ): MonthRecap | null {
-  const closed = periodFromIndex(periodIndex(current) - 1);
+  const closed = addMonths(current, -1);
   const budget = budgets.find(
     (candidate) =>
       candidate.month === closed.month && candidate.year === closed.year,

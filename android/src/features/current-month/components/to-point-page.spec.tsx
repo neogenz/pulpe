@@ -3,6 +3,8 @@ import { router } from "expo-router";
 import type { Transaction } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { ToPointPage } from "./to-point-page";
 
 const mockMonth = {
@@ -24,15 +26,6 @@ const mockMonth = {
   },
 };
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 jest.mock("../use-movement-editor", () => ({
@@ -77,6 +70,8 @@ jest.mock("./month-page", () => ({
     children: (month: typeof mockMonth) => React.ReactNode;
   }) => children(mockMonth),
 }));
+
+beforeAll(() => setLocale("fr"));
 
 const movement = (id: string, checkedAt: string | null) =>
   ({

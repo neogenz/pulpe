@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import {
-  getBudgetPeriodForDate,
-  periodFromIndex,
-  periodIndex,
+  addMonths,
   type BudgetPeriod,
   type BudgetTemplate,
+  getBudgetPeriodForDate,
+  periodIndex,
 } from "pulpe-shared";
 import { type ReactElement, useEffect, useMemo, useState } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -73,8 +73,7 @@ export default function PlanBudgetsScreen() {
     chosenStart ??
     startOptions.find((period) => !existing.has(periodIndex(period))) ??
     defaultStart;
-  const end =
-    chosenEnd ?? periodFromIndex(periodIndex(start) + DEFAULT_PERIOD_COUNT - 1);
+  const end = chosenEnd ?? addMonths(start, DEFAULT_PERIOD_COUNT - 1);
   const count = periodIndex(end) - periodIndex(start) + 1;
   const selectedTemplateId =
     chosenTemplateId ?? defaultTemplate(templates.data ?? [])?.id ?? null;
@@ -85,9 +84,7 @@ export default function PlanBudgetsScreen() {
     (templates.data ?? []).map((template) => template.id),
   );
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
-  const months = Array.from({ length: Math.max(count, 0) }, (_, offset) =>
-    periodFromIndex(periodIndex(start) + offset),
-  );
+  const months = periodOptions(start, Math.max(count, 0));
   const alreadyThere = months.filter((month) =>
     existing.has(periodIndex(month)),
   );
@@ -407,9 +404,7 @@ function existingSentence(
 }
 
 function periodOptions(from: BudgetPeriod, length: number): BudgetPeriod[] {
-  return Array.from({ length }, (_, offset) =>
-    periodFromIndex(periodIndex(from) + offset),
-  );
+  return Array.from({ length }, (_, offset) => addMonths(from, offset));
 }
 
 /** « Du | octobre 2027 › »: the row opens the months it can be set to. */

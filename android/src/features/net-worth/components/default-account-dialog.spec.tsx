@@ -9,9 +9,7 @@ jest.mock("react-native-reanimated", () =>
     .requireActual("@/core/testing/reanimated-mock")
     .reanimatedMock(() => true),
 );
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const asset = { id: "a1", name: "Compte courant" } as Asset;
 const hidden = { includeHiddenElements: true };

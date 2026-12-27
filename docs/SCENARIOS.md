@@ -874,14 +874,14 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 - `BiometricManager.enable(source:reason:)` vérifie ensuite (par ordre) : appareil compatible Face ID / Touch ID, Face ID pas déjà activé, aucun prompt en cours
 - "Activer" → `biometric.enable(source: .automatic, reason: "pin_setup")` :
   1. Prompt Face ID via `BiometricService.authenticate()`
-  2. Sauvegarde des tokens biométriques (access + refresh) dans le Keychain biométrique
-  3. Sauvegarde de la clé client biométrique dans le Keychain biométrique
-  4. `biometricEnabled = true` → persisté dans le Keychain via `BiometricPreferenceStore`
+  2. Sauvegarde de la clé client dans le Keychain biométrique
+  3. `biometricEnabled = true` → persisté dans le Keychain via `BiometricPreferenceStore`
 - "Plus tard" → aucun changement, l'utilisateur devra saisir son PIN à chaque retour
+- Face ID ne touche pas à la session : elle reste celle du SDK Supabase, sous la clé `sb-<ref>-auth-token` du Keychain régulier
 
 **Critères** :
 - L'alerte est présentée automatiquement si Face ID est disponible et pas encore activé
-- "Activer" : Face ID est configuré, 3 éléments sauvés dans le Keychain biométrique (tokens + clé client)
+- "Activer" : Face ID est configuré, seule la clé client est sauvée dans le Keychain biométrique
 - "Plus tard" : pas d'activation, PIN requis à chaque retour ; la proposition réapparaît à la prochaine saisie du PIN
 - Stockage biométrique protégé par `SecAccessControl(.biometryCurrentSet)` + `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
 
@@ -1027,11 +1027,11 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 **Détail technique** :
 1. Même chemin partagé que 12.11 : `supabase.auth.signOut(scope: .local)`
-2. Nettoyage défensif des slots biométriques et de la clé client
+2. La clé client est effacée, sa copie biométrique aussi même si Face ID n'était pas activé
 
 **Critères** :
 - `signOut(scope: .local)` est appelé → le refresh token est révoqué côté serveur
-- Tous les tokens et client keys sont effacés (y compris biométrique)
+- La session Supabase et la clé client sont effacées (copie biométrique comprise)
 - L'écran de login classique est affiché (si `hasReturningUser == true`, basé sur `last_used_email`), sinon l'onboarding
 - Aucun message « Ta session a expiré » n'apparaît
 - Les données du widget sont effacées
@@ -1042,7 +1042,7 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 **Critères** :
 - `biometricEnabled == false`
-- Aucun token biométrique ni refresh token Supabase ne permet de restaurer la session
+- Plus aucune session Supabase sur l'appareil : rien ne permet de la restaurer
 - L'écran de login classique est affiché
 - Après connexion puis PIN réussis, Face ID peut être réactivé selon la politique d'enrollment
 
@@ -1063,8 +1063,8 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 **Détail technique** :
 1. Le process est tué → cache mémoire perdu
-2. Keychain régulier : tokens + clé client **présents** (pas effacés par le kill)
-3. Keychain biométrique : tokens + clé client biométrique **présents**
+2. Keychain régulier : session Supabase (`sb-<ref>-auth-token`) + clé client **présentes** (pas effacées par le kill)
+3. Keychain biométrique : clé client biométrique **présente**
 4. `checkAuthState()` commence par `clearSession()` → efface la clé client du Keychain régulier + cache
 5. `StartupCoordinator` vérifie la session persistée par le SDK Supabase
 6. Si session valide → `resolvePostAuth()` → écran PIN directement
@@ -1088,9 +1088,9 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 |------------------|--------|--------|
 | `biometric_enabled` (préférence) | **Oui** | Keychain régulier persiste après désinstall |
 | `last_used_email` | **Oui** | Keychain régulier persiste (sert d'indicateur "returning user") |
-| `access_token` / `refresh_token` | **Oui** | Keychain régulier persiste |
+| `sb-<ref>-auth-token` (session Supabase) | **Oui** | Keychain régulier persiste, effacée à la réinstallation par `clearKeychainIfReinstalled()` |
+| `access_token` / `refresh_token` | **Oui** | Anciens emplacements : plus rien ne les écrit, l'app les efface seulement |
 | `client_key` | **Oui** | Keychain régulier persiste |
-| `biometric_access_token` / `biometric_refresh_token` | **Oui** | Keychain biométrique persiste |
 | `biometric_client_key` | **Oui** | Keychain biométrique persiste |
 
 Ce qui est **perdu** :

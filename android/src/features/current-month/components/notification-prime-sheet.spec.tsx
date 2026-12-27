@@ -3,13 +3,7 @@ import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { NotificationPrimeSheet } from "./notification-prime-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 function renderSheet(isVisible = true) {
   const onEnable = jest.fn();

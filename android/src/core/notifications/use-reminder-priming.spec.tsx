@@ -17,9 +17,6 @@ jest.mock("expo-notifications", () => ({
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => ({ data: { payDayOfMonth: null } }),
 }));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
 
 jest.mock("./reminder-flags", () => ({
   readRemindersPrimed: () => mockPrimed,

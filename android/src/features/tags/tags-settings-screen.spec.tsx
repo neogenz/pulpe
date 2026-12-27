@@ -22,17 +22,11 @@ const mockTags = {
 };
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/ui/keyboard-inset", () => ({
   ...jest.requireActual("@/core/ui/keyboard-inset"),
   useKeyboardHeight: () => 0,
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
 }));

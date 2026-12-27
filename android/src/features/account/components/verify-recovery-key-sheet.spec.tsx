@@ -8,9 +8,7 @@ import { verifyRecoveryKey } from "@/core/vault/vault-api";
 
 import { VerifyRecoveryKeySheet } from "./verify-recovery-key-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/vault/vault-api", () => ({ verifyRecoveryKey: jest.fn() }));
 
 const READY = "settings.security.verifyRecoveryReady";

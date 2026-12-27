@@ -25,10 +25,6 @@ jest.mock("@/core/ui/sheet", () => ({
   FormModal: ({ isVisible, children, footer }: Record<string, ReactNode>) =>
     isVisible ? [children, footer] : null,
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 
 const props = {
   onDismiss: jest.fn(),

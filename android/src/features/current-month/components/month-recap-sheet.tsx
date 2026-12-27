@@ -1,7 +1,6 @@
 import {
+  addMonths,
   type BudgetSparse,
-  periodFromIndex,
-  periodIndex,
   type SupportedCurrency,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
@@ -67,7 +66,7 @@ export function MonthRecapSheet({
   const amount = (value: number) => formatAmount(value, currency);
   const signed = (value: number) => formatSignedAmount(value, currency);
   const closedName = formatMonthName(recap.month, recap.year, locale);
-  const opened = periodFromIndex(periodIndex(recap) + 1);
+  const opened = addMonths(recap, 1);
   const openedName = formatMonthName(opened.month, opened.year, locale);
   const findings =
     details === undefined

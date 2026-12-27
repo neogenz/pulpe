@@ -31,8 +31,6 @@ import {
 import { assetHistoryQueryOptions } from "./asset-history-query";
 import { netWorthKeys } from "./net-worth-keys";
 
-export { netWorthKeys };
-
 /**
  * Silent when nothing went stale: a budget write only marks this read stale.
  * A read already under way is joined, not restarted: a screen opening fetches

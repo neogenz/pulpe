@@ -8,10 +8,7 @@ const mockUpdate = { mutate: jest.fn(), isPending: false, isError: false };
 jest.mock("../account-queries", () => ({
   useUpdateUserProfile: () => mockUpdate,
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const FIRST = "settings.account.profile.firstName";
 const LAST = "settings.account.profile.lastName";

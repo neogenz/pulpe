@@ -10,14 +10,8 @@ jest.mock("../current-month-queries", () => ({
   useCurrentMonth: () => mockMonth,
 }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/ui/nav-title", () => ({ NavTitle: () => null }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const refresh = jest.fn();
 const open = (month: Record<string, unknown>) => {
