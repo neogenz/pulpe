@@ -5,15 +5,13 @@ import SwiftUI
 ///
 /// One source of truth for chip rendering — replaces the ad-hoc
 /// `HStack { ... }.padding(...).background(Capsule().fill(...))` recipe scattered across
-/// the app. Composes an optional leading icon, a label, an optional count badge and a
-/// trailing slot (chevron, etc.) on one background, with metrics pulled
-/// from `DesignTokens.ChipMetrics`.
+/// the app. Composes a label, an optional count and a trailing slot (chevron, etc.) on one
+/// background, with metrics pulled from `DesignTokens.ChipMetrics`.
 ///
 /// ## Variants
 /// - `Style`: `.selected` (V2 on: pale green, 1.5pt green ring, deep-green ink, leading check) ·
-///   `.outlined` (V2 off, default: white, 1pt line inset, ink) · `.muted` (informational) ·
-///   `.tinted` / `.semantic` (status badges). Never solid black.
-/// - `Size`: `.standard` (default) · `.prominent` (wider CTA chips). Both are 36pt tall.
+///   `.outlined` (V2 off, default: white, 1pt line inset, ink) · `.tinted` (states a fact).
+///   Never solid black.
 ///
 /// ## Tap area
 /// The visual is 36pt; the hit area is padded out to 44pt and back in so a wrapping
@@ -23,59 +21,19 @@ struct PulpeChip<Trailing: View>: View {
     // MARK: - Style
 
     enum Style: Equatable {
-        /// V2 on: `accentWash` fill, 1.5pt `pulpePrimary` ring, `accentInk` label, leading check
-        /// (unless the chip carries its own icon).
+        /// V2 on: `accentWash` fill, 1.5pt `pulpePrimary` ring, `accentInk` label, leading check.
         case selected
         /// V2 off, the default chip: `surface` fill + 1pt `outline` (line2) inset border.
         case outlined
-        /// Informational chip — `surfaceContainerHigh` fill, no border.
-        case muted
-        /// Explicit fill + foreground pair, no border — hero-surface state chips and
-        /// status badges on the bare canvas, where `.muted`'s `surfaceContainerHigh`
-        /// is indistinguishable from `appBackground` (1.04:1).
+        /// Explicit fill + foreground pair, no border: a chip that states a fact, not a choice.
         case tinted(surface: Color, foreground: Color)
-
-        /// The default way to build a state or informational chip: one semantic color
-        /// carrying both the wash and the ink. Pairs whose fill and ink differ (the
-        /// paused savings-goal badge) still spell out `.tinted` themselves.
-        static func semantic(_ color: Color) -> Style {
-            .tinted(
-                surface: color.opacity(DesignTokens.Opacity.badgeBackground),
-                foreground: color
-            )
-        }
-    }
-
-    // MARK: - Size
-
-    enum Size: Equatable {
-        case standard
-        case prominent
-
-        fileprivate var horizontalPadding: CGFloat {
-            switch self {
-            case .standard: DesignTokens.ChipMetrics.Standard.horizontalPadding
-            case .prominent: DesignTokens.ChipMetrics.Prominent.horizontalPadding
-            }
-        }
-
-        fileprivate var interElementGap: CGFloat {
-            switch self {
-            case .standard: DesignTokens.ChipMetrics.Standard.interElementGap
-            case .prominent: DesignTokens.ChipMetrics.Prominent.interElementGap
-            }
-        }
     }
 
     // MARK: - Stored Properties
 
-    let icon: String?
-    let dotColor: Color?
     let label: String
     let count: Int?
     let style: Style
-    let size: Size
-    let isDisabled: Bool
     /// Ink of the count, when it says more than a number (the ochre of « Dépassées 2 »).
     var countColor: Color?
     /// The leading check of `.selected`; a filter rail whose ring already says it drops it.
@@ -87,22 +45,14 @@ struct PulpeChip<Trailing: View>: View {
     // MARK: - Init
 
     init(
-        icon: String? = nil,
-        dotColor: Color? = nil,
         label: String,
         count: Int? = nil,
         style: Style = .outlined,
-        size: Size = .standard,
-        isDisabled: Bool = false,
         @ViewBuilder trailing: () -> Trailing
     ) {
-        self.icon = icon
-        self.dotColor = dotColor
         self.label = label
         self.count = count
         self.style = style
-        self.size = size
-        self.isDisabled = isDisabled
         self.trailing = trailing()
     }
 
@@ -110,7 +60,7 @@ struct PulpeChip<Trailing: View>: View {
 
     var body: some View {
         content
-            .padding(.horizontal, size.horizontalPadding)
+            .padding(.horizontal, DesignTokens.ChipMetrics.horizontalPadding)
             // Keeps a label of two lines off the ring; on one line, the floor below decides.
             .padding(.vertical, DesignTokens.Spacing.xs)
             // A floor, not a fixed height: at accessibility sizes the label outgrows 36pt.
@@ -122,7 +72,6 @@ struct PulpeChip<Trailing: View>: View {
             .padding(.vertical, hitAreaOutset)
             .contentShape(Rectangle())
             .padding(.vertical, -hitAreaOutset)
-            .opacity(isDisabled ? DesignTokens.Opacity.disabled : 1)
     }
 
     /// A capsule on one line; on several, a true capsule's round ends would cut into the words.
@@ -138,19 +87,8 @@ struct PulpeChip<Trailing: View>: View {
 
     @ViewBuilder
     private var content: some View {
-        HStack(spacing: size.interElementGap) {
-            if let dotColor {
-                Circle()
-                    .fill(dotColor)
-                    .frame(
-                        width: DesignTokens.ChipMetrics.stateDotSize,
-                        height: DesignTokens.ChipMetrics.stateDotSize
-                    )
-            }
-            if let icon {
-                Image(systemName: icon)
-                    .contentTransition(.symbolEffect(.replace))
-            } else if style == .selected, marksSelection {
+        HStack(spacing: DesignTokens.ChipMetrics.interElementGap) {
+            if style == .selected, marksSelection {
                 Image(systemName: "checkmark")
                     .font(PulpeTypography.metricMini)
                     .accessibilityHidden(true)
@@ -158,7 +96,7 @@ struct PulpeChip<Trailing: View>: View {
             if dynamicTypeSize.isAccessibilitySize {
                 // Beside a label of several lines, « reste 0 » broke letter by letter: it goes under.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: size.interElementGap) { labelAndCount; trailing }
+                    HStack(spacing: DesignTokens.ChipMetrics.interElementGap) { labelAndCount; trailing }
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) { labelAndCount; trailing }
                 }
             } else {
@@ -173,9 +111,7 @@ struct PulpeChip<Trailing: View>: View {
     private var labelAndCount: some View {
         Text(label)
             .font(PulpeTypography.chipLabel)
-            // Matches the icon above: a chip whose label swaps mid-animation should
-            // cross-fade with its symbol, not snap while the symbol morphs. Inert for
-            // the static labels most chips carry.
+            // A label that changes mid-animation cross-fades instead of snapping.
             .contentTransition(.opacity)
         if let count {
             countBadge(count)
@@ -196,7 +132,6 @@ struct PulpeChip<Trailing: View>: View {
         switch style {
         case .selected: Color.accentWash
         case .outlined: Color.surface
-        case .muted: Color.surfaceContainerHigh
         case .tinted(let surface, _): surface
         }
     }
@@ -208,7 +143,7 @@ struct PulpeChip<Trailing: View>: View {
             shape.strokeBorder(Color.outline, lineWidth: DesignTokens.BorderWidth.thin)
         case .selected:
             shape.strokeBorder(Color.pulpePrimary, lineWidth: DesignTokens.Control.chipSelectedRing)
-        case .muted, .tinted:
+        case .tinted:
             EmptyView()
         }
     }
@@ -216,7 +151,7 @@ struct PulpeChip<Trailing: View>: View {
     private var foregroundColor: Color {
         switch style {
         case .selected: Color.accentInk
-        case .outlined, .muted: Color.textPrimary
+        case .outlined: Color.textPrimary
         case .tinted(_, let foreground): foreground
         }
     }
@@ -225,7 +160,7 @@ struct PulpeChip<Trailing: View>: View {
         if let countColor { return countColor }
         return switch style {
         case .selected: Color.accentInk
-        case .outlined, .muted, .tinted: Color.textSecondary
+        case .outlined, .tinted: Color.textSecondary
         }
     }
 }
@@ -234,16 +169,12 @@ struct PulpeChip<Trailing: View>: View {
 
 #Preview {
     VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-        Text("Standard").font(.caption).foregroundStyle(.secondary)
-        HStack(spacing: DesignTokens.ChipMetrics.Standard.interChipGap) {
+        HStack(spacing: DesignTokens.ChipMetrics.interChipGap) {
             PulpeChip(label: "Tout", count: 12, style: .selected)
             PulpeChip(label: "Revenus", count: 3, style: .outlined)
-            PulpeChip(label: "Épargne", count: 0, style: .outlined, isDisabled: true)
         }
 
-        Text("With icon + trailing").font(.caption).foregroundStyle(.secondary)
         PulpeChip(
-            icon: "checkmark.square",
             label: "Pointé",
             count: 4,
             style: .outlined,
@@ -254,11 +185,7 @@ struct PulpeChip<Trailing: View>: View {
             }
         )
 
-        Text("Prominent").font(.caption).foregroundStyle(.secondary)
-        PulpeChip(label: "CTA", style: .selected, size: .prominent)
-
-        Text("Muted").font(.caption).foregroundStyle(.secondary)
-        PulpeChip(label: "Info", style: .muted)
+        PulpeChip(label: "Info", style: .tinted(surface: .accentWash, foreground: .accentInk))
     }
     .padding()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -271,22 +198,10 @@ extension PulpeChip where Trailing == EmptyView {
     /// A defaulted `@ViewBuilder` closure would make the compiler infer `Trailing`
     /// from the default; Swift warns on it today and rejects it in a future mode.
     init(
-        icon: String? = nil,
-        dotColor: Color? = nil,
         label: String,
         count: Int? = nil,
-        style: Style = .outlined,
-        size: Size = .standard,
-        isDisabled: Bool = false
+        style: Style = .outlined
     ) {
-        self.init(
-            icon: icon,
-            dotColor: dotColor,
-            label: label,
-            count: count,
-            style: style,
-            size: size,
-            isDisabled: isDisabled
-        ) { EmptyView() }
+        self.init(label: label, count: count, style: style) { EmptyView() }
     }
 }

@@ -34,27 +34,20 @@ struct SavingsGoalPlannedWithdrawalPickerTests {
         months: [SavingsGoalPlanMonth]
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "goal-1",
-            status: .active,
             targetAmount: nil,
             targetDate: nil,
-            plannedCumulative: 0,
+            plannedProjection: 0,
             confirmed: confirmed,
+            initialAmount: 0,
             achievementPercent: nil,
-            monthsElapsed: 0,
             monthsRemaining: nil,
             isOverdue: false,
             pace: 0,
             confirmedPace: 0,
             required: nil,
             projected: nil,
-            paceStatus: nil,
             suggestCompletion: nil,
             linkedLineCount: 1,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }

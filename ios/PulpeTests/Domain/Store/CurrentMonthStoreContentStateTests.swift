@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// Tests for the `ContentState` enum state machine in `CurrentMonthStore`.
-/// Verifies state transitions, computed property derivation, and reset behavior.
+/// Verifies state transitions and reset behavior.
 @MainActor
 struct CurrentMonthStoreContentStateTests {
     // MARK: - Initial State
@@ -13,7 +13,6 @@ struct CurrentMonthStoreContentStateTests {
 
         #expect(store.contentState == .idle)
         #expect(store.budget == nil)
-        #expect(store.isLoading == false)
         #expect(store.error == nil)
     }
 
@@ -39,23 +38,6 @@ struct CurrentMonthStoreContentStateTests {
         #expect(store.budget == nil)
     }
 
-    // MARK: - Computed Properties
-
-    @Test func isLoading_derivesFromContentState() {
-        let store = CurrentMonthStore()
-
-        // .idle → not loading
-        #expect(store.isLoading == false)
-
-        // .loaded → not loading
-        store.populateForTesting(budget: TestDataFactory.createBudget())
-        #expect(store.isLoading == false)
-
-        // .empty → not loading
-        store.populateForTesting(budget: nil)
-        #expect(store.isLoading == false)
-    }
-
     // MARK: - Reset
 
     @Test func reset_returnsToIdle() {
@@ -75,7 +57,6 @@ struct CurrentMonthStoreContentStateTests {
         #expect(store.budgetLines.isEmpty)
         #expect(store.transactions.isEmpty)
         #expect(store.error == nil)
-        #expect(store.isLoading == false)
     }
 
     @Test func reset_fromEmpty_returnsToIdle() {
@@ -100,7 +81,6 @@ struct CurrentMonthStoreContentStateTests {
 
         #expect(store.contentState == .failed)
         #expect(store.error != nil)
-        #expect(store.isLoading == false)
     }
 
     @Test func loadBudgetSummary_withoutBackend_transitionsToFailed() async {

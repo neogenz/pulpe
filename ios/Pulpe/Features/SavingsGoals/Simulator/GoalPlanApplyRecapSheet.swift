@@ -153,10 +153,6 @@ struct GoalPlanApplyRecapSheet: View {
 
     private var hasWithdrawal: Bool { changes.contains { $0.simulatedAmount < 0 } }
 
-    private var hasWithdrawalChange: Bool {
-        changes.contains { $0.simulatedAmount < 0 || $0.replacesExistingPlanWithdrawal }
-    }
-
     nonisolated static func conversionMessage(
         from existing: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination?,
         to selected: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination

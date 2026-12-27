@@ -87,7 +87,7 @@ struct BudgetTypeFilter: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: DesignTokens.ChipMetrics.Standard.interChipGap) {
+            HStack(spacing: DesignTokens.ChipMetrics.interChipGap) {
                 ForEach(Self.options) { option in
                     Button {
                         checked = option

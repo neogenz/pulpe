@@ -305,35 +305,19 @@ enum DesignTokens {
     enum Blur {
         /// A masked amount: at the board's 11pt, the hero figure still read.
         static let sensitiveAmount: CGFloat = 18
-        /// Height of the gradient fade at the top of scrollable content
-        static let topFadeHeight: CGFloat = 60
-        /// Height of the gradient fade at the bottom of scrollable content
-        static let bottomFadeHeight: CGFloat = 80
     }
 
     // MARK: - Chip Metrics
 
     /// Spacing tokens for `PulpeChip` (Shared/Components/PulpeChip.swift).
-    /// Two sizes — `Standard` (default chips: filter pills, menu triggers) and
-    /// `Prominent` (CTA chips). No `.compact` size on purpose: Pulpe DA pillar
-    /// "Légèreté" forbids tight density.
+    /// No `.compact` size on purpose: Pulpe DA pillar "Légèreté" forbids tight density.
     enum ChipMetrics {
-        enum Standard {
-            /// Horizontal padding inside the capsule
-            static let horizontalPadding: CGFloat = 14
-            /// Gap between elements inside the chip (icon → label → count → trailing)
-            static let interElementGap: CGFloat = Spacing.tightGap
-            /// Gap between adjacent chips on a rail
-            static let interChipGap: CGFloat = Spacing.sm
-        }
-
-        enum Prominent {
-            static let horizontalPadding: CGFloat = Spacing.xl
-            static let interElementGap: CGFloat = Spacing.sm
-        }
-
-        /// Leading state-dot diameter (`PulpeChip(dotColor:)`).
-        static let stateDotSize: CGFloat = Spacing.tightGap
+        /// Horizontal padding inside the capsule
+        static let horizontalPadding: CGFloat = 14
+        /// Gap between elements inside the chip (check → label → count → trailing)
+        static let interElementGap: CGFloat = Spacing.tightGap
+        /// Gap between adjacent chips on a rail
+        static let interChipGap: CGFloat = Spacing.sm
     }
 
     // MARK: - Skeleton

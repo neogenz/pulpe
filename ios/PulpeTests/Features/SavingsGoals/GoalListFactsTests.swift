@@ -28,11 +28,9 @@ struct GoalListFactsTests {
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1", status: .active, startDate: nil, targetAmount: 3000, targetDate: nil,
-            plannedCumulative: 0, plannedProjection: 0, confirmed: confirmed, initialAmount: 0, achievementPercent: 0,
-            monthsElapsed: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
-            projected: nil, paceStatus: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0,
-            originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+            targetAmount: 3000, targetDate: nil, plannedProjection: 0, confirmed: confirmed, initialAmount: 0,
+            achievementPercent: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
+            projected: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0, months: months
         )
     }
 

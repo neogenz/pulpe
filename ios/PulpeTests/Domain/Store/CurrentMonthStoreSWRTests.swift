@@ -17,17 +17,14 @@ struct CurrentMonthStoreSWRIntegrationTests {
         #expect(store.budgetLines.isEmpty, "Initial budgetLines should be empty")
         #expect(store.transactions.isEmpty, "Initial transactions should be empty")
         #expect(store.error == nil, "Initial error should be nil")
-        #expect(store.isLoading == false, "Initial isLoading should be false")
     }
 
     @Test func loadIfNeeded_withoutCache_triggersLoad() async {
         let store = CurrentMonthStore()
 
-        #expect(store.isLoading == false, "Initial state should not be loading")
-
         await store.loadIfNeeded()
 
-        #expect(store.isLoading == false, "After completion, isLoading should be false")
+        #expect(store.contentState != .loading, "After completion, the store should not stay loading")
         // Without a running backend, an error is expected
         #expect(store.error != nil, "Without backend, loadIfNeeded should set an error")
     }
@@ -40,7 +37,7 @@ struct CurrentMonthStoreSWRIntegrationTests {
         await store.forceRefresh()
 
         #expect(store.error != nil, "forceRefresh without backend should set error")
-        #expect(store.isLoading == false, "isLoading should be reset after completion")
+        #expect(store.contentState != .loading, "The store should not stay loading after completion")
     }
 
     @Test func forceRefresh_concurrentCalls_completeWithConsistentState() async {
@@ -52,7 +49,7 @@ struct CurrentMonthStoreSWRIntegrationTests {
 
         _ = await (refresh1, refresh2)
 
-        #expect(store.isLoading == false, "After concurrent forceRefresh calls, isLoading should be false")
+        #expect(store.contentState != .loading, "Concurrent forceRefresh calls should not leave the store loading")
         #expect(store.error != nil, "Without backend, concurrent refreshes should produce an error")
     }
 
@@ -66,6 +63,6 @@ struct CurrentMonthStoreSWRIntegrationTests {
         // Second load via loadIfNeeded
         await store.loadIfNeeded()
         #expect(store.error != nil, "Second load should also have error without backend")
-        #expect(store.isLoading == false, "isLoading should be false after both loads complete")
+        #expect(store.contentState != .loading, "The store should not stay loading after both loads")
     }
 }

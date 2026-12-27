@@ -28,7 +28,7 @@ struct TagChips: View {
             switch presentation {
             case .names:
                 ScrollView(.horizontal) {
-                    HStack(spacing: DesignTokens.ChipMetrics.Standard.interChipGap) {
+                    HStack(spacing: DesignTokens.ChipMetrics.interChipGap) {
                         ForEach(Array(names.enumerated()), id: \.offset) { _, name in
                             PulpeChip(label: name, style: .outlined)
                         }

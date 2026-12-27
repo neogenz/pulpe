@@ -355,7 +355,7 @@ extension View {
     func pulpeStatusBarBlur() -> some View {
         overlay(alignment: .top) {
             GeometryReader { proxy in
-                ProgressiveBlurEdge(edge: .top, height: proxy.safeAreaInsets.top)
+                ProgressiveBlurEdge(height: proxy.safeAreaInsets.top)
             }
             .ignoresSafeArea(edges: .top)
         }

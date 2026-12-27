@@ -254,8 +254,7 @@ struct AnalyticsServiceTests {
         let userId = "AB123456-1234-1234-1234-123456789ABC"
         let identityProperties: [String: Any] = [
             AnalyticsService.emailProperty: "support@example.com",
-            AnalyticsService.nameProperty: "Support",
-            AnalyticsService.supabaseUserIdProperty: userId
+            AnalyticsService.nameProperty: "Support"
         ]
         service.initialize()
         service.identify(userId: userId, properties: identityProperties)

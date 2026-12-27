@@ -53,7 +53,7 @@ struct MovementsPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: DesignTokens.ChipMetrics.Standard.interChipGap) {
+            HStack(spacing: DesignTokens.ChipMetrics.interChipGap) {
                 ForEach(MovementsFilter.allCases, id: \.self) { option in
                     Button { filter = option } label: {
                         PulpeChip(

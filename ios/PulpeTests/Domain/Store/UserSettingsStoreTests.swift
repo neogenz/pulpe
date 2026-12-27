@@ -252,7 +252,6 @@ struct UserSettingsStoreLocaleTests {
 
         let staleLoad = Task { await store.forceRefresh() }
         await service.waitForGetCallCount(1)
-        #expect(store.isLoading)
 
         let update = Task { await store.updateLocale(.it) }
         await service.waitForCallCount(1)
@@ -264,7 +263,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(await service.remoteLocale == .it)
         #expect(store.locale == .it)
         #expect(AppLocale.current == .it)
-        #expect(store.isLoading == false)
         #expect(store.error == nil)
 
         var reloadFinished = false
@@ -324,7 +322,6 @@ struct UserSettingsStoreLocaleTests {
         }
         while !refreshStarted { await Task.yield() }
         #expect(await service.getCallCount == 0)
-        #expect(store.isLoading == false)
 
         await service.succeed(.it)
         await service.waitForGetCallCount(1)
@@ -336,7 +333,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(store.locale == .it)
         #expect(AppLocale.current == .it)
         #expect(store.payDayOfMonth == 15)
-        #expect(store.isLoading == false)
 
         store.reset()
     }
@@ -373,7 +369,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(store.payDayOfMonth == nil)
         #expect(store.locale == AppLocale.detected())
         #expect(AppLocale.current == AppLocale.detected())
-        #expect(store.isLoading == false)
         #expect(store.error == nil)
     }
 
