@@ -1,9 +1,11 @@
 import Foundation
 @testable import Pulpe
+import SwiftUI
 import Testing
+import UIKit
 
 /// The reading under the finger on the home burn-down. The gesture is plumbing; the
-/// values it shows are what is asserted here.
+/// values it shows, and the room it takes, are what is asserted here.
 struct HomeHeroCardScrubTests {
     // Day 10 of 31, opened on 11 500, plan lands on 2 500, real at 10 800, trend below.
     private let trajectory = BudgetFormulas.BalanceTrajectory(
@@ -62,5 +64,65 @@ struct HomeHeroCardScrubTests {
         #expect(eyebrow.hasPrefix("Estimé le 20 août · Prévu "))
         #expect(eyebrow.hasSuffix("CHF"))
         #expect(HomeHeroCard.scrubFigure(future) == future.estimate)
+    }
+
+    // MARK: - The hero under the finger
+
+    /// The plot sits under the figure and its caption: taller or shorter under the finger, they would
+    /// move the page, and the plot with it.
+    @MainActor
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility5])
+    func reading_neverChangesTheHeightOfTheHero(text: DynamicTypeSize) {
+        func height(reading day: Int?) -> CGFloat {
+            UIHostingController(rootView: Self.hero(reading: day, text: text))
+                .sizeThatFits(in: CGSize(width: 375, height: CGFloat.infinity)).height
+        }
+        let resting = height(reading: nil)
+        for day in [0, 1, 2, 3, 4, 20, 31] {
+            #expect(height(reading: day) == resting, "day \(day)")
+        }
+    }
+
+    /// As narrow as an iPhone SE zoomed in, or the open Duo's left pane held upright.
+    @MainActor
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility5], [nil, 5])
+    func hero_neverCutsItsText(text: DynamicTypeSize, day: Int?) throws {
+        nonisolated(unsafe) var isCut: [Bool] = []
+        let screen = try HostedScreen(
+            showing: Self.hero(reading: day, text: text)
+                .onPreferenceChange(Text.LayoutKey.self) { isCut = $0.map(\.layout.isTruncated) },
+            size: CGSize(width: 320, height: 1_600), insets: .zero
+        )
+        defer { screen.close() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        #expect(!isCut.isEmpty)
+        #expect(!isCut.contains(true), "\(isCut)")
+    }
+
+    /// A month going from five digits and cents to nothing, then below zero.
+    @MainActor
+    private static func hero(reading day: Int?, text: DynamicTypeSize) -> some View {
+        let real: [Decimal] = [12_345.65, 4_032.26, 950, 0, -1_234.50]
+        return HomeHeroCard(
+            metrics: .init(
+                totalIncome: 12_345.65, totalExpenses: 9_845.65, totalSavings: 0, available: 12_345.65,
+                endingBalance: 2_500, remaining: 2_500, rollover: 0
+            ),
+            fallbackPlannedBalance: 2_500,
+            trajectory: .init(
+                landing: real.indices.map { .init(day: $0, balance: 2_500) },
+                plannedAvailable: 12_345.65,
+                real: real.enumerated().map { .init(day: $0.offset, balance: $0.element) },
+                driftDate: nil,
+                plannedOutflows: 9_845.65,
+                today: 4,
+                totalDays: 31,
+                periodStart: Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 1))
+            ),
+            onTapCalculation: {},
+            scrubDay: day
+        )
+        .environment(UserSettingsStore())
+        .dynamicTypeSize(text)
     }
 }
