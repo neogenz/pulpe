@@ -3,8 +3,6 @@ import { mockUserSettings } from '../../utils/api';
 import { seedStorage, setupAuthBypass } from '../../utils/auth-bypass';
 
 test.describe('Authentication', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   for (const locale of ['fr', 'en', 'de', 'it'] as const) {
     test(`should use and persist the landing CTA locale (${locale})`, async ({
       page,

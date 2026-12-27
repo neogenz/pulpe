@@ -1,25 +1,4 @@
-/**
- * Centralized test configuration
- * All test data and credentials in one place
- *
- * IMPORTANT: All IDs must be valid UUIDs to pass Zod runtime validation.
- * Using static UUIDs ensures consistency across test runs.
- */
-
-// Security check: Only allow in test environments
-if (
-  typeof process !== 'undefined' &&
-  process.env['NODE_ENV'] === 'production'
-) {
-  throw new Error(
-    'Test configuration cannot be loaded in production environment',
-  );
-}
-
-// Static UUIDs for test consistency (matches helpers/api-mocks.ts TEST_UUIDS)
-const TEST_USER_ID = '00000000-0000-4000-a000-000000000201';
-const TEST_TEMPLATE_ID = '00000000-0000-4000-a000-000000000101';
-const TEST_BUDGET_ID = '00000000-0000-4000-a000-000000000001';
+import { TEST_UUIDS } from '../helpers/api-mocks';
 
 const now = new Date().toISOString();
 const currentMonth = new Date().getMonth() + 1;
@@ -28,7 +7,7 @@ const currentYear = new Date().getFullYear();
 export const TEST_CONFIG = {
   // Mocked user: no real account behind it
   USER: {
-    ID: TEST_USER_ID,
+    ID: TEST_UUIDS.USER_1,
     EMAIL: 'e2e-test@pulpe.local',
   },
 
@@ -41,9 +20,9 @@ export const TEST_CONFIG = {
   // Test data - follows budgetSchema from shared/schemas.ts
   BUDGETS: {
     CURRENT_MONTH: {
-      id: TEST_BUDGET_ID,
-      userId: TEST_USER_ID,
-      templateId: TEST_TEMPLATE_ID,
+      id: TEST_UUIDS.BUDGET_1,
+      userId: TEST_UUIDS.USER_1,
+      templateId: TEST_UUIDS.TEMPLATE_1,
       month: currentMonth,
       year: currentYear,
       description: 'E2E Test Budget',
@@ -60,10 +39,10 @@ export const TEST_CONFIG = {
 
   TEMPLATES: {
     DEFAULT: {
-      id: TEST_TEMPLATE_ID,
+      id: TEST_UUIDS.TEMPLATE_1,
       name: 'E2E Test Template',
       description: 'Default test template for E2E testing',
-      userId: TEST_USER_ID,
+      userId: TEST_UUIDS.USER_1,
       isDefault: true,
       createdAt: now,
       updatedAt: now,

@@ -3,8 +3,6 @@ import { mockJson, mockSupabaseUpdateUser } from '../../utils/api';
 import { themeColor } from '../../utils/theme-color';
 
 test.describe('Password Recovery', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   test('confirms that the reset email is sent', async ({ page }) => {
     await mockJson(page, '**/auth/v1/recover**', {});
 

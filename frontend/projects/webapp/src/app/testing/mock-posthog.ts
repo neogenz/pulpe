@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
 /**
@@ -6,13 +6,11 @@ import { vi } from 'vitest';
  * @returns Mock PostHogService with spy functions
  */
 export function createMockPostHogService() {
-  const isInitialized = signal(true);
   const diagnosticSharingEnabled = signal(true);
   return {
-    isInitialized,
     isEnabled: signal(true),
     diagnosticSharingEnabled,
-    canCapture: computed(() => isInitialized() && diagnosticSharingEnabled()),
+    canCapture: diagnosticSharingEnabled.asReadonly(),
     flagsVersion: signal(0),
     enableTracking: vi.fn(),
     identify: vi.fn(),

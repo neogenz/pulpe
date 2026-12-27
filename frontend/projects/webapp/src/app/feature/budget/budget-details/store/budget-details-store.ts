@@ -326,9 +326,10 @@ export class BudgetDetailsStore {
   readonly isViewedMonthFuture = computed(() => this.#monthsAhead() > 0);
 
   // The recovery action shows whenever the viewed current/future month runs a
-  // deficit worth acting on, never a closed month: nothing can be done there. An existing pioche does not hide it: a month can
-  // dip back into deficit after a first withdrawal. Gated on the cent-level
-  // deficit rather than raw `remaining`, so float dust cannot open the dialog.
+  // deficit worth acting on, never a closed month: nothing can be done there. An
+  // existing pioche does not hide it: a month can dip back into deficit after a
+  // first withdrawal. Gated on the cent-level deficit rather than raw `remaining`,
+  // so float dust cannot open the dialog.
   readonly shouldShowSavingsWithdrawalAction = computed(
     () => this.savingsWithdrawalDeficit() > 0 && this.#monthsAhead() >= 0,
   );

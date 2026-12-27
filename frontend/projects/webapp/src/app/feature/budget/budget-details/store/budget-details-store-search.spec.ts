@@ -1,10 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import {
-  provideHttpClientTesting,
-  HttpTestingController,
-} from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -12,14 +8,16 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   createMockBudgetLine,
   createMockBudgetDetails,
   createMockTransaction,
-} from '../../../../testing/mock-factories';
+} from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
+import { settled } from '@app/testing/settled';
 
 const mockBudgetId = 'budget-search-test';
 
@@ -105,23 +103,10 @@ describe('BudgetDetailsStore - Search Filtering', () => {
   let store: BudgetDetailsStore;
   let httpMock: HttpTestingController;
 
-  const waitForResourceStable = async (timeout = 1000): Promise<void> => {
-    const startTime = Date.now();
-    while (Date.now() - startTime < timeout) {
-      if (!store.isInitialLoading()) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        if (!store.isInitialLoading()) return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error(`Resource did not stabilize within ${timeout}ms`);
-  };
-
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -146,23 +131,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
             payDayOfMonth: signal(1),
           },
         },
-        {
-          provide: ApplicationConfiguration,
-          useValue: {
-            backendApiUrl: vi
-              .fn()
-              .mockReturnValue('http://localhost:3000/api/v1'),
-          },
-        },
-        {
-          provide: PostHogService,
-          useValue: {
-            captureException: vi.fn(),
-            isInitialized: vi.fn(() => ({ value: true })),
-            isEnabled: vi.fn(() => ({ value: true })),
-            isFeatureEnabled: vi.fn(() => false),
-          },
-        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
 
@@ -171,7 +140,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
 
     store.setBudgetId(mockBudgetId);
     TestBed.tick();
-    await waitForResourceStable();
+    await settled();
 
     // Disable unchecked filter so search tests run in isolation
     store.setIsShowingOnlyUnchecked(false);
@@ -301,7 +270,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
 
       store.reloadBudgetDetails();
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
       store.setIsShowingOnlyUnchecked(true);
 
       expect(store.filteredBudgetLines().map((line) => line.id)).toEqual([

@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type SpreadOccurrence } from 'pulpe-shared';
@@ -10,10 +8,11 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockBudgetDetails } from '../../../../testing/mock-factories';
+import { createMockBudgetDetails } from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 
 /**
  * Integration: the réalisé tracker exposed by the store, the single source every
@@ -85,8 +84,7 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -111,23 +109,7 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
         },
-        {
-          provide: ApplicationConfiguration,
-          useValue: {
-            backendApiUrl: vi
-              .fn()
-              .mockReturnValue('http://localhost:3000/api/v1'),
-          },
-        },
-        {
-          provide: PostHogService,
-          useValue: {
-            captureException: vi.fn(),
-            isInitialized: vi.fn(() => ({ value: true })),
-            isEnabled: vi.fn(() => ({ value: true })),
-            isFeatureEnabled: vi.fn(() => false),
-          },
-        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
 

@@ -3,8 +3,6 @@ import { TEST_CONFIG } from '../../config/test-config';
 import { TEST_UUIDS } from '../../helpers/api-mocks';
 import { mockJson } from '../../utils/api';
 
-test.describe.configure({ mode: 'parallel' });
-
 test.describe('Template Details View', () => {
   test('shows the template, its lines and its totals', async ({
     authenticatedPage: page,

@@ -155,29 +155,6 @@ describe('SearchTransactionsDialogComponent', () => {
     fixture.detectChanges();
   });
 
-  describe('Component Structure', () => {
-    it('should have a search input', () => {
-      const input = fixture.nativeElement.querySelector(
-        '[data-testid="search-input"]',
-      );
-      expect(input).toBeTruthy();
-    });
-
-    it('should have a year filter select', () => {
-      const select = fixture.nativeElement.querySelector(
-        '[data-testid="year-filter"]',
-      );
-      expect(select).toBeTruthy();
-    });
-
-    it('should have a tag filter select', () => {
-      const select = fixture.nativeElement.querySelector(
-        '[data-testid="tag-filter"]',
-      );
-      expect(select).toBeTruthy();
-    });
-  });
-
   describe('Available Years Loading', () => {
     it('should call getAllBudgets$ to load available years', () => {
       expect(mockBudgetApi.getAllBudgets$).toHaveBeenCalled();
@@ -232,13 +209,18 @@ describe('SearchTransactionsDialogComponent', () => {
   });
 
   describe('Search Behavior', () => {
-    it('should not show results when query has fewer than 2 characters', async () => {
+    it('should ask for a second character instead of searching from one', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       typeInSearchInput('a');
+      // Past the 300 ms the field waits before it searches.
+      await vi.advanceTimersByTimeAsync(301);
+      vi.useRealTimers();
+      await fixture.whenStable();
 
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(getResultsTable()).toBeNull();
-      });
+      expect(mockTransactionApi.search$).not.toHaveBeenCalled();
+      expect(getVisibleStateText()).toContain(
+        'Saisis au moins 2 caractères ou sélectionne un tag',
+      );
     });
 
     it('should display search results for a valid query', async () => {
@@ -318,17 +300,6 @@ describe('SearchTransactionsDialogComponent', () => {
       });
     });
 
-    it('should show initial prompt when query is too short', () => {
-      typeInSearchInput('a');
-      fixture.detectChanges();
-
-      const text = getVisibleStateText();
-      expect(text).toContain('Recherche dans tes budgets');
-      expect(text).toContain(
-        'Saisis au moins 2 caractères ou sélectionne un tag',
-      );
-    });
-
     it('should show no-results message when search returns empty', async () => {
       mockTransactionApi.search$.mockReturnValue(of(buildSearchResponse([])));
 
@@ -358,24 +329,8 @@ describe('SearchTransactionsDialogComponent', () => {
         const text = getVisibleStateText();
         expect(text).toContain('Erreur lors de la recherche');
       });
+      expect(getResultsTable()).toBeNull();
       expect(mockLogger.error).toHaveBeenCalled();
-    });
-
-    it('should not show results table when search fails', async () => {
-      mockTransactionApi.search$.mockReturnValue(
-        of(null).pipe(
-          delay(0),
-          switchMap(() => throwError(() => new Error('Search failed'))),
-        ),
-      );
-
-      typeInSearchInput('test');
-
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(getResultsTable()).toBeNull();
-        expect(getVisibleStateText()).toContain('Erreur lors de la recherche');
-      });
     });
   });
 

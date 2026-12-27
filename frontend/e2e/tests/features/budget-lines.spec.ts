@@ -1,15 +1,14 @@
 import type { Page } from '@playwright/test';
-import type { BudgetLine, Transaction } from 'pulpe-shared';
+import type { BudgetLine } from 'pulpe-shared';
 import { test, expect } from '../../fixtures/test-fixtures';
 import {
-  createBudgetDetailsMock,
   createBudgetLineMock,
   createBudgetLineResponseMock,
   createSavingsGoalMock,
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
-import { mockJson } from '../../utils/api';
+import { mockJson, mockMonth } from '../../utils/api';
 
 const BUDGET_ID = TEST_UUIDS.BUDGET_1;
 const GROCERIES_ID = TEST_UUIDS.LINE_2;
@@ -25,22 +24,6 @@ const groceries = createBudgetLineMock(GROCERIES_ID, BUDGET_ID, {
   amount: 2000,
   templateLineId: TEST_UUIDS.LINE_8,
 });
-
-/** A server that remembers the month: change the returned object to change its next answer. */
-async function mockMonth(
-  page: Page,
-  budgetLines: BudgetLine[],
-  transactions: Transaction[] = [],
-) {
-  const month = { budgetLines, transactions };
-  await mockJson(page, '**/api/v1/budgets/*/details', () =>
-    createBudgetDetailsMock(BUDGET_ID, {
-      budget: { rollover: 0 },
-      ...month,
-    }),
-  );
-  return month;
-}
 
 /** Saves each edit of the « Courses » forecast in the month, and returns the edits sent. */
 async function acceptEdits(
@@ -124,6 +107,7 @@ test.describe('Forecasts of a month', () => {
     const openEditor = async (): Promise<void> => {
       await page.getByTestId(`actions-menu-${GROCERIES_ID}`).click();
       await page.getByTestId(`edit-${GROCERIES_ID}`).click();
+      await expect(dialog.getByTestId('edit-line-name')).toBeFocused();
       await dialog.getByTestId('amount-input-value').fill('150');
     };
 
@@ -265,6 +249,7 @@ test.describe('Forecasts of a month', () => {
       await menuButton.click();
       await menu.getByRole('menuitem', { name: 'Modifier' }).click();
       const dialog = page.getByRole('dialog');
+      await expect(dialog.getByTestId('edit-line-name')).toBeFocused();
       await dialog.getByTestId('amount-input-value').fill('150');
       await dialog.getByTestId('save-edit-line').click();
 

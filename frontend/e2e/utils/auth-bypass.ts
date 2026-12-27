@@ -47,7 +47,7 @@ export async function setupAuthBypass(
 ): Promise<void> {
   await page.addInitScript(
     (config) => {
-      const e2eWindow = window as unknown as E2ETestWindow;
+      const e2eWindow = window as E2ETestWindow;
       e2eWindow.__E2E_AUTH_BYPASS__ = true;
 
       const mockUser = {
