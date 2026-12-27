@@ -13,21 +13,13 @@ only what neither the guidelines nor the linter cover.
 
 ## Value Types vs Reference Types
 
-| Use | Type | When |
-|-----|------|------|
-| `struct` | Value type | Models, data containers, simple state |
-| `actor` | Reference type | Services with shared mutable state |
-| `class` | Reference type | Only when `@Observable` required (stores) |
-| `enum` | Value type | Typed destinations, error cases, variants |
-
-**Default `struct`**. `class` only for `@Observable` stores, whose shape
-lives in `ios-architecture.md`.
+**Default `struct`**, `enum` for typed destinations, error cases and variants. The shape of
+stores, services and models lives in `ios-architecture.md`.
 
 ## Access Control
 
 | Context | Modifier |
 |---------|----------|
-| Store state | `private(set)` — read externally, write internally |
 | Implementation details | `private` |
 | Internal to module | No modifier (implicit `internal`) |
 | Injected dependencies | `private let` |
@@ -87,7 +79,6 @@ for task in tasks { await task.value }
 |-------|-----|
 | `as!` force cast | `as?` conditional cast |
 | `Any` / `AnyObject` | Concrete types or generics |
-| `class` for models | `struct` with `Sendable` |
 | `Task {` for stored tasks | `Task(name: "Context.action") {` |
 | `nonisolated(unsafe)` in prod | `actor` or `@MainActor` isolation |
 

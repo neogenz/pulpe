@@ -14,6 +14,7 @@ import {
 import type React from "react";
 
 import { ApiError, CLIENT_ERROR_CODES } from "@/core/api/api-error";
+import { movement } from "@/core/testing/movement";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 import { budgetKeys } from "@/features/budgets/budget-queries";
 import { netWorthKeys } from "@/features/net-worth/net-worth-keys";
@@ -259,18 +260,12 @@ describe("the created entry in its month's cache", () => {
     recurrence: "fixed",
   } as BudgetLine;
 
-  const adjustment = {
+  const adjustment = movement({
     id: "adjustment-1",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Ajustement",
     amount: 49.65,
-    kind: "expense",
-    transactionDate: STAMP,
     checkedAt: STAMP,
-    createdAt: STAMP,
-    updatedAt: STAMP,
-  } as Transaction;
+  });
 
   const clients: QueryClient[] = [];
 
@@ -400,16 +395,12 @@ describe("a created movement of a separated account (PUL-389)", () => {
     amount: 3000,
     accountId: "dupont",
   } as BudgetLine;
-  const created = {
+  const created = movement({
     id: "tx-dupont",
-    budgetId: "budget-1",
     budgetLineId: "carreleur",
     name: "Acompte",
     amount: 500,
-    kind: "expense",
-    transactionDate: "2026-11-01T08:00:00.000Z",
-    checkedAt: null,
-  } as Transaction;
+  });
 
   it("goes to its account's section, never to the budget's list", () => {
     const client = new QueryClient();
@@ -455,7 +446,7 @@ describe("a created movement of a separated account (PUL-389)", () => {
       ...created,
       budgetLineId: null,
       accountId: "dupont",
-    } as Transaction);
+    });
 
     const cached = client.getQueryData<BudgetDetails>(
       budgetKeys.detail("budget-1"),

@@ -13,7 +13,7 @@ pnpm test                     # Unit tests           (pnpm test:e2e → Playwrig
 
 # Quality — run from the root (backend-nest and android define their own `quality`)
 pnpm quality                  # turbo quality + format:check:automation + test:ci-security + test:public-surface + test:lexicon
-                              # lefthook runs it pre-commit, but scoped `--filter="...[HEAD^]"` and SKIPPED on merge/rebase
+                              # lefthook runs it pre-commit, but scoped `--filter="...[HEAD]"` and SKIPPED on merge/rebase
                               # Angular templates (strictTemplates) are only checked by `ng build` → dedicated CI job
 
 # Single test file — `pnpm test -- <path>` does NOT filter

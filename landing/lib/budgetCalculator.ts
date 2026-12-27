@@ -88,7 +88,7 @@ export function parseAmount(text: string): number {
     )
     .replace(",", ".");
   const amount = Number.parseFloat(typed);
-  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+  return Number.isFinite(amount) ? amount : 0;
 }
 
 export function toggleChip(

@@ -118,8 +118,10 @@ test("release jobs read secrets only inside their protected environment", () => 
 test("CI keeps a read-only token, the quality gate and the migration contract", () => {
   assert.match(workflow, /^permissions:\n  contents: read\n(?! )/m);
   assert.match(workflow, /^ {8}run: pnpm quality\n/m);
+  const jobs = new Map(jobsOf(workflow));
+  assert.match(jobs.get("automation"), /^ {8}run: pnpm quality:automation$/m);
   assert.match(
-    new Map(jobsOf(workflow)).get("migration-contract"),
+    jobs.get("migration-contract"),
     /^ {8}run: node \.github\/scripts\/check-migration-contract\.cjs "\$BASE_SHA" "\$HEAD_SHA"$/m,
   );
 });
@@ -273,7 +275,7 @@ const runTestedTreeRecord = ({ mainMoved = false, apiFails = false } = {}) => {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    return { ...result, evidence, base, head, merge, tree };
+    return { ...result, evidence, base, head, tree };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

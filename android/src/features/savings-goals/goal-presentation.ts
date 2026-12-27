@@ -4,6 +4,7 @@ import {
   parseIsoDateLocal,
   periodFromIndex,
   periodIndex,
+  roundUpToCentime,
   type SavingsGoalFutureLine,
   type SavingsGoal,
   type SavingsGoalPlannedWithdrawal,
@@ -27,7 +28,6 @@ import {
 
 import { hasClosedPlanMonth } from "./goals-vm";
 import { repairableMonths } from "./plan-simulator";
-import { roundUpToCentime } from "./round-up-to-centime";
 
 /** What every sentence needs to be worded the way the reader reads it. */
 export interface Words {

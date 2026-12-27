@@ -10,7 +10,6 @@ import { Text } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount, formatSignedAmount } from "@/core/ui/amount-format";
-import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import {
   capitalizeFirst,
   elidedKey,
@@ -65,8 +64,6 @@ export function MonthRecapSheet({
   const financial = useFinancialColors();
   // A failed load only drops « Ce qui a compté ».
   const details = useBudgetDetails(isVisible ? recap.budgetId : null).data;
-  // The formatters read the mask without subscribing to it.
-  useAmountVisibility((state) => state.areAmountsHidden);
   const amount = (value: number) => formatAmount(value, currency);
   const signed = (value: number) => formatSignedAmount(value, currency);
   const closedName = formatMonthName(recap.month, recap.year, locale);

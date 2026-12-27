@@ -35,7 +35,8 @@ production sont injectées par Vercel.
 - [`data/`](data/) : notes de version ;
 - [`lib/`](lib/) : code partagé entre les pages (langues, routes, métadonnées, montants, PostHog) ;
 - [`public/`](public/) : assets statiques ;
-- [`scripts/`](scripts/) : fichiers générés, vérifications du site publié et releases PostHog.
+- [`scripts/`](scripts/) : génération des images et des modèles de budget, vérifications des liens et du site publié,
+  releases PostHog.
 
 `proxy.ts` choisit la langue de la racine et les pages d'accueil sont régénérées chaque
 heure. `vercel.json` déploie ce projet séparément et

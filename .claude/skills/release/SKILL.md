@@ -313,8 +313,7 @@ Do not backfill historical releases. The French page remains the complete archiv
 }
 ```
 
-3. Insert it at position 0 (first element) of the array
-4. Write back the full JSON with `JSON.stringify(releases, null, 2)` using the available file-editing tool.
+3. Insert it as the first element of the array with the edit tool, in the formatting of the entries below it. Never rewrite the file with `JSON.stringify`: it reformats the older entries.
 
 **Field rules:**
 

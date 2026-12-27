@@ -10,7 +10,6 @@ import {
   formatCurrency,
   formatSignedAmount,
 } from "@/core/ui/amount-format";
-import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -171,8 +170,6 @@ function BridgeCard({
   currency,
 }: Pick<RealizedBalanceSheetProps, "metrics" | "realized" | "currency">) {
   const { t } = useTranslation();
-  // The formatters read the mask without subscribing to it.
-  useAmountVisibility((state) => state.areAmountsHidden);
   const checked = realized.checkedItemsCount;
   const total = realized.totalItemsCount;
   const incoming = Math.max(

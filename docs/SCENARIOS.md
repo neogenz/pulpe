@@ -962,16 +962,16 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 **Détail technique** :
 1. `handleEnterBackground()` enregistre `backgroundDate = Date()`
-2. Au retour : `isBackgroundLockRequired` vérifie `elapsed >= 30s && authState == .authenticated`
+2. Au retour : `backgroundLockApplies(authState:)` vérifie `elapsed >= 30s && authState == .authenticated`
 3. `prepareForForeground()` active `isRestoringSession = true` (affiche le PrivacyShield, empêche le flash de contenu)
 4. `handleEnterForeground()` :
    a. `lastLockReason = .backgroundTimeout` est stocké explicitement **avant** le defer qui efface `isRestoringSession`
    b. `clearCache()` efface la clé client en mémoire
-   c. Si biométrique activée → tente `resolveBiometricKey()` (Face ID)
+   c. Si biométrique activée → Face ID lit la clé client (`biometric.resolveKey()`), que le serveur valide
    d. Si Face ID réussit → reprise transparente
    e. Si Face ID échoue/annulé → `authState = .needsPinEntry`
 5. `lastLockReason` vaut `.backgroundTimeout` (déterministe, ne dépend pas du flag transitoire `isRestoringSession`)
-6. `AppRuntimeCoordinator.handleScenePhaseChange()` orchestre le cycle foreground/background et déclenche `forceRefresh()` sur les stores
+6. `AppRuntimeCoordinator.handleScenePhaseChange()` orchestre le cycle foreground/background et, si l'app est déverrouillée, appelle `loadIfNeeded()` sur `CurrentMonthStore` et `BudgetListStore`
 
 **Critères** :
 - L'écran de saisie du code PIN est affiché (pas le login)
@@ -989,7 +989,7 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 **Critères** :
 - L'utilisateur reste authentifié
 - Pas de demande de code PIN ni de Face ID
-- Les données sont rafraîchies (`forceRefresh()` sur CurrentMonth, BudgetList, Dashboard)
+- Le mois en cours et la liste des budgets sont relus si leur dernière lecture date de plus de 30 secondes (`loadIfNeeded()`)
 
 ### 12.10 Écran de confidentialité (app switcher)
 
@@ -1007,16 +1007,15 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 
 **Détail technique** :
 1. `authService.logout(scope: .local)` appelle `supabase.auth.signOut` et révoque le refresh token courant
-2. `biometric.handleSessionExpired()` efface les tokens et la clé client biométriques
-3. `biometricEnabled = false`
-4. `clearSession()` efface la clé client du cache et du Keychain régulier
-5. Nettoyage UI : `currentUser = nil`, navigation reset, données du widget effacées
+2. `biometric.disable()` efface la clé client biométrique et passe `biometricEnabled` à `false`
+3. `clearSession()` efface la clé client du cache et du Keychain régulier
+4. Nettoyage UI : `currentUser = nil`, navigation reset, données du widget effacées
 
 **Critères** :
 - `signOut(scope: .local)` est appelé
 - Le refresh token courant est révoqué côté serveur
 - Le client key en mémoire et dans le keychain standard est effacé
-- Les tokens et le client key biométriques sont effacés
+- Le client key biométrique est effacé
 - Face ID est désactivé jusqu'à une nouvelle activation après reconnexion
 - Au prochain lancement, aucune réentrée Face ID n'est possible (12.13)
 - Aucun message « Ta session a expiré » n'apparaît
