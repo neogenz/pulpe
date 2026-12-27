@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -15,13 +14,10 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import {
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
@@ -29,7 +25,7 @@ import {
   transactionSearchQuerySchema,
   type TransactionSearchQuery,
 } from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -62,17 +58,8 @@ const SEARCH_QUERY_VALIDATION_REASON_BY_CODE: Partial<Record<string, string>> =
   };
 
 @ApiTags('Transactions')
-@ApiBearerAuth()
 @Controller({ path: 'transactions', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class TransactionController {
   // eslint-disable-next-line max-params
   constructor(

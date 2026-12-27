@@ -6,22 +6,14 @@ import {
   Body,
   Param,
   ParseUUIDPipe,
-  UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
-} from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto } from '@common/dto/response.dto';
 import {
   AssetCategoryCreateDto,
   AssetCategoryUpdateDto,
@@ -32,17 +24,8 @@ import { UpdateAssetCategoryUseCase } from '../../application/update-asset-categ
 import { RemoveAssetCategoryUseCase } from '../../application/remove-asset-category.use-case';
 
 @ApiTags('Asset categories')
-@ApiBearerAuth()
 @Controller({ path: 'asset-categories', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class AssetCategoryController {
   constructor(
     private readonly createUseCase: CreateAssetCategoryUseCase,

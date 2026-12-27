@@ -17,8 +17,8 @@ import { AppModule } from './app.module';
 import { ObserveInstrument } from './observe';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import {
-  isProductionLike,
-  resolveHttpLoggingDecision,
+  httpLoggingDecisionOf,
+  isProductionLikeConfig,
 } from '@config/environment';
 import { REQUEST_ID_HEADER } from 'pulpe-shared';
 import type { NextFunction, Request, Response } from 'express';
@@ -30,13 +30,8 @@ import {
 } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { McpOAuthProvider } from '@modules/mcp/infrastructure/oauth/mcp-oauth.provider';
-import {
-  isRailwayProxyTrusted,
-  proxyClientIp,
-} from '@common/utils/proxy-client-ip';
-import { createRequestIdGenerator } from '@common/utils/request-id';
-
-// ValidationPipe removed - using ZodValidationPipe from app.module.ts instead
+import { clientIp, isRailwayProxyTrusted } from '@common/utils/proxy-client-ip';
+import { generateRequestId } from '@common/utils/request-id';
 
 const MCP_CORS_OPTIONS: CorsOptions = {
   origin: '*',
@@ -55,12 +50,6 @@ const MCP_CORS_OPTIONS: CorsOptions = {
 };
 
 const isMcpPath = (path: string): boolean => /^\/mcp\/?$/i.test(path);
-
-const isProductionLikeConfig = (configService: ConfigService): boolean =>
-  isProductionLike(
-    configService.get<string>('NODE_ENV', 'development'),
-    configService.get<string>('RAILWAY_ENVIRONMENT_NAME'),
-  );
 
 function setupCors(app: INestApplication): void {
   const configService = app.get(ConfigService);
@@ -89,7 +78,6 @@ function setupCors(app: INestApplication): void {
 }
 
 function setupEarlyRequestId(app: INestApplication): void {
-  const generateRequestId = createRequestIdGenerator();
   app.use((req: Request, res: Response, next: NextFunction) => {
     const requestWithId = req as Request & { id?: string | number };
     requestWithId.id = generateRequestId(requestWithId, res);
@@ -126,9 +114,7 @@ const trustsRailwayProxy = (configService: ConfigService): boolean =>
 const createRateLimitIpKey =
   (trustProxy: boolean) =>
   (req: Request): string =>
-    ipKeyGenerator(
-      (trustProxy ? proxyClientIp(req) : undefined) ?? req.ip ?? 'unknown',
-    );
+    ipKeyGenerator(clientIp(req, trustProxy) ?? 'unknown');
 
 const WORDPRESS_PROBE_PATH =
   /(?:^|\/)(?:wp-admin|wp-content|wp-includes|wp-json)(?:\/|$)|(?:^|\/)(?:wp-login\.php|wp-config\.php|xmlrpc\.php)(?:\/|$)/i;
@@ -286,6 +272,9 @@ function isRestOriginAllowed(
     : isAllowedOriginDevelopment(origin);
 }
 
+const PULPE_VERCEL_PREVIEW_ORIGIN =
+  /^https:\/\/pulpe-frontend-(?!-)[a-z0-9-]+(?<!-)-maximes-projects-56d66b35\.vercel\.app$/;
+
 function isAllowedOriginProduction(
   origin: string,
   configService: ConfigService,
@@ -297,55 +286,7 @@ function isAllowedOriginProduction(
     return true;
   }
 
-  return isPulpeVercelPreviewOrigin(origin);
-}
-
-function isDnsLabelPart(value: string): boolean {
-  return (
-    value.length > 0 &&
-    value[0] !== '-' &&
-    value.at(-1) !== '-' &&
-    [...value].every(
-      (character) =>
-        (character >= 'a' && character <= 'z') ||
-        (character >= '0' && character <= '9') ||
-        character === '-',
-    )
-  );
-}
-
-function isPulpeVercelPreviewOrigin(origin: string): boolean {
-  try {
-    const url = new URL(origin);
-    if (
-      url.protocol !== 'https:' ||
-      url.username ||
-      url.password ||
-      url.port ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash
-    ) {
-      return false;
-    }
-
-    const projectPrefix = 'pulpe-frontend-';
-    const pulpeScopeSuffix = '-maximes-projects-56d66b35.vercel.app';
-    if (
-      !url.hostname.startsWith(projectPrefix) ||
-      !url.hostname.endsWith(pulpeScopeSuffix)
-    ) {
-      return false;
-    }
-
-    const previewName = url.hostname.slice(
-      projectPrefix.length,
-      -pulpeScopeSuffix.length,
-    );
-    return isDnsLabelPart(previewName);
-  } catch {
-    return false;
-  }
+  return PULPE_VERCEL_PREVIEW_ORIGIN.test(origin);
 }
 
 function isAllowedOriginDevelopment(origin: string): boolean {
@@ -416,7 +357,6 @@ function setupSwagger(app: INestApplication): OpenAPIObject {
     .addTag('Budget Templates', 'Gestion des modèles de budget')
     .addTag('Budget Lines', 'Gestion des lignes de budget')
     .addTag('Transactions', 'Gestion des transactions')
-    .addTag('Debug', 'Outils de développement et débogage')
     .build();
 
   const rawDocument = SwaggerModule.createDocument(app, config);
@@ -505,14 +445,7 @@ function logApplicationInfo(
 
   logger.log('🔍 HTTP request/response logging is active');
 
-  const nodeEnv = configService.get<string>('NODE_ENV');
-  const loggingDecision = resolveHttpLoggingDecision({
-    NODE_ENV: nodeEnv,
-    DEBUG_HTTP_FULL: configService.get<string>('DEBUG_HTTP_FULL'),
-    RAILWAY_ENVIRONMENT_NAME: configService.get<string>(
-      'RAILWAY_ENVIRONMENT_NAME',
-    ),
-  });
+  const loggingDecision = httpLoggingDecisionOf(configService);
   if (loggingDecision.productionLocked) {
     logger.warn(
       'DEBUG_HTTP_FULL was ignored because production logging is locked to standard mode',
@@ -523,7 +456,7 @@ function logApplicationInfo(
     logger.log('Security: standard sanitized HTTP logging is enabled');
   }
 
-  logger.log(`⚡ Environment: ${nodeEnv}`);
+  logger.log(`⚡ Environment: ${configService.get<string>('NODE_ENV')}`);
   logger.log(`🔗 Supabase URL: ${configService.get('SUPABASE_URL')}`);
 }
 

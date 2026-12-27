@@ -9,6 +9,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { IncomingMessage, ServerResponse } from 'http';
+import type { SerializedRequest, SerializedResponse } from 'pino';
 import { ClsModule } from 'nestjs-cls';
 import { LoggerModule } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -44,9 +45,6 @@ import { McpModule } from '@modules/mcp/mcp.module';
 // Filters
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 
-// Common
-import { CommonModule } from '@common/common.module';
-
 // Guards
 import { UserThrottlerGuard } from '@common/guards/user-throttler.guard';
 
@@ -60,8 +58,8 @@ import { ResponseLoggerMiddleware } from '@common/middleware/response-logger.mid
 
 // Configuration
 import {
-  isProductionLike,
-  resolveHttpLoggingDecision,
+  httpLoggingDecisionOf,
+  isProductionLikeConfig,
   validateConfig,
 } from '@config/environment';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -76,7 +74,7 @@ import {
   sanitizeStackFrames,
   toLogPath,
 } from '@common/utils/log-anonymization';
-import { createRequestIdGenerator } from '@common/utils/request-id';
+import { generateRequestId } from '@common/utils/request-id';
 import {
   isRailwayProxyTrusted,
   proxyClientIp,
@@ -102,32 +100,15 @@ function createLoggerTransport(isProdLike: boolean) {
 
 function createDebugSerializers() {
   return {
-    req: (
-      req: IncomingMessage & {
-        method?: string;
-        url?: string;
-        headers?: Record<string, string | string[] | undefined>;
-        body?: unknown;
-        query?: unknown;
-        params?: unknown;
-      },
-    ) => {
-      return {
-        id: req.id,
-        method: req.method,
-        url: toLogPath(req.url),
-        headers: sanitizeLogValue(req.headers),
-        body: sanitizeLogValue(req.body),
-        query: sanitizeLogValue(req.query),
-        params: sanitizeLogValue(req.params),
-      };
-    },
-    res: (
-      res: ServerResponse & {
-        statusCode?: number;
-        headers?: Record<string, string | string[] | undefined>;
-      },
-    ) => ({
+    req: (req: SerializedRequest) => ({
+      id: req.id,
+      method: req.method,
+      url: toLogPath(req.url),
+      headers: sanitizeLogValue(req.headers),
+      query: sanitizeLogValue(req.query),
+      params: sanitizeLogValue(req.params),
+    }),
+    res: (res: SerializedResponse) => ({
       statusCode: res.statusCode,
       headers: sanitizeLogValue(res.headers),
     }),
@@ -137,34 +118,16 @@ function createDebugSerializers() {
 
 function createProductionSerializers(trustRailwayProxy: boolean) {
   return {
-    req: (
-      req: IncomingMessage & {
-        method?: string;
-        url?: string;
-        headers?: Record<string, string | string[] | undefined>;
-        remoteAddress?: string;
-        raw?: IncomingMessage;
-        socket?: { remoteAddress?: string };
-      },
-    ) => {
-      const socketIp =
-        req.remoteAddress ??
-        req.raw?.socket?.remoteAddress ??
-        req.socket?.remoteAddress;
-      const clientIp = trustRailwayProxy
-        ? proxyClientIp({ headers: req.headers ?? {}, ip: socketIp })
-        : socketIp;
-      return {
-        id: req.id,
-        method: req.method,
-        url: toLogPath(req.url),
-        deviceType: parseDeviceType(req.headers?.['user-agent'] as string),
-        ip: anonymizeIp(clientIp),
-      };
-    },
-    res: (res: ServerResponse & { statusCode?: number }) => ({
-      statusCode: res.statusCode,
+    req: (req: SerializedRequest) => ({
+      id: req.id,
+      method: req.method,
+      url: toLogPath(req.url),
+      deviceType: parseDeviceType(req.headers['user-agent']),
+      ip: anonymizeIp(
+        trustRailwayProxy ? proxyClientIp(req) : req.remoteAddress,
+      ),
     }),
+    res: (res: SerializedResponse) => ({ statusCode: res.statusCode }),
     err: serializeError,
   };
 }
@@ -186,16 +149,8 @@ function serializeError(
 }
 
 export function createPinoLoggerConfig(configService: ConfigService) {
-  const nodeEnv = configService.get<string>('NODE_ENV');
-  const railwayEnvironmentName = configService.get<string>(
-    'RAILWAY_ENVIRONMENT_NAME',
-  );
-  const productionLike = isProductionLike(nodeEnv, railwayEnvironmentName);
-  const loggingDecision = resolveHttpLoggingDecision({
-    NODE_ENV: nodeEnv,
-    DEBUG_HTTP_FULL: configService.get<string>('DEBUG_HTTP_FULL'),
-    RAILWAY_ENVIRONMENT_NAME: railwayEnvironmentName,
-  });
+  const productionLike = isProductionLikeConfig(configService);
+  const loggingDecision = httpLoggingDecisionOf(configService);
 
   return {
     pinoHttp: {
@@ -205,24 +160,12 @@ export function createPinoLoggerConfig(configService: ConfigService) {
           : productionLike
             ? 'info'
             : 'debug',
-      genReqId: createRequestIdGenerator(),
+      genReqId: generateRequestId,
       redact: {
         paths: [
           'req.headers.authorization',
           'req.headers.cookie',
           'req.headers["x-client-key"]',
-          'req.body.password',
-          'req.body.clientKey',
-          'req.body.newClientKey',
-          'req.body.recoveryKey',
-          'req.body.token',
-          'req.body.overallRating',
-          'req.body.onboarding',
-          'req.body.budgetClarity',
-          'req.body.currentMonth',
-          'req.body.futurePlanning',
-          'req.body.homeClarity',
-          'req.body.comment',
           'res.headers["set-cookie"]',
         ],
         censor: '[REDACTED]',
@@ -230,24 +173,22 @@ export function createPinoLoggerConfig(configService: ConfigService) {
       transport: createLoggerTransport(productionLike),
       autoLogging: true,
       customSuccessMessage: (
-        req: IncomingMessage & { method?: string; url?: string },
-        res: ServerResponse & { statusCode?: number },
+        req: IncomingMessage,
+        res: ServerResponse,
         responseTime: number,
       ) => {
         return `${req.method} ${toLogPath(req.url)} ${res.statusCode} - ${Math.round(responseTime)}ms`;
       },
-      customErrorMessage: (
-        req: IncomingMessage & { method?: string; url?: string },
-        res: ServerResponse & { statusCode?: number },
-        _error: Error,
-      ) => {
+      customErrorMessage: (req: IncomingMessage, res: ServerResponse) => {
         return `${req.method} ${toLogPath(req.url)} ${res.statusCode} - request failed`;
       },
       serializers:
         loggingDecision.mode === 'detailed'
           ? createDebugSerializers()
           : createProductionSerializers(
-              isRailwayProxyTrusted(railwayEnvironmentName),
+              isRailwayProxyTrusted(
+                configService.get<string>('RAILWAY_ENVIRONMENT_NAME'),
+              ),
             ),
     },
     renameContext: 'module',
@@ -277,20 +218,13 @@ export function createPinoLoggerConfig(configService: ConfigService) {
       serviceId: 'pulpe',
     }),
     LoggerModule.forRootAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: createPinoLoggerConfig,
     }),
-    CommonModule,
     ThrottlerModule.forRootAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const nodeEnv = config.get<string>('NODE_ENV');
-        const isDev = !isProductionLike(
-          nodeEnv,
-          config.get<string>('RAILWAY_ENVIRONMENT_NAME'),
-        );
+        const isDev = !isProductionLikeConfig(config);
 
         return {
           throttlers: [
@@ -368,8 +302,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
       provide: APP_INTERCEPTOR,
       useClass: ClientKeyCleanupInterceptor,
     },
-    MaintenanceMiddleware,
-    ResponseLoggerMiddleware,
   ],
 })
 export class AppModule implements NestModule {

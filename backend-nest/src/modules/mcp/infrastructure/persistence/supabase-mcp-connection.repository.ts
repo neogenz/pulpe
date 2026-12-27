@@ -3,14 +3,14 @@ import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { isAccessMode } from '../../domain/access-mode';
-import type { McpConnectionSummary } from '../../domain/mcp-connection.entity';
+import type { McpConnection } from '../../domain/mcp-connection.entity';
 
 /** Service-role grant storage; only the private owner session authenticates data access. */
 @Injectable()
 export class SupabaseMcpConnectionRepository {
   constructor(private readonly supabaseService: SupabaseService) {}
 
-  async listActive(userId: string): Promise<McpConnectionSummary[]> {
+  async listActive(userId: string): Promise<McpConnection[]> {
     const { data, error } = await this.#table()
       .select('id, client_name, mode, authorized_at')
       .eq('user_id', userId)

@@ -4,16 +4,13 @@ import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authentica
 import type { McpTool } from '../domain/mcp-tool.entity';
 import type { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
 import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
-import {
-  CallToolUseCase,
-  McpToolNotAvailableError,
-} from './call-tool.use-case';
+import { CallToolUseCase } from './call-tool.use-case';
 import { ListToolsUseCase } from './list-tools.use-case';
 
-const connection = {
+const connection: ActiveMcpConnection = {
   id: 'connection',
   mode: 'read_write',
-} as ActiveMcpConnection;
+};
 
 const user = createMockAuthenticatedUser({ id: 'owner' });
 
@@ -21,21 +18,21 @@ function setup(execute: McpTool['execute'], mode = 'read_write') {
   const tool = { name: 'add_movement', mode, execute } as unknown as McpTool;
   const record = mock(async (..._args: unknown[]) => undefined);
   const useCase = new CallToolUseCase(
-    new ListToolsUseCase([tool]),
     { record } as unknown as SupabaseMcpActivityRepository,
     { user } as unknown as AuthenticatedSupabaseProvider,
   );
   const outcomes = () =>
     record.mock.calls.map((call) => (call[0] as { outcome: string }).outcome);
-  return { useCase, record, outcomes };
+  const call = () => useCase.execute(connection, tool, {});
+  return { call, record, outcomes };
 }
 
 describe('CallToolUseCase', () => {
   it('records a write once, as ok, and returns the tool reply', async () => {
     const execute = mock(async (..._args: unknown[]) => ({ text: 'Ajouté.' }));
-    const { useCase, record, outcomes } = setup(execute);
+    const { call, record, outcomes } = setup(execute);
 
-    const result = await useCase.execute(connection, 'add_movement', {});
+    const result = await call();
 
     expect(result.text).toBe('Ajouté.');
     expect(execute).toHaveBeenCalledWith({}, user);
@@ -48,46 +45,31 @@ describe('CallToolUseCase', () => {
 
   it('records a refused write as error and rethrows the tool error', async () => {
     const refusal = new Error('refused');
-    const { useCase, outcomes } = setup(async () => {
+    const { call, outcomes } = setup(async () => {
       throw refusal;
     });
 
-    await expect(useCase.execute(connection, 'add_movement', {})).rejects.toBe(
-      refusal,
-    );
+    await expect(call()).rejects.toBe(refusal);
     expect(outcomes()).toEqual(['error']);
   });
 
   it('records nothing for a reply that changed nothing', async () => {
-    const { useCase, outcomes } = setup(async () => ({
+    const { call, outcomes } = setup(async () => ({
       text: 'Information manquante',
       wrote: false,
     }));
 
-    await useCase.execute(connection, 'add_movement', {});
+    await call();
 
     expect(outcomes()).toEqual([]);
   });
 
   it('records nothing for a read tool', async () => {
-    const { useCase, outcomes } = setup(async () => ({ text: 'Mois' }), 'read');
+    const { call, outcomes } = setup(async () => ({ text: 'Mois' }), 'read');
 
-    await useCase.execute(connection, 'add_movement', {});
+    await call();
 
     expect(outcomes()).toEqual([]);
-  });
-
-  it.each([
-    ['an unknown tool', 'read_write', 'delete_tag'],
-    ['a write tool on a read connection', 'read', 'add_movement'],
-  ] as const)('refuses %s, and runs nothing', async (_case, mode, name) => {
-    const execute = mock(async () => ({ text: '' }));
-    const { useCase } = setup(execute);
-
-    await expect(
-      useCase.execute({ ...connection, mode }, name, {}),
-    ).rejects.toBeInstanceOf(McpToolNotAvailableError);
-    expect(execute).not.toHaveBeenCalled();
   });
 
   it('lists the write tools to a write connection only', () => {

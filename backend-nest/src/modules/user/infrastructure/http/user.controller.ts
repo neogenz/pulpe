@@ -1,14 +1,11 @@
-import { Controller, Get, Put, Delete, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Put, Delete, Body } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiBadRequestResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -28,17 +25,8 @@ import { ScheduleAccountDeletionUseCase } from '../../application/schedule-accou
 import { SupabaseUserRepository } from '../persistence/supabase-user.repository';
 
 @ApiTags('User')
-@ApiBearerAuth()
 @Controller({ path: 'users', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class UserController {
   constructor(
     private readonly getProfileUseCase: GetUserProfileUseCase,

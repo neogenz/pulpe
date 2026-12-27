@@ -1,11 +1,11 @@
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { UpdateUserProfileInput } from './user.entity';
+import type { UpdateProfile } from './user.entity';
 
 const MAX_NAME_LENGTH = 50;
 
 export class UserInvariants {
-  static validateProfileUpdate(input: UpdateUserProfileInput): void {
+  static validateProfileUpdate(input: UpdateProfile): void {
     const firstName = input.firstName?.trim();
     const lastName = input.lastName?.trim();
 

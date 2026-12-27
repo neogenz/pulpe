@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -14,13 +13,10 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import {
@@ -28,7 +24,7 @@ import {
   type BudgetExportResponse,
   type ListBudgetsQuery,
 } from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -64,17 +60,8 @@ import {
 } from '../mappers/budget.mapper';
 
 @ApiTags('Budgets')
-@ApiBearerAuth()
 @Controller({ path: 'budgets', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class BudgetController {
   // eslint-disable-next-line max-params
   constructor(

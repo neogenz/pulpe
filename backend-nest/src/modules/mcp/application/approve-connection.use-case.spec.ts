@@ -3,6 +3,7 @@ import { ApproveConnectionUseCase } from './approve-connection.use-case';
 import type { NewMcpConnection } from '../domain/mcp-connection.entity';
 import type { OAuthAuthorizationPort } from '../domain/ports/oauth-authorization.port';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 
 function harness(saveFails = false) {
   const calls: string[] = [];
@@ -37,20 +38,15 @@ function harness(saveFails = false) {
   };
 }
 
-const user = {
+const user = createMockAuthenticatedUser({
   id: 'user-1',
-  accessToken: 'jwt',
   clientKey: Buffer.alloc(32, 7),
-};
+});
 
 describe('consent decision', () => {
   it('approve passes the verified owner, selected mode and wrapped key to the atomic issuer', async () => {
     const h = harness();
-    const url = await h.approve.execute({
-      authorizationId: 'auth-1',
-      mode: 'read',
-      user,
-    });
+    const url = await h.approve.execute('auth-1', 'read', user);
     expect(url).toContain('code=c');
     expect(h.calls).toEqual(['details', 'approve']);
     expect(h.saved[0]).toEqual({
@@ -64,9 +60,9 @@ describe('consent decision', () => {
 
   it('approve returns no redirect when the issuer cannot persist the grant', async () => {
     const h = harness(true);
-    await expect(
-      h.approve.execute({ authorizationId: 'auth-1', mode: 'read', user }),
-    ).rejects.toThrow('db down');
+    await expect(h.approve.execute('auth-1', 'read', user)).rejects.toThrow(
+      'db down',
+    );
     expect(h.saved).toHaveLength(0);
   });
 });

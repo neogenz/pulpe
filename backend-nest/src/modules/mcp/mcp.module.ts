@@ -10,7 +10,6 @@ import { TagModule } from '@modules/tag/tag.module';
 import { ListToolsUseCase } from './application/list-tools.use-case';
 import { CallToolUseCase } from './application/call-tool.use-case';
 import { ApproveConnectionUseCase } from './application/approve-connection.use-case';
-import { McpTokenGuard } from './infrastructure/auth/mcp-token.guard';
 import { McpController } from './infrastructure/http/mcp.controller';
 import { McpConnectionsController } from './infrastructure/http/mcp-connections.controller';
 import { McpConsentController } from './infrastructure/http/mcp-consent.controller';
@@ -105,7 +104,6 @@ export const TOOLS = [
     AdjustOverMonthsUseCase,
     CallToolUseCase,
     ApproveConnectionUseCase,
-    McpTokenGuard,
     SupabaseMcpActivityRepository,
     McpActivityPurgeCron,
     ...TOOLS,

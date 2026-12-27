@@ -5,19 +5,15 @@ import {
   Param,
   ParseUUIDPipe,
   Put,
-  UseGuards,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
-  ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { InjectPinoLogger } from 'nestjs-pino';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -39,17 +35,8 @@ import {
  * requires every key; delete once MIN_IOS_VERSION >= 1.14.3.
  */
 @ApiTags('Reconciliation')
-@ApiBearerAuth()
 @Controller({ path: 'reconciliation', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class ReconciliationController {
   constructor(
     private readonly budgets: ReadBudgetMonthUseCase,

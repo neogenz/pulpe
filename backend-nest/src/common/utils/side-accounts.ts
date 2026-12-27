@@ -133,8 +133,8 @@ export async function assertCounterpartChoice(
 
 /**
  * Create path: checks the « Compte » that was sent, fills an absent one with the
- * default account when the caller has one, checks the counterpart against it,
- * then returns the account to write.
+ * default account, checks the counterpart against it, then returns the account
+ * to write.
  */
 export async function resolveAccountForCreate(
   loadAccounts: () => Promise<readonly SideAccount[]>,
@@ -144,12 +144,14 @@ export async function resolveAccountForCreate(
     assetId?: string | null;
   },
   context: Record<string, unknown>,
-  readDefault?: () => Promise<string | null>,
+  readDefault: () => Promise<string | null>,
 ): Promise<string | null> {
   await assertAccountChoice(loadAccounts, line.accountId, null, context);
-  const accountId = readDefault
-    ? await accountIdForCreate(line.accountId, line.assetId, readDefault)
-    : (line.accountId ?? null);
+  const accountId = await accountIdForCreate(
+    line.accountId,
+    line.assetId,
+    readDefault,
+  );
   await assertCounterpartChoice(
     loadAccounts,
     { kind: line.kind, accountId, assetId: line.assetId ?? null },
@@ -157,6 +159,15 @@ export async function resolveAccountForCreate(
     context,
   );
   return accountId;
+}
+
+/** Create path of a template line, where an absent « Compte » stays absent. */
+export async function assertAccountsForCreate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  line: Parameters<typeof resolveAccountForCreate>[1],
+  context: Record<string, unknown>,
+): Promise<void> {
+  await resolveAccountForCreate(loadAccounts, line, context, async () => null);
 }
 
 /**

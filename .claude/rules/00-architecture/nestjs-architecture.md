@@ -68,8 +68,6 @@ constructor(
 A token stays only to hide something (`ENCRYPTION_PORT`), or when there is no class to name (a
 function like `CLOCK`, a list like `MCP_TOOLS`).
 
-In a spec, type a double of a class with `doubleOf<Class>({ ... })` from `@/test/test-mocks`.
-
 ## Use Case Pattern
 
 Write a use case for a rule, a composition or a log line. When the action is one repository or service
@@ -126,7 +124,7 @@ export class BudgetLineModule {}
 - One decoder per table turns a decrypted row into the entity: `src/common/utils/row-decoders.ts` for tables read by several repositories, the repository's `toEntity` otherwise. List every field by hand: there is no response filter, so a spread row would send its internal columns to the client
 - The write side mirrors it: the input types of a repository derive from the shared `Create` and `Update` types (`ClearableFx<…>` when null clears a currency field), the use case spreads the DTO and replaces only what a rule decides, and the repository lists the columns once inside `definedOnly({ … })` (`src/common/utils/row-encoders.ts`)
 - `infrastructure/mappers/` holds plain functions for the answers that differ from the entity (sparse list, month details, export). Controllers call them, never use cases
-- All endpoints protected by `AuthGuard` by default
+- A controller asks for a signed-in user with `@RequiresSignedInUser()` (`AuthGuard`, plus its 401 and 500 in the API doc). `app.module.spec.ts` lists the public ones
 - Encryption columns (`amount`, `target_amount`, `ending_balance`) are stored as ciphertext text. Repositories decrypt on read and encrypt on write internally via `ENCRYPTION_PORT`. Use cases see plain numbers only.
 - RPC calls with JSONB params containing ciphertexts: strict Zod schema in `infrastructure/persistence/schemas/`, consumed by the repository (not by use cases)
 - Full architecture overview: [`backend-nest/docs/ARCHITECTURE.md`](../../../backend-nest/docs/ARCHITECTURE.md). Decisions and trade-offs: [`docs/adr/`](../../../docs/adr/README.md)

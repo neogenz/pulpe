@@ -13,6 +13,5 @@ import { AccountDeletionCron } from './infrastructure/scheduler/account-deletion
     HttpPostHogPersonDeletionAdapter,
     HttpLinearIssueDeletionAdapter,
   ],
-  exports: [],
 })
 export class AccountDeletionModule {}

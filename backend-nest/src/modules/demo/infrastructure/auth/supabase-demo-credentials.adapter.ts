@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Session } from '@supabase/supabase-js';
 import { ClsService } from 'nestjs-cls';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -6,13 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { listAllAuthUsers } from '@common/utils/postgrest-pagination';
-import {
-  type AuthenticatedSupabaseClient,
-  SupabaseService,
-} from '@modules/supabase/supabase.service';
+import { SupabaseService } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '@modules/encryption/domain/encryption.constants';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { DemoAuthUser, DemoAuthSession } from '../../domain/auth.types';
 
 @Injectable()
 export class SupabaseDemoCredentialsAdapter {
@@ -30,10 +27,8 @@ export class SupabaseDemoCredentialsAdapter {
     };
   }
 
-  async createDemoUser(
-    email: string,
-    password: string,
-  ): Promise<{ userId: string; user: DemoAuthUser }> {
+  /** @returns the id of the account. */
+  async createDemoUser(email: string, password: string): Promise<string> {
     const adminClient = this.supabaseService.getServiceRoleClient();
 
     const { data: authData, error: createError } =
@@ -60,13 +55,10 @@ export class SupabaseDemoCredentialsAdapter {
       'Demo user created',
     );
 
-    return { userId: authData.user.id, user: authData.user };
+    return authData.user.id;
   }
 
-  async signInDemoUser(
-    email: string,
-    password: string,
-  ): Promise<{ session: DemoAuthSession; user: DemoAuthUser }> {
+  async signInDemoUser(email: string, password: string): Promise<Session> {
     const adminClient = this.supabaseService.getServiceRoleClient();
 
     const { data: signInData, error: signInError } =
@@ -79,7 +71,7 @@ export class SupabaseDemoCredentialsAdapter {
       });
     }
 
-    return { session: signInData.session, user: signInData.user };
+    return signInData.session;
   }
 
   /**
@@ -91,7 +83,6 @@ export class SupabaseDemoCredentialsAdapter {
     userId: string,
     email: string,
     accessToken: string,
-    supabase: AuthenticatedSupabaseClient,
   ): void {
     const user: AuthenticatedUser = {
       id: userId,
@@ -100,7 +91,10 @@ export class SupabaseDemoCredentialsAdapter {
       clientKey: DEMO_CLIENT_KEY_BUFFER,
     };
     this.cls.set('user', user);
-    this.cls.set('supabase', supabase);
+    this.cls.set(
+      'supabase',
+      this.supabaseService.createAuthenticatedClient(accessToken),
+    );
   }
 
   async deleteUser(userId: string): Promise<void> {
@@ -119,39 +113,14 @@ export class SupabaseDemoCredentialsAdapter {
     );
   }
 
-  async bulkDeleteUsers(userIds: string[]): Promise<{
-    fulfilled: string[];
-    rejected: { userId: string; reason: string }[];
-  }> {
-    const adminClient = this.supabaseService.getServiceRoleClient();
-
-    const results = await Promise.allSettled(
-      userIds.map(async (userId) => {
-        const { error } = await adminClient.auth.admin.deleteUser(userId);
-        if (error) throw error;
-        return userId;
-      }),
+  /** @returns how many accounts were deleted. */
+  async bulkDeleteUsers(userIds: string[]): Promise<number> {
+    const { admin } = this.supabaseService.getServiceRoleClient().auth;
+    const answers = await Promise.allSettled(
+      userIds.map((userId) => admin.deleteUser(userId)),
     );
-
-    const fulfilled: string[] = [];
-    const rejected: { userId: string; reason: string }[] = [];
-
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-      const userId = userIds[i];
-      if (result.status === 'fulfilled') {
-        fulfilled.push(userId);
-      } else {
-        rejected.push({
-          userId,
-          reason:
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason),
-        });
-      }
-    }
-
-    return { fulfilled, rejected };
+    return answers.filter(
+      (answer) => answer.status === 'fulfilled' && !answer.value.error,
+    ).length;
   }
 }

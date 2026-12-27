@@ -9,20 +9,16 @@ import {
   Query,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -60,17 +56,8 @@ import { CheckTransactionsUseCase } from '../../application/check-transactions.u
 import { PostponeBudgetLineUseCase } from '../../application/postpone-budget-line.use-case';
 
 @ApiTags('Budget Lines')
-@ApiBearerAuth()
 @Controller({ path: 'budget-lines', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class BudgetLineController {
   // eslint-disable-next-line max-params
   constructor(

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Buffer } from 'node:buffer';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
@@ -9,17 +9,6 @@ import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
 } from '../domain/ports/oauth-authorization.port';
-
-export interface ApproveConnectionInput {
-  readonly authorizationId: string;
-  readonly mode: McpAccessMode;
-  readonly user: {
-    readonly id: string;
-    readonly accessToken: string;
-    /** Already proven against the vault by `AuthGuard`. */
-    readonly clientKey: Buffer;
-  };
-}
 
 /**
  * Records the grant before telling the authorization server: if the row
@@ -34,11 +23,11 @@ export class ApproveConnectionUseCase {
   ) {}
 
   /** @returns the URL the browser must be sent back to (carries the code). */
-  async execute({
-    authorizationId,
-    mode,
-    user,
-  }: ApproveConnectionInput): Promise<string> {
+  async execute(
+    authorizationId: string,
+    mode: McpAccessMode,
+    user: AuthenticatedUser,
+  ): Promise<string> {
     const { clientId, clientName } =
       await this.authorizations.getDetails(authorizationId);
     return this.authorizations.approve(authorizationId, user.accessToken, {
@@ -46,6 +35,7 @@ export class ApproveConnectionUseCase {
       clientId,
       clientName,
       mode,
+      // `AuthGuard` proved this key against the vault.
       wrappedClientKey: this.encryption.wrapSecret(user.clientKey),
     });
   }

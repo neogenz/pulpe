@@ -7,6 +7,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   SupabaseMcpOAuthRepository,
   hashMcpCredential,
+  type PrivateMcpSession,
 } from '../persistence/supabase-mcp-oauth.repository';
 import type { NewMcpConnection } from '../../domain/mcp-connection.entity';
 import type {
@@ -16,19 +17,11 @@ import type {
 
 const decisionSchema = z.object({ redirect_url: z.url() });
 
-type Action = 'approve' | 'deny';
-
 const sessionSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1),
   expires_in: z.number().int().positive(),
 });
-
-export interface PrivateMcpSession {
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  readonly expiresAt: number;
-}
 
 /**
  * Pulpe consent only accepts requests from its own issuer. GoTrue's native
@@ -78,11 +71,10 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
     // Only ask it here, after Pulpe's own consent and vault-key checks.
     const details = await this.#call(id, accessToken);
     const existing = decisionSchema.safeParse(details);
-    const redirect = new URL(
-      existing.success
-        ? existing.data.redirect_url
-        : await this.#decide(id, accessToken, 'approve'),
-    );
+    const decision = existing.success
+      ? existing.data
+      : decisionSchema.parse(await this.#call(id, accessToken, 'approve'));
+    const redirect = new URL(decision.redirect_url);
     if (
       `${redirect.origin}${redirect.pathname}` !== callback ||
       redirect.searchParams.get('state') !== state ||
@@ -159,11 +151,12 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
     };
   }
 
-  #fail(operation: string): never {
+  /** `status` is the answer of the authorization server, when there is one. */
+  #fail(operation: string, status?: number): never {
     throw new BusinessException(
       ERROR_DEFINITIONS.MCP_AUTHORIZATION_UNPROCESSABLE,
       undefined,
-      { operation },
+      { operation, status },
     );
   }
 
@@ -242,28 +235,14 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
       signal: AbortSignal.timeout(10_000),
       headers: this.#headers(accessToken),
     });
-    if (!response.ok && response.status !== 404) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.MCP_AUTHORIZATION_UNPROCESSABLE,
-        undefined,
-        { operation: 'revokeGrant', status: response.status },
-      );
-    }
-  }
-
-  async #decide(
-    authorizationId: string,
-    accessToken: string,
-    action: Action,
-  ): Promise<string> {
-    const body = await this.#call(authorizationId, accessToken, action);
-    return decisionSchema.parse(body).redirect_url;
+    if (!response.ok && response.status !== 404)
+      this.#fail('revokeGrant', response.status);
   }
 
   async #call(
     authorizationId: string,
     accessToken: string,
-    action?: Action,
+    action?: 'approve',
   ): Promise<unknown> {
     const url = `${this.#baseUrl}/${encodeURIComponent(authorizationId)}${action ? '/consent' : ''}`;
     const response = await fetch(url, {
@@ -273,13 +252,7 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
       headers: this.#headers(accessToken),
       body: action ? JSON.stringify({ action }) : undefined,
     });
-    if (!response.ok) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.MCP_AUTHORIZATION_UNPROCESSABLE,
-        undefined,
-        { operation: action ?? 'getDetails', status: response.status },
-      );
-    }
+    if (!response.ok) this.#fail(action ?? 'getDetails', response.status);
     return response.json();
   }
 

@@ -38,10 +38,7 @@ function build() {
   const mockLinear = { deleteIssues: mock(async () => ({ ok: true })) };
   const mockPosthog = {
     deletePerson: mock(
-      async (): Promise<PostHogDeletionResult> => ({
-        ok: true,
-        statusCode: 202,
-      }),
+      async (): Promise<PostHogDeletionResult> => ({ ok: true }),
     ),
   };
   const mockLogger = createMockPinoLogger();

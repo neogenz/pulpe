@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { feedbackCreateSchema } from 'pulpe-shared';
 import request from 'supertest';
-import { createPinoLoggerConfig } from '@/app.module';
+import { sanitizeLogValue } from '@common/utils/log-anonymization';
 import {
   describeWithDatabase,
   type DatabaseUser,
@@ -177,20 +177,15 @@ describeWithDatabase('POST /api/v1/feedback (local Supabase)', (db) => {
   });
 });
 
-it('redacts every feedback value from detailed HTTP logs', () => {
-  const paths = createPinoLoggerConfig({
-    get: (key: string) => (key === 'DEBUG_HTTP_FULL' ? 'true' : 'development'),
-  } as ConfigService).pinoHttp.redact.paths;
+it('leaves none of the answers of the user readable in detailed logs', () => {
+  const fields = Object.keys(feedbackCreateSchema.shape);
+  const logged = sanitizeLogValue(
+    Object.fromEntries(fields.map((field) => [field, 'SENTINEL'])),
+  ) as Record<string, string>;
 
-  for (const field of [
-    'overallRating',
-    'onboarding',
-    'budgetClarity',
-    'currentMonth',
-    'futurePlanning',
-    'homeClarity',
-    'comment',
-  ]) {
-    expect(paths).toContain(`req.body.${field}`);
-  }
+  expect(fields.filter((field) => logged[field] === 'SENTINEL')).toEqual([
+    'appVersion',
+    'platform',
+    'iosVersion',
+  ]);
 });

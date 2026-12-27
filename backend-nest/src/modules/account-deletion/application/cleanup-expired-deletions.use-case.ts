@@ -11,15 +11,6 @@ const FATAL_OP = 'accountDeletion.cleanup.fatal';
 const POSTHOG_FAILED_OP = 'accountDeletion.posthog.failed';
 const LINEAR_FAILED_OP = 'accountDeletion.linear.failed';
 
-interface CleanupSummary {
-  op: typeof SUMMARY_OP;
-  severity: 'critical' | 'normal';
-  scheduledCount: number;
-  deletedCount: number;
-  failedCount: number;
-  duration: number;
-}
-
 /**
  * Use case responsible for cleaning up accounts whose grace period has expired.
  *
@@ -170,7 +161,7 @@ export class CleanupExpiredDeletionsUseCase {
       (r) => r.status === 'rejected',
     ).length;
 
-    const summary: CleanupSummary = {
+    const summary = {
       op: SUMMARY_OP,
       severity: failedCount > 0 ? 'critical' : 'normal',
       scheduledCount,

@@ -4,7 +4,6 @@ import type { SupabaseDemoRepository } from '../infrastructure/persistence/supab
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { CreateDemoSessionUseCase } from './create-demo-session.use-case';
 import { GenerateDemoDataUseCase } from './generate-demo-data.use-case';
-import type { SupabaseService } from '../../supabase/supabase.service';
 import { createMockPinoLogger } from '@/test/test-mocks';
 
 function build() {
@@ -13,24 +12,18 @@ function build() {
       email: 'demo-uuid@pulpe.app',
       password: 'some-password',
     })),
-    createDemoUser: mock(async () => ({
-      userId: 'test-user-id',
-      user: { id: 'test-user-id' },
-    })),
+    createDemoUser: mock(async () => 'test-user-id'),
     signInDemoUser: mock(async () => ({
-      session: {
-        access_token: 'mock-access-token',
-        refresh_token: 'mock-refresh-token',
-        expires_in: 3600,
-        expires_at: 9999999999,
-        user: { created_at: '2024-01-01T00:00:00.000Z' },
-      },
-      user: { id: 'test-user-id' },
+      access_token: 'mock-access-token',
+      refresh_token: 'mock-refresh-token',
+      expires_in: 3600,
+      expires_at: 9999999999,
+      user: { created_at: '2024-01-01T00:00:00.000Z' },
     })),
     bindDemoUserToRequest: mock(() => {}),
     deleteUser: mock(async () => {}),
     listExpiredDemoUsers: mock(async () => []),
-    bulkDeleteUsers: mock(async () => ({ fulfilled: [], rejected: [] })),
+    bulkDeleteUsers: mock(async () => 0),
   };
   const generateDemoData = new GenerateDemoDataUseCase(
     {
@@ -48,9 +41,6 @@ function build() {
   const useCase = new CreateDemoSessionUseCase(
     mockCreds as unknown as SupabaseDemoCredentialsAdapter,
     generateDemoData,
-    {
-      createAuthenticatedClient: mock(() => ({})),
-    } as unknown as SupabaseService,
     createMockPinoLogger(),
   );
   return { mockCreds, useCase, generateDemoData };
@@ -63,12 +53,24 @@ describe('CreateDemoSessionUseCase', () => {
 
       const result = await useCase.execute();
 
-      expect(result.success).toBe(true);
-      expect(result.message).toBe('Demo session created successfully');
-      expect(result.data.session.access_token).toBe('mock-access-token');
-      expect(result.data.session.refresh_token).toBe('mock-refresh-token');
-      expect(result.data.session.token_type).toBe('bearer');
-      expect(result.data.session.user.id).toBe('test-user-id');
+      expect(result).toEqual({
+        success: true,
+        message: 'Demo session created successfully',
+        data: {
+          session: {
+            access_token: 'mock-access-token',
+            refresh_token: 'mock-refresh-token',
+            token_type: 'bearer',
+            expires_in: 3600,
+            expires_at: 9999999999,
+            user: {
+              id: 'test-user-id',
+              email: 'demo-uuid@pulpe.app',
+              created_at: '2024-01-01T00:00:00.000Z',
+            },
+          },
+        },
+      });
     });
 
     it('should call generateCredentials and createDemoUser', async () => {
@@ -98,7 +100,6 @@ describe('CreateDemoSessionUseCase', () => {
         'test-user-id',
         'demo-uuid@pulpe.app',
         'mock-access-token',
-        expect.anything(),
       );
       expect(calls).toEqual(['bind', 'seed']);
     });

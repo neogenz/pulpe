@@ -88,6 +88,14 @@ function isSensitiveLogKey(key: string): boolean {
       'err',
       'value',
       'cfturnstileresponse',
+      // The ratings and the free comment of `POST /feedback`.
+      'overallrating',
+      'onboarding',
+      'budgetclarity',
+      'currentmonth',
+      'futureplanning',
+      'homeclarity',
+      'comment',
     ].includes(normalized) ||
     [
       'password',

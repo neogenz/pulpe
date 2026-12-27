@@ -14,9 +14,9 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
+  assertAccountsForCreate,
   assertAccountsForUpdate,
   readOnce,
-  resolveAccountForCreate,
 } from '@common/utils/side-accounts';
 import { linkPatchForKind } from '@common/utils/line-link';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
@@ -231,7 +231,7 @@ export class BulkTemplateLineOperationsUseCase {
     const context = { operation: 'bulkTemplateLineOperations' };
 
     for (const line of creates) {
-      await resolveAccountForCreate(loadAccounts, line, context);
+      await assertAccountsForCreate(loadAccounts, line, context);
     }
     for (const line of updates) {
       const stored = storedLines.get(line.id)!;

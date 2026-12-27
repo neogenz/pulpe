@@ -3,7 +3,6 @@ import {
   Get,
   Post,
   Body,
-  UseGuards,
   HttpCode,
   HttpStatus,
   Inject,
@@ -12,13 +11,10 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
   ApiBadRequestResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import { AllowVaultBootstrap } from '@common/decorators/allow-vault-bootstrap.decorator';
 import {
@@ -49,17 +45,8 @@ import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encrypt
 import { AesGcmCryptoService } from '../crypto/aes-gcm.crypto-service';
 
 @ApiTags('Encryption')
-@ApiBearerAuth()
 @Controller({ path: 'encryption', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class EncryptionController {
   constructor(
     @Inject(SupabaseEncryptionKeyRepository)

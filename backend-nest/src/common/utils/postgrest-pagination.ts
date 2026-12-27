@@ -7,7 +7,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
  * `.in('parent_id', ids)` call therefore returns a partial row set as soon as the
  * account grows, and whatever is computed from it is silently wrong.
  *
- * Both helpers read until a page comes back short. Every paged query MUST carry a
+ * These helpers read until a page comes back short. Every paged query MUST carry a
  * total order (`.order('id', …)`); without one Postgres is free to reorder between
  * pages, and rows would be skipped or counted twice.
  */

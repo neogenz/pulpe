@@ -63,16 +63,13 @@ export class McpConsentController {
     @Param('authorizationId') authorizationId: string,
     @Body() body: McpConsentApproveRequestDto,
   ): Promise<McpConsentRedirectResponseDto> {
-    try {
-      const redirectUrl = await this.approveConnection.execute({
+    return {
+      redirectUrl: await this.approveConnection.execute(
         authorizationId,
-        mode: body.mode,
+        body.mode,
         user,
-      });
-      return { redirectUrl };
-    } finally {
-      user.clientKey.fill(0);
-    }
+      ),
+    };
   }
 
   @SkipClientKey()

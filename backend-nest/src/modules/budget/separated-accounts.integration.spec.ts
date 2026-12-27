@@ -512,7 +512,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     ]);
   });
 
-  it('refuses a separated default account with 400 and keeps the setting (CA5)', async () => {
+  it('refuses a separated, an archived or a foreign default account and keeps the setting (CA5)', async () => {
     const users = new SupabaseUserRepository(
       provider,
       {} as SupabaseService,
@@ -524,6 +524,11 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     await expect(
       update.execute({ defaultAccountId: ids.chantier }, authUser),
     ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+    for (const defaultAccountId of [ids.ancien, crypto.randomUUID()]) {
+      await expect(
+        update.execute({ defaultAccountId }, authUser),
+      ).rejects.toMatchObject({ code: 'ERR_ASSET_NOT_FOUND' });
+    }
     expect(await users.findDefaultAccountId()).toBe(ids.courant);
   });
 

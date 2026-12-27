@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TurnstileService } from '@common/services/turnstile.service';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { DemoController } from './infrastructure/http/demo.controller';
 import { SupabaseDemoRepository } from './infrastructure/persistence/supabase-demo.repository';
@@ -18,6 +19,7 @@ import { CleanupExpiredDemoUsersUseCase } from './application/cleanup-expired-de
     DemoCleanupCron,
     SupabaseDemoCredentialsAdapter,
     SupabaseDemoRepository,
+    TurnstileService,
   ],
 })
 export class DemoModule {}

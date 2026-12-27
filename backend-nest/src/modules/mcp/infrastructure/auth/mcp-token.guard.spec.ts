@@ -1,15 +1,12 @@
 import { getLoggerToken } from 'nestjs-pino';
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { Test } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
-import { ProtectedResourceMetadataController } from '../http/protected-resource-metadata.controller';
+import { McpOAuthProvider } from '../oauth/mcp-oauth.provider';
 import { McpTokenGuard, type McpRequest } from './mcp-token.guard';
 import { createMockPinoLogger } from '@/test/test-mocks';
-
-const RESOURCE = 'https://api.pulpe.app/mcp';
 
 const owner = {
   id: 'owner',
@@ -20,38 +17,35 @@ const owner = {
 type EnsureDekFor = (user: { id: string; clientKey: Buffer }) => Promise<void>;
 
 async function runGuard({
-  resource = RESOURCE,
+  signedIn = true,
   user = owner,
   mode = 'read_write',
   ensureDekFor = async () => {},
 }: {
-  resource?: string;
+  signedIn?: boolean;
   user?: object;
   mode?: string;
   ensureDekFor?: EnsureDekFor;
 } = {}) {
   const clientKey = Buffer.alloc(32, 7);
-  const config = new ConfigService({
-    MCP_RESOURCE_URL: 'https://API.PULPE.APP:443/mcp',
-    MCP_UPSTREAM_CLIENT_ID: 'private-client',
-  });
-  const request = {
-    auth: {
-      resource: new URL(resource),
-      clientId: 'pulpe_client',
-      extra: {
-        userId: 'owner',
-        upstreamAccessToken: 'private-token',
-        connectionId: 'connection-1',
-        mode,
-        wrappedClientKey: 'wrapped',
-      },
+  const setHeader = mock((..._header: string[]) => {});
+  const auth = {
+    extra: {
+      userId: 'owner',
+      upstreamAccessToken: 'private-token',
+      connectionId: 'connection-1',
+      mode,
+      wrappedClientKey: 'wrapped',
     },
-  } as unknown as McpRequest;
+  };
+  const request = (signedIn ? { auth } : {}) as unknown as McpRequest;
   const module = await Test.createTestingModule({
     providers: [
       McpTokenGuard,
-      { provide: ConfigService, useValue: config },
+      {
+        provide: McpOAuthProvider,
+        useValue: { resource: new URL('https://api.pulpe.app/mcp') },
+      },
       {
         provide: getLoggerToken(McpTokenGuard.name),
         useValue: createMockPinoLogger(),
@@ -73,49 +67,28 @@ async function runGuard({
   try {
     const decision = await module
       .get(McpTokenGuard)
-      .canActivate(new ExecutionContextHost([request, { setHeader: () => {} }]))
+      .canActivate(new ExecutionContextHost([request, { setHeader }]))
       .catch((error: Error) => error);
-    return { decision, request, clientKey, config };
+    return { decision, request, clientKey, setHeader };
   } finally {
     await module.close();
   }
 }
-
-describe('MCP token resource', () => {
-  it.each([
-    [RESOURCE, true],
-    ['https://API.PULPE.APP:443/mcp', true],
-    ['https://api.pulpe.app/other', false],
-    ['https://other.example/mcp', false],
-  ] as const)(
-    'compares canonical resource URLs without widening the audience: %s',
-    async (resource, accepted) => {
-      const { decision, request, config } = await runGuard({ resource });
-
-      if (accepted) {
-        expect(decision).toBe(true);
-        expect(request.user?.currency).toBe('EUR');
-      } else expect(decision).toMatchObject({ message: 'Unauthorized' });
-      expect(
-        new ProtectedResourceMetadataController(config).root().resource,
-      ).toBe(RESOURCE);
-    },
-  );
-});
 
 describe('MCP connection of a request', () => {
   it('hands the connection and the vault key to the controller', async () => {
     const { decision, request, clientKey } = await runGuard();
 
     expect(decision).toBe(true);
-    expect(request.mcpConnection).toMatchObject({
+    expect(request.mcpConnection).toEqual({
       id: 'connection-1',
       mode: 'read_write',
     });
-    expect(request.user?.clientKey).toEqual(clientKey);
+    expect(request.user).toMatchObject({ currency: 'EUR', clientKey });
   });
 
   it.each([
+    ['a request without a verified bearer', { signedIn: false }],
     ['another user', { user: { ...owner, id: 'someone-else' } }],
     [
       'an account scheduled for deletion',
@@ -123,9 +96,15 @@ describe('MCP connection of a request', () => {
     ],
     ['an unknown mode', { mode: 'admin' }],
   ])('refuses %s', async (_, given) => {
-    const { decision, request } = await runGuard(given);
+    const { decision, request, setHeader } = await runGuard(given);
 
     expect(decision).toMatchObject({ status: 401, message: 'Unauthorized' });
+    expect(setHeader.mock.calls).toEqual([
+      [
+        'WWW-Authenticate',
+        'Bearer resource_metadata="https://api.pulpe.app/.well-known/oauth-protected-resource/mcp"',
+      ],
+    ]);
     expect(request.user).toBeUndefined();
     expect(request.mcpConnection).toBeUndefined();
   });

@@ -15,7 +15,6 @@ import {
   createMockAuthenticatedUser,
   createMockPinoLogger,
   createMockSupabaseClient,
-  expectErrorThrown,
   MOCK_USER_ID,
   MockSupabaseClient,
 } from '@/test/test-mocks';
@@ -130,11 +129,9 @@ describe('AuthGuard', () => {
       const mockContext = createMockExecutionContext();
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Authentication token missing',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_MISSING',
+      });
     });
 
     it('should throw BusinessException when no token in header', async () => {
@@ -142,11 +139,9 @@ describe('AuthGuard', () => {
       const mockContext = createMockExecutionContext('Invalid header format');
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Authentication token missing',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_MISSING',
+      });
     });
 
     it('should reject a token minted for an agent (client_id claim)', async () => {
@@ -155,11 +150,9 @@ describe('AuthGuard', () => {
       const agentToken = `${b64({ alg: 'HS256' })}.${b64({ sub: MOCK_USER_ID, client_id: 'chatgpt' })}.sig`;
       const mockContext = createMockExecutionContext(`Bearer ${agentToken}`);
 
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Invalid authentication token',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_INVALID',
+      });
     });
 
     it('should throw BusinessException when Bearer prefix missing', async () => {
@@ -167,11 +160,9 @@ describe('AuthGuard', () => {
       const mockContext = createMockExecutionContext('token-without-bearer');
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Authentication token missing',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_MISSING',
+      });
     });
 
     it('should throw BusinessException when user not found', async () => {
@@ -181,11 +172,9 @@ describe('AuthGuard', () => {
       mockSupabaseClient.setMockData(null).setMockError(null);
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Invalid authentication token',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_INVALID',
+      });
     });
 
     it('should throw BusinessException when Supabase returns error', async () => {
@@ -197,11 +186,9 @@ describe('AuthGuard', () => {
         .setMockError({ message: 'Token expired' });
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Invalid authentication token',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_TOKEN_INVALID',
+      });
     });
 
     it('should handle unexpected errors during authentication', async () => {
@@ -214,11 +201,9 @@ describe('AuthGuard', () => {
         Promise.reject(new Error('Network error'));
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Unauthorized',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_UNAUTHORIZED',
+      });
 
       // Restore
       mockSupabaseClient.auth.getUser = originalGetUser;
@@ -410,11 +395,9 @@ describe('AuthGuard', () => {
       const guardWithFailingClient = module.get<AuthGuard>(AuthGuard);
 
       // Act & Assert
-      await expectErrorThrown(
-        () => guardWithFailingClient.canActivate(mockContext),
-        BusinessException,
-        'Unauthorized',
-      );
+      await expect(
+        guardWithFailingClient.canActivate(mockContext),
+      ).rejects.toMatchObject({ code: 'ERR_AUTH_UNAUTHORIZED' });
     });
 
     it('should throw BusinessException when user account is scheduled for deletion', async () => {
@@ -447,11 +430,9 @@ describe('AuthGuard', () => {
         .setMockError(null);
 
       // Act & Assert
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Account is scheduled for deletion',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_USER_ACCOUNT_BLOCKED',
+      });
     });
 
     it('should ignore a client-owned scheduledDeletionAt claim', async () => {
@@ -498,11 +479,9 @@ describe('AuthGuard', () => {
 
       const mockContext = createContextWithClientKey();
 
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Client encryption key missing',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_CLIENT_KEY_MISSING',
+      });
     });
 
     it('should reject request when X-Client-Key is not 32 bytes', async () => {
@@ -511,11 +490,9 @@ describe('AuthGuard', () => {
 
       const mockContext = createContextWithClientKey('abcd');
 
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Client encryption key is invalid',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_CLIENT_KEY_INVALID',
+      });
     });
 
     it('should reject request when X-Client-Key is all zeros', async () => {
@@ -524,11 +501,9 @@ describe('AuthGuard', () => {
 
       const mockContext = createContextWithClientKey('00'.repeat(32));
 
-      await expectErrorThrown(
-        () => authGuard.canActivate(mockContext),
-        BusinessException,
-        'Client encryption key is invalid',
-      );
+      await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
+        code: 'ERR_AUTH_CLIENT_KEY_INVALID',
+      });
     });
 
     it('should accept request with valid 32-byte non-zero X-Client-Key', async () => {

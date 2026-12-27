@@ -1,15 +1,6 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
-} from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   CurrencyRateQueryDto,
   CurrencyRateResponseDto,
@@ -17,17 +8,8 @@ import {
 import { CurrencyService } from './currency.service';
 
 @ApiTags('Currency')
-@ApiBearerAuth()
 @Controller({ path: 'currency', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class CurrencyController {
   constructor(private readonly currencyService: CurrencyService) {}
 

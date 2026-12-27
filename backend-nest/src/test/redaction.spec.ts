@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { createPinoLoggerConfig } from '../app.module';
+import { sanitizeLogValue } from '../common/utils/log-anonymization';
 import { ResponseLoggerMiddleware } from '../common/middleware/response-logger.middleware';
 
 // Mock helpers
@@ -185,15 +186,6 @@ describe('Sensitive Data Redaction Test', () => {
           remaining: 'FINANCIAL_VALUE_SENTINEL',
           visible: 'yes',
         },
-        body: {
-          nested: [
-            {
-              recoveryKey: 'RECOVERY_SENTINEL',
-              targetAmount: 'FINANCIAL_VALUE_SENTINEL',
-            },
-          ],
-          visible: 'yes',
-        },
       } as any);
       const output = JSON.stringify(serialized);
 
@@ -201,9 +193,20 @@ describe('Sensitive Data Redaction Test', () => {
       expect(output).not.toContain('HEADER_SENTINEL');
       expect(output).not.toContain('CLIENT_KEY_SENTINEL');
       expect(output).not.toContain('QUERY_SENTINEL');
-      expect(output).not.toContain('RECOVERY_SENTINEL');
       expect(output).not.toContain('FINANCIAL_VALUE_SENTINEL');
       expect(output).toContain('yes');
+    });
+
+    it('masks secrets and amounts deep inside a logged body', () => {
+      expect(
+        sanitizeLogValue({
+          nested: [{ recoveryKey: 'word word', targetAmount: 1200 }],
+          visible: 'yes',
+        }),
+      ).toEqual({
+        nested: [{ recoveryKey: '[REDACTED]', targetAmount: '[REDACTED]' }],
+        visible: 'yes',
+      });
     });
 
     it('uses the standard serializer for either production signal', () => {
@@ -247,11 +250,7 @@ describe('Sensitive Data Redaction Test', () => {
         config.pinoHttp.customSuccessMessage(request, response, 12),
       ).not.toContain('QUERY_SENTINEL');
       expect(
-        config.pinoHttp.customErrorMessage(
-          request,
-          response,
-          new Error('failed'),
-        ),
+        config.pinoHttp.customErrorMessage(request, response),
       ).not.toContain('QUERY_SENTINEL');
     });
 
@@ -272,7 +271,6 @@ describe('Sensitive Data Redaction Test', () => {
           message: config.pinoHttp.customErrorMessage(
             { method: 'GET', url: `/api/test?q=${sentinel}` } as any,
             { statusCode: 500 } as any,
-            error,
           ),
         };
         const output = JSON.stringify(serialized);
@@ -414,11 +412,8 @@ describe('Sensitive Data Redaction Test', () => {
     });
 
     it('should omit the request body entirely outside development', () => {
-      // The denylist below covers only password/token/secret/authorization/auth.
-      // Vault key material (clientKey, oldClientKey, newClientKey, recoveryKey)
-      // and financial amounts are NOT covered, and pino's `req.body.*` redact
-      // paths do not reach this hand-built log object. Production must
-      // therefore carry no body at all rather than a partially-redacted one.
+      // Bodies are masked from a list of field names, which a new field can
+      // miss: production must carry no body at all.
       process.env.NODE_ENV = 'production';
       const request = createMockRequest({
         body: { clientKey: 'ab'.repeat(32), recoveryKey: 'RECOVERY-KEY' },

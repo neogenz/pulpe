@@ -37,7 +37,7 @@ const refreshClaimSchema = z.object({
   connection: grantSchema,
 });
 export type McpOAuthGrant = z.infer<typeof grantSchema>;
-type Session = z.infer<typeof privateSessionSchema>;
+export type PrivateMcpSession = z.infer<typeof privateSessionSchema>;
 type Authorization = Tables<'mcp_oauth_authorization'>;
 type TokenPair = { accessHash: string; refreshHash: string; expiresAt: string };
 
@@ -147,7 +147,7 @@ export class SupabaseMcpOAuthRepository {
   async complete(
     id: string,
     grant: NewMcpConnection,
-    session: Session,
+    session: PrivateMcpSession,
     generation: string,
     codeHash: string,
   ): Promise<boolean> {
@@ -238,7 +238,7 @@ export class SupabaseMcpOAuthRepository {
   async finishRefresh(
     tokenId: string,
     grant: McpOAuthGrant,
-    session: Session,
+    session: PrivateMcpSession,
     pair: TokenPair,
   ): Promise<boolean> {
     const { data, error } = await this.#db.rpc('mcp_oauth_finish_refresh', {
@@ -260,7 +260,7 @@ export class SupabaseMcpOAuthRepository {
   async forAccess(hash: string): Promise<{
     grant: McpOAuthGrant;
     mode: string;
-    wrappedClientKey: string | null;
+    wrappedClientKey: string;
     expiresAt: number;
   } | null> {
     const { data, error } = await this.#db
@@ -276,7 +276,8 @@ export class SupabaseMcpOAuthRepository {
     return {
       grant: grantSchema.parse(data.mcp_connection),
       mode: data.mcp_connection.mode,
-      wrappedClientKey: data.mcp_connection.wrapped_client_key,
+      // `#active` refused a connection without its key.
+      wrappedClientKey: data.mcp_connection.wrapped_client_key!,
       expiresAt: Date.parse(data.access_expires_at) / 1000,
     };
   }
@@ -319,7 +320,7 @@ export class SupabaseMcpOAuthRepository {
     this.#check(error);
   }
 
-  readSession(grant: McpOAuthGrant): Session {
+  readSession(grant: McpOAuthGrant): PrivateMcpSession {
     return privateSessionSchema.parse(
       this.#open(grant.encrypted_upstream, [
         'upstream',
@@ -331,7 +332,7 @@ export class SupabaseMcpOAuthRepository {
   }
 
   sealSession(
-    session: Session,
+    session: PrivateMcpSession,
     userId: string,
     clientId: string,
     generation: string,

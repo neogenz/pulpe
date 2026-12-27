@@ -112,17 +112,11 @@ function buildServiceRoleClient() {
 const COMPTE_COURANT_ID = '11111111-1111-4111-8111-111111111111';
 const REVOLUT_ID = '22222222-2222-4222-8222-222222222222';
 
-/**
- * Routes `user_default_account` and `asset` to their own queries; every other
- * table keeps the locale query. `activeAssetIds` are the caller's assets that
- * RLS shows and that are not archived.
- */
-function withDefaultAccountTables(
+/** Routes `user_default_account` to its own query, the other tables to the locale one. */
+function withDefaultAccountTable(
   client: ReturnType<typeof buildAuthenticatedClient>,
   stored: string | null,
-  activeAssetIds: string[] = [],
 ) {
-  let assetId: string | undefined;
   const defaultQuery = {
     select: mock(() => defaultQuery),
     eq: mock(() => defaultQuery),
@@ -137,27 +131,11 @@ function withDefaultAccountTables(
     then: (resolve: (value: { error: null }) => void) =>
       resolve({ error: null }),
   };
-  const assetQuery = {
-    select: mock(() => assetQuery),
-    eq: mock((column: string, value: string) => {
-      if (column === 'id') assetId = value;
-      return assetQuery;
-    }),
-    is: mock(() => assetQuery),
-    maybeSingle: mock(() =>
-      Promise.resolve({
-        data:
-          assetId && activeAssetIds.includes(assetId) ? { id: assetId } : null,
-        error: null,
-      }),
-    ),
-  };
   client.from = mock((table: string) => {
     if (table === 'user_default_account') return defaultQuery;
-    if (table === 'asset') return assetQuery;
     return client.localeQuery;
   }) as unknown as typeof client.from;
-  return { defaultQuery, assetQuery };
+  return { defaultQuery };
 }
 
 describe('SupabaseUserRepository', () => {
@@ -303,9 +281,26 @@ describe('SupabaseUserRepository', () => {
       expect(client.from).toHaveBeenCalledWith('user_locale_preference');
     });
 
+    it.each([
+      [0, 1],
+      [31, 31],
+      [99, 31],
+      [2.5, null],
+      ['5', null],
+    ])(
+      'reads the stored pay day %p as %p, like the budget periods do',
+      async (stored, expected) => {
+        provider.client = buildAuthenticatedClient({
+          payDayOfMonth: stored as number,
+        });
+
+        expect((await repo.findSettings()).payDayOfMonth).toBe(expected);
+      },
+    );
+
     it('returns the stored default account', async () => {
       const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(
+      const { defaultQuery } = withDefaultAccountTable(
         client,
         COMPTE_COURANT_ID,
       );
@@ -387,11 +382,9 @@ describe('SupabaseUserRepository', () => {
 
   describe('updateSettings', () => {
     // CA28: the setting is written and read back through the same route.
-    it('stores an active asset of the caller as default account', async () => {
+    it('stores the default account', async () => {
       const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(client, null, [
-        COMPTE_COURANT_ID,
-      ]);
+      const { defaultQuery } = withDefaultAccountTable(client, null);
       provider.client = client;
       const serviceRole = buildServiceRoleClient();
       serviceRoleClient = serviceRole;
@@ -409,12 +402,11 @@ describe('SupabaseUserRepository', () => {
     });
 
     // CA33: switching the default only rewrites the setting row.
-    it('replaces the default account by another active asset', async () => {
+    it('replaces the default account by another one', async () => {
       const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(
+      const { defaultQuery } = withDefaultAccountTable(
         client,
         COMPTE_COURANT_ID,
-        [COMPTE_COURANT_ID, REVOLUT_ID],
       );
       provider.client = client;
 
@@ -428,29 +420,10 @@ describe('SupabaseUserRepository', () => {
       expect(defaultQuery.upsert).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses an archived or foreign asset with a 404 and writes nothing', async () => {
-      const client = buildAuthenticatedClient({});
-      const { defaultQuery, assetQuery } = withDefaultAccountTables(
-        client,
-        COMPTE_COURANT_ID,
-      );
-      provider.client = client;
-
-      const promise = repo.updateSettings('user-1', {
-        defaultAccountId: REVOLUT_ID,
-      });
-
-      await expect(promise).rejects.toMatchObject({
-        code: 'ERR_ASSET_NOT_FOUND',
-      });
-      expect(assetQuery.is).toHaveBeenCalledWith('archived_at', null);
-      expect(defaultQuery.upsert).not.toHaveBeenCalled();
-    });
-
     // CA34: null removes the setting.
     it('deletes the setting when the patch sends null', async () => {
       const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(
+      const { defaultQuery } = withDefaultAccountTable(
         client,
         COMPTE_COURANT_ID,
       );
@@ -467,7 +440,7 @@ describe('SupabaseUserRepository', () => {
 
     it('keeps the stored default when an older client omits the field', async () => {
       const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(
+      const { defaultQuery } = withDefaultAccountTable(
         client,
         COMPTE_COURANT_ID,
       );

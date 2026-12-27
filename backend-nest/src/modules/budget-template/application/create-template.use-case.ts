@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetTemplateCreate } from 'pulpe-shared';
 import { assertNameNotBlank } from '@common/utils/required-name';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
+import { assertAccountsForCreate, readOnce } from '@common/utils/side-accounts';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
@@ -35,7 +35,7 @@ export class CreateTemplateUseCase {
 
     const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
     for (const line of dto.lines) {
-      await resolveAccountForCreate(loadAccounts, line, {
+      await assertAccountsForCreate(loadAccounts, line, {
         operation: 'create',
       });
     }

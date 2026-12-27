@@ -76,7 +76,7 @@ export class HttpPostHogPersonDeletionAdapter {
   ): PostHogDeletionResult {
     if (statusCode === HttpStatus.OK || statusCode === HttpStatus.ACCEPTED) {
       this.logger.info({ statusCode }, 'PostHog person deletion accepted');
-      return { ok: true, statusCode };
+      return { ok: true };
     }
 
     if (statusCode === HttpStatus.NOT_FOUND) {
@@ -84,7 +84,7 @@ export class HttpPostHogPersonDeletionAdapter {
         { distinctId, statusCode },
         'PostHog person not found — nothing to delete (soft success)',
       );
-      return { ok: true, statusCode };
+      return { ok: true };
     }
 
     this.logger.warn(

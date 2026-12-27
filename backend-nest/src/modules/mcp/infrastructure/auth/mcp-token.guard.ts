@@ -5,10 +5,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
-import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -23,9 +21,13 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import { isAccessMode } from '../../domain/access-mode';
 import type { ActiveMcpConnection } from '../../domain/mcp-connection.entity';
+import {
+  McpOAuthProvider,
+  type McpAuthInfo,
+} from '../oauth/mcp-oauth.provider';
 
 export interface McpRequest extends Request {
-  auth?: AuthInfo;
+  auth?: McpAuthInfo;
   user?: AuthenticatedUser;
   supabase?: AuthenticatedSupabaseClient;
   mcpConnection?: ActiveMcpConnection;
@@ -37,27 +39,29 @@ export interface McpRequest extends Request {
  */
 @Injectable()
 export class McpTokenGuard implements CanActivate {
-  readonly #resourceUrl: string;
-
   constructor(
     @InjectPinoLogger(McpTokenGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
-    config: ConfigService,
+    private readonly oauth: McpOAuthProvider,
     @Inject(ENCRYPTION_PORT)
     private readonly encryption: EncryptionPort,
-  ) {
-    this.#resourceUrl = new URL(
-      config.getOrThrow<string>('MCP_RESOURCE_URL'),
-    ).href;
-  }
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<McpRequest>();
     const response = context.switchToHttp().getResponse<Response>();
 
-    const { token, userId, clientId, connectionId, mode, wrappedClientKey } =
-      this.#readBearer(request, response);
+    if (!request.auth) {
+      throw this.#unauthorized(response, 'invalid MCP authentication');
+    }
+    const {
+      userId,
+      upstreamAccessToken: token,
+      connectionId,
+      mode,
+      wrappedClientKey,
+    } = request.auth.extra;
 
     const supabase = this.supabaseService.createAuthenticatedClient(token);
     const {
@@ -76,68 +80,26 @@ export class McpTokenGuard implements CanActivate {
     if (!isAccessMode(mode)) {
       throw this.#unauthorized(response, 'connection');
     }
-    const connection: ActiveMcpConnection = {
-      id: connectionId,
-      clientId,
-      mode,
-      clientKey: this.encryption.unwrapSecret(wrappedClientKey),
-    };
+    const clientKey = this.encryption.unwrapSecret(wrappedClientKey);
     // No `request.user` yet: ClientKeyCleanupInterceptor cannot zero this key.
     try {
-      await this.encryption.ensureDekFor({
-        id: user.id,
-        clientKey: connection.clientKey,
-      });
+      await this.encryption.ensureDekFor({ id: user.id, clientKey });
     } catch {
-      connection.clientKey.fill(0);
+      clientKey.fill(0);
       throw this.#unauthorized(response, 'vault');
     }
 
-    request.user = {
-      ...toAuthenticatedUser(user, token),
-      clientKey: connection.clientKey,
-    };
+    request.user = { ...toAuthenticatedUser(user, token), clientKey };
     request.supabase = supabase;
-    request.mcpConnection = connection;
+    request.mcpConnection = { id: connectionId, mode };
     return true;
-  }
-
-  /** What `McpOAuthProvider.verifyAccessToken` found: a live grant, read once per request. */
-  #readBearer(request: McpRequest, response: Response) {
-    const auth = request.auth;
-    const {
-      userId,
-      upstreamAccessToken: token,
-      connectionId,
-      mode,
-      wrappedClientKey,
-    } = auth?.extra ?? {};
-    if (
-      !auth ||
-      auth.resource?.href !== this.#resourceUrl ||
-      !auth.clientId.startsWith('pulpe_') ||
-      typeof userId !== 'string' ||
-      typeof token !== 'string' ||
-      typeof connectionId !== 'string' ||
-      typeof wrappedClientKey !== 'string'
-    ) {
-      throw this.#unauthorized(response, 'invalid MCP authentication');
-    }
-    return {
-      token,
-      userId,
-      clientId: auth.clientId,
-      connectionId,
-      mode,
-      wrappedClientKey,
-    };
   }
 
   #unauthorized(response: Response, reason: string): UnauthorizedException {
     this.logger.warn({ reason }, 'MCP request rejected');
     response.setHeader(
       'WWW-Authenticate',
-      `Bearer resource_metadata="${getOAuthProtectedResourceMetadataUrl(new URL(this.#resourceUrl))}"`,
+      `Bearer resource_metadata="${getOAuthProtectedResourceMetadataUrl(this.oauth.resource)}"`,
     );
     // One generic message: the reason is logged, never leaked to the caller.
     return new UnauthorizedException('Unauthorized');

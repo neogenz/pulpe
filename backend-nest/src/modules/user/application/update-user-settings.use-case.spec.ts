@@ -93,7 +93,26 @@ describe('UpdateUserSettingsUseCase', () => {
     expect(mockRepo.updateSettings).not.toHaveBeenCalled();
   });
 
-  it.each(['courant', 'ancien', 'inconnu', null])(
+  it.each(['ancien', 'inconnu'])(
+    'refuses the archived or unknown default account %p with a 404 and writes nothing',
+    async (defaultAccountId) => {
+      const { mockRepo, useCase } = build();
+
+      await expect(
+        useCase.execute(
+          { defaultAccountId, payDayOfMonth: 5 },
+          createMockAuthenticatedUser(),
+        ),
+      ).rejects.toMatchObject({
+        code: 'ERR_ASSET_NOT_FOUND',
+        details: { id: defaultAccountId },
+        loggingContext: { operation: 'user.updateDefaultAccount' },
+      });
+      expect(mockRepo.updateSettings).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['courant', null])(
     'leaves default account %p to the repository',
     async (defaultAccountId) => {
       const { mockRepo, useCase } = build();

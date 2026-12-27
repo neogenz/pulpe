@@ -69,28 +69,31 @@ describe('HttpLinearIssueAdapter', () => {
   });
 
   it.each([
-    ['a non-2xx status', { message: 'nope' }, 500],
+    ['a non-2xx status', { message: 'nope' }, 500, 'responded 500'],
     [
       'GraphQL errors',
       { errors: [{ message: 'Argument Validation Error' }], data: null },
       200,
+      'did not create the issue',
     ],
     [
       'GraphQL errors beside data',
       { errors: [{ message: 'partial' }], ...created },
       200,
+      'did not create the issue',
     ],
     [
       'success false',
       { data: { issueCreate: { success: false, issue: null } } },
       200,
+      'did not create the issue',
     ],
-  ])('throws on %s', async (_, body, status) => {
+  ])('throws on %s', async (_, body, status, message) => {
     answer(body, status);
 
     await expect(
       adapterWith({ LINEAR_API_KEY: 'linear-test-key' }).createIssue(input),
-    ).rejects.toThrow();
+    ).rejects.toThrow(message);
   });
 
   it('throws when the request times out', async () => {

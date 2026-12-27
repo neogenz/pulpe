@@ -12,7 +12,7 @@ import type { LinearIssueReference } from './domain/account-deletion.entity';
 import { describeWithDatabase, ok } from '@/test/integration-harness';
 
 const stubPostHogAdapter = doubleOf<HttpPostHogPersonDeletionAdapter>({
-  deletePerson: async () => ({ ok: true, statusCode: 202 }),
+  deletePerson: async () => ({ ok: true }),
 });
 
 const deletedLinearIssues: LinearIssueReference[] = [];

@@ -21,7 +21,8 @@ import { AppVersionResponseDto } from './dto/app-version-swagger.dto';
  * Rate-limited by the global `UserThrottlerGuard` via the `public` throttler
  * (20 req/min/IP in prod). Response is cacheable for 5 minutes — version
  * values change rarely and an old cached payload is harmless. iOS values come
- * from `IosVersionGateService` (App Store-tracked), web values from env.
+ * from `IosVersionGateService` (App Store-tracked), the latest web version from
+ * the built artifact, the others from env.
  */
 @ApiTags('App')
 @Controller({ path: 'app', version: '1' })

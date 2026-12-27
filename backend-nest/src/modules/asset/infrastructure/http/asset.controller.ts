@@ -8,7 +8,6 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
-  UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -16,13 +15,10 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiNotFoundResponse,
   ApiBadRequestResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -57,17 +53,8 @@ import { RemoveAssetTransferUseCase } from '../../application/remove-asset-trans
 import { toAssetApi, toNetWorthApi } from '../mappers/asset.mapper';
 
 @ApiTags('Assets')
-@ApiBearerAuth()
 @Controller({ path: 'assets', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class AssetController {
   constructor(
     private readonly getNetWorthUseCase: GetNetWorthUseCase,

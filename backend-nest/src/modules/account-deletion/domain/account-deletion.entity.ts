@@ -20,5 +20,5 @@ export type LinearIssueDeletionResult =
 export type PostHogDeletionReason = 'disabled' | 'http_error' | 'timeout';
 
 export type PostHogDeletionResult =
-  | { ok: true; statusCode: number }
+  | { ok: true }
   | { ok: false; reason: PostHogDeletionReason; statusCode?: number };

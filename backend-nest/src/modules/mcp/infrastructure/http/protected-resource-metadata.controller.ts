@@ -4,9 +4,9 @@ import {
   VERSION_NEUTRAL,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { McpOAuthProvider } from '../oauth/mcp-oauth.provider';
 
 /**
  * RFC 9728 protected resource metadata. Lets a client discover the
@@ -19,24 +19,18 @@ import { SkipThrottle } from '@nestjs/throttler';
   version: VERSION_NEUTRAL,
 })
 export class ProtectedResourceMetadataController {
-  readonly #metadata: Record<string, unknown>;
-  readonly #enabled: boolean;
+  constructor(private readonly oauth: McpOAuthProvider) {}
 
-  constructor(config: ConfigService) {
-    this.#enabled = !!config.get<string>('MCP_UPSTREAM_CLIENT_ID');
-    const resource = new URL(config.getOrThrow<string>('MCP_RESOURCE_URL'));
-    this.#metadata = {
+  @Get()
+  root() {
+    if (!this.oauth.enabled) throw new NotFoundException();
+    const { resource } = this.oauth;
+    return {
       resource: resource.href,
       authorization_servers: [`${resource.origin}/`],
       bearer_methods_supported: ['header'],
       resource_name: 'Pulpe',
       scopes_supported: ['mcp'],
     };
-  }
-
-  @Get()
-  root() {
-    if (!this.#enabled) throw new NotFoundException();
-    return this.#metadata;
   }
 }

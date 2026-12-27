@@ -4,10 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
 import { UserInvariants } from '../domain/user.invariants';
-import type {
-  UpdateUserProfileInput,
-  UserProfile,
-} from '../domain/user.entity';
+import type { UpdateProfile, UserProfile } from '../domain/user.entity';
 
 @Injectable()
 export class UpdateUserProfileUseCase {
@@ -18,7 +15,7 @@ export class UpdateUserProfileUseCase {
   ) {}
 
   async execute(
-    input: UpdateUserProfileInput,
+    input: UpdateProfile,
     user: AuthenticatedUser,
   ): Promise<UserProfile> {
     UserInvariants.validateProfileUpdate(input);

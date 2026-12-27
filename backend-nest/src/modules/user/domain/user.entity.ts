@@ -1,48 +1,11 @@
-import type { SupportedCurrency, SupportedLocale } from 'pulpe-shared';
+import type { UserSettings as UserSettingsApi } from 'pulpe-shared';
 
-/**
- * Domain entity representing the public-facing profile derived from
- * Supabase auth user metadata. All fields are camelCase plain values.
- */
-export interface UserProfile {
-  id: string;
-  email: string;
-  firstName?: string;
-  lastName?: string;
-}
+export type {
+  UpdateProfile,
+  UpdateUserSettings,
+  UserProfile,
+} from 'pulpe-shared';
 
-/**
- * Domain entity representing the user's settings. Locale is application data
- * stored in `user_locale_preference`; legacy budget settings remain in Auth
- * metadata until their existing consumers are migrated separately.
- */
-export interface UserSettings {
-  payDayOfMonth: number | null;
-  currency: SupportedCurrency;
-  showCurrencySelector: boolean;
-  /** Interface language. Independent of `currency`, which drives amount formatting. */
-  locale?: SupportedLocale;
-  /** Asset attached to the movements created without an account (PUL-378). */
-  defaultAccountId: string | null;
-}
-
-/**
- * Patch applied when updating the user's name in `auth.users.user_metadata`.
- */
-export interface UpdateUserProfileInput {
-  firstName: string;
-  lastName: string;
-}
-
-/**
- * Partial patch applied when updating the user's settings. Fields left
- * undefined are not modified; `payDayOfMonth: null` clears it explicitly.
- */
-export interface UpdateUserSettingsInput {
-  payDayOfMonth?: number | null;
-  currency?: SupportedCurrency;
-  showCurrencySelector?: boolean;
-  locale?: SupportedLocale;
-  /** `null` removes the default account; an archived or foreign asset is refused. */
-  defaultAccountId?: string | null;
-}
+/** The keys the schema leaves optional for an older server are always set here. */
+export type UserSettings = UserSettingsApi &
+  Required<Pick<UserSettingsApi, 'payDayOfMonth' | 'defaultAccountId'>>;

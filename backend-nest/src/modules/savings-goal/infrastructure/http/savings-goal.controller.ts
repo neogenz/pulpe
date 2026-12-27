@@ -7,23 +7,14 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
-} from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto } from '@common/dto/response.dto';
 import {
   SavingsGoalCreateDto,
   SavingsGoalUpdateDto,
@@ -61,17 +52,8 @@ import {
 } from '../mappers/savings-goal.mapper';
 
 @ApiTags('Savings Goals')
-@ApiBearerAuth()
 @Controller({ path: 'savings-goals', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class SavingsGoalController {
   constructor(
     private readonly findAllUseCase: FindAllSavingsGoalsUseCase,

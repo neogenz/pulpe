@@ -5,7 +5,6 @@ import { SupabaseService } from '@modules/supabase/supabase.service';
 import type {
   McpActivity,
   NewMcpActivity,
-  McpActivityPage,
 } from '../../domain/mcp-activity.entity';
 
 /** Service-role table. A failed write is logged, never surfaced: the tool call already happened. */
@@ -39,14 +38,14 @@ export class SupabaseMcpActivityRepository {
   async listByConnection(
     userId: string,
     connectionId: string,
-    page: McpActivityPage,
+    limit: number,
   ): Promise<McpActivity[]> {
     const { data, error } = await this.#table()
       .select('tool, outcome, created_at')
       .eq('user_id', userId)
       .eq('connection_id', connectionId)
       .order('created_at', { ascending: false })
-      .limit(page.limit);
+      .limit(limit);
     if (error) {
       this.logger.warn(
         { operation: 'mcpActivity.list', userId },

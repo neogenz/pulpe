@@ -1,4 +1,4 @@
-import { expect, mock } from 'bun:test';
+import { mock } from 'bun:test';
 import type { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { CurrencyService } from '@modules/currency/currency.service';
@@ -60,23 +60,6 @@ export const createMockConfigService = (
   variables: Record<string, string | undefined>,
 ): ConfigService =>
   ({ get: (key: string) => variables[key] }) as unknown as ConfigService;
-
-// Simple test helpers
-export const expectErrorThrown = async (
-  promiseFunction: () => Promise<unknown>,
-  expectedErrorType: new (...args: any[]) => any,
-  expectedMessage?: string,
-): Promise<void> => {
-  try {
-    await promiseFunction();
-    throw new Error('Expected function to throw an error');
-  } catch (error) {
-    expect(error).toBeInstanceOf(expectedErrorType);
-    if (expectedMessage) {
-      expect((error as Error).message).toContain(expectedMessage);
-    }
-  }
-};
 
 /** Silent, and records its calls. */
 export const createMockPinoLogger = () => ({

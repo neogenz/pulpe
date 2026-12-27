@@ -5,39 +5,30 @@ import { createMockPinoLogger } from '@/test/test-mocks';
 
 function build() {
   const mockCreds = {
-    generateCredentials: mock(() => ({})),
-    createDemoUser: mock(async () => ({})),
-    signInDemoUser: mock(async () => ({})),
-    deleteUser: mock(async () => {}),
     listExpiredDemoUsers: mock(
       async (): Promise<{ id: string; email: string }[]> => [],
     ),
-    bulkDeleteUsers: mock(async () => ({
-      fulfilled: [] as string[],
-      rejected: [] as string[],
-    })),
+    bulkDeleteUsers: mock(async () => 0),
   };
+  const logger = createMockPinoLogger();
   const useCase = new CleanupExpiredDemoUsersUseCase(
     mockCreds as unknown as SupabaseDemoCredentialsAdapter,
-    createMockPinoLogger(),
+    logger,
   );
-  return { mockCreds, useCase };
+  return { mockCreds, useCase, logger };
 }
 
 describe('CleanupExpiredDemoUsersUseCase', () => {
   describe('execute - 24h retention policy', () => {
-    it('should only delete users older than 24 hours', async () => {
-      const { mockCreds, useCase } = build();
+    it('should only delete users older than 24 hours, and log the ones that remain', async () => {
+      const { mockCreds, useCase, logger } = build();
 
       const expiredUsers = [
         { id: 'user-1', email: 'demo-1@pulpe.app' },
         { id: 'user-2', email: 'demo-2@pulpe.app' },
       ];
       mockCreds.listExpiredDemoUsers = mock(async () => expiredUsers);
-      mockCreds.bulkDeleteUsers = mock(async () => ({
-        fulfilled: ['user-1', 'user-2'],
-        rejected: [],
-      }));
+      mockCreds.bulkDeleteUsers = mock(async () => 1);
 
       await useCase.execute();
 
@@ -48,6 +39,10 @@ describe('CleanupExpiredDemoUsersUseCase', () => {
         'user-1',
         'user-2',
       ]);
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.objectContaining({ total: 2, succeeded: 1, failed: 1 }),
+        'Demo users cleanup job completed',
+      );
     });
 
     it('should not call bulkDeleteUsers when no expired users exist', async () => {

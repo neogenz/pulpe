@@ -33,13 +33,13 @@ export class CleanupExpiredDemoUsersUseCase {
       }
 
       const userIds = expiredUsers.map((u) => u.id);
-      const { fulfilled, rejected } = await this.creds.bulkDeleteUsers(userIds);
+      const succeeded = await this.creds.bulkDeleteUsers(userIds);
 
       this.logger.info(
         {
-          total: expiredUsers.length,
-          succeeded: fulfilled.length,
-          failed: rejected.length,
+          total: userIds.length,
+          succeeded,
+          failed: userIds.length - succeeded,
           duration: Date.now() - startTime,
         },
         'Demo users cleanup job completed',

@@ -7,23 +7,14 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
-} from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto } from '@common/dto/response.dto';
 import {
   TagCreateDto,
   TagUpdateDto,
@@ -39,17 +30,8 @@ import { RemoveTagUseCase } from '../../application/remove-tag.use-case';
 import { GetTagHistoryUseCase } from '../../application/get-tag-history.use-case';
 
 @ApiTags('Tags')
-@ApiBearerAuth()
 @Controller({ path: 'tags', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class TagController {
   constructor(
     private readonly findAllUseCase: FindAllTagsUseCase,

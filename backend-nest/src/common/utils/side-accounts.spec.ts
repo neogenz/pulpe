@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { SideAccount } from 'pulpe-shared';
 import {
   assertAccountChoice,
+  assertAccountsForCreate,
   assertAccountsForUpdate,
   assertCounterpartChoice,
   type CounterpartChoice,
@@ -196,6 +197,7 @@ describe('the accounts of a line', () => {
       readOnce(load),
       { kind: 'expense', accountId: 'courant', assetId: 'chantier' },
       {},
+      async () => null,
     );
 
     expect(accountId).toBe('courant');
@@ -225,14 +227,18 @@ describe('the accounts of a line', () => {
     ).rejects.toMatchObject(refusedFor('this counterpart cannot be chosen'));
   });
 
-  it('leaves an absent account empty when the caller has no default', async () => {
-    expect(
-      await resolveAccountForCreate(
-        async () => accounts,
-        { kind: 'income' },
-        {},
-      ),
-    ).toBeNull();
+  it('checks the counterpart of a template line without any default account', async () => {
+    const create = (line: Parameters<typeof assertAccountsForCreate>[1]) =>
+      assertAccountsForCreate(async () => accounts, line, {});
+
+    await create({ kind: 'income' });
+    await create({ kind: 'saving', assetId: 'courant' });
+    await expect(
+      create({ kind: 'expense', accountId: 'ancien' }),
+    ).rejects.toMatchObject(refusedFor('this account cannot be chosen'));
+    await expect(
+      create({ kind: 'expense', assetId: 'courant' }),
+    ).rejects.toMatchObject(refusedFor('this counterpart cannot be chosen'));
   });
 
   it('checks a patched account against the counterpart the line keeps', async () => {

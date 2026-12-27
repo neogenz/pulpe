@@ -10,10 +10,7 @@ import {
 } from '@nestjs/throttler';
 import { PinoLogger, InjectPinoLogger } from 'nestjs-pino';
 import { Request } from 'express';
-import {
-  isRailwayProxyTrusted,
-  proxyClientIp,
-} from '@common/utils/proxy-client-ip';
+import { clientIp, isRailwayProxyTrusted } from '@common/utils/proxy-client-ip';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { isDemoPath, PUBLIC_THROTTLER_NAME } from '@config/throttler.config';
 import { resolveRequestUser } from './resolve-request-user';
@@ -116,20 +113,17 @@ export class UserThrottlerGuard extends ThrottlerGuard {
    * We deliberately do NOT read `X-Forwarded-For`: its entries can be
    * client-supplied, which would let an attacker rotate the throttle key and
    * defeat per-IP limits. When `X-Real-IP` is absent (local/dev, no proxy) we
-   * fall back to the base IP behaviour (`req.ip`).
+   * fall back to `req.ip`.
    *
    * The value is validated as a real IPv4/IPv6 address before use. Deployments
    * where the header is not proxy-controlled would otherwise hand the caller a
    * free throttle key: any arbitrary string becomes a brand-new empty bucket,
    * so per-IP caps could be rotated away one request at a time.
    */
-  async #getClientIpTracker(req: Request): Promise<string> {
-    const clientIp = isRailwayProxyTrusted(process.env.RAILWAY_ENVIRONMENT_NAME)
-      ? proxyClientIp(req)
-      : undefined;
-    if (clientIp) {
-      return clientIp;
-    }
-    return super.getTracker(req);
+  #getClientIpTracker(req: Request): string {
+    return clientIp(
+      req,
+      isRailwayProxyTrusted(process.env.RAILWAY_ENVIRONMENT_NAME),
+    )!;
   }
 }

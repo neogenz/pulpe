@@ -56,11 +56,11 @@ export class McpConnectionsController {
   async activity(
     @User() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: McpActivityQueryDto,
+    @Query() { limit }: McpActivityQueryDto,
   ): Promise<McpActivityListResponseDto> {
     return {
       success: true,
-      data: await this.activities.listByConnection(user.id, id, query),
+      data: await this.activities.listByConnection(user.id, id, limit),
     };
   }
 

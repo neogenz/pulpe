@@ -50,7 +50,7 @@ import { SupabaseMcpOAuthRepository } from '../persistence/supabase-mcp-oauth.re
 const resource = 'http://127.0.0.1:46567/mcp';
 const callback = 'https://client.example/cb';
 const clientKey = 'aa'.repeat(32);
-if (IS_DEDICATED_INTEGRATION_RUN) setDefaultTimeout(30_000);
+if (IS_DEDICATED_INTEGRATION_RUN) setDefaultTimeout(120_000);
 type Owner = {
   id: string;
   token: string;

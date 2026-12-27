@@ -79,7 +79,7 @@ export class McpController {
       try {
         const { text } = await this.callTool.execute(
           request.mcpConnection!,
-          tool.name,
+          tool,
           args,
         );
         return {

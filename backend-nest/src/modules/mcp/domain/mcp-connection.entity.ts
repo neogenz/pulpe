@@ -1,5 +1,8 @@
 import type { McpAccessMode } from 'pulpe-shared';
 
+/** What the Connections screen shows: never the key. */
+export type { McpConnection } from 'pulpe-shared';
+
 /** A grant written by the consent page: what an agent client may do with one user's vault. */
 export interface NewMcpConnection {
   readonly userId: string;
@@ -11,19 +14,8 @@ export interface NewMcpConnection {
   readonly wrappedClientKey: string;
 }
 
-/** An active grant between one user and one OAuth client. Key `(userId, clientId)`. */
+/** The live grant behind one `/mcp` request. */
 export interface ActiveMcpConnection {
   readonly id: string;
-  readonly clientId: string;
   readonly mode: McpAccessMode;
-  /** 32-byte vault key, already unwrapped. Zeroed by the caller after the request. */
-  readonly clientKey: Buffer;
-}
-
-/** What the Connections screen shows: never the key. */
-export interface McpConnectionSummary {
-  readonly id: string;
-  readonly clientName: string;
-  readonly mode: McpAccessMode;
-  readonly authorizedAt: string;
 }

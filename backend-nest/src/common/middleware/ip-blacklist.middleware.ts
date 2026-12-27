@@ -2,14 +2,13 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Request, Response, NextFunction } from 'express';
-import {
-  isRailwayProxyTrusted,
-  proxyClientIp,
-} from '@common/utils/proxy-client-ip';
+import { clientIp, isRailwayProxyTrusted } from '@common/utils/proxy-client-ip';
 
 @Injectable()
 export class IpBlacklistMiddleware implements NestMiddleware {
   readonly #blacklistedIps: Set<string>;
+  // Trust X-Real-IP only when Railway provenance is explicit. Outside Railway,
+  // a client can supply the header and must not be able to bypass the blacklist.
   readonly #trustRailwayProxy: boolean;
 
   constructor(
@@ -38,13 +37,10 @@ export class IpBlacklistMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     if (this.#blacklistedIps.size === 0) return next();
 
-    const clientIp = this.#extractIp(req);
+    const ip = clientIp(req, this.#trustRailwayProxy);
 
-    if (clientIp && this.#blacklistedIps.has(clientIp)) {
-      this.logger.warn(
-        { ip: clientIp, url: req.url },
-        'Blocked blacklisted IP',
-      );
+    if (ip && this.#blacklistedIps.has(ip)) {
+      this.logger.warn({ ip, url: req.url }, 'Blocked blacklisted IP');
       return res.status(403).json({
         statusCode: 403,
         code: 'IP_BLOCKED',
@@ -53,11 +49,5 @@ export class IpBlacklistMiddleware implements NestMiddleware {
     }
 
     return next();
-  }
-
-  // Trust X-Real-IP only when Railway provenance is explicit. Outside Railway,
-  // a client can supply the header and must not be able to bypass the blacklist.
-  #extractIp(req: Request): string | undefined {
-    return this.#trustRailwayProxy ? (proxyClientIp(req) ?? req.ip) : req.ip;
   }
 }

@@ -84,14 +84,14 @@ describe('HttpPostHogPersonDeletionAdapter', () => {
   });
 
   describe('successful calls', () => {
-    it('returns ok with 200 statusCode and posts the expected payload', async () => {
+    it('returns ok on a 200 and posts the expected payload', async () => {
       fetchMock = mock(async () => buildResponse(200));
       globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
       const { adapter } = build();
 
       const result = await adapter.deletePerson(DISTINCT_ID);
 
-      expect(result).toEqual({ ok: true, statusCode: 200 });
+      expect(result).toEqual({ ok: true });
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [
         string,
@@ -111,14 +111,17 @@ describe('HttpPostHogPersonDeletionAdapter', () => {
       expect(calledInit.signal).toBeDefined();
     });
 
-    it('returns ok with 202 statusCode when PostHog accepts asynchronously', async () => {
+    it('returns ok when PostHog accepts asynchronously', async () => {
       fetchMock = mock(async () => buildResponse(202));
       globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
-      const { adapter } = build();
+      const { adapter, logger } = build();
 
       const result = await adapter.deletePerson(DISTINCT_ID);
 
-      expect(result).toEqual({ ok: true, statusCode: 202 });
+      expect(result).toEqual({ ok: true });
+      expect(logger.info.mock.calls).toEqual([
+        [{ statusCode: 202 }, 'PostHog person deletion accepted'],
+      ]);
     });
   });
 
@@ -130,9 +133,14 @@ describe('HttpPostHogPersonDeletionAdapter', () => {
 
       const result = await adapter.deletePerson(DISTINCT_ID);
 
-      expect(result).toEqual({ ok: true, statusCode: 404 });
+      expect(result).toEqual({ ok: true });
       expect(logger.warn).not.toHaveBeenCalled();
-      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info.mock.calls).toEqual([
+        [
+          { distinctId: DISTINCT_ID, statusCode: 404 },
+          'PostHog person not found — nothing to delete (soft success)',
+        ],
+      ]);
     });
 
     it('returns http_error when PostHog responds 401', async () => {

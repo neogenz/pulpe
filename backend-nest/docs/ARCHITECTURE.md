@@ -94,7 +94,6 @@ A class is injected by its own type, as above: no Symbol token, no interface for
 
 - A consumer that must see less than the class offers types the parameter with `Pick<Class, 'method'>` and adds `@Inject(Class)`.
 - A token stays only to hide something (`ENCRYPTION_PORT`, `OAUTH_AUTHORIZATION_PORT`, and `STATEMENT_PARSER`, which hides the bank file format) or when there is no class to name (`CLOCK` is a function, `MCP_TOOLS` is a list). Those interfaces live in `domain/ports/`.
-- In a spec, `doubleOf<Class>({ ... })` from `@/test/test-mocks` types a double of a class with private members.
 
 A repository lives in `infrastructure/persistence/supabase-<domain>.repository.ts`, injects `AuthenticatedSupabaseProvider` + `ENCRYPTION_PORT`, decrypts on read, encrypts on write — use cases never see ciphertext.
 
@@ -130,11 +129,15 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 ```
 backend-nest/src/common/
 ├── guards/          # AuthGuard — stores user + supabase in CLS
-├── decorators/      # @User(), and the guard switches (@SkipClientKey(), ...)
+├── decorators/      # @User(), @RequiresSignedInUser(), and the guard switches (@SkipClientKey(), ...)
 ├── interceptors/    # Client-key cleanup
+├── middleware/      # IP blacklist, maintenance mode, response logging
 ├── filters/         # GlobalExceptionFilter — only place logger.error is called
 ├── exceptions/      # BusinessException
 ├── constants/       # ERROR_DEFINITIONS
+├── dto/             # Error and delete responses
+├── services/        # TurnstileService
+├── utils/           # Functions shared by several modules
 └── logger.ts        # InfoLogger type
 ```
 
