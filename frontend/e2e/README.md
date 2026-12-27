@@ -6,7 +6,6 @@ L'authentification et l'API sont simulées : la suite ne demande ni backend ni c
 
 ```bash
 pnpm test:e2e                                               # toute la suite
-pnpm test:e2e --project="Feature Tests (Mocked)"            # les fonctionnalités seules
 pnpm test:e2e --grep "scénario"                             # un sous-ensemble
 pnpm test:e2e:ui                                            # mode interactif
 ```
@@ -35,5 +34,4 @@ dans un test (`mockJson(page, url, json)`) prend le dessus.
 
 ## CI
 
-La CI lance les projets `Critical User Journeys (Mocked)` (`tests/critical-path/`, chaque
-test simule sa session) et `Feature Tests (Mocked)` (`tests/features/`).
+La CI lance toute la suite avec `pnpm test:e2e`.

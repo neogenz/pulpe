@@ -67,7 +67,6 @@ export class PostHogService implements OnDestroy {
     }
   }
 
-  readonly isInitialized = this.#isInitialized.asReadonly();
   readonly diagnosticSharingEnabled =
     this.#diagnosticSharingEnabled.asReadonly();
   readonly isEnabled = computed(() => {

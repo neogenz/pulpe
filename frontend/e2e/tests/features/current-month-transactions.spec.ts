@@ -224,54 +224,9 @@ test.describe('Current Month Transactions', () => {
       }
     });
 
-    // Mock GET /budgets/:id (called after optimistic update)
-    await authenticatedPage.route('**/api/v1/budgets/' + budgetId, (route) => {
-      if (route.request().url().includes('/details')) {
-        void route.fallback();
-        return;
-      }
-      void route.fulfill({
-        json: {
-          success: true,
-          data: {
-            id: budgetId,
-            month: currentMonth,
-            year: currentYear,
-            userId: TEST_UUIDS.USER_1,
-            rollover: 0,
-          },
-        },
-      });
-    });
-
     await currentMonthPage.goto();
 
-    // Open the adaptive transaction surface via FAB
-    await authenticatedPage.getByTestId('add-transaction-fab').click();
-
-    // Fill the transaction form
-    const form = authenticatedPage.getByTestId('transaction-form');
-    await expect(form).toBeVisible();
-
-    // Wait for the surface opening animation and initial focus to settle
-    const amountInput = authenticatedPage.locator(
-      '[data-testid="transaction-form"] [data-testid="amount-input-value"]',
-    );
-    await expect(amountInput).toBeFocused();
-
-    await amountInput.fill('15');
-    await authenticatedPage
-      .getByTestId('transaction-description-input')
-      .clear();
-    await authenticatedPage
-      .getByTestId('transaction-description-input')
-      .fill('Cafe');
-
-    // Submit
-    await authenticatedPage.getByTestId('transaction-submit-button').click();
-
-    // The transaction surface should close
-    await expect(form).toBeHidden();
+    await currentMonthPage.addTransaction('15', 'Cafe');
 
     // Transaction should appear in the recent transactions block
     const recentTransactions = authenticatedPage.getByTestId(
@@ -335,26 +290,6 @@ test.describe('Current Month Transactions', () => {
       } else {
         void route.fallback();
       }
-    });
-
-    // Mock GET /budgets/:id
-    await authenticatedPage.route('**/api/v1/budgets/' + budgetId, (route) => {
-      if (route.request().url().includes('/details')) {
-        void route.fallback();
-        return;
-      }
-      void route.fulfill({
-        json: {
-          success: true,
-          data: {
-            id: budgetId,
-            month: currentMonth,
-            year: currentYear,
-            userId: TEST_UUIDS.USER_1,
-            rollover: 0,
-          },
-        },
-      });
     });
 
     await currentMonthPage.goto();

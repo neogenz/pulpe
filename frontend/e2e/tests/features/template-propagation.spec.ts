@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { TemplateLinesPropagationSummary } from 'pulpe-shared';
 import { test, expect } from '../../fixtures/test-fixtures';
 import { TEST_CONFIG } from '../../config/test-config';
 import { TEST_UUIDS } from '../../helpers/api-mocks';
@@ -53,17 +54,15 @@ test.describe('Template propagation choices', () => {
     await amountInput.fill('5100');
   }
 
-  test('should keep changes on template only when propagation is skipped', async ({
-    authenticatedPage,
-  }) => {
+  /** Saves the new amount of the « Salaire » line, and returns the bodies sent. */
+  async function acceptLineAdjustment(
+    page: Page,
+    propagation: TemplateLinesPropagationSummary,
+  ): Promise<unknown[]> {
     const capturedBodies: unknown[] = [];
-
-    await mockTemplateUsageAsActive(authenticatedPage);
-    await authenticatedPage.route(bulkOperationsEndpoint, async (route) => {
-      const body = route.request().postDataJSON();
-      capturedBodies.push(body);
-
-      await route.fulfill({
+    await page.route(bulkOperationsEndpoint, (route) => {
+      capturedBodies.push(route.request().postDataJSON());
+      return route.fulfill({
         json: {
           success: true,
           data: {
@@ -83,14 +82,22 @@ test.describe('Template propagation choices', () => {
               },
             ],
             deleted: [],
-            propagation: {
-              mode: 'template-only',
-              affectedBudgetIds: [],
-              affectedBudgetsCount: 0,
-            },
+            propagation,
           },
         },
       });
+    });
+    return capturedBodies;
+  }
+
+  test('should keep changes on template only when propagation is skipped', async ({
+    authenticatedPage,
+  }) => {
+    await mockTemplateUsageAsActive(authenticatedPage);
+    const capturedBodies = await acceptLineAdjustment(authenticatedPage, {
+      mode: 'template-only',
+      affectedBudgetIds: [],
+      affectedBudgetsCount: 0,
     });
 
     await openEditDialog(authenticatedPage);
@@ -121,41 +128,11 @@ test.describe('Template propagation choices', () => {
   test('should propagate changes to future budgets when requested', async ({
     authenticatedPage,
   }) => {
-    const capturedBodies: unknown[] = [];
-
     await mockTemplateUsageAsActive(authenticatedPage);
-    await authenticatedPage.route(bulkOperationsEndpoint, async (route) => {
-      const body = route.request().postDataJSON();
-      capturedBodies.push(body);
-
-      await route.fulfill({
-        json: {
-          success: true,
-          data: {
-            created: [],
-            updated: [
-              {
-                id: TEST_UUIDS.LINE_1,
-                templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-                savingsGoalId: null,
-                name: 'Salaire',
-                amount: 5200,
-                kind: 'income',
-                recurrence: 'fixed',
-                description: '',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              },
-            ],
-            deleted: [],
-            propagation: {
-              mode: 'propagate',
-              affectedBudgetIds: [TEST_UUIDS.BUDGET_2],
-              affectedBudgetsCount: 1,
-            },
-          },
-        },
-      });
+    const capturedBodies = await acceptLineAdjustment(authenticatedPage, {
+      mode: 'propagate',
+      affectedBudgetIds: [TEST_UUIDS.BUDGET_2],
+      affectedBudgetsCount: 1,
     });
 
     await openEditDialog(authenticatedPage);

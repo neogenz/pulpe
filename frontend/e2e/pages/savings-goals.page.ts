@@ -1,4 +1,5 @@
 import { type Locator, type Page, expect } from '@playwright/test';
+import { normalizeAmount } from '../utils/amount';
 
 /**
  * Savings-goal detail screen: the balance, the withdrawal history and the
@@ -96,15 +97,4 @@ export class SavingsGoalsPage {
   async confirmDeletion(): Promise<void> {
     await this.page.getByTestId('goal-deletion-confirm').click();
   }
-}
-
-/**
- * Swiss grouping uses an apostrophe (`10’000`) that no test should have to
- * spell; the separator is a formatting concern, the digits are the assertion.
- */
-function normalizeAmount(text: string): string {
-  return text
-    .replace(/[\u2019\u0027\u2018\u202F\u00A0]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }

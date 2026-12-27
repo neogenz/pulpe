@@ -1,5 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -13,13 +11,15 @@ import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { MoneyCache } from '@core/cache/money-cache';
 import { ApiError } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   createMockBudget,
   createMockBudgetDetails,
-} from '../../../../testing/mock-factories';
+} from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
+import { settled } from '@app/testing/settled';
 
 /**
  * PUL-361 — "Supprimer ce mois". The store owns the future-month gate and the
@@ -38,15 +38,6 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
       savingsWithdrawalForecasts: 0,
       savingsWithdrawalMovements: 0,
     },
-  };
-
-  const flush = async (ready: () => boolean): Promise<void> => {
-    // The system clock is frozen, so poll by attempts rather than by elapsed time.
-    for (let attempt = 0; attempt < 200; attempt++) {
-      if (ready()) return;
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    throw new Error('store did not stabilize in time');
   };
 
   /** Today is frozen, and the store is built after it, so the live period is fixed. */
@@ -88,8 +79,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         { provide: BudgetApi, useValue: budgetApi },
@@ -107,30 +97,14 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
             payDayOfMonth: signal(options.payDay),
           },
         },
-        {
-          provide: ApplicationConfiguration,
-          useValue: {
-            backendApiUrl: vi
-              .fn()
-              .mockReturnValue('http://localhost:3000/api/v1'),
-          },
-        },
-        {
-          provide: PostHogService,
-          useValue: {
-            captureException: vi.fn(),
-            isInitialized: vi.fn(() => ({ value: true })),
-            isEnabled: vi.fn(() => ({ value: true })),
-            isFeatureEnabled: vi.fn(() => false),
-          },
-        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
 
     const store = TestBed.inject(BudgetDetailsStore);
     store.setBudgetId(VIEWED_ID);
     TestBed.tick();
-    await flush(() => store.budgetDetails() !== null);
+    await settled();
     return {
       store,
       budgetApi,
@@ -177,8 +151,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
       vi.setSystemTime(OCT_20_2026);
       TestBed.configureTestingModule({
         providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
+          ...provideApiForTest(),
           BudgetDetailsStore,
           TransactionImportApi,
           {
@@ -198,23 +171,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
             provide: UserSettingsStore,
             useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
           },
-          {
-            provide: ApplicationConfiguration,
-            useValue: {
-              backendApiUrl: vi
-                .fn()
-                .mockReturnValue('http://localhost:3000/api/v1'),
-            },
-          },
-          {
-            provide: PostHogService,
-            useValue: {
-              captureException: vi.fn(),
-              isInitialized: vi.fn(() => ({ value: true })),
-              isEnabled: vi.fn(() => ({ value: true })),
-              isFeatureEnabled: vi.fn(() => false),
-            },
-          },
+          { provide: PostHogService, useValue: createMockPostHogService() },
         ],
       });
 

@@ -9,20 +9,8 @@ import {
   inject,
 } from '@angular/core';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
+import { isApiError } from '@core/api/api-error';
 import { StateCard } from '@ui/state-card/state-card';
-
-function isApiErrorWithStatus(err: unknown, status: number): boolean {
-  if (!err || typeof err !== 'object') return false;
-  if ('status' in err && (err as Record<string, unknown>)['status'] === status)
-    return true;
-  if ('error' in err) {
-    const nested = (err as Record<string, unknown>)['error'];
-    if (nested && typeof nested === 'object' && 'statusCode' in nested) {
-      return (nested as Record<string, unknown>)['statusCode'] === status;
-    }
-  }
-  return false;
-}
 
 @Component({
   selector: 'pulpe-templates-error',
@@ -63,9 +51,10 @@ export class TemplatesError {
   readonly retryCountdown = signal(0);
   readonly retryDisabled = computed(() => this.retryCountdown() > 0);
 
-  readonly isRateLimited = computed(() =>
-    isApiErrorWithStatus(this.error(), 429),
-  );
+  readonly isRateLimited = computed(() => {
+    const error = this.error();
+    return isApiError(error) && error.status === 429;
+  });
 
   readonly #rateLimitTitle = this.#transloco.translate(
     'template.rateLimitTitle',

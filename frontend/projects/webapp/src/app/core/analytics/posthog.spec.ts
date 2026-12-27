@@ -154,7 +154,7 @@ describe('PostHogService', () => {
         save_referrer: false,
       }),
     );
-    expect(service.isInitialized()).toBe(true);
+    expect(service.canCapture()).toBe(true);
     expect(posthog.register).toHaveBeenCalledWith(
       expect.objectContaining({
         environment: 'test',

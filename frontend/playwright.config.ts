@@ -21,6 +21,7 @@ export default defineConfig({
       ]
     : [['list'], ['html', { open: 'never' }]],
   use: {
+    ...devices['Desktop Chrome'],
     baseURL: 'http://localhost:4200',
     // The app resolves its language from the browser when nothing is stored.
     // The specs assert literal French copy, so a runner
@@ -39,19 +40,6 @@ export default defineConfig({
   },
 
   testDir: './e2e',
-
-  projects: [
-    {
-      name: 'Critical User Journeys (Mocked)',
-      testMatch: '**/critical-path/**/*.spec.ts',
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'Feature Tests (Mocked)',
-      testMatch: '**/features/**/*.spec.ts',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
 
   webServer: {
     command: 'DOTENV_CONFIG_PATH=.env.e2e pnpm run start:ci',

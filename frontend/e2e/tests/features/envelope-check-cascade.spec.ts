@@ -1,517 +1,202 @@
+import type { Page } from '@playwright/test';
+import type { BudgetLine, Transaction } from 'pulpe-shared';
 import { test, expect } from '../../fixtures/test-fixtures';
 import {
-  createBudgetDetailsMock,
   createBudgetLineMock,
+  createBudgetLineResponseMock,
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
-import { mockJson } from '../../utils/api';
+import { mockMonth } from '../../utils/api';
 import { seedStorage } from '../../utils/auth-bypass';
 
-test.describe('Envelope Check/Uncheck Cascade', () => {
-  const budgetId = TEST_UUIDS.BUDGET_1;
+const BUDGET_ID = TEST_UUIDS.BUDGET_1;
+const GROCERIES_ID = TEST_UUIDS.LINE_2;
+const CHECKED_AT = '2025-01-15T12:00:00Z';
+const CASCADE_QUESTION = 'Pointer aussi les mouvements ?';
 
+const salary = createBudgetLineMock(TEST_UUIDS.LINE_1, BUDGET_ID, {
+  name: 'Salaire',
+  amount: 5000,
+  kind: 'income',
+});
+const groceries = createBudgetLineMock(GROCERIES_ID, BUDGET_ID, {
+  name: 'Courses',
+  amount: 500,
+});
+const supermarket = createTransactionMock(TEST_UUIDS.TRANSACTION_1, BUDGET_ID, {
+  name: 'Supermarché',
+  amount: 100,
+  budgetLineId: GROCERIES_ID,
+});
+
+/** Flips the check of the « Courses » envelope, or checks its movements, and keeps it in the month. */
+async function acceptChecks(
+  page: Page,
+  month: { budgetLines: BudgetLine[]; transactions: Transaction[] },
+): Promise<void> {
+  const endpoint = `**/api/v1/budget-lines/${GROCERIES_ID}`;
+  await page.route(`${endpoint}/toggle-check`, (route) => {
+    const line = month.budgetLines.find(({ id }) => id === GROCERIES_ID)!;
+    const saved = { ...line, checkedAt: line.checkedAt ? null : CHECKED_AT };
+    month.budgetLines = month.budgetLines.map((each) =>
+      each === line ? saved : each,
+    );
+    return route.fulfill({
+      status: 201,
+      json: createBudgetLineResponseMock(saved),
+    });
+  });
+  await page.route(`${endpoint}/check-transactions`, (route) => {
+    const isInEnvelope = (each: Transaction) =>
+      each.budgetLineId === GROCERIES_ID;
+    month.transactions = month.transactions.map((each) =>
+      isInEnvelope(each) ? { ...each, checkedAt: CHECKED_AT } : each,
+    );
+    return route.fulfill({
+      json: { success: true, data: month.transactions.filter(isInEnvelope) },
+    });
+  });
+}
+
+const waitForPost = (
+  page: Page,
+  action: 'toggle-check' | 'check-transactions',
+) =>
+  page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      request.url().includes(`/budget-lines/${GROCERIES_ID}/${action}`),
+  );
+
+const groceriesCheck = (page: Page) =>
+  page.getByTestId(`toggle-check-${GROCERIES_ID}`);
+
+/** Flips the check, then waits for the server: the screen changes before it answers. */
+async function flipCheckAndWaitForAnswer(page: Page): Promise<void> {
+  const sent = waitForPost(page, 'toggle-check');
+  await groceriesCheck(page).click();
+  await (await sent).response();
+}
+
+/** By default the page hides what is already checked. */
+const showCheckedItems = (page: Page) =>
+  seedStorage(page, 'pulpe-budget-show-only-unchecked', false);
+
+test.describe('Envelope Check/Uncheck Cascade', () => {
   test('should check envelope without transactions directly (no cascade dialog)', async ({
-    authenticatedPage,
+    authenticatedPage: page,
     budgetDetailsPage,
   }) => {
-    const uncheckedLine = createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-      name: 'Courses',
-      amount: 500,
-      kind: 'expense',
-      checkedAt: null,
-    });
+    await acceptChecks(page, await mockMonth(page, [salary, groceries]));
+    await budgetDetailsPage.goto(BUDGET_ID);
 
-    const checkedLine = {
-      ...uncheckedLine,
-      checkedAt: '2025-01-15T12:00:00Z',
-      updatedAt: '2025-01-15T12:00:00Z',
-    };
+    const toggled = waitForPost(page, 'toggle-check');
+    await groceriesCheck(page).click();
 
-    // No transactions allocated to this envelope
-    const mockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-        }),
-        uncheckedLine,
-      ],
-    });
-
-    await mockJson(
-      authenticatedPage,
-      '**/api/v1/budgets/*/details',
-      mockResponse,
-    );
-
-    const togglePromise = authenticatedPage.waitForRequest(
-      (req) =>
-        req.url().includes(`/budget-lines/${TEST_UUIDS.LINE_1}/toggle-check`) &&
-        req.method() === 'POST',
-    );
-
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_1}/toggle-check`,
-      (route) => {
-        void route.fulfill({
-          status: 201,
-          json: { success: true, data: checkedLine },
-        });
-      },
-    );
-
-    await budgetDetailsPage.goto(budgetId);
-
-    const toggle = authenticatedPage.getByTestId(
-      `toggle-check-${TEST_UUIDS.LINE_1}`,
-    );
-    await expect(toggle).toBeVisible();
-    await toggle.click();
-
-    // No cascade dialog should appear - toggle-check is called directly
-    await togglePromise;
-
-    // Verify no dialog appeared
-    await expect(
-      authenticatedPage.getByText('Pointer aussi les mouvements ?'),
-    ).not.toBeVisible();
+    await toggled;
+    await expect(page.getByText(CASCADE_QUESTION)).not.toBeVisible();
   });
 
   test('should uncheck a checked envelope via toggle switch', async ({
-    authenticatedPage,
+    authenticatedPage: page,
     budgetDetailsPage,
   }) => {
-    const checkedLine = createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-      name: 'Courses',
-      amount: 500,
-      kind: 'expense',
-      checkedAt: '2025-01-15T12:00:00Z',
-    });
-
-    const uncheckedLine = {
-      ...checkedLine,
-      checkedAt: null,
-      updatedAt: '2025-01-16T12:00:00Z',
-    };
-
-    // By default isShowingOnlyUnchecked is true, so we need to disable it
-    // to see checked items. StorageService uses versioned format.
-    await seedStorage(
-      authenticatedPage,
-      'pulpe-budget-show-only-unchecked',
-      false,
+    await showCheckedItems(page);
+    await acceptChecks(
+      page,
+      await mockMonth(page, [salary, { ...groceries, checkedAt: CHECKED_AT }]),
     );
+    await budgetDetailsPage.goto(BUDGET_ID);
+    const checkSwitch = groceriesCheck(page).getByRole('switch');
+    await expect(checkSwitch).toBeChecked();
 
-    const initialMockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-        }),
-        checkedLine,
-      ],
-    });
+    await flipCheckAndWaitForAnswer(page);
 
-    const updatedMockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-        }),
-        uncheckedLine,
-      ],
-    });
-
-    let toggled = false;
-    await mockJson(authenticatedPage, '**/api/v1/budgets/*/details', () =>
-      toggled ? updatedMockResponse : initialMockResponse,
-    );
-
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_1}/toggle-check`,
-      (route) => {
-        toggled = true;
-        void route.fulfill({
-          status: 201,
-          json: { success: true, data: uncheckedLine },
-        });
-      },
-    );
-
-    await budgetDetailsPage.goto(budgetId);
-
-    const toggle = authenticatedPage.getByTestId(
-      `toggle-check-${TEST_UUIDS.LINE_1}`,
-    );
-    await expect(toggle).toBeVisible();
-
-    // Verify it starts checked
-    const switchElement = toggle.getByRole('switch');
-    await expect(switchElement).toBeChecked();
-
-    // Click to uncheck and wait for the full API round-trip
-    await Promise.all([
-      authenticatedPage.waitForResponse(
-        (resp) =>
-          resp
-            .url()
-            .includes(`/budget-lines/${TEST_UUIDS.LINE_1}/toggle-check`) &&
-          resp.request().method() === 'POST',
-      ),
-      toggle.click(),
-    ]);
-
-    // Verify it becomes unchecked
-    await expect(switchElement).not.toBeChecked();
+    await expect(checkSwitch).not.toBeChecked();
   });
 
   test('should update pointés count when checking an envelope', async ({
-    authenticatedPage,
+    authenticatedPage: page,
     budgetDetailsPage,
   }) => {
-    // Setup: 5 items total (3 lines + 2 transactions), 2 already checked
-    const mockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-          checkedAt: '2025-01-10T12:00:00Z',
-        }),
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Courses',
-          amount: 500,
-          kind: 'expense',
-          checkedAt: null,
-        }),
-        createBudgetLineMock(TEST_UUIDS.LINE_3, budgetId, {
-          name: 'Loisirs',
-          amount: 200,
-          kind: 'expense',
-          checkedAt: null,
-        }),
-      ],
-      transactions: [
-        createTransactionMock(TEST_UUIDS.TRANSACTION_1, budgetId, {
-          name: 'Supermarché',
-          amount: 100,
-          kind: 'expense',
-          budgetLineId: TEST_UUIDS.LINE_2,
-          checkedAt: '2025-01-12T12:00:00Z',
-        }),
-        createTransactionMock(TEST_UUIDS.TRANSACTION_2, budgetId, {
-          name: 'Café',
-          amount: 20,
-          kind: 'expense',
-          budgetLineId: null,
-          checkedAt: null,
-        }),
-      ],
-    });
-
-    const checkedLine2 = createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-      name: 'Courses',
-      amount: 500,
-      kind: 'expense',
-      checkedAt: '2025-01-15T12:00:00Z',
-    });
-
-    const updatedMockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-          checkedAt: '2025-01-10T12:00:00Z',
-        }),
-        checkedLine2,
-        createBudgetLineMock(TEST_UUIDS.LINE_3, budgetId, {
-          name: 'Loisirs',
-          amount: 200,
-          kind: 'expense',
-          checkedAt: null,
-        }),
-      ],
-      transactions: [
-        createTransactionMock(TEST_UUIDS.TRANSACTION_1, budgetId, {
-          name: 'Supermarché',
-          amount: 100,
-          kind: 'expense',
-          budgetLineId: TEST_UUIDS.LINE_2,
-          checkedAt: '2025-01-12T12:00:00Z',
-        }),
-        createTransactionMock(TEST_UUIDS.TRANSACTION_2, budgetId, {
-          name: 'Café',
-          amount: 20,
-          kind: 'expense',
-          budgetLineId: null,
-          checkedAt: null,
-        }),
-      ],
-    });
-
-    // Show all items (not just unchecked). StorageService uses versioned format.
-    await seedStorage(
-      authenticatedPage,
-      'pulpe-budget-show-only-unchecked',
-      false,
+    await showCheckedItems(page);
+    await acceptChecks(
+      page,
+      await mockMonth(
+        page,
+        [
+          { ...salary, checkedAt: CHECKED_AT },
+          groceries,
+          createBudgetLineMock(TEST_UUIDS.LINE_3, BUDGET_ID, {
+            name: 'Loisirs',
+            amount: 200,
+          }),
+        ],
+        [
+          { ...supermarket, checkedAt: CHECKED_AT },
+          createTransactionMock(TEST_UUIDS.TRANSACTION_2, BUDGET_ID, {
+            name: 'Café',
+            amount: 20,
+          }),
+        ],
+      ),
     );
-
-    let toggled = false;
-    await mockJson(authenticatedPage, '**/api/v1/budgets/*/details', () =>
-      toggled ? updatedMockResponse : mockResponse,
-    );
-
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`,
-      (route) => {
-        toggled = true;
-        void route.fulfill({
-          status: 201,
-          json: { success: true, data: checkedLine2 },
-        });
-      },
-    );
-
-    await budgetDetailsPage.goto(budgetId);
-
-    // Verify initial pointés count: 2 sur 5 (Salaire + Supermarché checked)
-    const summary = authenticatedPage.getByTestId(
-      'budget-items-checking-summary',
-    );
-    await expect(summary).toBeVisible();
+    await budgetDetailsPage.goto(BUDGET_ID);
+    const summary = page.getByTestId('budget-items-checking-summary');
     await expect(summary).toContainText('2 sur 5 pointés');
 
-    // Check the "Courses" envelope and wait for the full API round-trip
-    const toggle = authenticatedPage.getByTestId(
-      `toggle-check-${TEST_UUIDS.LINE_2}`,
-    );
-    await Promise.all([
-      authenticatedPage.waitForResponse(
-        (resp) =>
-          resp
-            .url()
-            .includes(`/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`) &&
-          resp.request().method() === 'POST',
-      ),
-      toggle.click(),
-    ]);
+    await flipCheckAndWaitForAnswer(page);
 
-    // Verify updated count: 3 sur 5
     await expect(summary).toContainText('3 sur 5 pointés');
   });
 
   test('should show cascade confirmation when checking envelope with unchecked transactions', async ({
-    authenticatedPage,
+    authenticatedPage: page,
     budgetDetailsPage,
   }) => {
-    const mockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-        }),
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Courses',
-          amount: 500,
-          kind: 'expense',
-          checkedAt: null,
-        }),
-      ],
-      transactions: [
-        createTransactionMock(TEST_UUIDS.TRANSACTION_1, budgetId, {
-          name: 'Supermarché',
-          amount: 100,
-          kind: 'expense',
-          budgetLineId: TEST_UUIDS.LINE_2,
-          checkedAt: null,
-        }),
-        createTransactionMock(TEST_UUIDS.TRANSACTION_2, budgetId, {
-          name: 'Boulangerie',
-          amount: 30,
-          kind: 'expense',
-          budgetLineId: TEST_UUIDS.LINE_2,
-          checkedAt: null,
-        }),
-      ],
+    const bakery = createTransactionMock(TEST_UUIDS.TRANSACTION_2, BUDGET_ID, {
+      name: 'Boulangerie',
+      amount: 30,
+      budgetLineId: GROCERIES_ID,
     });
-
-    await mockJson(
-      authenticatedPage,
-      '**/api/v1/budgets/*/details',
-      mockResponse,
+    await acceptChecks(
+      page,
+      await mockMonth(page, [salary, groceries], [supermarket, bakery]),
     );
+    await budgetDetailsPage.goto(BUDGET_ID);
 
-    const checkedLine = createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-      name: 'Courses',
-      amount: 500,
-      kind: 'expense',
-      checkedAt: '2025-01-15T12:00:00Z',
-    });
+    const cascaded = waitForPost(page, 'check-transactions');
+    await groceriesCheck(page).click();
+    await expect(page.getByText(CASCADE_QUESTION)).toBeVisible();
+    await page.getByTestId('confirmation-confirm-button').click();
 
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`,
-      (route) => {
-        void route.fulfill({
-          status: 201,
-          json: { success: true, data: checkedLine },
-        });
-      },
-    );
-
-    // Mock cascade check-transactions endpoint
-    const cascadePromise = authenticatedPage.waitForRequest(
-      (req) =>
-        req
-          .url()
-          .includes(`/budget-lines/${TEST_UUIDS.LINE_2}/check-transactions`) &&
-        req.method() === 'POST',
-    );
-
-    const checkedTx1 = createTransactionMock(
-      TEST_UUIDS.TRANSACTION_1,
-      budgetId,
-      {
-        name: 'Supermarché',
-        amount: 100,
-        kind: 'expense',
-        budgetLineId: TEST_UUIDS.LINE_2,
-        checkedAt: '2025-01-15T12:00:00Z',
-      },
-    );
-    const checkedTx2 = createTransactionMock(
-      TEST_UUIDS.TRANSACTION_2,
-      budgetId,
-      {
-        name: 'Boulangerie',
-        amount: 30,
-        kind: 'expense',
-        budgetLineId: TEST_UUIDS.LINE_2,
-        checkedAt: '2025-01-15T12:00:00Z',
-      },
-    );
-
-    await mockJson(
-      authenticatedPage,
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/check-transactions`,
-      {
-        success: true,
-        data: [checkedTx1, checkedTx2],
-      },
-    );
-
-    await budgetDetailsPage.goto(budgetId);
-
-    // Click the toggle for the envelope with unchecked transactions
-    const toggle = authenticatedPage.getByTestId(
-      `toggle-check-${TEST_UUIDS.LINE_2}`,
-    );
-    await toggle.click();
-
-    // Confirmation dialog should appear
-    await expect(
-      authenticatedPage.getByText('Pointer aussi les mouvements ?'),
-    ).toBeVisible();
-
-    // Confirm cascade
-    await authenticatedPage.getByTestId('confirmation-confirm-button').click();
-
-    // Verify cascade API was called
-    await cascadePromise;
+    await cascaded;
   });
 
   test('should check only envelope when declining cascade confirmation', async ({
-    authenticatedPage,
+    authenticatedPage: page,
     budgetDetailsPage,
   }) => {
-    const mockResponse = createBudgetDetailsMock(budgetId, {
-      budgetLines: [
-        createBudgetLineMock(TEST_UUIDS.LINE_1, budgetId, {
-          name: 'Salaire',
-          amount: 5000,
-          kind: 'income',
-        }),
-        createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-          name: 'Courses',
-          amount: 500,
-          kind: 'expense',
-          checkedAt: null,
-        }),
-      ],
-      transactions: [
-        createTransactionMock(TEST_UUIDS.TRANSACTION_1, budgetId, {
-          name: 'Supermarché',
-          amount: 100,
-          kind: 'expense',
-          budgetLineId: TEST_UUIDS.LINE_2,
-          checkedAt: null,
-        }),
-      ],
-    });
-
-    await mockJson(
-      authenticatedPage,
-      '**/api/v1/budgets/*/details',
-      mockResponse,
+    await acceptChecks(
+      page,
+      await mockMonth(page, [salary, groceries], [supermarket]),
     );
-
-    const checkedLine = createBudgetLineMock(TEST_UUIDS.LINE_2, budgetId, {
-      name: 'Courses',
-      amount: 500,
-      kind: 'expense',
-      checkedAt: '2025-01-15T12:00:00Z',
-    });
-
-    const togglePromise = authenticatedPage.waitForRequest(
-      (req) =>
-        req.url().includes(`/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`) &&
-        req.method() === 'POST',
-    );
-
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/toggle-check`,
-      (route) => {
-        void route.fulfill({
-          status: 201,
-          json: { success: true, data: checkedLine },
-        });
-      },
-    );
-
-    // Track if cascade endpoint is called (it should NOT be)
     let cascadeCalled = false;
-    await authenticatedPage.route(
-      `**/api/v1/budget-lines/${TEST_UUIDS.LINE_2}/check-transactions`,
-      (route) => {
-        cascadeCalled = true;
-        void route.fulfill({ json: { success: true, data: [] } });
-      },
-    );
+    await page.route('**/check-transactions', (route) => {
+      cascadeCalled = true;
+      return route.fallback();
+    });
+    await budgetDetailsPage.goto(BUDGET_ID);
 
-    await budgetDetailsPage.goto(budgetId);
+    const toggled = waitForPost(page, 'toggle-check');
+    await groceriesCheck(page).click();
+    await expect(page.getByText(CASCADE_QUESTION)).toBeVisible();
+    await page.getByTestId('confirmation-cancel-button').click();
 
-    const toggle = authenticatedPage.getByTestId(
-      `toggle-check-${TEST_UUIDS.LINE_2}`,
-    );
-    await toggle.click();
-
-    // Confirmation dialog should appear
-    await expect(
-      authenticatedPage.getByText('Pointer aussi les mouvements ?'),
-    ).toBeVisible();
-
-    // Decline cascade - click "Non, juste la prévision"
-    await authenticatedPage.getByTestId('confirmation-cancel-button').click();
-
-    // Envelope toggle-check should still be called
-    await togglePromise;
-
-    // Cascade endpoint should NOT have been called
+    await toggled;
+    // The message comes last, after the movements when they are checked too.
+    await expect(page.locator('simple-snack-bar')).toContainText('Pointé');
     expect(cascadeCalled).toBe(false);
   });
 });

@@ -20,8 +20,8 @@ export interface E2ESession {
  * E2E-specific auth state with relaxed types for mocking
  */
 export interface E2EAuthState {
-  user: E2EUser;
-  session: E2ESession;
+  user: E2EUser | null;
+  session: E2ESession | null;
   isLoading: boolean;
   isAuthenticated: boolean;
 }

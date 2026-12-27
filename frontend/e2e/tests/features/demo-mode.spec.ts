@@ -1,8 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 
 test.describe('Demo Mode', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   test.use({ auth: { isDemo: true } });
 
   test('opens the dashboard without asking for a PIN (issue #308)', async ({

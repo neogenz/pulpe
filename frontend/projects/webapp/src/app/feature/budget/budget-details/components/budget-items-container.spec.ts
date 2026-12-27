@@ -8,11 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANIMATION_MODULE_TYPE, computed, signal } from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
@@ -20,6 +16,7 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
 import {
   createMockTagStore,
   type MockTagStore,
@@ -29,7 +26,6 @@ import { PostHogService } from '@core/analytics/posthog';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { ApiError } from '@core/api/api-error';
@@ -1540,8 +1536,7 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
       imports: [BudgetItemsContainer],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        provideHttpClient(),
-        provideHttpClientTesting(),
+        ...provideApiForTest(),
         { provide: StorageService, useValue: envelopesStorageMock },
         { provide: BudgetDetailsStore, useValue: mockStore },
         { provide: BudgetDetailsDialogService, useValue: mockDialogService },
@@ -1554,10 +1549,6 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
           },
         },
         { provide: PostHogService, useValue: createMockPostHogService() },
-        {
-          provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: () => 'http://localhost:3000/api/v1' },
-        },
         { provide: TagStore, useValue: createMockTagStore() },
       ],
     });

@@ -21,8 +21,6 @@ const storedClientKeys = (page: Page) =>
   }));
 
 test.describe('Vault Code', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   test.describe('without a PIN yet', () => {
     test.use({ auth: { vaultCodeConfigured: false, hasClientKey: false } });
 
@@ -70,7 +68,7 @@ test.describe('Vault Code', () => {
         if (metadataCalls === 2) {
           await page.evaluate(() => {
             const state = (window as E2ETestWindow).__E2E_MOCK_AUTH_STATE__;
-            if (state) {
+            if (state?.user) {
               state.user.user_metadata = { vaultCodeConfigured: true };
             }
           });

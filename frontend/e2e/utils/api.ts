@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import type { UserSettings } from 'pulpe-shared';
+import type { BudgetLine, Transaction, UserSettings } from 'pulpe-shared';
+import { createBudgetDetailsMock, TEST_UUIDS } from '../helpers/api-mocks';
 import { DEFAULT_API } from '../mocks/api-responses';
 
 /** Answers every request to `url` with this JSON; a function is called again on each request. */
@@ -11,6 +12,22 @@ export async function mockJson(
   await page.route(url, (route) =>
     route.fulfill({ json: typeof json === 'function' ? json() : json }),
   );
+}
+
+/** A server that remembers the month: change the returned object to change its next answer. */
+export async function mockMonth(
+  page: Page,
+  budgetLines: BudgetLine[],
+  transactions: Transaction[] = [],
+) {
+  const month = { budgetLines, transactions };
+  await mockJson(page, '**/api/v1/budgets/*/details', () =>
+    createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
+      budget: { rollover: 0 },
+      ...month,
+    }),
+  );
+  return month;
 }
 
 /** Supabase accepts the new password or the new metadata. */

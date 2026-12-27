@@ -3,8 +3,6 @@ import { TEST_CONFIG } from '../../config/test-config';
 import { mockJson } from '../../utils/api';
 
 test.describe('Complete Profile Flow', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   test('sends a user who has a budget to the dashboard', async ({
     authenticatedPage: page,
   }) => {
@@ -31,6 +29,11 @@ test.describe('Complete Profile Flow', () => {
     let hasBudget = false;
     const createdBudget = TEST_CONFIG.BUDGETS.CURRENT_MONTH;
     await mockJson(page, '**/api/v1/budgets/exists', () => ({ hasBudget }));
+    // The app also loads the list ahead, and trusts it before it asks.
+    await mockJson(page, '**/api/v1/budgets', () => ({
+      success: true,
+      data: hasBudget ? [createdBudget] : [],
+    }));
     await mockJson(page, '**/api/v1/budget-templates/from-onboarding', {
       success: true,
       data: { template: TEST_CONFIG.TEMPLATES.DEFAULT, lines: [] },

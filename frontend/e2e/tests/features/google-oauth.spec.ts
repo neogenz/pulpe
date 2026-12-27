@@ -1,17 +1,14 @@
 import { test, expect } from '../../fixtures/test-fixtures';
+import type { E2ETestWindow } from '../../types/e2e.types';
 import { setupAuthBypass } from '../../utils/auth-bypass';
 import { mockSupabaseUpdateUser } from '../../utils/api';
 
 test.describe('Google OAuth', () => {
-  test.describe.configure({ mode: 'parallel' });
-
   test('first login completes vault setup', async ({ page }) => {
     // Set bypass flag only (no session) so the login page renders for an unauthenticated user.
     // signInWithGoogle() returns immediately in E2E mode without triggering a real OAuth redirect.
     await page.addInitScript(() => {
-      (
-        window as unknown as { __E2E_AUTH_BYPASS__: boolean }
-      ).__E2E_AUTH_BYPASS__ = true;
+      (window as E2ETestWindow).__E2E_AUTH_BYPASS__ = true;
     });
 
     await page.goto('/login', { waitUntil: 'domcontentloaded' });

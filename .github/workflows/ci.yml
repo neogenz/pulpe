@@ -382,10 +382,9 @@ jobs:
       - name: 🔍 Audit critical dependencies
         run: pnpm audit:critical
 
-  # 🎭 E2E TESTS — un seul runner : Playwright parallélise les deux projets
-  # en interne avec un seul checkout, une installation pnpm, un Chromium et
-  # un webServer Angular. Les projets sont sélectionnés explicitement pour qu'un
-  # futur projet ne s'ajoute jamais implicitement.
+  # 🎭 E2E TESTS — un seul runner : Playwright parallélise la suite en interne
+  # avec un seul checkout, une installation pnpm, un Chromium et un webServer
+  # Angular.
   test-e2e:
     name: 🎭 E2E Tests
     runs-on: ubuntu-latest
@@ -406,7 +405,7 @@ jobs:
         run: cd frontend && pnpm exec playwright install chromium --with-deps
 
       - name: 🎭 Run E2E tests
-        run: cd frontend && pnpm test:e2e --project="Critical User Journeys (Mocked)" --project="Feature Tests (Mocked)"
+        run: cd frontend && pnpm test:e2e
 
       - name: 📤 Upload E2E artifacts
         if: always()
