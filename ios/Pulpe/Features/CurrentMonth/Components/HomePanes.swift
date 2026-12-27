@@ -41,6 +41,7 @@ struct HomePanes<Hero: View, Details: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { windowHeight = $0 }
                 .ignoresSafeArea()
         }
+        .keepsTopInsetWhileScrolling()
     }
 
     private static func insets(of geometry: GeometryProxy, windowHeight: CGFloat?) -> EdgeInsets {

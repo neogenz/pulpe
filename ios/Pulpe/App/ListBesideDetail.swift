@@ -49,6 +49,7 @@ struct ListBesideDetail<List: View, Detail: View>: View {
             NavigationStack(path: $path) {
                 detail
                     .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { detailTopInset = $0 }
+                    .keepsTopInsetWhileScrolling()
             }
         }
     }

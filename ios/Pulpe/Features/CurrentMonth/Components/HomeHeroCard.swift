@@ -92,14 +92,16 @@ struct HomeHeroCard: View {
     /// The figure and what is said of it, « Le calcul » included.
     private var figures: some View {
         VStack(spacing: DesignTokens.Spacing.none) {
-            HeroAmount(
-                amount: scrubReading.map(Self.scrubFigure) ?? metrics.remaining,
-                currency: currency,
-                alignment: .center,
-                size: .home,
-                accessibilityIdentifier: "homeProjectedBalanceAmount"
-            )
-            caption
+            inRestingRoom { reading in
+                HeroAmount(
+                    amount: reading.map(Self.scrubFigure) ?? metrics.remaining,
+                    currency: currency,
+                    alignment: .center,
+                    size: .home,
+                    accessibilityIdentifier: "homeProjectedBalanceAmount"
+                )
+            }
+            inRestingRoom(caption)
                 .padding(.top, DesignTokens.HomeHero.noteGap)
             if followUp == .sentence {
                 verdictSentence
@@ -119,17 +121,26 @@ struct HomeHeroCard: View {
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
+    /// Draws the finger's reading in the room the resting text takes: the plot is right below, and
+    /// one more line, or a longer figure drawn smaller, would move it under the finger.
+    private func inRestingRoom<Content: View>(_ content: (ScrubReading?) -> Content) -> some View {
+        content(nil)
+            .frame(maxWidth: .infinity)
+            .hidden()
+            .overlay { content(scrubReading) }
+    }
+
     // MARK: - Caption
 
     /// Until when the figure lasts; while the plot is scrubbed, the day and the plan's reading.
-    private var caption: some View {
-        Text(scrubReading.map { Self.scrubEyebrow($0, currency: currency, amountsHidden: amountsHidden) }
+    private func caption(_ reading: ScrubReading?) -> some View {
+        Text(reading.map { Self.scrubEyebrow($0, currency: currency, amountsHidden: amountsHidden) }
             ?? Self.lastingCaption(isShort: isShort, periodEnd: trajectory?.periodEnd))
             .font(PulpeTypography.callout)
             .foregroundStyle(Color.textSecondary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
-            .minimumScaleFactor(DesignTokens.TextScale.compact)
+            .minimumScaleFactor(DesignTokens.TextScale.floor)
     }
 
     /// « à dépenser d'ici le 24 novembre », or « à combler … » once the month is short.
