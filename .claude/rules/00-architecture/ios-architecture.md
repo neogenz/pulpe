@@ -73,9 +73,6 @@ final class CurrentMonthStore {
     private(set) var transactions: [Transaction] = []
     private(set) var error: APIError?
 
-    // Derived rather than stored
-    var isLoading: Bool { contentState == .loading }
-
     private let budgetService: BudgetService
 
     func loadIfNeeded() async   // Smart cache (30s TTL)
