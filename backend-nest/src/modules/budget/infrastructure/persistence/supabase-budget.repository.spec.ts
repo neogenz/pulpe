@@ -39,22 +39,32 @@ describe('SupabaseBudgetRepository', () => {
   beforeAll(() => setSystemTime(new Date('2026-07-15T12:00:00Z')));
   afterAll(() => setSystemTime());
 
-  it.each([
-    // A saturated PostgREST cancels the read: answering 404 would tell the user
-    // that a budget which exists is gone.
-    ['57014', 500, 'ERR_BUDGET_FETCH_FAILED', pgError('57014'), '57014'],
-    ['no row', 404, 'ERR_BUDGET_NOT_FOUND', row(null), undefined],
-  ])(
-    'fetchBudgetById, when the database answers %s, refuses with %i %s',
-    async (_, status, code, answer, cause) => {
-      const repo = setup({ monthly_budget: [query(answer)] });
+  describe.each(['fetchBudgetById', 'fetchBudgetData'] as const)(
+    '%s',
+    (read) => {
+      it.each([
+        // A saturated PostgREST cancels the read: answering 404 would tell the
+        // user that a budget which exists is gone.
+        ['57014', 500, 'ERR_BUDGET_FETCH_FAILED', pgError('57014'), '57014'],
+        ['no row', 404, 'ERR_BUDGET_NOT_FOUND', row(null), undefined],
+      ])(
+        'when the database answers %s, refuses with %i %s',
+        async (_, status, code, answer, cause) => {
+          const repo = setup({
+            monthly_budget: [query(answer)],
+            budget_line: [query()],
+            transaction: [query()],
+            asset: [query()],
+          });
 
-      const error = await repo
-        .fetchBudgetById('budget-1', 'user-1')
-        .catch((caught) => caught);
+          const error = await repo[read]('budget-1', 'user-1').catch(
+            (caught) => caught,
+          );
 
-      expect(error).toMatchObject({ status, code });
-      expect(error.cause?.code).toBe(cause);
+          expect(error).toMatchObject({ status, code });
+          expect(error.cause?.code).toBe(cause);
+        },
+      );
     },
   );
 
@@ -70,20 +80,6 @@ describe('SupabaseBudgetRepository', () => {
       ['id', 'budget-1'],
       ['user_id', 'user-1'],
     ]);
-  });
-
-  it('fetchBudgetData refuses with 404 a budget that is missing or belongs to another user', async () => {
-    const repo = setup({
-      monthly_budget: [query(row(null))],
-      budget_line: [query()],
-      transaction: [query()],
-      asset: [query()],
-    });
-
-    await expect(repo.fetchBudgetData('budget-1')).rejects.toMatchObject({
-      status: 404,
-      code: 'ERR_BUDGET_NOT_FOUND',
-    });
   });
 
   describe('generation from a template', () => {
