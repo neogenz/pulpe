@@ -209,7 +209,7 @@ struct AppStateFlowBridgeTests {
         let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup)
         ))
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
         await sut.resolvePostAuth(user: testUser)
         #expect(sut.authState == .needsPinSetup)
 

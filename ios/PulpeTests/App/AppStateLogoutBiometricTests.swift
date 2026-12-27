@@ -123,7 +123,7 @@ struct AppStateLogoutBiometricTests {
         let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
         ))
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding(name: "Stale Onboarding Data")
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         sut.enterSignupFlow()
 

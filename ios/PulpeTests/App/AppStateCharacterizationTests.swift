@@ -70,7 +70,7 @@ struct AppStateCharacterizationTests {
         // entered `.authenticated` regardless of bootstrap success, leaving users with no template
         // or budget on the server.
         let sut = makeSUT(destination: .needsPinSetup)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .needsPinSetup)
@@ -589,7 +589,7 @@ struct AppStateCharacterizationTests {
             }
         )
         let sut = AppState(dependencies: deps)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .needsPinSetup)

@@ -112,8 +112,7 @@ final class AppState {
     var onboardingPinConfiguredMidFlow = false
 
     var pendingOnboardingData: BudgetTemplateCreateFromOnboarding? {
-        get { onboardingBootstrapper.pendingOnboardingData }
-        set { onboardingBootstrapper.setPendingData(newValue) }
+        onboardingBootstrapper.pendingOnboardingData
     }
 
     // MARK: - Biometric (delegated to BiometricManager)

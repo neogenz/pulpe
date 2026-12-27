@@ -50,7 +50,7 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 ### OnboardingBootstrapper
 - **Owns**: `pendingOnboardingData`, template + budget creation from onboarding data
 - **Called by**: `AppState.completePinSetup()`, `AppState.completeOnboarding()`
-- **Key methods**: `setPendingData(_:)`, `clearPendingData()`, `bootstrapIfNeeded()`
+- **Key methods**: `setPendingData(_:signupMethod:currency:)`, `clearPendingData()`, `bootstrapIfNeeded()`
 - **File**: `App/Auth/OnboardingBootstrapper.swift`
 
 ### SessionLifecycleCoordinator

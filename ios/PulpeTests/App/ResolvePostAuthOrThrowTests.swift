@@ -44,7 +44,7 @@ struct ResolvePostAuthOrThrowTests {
     func needsPinSetup_withPendingOnboarding_doesNotThrow() async throws {
         let resolver = StubResolver(destination: .needsPinSetup)
         let sut = AppState(dependencies: .init(postAuthResolver: resolver))
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         try await sut.resolvePostAuthOrThrow(user: user)
 

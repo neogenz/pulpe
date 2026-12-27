@@ -83,7 +83,7 @@ struct PostAuthResolutionRouterTests {
 
         let resolver = StubPostAuthResolver(destination: destination)
         let sut = AppState(dependencies: .init(postAuthResolver: resolver))
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
 

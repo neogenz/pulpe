@@ -44,17 +44,6 @@ struct OnboardingBootstrapperTests {
         return sut
     }
 
-    private func arrangePendingCurrency(
-        on sut: OnboardingBootstrapper,
-        currency: SupportedCurrency = .eur
-    ) {
-        sut.setPendingData(
-            BudgetTemplateCreateFromOnboarding(),
-            signupMethod: "email",
-            currency: currency
-        )
-    }
-
     // MARK: - bootstrapIfNeeded
 
     @Test("bootstrapIfNeeded with pending data creates template and budget")
@@ -72,7 +61,7 @@ struct OnboardingBootstrapperTests {
                 return Self.mockBudget
             }
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -99,7 +88,7 @@ struct OnboardingBootstrapperTests {
     @Test("bootstrapIfNeeded consumes pending data on success")
     func bootstrapIfNeeded_consumesDataOnSuccess() async {
         let sut = makeSUT()
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -116,7 +105,7 @@ struct OnboardingBootstrapperTests {
                 return Self.mockTemplate
             }
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
         await sut.bootstrapIfNeeded()
@@ -134,7 +123,7 @@ struct OnboardingBootstrapperTests {
                 return Self.mockBudget
             }
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -146,7 +135,7 @@ struct OnboardingBootstrapperTests {
     @Test("bootstrapIfNeeded returns true on success")
     func bootstrapIfNeeded_returnsTrue_onSuccess() async {
         let sut = makeSUT()
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         let result = await sut.bootstrapIfNeeded()
 
@@ -168,7 +157,7 @@ struct OnboardingBootstrapperTests {
         let sut = makeSUT(
             createTemplate: { _ in throw BootstrapError() }
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         let result = await sut.bootstrapIfNeeded()
 
@@ -181,7 +170,7 @@ struct OnboardingBootstrapperTests {
         let sut = makeSUT(
             createTemplate: { _ in throw BootstrapError() }
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         _ = await sut.bootstrapIfNeeded()
 
@@ -202,7 +191,7 @@ struct OnboardingBootstrapperTests {
             },
             toastManager: toast
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -219,7 +208,7 @@ struct OnboardingBootstrapperTests {
             createBudget: { _ in throw BudgetError() },
             toastManager: toast
         )
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding())
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -234,8 +223,7 @@ struct OnboardingBootstrapperTests {
 
         #expect(sut.pendingOnboardingData == nil)
 
-        let data = BudgetTemplateCreateFromOnboarding()
-        sut.setPendingData(data)
+        sut.arrangePendingOnboarding()
         #expect(sut.pendingOnboardingData != nil)
 
         sut.clearPendingData()
@@ -254,7 +242,7 @@ struct OnboardingBootstrapperTests {
                 return true
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         await sut.bootstrapIfNeeded()
 
@@ -266,7 +254,7 @@ struct OnboardingBootstrapperTests {
         let sut = makeSUT(
             persistCurrency: { _ in false }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         let result = await sut.bootstrapIfNeeded()
 
@@ -282,7 +270,7 @@ struct OnboardingBootstrapperTests {
             toastManager: toast,
             persistCurrency: { _ in false }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         await sut.bootstrapIfNeeded()
 
@@ -299,8 +287,7 @@ struct OnboardingBootstrapperTests {
                 return true
             }
         )
-        // setPendingData WITHOUT currency — pendingCurrency stays nil
-        sut.setPendingData(BudgetTemplateCreateFromOnboarding(), signupMethod: "email", currency: nil)
+        sut.arrangePendingOnboarding()
 
         await sut.bootstrapIfNeeded()
 
@@ -320,7 +307,7 @@ struct OnboardingBootstrapperTests {
                 return attemptCount >= 2
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         await sut.bootstrapIfNeeded()
 
@@ -339,7 +326,7 @@ struct OnboardingBootstrapperTests {
                 return attemptCount >= 3
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         await sut.bootstrapIfNeeded()
 
@@ -358,7 +345,7 @@ struct OnboardingBootstrapperTests {
                 return false
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         let result = await sut.bootstrapIfNeeded()
 
@@ -376,7 +363,7 @@ struct OnboardingBootstrapperTests {
                 return true
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         await sut.bootstrapIfNeeded()
 
@@ -395,7 +382,7 @@ struct OnboardingBootstrapperTests {
                 return false
             }
         )
-        arrangePendingCurrency(on: sut)
+        sut.arrangePendingOnboarding(currency: .eur)
 
         // Run bootstrap in a detached task so Task.sleep in the retry loop can actually
         // yield on the main actor while we cancel from the test body.

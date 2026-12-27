@@ -197,6 +197,14 @@ enum AppStateTestFactory {
     static var cleanOptOutStore: InMemoryBiometricOptOutStore { InMemoryBiometricOptOutStore() }
 }
 
+// MARK: - Pending onboarding
+
+extension OnboardingBootstrapper {
+    func arrangePendingOnboarding(currency: SupportedCurrency? = nil) {
+        setPendingData(BudgetTemplateCreateFromOnboarding(), signupMethod: "email", currency: currency)
+    }
+}
+
 // MARK: - InMemoryBiometricOptOutStore
 
 final class InMemoryBiometricOptOutStore: BiometricOptOutStoring, @unchecked Sendable {

@@ -42,25 +42,14 @@ final class OnboardingBootstrapper {
 
     // MARK: - Public API
 
-    /// Legacy overload — kept so existing call sites (and tests) that set
-    /// `pendingOnboardingData` through the `AppState` computed setter compile.
-    /// The new `completeOnboarding` flow uses `setPendingData(_:signupMethod:currency:)`.
-    func setPendingData(_ data: BudgetTemplateCreateFromOnboarding?) {
-        pendingOnboardingData = data
-        if data == nil {
-            pendingSignupMethod = nil
-            pendingCurrency = nil
-        }
-    }
-
     func setPendingData(
-        _ data: BudgetTemplateCreateFromOnboarding?,
+        _ data: BudgetTemplateCreateFromOnboarding,
         signupMethod: String?,
         currency: SupportedCurrency?
     ) {
         pendingOnboardingData = data
-        pendingSignupMethod = data == nil ? nil : signupMethod
-        pendingCurrency = data == nil ? nil : currency
+        pendingSignupMethod = signupMethod
+        pendingCurrency = currency
     }
 
     func clearPendingData() {
