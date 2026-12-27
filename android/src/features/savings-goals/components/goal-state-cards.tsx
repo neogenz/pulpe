@@ -2,6 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  roundUpToCentime,
   type SavingsGoalProgress,
   type SavingsGoalStatus,
   type SupportedCurrency,
@@ -17,7 +18,6 @@ import { formatMonthName } from "@/core/ui/date-format";
 import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
-import { roundUpToCentime } from "../round-up-to-centime";
 import { FigureSentence } from "./figure-sentence";
 
 interface GoalStateCardsProps {

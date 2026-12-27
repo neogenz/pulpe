@@ -1,4 +1,3 @@
-import type { Transaction } from "pulpe-shared";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import {
@@ -10,6 +9,7 @@ import {
   separatedAccounts,
 } from "@/core/testing/net-worth-accounts";
 import { expectAccountLine } from "@/core/testing/account-line";
+import { movement } from "@/core/testing/movement";
 
 import { TransactionSheet } from "./transaction-sheet";
 
@@ -505,19 +505,11 @@ it("requires a savings origin and refuses an excessive withdrawal", async () => 
 });
 
 it("updates only the fields changed on an existing operation", async () => {
-  const transaction = {
+  const transaction = movement({
     id: "transaction-1",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Old",
     amount: 100,
-    kind: "expense",
-    transactionDate: "2026-08-10T08:00:00.000Z",
-    checkedAt: null,
-    tagIds: [],
-    createdAt: "2026-08-10T08:00:00.000Z",
-    updatedAt: "2026-08-10T08:00:00.000Z",
-  } as Transaction;
+  });
   const view = await render(
     <TransactionSheet {...baseProps} transaction={transaction} />,
   );
@@ -554,19 +546,11 @@ it("shows the tags chosen on their row, which opens the tag choice", async () =>
 });
 
 it("points a movement from its edit by the route the rows' tick uses", async () => {
-  const transaction = {
+  const transaction = movement({
     id: "transaction-1",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Old",
     amount: 100,
-    kind: "expense",
-    transactionDate: "2026-08-10T08:00:00.000Z",
-    checkedAt: null,
-    tagIds: [],
-    createdAt: "2026-08-10T08:00:00.000Z",
-    updatedAt: "2026-08-10T08:00:00.000Z",
-  } as Transaction;
+  });
   const onSaved = jest.fn();
   const view = await render(
     <TransactionSheet
@@ -707,17 +691,7 @@ describe("« C'était prévu dans ton budget ? »", () => {
   });
 
   it("locks the answer when editing", async () => {
-    const transaction = {
-      id: "tx-1",
-      name: "Loyer",
-      amount: 120,
-      kind: "expense",
-      budgetId: "budget-1",
-      budgetLineId: "line-1",
-      transactionDate: "2026-09-10T10:00:00.000Z",
-      checkedAt: null,
-      tagIds: [],
-    } as unknown as Transaction;
+    const transaction = movement({ name: "Loyer", budgetLineId: "line-1" });
     const view = await render(
       <TransactionSheet {...baseProps} transaction={transaction} />,
     );
@@ -810,23 +784,15 @@ describe("amount typed in the other currency", () => {
 });
 
 describe("editing a movement typed in another currency", () => {
-  const booked = {
+  const booked = movement({
     id: "tx-1",
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: "Hôtel",
     amount: 108,
-    kind: "expense",
-    transactionDate: "2026-09-02T09:00:00.000Z",
-    tagIds: [],
-    createdAt: "2026-09-02T09:00:00.000Z",
-    updatedAt: "2026-09-02T09:00:00.000Z",
-    checkedAt: null,
     originalAmount: 120,
     originalCurrency: "EUR",
     targetCurrency: "CHF",
     exchangeRate: 0.9,
-  } as Transaction;
+  });
 
   beforeEach(() => {
     mockRate = {
@@ -887,20 +853,12 @@ describe("editing a movement typed in another currency", () => {
 
 describe("« Compte » (PUL-378)", () => {
   const NONE = "netWorth.account.none";
-  const free = {
+  const free = movement({
     id: "transaction-1",
-    budgetId: "budget-1",
-    budgetLineId: null,
     accountId: COMPTE_COURANT,
     name: "Restaurant",
     amount: 80,
-    kind: "expense",
-    transactionDate: "2026-08-10T08:00:00.000Z",
-    checkedAt: null,
-    tagIds: [],
-    createdAt: "2026-08-10T08:00:00.000Z",
-    updatedAt: "2026-08-10T08:00:00.000Z",
-  } as Transaction;
+  });
 
   beforeEach(() => {
     mockAccounts = { isFlagOn: true, assets: contractAssets() };

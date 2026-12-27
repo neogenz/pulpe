@@ -30,7 +30,6 @@ import {
   LEGEND_LABEL,
   SHEET_VERDICT,
   SPACING,
-  TABULAR_DIGITS,
 } from "@/core/ui/theme";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
@@ -291,7 +290,7 @@ export function GoalPlanSimulatorSheet({
                 <Text variant="titleLarge">{t("goals.simulator.varied")}</Text>
               ) : (
                 <View style={styles.figure}>
-                  <Text style={[BRAND_TYPE.paceFigure, TABULAR_DIGITS]}>
+                  <Text style={BRAND_TYPE.paceFigure}>
                     {formatAmount(uniform, currency)}
                   </Text>
                   <Text
@@ -446,7 +445,7 @@ function MonthRow({
           `goals.simulator.${month.isLocked ? "alreadyClosed" : "notEditable"}`,
         )}
         trailing={
-          <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+          <Text style={BRAND_TYPE.rowAmount}>
             {formatAmount(month.simulatedAmount, currency)}
           </Text>
         }

@@ -31,12 +31,7 @@ import {
 } from "@/features/budget-details/components/impact-confirm-sheet";
 import { FormModal } from "@/core/ui/sheet";
 import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
-import {
-  BRAND_TYPE,
-  ICON_SIZE,
-  SPACING,
-  TABULAR_DIGITS,
-} from "@/core/ui/theme";
+import { BRAND_TYPE, ICON_SIZE, SPACING } from "@/core/ui/theme";
 
 import { useAvailableAfterSaving } from "../../goal-impact";
 import { availableStep, readRecap } from "../../plan-simulator";
@@ -209,11 +204,7 @@ export function GoalPlanApplyRecap({
                     {before !== 0 && (
                       <>
                         <Text
-                          style={[
-                            BRAND_TYPE.rowAmount,
-                            TABULAR_DIGITS,
-                            { color: v2.ink3 },
-                          ]}
+                          style={[BRAND_TYPE.rowAmount, { color: v2.ink3 }]}
                         >
                           {formatAmount(before, currency)}
                         </Text>
@@ -228,7 +219,6 @@ export function GoalPlanApplyRecap({
                     <Text
                       style={[
                         BRAND_TYPE.rowAmount,
-                        TABULAR_DIGITS,
                         { color: theme.colors.onSurface },
                       ]}
                     >

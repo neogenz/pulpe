@@ -500,7 +500,7 @@ jobs:
 
       - name: 🔨 Generate Xcode project
         working-directory: ios
-        run: xcodegen generate
+        run: xcodegen generate --use-cache
 
       - name: 📱 Resolve iOS Simulator
         id: sim

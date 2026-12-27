@@ -7,6 +7,7 @@ import {
   moneyDifference,
   periodIndex,
   redistributeRemainingEffort,
+  roundUpToCentime,
   type SavingsGoalPlanApply,
   type SavingsGoalPlanMonth,
   type SavingsGoalProgress,
@@ -16,8 +17,6 @@ import {
   type SavingsPlanTimelineMonth,
   simulateSavingsPlan,
 } from "pulpe-shared";
-
-import { roundUpToCentime } from "./round-up-to-centime";
 
 /** `year * 12 + month` — the key `simulateSavingsPlan` adjustments are matched on. */
 export function monthKey(period: { month: number; year: number }): number {

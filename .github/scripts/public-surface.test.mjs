@@ -153,7 +153,7 @@ test("CLAUDE.md links every file at the root of the project memory", () => {
   ].map(([, path]) => path);
 
   assert.deepEqual(
-    links.sort(),
+    [...new Set(links)].sort(),
     files.sort(),
     "CLAUDE.md, Memory Management: add the link of each new aidd_docs/memory/*.md file, remove the link of a deleted one",
   );

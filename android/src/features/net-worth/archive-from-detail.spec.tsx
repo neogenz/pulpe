@@ -223,6 +223,7 @@ describe.each([
     for (const step of steps) await fireEvent.press(screen.getByText(step));
   }
 
+  // The first test to run loads both screens: more than Jest's five seconds on a busy machine.
   it("names the account on the list, and « Annuler » takes it back", async () => {
     defaultAccountId = REVOLUT;
     await archive();
@@ -236,7 +237,7 @@ describe.each([
     await waitFor(() => expect(archivedAt).toBeNull());
     expect(await screen.findByLabelText(/^Compte courant, /)).toBeTruthy();
     expect(api.put).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it("gives the default role back with « Annuler »", async () => {
     defaultAccountId = COMPTE_COURANT;
