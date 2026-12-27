@@ -9,7 +9,7 @@ The PNG files already present in `appstore-screenshots/`, and optionally `--only
 ## Process
 
 1. Read `references/routes.json` only when adding a route or diagnosing navigation.
-2. Start this workspace's normal local backend on port 3000. The refresh refuses a backend owned by another worktree and never starts, stops, or resets Supabase.
+2. Start this workspace's normal local backend on port 3000. The refresh refuses a backend owned by another worktree and never starts, stops, or resets Supabase. The seed covers the year of its last reset and the one before: when that reset dates from last year, ask Maxime for a new one first.
 3. Preview the exact roster without touching the simulator:
 
    ```bash

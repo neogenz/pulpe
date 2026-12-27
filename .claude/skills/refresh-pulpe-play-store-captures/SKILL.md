@@ -14,10 +14,11 @@ The captures show `demo@pulpe.test` as the local database holds it, so a stale s
 ```bash
 ls backend-nest/supabase/migrations/*.sql | wc -l
 psql "postgresql://postgres:postgres@localhost:54322/postgres" -At -c "select count(*) from supabase_migrations.schema_migrations;"
+psql "postgresql://postgres:postgres@localhost:54322/postgres" -At -c "select year from monthly_budget where id = '22222222-0008-4026-a008-888888888888';"
 psql "postgresql://postgres:postgres@localhost:54322/postgres" -At -c "select t.name, t.created_at from transaction t join monthly_budget b on b.id = t.budget_id join auth.users u on u.id = b.user_id where u.email = 'demo@pulpe.test' and t.created_at > (select min(t2.created_at) + interval '1 hour' from transaction t2 join monthly_budget b2 on b2.id = t2.budget_id where b2.user_id = u.id);"
 ```
 
-Both counts must match and the last query must return nothing. Otherwise stop and ask Maxime to run `bun run supabase:reset` in `backend-nest` **from this checkout** (a checkout behind `origin/main` resets to an older schema). Never start, stop or reset Supabase yourself, and never edit the demo account.
+Both counts must match, the third query must return this year (the seed covers the year of the last reset and the one before) and the last one nothing. Otherwise stop and ask Maxime to run `bun run supabase:reset` in `backend-nest` **from this checkout** (a checkout behind `origin/main` resets to an older schema). Never start, stop or reset Supabase yourself, and never edit the demo account.
 
 ## 2. Generate
 

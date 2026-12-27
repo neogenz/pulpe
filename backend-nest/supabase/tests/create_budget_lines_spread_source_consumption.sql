@@ -1,6 +1,8 @@
 -- Regression test for PUL-17 source-backed spread atomicity.
 -- A consumed source must make a retry fail before any second fan-out is inserted,
--- and callers must not provide both source kinds in one request.
+-- and callers must not provide both source kinds in one request. A source
+-- without target lines or owned by another person is refused, and a spread
+-- without a source cannot be replayed under the same group.
 
 BEGIN;
 

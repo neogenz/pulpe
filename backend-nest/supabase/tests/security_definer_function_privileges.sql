@@ -1,3 +1,6 @@
+-- The mode and the grants of every RPC an API role can call: which ones run as
+-- the caller, which ones bypass RLS (README.md lists them), helpers closed to API
+-- roles, and no new function executable by a client without an explicit grant.
 BEGIN;
 
 DO $$

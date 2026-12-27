@@ -1,4 +1,5 @@
--- PUL-402: suggestions are owner-insert-only for client roles.
+-- PUL-402: suggestions are owner-insert-only for client roles, with 2000 Unicode
+-- code points at most and a known category.
 
 BEGIN;
 

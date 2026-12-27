@@ -1,6 +1,7 @@
 -- `apply_template_line_operations_with_tags`: partial patch, creation, deletion,
 -- tags and their propagation to the budgets, the dates of a goal, and nothing
--- written at all when one line is refused.
+-- written at all when one line is refused. A month left out of the call and a
+-- prévision adjusted by hand stay as they are.
 
 BEGIN;
 

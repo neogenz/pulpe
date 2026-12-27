@@ -237,7 +237,7 @@ jobs:
       #
       # ON_ERROR_STOP n'est PAS décoratif : sans lui psql imprime l'erreur et
       # sort quand même en 0, l'étape passe au vert avec des assertions
-      # cassées. Le glob évite la liste en dur du README, qui a déjà dérivé.
+      # cassées. Le glob prend toute nouvelle suite sans liste à tenir.
       - name: 🧪 SQL Integration Tests
         working-directory: backend-nest
         env:

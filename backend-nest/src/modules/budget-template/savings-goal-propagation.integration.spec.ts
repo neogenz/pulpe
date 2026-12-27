@@ -1,5 +1,5 @@
 /**
- * PUL-12 CA10 — savings_goal_id propagation through the SECURITY DEFINER RPCs.
+ * PUL-12 CA10 — savings_goal_id propagation through the template RPCs.
  *
  * Exercises the real local Postgres (RLS + auth.uid()), not mocks:
  *   - the atomic scalar + tag wrapper propagates savings_goal_id to
@@ -457,7 +457,7 @@ describeWithDatabase(
       expect(error?.message ?? '').toContain('Budget access denied');
     });
 
-    it('rejects a foreign savings_goal_id through the SECURITY DEFINER propagation RPC', async () => {
+    it('rejects a foreign savings_goal_id through the propagation RPC', async () => {
       const attacker = await db.user();
       const victim = await db.user();
 

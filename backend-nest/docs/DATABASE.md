@@ -3,16 +3,8 @@
 Pulpe uses Supabase PostgreSQL without an ORM. The checked-in contract is
 `src/types/database.types.ts`; migrations under `supabase/migrations/` own schema history.
 
-## Current tables
-
-- `monthly_budget`, `budget_line`, `transaction`;
-- `template`, `template_line`;
-- `savings_goal`, `savings_goal_plan_withdrawal`;
-- `tag`, `budget_line_tag`, `transaction_tag`, `template_line_tag`;
-- `user_encryption_key`.
-
-Do not maintain column copies in documentation. Read the generated types or the migration
-that introduced the field.
+Do not maintain table or column copies in documentation. Read the generated types or the
+migration that introduced the field.
 
 ## Access and invariants
 

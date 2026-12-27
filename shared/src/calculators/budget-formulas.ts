@@ -352,7 +352,7 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule le rollover pour un budget donné (port TypeScript de get_budget_with_rollover SQL).
+   * Calcule le rollover pour un budget donné.
    * L'ordre des mois suffit : le jour de paie ne change pas l'ordre des périodes.
    * Zéros quand `targetBudgetId` n'est pas dans la liste.
    */

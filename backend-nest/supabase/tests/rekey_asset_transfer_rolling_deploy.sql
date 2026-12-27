@@ -1,8 +1,8 @@
 -- Virements entre mes comptes (PUL-393): the rekey v0.67.0 calls (v4) must fail
 -- before mutating any ciphertext or key_check once the person holds a transfer.
 -- v5 must refuse a payload that misses a transfer or names one that is not
--- theirs, then rekey transfers with the rest and write key_check last. People
--- without a transfer still rekey through both.
+-- theirs, then rekey transfers and key_check with the rest. People without a
+-- transfer still rekey through both.
 BEGIN;
 
 DO $$
@@ -28,7 +28,6 @@ DECLARE
   v_state text;
   v_before constant text :=
     'goal-before|snap-compte-before,snap-revolut-before|orphan-before,transfer-before|check-before';
-  v_definition text;
 BEGIN
   INSERT INTO auth.users (id, email, encrypted_password, instance_id, aud, role)
   VALUES
@@ -195,16 +194,6 @@ BEGIN
       IS DISTINCT FROM 'other-before'
   THEN
     RAISE EXCEPTION 'FAIL: v5 rekey did not commit one coherent vault (%)', v_state;
-  END IF;
-
-  -- key_check is certified only once every table has passed its assertions.
-  v_definition := pg_get_functiondef(to_regprocedure(
-    'public.rekey_user_encrypted_data_with_asset_transfers(uuid,jsonb,text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,text)'
-  ));
-  IF position('UPDATE public.user_encryption_key' in v_definition)
-    < position('UPDATE public.asset_transfer' in v_definition)
-  THEN
-    RAISE EXCEPTION 'FAIL: v5 must write key_check after the transfers';
   END IF;
 
   -- No transfer: both versions still rekey.

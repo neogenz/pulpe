@@ -1,8 +1,9 @@
 -- Integration test for HI-30: per-user template limit trigger.
 -- Validates that the BEFORE INSERT trigger on public.template prevents a user
 -- from exceeding the cap of 5 templates, regardless of how many parallel
--- callers raced through the application-level check. Wraps in a transaction
--- and rolls back at the end so DB state is unaffected.
+-- callers raced through the application-level check, and that another user's
+-- templates do not count. Wraps in a transaction and rolls back at the end so
+-- DB state is unaffected.
 
 BEGIN;
 

@@ -1,5 +1,6 @@
 -- Net worth tables: owner-only RLS, tenant integrity through composite foreign
--- keys, RESTRICT on a non-empty category, and cascade when the user is deleted.
+-- keys, RESTRICT on a non-empty category, category names unique whatever the case,
+-- known currencies and directions only, and cascade when the user is deleted.
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);

@@ -4,10 +4,12 @@
 -- only through the outer one. It is one body now, under the name, arguments and
 -- answer v0.67.0 already calls.
 --
--- The goal row is the only lock. Every function that moves money on a goal takes
--- it first, and an ordinary write on a linked line or movement queues on it
--- through the revision triggers, so the advisory locks in front of it added
--- nothing.
+-- The goal row is the only lock. The functions the API calls to move money on a
+-- goal take it first, and an ordinary write on a linked line or movement queues
+-- on it through the revision triggers, so the advisory locks in front of it added
+-- nothing. `apply_savings_goal_generation_stop`, which only v0.67.0 calls, still
+-- takes the old advisory lock alone: its line updates queue on the goal row
+-- through those same triggers.
 
 CREATE OR REPLACE FUNCTION public.lock_savings_goal_for_withdrawal(
   p_goal_id uuid,

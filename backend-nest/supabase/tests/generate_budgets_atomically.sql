@@ -1,6 +1,7 @@
 -- `create_budgets_from_template` with `p_skip_existing`: consecutive months, the
 -- ones that exist skipped in order, goal exclusions per month, nothing kept when
--- one month fails. The refusals without it are in
+-- one month fails, another person's template refused even when every month is
+-- skipped. The refusals without it are in
 -- `create-budgets-from-template.integration.spec.ts`, and so are two calls at once.
 BEGIN;
 
