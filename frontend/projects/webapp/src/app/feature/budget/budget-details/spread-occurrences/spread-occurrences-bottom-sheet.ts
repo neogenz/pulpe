@@ -9,7 +9,7 @@ import { SpreadOccurrencesSection } from './spread-occurrences-section';
 /**
  * PUL-17 Lot C — mobile bottom-sheet variant of the spread occurrences view.
  * Thin shell over the shared `pulpe-spread-occurrences-list` (compact density);
- * same data + view-model as the desktop side-panel; read-only.
+ * same data as the desktop side-panel; read-only.
  */
 @Component({
   selector: 'pulpe-spread-occurrences-bottom-sheet',

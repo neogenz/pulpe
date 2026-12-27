@@ -14,7 +14,7 @@ import { SpreadOccurrencesSection } from './spread-occurrences-section';
  * `pulpe-spread-occurrences-list`: header + close + loading/error, then the ui
  * list. The mobile bottom-sheet variant lives in
  * `spread-occurrences-bottom-sheet.ts`; both read the same occurrences from
- * `BudgetDetailsStore` and share the view-model builder.
+ * `BudgetDetailsStore`.
  */
 @Component({
   selector: 'pulpe-spread-occurrences-panel',
