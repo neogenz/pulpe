@@ -187,8 +187,8 @@ describe('asset link on read schemas', () => {
   });
 });
 
-describe('net worth read contract (PUL-377)', () => {
-  // CA1: Livret saisi à 10 000, Épargne mensuelle de 500 pointée depuis.
+describe('net worth read contract', () => {
+  // Livret saisi à 10 000, Épargne mensuelle de 500 pointée depuis.
   const livret = {
     id: '11111111-1111-4111-8111-111111111111',
     categoryId: '22222222-2222-4222-8222-222222222222',
@@ -232,7 +232,7 @@ describe('net worth read contract (PUL-377)', () => {
     expect(assetSchema.safeParse(withoutSuggestion).success).toBe(true);
   });
 
-  it('should still read for an installed app that knows no recordedValue (CA18)', () => {
+  it('should still read for an installed app that knows no recordedValue', () => {
     // The shape iOS 1.14.x and Android parse: no `recordedValue`, loose object.
     const installedAssetSchema = assetSchema.omit({ recordedValue: true });
     const asset = installedAssetSchema.parse(livret);
@@ -242,7 +242,7 @@ describe('net worth read contract (PUL-377)', () => {
   });
 });
 
-describe('separated accounts read contract (PUL-389)', () => {
+describe('separated accounts read contract', () => {
   // What a v0.67.0 server sends: no flag, no rates, no sections.
   const olderPayload = {
     success: true,
@@ -325,7 +325,7 @@ describe('separated accounts read contract (PUL-389)', () => {
   });
 });
 
-describe('asset budget impact contract (PUL-390)', () => {
+describe('asset budget impact contract', () => {
   const october = { month: 10, year: 2026 };
   const november = { month: 11, year: 2026 };
   const ca1 = {
@@ -339,7 +339,7 @@ describe('asset budget impact contract (PUL-390)', () => {
     },
   };
 
-  it('should read the CA1 payload as is', () => {
+  it('should read the payload as is', () => {
     expect(assetBudgetImpactResponseSchema.parse(ca1)).toEqual(ca1);
   });
 
@@ -351,7 +351,7 @@ describe('asset budget impact contract (PUL-390)', () => {
     );
   });
 
-  it('should read the CA8 payload of an account without movement', () => {
+  it('should read the payload of an account without movement', () => {
     const ca8 = {
       success: true,
       data: {
@@ -398,7 +398,7 @@ describe('asset budget impact contract (PUL-390)', () => {
   });
 });
 
-describe('creation with « Son argent est sur » and the budget answer (PUL-388)', () => {
+describe('creation with « Son argent est sur » and the budget answer', () => {
   const separated = {
     ...validCreate,
     name: 'Chantier Dupont',

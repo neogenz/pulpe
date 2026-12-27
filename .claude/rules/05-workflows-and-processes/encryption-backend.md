@@ -74,7 +74,7 @@ See [ADR-0008](../../../docs/adr/0008-encryption-service-decomposition.md) for t
 
 ## Patterns
 
-Repositories own the encryption boundary post-Tier-3. Use cases work with plain numbers and never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
+Repositories own the encryption boundary. Use cases work with plain numbers and never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
 
 ### Reading encrypted data (inside the repository)
 

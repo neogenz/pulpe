@@ -75,7 +75,7 @@ private let deletionImpactJSON = Data("""
 }
 """.utf8)
 
-/// Locks the PUL-12 iOS ↔ API contract: `SavingsGoal` decoding, the create DTO
+/// Locks the iOS ↔ API contract: `SavingsGoal` decoding, the create DTO
 /// shape, and — critically — the tri-state `savingsGoalId` PATCH encoding
 /// (omit / explicit-null / value) that drives tagging & untagging.
 struct SavingsGoalCodableTests {

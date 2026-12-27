@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The contract data set (PUL-379) as Swift values: « Compte courant » worth 9 420 after its
+/// The contract data set as Swift values: « Compte courant » worth 9 420 after its
 /// 5 000 entry of 1 November, « Livret » with a single 10 000 entry.
 private enum HistoryFixture {
     static func day(_ iso: String) -> Date {
@@ -125,7 +125,7 @@ struct AssetHistoryModelTests {
         #expect(model.nextCursor == nil)
     }
 
-    /// PUL-380: a prévision edited without being checked moves the projection, not the history.
+    /// A prévision edited without being checked moves the projection, not the history.
     @Test
     func reload_withTheSameFirstPage_takesTheFreshProjection() async throws {
         let service = longService()
@@ -146,7 +146,7 @@ struct AssetHistoryModelTests {
         #expect(model.monthEndProjection == nil)
     }
 
-    /// PUL-380 CA8: the projection sits beside the value, it never replaces it.
+    /// The projection sits beside the value, it never replaces it.
     @Test
     func load_withAProjection_keepsTheAssetValue() async {
         let service = pagedService()
@@ -236,9 +236,9 @@ struct AssetHistoryModelTests {
         }
     }
 
-    /// CA19: « Courses » checked in two periods comes twice with the same id; the list keeps both.
+    /// « Courses » checked in two periods comes twice with the same id; the list keeps both.
     @Test
-    func ca19_samePrevisionTwice_rendersBothRows() async {
+    func samePrevisionTwice_rendersBothRows() async {
         let service = MockAssetService()
         service.stubbedHistory = [nil: AssetHistory(
             asset: HistoryFixture.compteCourant,
@@ -343,10 +343,10 @@ struct AssetHistoryLineTests {
         #expect(assurance.legend == "Already included in your entry on \(day("2026-11-01", .en))")
     }
 
-    /// The server's debt example (asset.formulas.spec, CA13): on a debt of 200, a repayment of 300
+    /// The server's debt example (asset.formulas.spec): on a debt of 200, a repayment of 300
     /// moves it by −200 and a purchase checked afterwards by +100; once at zero, a repayment by 0.
     @Test
-    func ca13_debtEffects_keepTheServerSigns() {
+    func debtEffects_keepTheServerSigns() {
         let achat = line(HistoryFixture.movement("achat", "Achat", "2026-11-04", 100))
         let remboursement = line(HistoryFixture.movement("remboursement", "Remboursement", "2026-11-03", -200))
         let atZero = line(HistoryFixture.movement("r0", "Remboursement", "2026-11-03", 0))
@@ -358,7 +358,7 @@ struct AssetHistoryLineTests {
 
     /// A Restaurant of 80 CHF on a EUR account comes as −100 at a rate of 0.8, and without a rate.
     @Test
-    func ca14_euroAsset_showsTheEffectInEuros_orADash() {
+    func euroAsset_showsTheEffectInEuros_orADash() {
         let converted = line(HistoryFixture.movement("r", "Restaurant", "2026-11-05", -100), currency: .eur)
         let noRate = line(HistoryFixture.movement("r", "Restaurant", "2026-11-05", nil), currency: .eur)
 
@@ -375,7 +375,7 @@ struct AssetHistoryLineTests {
     }
 }
 
-/// PUL-380: the line under the value of the detail, CA1 « Fin novembre : 8 000 ».
+/// The line under the value of the detail, « Fin novembre : 8 000 ».
 @Suite("AssetMonthEndProjection label")
 struct AssetMonthEndProjectionLabelTests {
     private let projection = AssetMonthEndProjection(month: 11, year: 2026, value: 8000)

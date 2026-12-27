@@ -1,12 +1,12 @@
 import SwiftUI
 
-// MARK: - Cover a short month with savings (PUL-292)
+// MARK: - Cover a short month with savings
 
 /// The gate of « Couvrir avec mon épargne », split out of the main view file (same precedent as
 /// `BudgetDetailsView+Routing.swift`). The members read here (`projector`, `router`,
 /// `userSettingsStore`) are declared non-private on the view for this reason.
 extension BudgetDetailsView {
-    /// Opens the withdrawal sheet on a current-or-future deficit, nil otherwise (PUL-292, CA1/CA3).
+    /// Opens the withdrawal sheet on a current-or-future deficit, nil otherwise.
     /// The sheet offers |remaining| through its quick-fill chip rather than imposing it.
     var coverWithSavings: (() -> Void)? {
         let screenState = projector.screenState

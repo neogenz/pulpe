@@ -27,18 +27,18 @@ enum AccountListRequest: Hashable, Sendable {
     /// `linkedId` is the « Versée sur » / « Tiré de » account of the form: never offered as « Compte ».
     case account(selectedId: String?, counterpartId: String? = nil, linkedId: String? = nil)
     case defaultAccount
-    /// « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ».
+    /// « Comparer avec mes comptes »: its balance lines and « Choisir ».
     case reconcile(currency: SupportedCurrency)
-    /// The accounts « d'en face » of a movement (PUL-392); `accountId` is its « Compte », `nil` is « Aucun ».
+    /// The accounts « d'en face » of a movement; `accountId` is its « Compte », `nil` is « Aucun ».
     case counterpart(kind: TransactionKind, accountId: String?, selectedId: String?)
     /// « De » of a transfer: my own accounts, both sides.
     case transferFrom(selectedId: String?)
     /// « Vers »: my own accounts of the same currency as « De »; both sides when `allowCrossSide`
-    /// is `true` (creation, PUL-396), same side otherwise (editing an existing `asset_transfer`).
+    /// is `true` (creation), same side otherwise (editing an existing `asset_transfer`).
     case transferTo(fromId: String?, selectedId: String?, allowCrossSide: Bool = false)
-    /// « Cet argent est sur un de tes comptes ? » (CA13), on a new account.
+    /// « Cet argent est sur un de tes comptes ? », on a new account.
     case creationSource(currency: SupportedCurrency, direction: AssetDirection, separated: Bool, value: Decimal)
-    /// « Son argent est sur » (PUL-388): the budget's own accounts a separated account's money can be on.
+    /// « Son argent est sur »: the budget's own accounts a separated account's money can be on.
     /// `accountId` is `nil` on a creation.
     case holdingAccount(accountId: String?, currency: SupportedCurrency, selectedId: String?)
 }
@@ -69,7 +69,7 @@ struct SideMovements<Line, Movement> {
 
 extension SideMovements: Equatable where Line: Equatable, Movement: Equatable {}
 
-/// Which side of the month a movement is on, and which accounts a list offers (PUL-388). One rule
+/// Which side of the month a movement is on, and which accounts a list offers. One rule
 /// decides the side: the movement's « Compte ». A separated account puts it outside every budget
 /// total; a real attached to a prévision follows its prévision's account; no account keeps it in
 /// the budget.
@@ -135,10 +135,10 @@ enum AccountSides {
     }
 
     /// What a list offers. « Compte »: the budget's own and owe accounts, then the separated ones;
-    /// an archived account only when it is the stored choice, in its own group (CA18). « Compte
-    /// par défaut »: the budget's accounts only, never a separated one (CA5). The comparison: its
+    /// an archived account only when it is the stored choice, in its own group. « Compte
+    /// par défaut »: the budget's accounts only, never a separated one. The comparison: its
     /// balance lines are the budget's active accounts in the budget currency, and « Choisir » the
-    /// separated own ones, active, in that currency (PUL-391 CA1, CA7).
+    /// separated own ones, active, in that currency.
     static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
         var selectedId: String?
         var currency: SupportedCurrency?

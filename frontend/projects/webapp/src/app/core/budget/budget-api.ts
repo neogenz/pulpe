@@ -159,7 +159,7 @@ export class BudgetApi {
   }
 
   /**
-   * SPREAD-EXISTING (PUL-17 v1.1) — total-preserving spread of an existing
+   * SPREAD-EXISTING — total-preserving spread of an existing
    * prévision. The server reads the source amount `T`, redistributes it into
    * `T/N` per period, fans out, then DELETES the source. Same fan-out response
    * shape as the additive create (`budgetLineSpreadResponseSchema`).
@@ -174,7 +174,7 @@ export class BudgetApi {
   }
 
   /**
-   * SPREAD-EXISTING (PUL-17 v1.1) — total-preserving spread of an existing free
+   * SPREAD-EXISTING — total-preserving spread of an existing free
    * transaction. The réel is DELETED and replaced by the smoothed plan (M0
    * drops to `T/N`). Same fan-out response shape as the prévision path.
    */
@@ -210,7 +210,7 @@ export class BudgetApi {
   }
 
   /**
-   * SAVINGS WITHDRAWAL (PUL-292) — "piocher dans son épargne". One call creates
+   * SAVINGS WITHDRAWAL — "piocher dans son épargne". One call creates
    * the linked couple: a Revenu on the viewed month M and an Épargne on M+1
    * ("Remettre sur ton épargne"). Single frozen FX quad + idempotency `groupId`
    * (mirrors the additive spread create).
@@ -225,7 +225,7 @@ export class BudgetApi {
   }
 
   /**
-   * Grouped delete of a savings-withdrawal couple (PUL-292, CA9). `scope=pair`
+   * Grouped delete of a savings-withdrawal couple. `scope=pair`
    * removes both lines; `scope=repayment` removes only the M+1 Épargne — the
    * Revenu keeps its group id so its "pris sur ton épargne" badge stays true.
    */

@@ -1,7 +1,7 @@
 import type { BudgetPeriod } from 'pulpe-shared';
 
 /**
- * SPREAD-EXISTING (PUL-17 v1.1) — input/output contract for
+ * SPREAD-EXISTING — input/output contract for
  * {@link SpreadExistingDialog}.
  *
  * The dialog is source-agnostic: `source` only drives the confirm copy

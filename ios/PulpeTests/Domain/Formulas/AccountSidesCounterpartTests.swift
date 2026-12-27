@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-392 — the twin of the `counterpart lists` cases of `shared/src/calculators/account-sides.spec.ts`.
+/// The twin of the `counterpart lists` cases of `shared/src/calculators/account-sides.spec.ts`.
 @Suite("AccountSides, counterpart lists")
 struct AccountSidesCounterpartTests {
     private static let archivedAt = Date(timeIntervalSince1970: 1_796_025_600) // 2026-11-30T08:00:00Z
@@ -22,7 +22,7 @@ struct AccountSidesCounterpartTests {
         accounts.map(\.id)
     }
 
-    // MARK: - counterpart lists (PUL-392)
+    // MARK: - counterpart lists
 
     private static let courant = account("compte-courant", .own, separated: false)
     private static let livret = account("livret", .own, separated: false)
@@ -56,7 +56,7 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test(arguments: ["compte-courant", nil] as [String?])
-    func counterpart_ca1_expenseOffersDebtsAndSeparatedAccounts(accountId: String?) {
+    func counterpart_expenseOffersDebtsAndSeparatedAccounts(accountId: String?) {
         #expect(lists(.expense, accountId) == Lists(
             own: [], owe: ["credit-auto"], separated: ["chantier-dupont", "compte-commun", "pret-dupont"],
             label: .paidInto
@@ -64,7 +64,7 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func counterpart_ca2_savingAndIncomeOfferOwnAccountsButTheCompteItself() {
+    func counterpart_savingAndIncomeOfferOwnAccountsButTheCompteItself() {
         let separated = ["chantier-dupont", "compte-commun"]
 
         #expect(lists(.saving, "compte-courant") == Lists(
@@ -76,12 +76,12 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func counterpart_ca2_theCompteIsNotOfferedEvenWhenChosen() {
+    func counterpart_theCompteIsNotOfferedEvenWhenChosen() {
         #expect(lists(.saving, "compte-courant", selected: "compte-courant").own == ["livret"])
     }
 
     @Test
-    func counterpart_ca2_theCounterpartIsNotOfferedAsCompte() {
+    func counterpart_theCounterpartIsNotOfferedAsCompte() {
         func own(_ linkedId: String?) -> [String] {
             ids(AccountSides.accountChoices(
                 Self.book, request: .account(selectedId: nil, linkedId: linkedId)
@@ -93,7 +93,7 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func counterpart_ca3_onASeparatedAccount_expenseKeepsItsDebtsOnly() {
+    func counterpart_onASeparatedAccount_expenseKeepsItsDebtsOnly() {
         #expect(lists(.expense, "chantier-dupont") == Lists(
             own: [], owe: ["credit-auto"], separated: ["pret-dupont"], label: .repaid
         ))
@@ -111,7 +111,7 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func counterpart_ca14_theChosenAccountStaysInTheGroupOfItsSide() {
+    func counterpart_theChosenAccountStaysInTheGroupOfItsSide() {
         let backInBudget = TestDataFactory.makeAsset(
             id: "compte-commun", name: "compte-commun", separatedFromBudget: false
         )
@@ -126,7 +126,7 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func account_ca3_aRevenuDrawnFromAnOwnAccountFreezesTheCompteListOnTheBudgetSide() {
+    func account_aRevenuDrawnFromAnOwnAccountFreezesTheCompteListOnTheBudgetSide() {
         func separated(_ counterpartId: String?, selected: String = "compte-courant") -> [String] {
             ids(AccountSides.accountChoices(
                 Self.book, request: .account(selectedId: selected, counterpartId: counterpartId)

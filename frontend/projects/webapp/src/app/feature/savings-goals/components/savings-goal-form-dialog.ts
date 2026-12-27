@@ -393,7 +393,7 @@ export class SavingsGoalFormDialog {
     });
   });
 
-  // PUL-285 CA6 — opt-in « décomposer en mensualités », création uniquement.
+  // Opt-in « décomposer en mensualités », création uniquement.
   // L'opt-in s'active automatiquement dès que cible + échéance existent
   // (comportement historique), mais reste disponible manuellement pour un pot.
   // Sans cible ni échéance, le nom seul reste immédiatement enregistrable.
@@ -415,7 +415,7 @@ export class SavingsGoalFormDialog {
       startDate: startDate || null,
       targetDate,
       // Le montant de départ est déjà acquis : décomposer la cible ENTIÈRE
-      // sur-provisionnerait la prévision récurrente générée (PUL-285 CA2).
+      // sur-provisionnerait la prévision récurrente générée.
       initialAmount: inputNumber(initialAmount) ?? 0,
       payDayOfMonth: this.#settings.payDayOfMonth(),
     });

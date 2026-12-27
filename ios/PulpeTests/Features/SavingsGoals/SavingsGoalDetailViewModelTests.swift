@@ -114,7 +114,7 @@ struct SavingsGoalDetailViewModelTests {
         #expect(payload.missingMonthAdjustments.first?.amount == Decimal(string: "175.35"))
     }
 
-    @Test("changeStatus updates via the store then refetches progress (D2 path)")
+    @Test("changeStatus updates via the store then refetches progress")
     func changeStatus_updatesAndRefetches() async {
         let service = MockSavingsGoalService()
         service.stubbedGoals = [makeGoal(id: "g1", status: .active)]
@@ -294,7 +294,7 @@ extension SavingsGoalDetailViewModelTests {
         #expect(SavingsGoalDetailViewModel.canRepairPlan(progress, status: .active) == false)
     }
 
-    // MARK: - Withdrawals (PUL-329)
+    // MARK: - Withdrawals
 
     private func makeWithdrawal(id: String, amount: Decimal = 4500) -> SavingsGoalWithdrawal {
         SavingsGoalWithdrawal(

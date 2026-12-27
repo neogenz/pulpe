@@ -78,7 +78,7 @@ describe('assertAccountChoice', () => {
   });
 });
 
-describe('assertCounterpartChoice (PUL-392)', () => {
+describe('assertCounterpartChoice', () => {
   const sides = [
     account('courant'),
     account('livret'),
@@ -257,7 +257,7 @@ describe('the accounts of a line', () => {
   });
 });
 
-describe('assertFollowable (PUL-391 CA1)', () => {
+describe('assertFollowable', () => {
   const comptePro: FollowableAccount = {
     direction: 'own',
     archivedAt: null,
@@ -332,7 +332,7 @@ describe('assertFollowable (PUL-391 CA1)', () => {
   });
 });
 
-describe('transfer and funding choices (PUL-393)', () => {
+describe('transfer and funding choices', () => {
   const accounts = [
     account('courant'),
     account('revolut'),
@@ -355,8 +355,8 @@ describe('transfer and funding choices (PUL-393)', () => {
     });
 
     it.each([
-      ['a separated account from a budget one (CA4)', 'courant', 'dupont'],
-      ['another currency (CA7)', 'courant', 'lyon'],
+      ['a separated account from a budget one', 'courant', 'dupont'],
+      ['another currency', 'courant', 'lyon'],
       ['a debt as « Vers »', 'courant', 'credit'],
       ['a debt as « De »', 'credit', 'courant'],
       ['an archived « De »', 'ancien', 'revolut'],
@@ -395,7 +395,7 @@ describe('transfer and funding choices (PUL-393)', () => {
       );
     });
 
-    it('refuses a changed « Vers » the list does not offer, with « De » unchanged (CA4)', async () => {
+    it('refuses a changed « Vers » the list does not offer, with « De » unchanged', async () => {
       await expect(
         assertTransferAccounts(
           load,
@@ -448,7 +448,7 @@ describe('transfer and funding choices (PUL-393)', () => {
     });
   });
 
-  describe('assertFundingAccount (CA11, CA13)', () => {
+  describe('assertFundingAccount', () => {
     const chantierMartin: Parameters<typeof assertFundingAccount>[1] = {
       currency: 'CHF',
       direction: 'own',
@@ -499,7 +499,7 @@ describe('transfer and funding choices (PUL-393)', () => {
   });
 });
 
-describe('assertHoldingAccount (PUL-391, PUL-393)', () => {
+describe('assertHoldingAccount', () => {
   const accounts = [
     account('pro'),
     account('revolut'),

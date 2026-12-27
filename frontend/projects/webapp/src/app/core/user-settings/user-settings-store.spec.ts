@@ -193,7 +193,7 @@ describe('UserSettingsStore', () => {
     });
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const REVOLUT_ID = '00000000-0000-4000-8000-000000000b02';
 
     it('is « Aucun » until a default account is set', async () => {
@@ -202,7 +202,7 @@ describe('UserSettingsStore', () => {
       expect(store.defaultAccountId()).toBeNull();
     });
 
-    it('CA28, CA47: writes the account, and both screens read the answer', async () => {
+    it('writes the account, and both screens read the answer', async () => {
       await vi.waitFor(() => expect(store.settings()).toEqual(mockSettings));
       mockApi.updateSettings$ = vi.fn().mockReturnValue(
         of({
@@ -219,7 +219,7 @@ describe('UserSettingsStore', () => {
       expect(store.defaultAccountId()).toBe(REVOLUT_ID);
     });
 
-    it('CA34: « Aucun » is sent as an explicit null', async () => {
+    it('« Aucun » is sent as an explicit null', async () => {
       await vi.waitFor(() => expect(store.settings()).toEqual(mockSettings));
       mockApi.updateSettings$ = vi.fn().mockReturnValue(
         of({

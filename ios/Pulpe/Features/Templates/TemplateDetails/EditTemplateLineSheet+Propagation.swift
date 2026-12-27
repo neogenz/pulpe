@@ -20,7 +20,7 @@ struct TemplateLinePropagation: Equatable {
     let monthAmount: Decimal?
     /// The month's disponible before and after, when it follows the line.
     let available: (before: Decimal, after: Decimal)?
-    /// The block's verdict then its account lines (CA29), only when the line touches a separated account.
+    /// The block's verdict then its account lines, only when the line touches a separated account.
     let accountImpact: MovementImpact?
 
     static func == (lhs: Self, rhs: Self) -> Bool {

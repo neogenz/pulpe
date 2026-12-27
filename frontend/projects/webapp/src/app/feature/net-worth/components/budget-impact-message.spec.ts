@@ -35,13 +35,13 @@ describe('injectBudgetImpactMessage', () => {
     defaultAccountName?: string,
   ) => message(impact, { leaving, defaultAccountName });
 
-  it('case 1, CA1: leaving, several months, the figure moves', () => {
+  it('leaving, several months, the figure moves', () => {
     expect(say(base, true)).toBe(
       "3 mouvements d'octobre à novembre quittent ton budget. Ton disponible de novembre passe de 11’000 à 6’000.",
     );
   });
 
-  it('case 2, CA4 and CA10: returning', () => {
+  it('returning', () => {
     expect(
       say({ ...base, available: { before: 6000, after: 11000 } }, false),
     ).toBe(
@@ -49,7 +49,7 @@ describe('injectBudgetImpactMessage', () => {
     );
   });
 
-  it('case 3: one movement in one month', () => {
+  it('one movement in one month', () => {
     const one = {
       ...base,
       movementCount: 1,
@@ -64,7 +64,7 @@ describe('injectBudgetImpactMessage', () => {
     );
   });
 
-  it('case 4: names the year of a month outside the current year', () => {
+  it('names the year of a month outside the current year', () => {
     expect(
       say(
         {
@@ -79,7 +79,7 @@ describe('injectBudgetImpactMessage', () => {
     );
   });
 
-  it('case 5: says so when the figure does not move', () => {
+  it('says so when the figure does not move', () => {
     expect(
       say({ ...base, available: { before: 11000, after: 11000 } }, true),
     ).toBe(
@@ -87,19 +87,19 @@ describe('injectBudgetImpactMessage', () => {
     );
   });
 
-  it('case 6: gives the count alone without a budget this month', () => {
+  it('gives the count alone without a budget this month', () => {
     expect(say({ ...base, available: null }, true)).toBe(
       '3 mouvements quittent ton budget.',
     );
   });
 
-  it('case 7, CA5: adds the default-account sentence', () => {
+  it('adds the default-account sentence', () => {
     expect(say(base, true, 'Compte courant')).toBe(
       "3 mouvements d'octobre à novembre quittent ton budget. Ton disponible de novembre passe de 11’000 à 6’000. Compte courant ne sera plus ton compte par défaut.",
     );
   });
 
-  it('case 8: elides before the current month when it starts with a vowel', () => {
+  it('elides before the current month when it starts with a vowel', () => {
     const april = { month: 4, year: 2026 };
     expect(
       say(

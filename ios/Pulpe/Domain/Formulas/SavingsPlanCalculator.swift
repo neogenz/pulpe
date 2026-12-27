@@ -1,6 +1,6 @@
 import Foundation
 
-/// SAVINGS GOAL PLAN — client-side monthly simulation (PUL-12+).
+/// SAVINGS GOAL PLAN — client-side monthly simulation.
 ///
 /// iOS mirror of `shared/src/calculators/savings-goal-plan.ts`. All pure.
 ///
@@ -9,7 +9,7 @@ import Foundation
 /// `[SavingsGoalPlanMonth]` directly and never rebuilds the timeline. The three
 /// simulator functions ARE mirrored 1:1 with the TS so the live preview equals
 /// what the server persists — the server stays authoritative at write time (it
-/// recomputes progression after apply). Same doctrine as `SpreadSplit` / PUL-17.
+/// recomputes progression after apply). Same doctrine as `SpreadSplit`.
 ///
 /// Amounts run in `Decimal` (never `Double`) except the proportional
 /// largest-remainder split in `allocateMonthAmountToLines`, which mirrors the TS
@@ -78,7 +78,7 @@ enum SavingsPlanCalculator {
     /// each open month takes `adjustment ?? globalMonthlyAmount ?? plannedAmount`.
     /// Its cumulative value can never fall below the amount already confirmed that month.
     /// Targeting a locked or gap month via `adjustments` throws.
-    /// `initialAmount` (PUL-293 stock de départ) seeds `simulatedCumulative`.
+    /// `initialAmount` (stock de départ) seeds `simulatedCumulative`.
     static func simulate(
         timeline: [SavingsGoalPlanMonth],
         targetAmount: Decimal?,
@@ -345,7 +345,7 @@ extension SavingsPlanCalculator {
         }
     }
 
-    // MARK: - Suggested monthly contribution (PUL-285 CA1/CA6)
+    // MARK: - Suggested monthly contribution
 
     /// Mirror of shared `suggestedMonthlyContribution`: amount left to save ÷
     /// months remaining (payDay-aware, current AND deadline months inclusive —

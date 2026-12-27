@@ -337,7 +337,7 @@ export class MovementEffectBlock {
   /** The template's starting disponible, for a template line (no account line). */
   readonly templateEffect = input<AvailableEffect | null>(null);
   readonly isIncome = input(false);
-  /** Name of the selected primary account when separated from the budget (PUL-396). */
+  /** Name of the selected primary account when separated from the budget. */
   readonly separatedAccountName = input<string | null>(null);
   /** Target budget month label when the movement lands in a chosen month (cross-side transfer). */
   readonly monthLabel = input<string | null>(null);

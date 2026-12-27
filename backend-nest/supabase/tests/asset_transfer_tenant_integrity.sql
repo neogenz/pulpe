@@ -1,4 +1,4 @@
--- Virements entre mes comptes (PUL-393): a transfer is the owner's alone, its
+-- Virements entre mes comptes: a transfer is the owner's alone, its
 -- two accounts are the owner's through composite foreign keys and never the
 -- same one, its amount is never blank, deleting one account keeps the line for
 -- the other, and deleting the user removes it.

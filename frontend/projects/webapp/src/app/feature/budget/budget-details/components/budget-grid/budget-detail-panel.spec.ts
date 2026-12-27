@@ -406,7 +406,7 @@ describe('BudgetDetailPanel forecast tags', () => {
   });
 });
 
-// PUL-329 v2 — the panel is the surface that says where the money comes from.
+// The panel is the surface that says where the money comes from.
 // A deleted goal keeps its snapshot name, so the line survives it as history.
 describe('BudgetDetailPanel announced withdrawal source', () => {
   const GOAL_NAME = "Fonds d'urgence";

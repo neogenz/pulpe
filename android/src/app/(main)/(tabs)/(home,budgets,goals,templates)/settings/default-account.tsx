@@ -13,7 +13,7 @@ import { useAccountChoices } from "@/features/net-worth/use-account-selection";
 
 /**
  * The element new movements start on, as `AccountPickerField` in the iOS
- * Préférences: « Aucun », then what I have, then what I owe (CA28).
+ * Préférences: « Aucun », then what I have, then what I owe.
  */
 export default function DefaultAccountScreen() {
   const theme = useTheme();

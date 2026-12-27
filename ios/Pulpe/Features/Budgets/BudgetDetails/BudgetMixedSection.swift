@@ -20,7 +20,7 @@ struct BudgetMixedSection: View {
     var onAdd: (() -> Void)?
     var showsChevrons = false
     let currency: SupportedCurrency
-    /// Savings goal names keyed by goal id (PUL-12). Only the Épargne section
+    /// Savings goal names keyed by goal id. Only the Épargne section
     /// resolves a name; other kinds never carry a `savingsGoalId`.
     var goalNamesById: [String: String] = [:]
     var tagNamesById: [String: String] = [:]

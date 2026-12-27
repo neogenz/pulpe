@@ -102,7 +102,7 @@ describe('BudgetDetailsPage — localized budget period', () => {
 });
 
 /**
- * PUL-361 — "Supprimer ce mois". The page is rendered for real (its template is
+ * "Supprimer ce mois". The page is rendered for real (its template is
  * what hides the menu on live and past months); the store, the dialog service
  * and the heavy children are doubles.
  */
@@ -139,7 +139,7 @@ class BaseLoadingStub {
   readonly testId = input<string>();
 }
 
-describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
+describe('BudgetDetailsPage — delete a future month', () => {
   const NO_LINKS_IMPACT: BudgetDeletionImpact = {
     forecastCount: 4,
     movementCount: 2,
@@ -401,7 +401,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
           checkedAt: expect.any(String),
         }),
       );
-      // CA10: no accountId key, so the server applies the default account.
+      // No accountId key, so the server applies the default account.
       expect(
         store.createAllocatedTransaction.mock.calls.at(-1)![0],
       ).not.toHaveProperty('accountId');
@@ -412,7 +412,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     },
   );
 
-  it('CA10: with the flag on the reconciliation adjustment sends no accountId either', async () => {
+  it('with the flag on the reconciliation adjustment sends no accountId either', async () => {
     TestBed.resetTestingModule();
     await setup(12, '11111111-1111-4111-8111-111111111111', undefined, true);
     let data!: ReconcileAccountsDialogData;
@@ -652,7 +652,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
 });
 
 /**
- * PUL-329 — arriving from a savings goal's "Retraits" section carries the
+ * Arriving from a savings goal's "Retraits" section carries the
  * targeted transaction in a query param. The template stays empty here: the
  * behaviour under test lives entirely in the page's constructor effect.
  */

@@ -50,7 +50,7 @@ export class BudgetLineInvariants {
   }
 
   /**
-   * PUL-17 v1.1 eligibility for total-preserving spread of an EXISTING prévision:
+   * Eligibility for total-preserving spread of an EXISTING prévision:
    * only a one-off (Prévu) non-income line that is not already part of a spread
    * group can be smoothed. Recurring/income → NOT_SPREADABLE; a member of a
    * group → ALREADY_SPREAD.
@@ -74,7 +74,7 @@ export class BudgetLineInvariants {
       throw new BusinessException(ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD);
     }
 
-    // PUL-292 (CA9): spreading DELETES the source. A line that is half of a
+    // Spreading DELETES the source. A line that is half of a
     // Revenu M ↔ Épargne M+1 pair would silently orphan its sibling → reject.
     if (source.savingsWithdrawalGroupId !== null) {
       throw new BusinessException(

@@ -58,7 +58,7 @@ beforeEach(() => {
   mockImpact.mockReturnValue(success(returning));
 });
 
-describe("deleting a separated account (CA10)", () => {
+describe("deleting a separated account", () => {
   it("announces the return of its movements, then the history sentence", async () => {
     const view = await open();
 

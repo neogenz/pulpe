@@ -116,7 +116,7 @@ it("exposes the chosen forecast as selected, then locked once a write failed", a
   expect(view.getByText("loisirs")).toBeDisabled();
 });
 
-it("PUL-409 keeps the disponible at its title's size, the title only naming it", async () => {
+it("keeps the disponible at its title's size, the title only naming it", async () => {
   const { view } = await open();
 
   const sizeOf = (text: string | RegExp) =>

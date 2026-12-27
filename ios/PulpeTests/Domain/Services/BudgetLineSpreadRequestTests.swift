@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot A — the `POST /budget-lines/spread` contract as exercised by
+/// The `POST /budget-lines/spread` contract as exercised by
 /// `BudgetLineService.createSpread`. The service is a thin pass-through to
 /// `APIClient.request(.budgetLinesSpread, body:, method: .post)`, so these tests
 /// drive a test-configured `APIClient` over the SAME encode/decode path:
@@ -205,7 +205,7 @@ struct BudgetLineSpreadRequestTests {
         #expect(decoded.totalOriginalAmount == nil)
     }
 
-    // MARK: - Idempotency key on the wire (PUL-17)
+    // MARK: - Idempotency key on the wire
 
     @Test
     func createSpread_sendsClientSpreadGroupIdUnderTheSpreadGroupIdKey() async throws {

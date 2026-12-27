@@ -562,7 +562,7 @@ export class AssetFormDialog {
     const asset = this.asset();
     return asset ? this.#lastEntryMessage(asset) : undefined;
   });
-  /** Setting the default account apart clears the default (CA6). */
+  /** Setting the default account apart clears the default. */
   protected readonly losesDefault = computed(() => {
     const asset = this.asset();
     return (
@@ -683,7 +683,7 @@ export class AssetFormDialog {
     }
   }
 
-  /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
+  /** Announces what the side change does to the budget; nothing to announce without movements. */
   async #confirmSideChange(asset: Asset, separated: boolean): Promise<boolean> {
     this.#checking = true;
     this.impactFailed.set(false);

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Quand ?": how often a new prévision happens. `everyMonth` writes it into the model so each
-/// month carries it, `once` is this month only, `spread` divides a total over several months (PUL-17).
+/// month carries it, `once` is this month only, `spread` divides a total over several months.
 enum BudgetLineCreationMode: CaseIterable, Hashable {
     case everyMonth
     case once

@@ -59,7 +59,7 @@ export class CreateTransactionUseCase {
 
     const input: TransactionCreateInput = {
       ...withRate,
-      // CA4: an allocated movement follows its prévision's account, never the
+      // An allocated movement follows its prévision's account, never the
       // default one, and carries no counterpart of its own.
       accountId,
       assetId,

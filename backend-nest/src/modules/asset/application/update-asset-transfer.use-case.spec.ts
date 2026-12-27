@@ -80,7 +80,7 @@ describe('UpdateAssetTransferUseCase', () => {
   beforeEach(() => setSystemTime(new Date(NOW)));
   afterEach(() => setSystemTime());
 
-  it('CA8: changes the amount without reading any account', async () => {
+  it('changes the amount without reading any account', async () => {
     const { update, findAll, updateTransfer } = setup(CA2);
 
     await update({ amount: 700 });
@@ -89,7 +89,7 @@ describe('UpdateAssetTransferUseCase', () => {
     expect(findAll).not.toHaveBeenCalled();
   });
 
-  it('CA8: moves the transfer to two other accounts and to a past day', async () => {
+  it('moves the transfer to two other accounts and to a past day', async () => {
     const { update, updateTransfer } = setup(CA2);
     const patch = {
       fromAssetId: 'livret',
@@ -149,7 +149,7 @@ describe('UpdateAssetTransferUseCase', () => {
     expect(updateTransfer).not.toHaveBeenCalled();
   });
 
-  it('CA14: changes only the amount of a creation line', async () => {
+  it('changes only the amount of a creation line', async () => {
     const { update, updateTransfer } = setup(CREATION);
 
     await update({ amount: 3500 });

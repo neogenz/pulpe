@@ -97,7 +97,7 @@ struct AnalyticsServiceTests {
 
     // MARK: - Sanitization
 
-    /// PUL-351: the reconciliation completion keeps its only dimension through the
+    /// The reconciliation completion keeps its only dimension through the
     /// sanitizer, and that dimension never carries an amount or a label.
     @Test func sanitizeProperties_reconciliationCompletion_keepsAdjustmentKindOnly() {
         for completion in AccountReconciliation.Completion.allCases {

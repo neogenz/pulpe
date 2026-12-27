@@ -890,7 +890,7 @@ describe('ReconcileAccountsDialog', () => {
             .find((row) => row.textContent?.includes(name)),
         );
 
-      it('should keep a checked row in its place, checked, and recalculate the figures (CA5)', async () => {
+      it('should keep a checked row in its place, checked, and recalculate the figures', async () => {
         const view = await setupPage('950');
         const before = rows(view).map(({ name }) => name);
         const place = before.indexOf('Essence');
@@ -904,7 +904,7 @@ describe('ReconcileAccountsDialog', () => {
         );
       });
 
-      it('should uncheck the row on a second tap and recalculate the figures (CA6)', async () => {
+      it('should uncheck the row on a second tap and recalculate the figures', async () => {
         const view = await setupPage('950');
         await tap(view, 'Essence');
 
@@ -922,7 +922,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-found')).toBeNull();
       });
 
-      it('should never list an item checked before the dialog opened (CA7)', async () => {
+      it('should never list an item checked before the dialog opened', async () => {
         const view = await setupPage('950', {
           checked: [{ ...ESSENCE, id: 'tx-old', name: 'Loyer', amount: 5 }],
         });
@@ -931,7 +931,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.setChecked).not.toHaveBeenCalled();
       });
 
-      it('should stay on the list at a gap of 0, then end matched on the explicit button (CA8, CA9)', async () => {
+      it('should stay on the list at a gap of 0, then end matched on the explicit button', async () => {
         const view = await setupPage('950');
         expect(view.byTestId('reconcile-continue-button')).toBeNull();
         expect(view.byTestId('reconcile-suggestions-lead')).not.toBeNull();
@@ -957,7 +957,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.allByTestId('reconcile-suggestion')).toHaveLength(0);
       });
 
-      it('should offer Continuer as the one filled button once a row is checked, with « Aucun… » as text (CA9)', async () => {
+      it('should offer Continuer as the one filled button once a row is checked, with « Aucun… » as text', async () => {
         const view = await setupPage('950');
         const dismissBefore = view.byTestId('reconcile-dismiss-button');
         expect(dismissBefore?.className).toContain('mat-mdc-outlined-button');
@@ -980,7 +980,7 @@ describe('ReconcileAccountsDialog', () => {
         // The page moved on its own while the list was open.
         ['moreOnAccounts', '950', 'Pharmacie', 850, 'reconcile-large-gap'],
       ])(
-        'should go to %s on Continuer once the list is left (CA9)',
+        'should go to %s on Continuer once the list is left',
         async (_screen, bank, name, laterBalance, testId) => {
           const view = await setupPage(bank);
           await tap(view, name);
@@ -999,7 +999,7 @@ describe('ReconcileAccountsDialog', () => {
         },
       );
 
-      it('should go to salaryEarly on Continuer when the pay day is close (CA9)', async () => {
+      it('should go to salaryEarly on Continuer when the pay day is close', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 10, 23));
         try {
@@ -1016,7 +1016,7 @@ describe('ReconcileAccountsDialog', () => {
         }
       });
 
-      it('should give the displayed state back when the page refuses the check (CA10)', async () => {
+      it('should give the displayed state back when the page refuses the check', async () => {
         const view = await setupPage('950', { refuse: true });
 
         await tap(view, 'Essence');
@@ -1033,7 +1033,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-dismiss-button')).not.toBeNull();
       });
 
-      it('should keep the checks on the page when the dialog closes (CA10)', async () => {
+      it('should keep the checks on the page when the dialog closes', async () => {
         const view = await setupPage('950');
         await tap(view, 'Essence');
 
@@ -1493,7 +1493,7 @@ describe('ReconcileAccountsDialog', () => {
       );
     });
 
-    it('should show the chosen names on step 1 and remember none of them (CA6)', async () => {
+    it('should show the chosen names on step 1 and remember none of them', async () => {
       const view = await setup({
         accounts: [PRO],
         separated: [CHANTIER],
@@ -1539,7 +1539,7 @@ describe('ReconcileAccountsDialog', () => {
       pointing.next();
     });
 
-    it('should read the values again after a pointing, before handing back the screen (CA5, CA8)', async () => {
+    it('should read the values again after a pointing, before handing back the screen', async () => {
       const pointing = { done: false };
       const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
       const view = await setup({
@@ -2304,7 +2304,7 @@ describe('ReconcileAccountsDialog', () => {
     });
   });
 
-  describe('the account that carries a separated one (PUL-391)', () => {
+  describe('the account that carries a separated one', () => {
     const PRO = linkedAsset({ name: 'Compte pro' });
     const CHANTIER = linkedAsset({
       id: '66666666-6666-4666-8666-666666666666',
@@ -2789,7 +2789,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
       });
 
-      it('should keep an earlier row listed, checked, then unchecked by a second tap (CA12)', async () => {
+      it('should keep an earlier row listed, checked, then unchecked by a second tap', async () => {
         const state = { checked: false };
         const view = await setup({
           accounts: [PRO],

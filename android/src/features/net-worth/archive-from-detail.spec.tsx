@@ -209,7 +209,7 @@ const isOnDetail = () => screen.queryByTestId("asset-history") !== null;
 describe.each([
   ["« Archiver » in the form", ["sheet:archive"]],
   ["« Archiver plutôt » in the deletion", ["sheet:delete", "dialog:archive"]],
-])("archiving from the detail with %s (PUL-398 CA32)", (_name, steps) => {
+])("archiving from the detail with %s", (_name, steps) => {
   async function archive() {
     await openDetail();
     for (const step of steps) await fireEvent.press(screen.getByText(step));

@@ -123,7 +123,7 @@ describe('AdjustOverMonthsUseCase', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
-  // CA22: the occurrences of a separated prévision live in its section.
+  // The occurrences of a separated prévision live in its section.
   it('finds a separated forecast and its equivalents in the other months', async () => {
     const { useCase, updateLine } = setup([
       month([], [], {

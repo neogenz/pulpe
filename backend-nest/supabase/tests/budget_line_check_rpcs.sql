@@ -1,6 +1,6 @@
 -- Owner success and cross-tenant rejection under the authenticated role prove
 -- that both budget-line check RPCs now rely on table RLS.
--- PUL-377 CA11: checking or unchecking a linked prévision writes no snapshot.
+-- Checking or unchecking a linked prévision writes no snapshot.
 
 BEGIN;
 

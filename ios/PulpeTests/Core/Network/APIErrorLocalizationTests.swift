@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Lot A moved every error message into the String Catalog. These assert the three
+/// Every error message lives in the String Catalog. These assert the three
 /// behaviours that fail silently: a translated key resolves, server-authored text is
 /// left alone, and a plural picks its language's own rule.
 @Suite("Localized error messages")

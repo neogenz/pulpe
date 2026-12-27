@@ -42,7 +42,7 @@ export function separatedSections(
 
 /**
  * What is left to point on each separated account in these months, `budgets`
- * being earlier months only, newest first (PUL-391 decision D): its prévisions
+ * being earlier months only, newest first: its prévisions
  * unchecked or holding an unchecked real, with all their reals (pointing the
  * prévision moves the value by what is not pointed yet), and its unchecked free
  * movements. Accounts and months with nothing left are left out.

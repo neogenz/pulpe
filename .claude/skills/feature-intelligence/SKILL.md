@@ -34,7 +34,7 @@ Before forming any opinion, read the relevant files:
 | Infrastructure and deployment | `aidd_docs/memory/deployment.md`, then `docs/DEPLOYMENT.md` when needed |
 | Current roadmap and status | Live Linear projects; recent GitHub releases for shipped state |
 | Encryption constraints | `docs/ENCRYPTION.md` |
-| E2E scenarios, expected behaviors | `docs/SCENARIOS.md` |
+| Expected behaviors | Web: `docs/SCENARIOS.md`; iPhone lock: `ios/docs/auth-manual-checklist.md` |
 
 Read only the sources relevant to the question. For roadmap or delivery status, query Linear and releases at the time of the request; never infer live status from a repository snapshot.
 

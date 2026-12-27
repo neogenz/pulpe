@@ -142,7 +142,7 @@ export class SupabaseTransactionImportRepository {
     const rows: TransactionInsert[] = planned.map((entry) => ({
       budget_id: budgetId,
       budget_line_id: entry.budgetLineId,
-      // CA4: an attached Réel follows its Prévision's account, stores none.
+      // An attached Réel follows its Prévision's account, stores none.
       account_id: entry.budgetLineId === null ? defaultAccountId : null,
       name: entry.name,
       amount: this.encryption.encryptAmount(entry.amount, dek),

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// `suggestedMonthlyContribution` (PUL-285 CA1/CA6 — mirror of shared spec).
+/// `suggestedMonthlyContribution` (mirror of shared spec).
 /// Split from `SavingsPlanCalculatorTests` (own fixtures, no shared timeline)
 /// to keep both suites under the `type_body_length` ceiling.
 @Suite("SavingsPlanCalculator.suggestedMonthlyContribution")
@@ -74,7 +74,7 @@ struct SavingsPlanSuggestedContributionTests {
         ) == nil)
     }
 
-    // MARK: - Initial amount (PUL-293) — same cases as the shared spec
+    // MARK: - Initial amount — same cases as the shared spec
 
     @Test("only decomposes what is left to save once an initial amount covers part of the target")
     func suggestion_deductsInitialAmount() {

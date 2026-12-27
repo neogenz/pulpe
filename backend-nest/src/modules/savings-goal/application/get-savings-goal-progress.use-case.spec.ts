@@ -83,7 +83,7 @@ describe('GetSavingsGoalProgressUseCase', () => {
     expect(mockRepo.findLedger).toHaveBeenCalledWith('goal-1');
   });
 
-  // PUL-329 — `SavingsGoalProgressInput.withdrawals` est optionnel : omettre le
+  // `SavingsGoalProgressInput.withdrawals` est optionnel : omettre le
   // branchement compile et rapporte silencieusement zéro retrait. Ce test tient
   // le fil entre la lecture du repository et la formule.
   it('subtracts linked withdrawals from confirmed without moving confirmedPace', async () => {
@@ -108,7 +108,7 @@ describe('GetSavingsGoalProgressUseCase', () => {
   // Une sortie ANNONCÉE n'a encore rien retiré : elle abaisse la projection et
   // laisse le stock intact. C'est la distinction que la timeline doit porter
   // jusqu'aux deux clients.
-  it('lowers only the projection for an announced withdrawal — PUL-329 v2', async () => {
+  it('lowers only the projection for an announced withdrawal', async () => {
     const { useCase, givenLedger } = build();
 
     givenLedger({ lines: [checkedLine] });
@@ -163,7 +163,7 @@ describe('GetSavingsGoalProgressUseCase', () => {
     });
   });
 
-  it('lifts confirmed by initialAmount (stock) without moving confirmedPace (flux) — PUL-293', async () => {
+  it('lifts confirmed by initialAmount (stock) without moving confirmedPace (flux)', async () => {
     const { useCase, givenLedger } = build();
 
     givenLedger({ lines: [checkedLine] });
@@ -204,7 +204,7 @@ describe('GetSavingsGoalProgressUseCase', () => {
     expect(computed.monthsElapsed).toBe(expectedElapsed);
   });
 
-  // Use case métier (PUL-12): une prévision Épargne existante est rattachée à
+  // Use case métier: une prévision Épargne existante est rattachée à
   // l'objectif via son modèle puis propagée sur TOUS les budgets — le suivi
   // doit se calculer sans erreur: seuls les mois ≤ courant comptent dans le
   // prévu cumulé, rien n'est confirmé tant que rien n'est pointé.

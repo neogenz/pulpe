@@ -394,7 +394,7 @@ describe('BudgetItemsContainer — deleting and postponing in a separated sectio
     return { mockStore, component: fixture.componentInstance };
   }
 
-  it('CA11: deletes a movement of a section like any other', async () => {
+  it('deletes a movement of a section like any other', async () => {
     const { mockStore, component } = setup();
 
     await component['handleDeleteItem'](MENUISIER);
@@ -404,7 +404,7 @@ describe('BudgetItemsContainer — deleting and postponing in a separated sectio
     expect(mockStore.deleteBudgetLine).toHaveBeenCalledWith(CARRELEUR);
   });
 
-  it('CA11: postpones a movement of a section like any other', async () => {
+  it('postpones a movement of a section like any other', async () => {
     const { mockStore, component } = setup();
 
     await component['handlePostponeItem'](MENUISIER);
@@ -510,7 +510,7 @@ describe('BudgetItemsContainer — contextual empty states', () => {
   });
 });
 
-describe('BudgetItemsContainer — bank statement import flag (PUL-25)', () => {
+describe('BudgetItemsContainer — bank statement import flag', () => {
   const importButton = (fixture: ComponentFixture<BudgetItemsContainer>) =>
     (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="import-statement-button"]',
@@ -1089,13 +1089,13 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
   );
 });
 
-// PUL-329 QA fix — editing a transaction no longer drives a toast off a
+// Editing a transaction no longer drives a toast off a
 // direct store call: the dialog itself owns submission (see
 // edit-transaction-dialog.spec.ts for the "stays open on refusal" proof).
 // The container's own contract is narrower: hand the dialog a submit closure
 // that reaches the right transaction, and toast success only once the dialog
 // service call actually resolves with a value (i.e. the dialog closed).
-describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
+describe('BudgetItemsContainer — editing a transaction', () => {
   const TX_ID = '88888888-8888-4888-8888-888888888888';
 
   let mockStore: MockStore;
@@ -1169,12 +1169,12 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
   });
 });
 
-// PUL-329 v2 — a forecast income carrying `sourceSavingsGoalId` is an ANNOUNCED
+// A forecast income carrying `sourceSavingsGoalId` is an ANNOUNCED
 // withdrawal: nothing leaves the pot until a real income is allocated to it.
 // Its « Pointé » toggle realizes it (ON creates the real income of the rest)
 // and cancels it (OFF deletes that income after confirmation), never touching
 // the line's own `checkedAt`.
-describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)', () => {
+describe('BudgetItemsContainer — pointing an announced withdrawal', () => {
   const LINE_ID = '99999999-9999-4999-8999-999999999999';
   const GOAL_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 

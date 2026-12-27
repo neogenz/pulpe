@@ -334,7 +334,7 @@ describe('AssetFormDialog', () => {
       expect(close).toHaveBeenCalledWith();
     });
 
-    it('CA6: warns before saving that the default account will be dropped', () => {
+    it('warns before saving that the default account will be dropped', () => {
       const revolut = { ...asset, name: 'Revolut' };
       const fixture = render(
         { categories, assets: [revolut], asset: revolut },
@@ -352,7 +352,7 @@ describe('AssetFormDialog', () => {
       ).toBe('Revolut ne sera plus ton compte par défaut');
     });
 
-    it('CA6: says nothing about the default when the account is not the default', () => {
+    it('says nothing about the default when the account is not the default', () => {
       const fixture = render({ categories, assets: [asset], asset });
       byTestId(fixture, 'asset-counted-in-budget-toggle')
         .querySelector<HTMLElement>('button')!
@@ -385,7 +385,7 @@ describe('AssetFormDialog', () => {
       };
       const announced = () => openDialog.mock.calls[0][1].data;
 
-      it('CA1: announces the server figures before saving, and cancelling keeps the form open', async () => {
+      it('announces the server figures before saving, and cancelling keeps the form open', async () => {
         budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
         answerWith(false);
         const fixture = render({ categories, assets: [asset], asset });
@@ -429,7 +429,7 @@ describe('AssetFormDialog', () => {
         },
       );
 
-      it('CA2: confirming closes the form with the change', async () => {
+      it('confirming closes the form with the change', async () => {
         budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
         answerWith(true);
         const fixture = render({ categories, assets: [asset], asset });
@@ -441,7 +441,7 @@ describe('AssetFormDialog', () => {
         });
       });
 
-      it('CA4: putting the account back announces the return', async () => {
+      it('putting the account back announces the return', async () => {
         budgetImpact$.mockReturnValue(
           of({
             success: true,
@@ -465,7 +465,7 @@ describe('AssetFormDialog', () => {
         );
       });
 
-      it('CA5: adds the default-account sentence for the default account', async () => {
+      it('adds the default-account sentence for the default account', async () => {
         budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
         answerWith(true);
         const fixture = render(
@@ -480,7 +480,7 @@ describe('AssetFormDialog', () => {
         );
       });
 
-      it('CA8: saves at once, without announcement, when no movement changes side', async () => {
+      it('saves at once, without announcement, when no movement changes side', async () => {
         budgetImpact$.mockReturnValue(
           of({
             success: true,
@@ -678,7 +678,7 @@ describe('AssetFormDialog', () => {
     });
   });
 
-  describe('separated guide (PUL-394)', () => {
+  describe('separated guide', () => {
     const TOGGLE = 'asset-counted-in-budget-toggle';
     const flip = (fixture: ComponentFixture<AssetFormDialog>) => {
       byTestId(fixture, TOGGLE).querySelector<HTMLElement>('button')!.click();
@@ -698,7 +698,7 @@ describe('AssetFormDialog', () => {
       ['editing', { categories, assets: [asset], asset }],
       ['creating', { categories, assets: [] }],
     ] as const)(
-      'CA1: opens over the form once when the toggle goes to « non » (%s), before anything is saved',
+      'opens over the form once when the toggle goes to « non » (%s), before anything is saved',
       (_label, data) => {
         const fixture = render({ ...data, assets: [...data.assets] });
 
@@ -713,7 +713,7 @@ describe('AssetFormDialog', () => {
       },
     );
 
-    it('CA1: takes the form size on a phone', () => {
+    it('takes the form size on a phone', () => {
       const fixture = render({
         categories,
         assets: [asset],
@@ -736,7 +736,7 @@ describe('AssetFormDialog', () => {
       expect(isSeen()).toBe(true);
     });
 
-    it('CA5: gives the form back as it was left, on « non », with nothing saved', () => {
+    it('gives the form back as it was left, on « non », with nothing saved', () => {
       const fixture = render({ categories, assets: [asset], asset });
 
       flip(fixture);
@@ -751,7 +751,7 @@ describe('AssetFormDialog', () => {
       expect(close).not.toHaveBeenCalled();
     });
 
-    it('CA6: does not open by itself once seen on this device', () => {
+    it('does not open by itself once seen on this device', () => {
       localStorage.setItem(
         STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
         JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
@@ -763,7 +763,7 @@ describe('AssetFormDialog', () => {
       expect(guideOpenings()).toHaveLength(0);
     });
 
-    it('CA6: does not open again on « oui » then « non » once seen', () => {
+    it('does not open again on « oui » then « non » once seen', () => {
       const fixture = render({ categories, assets: [asset], asset });
 
       flip(fixture);
@@ -790,7 +790,7 @@ describe('AssetFormDialog', () => {
       ['« oui »', false],
       ['« non »', true],
     ])(
-      'CA6: « Comment ça marche ? » opens it on %s with the help source',
+      '« Comment ça marche ? » opens it on %s with the help source',
       (_label, separated) => {
         const fixture = render({
           categories,
@@ -821,7 +821,7 @@ describe('AssetFormDialog', () => {
     });
   });
 
-  describe('funded creation (PUL-393)', () => {
+  describe('funded creation', () => {
     const budgetAccounts = [COMPTE_COURANT, ...TRANSFER_ASSETS.slice(1)];
 
     async function openFundedForm(
@@ -860,7 +860,7 @@ describe('AssetFormDialog', () => {
       fixture.detectChanges();
     }
 
-    it('CA11: asks where the money is, on « Non », then announces the account and sends it', async () => {
+    it('asks where the money is, on « Non », then announces the account and sends it', async () => {
       const fixture = await openFundedForm();
       const select = byTestId(fixture, 'asset-funded-from-select');
 
@@ -886,7 +886,7 @@ describe('AssetFormDialog', () => {
       );
     });
 
-    it('CA12: « Non » sends no source', async () => {
+    it('« Non » sends no source', async () => {
       const fixture = await openFundedForm();
 
       submitButton(fixture).click();
@@ -899,13 +899,13 @@ describe('AssetFormDialog', () => {
     it.each([
       ['an account counted in the budget', { separated: false }],
       ['a value of 0', { value: '0' }],
-    ])('CA13: does not ask for %s', async (_label, overrides) => {
+    ])('does not ask for %s', async (_label, overrides) => {
       const fixture = await openFundedForm(overrides);
 
       expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
     });
 
-    it('CA13: does not ask for a debt', async () => {
+    it('does not ask for a debt', async () => {
       const fixture = await openFundedForm();
       byTestId(fixture, 'asset-direction-toggle')
         .querySelectorAll<HTMLElement>('button')[1]
@@ -917,7 +917,7 @@ describe('AssetFormDialog', () => {
       expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
     });
 
-    it('CA13: does not ask when editing', async () => {
+    it('does not ask when editing', async () => {
       const fixture = render({
         categories,
         assets: budgetAccounts,
@@ -955,7 +955,7 @@ describe('AssetFormDialog', () => {
             .click(),
       ],
     ])(
-      'CA13: drops the sentence once the account is %s after the choice',
+      'drops the sentence once the account is %s after the choice',
       async (_label, change) => {
         const fixture = await openFundedForm();
         await pickSource(fixture, COMPTE_COURANT.id);
@@ -970,7 +970,7 @@ describe('AssetFormDialog', () => {
       },
     );
 
-    it('CA13: sends nothing once the value went back to 0 after the choice', async () => {
+    it('sends nothing once the value went back to 0 after the choice', async () => {
       const fixture = await openFundedForm();
       await pickSource(fixture, COMPTE_COURANT.id);
       type(fixture, 'asset-value-input', '0');
@@ -982,7 +982,7 @@ describe('AssetFormDialog', () => {
       );
     });
 
-    describe('« Son argent est sur » and « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393)', () => {
+    describe('« Son argent est sur » and « Cet argent compte-t-il déjà dans ton budget ? »', () => {
       const squash = (text: string | null | undefined) =>
         (text ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
       const LIVRET_EUR = buildAsset({
@@ -1232,7 +1232,7 @@ describe('AssetFormDialog', () => {
     });
   });
 
-  describe('« Son argent est sur » and the bank balance (PUL-391)', () => {
+  describe('« Son argent est sur » and the bank balance', () => {
     const squash = (text: string | null | undefined) =>
       (text ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
     const BUDGET_SIDE = [COMPTE_PRO, REVOLUT, COMPTE_COMMUN, CARTE_PRO];

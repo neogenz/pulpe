@@ -1,5 +1,5 @@
 /**
- * PUL-18 tag history data path against local Supabase.
+ * Tag history data path against local Supabase.
  *
  * Amount columns stay opaque (`enc:N`) in Postgres and are decoded only by the
  * repository encryption port. The AES round-trip itself is covered by the
@@ -20,7 +20,7 @@ const logger = createMockPinoLogger();
 const tagAId = crypto.randomUUID();
 const secondTagAId = crypto.randomUUID();
 
-describeWithDatabase('PUL-18 tag history data path', (db) => {
+describeWithDatabase('tag history data path', (db) => {
   const encryption = fakeEncryption();
 
   let userA: DatabaseUser;

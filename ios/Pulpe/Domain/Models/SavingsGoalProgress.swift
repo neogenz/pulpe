@@ -1,10 +1,10 @@
 import Foundation
 
-/// Derived progression of a savings goal (PUL-8, `GET /savings-goals/:id/progress`).
+/// Derived progression of a savings goal (`GET /savings-goals/:id/progress`).
 ///
 /// The backend computes **every** figure — the confirmed balance, the planned
 /// balance projection, the achievement %, the plan verdict, and the
-/// dérived states D1 (`isOverdue`) / D2 (`suggestCompletion`). The client renders,
+/// derived states (`isOverdue`, `suggestCompletion`). The client renders,
 /// it never recomputes (see `docs/SAVINGS.md` §4).
 ///
 /// Only the fields a screen reads are declared; the response carries more.
@@ -20,7 +20,7 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     let plannedProjection: Decimal
     /// Checked-only realised total — the money actually pointé.
     let confirmed: Decimal
-    /// Stock already saved before tracking started (PUL-293), already folded
+    /// Stock already saved before tracking started, already folded
     /// into `confirmed`.
     let initialAmount: Decimal
     /// 0…100, computed on `confirmed`, never on what was planned.
@@ -36,7 +36,7 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     let required: Decimal?
     /// Confirmed balance + remaining planned contributions through the deadline.
     let projected: Decimal?
-    /// D2 — the backend suggests marking COMPLETED; it never auto-flips.
+    /// The backend suggests marking COMPLETED; it never auto-flips.
     let suggestCompletion: Bool?
     let linkedLineCount: Int
 

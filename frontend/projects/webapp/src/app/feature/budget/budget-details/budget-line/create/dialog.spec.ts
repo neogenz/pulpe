@@ -578,7 +578,7 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  describe('account field (PUL-378)', () => {
+  describe('account field', () => {
     const withTicketAssets = (isEnabled: boolean): Provider[] => {
       const postHog = createMockPostHogService();
       postHog.isFeatureEnabled.mockReturnValue(isEnabled);
@@ -606,7 +606,7 @@ describe('AddBudgetLineDialog', () => {
       return dialogRef.close.mock.calls[0][0].value;
     };
 
-    it('CA1: shows the « Compte » field with the flag on', async () => {
+    it('shows the « Compte » field with the flag on', async () => {
       const { fixture } = configureDialog({
         providers: withTicketAssets(true),
       });
@@ -624,7 +624,7 @@ describe('AddBudgetLineDialog', () => {
       );
     });
 
-    it('CA3: starts on « Aucun » and sends an explicit null accountId', async () => {
+    it('starts on « Aucun » and sends an explicit null accountId', async () => {
       const { component, dialogRef } = configureDialog({
         providers: withTicketAssets(true),
       });
@@ -634,7 +634,7 @@ describe('AddBudgetLineDialog', () => {
       expect((await submitted(component, dialogRef)).accountId).toBeNull();
     });
 
-    it('CA29: starts on the default account, which can be changed or cleared', async () => {
+    it('starts on the default account, which can be changed or cleared', async () => {
       const { component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(true),
@@ -657,7 +657,7 @@ describe('AddBudgetLineDialog', () => {
       expect((await submitted(component, dialogRef)).accountId).toBeNull();
     });
 
-    it('CA29: a spread carries the account on every occurrence', async () => {
+    it('a spread carries the account on every occurrence', async () => {
       const { component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(true),
@@ -670,7 +670,7 @@ describe('AddBudgetLineDialog', () => {
       );
     });
 
-    it('CA2: with the flag off the field is absent and the payload has no accountId', async () => {
+    it('with the flag off the field is absent and the payload has no accountId', async () => {
       const { fixture, component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(false),
@@ -713,7 +713,7 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  describe('counterpart account (PUL-392)', () => {
+  describe('counterpart account', () => {
     const assets = [
       COMPTE_COURANT,
       LIVRET,
@@ -769,7 +769,7 @@ describe('AddBudgetLineDialog', () => {
         .querySelector('[list="counterpart"] mat-label')
         ?.textContent.trim() ?? null;
 
-    it('CA9: a Dépense versée sur Compte commun keeps it as an Épargne, and back', async () => {
+    it('a Dépense versée sur Compte commun keeps it as an Épargne, and back', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -784,7 +784,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
     });
 
-    it('CA9: the counterpart the new nature does not offer is cleared, always across a Revenu', async () => {
+    it('the counterpart the new nature does not offer is cleared, always across a Revenu', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -804,7 +804,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA1, CA3: the field is named after its list, and a debt-only list reads « Dette remboursée »', async () => {
+    it('the field is named after its list, and a debt-only list reads « Dette remboursée »', async () => {
       const context = configure();
       await render(context);
       expect(label(context)).toBe('Versée sur');
@@ -830,7 +830,7 @@ describe('AddBudgetLineDialog', () => {
       expect(label(onlyDebts)).toBe('Dette remboursée');
     });
 
-    it('CA2: « Compte » never offers the account chosen in « Versée sur »', async () => {
+    it('« Compte » never offers the account chosen in « Versée sur »', async () => {
       const context = configure();
       const { component, fixture } = context;
       await render(context);
@@ -845,7 +845,7 @@ describe('AddBudgetLineDialog', () => {
       expect(accountField?.linkedId()).toBe(COMPTE_COMMUN.id);
     });
 
-    it('CA3: moving « Compte » to a separated account clears what it no longer offers', async () => {
+    it('moving « Compte » to a separated account clears what it no longer offers', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -862,7 +862,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA3: the Revenu origin leaves with a separated « Compte », back on the regular one', async () => {
+    it('the Revenu origin leaves with a separated « Compte », back on the regular one', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -878,7 +878,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA10: an Épargne without goal paid into Compte commun offers the Dépense, which keeps everything', async () => {
+    it('an Épargne without goal paid into Compte commun offers the Dépense, which keeps everything', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -910,7 +910,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().money.amount).toBe(1500);
     });
 
-    it('CA10: nothing with a goal, nor on an account of the budget', async () => {
+    it('nothing with a goal, nor on an account of the budget', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -944,7 +944,7 @@ describe('AddBudgetLineDialog', () => {
       expect(shown()).toBe(false);
     });
 
-    it('CA4, CA11: the Dépense versée sur Compte commun announces both accounts, money first', async () => {
+    it('the Dépense versée sur Compte commun announces both accounts, money first', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -1142,10 +1142,10 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  // PUL-329 v2 — les trois origines d'un revenu sont exclusives : une prévision
-  // tirée d'un objectif n'est ni une pioche PUL-292 ni une ligne pointable, et
+  // Les trois origines d'un revenu sont exclusives : une prévision
+  // tirée d'un objectif n'est ni une pioche dans l'épargne ni une ligne pointable, et
   // rien ne doit pouvoir en soumettre deux à la fois.
-  describe('income origin (PUL-329 v2)', () => {
+  describe('income origin', () => {
     const asPlannedWithdrawal = () => {
       const context = configureDialog();
       context.component['model'].update((m) => ({
@@ -1228,7 +1228,7 @@ describe('AddBudgetLineDialog', () => {
       expect(dto).not.toHaveProperty('sourceSavingsGoalId');
     });
 
-    it('routes the PUL-292 origin to the savings-withdrawal flow, not to a line', async () => {
+    it('routes the « repaid next month » origin to the savings-withdrawal flow, not to a line', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,

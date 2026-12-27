@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Pointing an announced withdrawal (PUL-329) with the ordinary gesture: ON realizes
+/// Pointing an announced withdrawal with the ordinary gesture: ON realizes
 /// what is left in one Réel, OFF deletes the one Réel after confirmation, and the
 /// line's own `checkedAt` is never touched.
 @Suite(.serialized)

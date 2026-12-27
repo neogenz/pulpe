@@ -28,7 +28,7 @@ struct CurrentMonthStoreCacheInvalidationTests {
     }
 }
 
-// MARK: - BudgetListStore Cache Invalidation (PUL-270)
+// MARK: - BudgetListStore Cache Invalidation
 
 @Suite(.serialized)
 @MainActor
@@ -55,7 +55,7 @@ struct BudgetListStoreCacheInvalidationTests {
         // whose execution the list assertions below already prove.
         let currentMonthStore = CurrentMonthStore()
         // Goals read the same budget lines: a linked saving moves the plan, and
-        // realizing an announced withdrawal (PUL-329 v2) moves the balance itself.
+        // realizing an announced withdrawal moves the balance itself.
         let goalService = MockSavingsGoalService()
         let savingsGoalStore = SavingsGoalStore(service: goalService)
         await savingsGoalStore.forceRefresh()
@@ -79,18 +79,18 @@ struct BudgetListStoreCacheInvalidationTests {
         await listStore.loadIfNeeded()
         #expect(
             mockService.getBudgetsSparseCallCount == 2,
-            "A detail mutation must invalidate the list TTL so pop-back refetches the aggregates (PUL-270)"
+            "A detail mutation must invalidate the list TTL so pop-back refetches the aggregates"
         )
         assertBalances(listStore.budgets, september: "-2096.80", october: "39.18")
 
-        // …and the goals, whose balances the same lines feed (PUL-329 v2)
+        // …and the goals, whose balances the same lines feed
         await savingsGoalStore.loadIfNeeded()
         #expect(
             goalService.getAllCallCount > goalBaseline,
-            "A detail mutation must invalidate the savings-goal TTL too (PUL-270)"
+            "A detail mutation must invalidate the savings-goal TTL too"
         )
 
-        // …and the accounts, whose values a pointing moves (PUL-388)
+        // …and the accounts, whose values a pointing moves
         await assetStore.loadIfNeeded()
         #expect(assetService.getNetWorthCallCount == 2, "A detail mutation must stale the accounts")
     }
@@ -184,7 +184,7 @@ struct BudgetListStoreCacheInvalidationTests {
     }
 }
 
-// MARK: - CurrentMonthStore Mutation Seam (PUL-270)
+// MARK: - CurrentMonthStore Mutation Seam
 
 @Suite(.serialized)
 @MainActor
@@ -234,7 +234,7 @@ struct CurrentMonthStoreMutationSeamTests {
     }
 }
 
-// MARK: - BudgetDataStore Mutation Seam (PUL-270)
+// MARK: - BudgetDataStore Mutation Seam
 
 @Suite(.serialized)
 @MainActor

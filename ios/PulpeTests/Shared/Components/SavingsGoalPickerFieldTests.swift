@@ -72,7 +72,7 @@ struct SavingsGoalPickerFieldTests {
         #expect(openedWith.reconciled("expired") == "expired")
     }
 
-    // PUL-313 — the picker must not offer a link `enforce_savings_goal_line_link`
+    // The picker must not offer a link `enforce_savings_goal_line_link`
     // would reject with a 422.
     @Test("a deadline before the budget period puts the goal out of horizon")
     func deadlineBeforeBudgetPeriod_isOutsideHorizon() {
@@ -146,7 +146,7 @@ struct SavingsGoalPickerFieldTests {
         #expect(onLatePayDay == nil)
     }
 
-    // MARK: - Withdrawal mode (PUL-329)
+    // MARK: - Withdrawal mode
 
     private func option(
         available: Decimal,

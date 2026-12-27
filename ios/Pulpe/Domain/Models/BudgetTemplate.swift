@@ -21,7 +21,7 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     let kind: TransactionKind
     let recurrence: TransactionRecurrence
 
-    // Savings goal link (PUL-12) — the primary tagging surface lives on the template
+    // Savings goal link — the primary tagging surface lives on the template
     var savingsGoalId: String?
     var assetId: String?
     var accountId: String?
@@ -33,7 +33,7 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     var exchangeRate: Decimal?
 }
 
-/// The lines of a template whose account is separated from the budget (PUL-389). The server
+/// The lines of a template whose account is separated from the budget. The server
 /// keeps them out of the lines every template total reads.
 struct SeparatedTemplateLines: Decodable, Equatable, Sendable, Identifiable {
     let accountId: String
@@ -88,7 +88,7 @@ struct TemplateLineCreate: Encodable {
     var description = ""
     var savingsGoalId: String?
     var assetId: String?
-    /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
+    /// Tri-state, see `TransactionCreate.accountId`.
     var accountId: String??
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?

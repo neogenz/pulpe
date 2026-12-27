@@ -5,8 +5,8 @@ import Foundation
 /// exercise validation / shape logic without bootstrapping a SwiftUI view.
 enum EditTransactionLogic {
     /// A transaction funded by a savings goal stays an income, whether its link is
-    /// still active or broken (PUL-329). A transaction allocated to a forecast may
-    /// only take the kind of that forecast (PUL-362). The server rejects any other
+    /// still active or broken. A transaction allocated to a forecast may
+    /// only take the kind of that forecast. The server rejects any other
     /// kind in both cases, and the origin can never be re-pointed, so the editor
     /// freezes the type instead of offering a choice that would mostly come back as
     /// an error. Amount, name, date and tags stay editable.
@@ -46,7 +46,7 @@ enum EditTransactionLogic {
         )
     }
 
-    /// `update` with the account and counterpart a free movement states (PUL-378, PUL-396).
+    /// `update` with the account and counterpart a free movement states.
     static func linking(
         _ update: TransactionUpdate,
         editing transaction: Transaction,

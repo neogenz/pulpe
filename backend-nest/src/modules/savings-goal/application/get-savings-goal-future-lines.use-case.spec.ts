@@ -34,7 +34,7 @@ function build() {
   return { repo, useCase, line };
 }
 
-describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
+describe('GetSavingsGoalFutureLinesUseCase', () => {
   it('should keep only unchecked, non-adjusted lines of the current cycle and beyond, sorted by period', async () => {
     const { repo, useCase, line } = build();
 

@@ -14,6 +14,6 @@ export type ImportCandidate = Omit<
 export interface PlannedImport extends Omit<ImportCandidate, 'kind'> {
   kind: TransactionKind;
   budgetLineId: string | null;
-  /** ISO timestamp when attached (CA6: only accepted attachments are checked). */
+  /** ISO timestamp when attached (only accepted attachments are checked). */
   checkedAt: string | null;
 }

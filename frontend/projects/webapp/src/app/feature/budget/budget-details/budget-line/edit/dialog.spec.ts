@@ -536,7 +536,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
   });
 });
 
-describe('EditBudgetLineDialog — account field (PUL-378)', () => {
+describe('EditBudgetLineDialog — account field', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const withTicketAssets = (isEnabled: boolean): Provider[] => {
@@ -569,7 +569,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
   const sent = (dialogRef: { close: ReturnType<typeof vi.fn> }) =>
     dialogRef.close.mock.calls[0][0];
 
-  it('CA1: shows « Compte » on the account the prévision carries', async () => {
+  it('shows « Compte » on the account the prévision carries', async () => {
     const { fixture, component } = await open(
       createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
     );
@@ -599,7 +599,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
     expect(sent(cleared.dialogRef).accountId).toBeNull();
   });
 
-  it('CA26: sends no accountId with the flag off, so the account is kept', async () => {
+  it('sends no accountId with the flag off, so the account is kept', async () => {
     const { component, dialogRef } = await open(
       createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
       false,
@@ -611,7 +611,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
   });
 });
 
-describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
+describe('EditBudgetLineDialog — counterpart account', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const open = async (line: BudgetLine, assets: Asset[]) => {
@@ -644,7 +644,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
   const stored = (overrides: Partial<BudgetLine>) =>
     createMockBudgetLine({ accountId: COMPTE_COURANT.id, ...overrides });
 
-  it('CA14: shows a counterpart the list no longer offers, and does not bring it back once changed', async () => {
+  it('shows a counterpart the list no longer offers, and does not bring it back once changed', async () => {
     const { fixture, component } = await open(
       stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
       [
@@ -674,7 +674,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     ).toBeNull();
   });
 
-  it('CA9: a Dépense kept as an Épargne keeps its account, and back to the stored nature restores it', async () => {
+  it('a Dépense kept as an Épargne keeps its account, and back to the stored nature restores it', async () => {
     const { component } = await open(
       stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
       everything,
@@ -689,7 +689,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
   });
 
-  it('CA9: a Dépense on Crédit auto turned Épargne goes back to « Aucun »', async () => {
+  it('a Dépense on Crédit auto turned Épargne goes back to « Aucun »', async () => {
     const { component } = await open(
       stored({ kind: 'expense', assetId: CREDIT_AUTO.id }),
       everything,
@@ -700,7 +700,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBeNull();
   });
 
-  it('CA3: a stored Revenu « Tiré de » keeps its origin line, and its « Compte » offers no separated account', async () => {
+  it('a stored Revenu « Tiré de » keeps its origin line, and its « Compte » offers no separated account', async () => {
     const { fixture } = await open(
       stored({ kind: 'income', assetId: LIVRET.id }),
       everything,
@@ -745,7 +745,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(dialogRef.close.mock.calls[0][0].assetId).toBe(archived.id);
   });
 
-  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+  it('moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
     const { component } = await open(
       stored({ kind: 'saving', assetId: LIVRET.id }),
       everything,
@@ -757,7 +757,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
   });
 });
 
-describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
+describe('EditBudgetLineDialog — movement effect', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const CHECKED_AT = '2026-11-02T08:00:00.000Z';
@@ -826,7 +826,7 @@ describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
       (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
     );
 
-  it('CA27: shows nothing until the account changes, then only that change', async () => {
+  it('shows nothing until the account changes, then only that change', async () => {
     const { fixture, component } = await open();
     expect(lines(fixture, 'movement-effect-verdict')).toEqual([]);
 

@@ -92,7 +92,7 @@ describe("impactBetween", () => {
   });
 });
 
-describe("transferEffectOf (PUL-393 CA2, CA10)", () => {
+describe("transferEffectOf", () => {
   const accounts = transferAccounts();
   const context = { ...NO_EFFECT_CONTEXT, accounts, rates: { EUR: 0.94 } };
   const now = "2026-11-12T09:00:00.000Z";

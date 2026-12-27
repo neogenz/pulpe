@@ -45,7 +45,7 @@ function shiftIsoByOneMonthUtc(iso: string): string {
 }
 
 /**
- * Postpones an eligible free transaction to the next month (PUL-22).
+ * Postpones an eligible free transaction to the next month.
  *
  * Eligible = unchecked + free (`budget_line_id IS NULL`). The transaction keeps
  * its id/amount ciphertext; `budget_id` moves to the next month and

@@ -100,34 +100,12 @@ async deleteTag(tag: Tag): Promise<void> {
 
 ## Cross-feature reuse
 
-If 2+ features need the same confirmation flow (e.g., delete confirmation), share it through `ui/dialogs/` (`confirm()` in `@ui/dialogs/confirmation-dialog`). Don't reimplement the dialog per feature. Never put it in `core/` — `boundaries/element-types` forbids `core` → `ui` imports, so a dialog service there could not open the shared component.
+If 2+ features need the same confirmation flow (e.g., delete confirmation), share it through `ui/dialogs/` (`confirm()` in `@ui/dialogs/confirmation-dialog`). Don't reimplement the dialog per feature. Never put it in `core/` — lint forbids `core` → `ui` imports, so a dialog service there could not open the shared component.
 
 ## Where the request is built
 
 The form builds the shared request type when it submits, NOT the dialog service. The dialog service is a transparent passthrough — it forwards form output to the caller, optionally adding context (e.g., entity id). See `frontend-form-schemas.md` for the full rule.
 
-## Service registration
+## Registration
 
-Register dialog services in the route configuration, not `@Service()`:
-
-```typescript
-// feature.routes.ts
-export default [
-  {
-    path: "",
-    providers: [BudgetDetailsDialogService],
-    children: [
-      { path: "", loadComponent: () => import("./list-page") },
-      { path: ":id", loadComponent: () => import("./detail-page") },
-    ],
-  },
-] satisfies Routes;
-```
-
-See `feature-architecture.md` for full service scoping rules.
-
-## Reference
-
-- Existing service: `feature/budget/budget-details/budget-details-dialog.service.ts`
-- Form rule: `.claude/rules/03-frameworks-and-libraries/frontend-form-schemas.md`
-- Service registration: `.claude/rules/00-architecture/feature-architecture.md`
+`@Service({ autoProvided: false })`, provided by the route or the page that uses it: see `frontend-layers.md`. Existing service to copy: `feature/savings-goals/services/savings-goals-dialog.service.ts`.

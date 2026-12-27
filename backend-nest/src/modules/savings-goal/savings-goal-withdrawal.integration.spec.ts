@@ -1,5 +1,5 @@
 /**
- * PUL-329 — retirer d'un objectif d'épargne, sur le vrai Postgres local.
+ * Retirer d'un objectif d'épargne, sur le vrai Postgres local.
  *
  * La règle de solde vit dans `SavingsGoalWithdrawalPolicyService` et ses tests
  * unitaires ; ce que seule une vraie base prouve, c'est que la révision fait
@@ -61,276 +61,271 @@ const period = (() => {
   return { month: now.getMonth() + 1, year: now.getFullYear() };
 })();
 
-describeWithDatabase(
-  'PUL-329 — savings-goal withdrawals (local Supabase)',
-  (db) => {
-    const encryption = fakeEncryption();
+describeWithDatabase('savings-goal withdrawals (local Supabase)', (db) => {
+  const encryption = fakeEncryption();
 
-    let userId = '';
-    let budgetId = '';
-    let suite: ReturnType<typeof buildSuite>;
+  let userId = '';
+  let budgetId = '';
+  let suite: ReturnType<typeof buildSuite>;
 
-    function buildSuite({ authUser, provider }: DatabaseUser) {
-      const goalRepo = new SupabaseSavingsGoalRepository(provider, encryption);
-      const txRepo = new SupabaseTransactionRepository(
-        provider,
-        encryption,
-        logger,
-      );
-      const policy = new SavingsGoalWithdrawalPolicyService(goalRepo);
+  function buildSuite({ authUser, provider }: DatabaseUser) {
+    const goalRepo = new SupabaseSavingsGoalRepository(provider, encryption);
+    const txRepo = new SupabaseTransactionRepository(
+      provider,
+      encryption,
+      logger,
+    );
+    const policy = new SavingsGoalWithdrawalPolicyService(goalRepo);
 
-      return {
-        authUser,
-        goalRepo,
+    return {
+      authUser,
+      goalRepo,
+      txRepo,
+      create: new CreateTransactionUseCase(
         txRepo,
-        create: new CreateTransactionUseCase(
-          txRepo,
-          currencyStub,
-          recalcStub,
-          policy,
-          userRepoStub,
-          logger,
-        ),
-        update: new UpdateTransactionUseCase(
-          txRepo,
-          currencyStub,
-          recalcStub,
-          policy,
-          userRepoStub,
-          logger,
-        ),
-        remove: new RemoveTransactionUseCase(txRepo, recalcStub, logger),
-        toggle: new ToggleTransactionCheckUseCase(txRepo, logger),
-        progress: new GetSavingsGoalProgressUseCase(
-          goalRepo,
-          new SupabaseBudgetTemplateRepository(provider, encryption),
-          logger,
-        ),
-        history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),
-        options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, logger),
-      };
-    }
+        currencyStub,
+        recalcStub,
+        policy,
+        userRepoStub,
+        logger,
+      ),
+      update: new UpdateTransactionUseCase(
+        txRepo,
+        currencyStub,
+        recalcStub,
+        policy,
+        userRepoStub,
+        logger,
+      ),
+      remove: new RemoveTransactionUseCase(txRepo, recalcStub, logger),
+      toggle: new ToggleTransactionCheckUseCase(txRepo, logger),
+      progress: new GetSavingsGoalProgressUseCase(
+        goalRepo,
+        new SupabaseBudgetTemplateRepository(provider, encryption),
+        logger,
+      ),
+      history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),
+      options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, logger),
+    };
+  }
 
-    /** Un pot dont le stock initial est le seul apport : `confirmé = initial − retraits`. */
-    async function seedGoal(
-      name: string,
-      initialAmount: number,
-    ): Promise<string> {
-      const goalId = randomUUID();
-      await db.insert('savings_goal', {
-        id: goalId,
-        user_id: userId,
+  /** Un pot dont le stock initial est le seul apport : `confirmé = initial − retraits`. */
+  async function seedGoal(
+    name: string,
+    initialAmount: number,
+  ): Promise<string> {
+    const goalId = randomUUID();
+    await db.insert('savings_goal', {
+      id: goalId,
+      user_id: userId,
+      name,
+      target_amount: 'enc:50000',
+      target_date: '2099-12-01',
+      initial_amount: `enc:${initialAmount}`,
+    });
+    return goalId;
+  }
+
+  function withdraw(goalId: string, amount: number, name = 'Apport travaux') {
+    return suite.create.execute(
+      {
+        budgetId,
         name,
-        target_amount: 'enc:50000',
-        target_date: '2099-12-01',
-        initial_amount: `enc:${initialAmount}`,
-      });
-      return goalId;
-    }
+        amount,
+        kind: 'income',
+        transactionDate: new Date().toISOString(),
+        sourceSavingsGoalId: goalId,
+      },
+      suite.authUser,
+    );
+  }
 
-    function withdraw(goalId: string, amount: number, name = 'Apport travaux') {
-      return suite.create.execute(
+  const confirmedOf = async (goalId: string): Promise<number> =>
+    (await suite.progress.execute(goalId, suite.authUser)).computed.confirmed;
+
+  beforeAll(async () => {
+    const user = await db.user();
+    userId = user.id;
+
+    const templateId = randomUUID();
+    budgetId = randomUUID();
+    await db.insert('template', {
+      id: templateId,
+      user_id: userId,
+      name: 'T',
+      is_default: true,
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: userId,
+      template_id: templateId,
+      month: period.month,
+      year: period.year,
+    });
+
+    suite = buildSuite(user);
+  });
+
+  it('takes the withdrawal out of the stock, and lists it in the history', async () => {
+    const goalId = await seedGoal('Maison', 10_000);
+
+    const income = await withdraw(goalId, 4_500);
+
+    expect(income.sourceSavingsGoalId).toBe(goalId);
+    // Le nom est un instantané serveur : le client ne l'envoie jamais.
+    expect(income.sourceSavingsGoalName).toBe('Maison');
+    const { computed } = await suite.progress.execute(goalId, suite.authUser);
+    expect(computed.confirmed).toBe(5_500);
+    // Une sortie de stock ne dit rien de la capacité mensuelle à remplir le pot.
+    expect(computed.confirmedPace).toBe(0);
+
+    const history = await suite.history.execute(goalId);
+    expect(history.withdrawals).toEqual([
+      {
+        transactionId: income.id,
+        budgetId,
+        budgetLineId: null,
+        name: 'Apport travaux',
+        transactionDate: income.transactionDate,
+        amount: 4_500,
+        checkedAt: null,
+      },
+    ]);
+    expect(history.planned).toEqual([]);
+  });
+
+  it('refuses one cent over the balance, and writes nothing', async () => {
+    const goalId = await seedGoal('Limite', 1_000);
+
+    await expect(withdraw(goalId, 1_000.01)).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
+    });
+    expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
+    expect(await confirmedOf(goalId)).toBe(1_000);
+  });
+
+  it('lets the whole pot out, then stops offering it as a source', async () => {
+    const goalId = await seedGoal('Vidé', 1_000);
+
+    await withdraw(goalId, 1_000);
+
+    expect(await confirmedOf(goalId)).toBe(0);
+    const options = await suite.options.execute(suite.authUser);
+    expect(options.map((option) => option.goalId)).not.toContain(goalId);
+  });
+
+  it('never lets two concurrent withdrawals both take the same money', async () => {
+    const goalId = await seedGoal('Concurrence', 1_000);
+
+    const results = await Promise.allSettled([
+      withdraw(goalId, 600, 'Retrait A'),
+      withdraw(goalId, 600, 'Retrait B'),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    expect(fulfilled).toHaveLength(1);
+    // Le perdant repart avec une erreur métier, jamais un 500 de collision.
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(
+      BusinessException,
+    );
+    expect(await confirmedOf(goalId)).toBe(400);
+    expect((await suite.history.execute(goalId)).withdrawals).toHaveLength(1);
+  });
+
+  it('gives back exactly what an edit lowers, then the rest on delete', async () => {
+    const goalId = await seedGoal('Aller-retour', 10_000);
+    const income = await withdraw(goalId, 4_500);
+
+    await suite.update.execute(income.id, { amount: 3_500 }, suite.authUser);
+    expect(await confirmedOf(goalId)).toBe(6_500);
+
+    await suite.update.execute(income.id, { amount: 4_000 }, suite.authUser);
+    expect(await confirmedOf(goalId)).toBe(6_000);
+
+    await suite.remove.execute(income.id, suite.authUser);
+    expect(await confirmedOf(goalId)).toBe(10_000);
+    expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
+  });
+
+  it('gives the money back once when two deletions race, and refuses a balance read before them', async () => {
+    const goalId = await seedGoal('Deux suppressions', 1_000);
+    const income = await withdraw(goalId, 400);
+    const { balanceRevision } = await suite.goalRepo.findLedger(goalId);
+
+    await Promise.all([
+      suite.remove.execute(income.id, suite.authUser),
+      suite.remove.execute(income.id, suite.authUser),
+    ]);
+
+    expect(await confirmedOf(goalId)).toBe(1_000);
+    await expect(
+      suite.txRepo.insertWithdrawal(
         {
           budgetId,
-          name,
-          amount,
+          name: 'Solde périmé',
+          amount: 600,
           kind: 'income',
           transactionDate: new Date().toISOString(),
           sourceSavingsGoalId: goalId,
         },
-        suite.authUser,
-      );
-    }
+        balanceRevision,
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_CONFLICT',
+    });
+  });
 
-    const confirmedOf = async (goalId: string): Promise<number> =>
-      (await suite.progress.execute(goalId, suite.authUser)).computed.confirmed;
+  it('answers the tags of the income it checks or edits', async () => {
+    const goalId = await seedGoal('Étiquettes', 1_000);
+    const income = await withdraw(goalId, 400);
+    const tagId = randomUUID();
+    await db.insert('tag', { id: tagId, user_id: userId, name: 'Toit' });
+    const edit = (dto: Parameters<typeof suite.update.execute>[1]) =>
+      suite.update.execute(income.id, dto, suite.authUser);
 
-    beforeAll(async () => {
-      const user = await db.user();
-      userId = user.id;
+    expect((await edit({ tagIds: [tagId] })).tagIds).toEqual([tagId]);
+    expect((await edit({ name: 'Toiture' })).tagIds).toEqual([tagId]);
+    const checked = await suite.toggle.execute(income.id, suite.authUser);
+    expect(checked.tagIds).toEqual([tagId]);
+    expect((await edit({ tagIds: [] })).tagIds).toEqual([]);
+  });
 
-      const templateId = randomUUID();
-      budgetId = randomUUID();
-      await db.insert('template', {
-        id: templateId,
-        user_id: userId,
-        name: 'T',
-        is_default: true,
-      });
-      await db.insert('monthly_budget', {
-        id: budgetId,
-        user_id: userId,
-        template_id: templateId,
-        month: period.month,
-        year: period.year,
-      });
+  it('leaves the stock alone when the income is checked or unchecked', async () => {
+    const goalId = await seedGoal('Pointage', 1_000);
+    const income = await withdraw(goalId, 400);
 
-      suite = buildSuite(user);
+    const checked = await suite.toggle.execute(income.id, suite.authUser);
+    expect(checked.checkedAt).not.toBeNull();
+    expect(await confirmedOf(goalId)).toBe(600);
+
+    await suite.toggle.execute(income.id, suite.authUser);
+    expect(await confirmedOf(goalId)).toBe(600);
+  });
+
+  it('keeps the income readable and editable once the goal is gone', async () => {
+    const goalId = await seedGoal('Supprimé', 1_000);
+    const income = await withdraw(goalId, 400, 'Apport vacances');
+
+    // `ON DELETE SET NULL` : la provenance survit à l'objectif sous forme de nom.
+    await db.admin.from('savings_goal').delete().eq('id', goalId);
+
+    const edited = await suite.update.execute(
+      income.id,
+      { amount: 450 },
+      suite.authUser,
+    );
+    expect(edited.sourceSavingsGoalId).toBeNull();
+    expect(edited.sourceSavingsGoalName).toBe('Supprimé');
+    expect(edited.amount).toBe(450);
+    expect(edited.kind).toBe('income');
+
+    await expect(
+      suite.update.execute(income.id, { kind: 'expense' }, suite.authUser),
+    ).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
     });
 
-    it('takes the withdrawal out of the stock, and lists it in the history', async () => {
-      const goalId = await seedGoal('Maison', 10_000);
-
-      const income = await withdraw(goalId, 4_500);
-
-      expect(income.sourceSavingsGoalId).toBe(goalId);
-      // Le nom est un instantané serveur : le client ne l'envoie jamais.
-      expect(income.sourceSavingsGoalName).toBe('Maison');
-      const { computed } = await suite.progress.execute(goalId, suite.authUser);
-      expect(computed.confirmed).toBe(5_500);
-      // Une sortie de stock ne dit rien de la capacité mensuelle à remplir le pot.
-      expect(computed.confirmedPace).toBe(0);
-
-      const history = await suite.history.execute(goalId);
-      expect(history.withdrawals).toEqual([
-        {
-          transactionId: income.id,
-          budgetId,
-          budgetLineId: null,
-          name: 'Apport travaux',
-          transactionDate: income.transactionDate,
-          amount: 4_500,
-          checkedAt: null,
-        },
-      ]);
-      expect(history.planned).toEqual([]);
-    });
-
-    it('refuses one cent over the balance, and writes nothing', async () => {
-      const goalId = await seedGoal('Limite', 1_000);
-
-      await expect(withdraw(goalId, 1_000.01)).rejects.toMatchObject({
-        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
-      });
-      expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
-      expect(await confirmedOf(goalId)).toBe(1_000);
-    });
-
-    it('lets the whole pot out, then stops offering it as a source', async () => {
-      const goalId = await seedGoal('Vidé', 1_000);
-
-      await withdraw(goalId, 1_000);
-
-      expect(await confirmedOf(goalId)).toBe(0);
-      const options = await suite.options.execute(suite.authUser);
-      expect(options.map((option) => option.goalId)).not.toContain(goalId);
-    });
-
-    it('never lets two concurrent withdrawals both take the same money', async () => {
-      const goalId = await seedGoal('Concurrence', 1_000);
-
-      const results = await Promise.allSettled([
-        withdraw(goalId, 600, 'Retrait A'),
-        withdraw(goalId, 600, 'Retrait B'),
-      ]);
-
-      const fulfilled = results.filter(
-        (result) => result.status === 'fulfilled',
-      );
-      expect(fulfilled).toHaveLength(1);
-      // Le perdant repart avec une erreur métier, jamais un 500 de collision.
-      const rejected = results.find((result) => result.status === 'rejected');
-      expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(
-        BusinessException,
-      );
-      expect(await confirmedOf(goalId)).toBe(400);
-      expect((await suite.history.execute(goalId)).withdrawals).toHaveLength(1);
-    });
-
-    it('gives back exactly what an edit lowers, then the rest on delete', async () => {
-      const goalId = await seedGoal('Aller-retour', 10_000);
-      const income = await withdraw(goalId, 4_500);
-
-      await suite.update.execute(income.id, { amount: 3_500 }, suite.authUser);
-      expect(await confirmedOf(goalId)).toBe(6_500);
-
-      await suite.update.execute(income.id, { amount: 4_000 }, suite.authUser);
-      expect(await confirmedOf(goalId)).toBe(6_000);
-
-      await suite.remove.execute(income.id, suite.authUser);
-      expect(await confirmedOf(goalId)).toBe(10_000);
-      expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
-    });
-
-    it('gives the money back once when two deletions race, and refuses a balance read before them', async () => {
-      const goalId = await seedGoal('Deux suppressions', 1_000);
-      const income = await withdraw(goalId, 400);
-      const { balanceRevision } = await suite.goalRepo.findLedger(goalId);
-
-      await Promise.all([
-        suite.remove.execute(income.id, suite.authUser),
-        suite.remove.execute(income.id, suite.authUser),
-      ]);
-
-      expect(await confirmedOf(goalId)).toBe(1_000);
-      await expect(
-        suite.txRepo.insertWithdrawal(
-          {
-            budgetId,
-            name: 'Solde périmé',
-            amount: 600,
-            kind: 'income',
-            transactionDate: new Date().toISOString(),
-            sourceSavingsGoalId: goalId,
-          },
-          balanceRevision,
-        ),
-      ).rejects.toMatchObject({
-        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_CONFLICT',
-      });
-    });
-
-    it('answers the tags of the income it checks or edits', async () => {
-      const goalId = await seedGoal('Étiquettes', 1_000);
-      const income = await withdraw(goalId, 400);
-      const tagId = randomUUID();
-      await db.insert('tag', { id: tagId, user_id: userId, name: 'Toit' });
-      const edit = (dto: Parameters<typeof suite.update.execute>[1]) =>
-        suite.update.execute(income.id, dto, suite.authUser);
-
-      expect((await edit({ tagIds: [tagId] })).tagIds).toEqual([tagId]);
-      expect((await edit({ name: 'Toiture' })).tagIds).toEqual([tagId]);
-      const checked = await suite.toggle.execute(income.id, suite.authUser);
-      expect(checked.tagIds).toEqual([tagId]);
-      expect((await edit({ tagIds: [] })).tagIds).toEqual([]);
-    });
-
-    it('leaves the stock alone when the income is checked or unchecked', async () => {
-      const goalId = await seedGoal('Pointage', 1_000);
-      const income = await withdraw(goalId, 400);
-
-      const checked = await suite.toggle.execute(income.id, suite.authUser);
-      expect(checked.checkedAt).not.toBeNull();
-      expect(await confirmedOf(goalId)).toBe(600);
-
-      await suite.toggle.execute(income.id, suite.authUser);
-      expect(await confirmedOf(goalId)).toBe(600);
-    });
-
-    it('keeps the income readable and editable once the goal is gone', async () => {
-      const goalId = await seedGoal('Supprimé', 1_000);
-      const income = await withdraw(goalId, 400, 'Apport vacances');
-
-      // `ON DELETE SET NULL` : la provenance survit à l'objectif sous forme de nom.
-      await db.admin.from('savings_goal').delete().eq('id', goalId);
-
-      const edited = await suite.update.execute(
-        income.id,
-        { amount: 450 },
-        suite.authUser,
-      );
-      expect(edited.sourceSavingsGoalId).toBeNull();
-      expect(edited.sourceSavingsGoalName).toBe('Supprimé');
-      expect(edited.amount).toBe(450);
-      expect(edited.kind).toBe('income');
-
-      await expect(
-        suite.update.execute(income.id, { kind: 'expense' }, suite.authUser),
-      ).rejects.toMatchObject({
-        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
-      });
-
-      await suite.remove.execute(income.id, suite.authUser);
-    });
-  },
-);
+    await suite.remove.execute(income.id, suite.authUser);
+  });
+});

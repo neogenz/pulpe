@@ -33,7 +33,7 @@ enum GoalGenerationStopContext: Equatable {
     }
 }
 
-/// Advisory at generation stop (PUL-285 CA8): lists the goal's future linked
+/// Advisory at generation stop: lists the goal's future linked
 /// prévisions and offers to freeze them (keep without goal) or remove them —
 /// an explicit decision, never an automatic write. Dismissing changes nothing;
 /// the detail card stays as re-entry. Neutral savings tones only (RG-002).

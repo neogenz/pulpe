@@ -38,7 +38,7 @@ interface SpreadFanOutOptions {
    */
   requireEveryMonth?: boolean;
   /**
-   * Deleted ATOMICALLY inside the same RPC as the insert (PUL-17 v1.1 Defect 2):
+   * Deleted ATOMICALLY inside the same RPC as the insert:
    * a failure leaves the source intact with nothing created (no double-count, no
    * money loss, no duplicate-on-retry).
    */
@@ -51,7 +51,7 @@ interface SpreadFanOutOptions {
  * otherwise server-generated).
  *
  * - `execute()` is the additive create flow (POST /budget-lines/spread): it builds
- *   the tranches from the dual-mode intent (PUL-287). `perMonth` REPLICATES one
+ *   the tranches from the dual-mode intent. `perMonth` REPLICATES one
  *   amount, `total` DIVIDES a typed total cents-preserving.
  * - `fanOut()` takes concrete tranches, for the forecasts of a dated savings goal
  *   and the spread of an existing prévision or free réel.
@@ -135,7 +135,7 @@ export class CreateBudgetLineSpreadUseCase {
     user: AuthenticatedUser,
     { requireEveryMonth = false, source }: SpreadFanOutOptions,
   ): Promise<SpreadFanOutResult> {
-    // A client-supplied key is the idempotency token (PUL-17); absent → server
+    // A client-supplied key is the idempotency token; absent → server
     // generates one as before. The same value becomes the DB `spread_group_id`.
     const spreadGroupId = input.spreadGroupId ?? randomUUID();
     const templateId = await this.templateRepo.findDefaultTemplateId(user.id);

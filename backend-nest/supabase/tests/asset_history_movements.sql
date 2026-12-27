@@ -1,4 +1,4 @@
--- The read behind the value and the history of an asset (PUL-379):
+-- The read behind the value and the history of an asset:
 -- `list_asset_movements_for` filtered by asset returns only what can move that
 -- asset, with the movement's name; without an asset it returns every movement
 -- of the caller; another user's asset returns nothing; anon cannot execute it.

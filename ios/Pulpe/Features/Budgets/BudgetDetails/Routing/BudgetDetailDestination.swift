@@ -1,6 +1,6 @@
 import Foundation
 
-/// Source of a total-preserving "lisser un existant" (PUL-17 v1.1): an existing
+/// Source of a total-preserving "lisser un existant": an existing
 /// prévision (`budgetLine`) or a free `transaction`, with its locked total and
 /// anchor month (M0). `kind` (expense/saving) drives the sheet's accent color.
 struct SpreadExistingSource: Identifiable, Hashable, Sendable {
@@ -15,7 +15,7 @@ struct SpreadExistingSource: Identifiable, Hashable, Sendable {
     let year: Int
 }
 
-/// Prefill + anchor for the "piocher dans son épargne" sheet (PUL-292). Carries
+/// Prefill + anchor for the "piocher dans son épargne" sheet. Carries
 /// the viewed month M (the couple's income lands here; the repayment saving in
 /// M+1) plus an optional pre-filled amount / source. `id` is fresh per
 /// presentation so `.sheet(item:)` rebuilds the sheet (and its minted
@@ -26,13 +26,13 @@ struct SavingsWithdrawalPrefill: Identifiable {
     let anchorMonth: Int
     let anchorYear: Int
     /// Pre-typed amount (toggle path). The amount field itself stays empty on the
-    /// card path — the deficit is offered via `missingAmount`, not imposed (CA3).
+    /// card path — the deficit is offered via `missingAmount`, not imposed.
     var amount: Decimal?
     /// |available| for the deficit quick-fill chip on step 1 (card path).
     var missingAmount: Decimal?
     /// Currency the pre-typed `amount` was entered in (toggle path). When set, the
     /// sheet seeds its input currency from it instead of the settings default, so
-    /// an amount typed in EUR isn't re-anchored to CHF (PUL-292).
+    /// an amount typed in EUR isn't re-anchored to CHF.
     var inputCurrency: SupportedCurrency?
     var source: String?
     /// Opened from « Nouvelle prévision »: that sheet offers the goal origin itself, and the
@@ -55,11 +55,11 @@ enum BudgetDetailDestination: Identifiable {
     case goalWithdrawal(GoalWithdrawalStart)
     case editBudgetLine(BudgetLine)
     case realizedBalance
-    /// Read-only timeline of every month a "Lisser" outflow touches (PUL-17 Lot C).
+    /// Read-only timeline of every month a "Lisser" outflow touches.
     case spreadOccurrences(spreadGroupId: String, kind: TransactionKind)
-    /// Total-preserving "lisser un existant" config sheet (PUL-17 v1.1).
+    /// Total-preserving "lisser un existant" config sheet.
     case spreadExisting(SpreadExistingSource)
-    /// "Piocher dans son épargne" sheet (PUL-292) — amount → 2-month preview.
+    /// "Piocher dans son épargne" sheet — amount → 2-month preview.
     case savingsWithdrawal(SavingsWithdrawalPrefill)
     /// « Rattraper »: take an overrun back on a dépense with margin. `focusLineId` limits it
     /// to that prévision's overrun; `nil` takes back every overrun of the month.

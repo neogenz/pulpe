@@ -8,7 +8,7 @@ import { isApiError } from '@core/api/api-error';
 import { MoneyCache } from '@core/cache/money-cache';
 
 /**
- * Shared store for user-owned tags (PUL-18). Tags are cross-feature metadata
+ * Shared store for user-owned tags. Tags are cross-feature metadata
  * attached to transactions, so this store is a root singleton (unlike the
  * route-scoped feature stores) and is consumed by the reusable tag picker.
  */

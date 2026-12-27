@@ -3,8 +3,7 @@ import Testing
 
 @testable import Pulpe
 
-/// The default account as « Mon patrimoine » and the preferences show it (PUL-378, phase 8).
-/// Amounts follow the contract's jeu d'essai.
+/// The default account as « Mon patrimoine » and the preferences show it.
 @Suite("Default account in Mon patrimoine")
 @MainActor
 struct NetWorthDefaultAccountTests {
@@ -22,7 +21,7 @@ struct NetWorthDefaultAccountTests {
         UserSettingsStore(service: service)
     }
 
-    // MARK: - CA47: the badge and the menu
+    // MARK: - The badge and the menu
 
     @Test("a separated account never carries the default badge")
     func separatedAccount_noBadge() {
@@ -30,30 +29,30 @@ struct NetWorthDefaultAccountTests {
         #expect(!NetWorthDefaultAccount.isDefault(separated, defaultId: "chantier"))
     }
 
-    @Test("CA47: only the default element carries the badge")
-    func ca47_badge() {
+    @Test("only the default element carries the badge")
+    func defaultBadge() {
         #expect(NetWorthDefaultAccount.isDefault(Self.checking, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.isDefault(Self.revolut, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.isDefault(Self.revolut, defaultId: nil))
     }
 
-    @Test("CA28: the menu offers « Utiliser par défaut… » to an account that is not the default, never « Ne plus… »")
-    func ca28_menuEntryFollowsTheRole() {
+    @Test("the menu offers « Utiliser par défaut… » to an account that is not the default, never « Ne plus… »")
+    func menuEntryFollowsTheRole() {
         #expect(NetWorthDefaultAccount.menuOffersDefault(hasAction: true, isDefault: false))
         #expect(!NetWorthDefaultAccount.menuOffersDefault(hasAction: true, isDefault: true))
         #expect(!NetWorthDefaultAccount.menuOffersDefault(hasAction: false, isDefault: false))
         #expect(Self.revolut.rowMenuEntries(offersDefault: true).contains(.toggleDefault))
     }
 
-    @Test("CA32: archiving remembers the role only for the default account")
-    func ca32_wasDefaultCapture() {
+    @Test("archiving remembers the role only for the default account")
+    func wasDefaultCapture() {
         #expect(NetWorthDefaultAccount.wasDefault(Self.checking, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: nil))
     }
 
-    @Test("CA32: « Annuler » unarchives the default account and gives it the role back")
-    func ca32_undoArchiveRestoresDefault() async throws {
+    @Test("« Annuler » unarchives the default account and gives it the role back")
+    func undoArchiveRestoresDefault() async throws {
         let assetService = MockAssetService()
         let settingsService = MockUserSettingsService()
         await settingsService.setStubbedUpdateSettings(UserSettings(
@@ -68,8 +67,8 @@ struct NetWorthDefaultAccountTests {
         #expect(settings.defaultAccountId == "checking")
     }
 
-    @Test("CA32: « Annuler » leaves the default alone when the account was not the default")
-    func ca32_undoArchiveOtherAccount() async throws {
+    @Test("« Annuler » leaves the default alone when the account was not the default")
+    func undoArchiveOtherAccount() async throws {
         let assetService = MockAssetService()
         let settingsService = MockUserSettingsService()
         let settings = Self.store(service: settingsService)
@@ -91,8 +90,8 @@ struct NetWorthDefaultAccountTests {
         #expect(!NetWorthDefaultAccount.isDefault(archived, defaultId: "old"))
     }
 
-    @Test("CA5: Chantier Dupont is offered neither by the menu nor by the preference list")
-    func ca5_separatedAccountIsNeverTheDefault() {
+    @Test("Chantier Dupont is offered neither by the menu nor by the preference list")
+    func separatedAccountIsNeverTheDefault() {
         let chantier = TestDataFactory.makeAsset(
             id: "chantier", name: "Chantier Dupont", latestValue: 20000, separatedFromBudget: true
         )
@@ -103,10 +102,10 @@ struct NetWorthDefaultAccountTests {
         #expect(AccountSides.accountChoices(assets, request: .defaultAccount).own.map(\.id) == ["checking"])
     }
 
-    // MARK: - CA28: absent without the flag or an active element
+    // MARK: - Absent without the flag or an active element
 
-    @Test("CA28: the preference row is absent with the flag off or no active element")
-    func ca28_absent() async {
+    @Test("the preference row is absent with the flag off or no active element")
+    func settingAbsent() async {
         let empty = AssetStore(service: MockAssetService())
         #expect(!AccountPickerField.isShown(flagEnabled: true, store: empty))
 
@@ -118,9 +117,9 @@ struct NetWorthDefaultAccountTests {
         #expect(!AccountPickerField.isShown(flagEnabled: false, store: loaded))
     }
 
-    // MARK: - CA28, CA34: the setting
+    // MARK: - The setting
 
-    @Test("CA28: the setting is written, then read back, as the server holds it")
+    @Test("the setting is written, then read back, as the server holds it")
     func setting_writeThenRead() async {
         let service = MockUserSettingsService(stubbedGetSettings: UserSettings(
             payDayOfMonth: nil, currency: .chf, showCurrencySelector: false, locale: nil,
@@ -132,8 +131,8 @@ struct NetWorthDefaultAccountTests {
         #expect(settings.defaultAccountId == "savings")
     }
 
-    @Test("CA28, CA34: choosing Livret then « Aucun » sends the id, then an explicit null")
-    func ca34_removeSendsNull() async throws {
+    @Test("choosing Livret then « Aucun » sends the id, then an explicit null")
+    func removeSendsNull() async throws {
         let service = MockUserSettingsService()
         let settings = Self.store(service: service)
 
@@ -179,10 +178,10 @@ struct NetWorthDefaultAccountTests {
         #expect(settings.error != nil)
     }
 
-    // MARK: - CA35: the default element archived or deleted
+    // MARK: - The default element archived or deleted
 
-    @Test("CA35: archiving the default element reads as « Aucun » once settings are reloaded")
-    func ca35_archivedDefault() async {
+    @Test("archiving the default element reads as « Aucun » once settings are reloaded")
+    func archivedDefault() async {
         let service = MockUserSettingsService(stubbedGetSettings: UserSettings(
             payDayOfMonth: nil, currency: .chf, showCurrencySelector: false, locale: nil,
             defaultAccountId: "checking"
@@ -199,8 +198,8 @@ struct NetWorthDefaultAccountTests {
         #expect(settings.defaultAccountId == nil)
     }
 
-    @Test("CA35: until then, an archived or deleted default is never offered")
-    func ca35_staleDefaultIsInactive() async {
+    @Test("until then, an archived or deleted default is never offered")
+    func staleDefaultIsInactive() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
             TestDataFactory.makeAsset(id: "checking", archivedAt: TestDataFactory.fixedDate),

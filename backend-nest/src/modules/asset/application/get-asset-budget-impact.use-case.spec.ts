@@ -72,7 +72,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
 
   afterEach(() => setSystemTime());
 
-  it('should announce 3 movements from October to November and 11 000 to 6 000 (CA1)', async () => {
+  it('should announce 3 movements from October to November and 11 000 to 6 000', async () => {
     const result = await useCase.execute(CHANTIER, true, user);
 
     expect(result).toEqual({
@@ -101,7 +101,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
     ]);
   });
 
-  it('should announce the return of a separated account the same way (CA4, CA10)', async () => {
+  it('should announce the return of a separated account the same way', async () => {
     assets = [asset(COURANT), asset(CHANTIER, { separatedFromBudget: true })];
     preview.previewAvailable = mock(() =>
       Promise.resolve({ before: 6000, after: 11000 }),
@@ -116,7 +116,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
     ).toBe(false);
   });
 
-  it('should count nothing and ask no preview for an account without movement (CA8)', async () => {
+  it('should count nothing and ask no preview for an account without movement', async () => {
     movements = [];
 
     const result = await useCase.execute(CHANTIER, true, user);

@@ -154,7 +154,7 @@ export class NameCell {
   });
 
   // Le lien actif porte les deux champs, le lien cassé garde le nom seul : le
-  // nom suffit donc à décider si la ligne d'origine s'affiche (PUL-329).
+  // nom suffit donc à décider si la ligne d'origine s'affiche.
   readonly source = computed(() => {
     const data = this.line().data;
     if (!('sourceSavingsGoalName' in data) || !data.sourceSavingsGoalName) {

@@ -204,7 +204,7 @@ struct ToPointPage: View {
         )
     }
 
-    /// One group per separated account, under the others (CA30): pointing moves the account only.
+    /// One group per separated account, under the others: pointing moves the account only.
     private var separatedGroups: [SeparatedGroup] {
         store.separatedSections.compactMap { section in
             let movements = section.transactions

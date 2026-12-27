@@ -6,7 +6,7 @@ struct UserSettings: Codable, Sendable {
     let currency: SupportedCurrency?
     let showCurrencySelector: Bool?
     let locale: SupportedLocale?
-    /// Net-worth element new movements start on (PUL-378). `var` so the memberwise
+    /// Net-worth element new movements start on. `var` so the memberwise
     /// initializer keeps it optional.
     var defaultAccountId: String?
 }

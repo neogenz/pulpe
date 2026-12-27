@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// Navigation seam for pushing a linked savings goal from a saving prévision's
-/// detail (PUL-12). The router is the sole writer of `appState.budgetPath`
+/// detail. The router is the sole writer of `appState.budgetPath`
 /// inside the BudgetDetails feature, so the goal push flows through it.
 @MainActor
 @Suite("BudgetDetailsRouter savings goal push")
@@ -45,7 +45,7 @@ struct BudgetDetailsRouterTests {
         #expect(appState.budgetPath.isEmpty)
     }
 
-    // MARK: - Withdrawal → its budget (PUL-329)
+    // MARK: - Withdrawal → its budget
 
     /// A withdrawal listed on a goal leads to the budget that received it, and
     /// pushes onto the stack the user is looking at — switching tabs would drop

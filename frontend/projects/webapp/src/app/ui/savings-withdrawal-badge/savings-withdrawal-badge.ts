@@ -3,7 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 /**
- * PUL-292 — muted chip marking an income line as the "pris sur ton épargne"
+ * Muted chip marking an income line as the "pris sur ton épargne"
  * half of a pioche (a Revenu drawn from savings, repaid the next month). Sibling
  * of `SpreadBadge`. The `savings` glyph + label read as a single unit.
  */

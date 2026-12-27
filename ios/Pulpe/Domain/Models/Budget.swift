@@ -54,7 +54,7 @@ struct BudgetGenerateResponse: Decodable, Sendable {
 
 // MARK: - Response Types
 
-/// The movements of one separated account for the month (PUL-389). They are kept out of
+/// The movements of one separated account for the month. They are kept out of
 /// `budgetLines` and `transactions`, which every budget total reads.
 struct SeparatedAccountMovements: Decodable, Equatable, Sendable, Identifiable {
     let accountId: String
@@ -65,7 +65,7 @@ struct SeparatedAccountMovements: Decodable, Equatable, Sendable, Identifiable {
     var id: String { accountId }
 }
 
-/// What is left to point on the separated accounts in one month before the compared one (PUL-388).
+/// What is left to point on the separated accounts in one month before the compared one.
 struct EarlierSeparatedMonth: Decodable, Equatable, Sendable {
     let budgetId: String
     let month: Int

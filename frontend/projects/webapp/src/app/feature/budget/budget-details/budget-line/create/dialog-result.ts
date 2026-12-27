@@ -5,7 +5,7 @@ import type {
 } from 'pulpe-shared';
 
 /**
- * Discriminated result of the add-forecast dialog (PUL-17, PUL-292).
+ * Discriminated result of the add-forecast dialog.
  * `single` → one budget line in the current month.
  * `spread` → N independent `one_off` lines, one per picked month.
  * `savingsWithdrawal` → the income "remise le mois prochain" toggle was ON, or

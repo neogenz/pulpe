@@ -137,7 +137,7 @@ final class TemplateDetailsViewModel {
     private(set) var template: BudgetTemplate?
     /// The budget's own lines: the only ones the totals read.
     private(set) var lines: [TemplateLine] = []
-    /// The lines of each separated account, apart from the budget's (PUL-389).
+    /// The lines of each separated account, apart from the budget's.
     private(set) var separatedSections: [SeparatedTemplateLines] = []
     /// How many budgets were built from the model; `nil` until the usage is known.
     private(set) var usedBudgetCount: Int?

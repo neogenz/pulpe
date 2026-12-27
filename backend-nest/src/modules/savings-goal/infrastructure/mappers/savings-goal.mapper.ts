@@ -25,7 +25,7 @@ export function toProgressApi({
   };
 }
 
-/** The lines a generation stop would freeze or remove (PUL-285 CA5). */
+/** The lines a generation stop would freeze or remove. */
 export function toFutureLinesApi(
   lines: LinkedSavingLine[],
 ): SavingsGoalFutureLine[] {

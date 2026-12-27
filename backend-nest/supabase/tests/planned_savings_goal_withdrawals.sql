@@ -1,4 +1,4 @@
--- Planned savings-goal withdrawals — the forecast side of PUL-329.
+-- Planned savings-goal withdrawals — the forecast side of a withdrawal.
 --
 -- A budget_line may now announce "this income will be drawn from that goal".
 -- The projection moves; the confirmed stock does not, until a real income lands

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The savings-goal origin rule of the movement sheet (PUL-329): who may be offered
+/// The savings-goal origin rule of the movement sheet: who may be offered
 /// it, what gets sent, and what blocks the button.
 struct MovementSheetTests {
     private func origin(
@@ -133,7 +133,7 @@ struct MovementSheetTests {
         #expect(origin(kind: .expense, hasConversionFailed: true).blockingReason == nil)
     }
 
-    // MARK: - Counterpart (PUL-396)
+    // MARK: - Counterpart
 
     private static let accounts = [
         TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),

@@ -51,10 +51,10 @@ actor KeychainManager {
 
     // MARK: - Legacy Token Slot Cleanup
     //
-    // PUL-132 moved live session storage to `PulpeAuthStorage` (Supabase SDK
+    // The live session lives in `PulpeAuthStorage` (Supabase SDK
     // `AuthLocalStorage`). Nothing writes the `access_token` / `refresh_token`
     // keychain slots in production anymore. `clearTokens()` is kept as a
-    // defensive cleanup for installations migrating from the pre-PUL-132 dual-slot
+    // defensive cleanup for installations migrating from the older dual-slot
     // layout (called from `AuthService.logout`).
 
     func clearTokens() {

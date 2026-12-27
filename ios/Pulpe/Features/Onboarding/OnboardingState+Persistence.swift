@@ -124,7 +124,7 @@ extension OnboardingState {
 //
 // Adding a persisted field here requires updating 4 sites (no compiler
 // enforcement): the `OnboardingStorageData` struct below, `saveToStorage()`,
-// `loadFromStorage()`, and `resetDraftFields()`. The PUL-196 regression test
+// `loadFromStorage()`, and `resetDraftFields()`. The test
 // (`configureSocialUser_wipesDraftLoadedFromStorage`) is the load-bearing
 // guard — assert every new persisted field there.
 private struct OnboardingStorageData: Codable {

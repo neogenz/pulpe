@@ -1,13 +1,13 @@
 import Foundation
 
-/// Caches the user's savings goals (PUL-12). Backs both the goals list/form and
+/// Caches the user's savings goals. Backs both the goals list/form and
 /// the "Objectif" picker in the prévision editors, so it is injected at app root.
 ///
 /// Editing a goal only changes its metadata. Deleting one applies the explicit
 /// scope accepted from a fresh impact preview, creating one with
-/// `monthlyContribution` generates a linked baseline across budgets (PUL-285),
+/// `monthlyContribution` generates a linked baseline across budgets,
 /// and a generation-stop decision freezes or removes future lines —
-/// `onBudgetDataMutation` states that ONE fact (PUL-270 seam) so the app
+/// `onBudgetDataMutation` states that ONE fact so the app
 /// invalidates every store exposing budget data.
 @Observable @MainActor
 final class SavingsGoalStore {
@@ -38,7 +38,7 @@ final class SavingsGoalStore {
     private(set) var budgetMutationVersion = 0
     @ObservationIgnored var onBudgetDataMutation: (@MainActor () -> Void)?
 
-    /// Withdrawal options (PUL-329) carry a balance, so they go stale faster than
+    /// Withdrawal options carry a balance, so they go stale faster than
     /// the goals themselves. Same short TTL, separate timestamp — opening the add
     /// sheet twice in a row must not re-hit the network, but any mutation must.
     private var cachedWithdrawalOptions: [SavingsGoalWithdrawalOption] = []
@@ -102,7 +102,7 @@ final class SavingsGoalStore {
     // MARK: - Mutations
 
     /// Creates a goal and inserts it into the cached list on success. With
-    /// `monthlyContribution` set (PUL-285 auto-décomposition), the server also
+    /// `monthlyContribution` set (auto-décomposition), the server also
     /// creates linked one-off lines in existing budgets → budget data changed.
     @discardableResult
     func create(_ data: SavingsGoalCreate) async throws -> SavingsGoal {
@@ -185,7 +185,7 @@ final class SavingsGoalStore {
         notifyBudgetDataMutation()
     }
 
-    /// Applies the advisory freeze/remove decision (PUL-285 CA8). Budget lines
+    /// Applies the advisory freeze/remove decision. Budget lines
     /// are frozen or deleted server-side → budget data changed.
     @discardableResult
     func applyGenerationStop(
@@ -220,7 +220,7 @@ final class SavingsGoalStore {
     }
 
     /// Server-computed progression, incl. the monthly plan a planned withdrawal
-    /// reads its projection from (PUL-329 v2). Passthrough on purpose: the
+    /// reads its projection from. Passthrough on purpose: the
     /// figures move with every budget write, and caching them here would hand
     /// the picker a balance the user just changed.
     func getProgress(id: String) async throws -> SavingsGoalProgress {

@@ -31,7 +31,7 @@ function setup(lines: unknown[], accounts: unknown[]) {
 }
 
 describe('FindTemplateLinesUseCase', () => {
-  // CA21, CA32: the lines old apps add up hold the budget side only.
+  // The lines old apps add up hold the budget side only.
   it('moves the lines of separated accounts into sections sorted by name', async () => {
     const useCase = setup(
       [

@@ -16,7 +16,7 @@ export interface PostponeBudgetLineResult {
 }
 
 /**
- * Postpones an eligible budget line to the next month (PUL-22).
+ * Postpones an eligible budget line to the next month.
  *
  * Eligible = unchecked + `recurrence = 'one_off'` + zero allocated
  * transactions. The line keeps its id/amount ciphertext; only `budget_id`,
@@ -60,7 +60,7 @@ export class PostponeBudgetLineUseCase {
       );
     }
 
-    // A spread occurrence (PUL-17) is a one_off line bound to a cross-month group
+    // A spread occurrence is a one_off line bound to a cross-month group
     // via spreadGroupId. Moving one occurrence would leave its siblings behind and
     // break the group's month distribution — so it is not postponable (mirrors
     // `canSpread`, which excludes already-spread lines).

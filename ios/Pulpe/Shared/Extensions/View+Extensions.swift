@@ -464,7 +464,7 @@ extension View {
     /// It goes on the screen at its **call site** — where the destination or the stack
     /// root is declared — so it wraps that screen's whole modifier chain, overlays
     /// included. Written inside a body it can land above an `.overlay` and silently
-    /// exempt it, which is exactly how PUL-284 shipped a fix that fixed nothing.
+    /// exempt it: the fix then fixes nothing.
     func ignoresForeignKeyboardInset() -> some View {
         ignoresSafeArea(.keyboard, edges: .bottom)
     }

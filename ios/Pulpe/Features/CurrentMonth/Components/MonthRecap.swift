@@ -1,6 +1,6 @@
 import Foundation
 
-/// The month that just closed, read once the next one has opened (PUL-111). Same rule as
+/// The month that just closed, read once the next one has opened. Same rule as
 /// the webapp's `previousMonthRecap`: income and expenses come from the sparse budget
 /// list, the carry-over and the new month's start from the current budget, whose
 /// `rollover` is by definition where the closed month ended.

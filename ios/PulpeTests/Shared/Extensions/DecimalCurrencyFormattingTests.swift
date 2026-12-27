@@ -50,7 +50,7 @@ struct DecimalCurrencyFormattingTests {
         #expect(!formatted.contains("CHF"), "asAmount should not include currency, got: \(formatted)")
     }
 
-    // MARK: - One adaptive policy (PUL-406): cents only when there are some, all or nothing
+    // MARK: - One adaptive policy: cents only when there are some, all or nothing
 
     @Test(arguments: [
         ("50", "50 CHF"),

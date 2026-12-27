@@ -263,7 +263,7 @@ export class SupabaseBudgetRepository {
 
   /**
    * The prévisions on `separatedIds` in these budgets, the reals attached to
-   * them, and the free movements on those accounts, decrypted (PUL-391).
+   * them, and the free movements on those accounts, decrypted.
    */
   async fetchSeparatedMovements(
     budgetIds: string[],

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Comparer avec mes comptes » (PUL-351) on the month the Accueil has loaded, opened from
+/// « Comparer avec mes comptes » on the month the Accueil has loaded, opened from
 /// « Le calcul » and from « À pointer ». Budget details supplies its own viewed month.
 struct CurrentMonthReconcileSheet: View {
     @Environment(AppState.self) private var appState

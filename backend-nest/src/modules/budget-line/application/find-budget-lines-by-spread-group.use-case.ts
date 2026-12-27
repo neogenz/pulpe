@@ -8,7 +8,7 @@ import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supa
 import type { SpreadOccurrence } from 'pulpe-shared';
 
 /**
- * PUL-17 Lot C: read all occurrences of a spread group across their months.
+ * Read all occurrences of a spread group across their months.
  * RLS scopes the repo query to the caller, so an empty result means the group
  * does not exist OR is not owned → 404 (no ownership leak).
  */

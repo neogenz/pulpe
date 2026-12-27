@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure / injectable helpers for the "Lisser" submit flow (PUL-17, interpretation B).
+/// Pure / injectable helpers for the "Lisser" submit flow (interpretation B).
 ///
 /// Lives in an `enum` namespace so `AddBudgetLineSheet` stays focused on layout +
 /// state, and unit tests can exercise the submit wiring (createSpread called with

@@ -126,7 +126,7 @@ describe("catchUpPlan", () => {
   });
 });
 
-describe("catchUpPlan with a separated prévision (PUL-389)", () => {
+describe("catchUpPlan with a separated prévision", () => {
   it("ignores an overrun on a separated account: nothing to take back", () => {
     const plan = catchUpPlan(
       {

@@ -579,7 +579,7 @@ export default class SettingsPage {
     const newSelector = this.selectedShowCurrencySelector();
 
     if (previousCurrency !== newCurrency) {
-      // PUL-205: a currency flip changes only the display unit — amounts are
+      // A currency flip changes only the display unit — amounts are
       // never converted. The confirmation makes that explicit before persisting.
       const confirmed = await confirm(
         this.#dialog,

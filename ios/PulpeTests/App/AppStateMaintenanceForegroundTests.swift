@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-337: a hot resume past the lock delay must show maintenance instead of unlocking —
+/// A hot resume past the lock delay must show maintenance instead of unlocking —
 /// no Face ID prompt, no PIN screen — while a failed or cancelled probe changes nothing.
 @Suite(.serialized)
 @MainActor

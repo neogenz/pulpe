@@ -32,7 +32,7 @@ export type GoalGenerationStopDecision = SavingsGoalGenerationStop['mode'];
 const MAX_LINE_ROWS = 5;
 
 /**
- * Advisory à l'arrêt de génération (PUL-285 CA8) : liste les prévisions
+ * Advisory à l'arrêt de génération : liste les prévisions
  * Épargne liées des mois futurs et propose de les figer (garder sans
  * objectif) ou de les retirer — jamais d'écriture ici, la page exécute la
  * décision en pessimiste. Ton neutre, jamais anxiogène (RG-002).

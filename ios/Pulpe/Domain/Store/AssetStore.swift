@@ -14,7 +14,7 @@ struct AssetEdit: Equatable {
     var value: Decimal?
 }
 
-/// Caches `GET /v1/assets` (PUL-366). Writes return records without amounts, so every write
+/// Caches `GET /v1/assets`. Writes return records without amounts, so every write
 /// is followed by a refetch, also on failure. No amount is computed here: the server owns
 /// totals and conversions.
 @Observable @MainActor
@@ -62,7 +62,7 @@ final class AssetStore {
     var categories: [AssetCategory] { netWorth?.categories ?? [] }
     var totals: NetWorthTotals? { netWorth?.totals }
 
-    /// The lists a form offers, decided by the shared function (PUL-389): no form filters on its own.
+    /// The lists a form offers, decided by the shared function: no form filters on its own.
     func accountChoices(_ request: AccountListRequest) -> AccountChoices {
         AccountSides.accountChoices(netWorth?.assets ?? [], request: request)
     }
@@ -79,7 +79,7 @@ final class AssetStore {
     }
 
     /// What noting, editing or removing a transfer does to the accounts it touches, from the
-    /// accounts and rates loaded (PUL-393).
+    /// accounts and rates loaded.
     func transferEffect(
         before: MovementEffect.TransferItem?, after: MovementEffect.TransferItem?
     ) -> MovementEffect? {
@@ -200,7 +200,7 @@ final class AssetStore {
     }
 
     /// Records a cross-side transfer (`Budget ↔ Séparé`) as a checked free movement and refreshes
-    /// both « Mon patrimoine » and every budget store (PUL-396).
+    /// both « Mon patrimoine » and every budget store.
     func createCrossSideTransfer(_ data: TransactionCreate) async throws {
         try await write {
             _ = try await self.createTransaction(data)

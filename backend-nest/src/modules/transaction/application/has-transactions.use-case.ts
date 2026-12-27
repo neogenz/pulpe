@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 
 /**
- * Whether the account has recorded anything yet (PUL-306). Clients use it to
+ * Whether the account has recorded anything yet. Clients use it to
  * invite the first expense and to tell the first entry apart from the others,
  * whichever device recorded it.
  */

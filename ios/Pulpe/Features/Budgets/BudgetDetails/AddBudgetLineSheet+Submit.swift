@@ -21,7 +21,7 @@ extension AddBudgetLineSheet {
         }
     }
 
-    /// Hands a prefilled withdrawal intent to the router (PUL-292).
+    /// Hands a prefilled withdrawal intent to the router.
     func routeToSavingsWithdrawal() {
         guard let amount, amount > 0 else { return }
         let trimmed = name.trimmingCharacters(in: .whitespaces)
@@ -120,7 +120,7 @@ extension AddBudgetLineSheet {
         }
     }
 
-    /// Fans the per-month amount over every SELECTED month (PUL-17, interp. B).
+    /// Fans the per-month amount over every SELECTED month (interp. B).
     /// FX frozen once (one shared `exchangeRate`). Cross-budget caches are
     /// invalidated OUTSIDE any coordinator (a spread touches N months it doesn't
     /// own); the occurrence in the open budget is fed back via `onAdd`.
@@ -155,13 +155,13 @@ extension AddBudgetLineSheet {
             let response = try await dependencies.createSpread(data)
 
             // Refresh the active screen via the single-line `onAdd` seam when an
-            // occurrence landed in the open budget (PUL-270).
+            // occurrence landed in the open budget.
             if let openLine = response.lines.first(where: { $0.budgetId == budgetId }) {
                 onAdd(openLine)
             }
 
             // Cross-budget invalidation OUTSIDE the coordinator, for the OTHER
-            // months it doesn't own (PUL-17).
+            // months it doesn't own.
             dependencies.invalidateCrossBudgetCaches(budgetListStore)
 
             submitSuccessTrigger.toggle()

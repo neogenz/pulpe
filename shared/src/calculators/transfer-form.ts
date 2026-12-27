@@ -228,7 +228,7 @@ export function transferCreateBody(
   };
 }
 
-/** Checked free movement that records a `Budget ↔ Séparé` transfer (PUL-396). */
+/** Checked free movement that records a `Budget ↔ Séparé` transfer. */
 export function crossSideTransactionCreate(input: {
   accounts: readonly SideAccount[];
   draft: TransferDraft;

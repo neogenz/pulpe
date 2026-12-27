@@ -126,7 +126,7 @@ describeWithDatabase('prévision asset link refusals', (db) => {
     expect(refusalOf(error).code).toBe('ERR_ASSET_NOT_FOUND');
   });
 
-  it('CA25: refuses the same asset as account and link with a 400 rule, on a prévision', async () => {
+  it('refuses the same asset as account and link with a 400 rule, on a prévision', async () => {
     const { error } = await owner
       .from('budget_line')
       .update({ account_id: savingsAssetId })
@@ -139,7 +139,7 @@ describeWithDatabase('prévision asset link refusals', (db) => {
     expect(refusal.message).toContain('account cannot be the asset');
   });
 
-  it('CA25: refuses the same asset as account and link on a template line', async () => {
+  it('refuses the same asset as account and link on a template line', async () => {
     const { error } = await owner.from('template_line').insert({
       template_id: templateId,
       name: 'Épargne mensuelle',

@@ -24,7 +24,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     var deleteGate: ((String) async throws -> Void)?
     private(set) var toggledIds: [String] = []
 
-    // Spread (PUL-17) — stubbed responses + recorded inputs so occurrence/spread
+    // Spread — stubbed responses + recorded inputs so occurrence/spread
     // suites can drive the VM and coordinator without hitting the network.
     var stubbedSpreadResponse: BudgetLineSpreadResponse?
     var stubbedSpreadOccurrences: [SpreadOccurrence] = []
@@ -33,7 +33,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     private(set) var requestedOccurrenceGroupIds: [String] = []
     private(set) var spreadFromLineCalls: [(id: String, periods: [BudgetPeriod])] = []
 
-    // Savings withdrawal (PUL-292) — stubbed errors + recorded inputs.
+    // Savings withdrawal — stubbed errors + recorded inputs.
     var withdrawalError: Error?
     private(set) var createdWithdrawals: [SavingsWithdrawalCreate] = []
     var deleteWithdrawalError: Error?

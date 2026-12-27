@@ -47,7 +47,7 @@ extension AppState {
     }
 
     /// Maintenance outranks every authentication and unlock screen, but a 503 mid-session
-    /// must not eject the user (PUL-337).
+    /// must not eject the user.
     private func enterMaintenance() {
         switch currentRoute {
         case .maintenance, .networkError, .main:

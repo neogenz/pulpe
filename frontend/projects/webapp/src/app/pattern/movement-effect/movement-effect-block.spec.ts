@@ -79,7 +79,7 @@ describe('MovementEffectBlock', () => {
     expect(fixture.nativeElement.querySelector('div')).toBeNull();
   });
 
-  it('CA24: a budget account only announces the disponible and its figures', () => {
+  it('a budget account only announces the disponible and its figures', () => {
     render({
       effect: {
         available: available(6000, 5920),
@@ -109,7 +109,7 @@ describe('MovementEffectBlock', () => {
     }
   });
 
-  it('CA24: a separated account leaves the disponible and shows its own line', () => {
+  it('a separated account leaves the disponible and shows its own line', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -126,7 +126,7 @@ describe('MovementEffectBlock', () => {
     );
   });
 
-  it('CA25: unchecked, the account lines sit under « Une fois pointée : »', () => {
+  it('unchecked, the account lines sit under « Une fois pointée : »', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -138,7 +138,7 @@ describe('MovementEffectBlock', () => {
     expect(accountLines()).toEqual(['Chantier Dupont −3’000 20’000 → 17’000']);
   });
 
-  it('CA25: an income reads « Une fois pointé : »', () => {
+  it('an income reads « Une fois pointé : »', () => {
     render({
       isIncome: true,
       effect: {
@@ -150,7 +150,7 @@ describe('MovementEffectBlock', () => {
     expect(fixture.nativeElement.textContent).toContain('Une fois pointé :');
   });
 
-  it('CA26: should give a figure below zero the minus sign and the negative ink', () => {
+  it('should give a figure below zero the minus sign and the negative ink', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -165,7 +165,7 @@ describe('MovementEffectBlock', () => {
     expect(after.classList).toContain('text-financial-negative');
   });
 
-  it('CA26: a foreign account reads in its own currency, a debt says what is left to pay', () => {
+  it('a foreign account reads in its own currency, a debt says what is left to pay', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -182,7 +182,7 @@ describe('MovementEffectBlock', () => {
     ]);
   });
 
-  it('CA28: a template line announces only its starting disponible', () => {
+  it('a template line announces only its starting disponible', () => {
     render({ templateEffect: available(6000, 6000) });
     expect(text('[data-testid="movement-effect-verdict"]')).toBe(
       'Le disponible de départ du modèle ne bouge pas',
@@ -190,10 +190,10 @@ describe('MovementEffectBlock', () => {
     expect(accountLines()).toEqual([]);
   });
 
-  describe('transfer (PUL-393)', () => {
+  describe('transfer', () => {
     const thisYear = new Date().getFullYear();
 
-    it('CA2: a transfer keeps the disponible still and shows no figures', () => {
+    it('a transfer keeps the disponible still and shows no figures', () => {
       render({
         effect: {
           available: available(0, 0),
@@ -218,7 +218,7 @@ describe('MovementEffectBlock', () => {
       ]);
     });
 
-    it('CA10: an account whose entry already holds the transfer reads « déjà compris », without figures', () => {
+    it('an account whose entry already holds the transfer reads « déjà compris », without figures', () => {
       render({
         effect: {
           available: available(0, 0),
@@ -328,7 +328,7 @@ describe('MovementEffectBlock', () => {
     });
   });
 
-  describe('separated account hors-budget note (PUL-396)', () => {
+  describe('separated account hors-budget note', () => {
     it('shows the explicit hors-budget note for an expense/saving on a separated account, visually and for screen readers', () => {
       render({
         separatedAccountName: '3ème pilier',

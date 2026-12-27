@@ -194,7 +194,7 @@ struct ReconcileLinkedAccountsTests {
         #expect(flow.isCompleted)
     }
 
-    // MARK: - Separated accounts (PUL-391)
+    // MARK: - Separated accounts
 
     private let chantier = TestDataFactory.makeAsset(
         id: "chantier", name: "Chantier Dupont", inPulpe: true, latestValue: 20000, separatedFromBudget: true

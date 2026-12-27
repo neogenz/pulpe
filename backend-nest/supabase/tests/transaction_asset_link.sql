@@ -1,4 +1,4 @@
--- Counterpart asset link on free transactions (PUL-396):
+-- Counterpart asset link on free transactions:
 -- CHECK constraints (`account_id <> asset_id`, allocated no asset, withdrawal
 -- no asset), `enforce_transaction_asset_link` trigger (owner + debt expense-only),
 -- `carry_account_to_freed_transactions` copying both `account_id` and `asset_id`

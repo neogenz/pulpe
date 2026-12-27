@@ -220,7 +220,7 @@ struct ReconcileComparisonTests {
 
     // MARK: - Helpers
 
-    /// Phase 7's month: realized 1 050.00, Assurance 100, Essence 60 and Pharmacie 40 unchecked, and
+    /// The month compared: realized 1 050.00, Assurance 100, Essence 60 and Pharmacie 40 unchecked, and
     /// 950.00 typed.
     private func makePhase7Month() async -> Phase7Month {
         let flow = await makeComparingFlow("950")
@@ -292,7 +292,7 @@ extension ReconcileComparisonTests {
     }
 }
 
-// MARK: - Separated accounts chosen (PUL-391)
+// MARK: - Separated accounts chosen
 
 extension ReconcileComparisonTests {
     private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
@@ -328,7 +328,7 @@ extension ReconcileComparisonTests {
         return flow
     }
 
-    @Test("CA3: 25 000 at the bank, Chantier Dupont chosen: 5 000 for the budget and no gap")
+    @Test("25 000 at the bank, Chantier Dupont chosen: 5 000 for the budget and no gap")
     func comparison_chosenAccount_leavesNoGap() throws {
         let flow = makeSeparatedFlow("25000", chosen: ["chantier"])
 
@@ -342,7 +342,7 @@ extension ReconcileComparisonTests {
         #expect(flow.verdict(realizedBalance: 5_000) == .upToDate)
     }
 
-    @Test("CA4: with Compte commun too the gap is −3 000, and the note is an expense of 3 000")
+    @Test("with Compte commun too the gap is −3 000, and the note is an expense of 3 000")
     func comparison_aWronglyChosenAccount_showsTheGap() throws {
         let flow = makeSeparatedFlow("25000", chosen: ["chantier", "commun"])
 
@@ -367,7 +367,7 @@ extension ReconcileComparisonTests {
         #expect(comparison.gap == -60)
     }
 
-    @Test("CA8: Carreleur, a prévision of the chosen Chantier, is offered; once checked and re-read, no gap")
+    @Test("Carreleur, a prévision of the chosen Chantier, is offered; once checked and re-read, no gap")
     func comparison_offersTheChosenAccountsMovement_andFollowsItsNewValue() async throws {
         let flow = makeSeparatedFlow("22000", chosen: ["chantier"])
         let carreleur = Self.line("carreleur", amount: 3_000, accountId: "chantier")

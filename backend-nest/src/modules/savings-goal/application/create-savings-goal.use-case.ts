@@ -126,11 +126,11 @@ export class CreateSavingsGoalUseCase {
   }
 
   /**
-   * PUL-316 — un objectif daté est un engagement BORNÉ, donc il se matérialise
+   * Un objectif daté est un engagement BORNÉ, donc il se matérialise
    * en prévisions `one_off` liées, une par mois budgété du mois courant à
    * l'échéance incluse. Le Mois Type reste intact : y poser une récurrence
    * signifierait « tous les mois, indéfiniment », ce qui contredit l'échéance et
-   * fausse le solde net du modèle au-delà d'elle (PUL-311, PUL-312).
+   * fausse le solde net du modèle au-delà d'elle.
    *
    * Créer un objectif ne crée AUCUN budget : seuls les mois déjà budgétés
    * reçoivent leur prévision. Les mois plus lointains restent des trous du plan,

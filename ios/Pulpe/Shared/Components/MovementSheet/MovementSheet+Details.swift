@@ -3,7 +3,7 @@ import SwiftUI
 /// The lower half of the movement sheet: the savings origin of an income, the details card,
 /// the edit-only actions and the submit button.
 extension MovementSheet {
-    // MARK: - Savings origin (PUL-329 / PUL-292)
+    // MARK: - Savings origin
 
     @ViewBuilder
     var savingsOriginCard: some View {
@@ -31,7 +31,7 @@ extension MovementSheet {
         }
     }
 
-    // MARK: - Counterpart (PUL-396)
+    // MARK: - Counterpart
 
     var counterpartCard: some View {
         FormCard {
@@ -101,7 +101,7 @@ extension MovementSheet {
         return tx.budgetLineId == nil && tx.kind != .income
     }
 
-    /// A free, unpointed movement can move to next month, as on the web (PUL-22 CA1/CA6).
+    /// A free, unpointed movement can move to next month, as on the web.
     var postponeAction: MovementPostpone? {
         guard let tx = context.editing,
               EditTransactionLogic.canPostpone(tx, isCheckedInSheet: isChecked) else { return nil }

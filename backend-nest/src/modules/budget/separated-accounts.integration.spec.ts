@@ -1,6 +1,6 @@
 /**
- * PUL-389 (epic PUL-388) server reads and writes against local Supabase, on
- * the ticket's data set: « Compte courant » (default), « Chantier Dupont »
+ * Server reads and writes of separated accounts against local Supabase, on
+ * this data set: « Compte courant » (default), « Chantier Dupont »
  * separated, a November and an October budget. Amounts stay opaque (`enc:N`).
  */
 import { beforeAll, expect, it } from 'bun:test';
@@ -50,7 +50,7 @@ const ids = {
   tag: crypto.randomUUID(),
 };
 
-describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
+describeWithDatabase('separated accounts, server side', (db) => {
   const encryption = fakeEncryption();
 
   let userId: string;
@@ -224,7 +224,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     await seed();
   });
 
-  it('splits the details by side (CA11, CA12, CA14, CA32)', async () => {
+  it('splits the details by side', async () => {
     const repo = new SupabaseBudgetRepository(provider, encryption);
 
     const data = await repo.fetchBudgetData(ids.november);
@@ -247,7 +247,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     );
   });
 
-  it('marks a free and an allocated separated movement in the assistant search and keeps them out of its count (CA20)', async () => {
+  it('marks a free and an allocated separated movement in the assistant search and keeps them out of its count', async () => {
     const tool = new SearchMovementsTool(
       new SearchTransactionsUseCase(
         new SupabaseTransactionRepository(provider, encryption, logger),
@@ -283,7 +283,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     expect(text).toContain('Compte séparé : Chantier Dupont');
   });
 
-  it('ends the month on 6 000 whatever moved on the separated account (CA19)', async () => {
+  it('ends the month on 6 000 whatever moved on the separated account', async () => {
     const repo = new SupabaseBudgetRepository(provider, encryption);
 
     const movements = await repo.fetchMonthMovements({
@@ -333,7 +333,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     );
   });
 
-  it('persists 6 000 as the November ending balance and hands it to December as rollover (CA19)', async () => {
+  it('persists 6 000 as the November ending balance and hands it to December as rollover', async () => {
     const december = crypto.randomUUID();
     await db.insert('monthly_budget', {
       id: december,
@@ -356,7 +356,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     expect(previousBudgetId).toBe(ids.november);
   });
 
-  it('keeps every occurrence of a smoothed separated Expense on its side (CA22)', async () => {
+  it('keeps every occurrence of a smoothed separated Expense on its side', async () => {
     const [january, february] = [crypto.randomUUID(), crypto.randomUUID()];
     await db.insert(
       'monthly_budget',
@@ -409,7 +409,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     }
   });
 
-  it('closes October although its separated prévision is unchecked, and drops it from the tag history (CA20)', async () => {
+  it('closes October although its separated prévision is unchecked, and drops it from the tag history', async () => {
     const repo = new SupabaseBudgetRepository(provider, encryption);
 
     const movements = await repo.fetchMonthMovements({ ids: [ids.october] });
@@ -431,7 +431,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     expect(contributions).toEqual({ planned: [], actual: [] });
   });
 
-  it('exports the separated movements apart, out of remaining (CA20, CA32)', async () => {
+  it('exports the separated movements apart, out of remaining', async () => {
     const useCase = new ExportAllBudgetsUseCase(
       new SupabaseBudgetRepository(provider, encryption),
       logger,
@@ -447,7 +447,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     ]);
   });
 
-  it('moves the template line of a separated account to its own section (CA21, CA32)', async () => {
+  it('moves the template line of a separated account to its own section', async () => {
     const useCase = new FindTemplateLinesUseCase(
       new SupabaseBudgetTemplateRepository(provider, encryption),
       new SupabaseUserRepository(provider, {} as SupabaseService, logger),
@@ -465,7 +465,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     ).toEqual([['Chantier Dupont', ['Assurance chantier']]]);
   });
 
-  it('proposes the separated prévision under its account in the import preview (CA12, CA23)', async () => {
+  it('proposes the separated prévision under its account in the import preview', async () => {
     const repo = new SupabaseTransactionImportRepository(provider, encryption);
 
     const lines = await repo.findAttachableLines(ids.november);
@@ -476,7 +476,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     ]);
   });
 
-  it('refuses a separated, an archived or a foreign default account and keeps the setting (CA5)', async () => {
+  it('refuses a separated, an archived or a foreign default account and keeps the setting', async () => {
     const users = new SupabaseUserRepository(
       provider,
       {} as SupabaseService,
@@ -496,7 +496,7 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
     expect(await users.findDefaultAccountId()).toBe(ids.courant);
   });
 
-  it('creates a separated account, then clears the default when the default is separated (CA3, CA6)', async () => {
+  it('creates a separated account, then clears the default when the default is separated', async () => {
     const assets = new SupabaseAssetRepository(provider, encryption, logger);
 
     const created = await assets.insertAsset({

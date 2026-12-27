@@ -92,7 +92,7 @@ server last sent and dropped with the answer, so there is nothing to roll back a
 Elsewhere, `update()` the resource and put back only the row you touched
 (`SavingsGoalStore.editGoal`), or reload (`TemplateDetailsStore`).
 
-**Temp id (DR-005).** When the server chooses the id, replace the temporary one **before** any
+**Temporary id.** When the server chooses the id, replace the temporary one **before** any
 invalidation or dependent call: others would reload with `temp-…`, or send an id the server never knew.
 When it accepts one, send a client uuid and skip the problem.
 

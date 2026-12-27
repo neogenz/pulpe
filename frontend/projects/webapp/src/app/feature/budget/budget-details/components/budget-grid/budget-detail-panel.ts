@@ -519,7 +519,7 @@ const DETAIL_SEGMENT_COUNT = 12;
           }
         </div>
 
-        <!-- PUL-17 — spread occurrences as its own section: full-width
+        <!-- Spread occurrences as its own section: full-width
              separator + matching p-5 padding so it reads as a distinct block,
              not glued to the Transactions list. -->
         @if (envelope.data.spreadGroupId) {
@@ -599,7 +599,7 @@ export class BudgetDetailPanel {
   readonly detailSegmentCount = DETAIL_SEGMENT_COUNT;
 
   constructor() {
-    // PUL-17 — load this line's spread group so the occurrences section can
+    // Load this line's spread group so the occurrences section can
     // render its cross-month tranches; null clears it for non-spread lines.
     this.#store.setSpreadGroupId(this.data.item.data.spreadGroupId ?? null);
   }
@@ -659,7 +659,7 @@ export class BudgetDetailPanel {
 
   protected readonly spreadOccurrences = this.#store.spreadOccurrenceItems;
 
-  // PUL-12 — the savings goal this envelope is linked to, resolved from the
+  // The savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.
   protected readonly linkedGoal = computed<{ id: string; name: string } | null>(
     () => {

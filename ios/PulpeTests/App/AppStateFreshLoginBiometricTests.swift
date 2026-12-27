@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-102 follow-up: After a fresh social login (Apple/Google) when a previous session
+/// After a fresh social login (Apple/Google) when a previous session
 /// had biometric enabled, the stale biometric client key in keychain caused FaceID to
 /// trigger and succeed at the OS level, but the server rejected the key — leaving the
 /// user stuck on the PIN entry screen with no feedback.
@@ -16,7 +16,7 @@ struct AppStateFreshLoginBiometricTests {
 
     // MARK: - Bug Reproduction
 
-    @Test("PUL-102 follow-up: stale biometric key after social login causes silent biometric failure")
+    @Test("follow-up: stale biometric key after social login causes silent biometric failure")
     func staleBiometricKey_afterSocialLogin_silentFailure() async {
         let validateCalled = AtomicFlag()
 

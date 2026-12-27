@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the transfer sheet holds (PUL-393): a new transfer, one being edited or removed, or a
+/// What the transfer sheet holds: a new transfer, one being edited or removed, or a
 /// « Création de … » line whose accounts and date cannot change. Lists, hints and effects come from
 /// the shared twins; nothing is filtered or computed here.
 struct TransferFormDraft: Equatable {
@@ -139,7 +139,7 @@ struct TransferFormDraft: Equatable {
         isToday(now: now, calendar: calendar) ? nil : calendar.startOfDay(for: day)
     }
 
-    // MARK: - Cross-side (`Budget ↔ Séparé`, PUL-396)
+    // MARK: - Cross-side (`Budget ↔ Séparé`)
 
     func isCrossSide(accounts: [Asset]) -> Bool {
         !isEditing && AccountSides.isCrossSideTransfer(accounts, fromId: fromId, toId: toId)
@@ -250,7 +250,7 @@ struct TransferFormDraft: Equatable {
         )
     }
 
-    /// Checked free movement that records a `Budget ↔ Séparé` transfer (PUL-396).
+    /// Checked free movement that records a `Budget ↔ Séparé` transfer.
     func crossSideTransactionCreate(
         accounts: [Asset],
         budgetId: String,

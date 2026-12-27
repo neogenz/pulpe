@@ -70,7 +70,7 @@ function line(
   };
 }
 
-// PUL-379 jeu d'essai: entries of 4 800 on 1 October and 5 000 on 1 November.
+// Entries of 4 800 on 1 October and 5 000 on 1 November.
 const SNAPSHOTS: AssetSnapshot[] = [
   { id: uuid(1), value: 4_800, recordedAt: OCT_1 },
   { id: uuid(2), value: 5_000, recordedAt: NOV_1 },
@@ -145,7 +145,7 @@ describe('GetAssetHistoryUseCase', () => {
   const read = (cursor?: string, limit = 30) =>
     useCase.execute(COURANT_ID, { limit, cursor }, user);
 
-  it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
+  it('the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
       doubleOf<CurrencyService>({ getRate }),
@@ -169,7 +169,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(findMovementsSince).toHaveBeenCalledWith(OCT_1, COURANT_ID);
   });
 
-  it('CA3, CA5: the whole history in one page, the effects above the last entry adding up to 4 420', async () => {
+  it('the whole history in one page, the effects above the last entry adding up to 4 420', async () => {
     const { asset: header, entries, nextCursor } = await read();
 
     expect(entries.map(label)).toEqual([
@@ -192,7 +192,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(open).toBe(header.value - header.recordedValue);
   });
 
-  it('CA11: pages of 2 follow each other until nextCursor is null', async () => {
+  it('pages of 2 follow each other until nextCursor is null', async () => {
     const pages: string[][] = [];
     let cursor: string | undefined;
     do {
@@ -208,7 +208,7 @@ describe('GetAssetHistoryUseCase', () => {
     ]);
   });
 
-  it('CA11: a movement checked between two pages goes on top and does not shift the next page', async () => {
+  it('a movement checked between two pages goes on top and does not shift the next page', async () => {
     const first = await read(undefined, 2);
     movements.lines.push(
       line(14, 'Remboursement', 'income', 50, '2026-11-20T10:00:00.000Z'),
@@ -223,7 +223,7 @@ describe('GetAssetHistoryUseCase', () => {
     ]);
   });
 
-  it('CA11: a cursor past the last entry gives an empty last page', async () => {
+  it('a cursor past the last entry gives an empty last page', async () => {
     const page = await read(`0.1.${uuid(99)}`, 2);
 
     expect(page).toMatchObject({ entries: [], nextCursor: null });
@@ -240,7 +240,7 @@ describe('GetAssetHistoryUseCase', () => {
   it.each([
     ['archived', { archivedAt: '2026-11-15T00:00:00.000Z' }],
     ['unknown or another user’s', { id: uuid(42) }],
-  ])('CA15: an %s asset has no detail (404)', async (_, overrides) => {
+  ])('an %s asset has no detail (404)', async (_, overrides) => {
     assets = [asset(overrides)];
 
     await expect(read()).rejects.toMatchObject({
@@ -263,7 +263,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(header.convertedValue).toBe(9_670.01);
   });
 
-  it("CA14: a EUR asset shows its effects in euros at today's rate", async () => {
+  it("a EUR asset shows its effects in euros at today's rate", async () => {
     assets = [asset({ currency: 'EUR' })];
     getRate.mockResolvedValue(createMockExchangeRate(0.8));
 
@@ -273,7 +273,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(entries[1]).toMatchObject({ name: 'Restaurant', effect: -100 });
   });
 
-  it('CA14: without a rate the value is the last entry and the effects are null', async () => {
+  it('without a rate the value is the last entry and the effects are null', async () => {
     assets = [asset({ currency: 'EUR' })];
     getRate.mockRejectedValue(new Error('Currency API unavailable'));
 
@@ -284,7 +284,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
-  describe('a transfer on the detail (PUL-393)', () => {
+  describe('a transfer on the detail', () => {
     const ARCHIVED_ID = uuid(50);
     const virement = (
       overrides: Partial<AssetTransfer> = {},
@@ -363,7 +363,7 @@ describe('GetAssetHistoryUseCase', () => {
     });
   });
 
-  describe('the month-end projection (PUL-380)', () => {
+  describe('the month-end projection', () => {
     const PHARMACIE = {
       kind: 'expense' as const,
       amount: 40,
@@ -403,7 +403,7 @@ describe('GetAssetHistoryUseCase', () => {
       expect(findMonthMovements).toHaveBeenCalledWith(COURANT_ID, 12, 2026);
     });
 
-    it('CA4, CA9: projects November only, Impôts of December left out', async () => {
+    it('projects November only, Impôts of December left out', async () => {
       setSystemTime(new Date('2026-11-12T10:00:00.000Z'));
       findMonthMovements.mockImplementation(
         async (_id: string, month: number): Promise<MonthMovements> =>
@@ -421,11 +421,11 @@ describe('GetAssetHistoryUseCase', () => {
       });
     });
 
-    it('CA7: nothing to come this month, no projection', async () => {
+    it('nothing to come this month, no projection', async () => {
       expect((await read()).monthEndProjection).toBeNull();
     });
 
-    it('CA8: the asset and its history are the same with or without the month', async () => {
+    it('the asset and its history are the same with or without the month', async () => {
       const without = await read();
       findMonthMovements.mockResolvedValue({
         lines: [IMPOTS],
@@ -440,7 +440,7 @@ describe('GetAssetHistoryUseCase', () => {
       expect(withMonth.nextCursor).toBe(without.nextCursor);
     });
 
-    it('CA8: the month unreadable, the history still shows without a projection', async () => {
+    it('the month unreadable, the history still shows without a projection', async () => {
       const without = await read();
       findMonthMovements.mockRejectedValue(
         new Error('budget_line unavailable'),

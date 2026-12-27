@@ -593,7 +593,7 @@ describe('SupabaseSavingsGoalRepository', () => {
     ]);
   });
 
-  it('reconcileTargetDate encrypts the patch and sends one atomic RPC (PUL-313)', async () => {
+  it('reconcileTargetDate encrypts the patch and sends one atomic RPC', async () => {
     const reconcile = query(
       row({
         goal: {
@@ -648,7 +648,7 @@ describe('SupabaseSavingsGoalRepository', () => {
     });
   });
 
-  describe('deletion (PUL-319)', () => {
+  describe('deletion', () => {
     const TRANSACTION_ID = '123e4567-e89b-42d3-a456-426614174004';
     const OTHER_LINE_ID = '123e4567-e89b-42d3-a456-426614174007';
     const TEMPLATE_ID = '123e4567-e89b-42d3-a456-426614174008';

@@ -246,7 +246,7 @@ describe('UpdateTransactionUseCase', () => {
     });
   });
 
-  describe('savings-goal withdrawal (PUL-329)', () => {
+  describe('savings-goal withdrawal', () => {
     it('should give the previous amount back before arbitrating the new one', async () => {
       const { mockRepo, mockWithdrawalPolicy, useCase, asActiveWithdrawal } =
         build();
@@ -355,10 +355,10 @@ describe('UpdateTransactionUseCase', () => {
     });
   });
 
-  describe('account of the movement (PUL-378)', () => {
+  describe('account of the movement', () => {
     const revolutId = '123e4567-e89b-42d3-a456-000000000002';
 
-    it('CA11: moves a free movement to another account (Restaurant to Revolut)', async () => {
+    it('moves a free movement to another account (Restaurant to Revolut)', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute('txn-1', { accountId: revolutId }, mockUser);
@@ -368,7 +368,7 @@ describe('UpdateTransactionUseCase', () => {
       });
     });
 
-    it('PUL-388: accepts a separated account, refuses an archived one being set', async () => {
+    it('accepts a separated account, refuses an archived one being set', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute('txn-1', { accountId: CHANTIER_ID }, mockUser);
@@ -382,7 +382,7 @@ describe('UpdateTransactionUseCase', () => {
       expect(mockRepo.update).toHaveBeenCalledTimes(1);
     });
 
-    it('PUL-388: keeps an archived account the movement already holds', async () => {
+    it('keeps an archived account the movement already holds', async () => {
       const { mockRepo, useCase } = build();
 
       mockRepo.findMutationContext.mockResolvedValue({
@@ -410,7 +410,7 @@ describe('UpdateTransactionUseCase', () => {
       expect(mockRepo.update.mock.calls[0][1]).toEqual({ accountId: null });
     });
 
-    it('CA26: an update without the account keeps it, without tags', async () => {
+    it('an update without the account keeps it, without tags', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute('txn-1', { amount: 90 }, mockUser);
@@ -418,7 +418,7 @@ describe('UpdateTransactionUseCase', () => {
       expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
     });
 
-    it('CA26: an update without the account keeps it, with tags', async () => {
+    it('an update without the account keeps it, with tags', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute(
@@ -430,7 +430,7 @@ describe('UpdateTransactionUseCase', () => {
       expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
     });
 
-    it('CA4: ignores an account sent for a movement allocated to a prévision', async () => {
+    it('ignores an account sent for a movement allocated to a prévision', async () => {
       const { mockRepo, useCase } = build();
 
       mockRepo.findMutationContext.mockResolvedValue({
@@ -456,7 +456,7 @@ describe('UpdateTransactionUseCase', () => {
     });
   });
 
-  describe('counterpart assetId (PUL-396)', () => {
+  describe('counterpart assetId', () => {
     const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
     const otherBudgetAccountId = '123e4567-e89b-42d3-a456-000000000002';
 

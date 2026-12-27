@@ -430,7 +430,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     );
   });
 
-  describe('User deletes a prévision that carries an account (CA46)', () => {
+  describe('User deletes a prévision that carries an account', () => {
     const REVOLUT_ID = '00000000-0000-4000-8000-000000000b02';
 
     it('its real movements stay in the budget with the prévision account', async () => {
@@ -809,7 +809,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         kind: 'expense',
       });
 
-      // PUL-306 — this page is one of the surfaces a first entry can come from.
+      // This page is one of the surfaces a first entry can come from.
       expect(recordCreated).toHaveBeenCalledWith('expense', 'budget_details');
       expect(capturedClientId).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -1459,7 +1459,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  describe('User postpones items to next month (PUL-22)', () => {
+  describe('User postpones items to next month', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
@@ -1525,7 +1525,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  describe('hasNextMonthBudget — calendar adjacency (PUL-22 CA5)', () => {
+  describe('hasNextMonthBudget — calendar adjacency', () => {
     // Current budget is month 1 / year 2024 (mockBudgetDetails).
     const currentMonthBudget = createMockBudget({
       id: mockBudgetId,
@@ -1844,7 +1844,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       },
     );
 
-    // PUL-329 — editing or deleting a withdrawal-funded income runs through the
+    // Editing or deleting a withdrawal-funded income runs through the
     // goal's balance policy, so the server answers with a code that names the
     // real cause: the pot is short, the goal moved, the kind cannot change. A
     // blanket "la mise à jour a échoué" tells the user none of it. (Creating one
@@ -1885,7 +1885,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       );
 
       // `importTransactions` answers with an outcome and is covered by its own
-      // block below. `deletionImpact` and `deleteMonth` (PUL-361) never throw and
+      // block below. `deletionImpact` and `deleteMonth` never throw and
       // are covered in budget-details-store.spec.ts.
       expect(asyncMethods.sort()).toEqual(
         [
@@ -1898,7 +1898,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  // PUL-25 — the import creates N Réels server-side, all or nothing.
+  // The import creates N Réels server-side, all or nothing.
   describe('importTransactions', () => {
     let cache: MoneyCache;
     const statement = new File(['<Document/>'], 'releve.xml', {

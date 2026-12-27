@@ -10,7 +10,7 @@ import {
 } from 'pulpe-shared';
 
 /**
- * Success toast for a smoothed expense (PUL-17). Base line counts the created
+ * Success toast for a smoothed expense. Base line counts the created
  * occurrences; suffixes surface auto-created budgets and months skipped for
  * lack of a default template.
  */
@@ -41,7 +41,7 @@ export function computeSpreadSnackbarMessage(
 }
 
 /**
- * PUL-17 — derive the `{amount} sur {count} mois` echo shown in the processing
+ * Derive the `{amount} sur {count} mois` echo shown in the processing
  * dialog from an additive spread-create DTO. In `total` mode the user typed the
  * total to smooth; in `perMonth` mode the committed total is the per-month
  * figure replicated over every target month.

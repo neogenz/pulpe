@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - ViewModel
 
-/// Loads the read-only occurrences of a "Lisser" expense (PUL-17 Lot C) and
+/// Loads the read-only occurrences of a "Lisser" expense and
 /// derives the realized progress (tracker + per-occurrence display flags) via
 /// the pure `SpreadProgress` formula.
 ///
@@ -62,7 +62,7 @@ final class SpreadOccurrencesSheetViewModel {
 
 // MARK: - View
 
-/// Read-only month-by-month timeline of a "Lisser" expense (PUL-17 Lot C),
+/// Read-only month-by-month timeline of a "Lisser" expense,
 /// fronted by the realized progress tracker.
 struct SpreadOccurrencesSheet: View {
     @State private var viewModel: SpreadOccurrencesSheetViewModel

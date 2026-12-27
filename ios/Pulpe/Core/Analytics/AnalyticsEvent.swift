@@ -62,12 +62,12 @@ enum AnalyticsEvent: String, CaseIterable {
     // MARK: - Transaction
     /// Fires after a successful creation response from any surface. Properties: `type`.
     case transactionCreated = "transaction_created"
-    /// Fires when an entry is recorded while the server said the account held none yet
-    /// (PUL-306), from whichever surface recorded it.
+    /// Fires when an entry is recorded while the server said the account held none yet,
+    /// from whichever surface recorded it.
     /// Properties: `type`, `source` (`FirstTransactionTracker.Source`).
     case firstTransactionCreated = "first_transaction_created"
     /// Fires once when "Comparer avec mes comptes" completes: after its adjustment is
-    /// recorded, or when the user confirms the accounts already match (PUL-351).
+    /// recorded, or when the user confirms the accounts already match.
     /// Property: `adjustment_kind` (`AccountReconciliation.Completion`). Never an
     /// amount, an account name or a label.
     case accountReconciliationCompleted = "account_reconciliation_completed"

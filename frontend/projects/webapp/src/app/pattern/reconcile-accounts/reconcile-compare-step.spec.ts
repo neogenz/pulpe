@@ -48,7 +48,7 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
   };
 }
 
-// PUL-391: the bank holds 25 000, Pulpe has 5 000 checked, and Chantier
+// The bank holds 25 000, Pulpe has 5 000 checked, and Chantier
 // Dupont (20 000) sits on the same bank account.
 const CHANTIER = buildAsset({
   id: 'chantier',
@@ -497,7 +497,7 @@ describe('ReconcileCompareStep', () => {
     expect(card()).toBeNull();
   });
 
-  it('should read « À la banque », one « Dont » line per chosen account and « Pour ton budget » (CA3)', async () => {
+  it('should read « À la banque », one « Dont » line per chosen account and « Pour ton budget »', async () => {
     const { text } = await render(
       input({
         ...SEPARATED,
@@ -551,7 +551,7 @@ describe('ReconcileCompareStep', () => {
   });
 });
 
-describe('the gap equals a separated account (PUL-391)', () => {
+describe('the gap equals a separated account', () => {
   const MORE_BY_CHANTIER = {
     ...SEPARATED,
     onAccountsCents: 2_500_000,
@@ -624,7 +624,7 @@ describe('the gap equals a separated account (PUL-391)', () => {
   });
 });
 
-describe('earlier months of a chosen account (PUL-391)', () => {
+describe('earlier months of a chosen account', () => {
   const october = (
     separatedAccounts: SeparatedAccountMovements[],
     year = 2026,

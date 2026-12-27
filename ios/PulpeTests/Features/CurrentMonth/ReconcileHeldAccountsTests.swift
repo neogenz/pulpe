@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Chantier Dupont's money still in the bank balance, and what earlier months left to point (PUL-388).
+/// Chantier Dupont's money still in the bank balance, and what earlier months left to point.
 @MainActor
 struct ReconcileHeldAccountsTests {
     private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
@@ -104,7 +104,7 @@ struct ReconcileHeldAccountsTests {
             == AppLocale.string("\(AppLocale.string("Oui, le retirer")), Chantier Dupont"))
     }
 
-    // MARK: - Earlier months (PUL-388)
+    // MARK: - Earlier months
 
     private static func earlierMonth(
         _ month: Int, year: Int = 2026, accountId: String = "chantier"

@@ -1,6 +1,6 @@
 /**
- * PUL-390 (epic PUL-388) changing the side of an account that already holds
- * movements, against local Supabase, on the ticket's data set: the 12 November,
+ * Changing the side of an account that already holds movements, against local
+ * Supabase, on this data set: the 12 November,
  * « Compte courant » (default, 5 000) and « Chantier Dupont » (20 000 on the
  * 1st of October) in the budget; October ends on 6 000 (Acompte Dupont 10 000
  * and Bois 4 000, checked), November holds Salaire 6 000 and Carreleur 1 000
@@ -51,7 +51,7 @@ const ids = {
 };
 
 describeWithDatabase(
-  'changing the side of an account that holds movements (PUL-390)',
+  'changing the side of an account that holds movements',
   (db) => {
     const encryption = fakeEncryption();
 
@@ -249,7 +249,7 @@ describeWithDatabase(
 
     afterAll(() => void setSystemTime());
 
-    it('starts as the ticket says: October ends on 6 000, November has 11 000 available', async () => {
+    it('starts on October ends on 6 000, November has 11 000 available', async () => {
       expect(await storedEndingBalance(db, ids.october)).toBe('enc:6000');
       expect(await budgetSide(budgets, ids.november)).toMatchObject({
         rollover: 6000,
@@ -261,7 +261,7 @@ describeWithDatabase(
       });
     });
 
-    it('announces 3 movements from October to November and 11 000 to 6 000, and writes nothing (CA1)', async () => {
+    it('announces 3 movements from October to November and 11 000 to 6 000, and writes nothing', async () => {
       const before = await movementRows();
 
       const result = await impact.execute(ids.chantier, true, authUser);
@@ -278,7 +278,7 @@ describeWithDatabase(
       expect(recalculated).toEqual([]);
     });
 
-    it('moves the three movements, ends October on 0 and leaves 6 000 in November (CA2, CA3, CA6, CA7)', async () => {
+    it('moves the three movements, ends October on 0 and leaves 6 000 in November', async () => {
       const rowsBefore = await movementRows();
       const historyBefore = await history();
 
@@ -320,7 +320,7 @@ describeWithDatabase(
       ).toEqual([['Chantier Dupont', ['Assurance chantier']]]);
     });
 
-    it('announces the way back, then restores the data set (CA4)', async () => {
+    it('announces the way back, then restores the data set', async () => {
       recalculated.length = 0;
 
       const result = await impact.execute(ids.chantier, false, authUser);
@@ -348,7 +348,7 @@ describeWithDatabase(
       });
     });
 
-    it('answers 0 when the requested setting is the stored one, and for an account without movement (CA8)', async () => {
+    it('answers 0 when the requested setting is the stored one, and for an account without movement', async () => {
       recalculated.length = 0;
 
       const same = await impact.execute(ids.chantier, false, authUser);
@@ -369,7 +369,7 @@ describeWithDatabase(
       ).toMatchObject({ separatedFromBudget: true });
     });
 
-    it('refuses to change the side of an archived account and writes nothing (CA9)', async () => {
+    it('refuses to change the side of an archived account and writes nothing', async () => {
       await expect(
         update.execute(ids.ancien, { separatedFromBudget: false }, authUser),
       ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
@@ -378,7 +378,7 @@ describeWithDatabase(
       ).toMatchObject({ separatedFromBudget: true });
     });
 
-    it('puts the movements back in the budget with right results when the separated account is deleted (CA10)', async () => {
+    it('puts the movements back in the budget with right results when the separated account is deleted', async () => {
       await update.execute(
         ids.chantier,
         { separatedFromBudget: true },
@@ -410,7 +410,7 @@ describeWithDatabase(
       expect(data?.map((row) => row.account_id)).toEqual([null, null, null]);
     });
 
-    it('clears the default account and recalculates when the default account is separated (CA5)', async () => {
+    it('clears the default account and recalculates when the default account is separated', async () => {
       recalculated.length = 0;
 
       await update.execute(

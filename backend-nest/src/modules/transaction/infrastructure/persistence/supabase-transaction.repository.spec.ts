@@ -557,7 +557,7 @@ describe('SupabaseTransactionRepository', () => {
     });
   });
 
-  describe('savings goal withdrawal (PUL-329)', () => {
+  describe('savings goal withdrawal', () => {
     const BUDGET_ID = '11111111-1111-4111-8111-111111111111';
     const LINE_ID = '22222222-2222-4222-8222-222222222222';
     const GOAL_ID = '33333333-3333-4333-8333-333333333333';
@@ -642,7 +642,7 @@ describe('SupabaseTransactionRepository', () => {
     });
   });
 
-  describe('counterpart account (PUL-396)', () => {
+  describe('counterpart account', () => {
     it('is written on insert and on update, and read back', async () => {
       const insert = query(row({ ...RESTAURANT, asset_id: 'pilier-3a' }));
       const update = query(row(RESTAURANT));

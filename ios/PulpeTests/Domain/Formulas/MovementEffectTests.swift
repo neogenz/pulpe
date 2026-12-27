@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-389 — the twin of `shared/src/calculators/movement-effect.spec.ts`, same data set: we are on
+/// The twin of `shared/src/calculators/movement-effect.spec.ts`, same data set: we are on
 /// 12 November, every account was last entered on 1 November, and the November budget holds a
 /// Salaire of 6 000 on Compte courant.
 @Suite("MovementEffect")
@@ -140,14 +140,14 @@ struct MovementEffectTests {
     // MARK: - compute
 
     @Test
-    func ca24_coursesOnCompteCourantLowersTheDisponible_noAccountLine() {
+    func coursesOnCompteCourantLowersTheDisponible_noAccountLine() {
         #expect(effect(after: expense(80, "compte-courant")) == MovementEffect(
             available: .init(before: 6000, after: 5920, delta: -80), accounts: [], onceChecked: false
         ))
     }
 
     @Test
-    func ca24_onChantierDupont_onlyTheAccountMoves() {
+    func onChantierDupont_onlyTheAccountMoves() {
         #expect(effect(after: expense(80, "chantier-dupont")) == MovementEffect(
             available: Self.unmoved,
             accounts: [
@@ -161,7 +161,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca25_anUncheckedCarreleurAnnouncesTheAccountOnceChecked() {
+    func anUncheckedCarreleurAnnouncesTheAccountOnceChecked() {
         let result = effect(
             after: Item(type: .budgetLine, kind: .expense, amount: 3000, accountId: "chantier-dupont", checkedAt: nil)
         )
@@ -172,7 +172,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca27_movingMenuisierToCompteCourantMovesTheDisponibleAndBothAccounts() {
+    func movingMenuisierToCompteCourantMovesTheDisponibleAndBothAccounts() {
         let menuisier = Self.real("menuisier", amount: 5000, accountId: "chantier-dupont")
         var moved = stored(menuisier)
         moved.accountId = "compte-courant"
@@ -189,7 +189,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca12_aRealOf1000AttachedToCarreleurMovesChantierDupontOnly() {
+    func aRealOf1000AttachedToCarreleurMovesChantierDupontOnly() {
         let carreleur = Self.line("carreleur", amount: 3000, accountId: "chantier-dupont")
         var attached = expense(1000, nil)
         attached.budgetLineId = "carreleur"
@@ -202,7 +202,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca15_charpente25000OverdrawsChantierDupont() {
+    func charpente25000OverdrawsChantierDupont() {
         let result = effect(after: expense(25000, "chantier-dupont"))
 
         #expect(result?.available == Self.unmoved)
@@ -210,7 +210,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca17_chantierLyonReadsInItsOwnCurrency() {
+    func chantierLyonReadsInItsOwnCurrency() {
         let result = effect(after: expense(200, "chantier-lyon"))
 
         #expect(result?.accounts == [
@@ -222,7 +222,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca16_aDebtShowsWhatRemainsDue() {
+    func aDebtShowsWhatRemainsDue() {
         let result = effect(after: expense(300, "carte-pro"))
 
         #expect(result?.accounts == [
@@ -233,7 +233,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca29_deletingACheckedCarreleurGivesIts3000BackToChantierDupont() {
+    func deletingACheckedCarreleurGivesIts3000BackToChantierDupont() {
         let carreleur = Self.line("carreleur", amount: 3000, accountId: "chantier-dupont", checkedAt: Self.checked)
 
         let result = effect(
@@ -247,7 +247,7 @@ struct MovementEffectTests {
     }
 
     @Test
-    func ca27_anEditThatChangesNothingOrAnAmountOf0AnnouncesNothing() {
+    func anEditThatChangesNothingOrAnAmountOf0AnnouncesNothing() {
         let menuisier = Self.real("menuisier", amount: 5000, accountId: "chantier-dupont")
         var recheck = stored(menuisier)
         recheck.checkedAt = Self.now
@@ -344,7 +344,7 @@ struct MovementEffectTests {
     // MARK: - templateLine
 
     @Test
-    func ca28_assuranceChantierLeavesTheStartingDisponibleUnchanged() {
+    func assuranceChantierLeavesTheStartingDisponibleUnchanged() {
         let salaire = TemplateLine(
             id: "salaire", templateId: "t", name: "Salaire", amount: 6000, kind: .income, recurrence: .fixed,
             accountId: "compte-courant"

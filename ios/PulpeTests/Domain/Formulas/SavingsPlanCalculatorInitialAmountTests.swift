@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// `initialAmount` (PUL-293 stock de départ) seed cases for `simulate` and
+/// `initialAmount` (stock de départ) seed cases for `simulate` and
 /// `redistributeRemainingEffort` — mirrors `savings-goal-plan.spec.ts`. Split
 /// from `SavingsPlanCalculatorTests` (own fixture copy) to keep both suites
 /// under the `type_body_length` ceiling.

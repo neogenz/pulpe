@@ -124,7 +124,7 @@ describe('SupabaseBudgetRepository', () => {
         goal('g', '2026-12-01', null),
         true,
       ],
-    ])('%s (PUL-311)', async (_, aGoal, isLeftOut) => {
+    ])('%s', async (_, aGoal, isLeftOut) => {
       const create = query(row({ budgets: [created(BUDGET_ID, 11)] }));
       const repo = setup(
         {
@@ -297,7 +297,7 @@ describe('SupabaseBudgetRepository', () => {
     });
   });
 
-  describe('periodsOutsideInterval (PUL-312, PUL-314)', () => {
+  describe('periodsOutsideInterval', () => {
     const PERIODS = [
       { id: 'october', month: 10, year: 2026 },
       { id: 'november', month: 11, year: 2026 },
@@ -353,7 +353,7 @@ describe('SupabaseBudgetRepository', () => {
           amount: 'enc:300',
           spread_group_id: 'spread-1',
           // Without its goal, the detail serves the forecast of a withdrawal
-          // as an ordinary income (PUL-329).
+          // as an ordinary income.
           source_savings_goal_id: 'goal-1',
           source_savings_goal_name: 'Vacances',
         }),

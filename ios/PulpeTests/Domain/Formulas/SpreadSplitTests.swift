@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 v1.1 — the iOS mirror of `shared/src/calculators/spread-split.spec.ts`.
+/// The iOS mirror of `shared/src/calculators/spread-split.spec.ts`.
 ///
 /// `SpreadSplit.splitTotalPreserving` is the LIVE-preview half of the dual-mode
 /// spread: the server is authoritative, but the preview must equal what gets

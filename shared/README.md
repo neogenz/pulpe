@@ -1,6 +1,6 @@
 # pulpe-shared
 
-Package ESM local partagé par Angular et NestJS. Il n'est pas publié.
+Package ESM local partagé par le web, l'API et l'app Android. Il n'est pas publié.
 
 ## Contenu
 

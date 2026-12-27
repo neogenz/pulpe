@@ -10,10 +10,10 @@ import { recalculateAfterCommit } from '@modules/budget/application/recalculate-
 import { firstReleasablePeriodIndex } from './get-savings-goal-future-lines.use-case';
 
 /**
- * PUL-285 CA5/CA8 — applique la décision advisory prise à l'arrêt d'un
+ * Applique la décision advisory prise à l'arrêt d'un
  * objectif : `freeze` (délier + protéger de RG-001) ou `remove` (supprimer)
  * les prévisions liées futures listées. Écriture atomique dans la RPC — tout
- * id inéligible (pointé, ajusté, passé, étranger : CA9) → refus total.
+ * id inéligible (pointé, ajusté, passé, étranger) → refus total.
  */
 @Injectable()
 export class ApplySavingsGoalGenerationStopUseCase {

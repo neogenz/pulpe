@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pointing an announced savings-goal withdrawal (PUL-329). Same gesture as every
+/// Pointing an announced savings-goal withdrawal. Same gesture as every
 /// other line, but the line itself is never checked: the server refuses to check a
 /// live source. Pointing realizes it instead, with one allocated Réel for what is
 /// left; un-pointing deletes that Réel, which returns the money to the goal.

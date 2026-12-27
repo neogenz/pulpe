@@ -24,23 +24,23 @@ export interface TableItem {
     allocationLabel: string;
     isTemplateLinked?: boolean;
     isPropagationLocked?: boolean;
-    /** Show the "report to next month" menu item (one-off forecast / free transaction) — PUL-22 */
+    /** Show the "report to next month" menu item (one-off forecast / free transaction) */
     showPostpone?: boolean;
-    /** The postpone menu item is shown but greyed out — PUL-22 */
+    /** The postpone menu item is shown but greyed out */
     isPostponeDisabled?: boolean;
     /**
      * Transloco key explaining why postpone is disabled (already pointed, or next
-     * calendar month's budget missing — CA5). `null` when postpone is enabled — PUL-22
+     * calendar month's budget missing). `null` when postpone is enabled
      */
     postponeDisabledReason?: string | null;
-    /** Label of the target month for postpone tooltips/messages (e.g. "juillet") — PUL-22 */
+    /** Label of the target month for postpone tooltips/messages (e.g. "juillet") */
     postponeTargetLabel?: string;
     /** Noms des transactions allouées ayant matché la recherche (contexte visuel) */
     matchingTransactionNames?: string[];
-    /** PUL-17 — true quand la ligne fait partie d'une dépense lissée (spreadGroupId non-null) */
+    /** True quand la ligne fait partie d'une dépense lissée (spreadGroupId non-null) */
     isSpread?: boolean;
     /**
-     * PUL-17 v1.1 — true quand la ligne peut être lissée sur plusieurs mois
+     * True quand la ligne peut être lissée sur plusieurs mois
      * (prévision `one_off`, non-revenu, pas déjà lissée, montant > 0).
      */
     canSpread?: boolean;
@@ -51,13 +51,13 @@ export interface TableItem {
      */
     isRecurringOutflow?: boolean;
     /**
-     * PUL-292 — true quand cette ligne Revenu est la moitié « pris sur ton
+     * True quand cette ligne Revenu est la moitié « pris sur ton
      * épargne » d'une pioche (kind income + savingsWithdrawalGroupId). Rend le
      * badge.
      */
     isSavingsWithdrawalIncome?: boolean;
     /**
-     * PUL-292 — mois d'origine (mois−1) de la ligne Épargne « Remettre sur ton
+     * Mois d'origine (mois−1) de la ligne Épargne « Remettre sur ton
      * épargne » liée (kind saving + savingsWithdrawalGroupId), déjà formaté.
      * `null` sinon. Rend le sous-titre « pris en {mois} ».
      */

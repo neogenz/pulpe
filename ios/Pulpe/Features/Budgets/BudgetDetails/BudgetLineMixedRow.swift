@@ -46,7 +46,7 @@ struct BudgetLineMixedRow: View {
         if isSpread { parts.append(AppLocale.string("Lissé")) }
         if let savingsGoalName { parts.append(AppLocale.string("objectif \(savingsGoalName)")) }
         if isSavingsWithdrawalIncome { parts.append(AppLocale.string("Pris sur ton épargne")) }
-        // PUL-329 v2 — the goal this announced withdrawal draws from. Keeps its
+        // The goal this announced withdrawal draws from. Keeps its
         // own snapshot wording once the goal is deleted: history, not an error.
         if let savingsGoalSource { parts.append(savingsGoalSource.label) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")

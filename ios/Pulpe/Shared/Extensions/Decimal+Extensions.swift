@@ -38,7 +38,7 @@ extension Decimal {
     /// Format as amount only (no currency symbol) using the currency's locale, with its cents
     /// only when it has some: `50`, `50.50`, never `50.00` nor `50.5`, totals included.
     /// Decided at the cent, so a residue like `112.229999` reads `112.23` and `50.001` reads `50`.
-    /// EUR → `1 234,56`, CHF → `1'234.56` (U+2019 typographic apostrophe — see PUL-125).
+    /// EUR → `1 234,56`, CHF → `1'234.56` (U+2019 typographic apostrophe).
     func asAmount(for currency: SupportedCurrency) -> String {
         let cents = rounded(2)
         let formatter = Formatters.amountFormatter(for: currency, wholeNumber: cents.isWholeNumber)

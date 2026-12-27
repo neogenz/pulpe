@@ -21,7 +21,7 @@ import {
 } from '../../helpers/api-mocks';
 
 /**
- * PUL-329 — utiliser un objectif d'épargne comme source d'un revenu.
+ * Utiliser un objectif d'épargne comme source d'un revenu.
  *
  * One franc is followed end to end: it leaves a goal, lands in a budget as an
  * income, and every screen that mentions it must agree on where it came from.
@@ -500,7 +500,7 @@ test.describe('Savings goal as the source of an income', () => {
 });
 
 /**
- * PUL-329 v2 — annoncer un retrait, puis le réaliser.
+ * Annoncer un retrait, puis le réaliser.
  *
  * Une prévision source ne sort rien du pot : elle abaisse la projection et
  * laisse le confirmé intact. Seul le revenu réel débite. Les deux stocks se

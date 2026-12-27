@@ -1,5 +1,5 @@
 /**
- * @fileoverview SAVINGS GOAL PLAN — timeline mensuelle + simulation client (PUL-12+).
+ * @fileoverview SAVINGS GOAL PLAN — timeline mensuelle + simulation client.
  *
  * Source de vérité métier : docs/SAVINGS.md §10.3. Fonctions PURES, payDay-aware.
  *
@@ -11,7 +11,7 @@
  * Rupture assumée de la doctrine « le client n'implémente AUCUNE formule » : le
  * serveur reste autoritaire à l'écriture (il recalcule la progression après apply) ;
  * la parité est garantie par un calculateur unique testé + un miroir Swift testé
- * (même mitigation que PUL-17 / spread).
+ * (même mitigation que le lissage).
  */
 
 import { BudgetFormulas } from './budget-formulas.js';

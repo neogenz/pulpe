@@ -101,7 +101,7 @@ export default function NetWorthScreen() {
   const onError = () => setWriteFailed(true);
   const archiving = useAccountArchiving(defaultAccountId, onError);
   // Archiving or deleting the default account clears the setting on the
-  // server (CA35): read it again.
+  // server: read it again.
   const afterRemoval = {
     onError,
     onSuccess: () => void invalidateUserSettings(),

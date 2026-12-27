@@ -21,12 +21,12 @@ export interface TransactionDraft {
   isChecked: boolean;
   tagIds: string[];
   /**
-   * The goal an income is taken out of (PUL-329). Only a free income can carry
+   * The goal an income is taken out of. Only a free income can carry
    * one: allocated, the forecast it fills already names the origin, and the
    * create schema refuses both declarations at once.
    */
   sourceSavingsGoalId: string | null;
-  /** The counterpart account (« Versée sur / Dette remboursée / Tiré de ») on a free movement (PUL-396). */
+  /** The counterpart account (« Versée sur / Dette remboursée / Tiré de ») on a free movement. */
   assetId: string | null;
 }
 
@@ -247,7 +247,7 @@ export function buildTransactionRestore(
     transactionDate: transaction.transactionDate,
     checkedAt: transaction.checkedAt,
     // A free movement restores its account, « Aucun » included, so the
-    // default never lands on it; an allocated one follows its prévision (CA4).
+    // default never lands on it; an allocated one follows its prévision.
     // Without the account field the request stays the pre-feature one.
     ...(transaction.budgetLineId !== null
       ? { budgetLineId: transaction.budgetLineId }

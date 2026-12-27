@@ -39,7 +39,7 @@ struct SavingsGoalDeletionBudgetLine: Codable, Identifiable, Hashable, Sendable 
     let name: String
     let amount: Decimal
     let transactions: [Transaction]
-    /// Filed under a separated account: deleting it frees nothing of the disponible (PUL-389).
+    /// Filed under a separated account: deleting it frees nothing of the disponible.
     var separated: Bool?
 
     var id: String { lineId }
@@ -61,7 +61,7 @@ struct SavingsGoalDeletionSummary: Codable, Hashable, Sendable {
     let budgetLineTotal: Decimal
     let transactionCount: Int
     let transactionTotal: Decimal
-    /// Incomes drawn from this goal (PUL-329). They are never deleted, whatever
+    /// Incomes drawn from this goal. They are never deleted, whatever
     /// the mode: the money already landed in a budget the user has lived through.
     let withdrawalTotal: Decimal
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A transfer between two of my accounts, or the « Création de … » line of an account funded from
-/// another (PUL-393). `fromAssetId` / `toAssetId` are `nil` once that account is deleted. Amounts
+/// another. `fromAssetId` / `toAssetId` are `nil` once that account is deleted. Amounts
 /// are in the currency of both accounts.
 struct AssetTransfer: Codable, Identifiable, Hashable, Sendable {
     /// What a history line needs to name itself, for the account whose history it is. Only the

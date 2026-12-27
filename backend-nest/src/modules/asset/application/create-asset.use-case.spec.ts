@@ -76,7 +76,7 @@ describe('CreateAssetUseCase', () => {
     );
   });
 
-  it('refuses a separated account followed by the comparison and creates nothing (PUL-391 CA1)', async () => {
+  it('refuses a separated account followed by the comparison and creates nothing', async () => {
     const { useCase, insertAsset } = build();
 
     await expect(
@@ -98,7 +98,7 @@ describe('CreateAssetUseCase', () => {
     expect(insertAsset).not.toHaveBeenCalled();
   });
 
-  describe('funded from a budget account (PUL-393 CA11, CA13)', () => {
+  describe('funded from a budget account', () => {
     const account = (id: string, overrides: Partial<Asset> = {}): Asset =>
       anAsset({ id, categoryId: 'cat-1', name: id, ...overrides });
     const accounts = [
@@ -121,7 +121,7 @@ describe('CreateAssetUseCase', () => {
     const setup = () => build(accounts);
     afterEach(() => setSystemTime());
 
-    it('CA11: hands the funding to the repository with the value as its amount', async () => {
+    it('hands the funding to the repository with the value as its amount', async () => {
       const { useCase, insertAsset } = setup();
 
       await useCase.execute(chantierMartin, user);
@@ -134,7 +134,7 @@ describe('CreateAssetUseCase', () => {
       );
     });
 
-    it('CA12: reads no account and funds nothing without the choice', async () => {
+    it('reads no account and funds nothing without the choice', async () => {
       const { useCase, insertAsset, findAll } = setup();
 
       await useCase.execute(
@@ -161,7 +161,7 @@ describe('CreateAssetUseCase', () => {
         { currency: 'EUR' as const, fundedFromBudget: undefined },
       ],
       ['from a separated account', { fundedFromAssetId: 'chantier-dupont' }],
-    ])('CA13: refuses funding %s and creates nothing', async (_, overrides) => {
+    ])('refuses funding %s and creates nothing', async (_, overrides) => {
       const { useCase, insertAsset } = setup();
 
       await expect(
@@ -172,7 +172,7 @@ describe('CreateAssetUseCase', () => {
       expect(insertAsset).not.toHaveBeenCalled();
     });
 
-    describe('« Cet argent compte-t-il déjà dans ton budget ? » (PUL-393 decision B)', () => {
+    describe('« Cet argent compte-t-il déjà dans ton budget ? »', () => {
       const yes = { ...chantierMartin, fundedFromBudget: true };
       // November has a budget: a refusal below comes from its own rule.
       beforeEach(() => setSystemTime(new Date('2026-11-12T10:00:00+01:00')));
@@ -268,7 +268,7 @@ describe('CreateAssetUseCase', () => {
       });
     });
 
-    describe('« Son argent est sur » at creation (PUL-391 decision A)', () => {
+    describe('« Son argent est sur » at creation', () => {
       it('passes a holding account the list offers, never derived from the source', async () => {
         const { useCase, insertAsset } = setup();
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Total-preserving spread split (PUL-17 v1.1) — the iOS mirror of the shared TS
+/// Total-preserving spread split — the iOS mirror of the shared TS
 /// source of truth (`shared/src/calculators/spread-split.ts`).
 ///
 /// Splits a `total` into N parts whose sum equals `total` to the cent. The math

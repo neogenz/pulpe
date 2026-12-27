@@ -117,7 +117,7 @@ struct BudgetLineTests {
         #expect(rollover.name == "Report du mois précédent")
     }
 
-    // MARK: - Postpone Eligibility (PUL-22)
+    // MARK: - Postpone Eligibility
 
     @Test func isPostponeEligible_uncheckedOneOffNoTx_isTrue() {
         let line = TestDataFactory.createBudgetLine(recurrence: .oneOff, isChecked: false)

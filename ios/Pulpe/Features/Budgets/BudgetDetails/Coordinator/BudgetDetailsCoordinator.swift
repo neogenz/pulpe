@@ -144,8 +144,8 @@ final class BudgetDetailsCoordinator {
                 try await DesignTokens.Animation.ensureMinimumSkeletonTime(since: loadStart)
             }
 
-            // Drop the snapshot if an optimistic mutation landed mid-fetch (PUL-257).
-            // Strip rows pending soft-deletion — the server still has them (PUL-271).
+            // Drop the snapshot if an optimistic mutation landed mid-fetch.
+            // Strip rows pending soft-deletion — the server still has them.
             dataStore.applyDetails(filteringPendingSoftDeletions(from: details), ifGenerationMatches: generation)
             dataStore.applyAllBudgets(budgets)
         } catch where error.isCancellationOrURLCancellation {
@@ -164,11 +164,11 @@ final class BudgetDetailsCoordinator {
 
         // Capture the generation BEFORE the fetch so an optimistic mutation
         // landing mid-flight drops the stale snapshot instead of reverting it
-        // (PUL-257) — guards the detached reload fired after an edit save.
+        // — guards the detached reload fired after an edit save.
         let generation = dataStore.mutationGeneration
         do {
             let details = try await budgetService.getBudgetWithDetails(id: dataStore.budgetId)
-            // Strip rows pending soft-deletion — the server still has them (PUL-271).
+            // Strip rows pending soft-deletion — the server still has them.
             dataStore.applyDetails(filteringPendingSoftDeletions(from: details), ifGenerationMatches: generation)
         } catch where error.isCancellationOrURLCancellation {
             // Leaving the month cancels its request; URLSession reports that as a network

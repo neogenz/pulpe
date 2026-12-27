@@ -8,7 +8,7 @@ enum Formatters {
     /// Canonical Swiss thousands separator (U+2019, RIGHT SINGLE QUOTATION MARK).
     /// Apple's `fr_CH` locale defaults to U+0027 (straight apostrophe), but the canonical
     /// Swiss typography — and what `Intl.NumberFormat('fr-CH', ...)` returns on the web —
-    /// is U+2019. Aligned with frontend (PUL-125) so both clients render `1'235 CHF`.
+    /// is U+2019. Aligned with frontend so both clients render `1'235 CHF`.
     static let swissGroupingSeparator = "\u{2019}"
 
     /// Maps a currency to the locale that punctuates **money**, and nothing else.

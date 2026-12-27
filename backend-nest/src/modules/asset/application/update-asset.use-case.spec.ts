@@ -61,7 +61,7 @@ function setup(asset: Asset = stored(), others: Asset[] = []) {
 }
 
 describe('UpdateAssetUseCase', () => {
-  it('computes each touched month, writes the separation of a followed account, then persists the results (CA2, PUL-391 CA1)', async () => {
+  it('computes each touched month, writes the separation of a followed account, then persists the results', async () => {
     const { useCase, calls, update } = setup();
 
     await useCase.execute('asset-1', { separatedFromBudget: true }, user);
@@ -72,7 +72,7 @@ describe('UpdateAssetUseCase', () => {
     expect(calls).toEqual(['compute oct,nov', 'update', 'persist']);
   });
 
-  it('recalculates the months when the account goes back to the budget (CA4)', async () => {
+  it('recalculates the months when the account goes back to the budget', async () => {
     const { useCase, computeEndingBalances } = setup(
       stored({ separatedFromBudget: true }),
     );
@@ -85,7 +85,7 @@ describe('UpdateAssetUseCase', () => {
     );
   });
 
-  it('refuses an archived account and writes nothing (CA9)', async () => {
+  it('refuses an archived account and writes nothing', async () => {
     const { useCase, update, computeEndingBalances } = setup(
       stored({ archivedAt: '2026-11-01T00:00:00Z' }),
     );
@@ -161,7 +161,7 @@ describe('UpdateAssetUseCase', () => {
     ]);
   });
 
-  it('refuses to follow a separated account and writes nothing (PUL-391 CA1)', async () => {
+  it('refuses to follow a separated account and writes nothing', async () => {
     const { useCase, update } = setup(
       stored({ separatedFromBudget: true, inPulpe: false }),
     );
@@ -189,7 +189,7 @@ describe('UpdateAssetUseCase', () => {
     expect(update).toHaveBeenCalledTimes(1);
   });
 
-  describe('« Son argent est sur » (PUL-391)', () => {
+  describe('« Son argent est sur »', () => {
     const chantier = stored({ separatedFromBudget: true, inPulpe: false });
     const pro = stored({ id: 'pro', name: 'Compte pro' });
 

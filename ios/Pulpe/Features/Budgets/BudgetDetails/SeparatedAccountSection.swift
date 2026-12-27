@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A separated account's movements for the month (PUL-389), under the budget's own sections: its
+/// A separated account's movements for the month, under the budget's own sections: its
 /// prévisions and free movements point, edit and delete like the others, and none of them counts in
 /// « Disponible à dépenser ». The header totals what the account moved this month.
 struct SeparatedAccountSection: View {

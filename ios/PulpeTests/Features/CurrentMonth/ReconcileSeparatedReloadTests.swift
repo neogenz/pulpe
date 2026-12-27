@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The separated accounts' values read again after a pointing or a choice (PUL-391), and « Noter un revenu » aimed at them.
+/// The separated accounts' values read again after a pointing or a choice, and « Noter un revenu » aimed at them.
 @MainActor
 struct ReconcileSeparatedReloadTests {
     private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
@@ -217,7 +217,7 @@ struct ReconcileSeparatedReloadTests {
         #expect(others.map(\.id) == ["bl-carreleur"])
     }
 
-    // MARK: - Earlier months (PUL-388)
+    // MARK: - Earlier months
 
     private func earlierOctober() -> EarlierSeparatedMonth {
         var plombier = TestDataFactory.createBudgetLine(

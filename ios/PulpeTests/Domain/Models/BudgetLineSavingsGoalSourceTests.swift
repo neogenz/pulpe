@@ -2,8 +2,8 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// How an income FORECAST carries the goal it announces a withdrawal from
-/// (PUL-329 v2). The mirror of `TransactionSavingsGoalSourceTests`, one level up:
+/// How an income FORECAST carries the goal it announces a withdrawal from.
+/// The mirror of `TransactionSavingsGoalSourceTests`, one level up:
 /// there the money has moved, here it is only announced.
 struct BudgetLineSavingsGoalSourceTests {
     private func decodeLine(sourceFields: String) throws -> BudgetLine {

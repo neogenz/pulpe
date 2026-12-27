@@ -36,7 +36,7 @@ import OSLog
 /// - `X-Client-Key` is sent over HTTPS/TLS in production; local development can use
 ///   `http://localhost`.
 ///
-/// **Review date:** 2026-02-24 | **Reviewer:** Code review finding C1-1
+/// **Review date:** 2026-02-24
 actor ClientKeyManager {
     static let shared = ClientKeyManager()
 

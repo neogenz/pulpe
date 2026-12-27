@@ -144,7 +144,7 @@ describe('CreateBudgetLineUseCase', () => {
     expect(mockRepo.insert.mock.calls[1][0].accountId).toBeNull();
   });
 
-  describe('account choice (PUL-388)', () => {
+  describe('account choice', () => {
     const base = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Carreleur',
@@ -172,7 +172,7 @@ describe('CreateBudgetLineUseCase', () => {
     });
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const livretId = '8a0f6c80-1234-4e5f-89ab-666666666666';
     const base = {
@@ -181,7 +181,7 @@ describe('CreateBudgetLineUseCase', () => {
       isManuallyAdjusted: false,
     };
 
-    it('CA32, CA36: « Loyer » 1 500 and « Salaire » 6 000 created without account take the Compte courant', async () => {
+    it('« Loyer » 1 500 and « Salaire » 6 000 created without account take the Compte courant', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
@@ -198,7 +198,7 @@ describe('CreateBudgetLineUseCase', () => {
       expect(mockRepo.insert.mock.calls[1][0].accountId).toBe(compteCourantId);
     });
 
-    it('CA32: a prévision created with « Aucun » stays without account', async () => {
+    it('a prévision created with « Aucun » stays without account', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
@@ -217,7 +217,7 @@ describe('CreateBudgetLineUseCase', () => {
       expect(mockUserRepo.findDefaultAccountId).not.toHaveBeenCalled();
     });
 
-    it('CA45: Livret by default, an Épargne 500 « Versée sur » Livret without account is accepted without one', async () => {
+    it('Livret by default, an Épargne 500 « Versée sur » Livret without account is accepted without one', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(livretId);
 
@@ -280,7 +280,7 @@ describe('CreateBudgetLineUseCase', () => {
     );
   });
 
-  describe('counterpart (PUL-392)', () => {
+  describe('counterpart', () => {
     const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const base = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',

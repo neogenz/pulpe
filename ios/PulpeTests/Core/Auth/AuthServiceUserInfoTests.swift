@@ -5,7 +5,7 @@ import Testing
 
 @Suite("AuthService.userInfo(from:fallbackEmail:)")
 struct AuthServiceUserInfoTests {
-    // MARK: - Email resolution (PUL-128 regression guard)
+    // MARK: - Email resolution
 
     @Test func emailPresent_isUsedAndFallbackIgnored() {
         let user = makeUser(email: "real@example.com")

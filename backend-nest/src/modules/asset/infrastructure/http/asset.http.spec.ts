@@ -125,7 +125,7 @@ describe('GET /api/v1/assets/:id/history', () => {
     );
   });
 
-  it('PUL-380 CA1: answers the month-end projection beside the asset', async () => {
+  it('answers the month-end projection beside the asset', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/v1/assets/${ASSET_ID}/history`)
       .expect(200);
@@ -135,7 +135,7 @@ describe('GET /api/v1/assets/:id/history', () => {
     ).toEqual({ month: 11, year: 2026, value: 8_000 });
   });
 
-  it('PUL-380 CA7: answers null when nothing is left to come', async () => {
+  it('answers null when nothing is left to come', async () => {
     getHistory.execute.mockImplementationOnce(() =>
       Promise.resolve({ ...page, monthEndProjection: null }),
     );
@@ -150,7 +150,7 @@ describe('GET /api/v1/assets/:id/history', () => {
     ).toBeNull();
   });
 
-  it('PUL-393 CA3: sends a transfer as a movement carrying its label', async () => {
+  it('sends a transfer as a movement carrying its label', async () => {
     const transfer = {
       id: ASSET_ID,
       fromAssetId: ASSET_ID,
@@ -216,7 +216,7 @@ describe('GET /api/v1/assets/:id/history', () => {
       .expect(400);
   });
 
-  it('CA15: answers 404 ERR_ASSET_NOT_FOUND for an archived or unknown asset', async () => {
+  it('answers 404 ERR_ASSET_NOT_FOUND for an archived or unknown asset', async () => {
     getHistory.execute.mockImplementationOnce(() =>
       Promise.reject(
         new BusinessException(ERROR_DEFINITIONS.ASSET_NOT_FOUND, {
@@ -233,7 +233,7 @@ describe('GET /api/v1/assets/:id/history', () => {
   });
 });
 
-describe('/api/v1/assets/transfers (PUL-393)', () => {
+describe('/api/v1/assets/transfers', () => {
   const body = {
     fromAssetId: ASSET_ID,
     toAssetId: OTHER_ASSET_ID,

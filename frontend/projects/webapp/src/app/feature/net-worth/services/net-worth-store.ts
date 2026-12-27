@@ -101,7 +101,7 @@ export class NetWorthStore {
         );
       }
     }, true);
-    // The server clears the default account when it is set apart (CA6).
+    // The server clears the default account when it is set apart.
     if (updates?.separatedFromBudget) this.#settings.reload();
   }
 
@@ -181,7 +181,7 @@ export class NetWorthStore {
     }
   }
 
-  /** The server clears the default account when it goes away (CA35): read it again, refused or not. */
+  /** The server clears the default account when it goes away: read it again, refused or not. */
   async #runThenReloadSettings(run: () => Promise<unknown>): Promise<void> {
     try {
       await this.#run(run);

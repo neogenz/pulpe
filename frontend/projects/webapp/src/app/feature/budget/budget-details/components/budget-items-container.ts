@@ -206,7 +206,6 @@ import {
             "
           />
 
-          <!-- PUL-18 — hidden when the budget has no tagged items -->
           @if (availableTags().length > 0) {
             <pulpe-budget-tag-filter
               [tags]="availableTags()"
@@ -218,7 +217,7 @@ import {
         </div>
 
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <!-- PUL-25 — secondary, text-weight: the FAB stays the one primary action -->
+          <!-- Secondary, text-weight: the FAB stays the one primary action -->
           @if (isTransactionImportEnabled()) {
             <button
               matButton
@@ -416,7 +415,7 @@ export class BudgetItemsContainer {
     this.#postHog.isFeatureEnabled(FEATURE_FLAGS.TRANSACTION_IMPORT),
   );
 
-  // Tag filter (PUL-18) — local UI state; applied on the built rows so the
+  // Tag filter — local UI state; applied on the built rows so the
   // consumption figures baked into each row stay correct.
   readonly #lastLoadedBudgetId = linkedSignal<
     string | undefined,
@@ -592,7 +591,7 @@ export class BudgetItemsContainer {
   }
 
   protected async onViewTransactions(item: BudgetLineTableItem): Promise<void> {
-    // PUL-17 — load the spread group so the detail dialog can show the
+    // Load the spread group so the detail dialog can show the
     // cross-month occurrences section; null clears it for non-spread lines.
     this.store.setSpreadGroupId(item.data.spreadGroupId ?? null);
     await this.openAllocatedTransactionsDialog({
@@ -704,7 +703,7 @@ export class BudgetItemsContainer {
       return;
     }
 
-    // PUL-329 v2 — la boîte soumet elle-même : un refus de solde y reste
+    // La boîte soumet elle-même : un refus de solde y reste
     // affiché avec la saisie intacte, et seule une création acceptée la ferme.
     const transaction =
       await this.#dialogService.openCreateAllocatedTransactionDialog(
@@ -725,7 +724,7 @@ export class BudgetItemsContainer {
     });
   }
 
-  // PUL-329 QA fix — the dialog now owns submission (it awaits the store
+  // The dialog now owns submission (it awaits the store
   // mutation itself and only closes on success). This caller just supplies
   // that mutation and keeps the success toast for after closure.
   protected async handleEditAllocatedTransaction(
@@ -769,7 +768,7 @@ export class BudgetItemsContainer {
   }
 
   /**
-   * PUL-329 v2 — reste à sortir d'un retrait annoncé, `null` pour toute autre
+   * Reste à sortir d'un retrait annoncé, `null` pour toute autre
    * ligne. Le nom survit à l'objectif, l'identifiant non : lui seul dit qu'un
    * débit est encore possible. Une source orpheline reste une prévision
    * ordinaire et ne propose aucune réalisation liée.
@@ -992,7 +991,7 @@ export class BudgetItemsContainer {
       return;
     }
 
-    // PUL-292 — a line linked to a pioche opens the 3-way choice, not the binary
+    // A line linked to a pioche opens the 3-way choice, not the binary
     // confirm: deleting one half must let the user keep the Revenu or cancel both.
     if (budgetLine?.savingsWithdrawalGroupId) {
       await this.#deleteLinkedWithdrawal(budgetLine);
@@ -1170,7 +1169,7 @@ export class BudgetItemsContainer {
     accepted(result);
   }
 
-  // PUL-292 (CA9) — the income line sits on the viewed month M; the M+1 saving
+  // The income line sits on the viewed month M; the M+1 saving
   // repays it, so from the saving's own month the pioche was taken the month
   // before. Both halves carry the group id; kind disambiguates which we deleted.
   async #deleteLinkedWithdrawal(line: BudgetLine): Promise<void> {

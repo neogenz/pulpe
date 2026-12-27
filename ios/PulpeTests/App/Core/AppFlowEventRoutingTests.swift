@@ -43,7 +43,7 @@ struct AppFlowEventRoutingTests {
         return sut
     }
 
-    // MARK: - Maintenance (PUL-337)
+    // MARK: - Maintenance
 
     @Test(
         "Maintenance replaces every screen before the home",

@@ -10,7 +10,7 @@ import { toProgressInput } from '../domain/savings-goal.formulas';
 const MAX_ATTEMPTS = 2;
 
 /**
- * La règle de solde des retraits (PUL-329) : on ne sort d'un objectif que ce
+ * La règle de solde des retraits : on ne sort d'un objectif que ce
  * qu'il contient.
  *
  * Le solde est calculé en clair côté serveur — les colonnes de montant sont

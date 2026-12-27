@@ -1223,7 +1223,7 @@ describe("step 2", () => {
     expect(view.getByText("Essence")).toBeTruthy();
   });
 
-  // CA10, through the real create mutation with only the HTTP layer faked: the
+  // Through the real create mutation with only the HTTP layer faked: the
   // body posted for the gap carries no `accountId`, the flag on as off.
   it.each([
     ["on", { categories: [], assets: [] }],
@@ -1589,7 +1589,7 @@ it("completes once when a write already out succeeds after the month went away",
   expect(props.onRecordFailed).not.toHaveBeenCalled();
 });
 
-describe("separated accounts (PUL-391)", () => {
+describe("separated accounts", () => {
   const STAMP = "2026-11-18T10:00:00.000Z";
   const dupont: Asset = {
     ...account("dupont", false),
@@ -1659,7 +1659,7 @@ describe("separated accounts (PUL-391)", () => {
     await fireEvent.press(view.getByTestId("reconcile-separated-done"));
   }
 
-  it("is never a balance line, a prefilled row or an addable one, and is not unfollowed (CA1)", async () => {
+  it("is never a balance line, a prefilled row or an addable one, and is not unfollowed", async () => {
     offered(account("a", true), { ...dupont, inPulpe: true });
     const view = await renderSheet(FIVE_THOUSAND).view;
 
@@ -1673,7 +1673,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(mockFollow.mutate).not.toHaveBeenCalled();
   });
 
-  it("asks only with the flag on and a separated account offered (CA2)", async () => {
+  it("asks only with the flag on and a separated account offered", async () => {
     offer(null);
     mockNetWorth.data = {
       assets: [dupont],
@@ -1711,7 +1711,7 @@ describe("separated accounts (PUL-391)", () => {
     ).toBeTruthy();
   });
 
-  it("steps the form aside for « Choisir », lists each account with its value, and names the chosen (CA7)", async () => {
+  it("steps the form aside for « Choisir », lists each account with its value, and names the chosen", async () => {
     offered(dupont, commun);
     const view = await renderSheet().view;
 
@@ -1730,7 +1730,7 @@ describe("separated accounts (PUL-391)", () => {
     );
   });
 
-  it("shows the bank breakdown and finds no gap (CA3)", async () => {
+  it("shows the bank breakdown and finds no gap", async () => {
     offered(dupont, commun);
     const view = await renderSheet(FIVE_THOUSAND).view;
     await choose(view, "dupont");
@@ -1747,7 +1747,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
   });
 
-  it("moves the gap with a second chosen account, and back when it is dropped (CA4)", async () => {
+  it("moves the gap with a second chosen account, and back when it is dropped", async () => {
     offered(dupont, commun);
     const view = await renderSheet(FIVE_THOUSAND).view;
     await choose(view, "dupont", "commun");
@@ -1771,7 +1771,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.queryByText("home.reconcile.compare.atBank")).toBeNull();
   });
 
-  it("proposes a chosen account's movement only, points it, and reads the values again (CA8, CA5)", async () => {
+  it("proposes a chosen account's movement only, points it, and reads the values again", async () => {
     const autre: Transaction = {
       ...carreleur,
       id: "t-autre",
@@ -2034,7 +2034,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(mockEarlier.clear).toHaveBeenCalled();
   });
 
-  it("reads the values again when an account is chosen, for a pointing done before (CA5)", async () => {
+  it("reads the values again when an account is chosen, for a pointing done before", async () => {
     offered(dupont);
     const view = await renderSheet(FIVE_THOUSAND, [], [], false, [
       section("dupont", [carreleur]),
@@ -2054,7 +2054,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(mockNetWorth.refetch).not.toHaveBeenCalled();
   });
 
-  it("follows no chosen account, and starts the next comparison with none (CA6)", async () => {
+  it("follows no chosen account, and starts the next comparison with none", async () => {
     offered(dupont);
     const { props, view: pending } = renderSheet(FIVE_THOUSAND);
     const view = await pending;
@@ -2067,7 +2067,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
   });
 
-  it("gives the choice back to the comparison the lock interrupted, to no other (CA6)", async () => {
+  it("gives the choice back to the comparison the lock interrupted, to no other", async () => {
     offered(dupont);
     const { props, view: pending } = renderSheet();
     const view = await pending;
@@ -2100,7 +2100,7 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.queryByText("home.reconcile.compare.atBank")).toBeNull();
   });
 
-  describe("the account that holds separated money (PUL-388)", () => {
+  describe("the account that holds separated money", () => {
     const pro = { ...account("pro", true), latestValue: 5000 };
     const held = { ...dupont, holdingAccountId: "pro" };
 
@@ -2130,7 +2130,7 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
     });
 
-    it("keeps what was chosen by hand while the amount changes to another valid one (R3)", async () => {
+    it("keeps what was chosen by hand while the amount changes to another valid one", async () => {
       offered(pro, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
@@ -2155,7 +2155,7 @@ describe("separated accounts (PUL-391)", () => {
       );
     });
 
-    it("chooses a separated account checked by hand together with what a line holds when it is typed (R1)", async () => {
+    it("chooses a separated account checked by hand together with what a line holds when it is typed", async () => {
       offered(pro, held, commun);
       const view = await renderSheet(FIVE_THOUSAND).view;
       await choose(view, "commun");
@@ -2169,7 +2169,7 @@ describe("separated accounts (PUL-391)", () => {
       expect(chosen).toHaveTextContent(/Compte commun/);
     });
 
-    it("unchooses what a removed line held even after « Oui, le retirer », and finds no gap (R2)", async () => {
+    it("unchooses what a removed line held even after « Oui, le retirer », and finds no gap", async () => {
       const courant = { ...account("courant", true), name: "Compte courant" };
       offered(pro, courant, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
@@ -2195,7 +2195,7 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
     });
 
-    it("chooses what a line holds when it is typed and unchooses it when cleared (R4)", async () => {
+    it("chooses what a line holds when it is typed and unchooses it when cleared", async () => {
       offered(pro, account("revolut", true), held);
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[1], "200");
@@ -2380,7 +2380,7 @@ describe("separated accounts (PUL-391)", () => {
     });
   });
 
-  describe("the earlier months of a chosen account (PUL-388 D)", () => {
+  describe("the earlier months of a chosen account", () => {
     const earlierMonth = (
       month: number,
       year: number,
@@ -2439,7 +2439,7 @@ describe("separated accounts (PUL-391)", () => {
       );
     });
 
-    it("checks the earlier movement at the tap, and unchecks it if the server refuses (CA12)", async () => {
+    it("checks the earlier movement at the tap, and unchecks it if the server refuses", async () => {
       let refuse: () => void = () => undefined;
       mockToggle.mutateAsync.mockImplementationOnce(
         () =>
@@ -2488,7 +2488,7 @@ describe("separated accounts (PUL-391)", () => {
     });
   });
 
-  it("says so when following the accounts fails (CA9)", async () => {
+  it("says so when following the accounts fails", async () => {
     mockFollow.isError = true;
     const view = await renderSheet().view;
 

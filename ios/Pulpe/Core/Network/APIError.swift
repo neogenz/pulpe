@@ -128,7 +128,7 @@ enum APIError: LocalizedError {
         case .rekeyPartialFailure:
             return "Le changement de PIN a réussi mais la clé de récupération n'a pas pu être mise à jour"
 
-        // Savings withdrawal (PUL-292) — copy aligned with the webapp fr.json.
+        // Savings withdrawal — copy aligned with the webapp fr.json.
         case .savingsWithdrawalMonthUnprovisionable:
             return "Le mois suivant n'a pas de modèle par défaut — impossible d'y placer le remboursement"
         case .savingsWithdrawalGroupNotFound:
@@ -181,7 +181,7 @@ enum APIError: LocalizedError {
                 n'ont pas pu être actualisés — recharge les budgets sans relancer la suppression
                 """
 
-        // Savings-goal withdrawals (PUL-329) — copy aligned with the webapp fr.json.
+        // Savings-goal withdrawals — copy aligned with the webapp fr.json.
         case .savingsGoalWithdrawalInsufficientBalance:
             return "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché"
         case .savingsGoalWithdrawalConflict:
@@ -191,7 +191,7 @@ enum APIError: LocalizedError {
         case .tagAlreadyExists:
             return "Un tag porte déjà ce nom — choisis-en un autre"
 
-        // Net worth (PUL-366) — copy aligned with the webapp fr.json.
+        // Net worth — copy aligned with the webapp fr.json.
         case .assetNotFound:
             return "Cet élément est introuvable — il a peut-être déjà été supprimé"
         case .assetCategoryNotFound:
@@ -320,7 +320,7 @@ extension APIError {
         }
     }
 
-    /// The refusal proves the balances on screen are stale (PUL-329).
+    /// The refusal proves the balances on screen are stale.
     var requiresWithdrawalOptionsRefresh: Bool {
         switch self {
         case .savingsGoalWithdrawalInsufficientBalance, .savingsGoalWithdrawalConflict:

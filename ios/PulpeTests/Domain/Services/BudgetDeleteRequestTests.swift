@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-361: the two calls behind "Supprimer ce mois". The delete carries the link
+/// The two calls behind "Supprimer ce mois". The delete carries the link
 /// handshake as a `confirmLinks` query item; the impact read decodes the server
 /// envelope's `data`.
 @Suite("BudgetService.deleteBudget / getDeletionImpact contract", .serialized)

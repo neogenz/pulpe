@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot B — the `isSpread` indicator derives from `spreadGroupId`.
+/// The `isSpread` indicator derives from `spreadGroupId`.
 ///
 /// The flag is a model-level computed property (never recomputed inline in a
 /// view body) so the mixed-row "Lissé" chip and the detail-page affordance read

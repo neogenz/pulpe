@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The net-worth account screens (PUL-376) on fixed data, flag on, for the accessibility audit
+/// The net-worth account screens on fixed data, flag on, for the accessibility audit
 /// and the captures: « Mon patrimoine » and an element's detail, the « Compte » field in each
 /// sheet, « Préférences » and « Compte ». `UITEST_NET_WORTH_SCREEN` picks the screen; theme and
 /// text size follow the simulator. `reconcileResume` is the Accueil locked on each return from
-/// the background, with my accounts slow to load (PUL-395).
+/// the background, with my accounts slow to load.
 struct NetWorthAccountsUITestHarness: View {
     enum Screen: String {
         case list, detail, preferences, account, movement, addLine, templateLine, reconcileResume
@@ -176,7 +176,7 @@ private actor NetWorthUITestSettingsService: UserSettingsServicing {
 }
 
 /// A default current account with a month-end projection, an overdraft, an element with no
-/// exchange rate, a savings account and a debt: every badge and line the epic adds.
+/// exchange rate, a savings account and a debt: every badge and line a row can carry.
 private struct NetWorthUITestAssetService: AssetServicing {
     var readDelay: Duration = .zero
 

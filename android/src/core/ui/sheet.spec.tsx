@@ -503,7 +503,7 @@ describe("sheets", () => {
   });
 });
 
-describe("the scroll lines of a form sheet (PUL-409)", () => {
+describe("the scroll lines of a form sheet", () => {
   async function scrolled(contentHeight: number, offset: number) {
     const view = await render(
       <PaperProvider>

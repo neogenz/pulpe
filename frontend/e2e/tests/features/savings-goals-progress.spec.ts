@@ -11,7 +11,7 @@ import {
 import { mockJson } from '../../utils/api';
 
 /**
- * PUL-8 (CA10-CA12): track a savings goal progression.
+ * Track a savings goal progression.
  * Drives list to detail with a mocked GET savings-goals/:id/progress route.
  * No live backend: the local DB may be reset by another agent at any time.
  */
@@ -170,7 +170,7 @@ function progressFor(goalState: SavingsGoal): SavingsGoalProgress {
   };
 }
 
-test.describe('Savings goal progression (PUL-8)', () => {
+test.describe('Savings goal progression', () => {
   test('navigates list → detail and shows a coherent responsive trajectory', async ({
     authenticatedPage: page,
   }) => {
@@ -506,7 +506,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
   });
 });
 
-test.describe('Savings goal optional interval (PUL-314)', () => {
+test.describe('Savings goal optional interval', () => {
   const matrix = [
     {
       label: 'name only',
@@ -894,7 +894,7 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
   });
 });
 
-test.describe('Savings goal deadline reconciliation (PUL-313)', () => {
+test.describe('Savings goal deadline reconciliation', () => {
   const futureLine = {
     budgetLineId: '00000000-0000-4000-a000-000000000451',
     amount: 400,

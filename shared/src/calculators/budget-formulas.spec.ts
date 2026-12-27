@@ -405,8 +405,8 @@ describe('BudgetFormulas', () => {
       return { kind, amount, checkedAt, budgetLineId };
     }
 
-    it('should use envelope amount when transactions are within budget (AC1)', () => {
-      // AC1: 50 CHF budget line with 2 transactions of 25 CHF = 50 CHF (not 100 CHF)
+    it('should use envelope amount when transactions are within budget', () => {
+      // 50 CHF budget line with 2 transactions of 25 CHF = 50 CHF (not 100 CHF)
       const budgetLines = [
         createBudgetLineWithId('line-1', 'expense', 50, '2025-01-15'),
       ];
@@ -456,7 +456,7 @@ describe('BudgetFormulas', () => {
       expect(result).toBe(150);
     });
 
-    it('should count checked budget line without transactions (AC2)', () => {
+    it('should count checked budget line without transactions', () => {
       const budgetLines = [
         createBudgetLineWithId('line-1', 'expense', 100, '2025-01-15'),
       ];
@@ -495,7 +495,7 @@ describe('BudgetFormulas', () => {
       expect(result).toBe(50);
     });
 
-    it('should count free checked transactions directly (AC3)', () => {
+    it('should count free checked transactions directly', () => {
       const budgetLines: ReturnType<typeof createBudgetLineWithId>[] = [];
       const transactions = [
         createTransactionWithBudgetLineId('expense', 50, '2025-01-16', null), // free
@@ -1791,7 +1791,7 @@ describe('BudgetFormulas.calculateTemplateTotals', () => {
   });
 });
 
-describe('accounts do not change the budget (PUL-378 CA27, CA42)', () => {
+describe('accounts do not change the budget', () => {
   const COMPTE_COURANT = 'account-compte-courant';
   const REVOLUT = 'account-revolut';
   const CHECKED = '2026-11-20T10:00:00+00:00';

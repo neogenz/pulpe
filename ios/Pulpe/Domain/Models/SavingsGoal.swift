@@ -17,7 +17,7 @@ enum SavingsGoalStatus: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// A long-term savings goal (PUL-12).
+/// A long-term savings goal.
 ///
 /// `targetAmount` is encrypted at rest on the backend and returned decrypted.
 /// Interval dates are bare ISO dates (`YYYY-MM-DD`), not datetimes — they stay
@@ -33,7 +33,7 @@ struct SavingsGoal: Codable, Identifiable, Hashable, Sendable {
 
     /// Optional beginning of the contribution interval.
     var startDate: String?
-    /// Stock already saved before tracking started (PUL-293), encrypted at
+    /// Stock already saved before tracking started, encrypted at
     /// rest. `nil` when unset — a synthesized memberwise default keeps every
     /// existing call site compilable.
     var initialAmount: Decimal?
@@ -56,11 +56,11 @@ struct SavingsGoalCreate: Encodable {
     var targetAmount: Decimal?
     var targetDate: String?
     let status: SavingsGoalStatus
-    /// Opt-in auto-décomposition (PUL-285 CA1/CA6) : montant mensuel choisi —
+    /// Opt-in auto-décomposition : montant mensuel choisi —
     /// présence = le serveur crée des prévisions Épargne `one_off` liées dans
     /// les budgets existants jusqu'à l'échéance. `nil` est omis du body.
     var monthlyContribution: Decimal?
-    /// Stock déjà épargné avant le suivi (PUL-293). Omis = 0 (défaut serveur).
+    /// Stock déjà épargné avant le suivi. Omis = 0 (défaut serveur).
     var initialAmount: Decimal?
     /// Début explicite facultatif de l'intervalle de contribution.
     var startDate: String?

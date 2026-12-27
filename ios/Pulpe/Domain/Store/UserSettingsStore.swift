@@ -7,7 +7,7 @@ final class UserSettingsStore {
     private(set) var payDayOfMonth: Int?
     private(set) var currency: SupportedCurrency = .chf
     private(set) var showCurrencySelector = false
-    /// Net-worth element new movements start on (PUL-378), as the server holds it. It may name
+    /// Net-worth element new movements start on, as the server holds it. It may name
     /// an element since archived or separated: read it through `AssetStore.offeredDefaultAccountId(_:)`.
     private(set) var defaultAccountId: String?
 

@@ -30,7 +30,7 @@ export class TransactionInvariants {
   }
 
   /**
-   * PUL-17 v1.1 eligibility for total-preserving spread of an EXISTING réel:
+   * Eligibility for total-preserving spread of an EXISTING réel:
    * only a FREE (unallocated) non-income transaction can be smoothed. An
    * allocated transaction derives its smoothing from its parent envelope line,
    * so the user is steered to spread that line instead.
@@ -68,7 +68,7 @@ export class TransactionInvariants {
   }
 
   /**
-   * PUL-329 — un revenu issu d'un objectif garde son origine et son type pour
+   * Un revenu issu d'un objectif garde son origine et son type pour
    * toujours. Le nom, le montant, la date et les tags restent librement
    * éditables ; le type ne l'est plus, parce qu'une dépense « provenant » d'un
    * objectif n'a pas de sens comptable et qu'une épargne ferait double emploi

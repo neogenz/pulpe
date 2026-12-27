@@ -45,7 +45,7 @@ const planRefused = (
   });
 
 /**
- * Applies a simulated savings-goal plan (PUL-12, docs/SAVINGS.md §10.4).
+ * Applies a simulated savings-goal plan (docs/SAVINGS.md §10.4).
  *
  * The client simulates a redistribution locally (< 400 ms, no round-trip), then
  * commits it here in ONE atomic RPC. The server stays authoritative: it
@@ -76,13 +76,13 @@ export class ApplySavingsGoalPlanUseCase {
   ): Promise<SavingsGoalPlanApplyResult> {
     let ledger = await this.repo.findLedger(id);
     // Same live `user_metadata` the guard already read for this request
-    // (PUL-315) — re-asking GoTrue here would just be a second round trip.
+    // — re-asking GoTrue here would just be a second round trip.
     const { payDayOfMonth } = user;
     // The current cycle stays editable while unchecked; everything strictly
     // before it is locked. Same period helper the client simulates with.
     const { first, target } = savingsGoalPeriods(ledger.goal, payDayOfMonth);
     // A zero-amount gap describes nothing to create, so it is dropped before
-    // any check rather than rejected: a client published before PUL-316 emits
+    // any check rather than rejected: an older client emits
     // one whenever the target is already met, and failing here would discard
     // the valid adjustments travelling in the same payload.
     const missing = (dto.missingMonthAdjustments ?? []).filter(
@@ -190,7 +190,7 @@ export class ApplySavingsGoalPlanUseCase {
   }
 
   /**
-   * PUL-316 — le mois manquant reçoit sa prévision liée DIRECTEMENT, sans passer
+   * Le mois manquant reçoit sa prévision liée DIRECTEMENT, sans passer
    * par le Mois Type. Un objectif daté n'y pose plus de récurrence : exiger une
    * ligne modèle à recopier rendrait le comblement de trou impossible. Le
    * lissage provisionne le budget absent puis y insère la prévision liée —

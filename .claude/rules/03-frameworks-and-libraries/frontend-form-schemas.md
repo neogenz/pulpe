@@ -62,16 +62,9 @@ build: (amount, fx): BudgetLineCreate => ({
 - Shape sent: imported from `pulpe-shared`, with `Omit` when the caller adds the context.
 - Never `type FormData = Pick<Dto, …> & {…}`.
 
-## Wire schemas: strict by default
+## What `ApiClient` checks before sending
 
-Tous `*CreateSchema` / `*UpdateSchema` / `*BulkUpdateSchema` dans `shared/schemas.ts` utilisent `z.strictObject()`. Read schemas restent loose (DB additive).
-
-## ApiClient request-side parsing
-
-`post$/patch$/put$` acceptent 4ème arg `requestSchema`:
-
-- Requis pour mutations avec body non-trivial
-- Exempt via `postVoid$` / `deleteVoid$` pour bodies vides/toggles
+`post$`, `patch$`, `put$` and `postVoid$` take the request schema last. Give it for every body that holds something; `{}` needs none.
 
 ```typescript
 this.#api.post$(
@@ -82,10 +75,8 @@ this.#api.post$(
 );
 ```
 
-## View models & derivation
+## What a page derives
 
-- Type local feature avec enrichment: flat si 0-1, sous-dossier `view-models/` si 2+
-- JAMAIS de VM dans sous-dossier `ui/` d'une feature
-- Dérivation réactive: `computed()` dans store ou component
-- UI formatting (i18n, locale, date display): Angular pipe
-- Aggregation / signal-dependent derivation: fonction TS pure dans `core/<domain>/`
+- From signals: `computed()`, in the store or the component. A longer derivation is a plain function in a `*.view-model.ts` beside the code that reads it, or in `core/<domain>/` when several features do.
+- Two such files or more in a feature go in its `view-models/` folder.
+- Dates, amounts and translated texts are formatted by a pipe, in the template.

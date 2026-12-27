@@ -2,11 +2,11 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Coverage for PUL-277 — pointing a *free* transaction (no `budgetLineId`)
+/// Pointing a *free* transaction (no `budgetLineId`)
 /// from the budget detail screen. The `.toggleTransaction` action and its
 /// optimistic-apply / rollback path already existed, but had no UI caller (and
 /// thus no test) before this feature wired a `PointCircle` onto free-transaction
-/// rows. These lock the persistence contract behind CA2: the toggle is applied
+/// rows. These lock the persistence contract: the toggle is applied
 /// optimistically and reverted when the server call fails.
 @Suite(.serialized)
 @MainActor

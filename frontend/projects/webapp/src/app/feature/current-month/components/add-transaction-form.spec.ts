@@ -131,7 +131,7 @@ describe('AddTransactionForm', () => {
     );
   });
 
-  describe('default name (PUL-329 QA fix)', () => {
+  describe('default name', () => {
     it('should start the name field empty instead of pre-filled with "Dépense"', () => {
       const { component } = configureForm();
 
@@ -233,7 +233,7 @@ describe('AddTransactionForm', () => {
     });
   });
 
-  describe('savings-goal source (PUL-329)', () => {
+  describe('savings-goal source', () => {
     const enableIncomeFromGoal = async (
       component: AddTransactionForm,
       fixture: {
@@ -469,7 +469,7 @@ describe('AddTransactionForm', () => {
       );
     });
   });
-  describe('account field (PUL-378)', () => {
+  describe('account field', () => {
     const fill = (component: AddTransactionForm) =>
       component['model'].update((model) => ({
         ...model,
@@ -477,7 +477,7 @@ describe('AddTransactionForm', () => {
         money: { ...model.money, amount: 80 },
       }));
 
-    it('CA1, CA3: offers « Compte », on « Aucun » without a default account, and sends the null', async () => {
+    it('offers « Compte », on « Aucun » without a default account, and sends the null', async () => {
       const { fixture, component, createdSpy } = configureForm();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -494,7 +494,7 @@ describe('AddTransactionForm', () => {
       expect(createdSpy.mock.calls[0][0].accountId).toBeNull();
     });
 
-    it('CA29, CA36: starts on the default account and sends it untouched', async () => {
+    it('starts on the default account and sends it untouched', async () => {
       const { component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
       });
@@ -506,7 +506,7 @@ describe('AddTransactionForm', () => {
       expect(createdSpy.mock.calls[0][0].accountId).toBe(COMPTE_COURANT.id);
     });
 
-    it('CA29: lets the user pick another account or « Aucun »', async () => {
+    it('lets the user pick another account or « Aucun »', async () => {
       const { component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
       });
@@ -523,7 +523,7 @@ describe('AddTransactionForm', () => {
       ]);
     });
 
-    it('CA2: with the flag off the field is absent and no accountId is sent, default or not', async () => {
+    it('with the flag off the field is absent and no accountId is sent, default or not', async () => {
       const { fixture, component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
         isNetWorthEnabled: false,
@@ -542,8 +542,8 @@ describe('AddTransactionForm', () => {
     });
   });
 
-  describe('movement effect (PUL-389)', () => {
-    it('CA24, CA28: announces the Dépense once it has an amount, and follows the account', async () => {
+  describe('movement effect', () => {
+    it('announces the Dépense once it has an amount, and follows the account', async () => {
       const { fixture, component } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
         assets: [COMPTE_COURANT, CHANTIER_DUPONT],

@@ -1,7 +1,7 @@
 -- The account of a prévision through every RPC that copies or rewrites its
--- columns (PUL-378): `create_budget_from_template` (CA31),
--- `apply_template_line_operations_with_tags` and its propagation (CA22),
--- `create_budget_lines_spread` (CA23), `create_template_with_lines` and
+-- columns: `create_budget_from_template`,
+-- `apply_template_line_operations_with_tags` and its propagation,
+-- `create_budget_lines_spread`, `create_template_with_lines` and
 -- `update_template_line_with_tags`. Run as the owner (`authenticated`).
 -- Rolled back at the end.
 BEGIN;
@@ -51,7 +51,7 @@ BEGIN
     (v_loyer, v_template_id, 'Loyer', 'c1500', 'expense', 'fixed', '', v_compte_id),
     (v_courses, v_template_id, 'Courses', 'c400', 'expense', 'fixed', '', NULL);
 
-  -- ---------- 1. CA31: a prévision takes the account of its template line ----------
+  -- ---------- 1. A prévision takes the account of its template line ----------
   v_result := public.create_budget_from_template(v_owner_id, v_template_id, 11, 2026, 'Novembre');
   v_nov := (v_result->'budget'->>'id')::uuid;
   v_result := public.create_budget_from_template(v_owner_id, v_template_id, 12, 2026, 'Décembre');
@@ -66,9 +66,9 @@ BEGIN
       WHERE budget_id = v_nov AND template_line_id = v_courses) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL [1b]: a template line without account gives a prévision without one';
   END IF;
-  RAISE NOTICE 'PASS [1] create_budget_from_template copies the account (CA31)';
+  RAISE NOTICE 'PASS [1] create_budget_from_template copies the account';
 
-  -- ---------- 2. CA22: changing the template line account propagates ----------
+  -- ---------- 2. Changing the template line account propagates ----------
   -- December's « Loyer » was adjusted by hand: the propagation leaves it alone.
   UPDATE public.budget_line SET is_manually_adjusted = true
   WHERE budget_id = v_dec AND template_line_id = v_loyer;
@@ -121,9 +121,9 @@ BEGIN
       WHERE budget_id = v_nov AND template_line_id = v_loyer) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL [2f]: an explicit null must clear the propagated account';
   END IF;
-  RAISE NOTICE 'PASS [2] apply_template_line_operations_with_tags writes and propagates the account (CA22)';
+  RAISE NOTICE 'PASS [2] apply_template_line_operations_with_tags writes and propagates the account';
 
-  -- ---------- 3. CA23: each occurrence of a spread carries the account ----------
+  -- ---------- 3. Each occurrence of a spread carries the account ----------
   INSERT INTO public.monthly_budget (id, user_id, template_id, month, year, description)
   VALUES (v_jan, v_owner_id, v_template_id, 1, 2027, 'Janvier');
   PERFORM public.create_budget_lines_spread(
@@ -151,7 +151,7 @@ BEGIN
              WHERE spread_group_id = v_plain_group AND account_id IS NOT NULL) THEN
     RAISE EXCEPTION 'FAIL [3b]: a spread without the key must have no account';
   END IF;
-  RAISE NOTICE 'PASS [3] create_budget_lines_spread carries the account (CA23)';
+  RAISE NOTICE 'PASS [3] create_budget_lines_spread carries the account';
 
   -- ---------- 4. create_template_with_lines writes and returns it ----------
   v_result := public.create_template_with_lines(

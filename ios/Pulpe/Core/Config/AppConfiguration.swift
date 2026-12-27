@@ -102,17 +102,17 @@ enum AppConfiguration {
 
     // MARK: - Security
 
-    /// Grace period before requiring PIN re-entry after backgrounding (RG-006)
+    /// Grace period before requiring PIN re-entry after backgrounding
     static let backgroundGracePeriod: Duration = .seconds(30)
 
     /// Upper bound on the foreground biometric unlock (`resolveKey` + `validateKey`) so a hung
-    /// Face ID prompt or stalled validation cannot freeze the privacy shield indefinitely
-    /// (PUL-279). Aligned with `requestTimeout`; on timeout the app routes to PIN entry.
+    /// Face ID prompt or stalled validation cannot freeze the privacy shield indefinitely.
+    /// Aligned with `requestTimeout`; on timeout the app routes to PIN entry.
     static let foregroundUnlockTimeout: Duration = .seconds(requestTimeout)
 
-    /// Upper bound on the maintenance probe run before a foreground unlock (PUL-337).
+    /// Upper bound on the maintenance probe run before a foreground unlock.
     /// Deliberately shorter than `requestTimeout`: this probe is spent BEFORE
-    /// `foregroundUnlockTimeout`, so it adds to the privacy shield PUL-279 bounded at 10s —
+    /// `foregroundUnlockTimeout`, so it adds to the 10s bound of the privacy shield —
     /// 13s worst case, not 20s. The probe only steers the route, so giving up early costs
     /// nothing but showing the PIN screen the user would have seen anyway.
     static let maintenanceProbeTimeout: Duration = .seconds(3)

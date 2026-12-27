@@ -1,6 +1,7 @@
 # Auth State Machine
 
 Documents the authentication state machine in `AppState.swift` and its supporting components.
+What to check by hand before an authentication change ships: [auth-manual-checklist.md](auth-manual-checklist.md).
 
 ## Component Ownership Map
 

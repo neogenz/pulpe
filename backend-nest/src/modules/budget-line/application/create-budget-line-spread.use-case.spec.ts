@@ -283,7 +283,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     expect(captured[0].inputs.every((i) => i.assetId === assetId)).toBe(true);
   });
 
-  it('CA23: gives every occurrence of a spread expense the same account (300 on Revolut over 3 months)', async () => {
+  it('gives every occurrence of a spread expense the same account (300 on Revolut over 3 months)', async () => {
     const { captured, useCase } = build();
 
     const revolutId = '8a0f6c80-1234-4e5f-89ab-555555555555';
@@ -299,7 +299,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     expect(captured[1].inputs.every((i) => i.accountId === null)).toBe(true);
   });
 
-  it('PUL-388: refuses an archived account before creating any occurrence', async () => {
+  it('refuses an archived account before creating any occurrence', async () => {
     const { captured, useCase } = build();
 
     await expect(
@@ -308,7 +308,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     expect(captured).toHaveLength(0);
   });
 
-  it('CA32: a spread created without account gives every occurrence the default, « Aucun » none', async () => {
+  it('a spread created without account gives every occurrence the default, « Aucun » none', async () => {
     const { captured, mockUserRepo, useCase } = build();
 
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-666666666666';
@@ -323,7 +323,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     expect(captured[1].inputs.every((i) => i.accountId === null)).toBe(true);
   });
 
-  it('CA45: a spread Épargne « Versée sur » the default account stays without account', async () => {
+  it('a spread Épargne « Versée sur » the default account stays without account', async () => {
     const { captured, mockUserRepo, useCase } = build();
 
     const livretId = '8a0f6c80-1234-4e5f-89ab-777777777777';
@@ -605,7 +605,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     });
   });
 
-  describe('counterpart (PUL-392)', () => {
+  describe('counterpart', () => {
     const livretId = '8a0f6c80-1234-4e5f-89ab-777777777777';
 
     it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {

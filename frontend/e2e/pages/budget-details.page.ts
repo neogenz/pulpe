@@ -24,7 +24,7 @@ export class BudgetDetailsPage {
   }
 
   /**
-   * PUL-329 v2 — annoncer un retrait, c'est créer une prévision `income` dont
+   * Annoncer un retrait, c'est créer une prévision `income` dont
    * l'origine est un objectif. L'objectif se choisit après le montant : c'est
    * lui que l'aperçu de projection retranche.
    */

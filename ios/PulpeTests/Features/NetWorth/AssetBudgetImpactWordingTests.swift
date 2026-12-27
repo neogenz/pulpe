@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-390: the announcement, with the eight cases the three apps share.
+/// The announcement, with the eight cases the three apps share.
 @MainActor
 struct AssetBudgetImpactWordingTests {
     private func impact(

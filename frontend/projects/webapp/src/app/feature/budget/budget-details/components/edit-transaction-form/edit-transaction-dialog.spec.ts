@@ -77,7 +77,7 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
   return { component: fixture.componentInstance, dialogRef };
 }
 
-describe('EditTransactionDialog — a server refusal keeps the form open (PUL-329)', () => {
+describe('EditTransactionDialog — a server refusal keeps the form open', () => {
   const refusal = new ApiError(
     'refused',
     API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,

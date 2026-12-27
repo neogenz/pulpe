@@ -14,7 +14,7 @@ enum TransferTarget: Identifiable {
 }
 
 /// Notes, edits or removes a transfer between two of my accounts, or edits the amount of a
-/// « Création de … » line (PUL-393). The lists, the hints and the effect come from the shared
+/// « Création de … » line. The lists, the hints and the effect come from the shared
 /// twins through `TransferFormDraft`; this view only lays them out.
 struct TransferFormSheet: View {
     @Environment(AssetStore.self) private var store

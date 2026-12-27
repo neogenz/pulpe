@@ -45,12 +45,12 @@ export interface BudgetLineAccess {
 
 /**
  * Decrypted spread SOURCE: a budget_line plus its budget's month/year (M0),
- * fetched in one join so the use case stays I/O-free (PUL-17 v1.1).
+ * fetched in one join so the use case stays I/O-free.
  */
 export type SpreadSourceLine = Omit<BudgetLine, 'tagIds'> & BudgetPeriod;
 
 /**
- * PUL-17 v1.1 (Defect 2): the source entity to delete ATOMICALLY inside the
+ * The source entity to delete ATOMICALLY inside the
  * `create_budget_lines_spread` RPC (same all-or-nothing transaction as the
  * fan-out insert). The discriminated `type` selects which guarded RPC delete
  * runs — the additive create flow passes no source at all.
@@ -60,7 +60,7 @@ export type SpreadDeleteSource =
   | { type: 'transaction'; id: string };
 
 /**
- * PUL-292: the two inputs of a savings-withdrawal pair — the income landing on
+ * The two inputs of a savings-withdrawal pair — the income landing on
  * the viewed month M and the repayment saving landing on M+1. Named fields (not
  * an array) so the repository can never swap the sides.
  */

@@ -302,7 +302,7 @@ struct AppStateCharacterizationTests {
         #expect(sut.showPostAuthError == true)
         #expect(sut.pendingOnboardingData != nil, "pending data must be retained for the retry path")
     }
-    @Test("resolvePostAuth needsPinSetup without pending data redirects to onboarding (PUL-102)")
+    @Test("resolvePostAuth needsPinSetup without pending data redirects to onboarding")
     func resolvePostAuth_needsPinSetup_noPendingData_redirectsToOnboarding() async {
         let sut = makeSUT(destination: .needsPinSetup)
 
@@ -312,7 +312,7 @@ struct AppStateCharacterizationTests {
         #expect(sut.pendingOnboardingUser == .social(user))
         #expect(sut.hasReturningUser == false)
     }
-    @Test("resolvePostAuth needsPinSetup redirects even when hasReturningUser is true (PUL-102 regression guard)")
+    @Test("resolvePostAuth needsPinSetup redirects even when hasReturningUser is true")
     func resolvePostAuth_needsPinSetup_returningUserFlag_stillRedirects() async {
         let sut = makeSUT(destination: .needsPinSetup)
         sut.hasReturningUser = true

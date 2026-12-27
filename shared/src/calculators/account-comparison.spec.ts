@@ -348,7 +348,7 @@ describe('buildComparison', () => {
     });
   });
 
-  describe('separated accounts chosen (PUL-391)', () => {
+  describe('separated accounts chosen', () => {
     const dupont: Asset = {
       id: DUPONT,
       categoryId: 'type-accounts',
@@ -395,7 +395,7 @@ describe('buildComparison', () => {
       chosen: [dupont],
     };
 
-    it('takes the chosen value off the bank total and finds no gap (CA3)', () => {
+    it('takes the chosen value off the bank total and finds no gap', () => {
       expect(buildComparison(onBank)).toMatchObject({
         onAccounts: 25_000,
         deductions: [{ name: 'Chantier Dupont', value: 20_000 }],
@@ -405,7 +405,7 @@ describe('buildComparison', () => {
       });
     });
 
-    it("offers a chosen account's unchecked movement, never an unchosen one's (CA8)", () => {
+    it("offers a chosen account's unchecked movement, never an unchosen one's", () => {
       const comparison = buildComparison({
         ...onBank,
         onAccountsCents: 2_200_000,
@@ -464,7 +464,7 @@ describe('buildComparison', () => {
       expect(ranking.mock.calls[1]?.[3]).toMatchObject({ accounts: [dupont] });
     });
 
-    describe('the account worth the gap (PUL-388 C)', () => {
+    describe('the account worth the gap', () => {
       const notChosen = {
         ...onBank,
         chosen: [],
@@ -490,7 +490,7 @@ describe('buildComparison', () => {
       });
     });
 
-    describe('the earlier months (PUL-388 D)', () => {
+    describe('the earlier months', () => {
       const october: Transaction = { ...carreleur, id: 't-october' };
       const earlierOf = (year: number) => ({
         months: [

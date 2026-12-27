@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Realizing an announced withdrawal (PUL-329 v2): the forecast is copied into a
+/// Realizing an announced withdrawal: the forecast is copied into a
 /// real allocated income — the only movement that debits the goal — and the row
 /// reads it as pointed once that income covers the forecast.
 struct AddAllocatedTransactionRealizationTests {

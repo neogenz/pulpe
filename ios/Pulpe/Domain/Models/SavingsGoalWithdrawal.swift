@@ -1,11 +1,11 @@
 import Foundation
 
-/// An eligible source for a linked income (PUL-329). The server already filtered
+/// An eligible source for a linked income. The server already filtered
 /// out the goals whose confirmed balance is zero, so every option here can fund
 /// something. `availableAmount` is expressed in the account currency: the balance
 /// check compares the *converted* amount, never the amount the user typed.
 ///
-/// Not to be confused with PUL-292 (`SavingsWithdrawal*`), which schedules a
+/// Not to be confused with `SavingsWithdrawal*`, which schedules a
 /// repayment the following month — here the money leaves the goal for good.
 struct SavingsGoalWithdrawalOption: Codable, Identifiable, Hashable, Sendable {
     let goalId: String
@@ -81,7 +81,7 @@ struct SavingsGoalWithdrawalsReadModel: Decodable, Sendable {
     }
 }
 
-/// Where an income's money came from (PUL-329). Two states, never a third: the
+/// Where an income's money came from. Two states, never a third: the
 /// link is ACTIVE (id + name) or BROKEN (name only, the goal was deleted). The
 /// server keeps the name after the deletion, so a missing id next to a surviving
 /// name is history, not an anomaly — hence no error wording anywhere here.

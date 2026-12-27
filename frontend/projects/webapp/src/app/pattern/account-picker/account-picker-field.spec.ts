@@ -76,7 +76,7 @@ describe('AccountPickerField', () => {
     ).map((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim());
   };
 
-  it('CA1: offers « Aucun », then what I have, then what I owe', async () => {
+  it('offers « Aucun », then what I have, then what I owe', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
 
@@ -111,7 +111,7 @@ describe('AccountPickerField', () => {
     },
   );
 
-  it('CA7: lists the accounts set apart in their own group, with the badge', async () => {
+  it('lists the accounts set apart in their own group, with the badge', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
     );
@@ -141,7 +141,7 @@ describe('AccountPickerField', () => {
     expect(options.join('|')).not.toContain('Dans le budget');
   });
 
-  it('CA5: with every account set apart, the default account reads « Aucun »', async () => {
+  it('with every account set apart, the default account reads « Aucun »', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([{ ...CHANTIER_DUPONT }])),
     );
@@ -154,7 +154,7 @@ describe('AccountPickerField', () => {
     ).toBe('Aucun');
   });
 
-  it('CA3: the closed field reads « Aucun » when no account is chosen', async () => {
+  it('the closed field reads « Aucun » when no account is chosen', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
 
@@ -191,7 +191,7 @@ describe('AccountPickerField', () => {
     expect(emitted).toHaveBeenNthCalledWith(2, null);
   });
 
-  describe('counterpart list (PUL-392)', () => {
+  describe('counterpart list', () => {
     const ticket = [
       COMPTE_COURANT,
       LIVRET,
@@ -213,7 +213,7 @@ describe('AccountPickerField', () => {
       };
     };
 
-    it('CA1: a Dépense on Compte courant offers « Aucun », my debts, then the accounts set apart', async () => {
+    it('a Dépense on Compte courant offers « Aucun », my debts, then the accounts set apart', async () => {
       const { fixture, label } = await open({
         kind: 'expense',
         accountId: COMPTE_COURANT.id,
@@ -232,13 +232,13 @@ describe('AccountPickerField', () => {
       ]);
     });
 
-    it('CA2: a Revenu is named « Tiré de »', async () => {
+    it('a Revenu is named « Tiré de »', async () => {
       const { label } = await open({ kind: 'income', accountId: null });
 
       expect(label()).toBe('Tiré de');
     });
 
-    it('CA1: with no account set apart, the Dépense list is named « Dette remboursée »', async () => {
+    it('with no account set apart, the Dépense list is named « Dette remboursée »', async () => {
       const { label } = await open({ kind: 'expense', accountId: null }, [
         COMPTE_COURANT,
         CREDIT_AUTO,
@@ -247,7 +247,7 @@ describe('AccountPickerField', () => {
       expect(label()).toBe('Dette remboursée');
     });
 
-    it('CA3: on an account set apart, an Épargne has nothing to offer and the field is not rendered', async () => {
+    it('on an account set apart, an Épargne has nothing to offer and the field is not rendered', async () => {
       const { fixture } = await open({
         kind: 'saving',
         accountId: CHANTIER_DUPONT.id,
@@ -256,7 +256,7 @@ describe('AccountPickerField', () => {
       expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
     });
 
-    it('CA14: a stored counterpart the list no longer offers stays shown', async () => {
+    it('a stored counterpart the list no longer offers stays shown', async () => {
       const { fixture } = await open(
         { kind: 'expense', accountId: COMPTE_COURANT.id },
         [
@@ -296,7 +296,7 @@ describe('AccountPickerField', () => {
     );
   });
 
-  it('CA2: renders nothing with the flag off, and reads nothing', async () => {
+  it('renders nothing with the flag off, and reads nothing', async () => {
     postHog.isFeatureEnabled.mockReturnValue(false);
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
@@ -305,7 +305,7 @@ describe('AccountPickerField', () => {
     expect(getNetWorth$).not.toHaveBeenCalled();
   });
 
-  it('CA2: renders nothing without an active item', async () => {
+  it('renders nothing without an active item', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse([OLD_ACCOUNT])));
     const fixture = await render();
 
@@ -341,7 +341,7 @@ describe('AccountPickerField', () => {
   });
 });
 
-describe('AccountPickerField transfer lists (PUL-393)', () => {
+describe('AccountPickerField transfer lists', () => {
   const getNetWorth$ = vi.fn();
   const postHog = createMockPostHogService();
 
@@ -409,7 +409,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     ]);
   });
 
-  it('CA5: an empty « Vers » stays shown, disabled, with its own text', async () => {
+  it('an empty « Vers » stays shown, disabled, with its own text', async () => {
     const fixture = await render(
       [COMPTE_COURANT, CHANTIER_DUPONT, CHANTIER_LYON_TRANSFER],
       {
@@ -436,7 +436,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
   });
 
-  it('CA11: the creation source offers my budget accounts of that currency, with « Non »', async () => {
+  it('the creation source offers my budget accounts of that currency, with « Non »', async () => {
     const fixture = await render(TRANSFER_ASSETS, {
       request: {
         list: 'creationSource',
@@ -478,15 +478,15 @@ describe('injectInitialAccountId', () => {
     return TestBed.runInInjectionContext(injectInitialAccountId)();
   };
 
-  it('CA3: starts on « Aucun » without a default account', () => {
+  it('starts on « Aucun » without a default account', () => {
     expect(initialAccountId(true, null)).toBeNull();
   });
 
-  it('CA29: starts on the default account', () => {
+  it('starts on the default account', () => {
     expect(initialAccountId(true, COMPTE_COURANT.id)).toBe(COMPTE_COURANT.id);
   });
 
-  it('CA2: starts on « Aucun » with the flag off, whatever the default', () => {
+  it('starts on « Aucun » with the flag off, whatever the default', () => {
     expect(initialAccountId(false, COMPTE_COURANT.id)).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Maintenance
 
 extension AppState {
-    /// Asks the server whether it is in maintenance, for the foreground unlock path (PUL-337).
+    /// Asks the server whether it is in maintenance, for the foreground unlock path.
     ///
     /// A network round trip, not a state read, so it is bounded by
     /// `AppConfiguration.maintenanceProbeTimeout` and abandoned when the caller is cancelled.

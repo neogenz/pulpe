@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Routes and wire decoding for the PUL-329 read endpoints, exercised through the
+/// Routes and wire decoding for the withdrawal read endpoints, exercised through the
 /// real `APIClient` so the `{ success, data }` unwrapping and the date strategy
 /// are part of the contract, not an assumption.
 @Suite("SavingsGoal withdrawal endpoints", .serialized)

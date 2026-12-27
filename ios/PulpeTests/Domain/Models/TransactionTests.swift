@@ -117,7 +117,7 @@ struct TransactionTests {
         #expect(realizedExpenses == 0)
     }
 
-    // MARK: - Counterpart Asset Link (PUL-396)
+    // MARK: - Counterpart Asset Link
 
     @Test func toggled_preservesAssetId() {
         let transaction = TestDataFactory.createTransaction(

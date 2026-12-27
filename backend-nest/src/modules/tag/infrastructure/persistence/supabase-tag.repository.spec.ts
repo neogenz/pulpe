@@ -140,7 +140,7 @@ describe('SupabaseTagRepository', () => {
     it('decrypts the expenses of the requested periods only', async () => {
       const planned = query(
         row([
-          // CA20: what is prévu or réel on a separated account is left out.
+          // What is prévu or réel on a separated account is left out.
           expense(4000, 12, { account_id: 'chantier' }),
           expense(100, 12),
           expense(999, 11),

@@ -2,13 +2,13 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression harness for PUL-271 — a reload landing inside the undo window
+/// A reload landing inside the undo window
 /// must not re-display rows pending soft-deletion.
 ///
 /// Deleting a line from its detail page pops back to `BudgetDetailsView`,
 /// whose appearance-scoped `.task(id:)` restarts and dispatches
 /// `.reloadCurrentBudget`. The server still contains the row (its DELETE is
-/// deferred until the toast ends) and the PUL-257 generation guard passes —
+/// deferred until the toast ends) and the generation guard passes —
 /// the soft-delete bumped the generation BEFORE the fetch started, not
 /// mid-flight. Pre-fix, `applyDetails` re-injected the row ~100ms after the
 /// pop, visibly resurrecting it while the undo toast was still up.

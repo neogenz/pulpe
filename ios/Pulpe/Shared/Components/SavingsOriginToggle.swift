@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// Which savings an income is drawn from, once the user says it comes from savings.
-/// Copy is contractual: never "avance" nor "emprunt" (PUL-292).
+/// Copy is contractual: never "avance" nor "emprunt".
 enum SavingsOrigin: CaseIterable, Hashable {
-    /// A definitive withdrawal from one goal (PUL-329).
+    /// A definitive withdrawal from one goal.
     case goal
-    /// Covered by the general savings and put back next month (PUL-292).
+    /// Covered by the general savings and put back next month.
     case repay
     /// An income drawn from an asset the user owns (Mon patrimoine). Income sheets with assets only.
     case asset

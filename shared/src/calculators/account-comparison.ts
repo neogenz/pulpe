@@ -106,7 +106,7 @@ export interface Comparison {
   suggestions: SuggestionRow[];
   /** A saving among the ranked and tapped rows: the others « Voir les autres » adds never change the wording. */
   hasSaving: boolean;
-  /** The separated accounts not chosen that are worth the gap: their money may still be in the bank balance (PUL-388). */
+  /** The separated accounts not chosen that are worth the gap: their money may still be in the bank balance. */
   gapMatches: Asset[];
   /** The other items to point, not listed yet: « Voir les N autres à pointer ». */
   others: SuggestionRow[];

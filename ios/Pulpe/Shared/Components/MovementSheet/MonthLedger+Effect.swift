@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a ledger knows besides the budget side (PUL-389): the separated accounts' rows, the accounts
+/// What a ledger knows besides the budget side: the separated accounts' rows, the accounts
 /// the form can name and their rates. Empty accounts (flag off) announce no account line.
 struct LedgerSides: Equatable {
     var lines: [BudgetLine] = []

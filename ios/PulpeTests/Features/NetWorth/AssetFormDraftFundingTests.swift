@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// « Son argent est sur » and « Cet argent compte-t-il déjà dans ton budget ? » on a creation (PUL-393).
+/// « Son argent est sur » and « Cet argent compte-t-il déjà dans ton budget ? » on a creation.
 struct AssetFormDraftFundingTests {
     private let book = TransferFixtures.book + [pro]
     private static let pro = TransferFixtures.account("pro", "Compte pro", latestValue: 5000)

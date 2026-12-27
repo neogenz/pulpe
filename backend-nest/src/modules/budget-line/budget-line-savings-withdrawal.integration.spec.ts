@@ -10,8 +10,8 @@ import type { SavingsWithdrawalPairInputs } from './domain/budget-line.entity';
 const logger = createMockPinoLogger();
 
 /**
- * PUL-292 — the constraint-guarded seams of the savings-withdrawal pair,
- * end-to-end against real local Supabase. Unlike PUL-17 there is no RPC: the
+ * The constraint-guarded seams of the savings-withdrawal pair,
+ * end-to-end against real local Supabase. Unlike the spread there is no RPC: the
  * atomicity AND the idempotency both hang on PostgREST/Postgres behavior the
  * unit suites can only mock —
  *  1. a multi-row INSERT is one statement → all-or-nothing (a failing saving

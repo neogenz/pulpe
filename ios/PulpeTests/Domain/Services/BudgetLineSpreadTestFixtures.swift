@@ -1,7 +1,7 @@
 import Foundation
 @testable import Pulpe
 
-/// Canned JSON payloads for the PUL-17 spread contract. Used by `BudgetLineSpreadRequestTests`
+/// Canned JSON payloads for the spread contract. Used by `BudgetLineSpreadRequestTests`
 /// (what goes out) and `BudgetLineSpreadResponseTests` (what comes back).
 enum BudgetLineSpreadFixtures {
     static let groupId =

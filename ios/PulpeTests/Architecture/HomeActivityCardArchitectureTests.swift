@@ -3,7 +3,7 @@ import Testing
 
 /// Structural invariants for the home's « Derniers mouvements » section and its rows.
 ///
-/// PR #685 rebuilt the card on a `List` for `.swipeActions` and shipped rows bleeding to
+/// The card was once rebuilt on a `List` for `.swipeActions` and shipped rows bleeding to
 /// both edges of the display over a transparent cell. The section is a card of tappable
 /// rows; these tests walk the source on disk to fail loud when either comes back.
 @Suite("Home recent movements structure")

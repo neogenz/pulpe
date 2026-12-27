@@ -87,7 +87,7 @@ export class SupabaseTransactionRepository {
   }
 
   /**
-   * PUL-17 v1.1: decrypted spread SOURCE (a transaction + its budget's
+   * Decrypted spread SOURCE (a transaction + its budget's
    * month/year M0). Throws NOT_FOUND for another user's transaction, even
    * without RLS (IDOR guard before any fan-out).
    */
@@ -274,7 +274,7 @@ export class SupabaseTransactionRepository {
 
   /**
    * Atomic, race-guarded move of an unchecked free transaction to another
-   * budget (PUL-22). The guard (`budget_id = :source AND budget_line_id IS NULL
+   * budget. The guard (`budget_id = :source AND budget_line_id IS NULL
    * AND checked_at IS NULL`) wins exactly once. Shifts `transaction_date` to the
    * pre-computed `shiftedDate`. Never round-trips `amount` (ciphertext kept).
    */
@@ -446,7 +446,7 @@ export class SupabaseTransactionRepository {
   }
 
   /**
-   * Insère un revenu dont l'argent SORT d'un objectif (PUL-329), via la RPC
+   * Insère un revenu dont l'argent SORT d'un objectif, via la RPC
    * atomique : le prélèvement, la pose du lien et le figeage du nom courant se
    * font sous le même verrou que la vérification de `expectedRevision`. Une
    * insertion ordinaire ne conviendrait pas — elle laisserait le solde et la

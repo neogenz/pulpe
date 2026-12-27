@@ -69,7 +69,7 @@ export function postponeTransaction(transactionId: string): Promise<void> {
     .then(() => undefined);
 }
 
-/** Whether the account has recorded a movement in any budget (PUL-306). */
+/** Whether the account has recorded a movement in any budget. */
 export async function fetchHasTransaction() {
   return (
     await api.get(ENDPOINTS.transactionsExists, transactionExistsResponseSchema)

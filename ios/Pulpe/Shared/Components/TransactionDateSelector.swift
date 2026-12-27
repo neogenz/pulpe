@@ -8,7 +8,7 @@ struct TransactionDateSelector: View {
     let currency: SupportedCurrency
     /// `.standalone` draws its own soft background; `.row` is a bare line for a `FormCard`.
     var style: FormRowStyle = .standalone
-    /// The days the picker allows: a transfer stops at today (PUL-393).
+    /// The days the picker allows: a transfer stops at today.
     var range = Date.distantPast...Date.distantFuture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

@@ -1,10 +1,10 @@
 /**
- * PUL-285 CA5, PUL-313 — release_savings_goal_lines on the real local Postgres.
+ * release_savings_goal_lines on the real local Postgres.
  *   - freeze: unlinks the requested future lines and flags them
  *     is_manually_adjusted (RG-001 shield); the prévision survives.
  *   - remove: deletes the lines; attached transactions become free
  *     (FK ON DELETE SET NULL).
- *   - CA9 guards: checked, manually adjusted, past-period and foreign lines
+ *   - guards: checked, manually adjusted, past-period and foreign lines
  *     are refused with a full rollback (nothing partially applied).
  */
 import { describe, expect, it } from 'bun:test';
@@ -109,7 +109,7 @@ describeWithDatabase(
       return id;
     }
 
-    describe('PUL-285 — stopping a goal', () => {
+    describe('stopping a goal', () => {
       it('freeze unlinks the future lines and shields them from RG-001', async () => {
         const seed = await seedGoalWithBudgets([6, 7]);
         const lineJune = await seedLinkedLine(seed, 6);
@@ -255,7 +255,7 @@ describeWithDatabase(
       });
     });
 
-    describe('PUL-313 — bringing the target date forward', () => {
+    describe('bringing the target date forward', () => {
       const targetDate = '2099-06-15';
       const expectedTargetDate = '2099-12-01';
 

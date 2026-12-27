@@ -1,6 +1,6 @@
 import Foundation
 
-/// Temporal/structural state of one plan month (PUL-12+, `docs/SAVINGS.md`
+/// Temporal/structural state of one plan month (`docs/SAVINGS.md`
 /// §10.2). `gap` = no linked line that month (budget not generated / line
 /// not tagged) — the row still exists so the cumulative stays continuous.
 enum SavingsPlanMonthState: String, Decodable, Sendable, Equatable {

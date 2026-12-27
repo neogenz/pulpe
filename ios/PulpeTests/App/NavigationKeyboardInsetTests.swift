@@ -50,7 +50,7 @@ struct NavigationKeyboardInsetTests {
     /// The files where a navigation screen is composed onto a stack. The modifier
     /// belongs at these call sites and nowhere else: from here it wraps a screen's whole
     /// chain, overlays included, so it cannot be defeated by modifier order the way an
-    /// in-body spelling was in PUL-284.
+    /// in-body spelling can.
     private static let compositionFiles = [
         "Pulpe/App/MainTabView.swift",
         "Pulpe/App/TemplatesTab.swift",

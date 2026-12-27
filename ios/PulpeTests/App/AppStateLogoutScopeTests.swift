@@ -3,7 +3,7 @@ import Foundation
 import Supabase
 import Testing
 
-/// PUL-129 / PUL-130: account deletion + password reset must revoke the Supabase JWT server-side.
+/// Account deletion + password reset must revoke the Supabase JWT server-side.
 ///
 /// `AuthService.logout()` historically hardcoded `signOut(scope: .local)`, which
 /// only wipes client tokens and leaves the access token valid on the server for

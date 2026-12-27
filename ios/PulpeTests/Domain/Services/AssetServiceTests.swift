@@ -117,7 +117,7 @@ struct AssetServiceTests {
         #expect(seen.json?["name"] as? String == "Épargne")
     }
 
-    /// The contract data set (PUL-379): « Compte courant » worth 9 420, its last entry 5 000.
+    /// The contract data set: « Compte courant » worth 9 420, its last entry 5 000.
     static let compteCourantHistory = """
     {"asset":{"id":"a1","categoryId":"c1","name":"Compte courant","currency":"CHF","direction":"own",
     "inPulpe":false,"archivedAt":null,"latestValue":9420,"recordedValue":5000,
@@ -170,7 +170,7 @@ struct AssetServiceTests {
             return
         }
         #expect(supersededAt == page.entries[3].at)
-        // CA5: what counts in the value is the value minus the last entry.
+        // What counts in the value is the value minus the last entry.
         let counted = page.entries.reduce(Decimal(0)) { sum, entry in
             if case let .movement(_, effect?, nil, _) = entry.kind { return sum + effect }
             return sum
@@ -195,7 +195,7 @@ struct AssetServiceTests {
         #expect(page.entries.first?.kind == .movement(name: "Courses", effect: nil, supersededAt: nil))
     }
 
-    /// PUL-380: the projection rides at the root of the page; `null` and an older server read as `nil`.
+    /// The projection rides at the root of the page; `null` and an older server read as `nil`.
     @Test(arguments: [
         (#","monthEndProjection":{"month":11,"year":2026,"value":13620}"#, AssetMonthEndProjection?.some(
             AssetMonthEndProjection(month: 11, year: 2026, value: 13620)

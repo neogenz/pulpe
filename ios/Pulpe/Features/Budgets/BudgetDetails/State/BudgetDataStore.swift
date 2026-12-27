@@ -21,7 +21,7 @@ final class BudgetDataStore {
     // MARK: - Source state
 
     private(set) var budget: Budget?
-    /// The month as stored, both sides of the budget (PUL-389). Writes find their row here.
+    /// The month as stored, both sides of the budget. Writes find their row here.
     private(set) var month = MonthMovements()
     private(set) var allBudgets: [BudgetSparse] = []
     private(set) var previousBudgetId: String?
@@ -34,7 +34,7 @@ final class BudgetDataStore {
     @ObservationIgnored private var cachedMetrics: BudgetFormulas.Metrics?
     @ObservationIgnored private var cachedRealizedMetrics: BudgetFormulas.RealizedMetrics?
 
-    // MARK: - Optimistic-mutation generation (PUL-257)
+    // MARK: - Optimistic-mutation generation
 
     /// Monotonic counter bumped by every optimistic LOCAL source-state mutation
     /// (and by `prepareNavigation`). A reload captures this BEFORE its network
@@ -114,7 +114,7 @@ final class BudgetDataStore {
     /// Apply fetched details to local state, recompute metrics, and update cache.
     /// Private: external callers must go through `applyDetails(_:ifGenerationMatches:)`
     /// so a reload can never bypass the staleness guard and silently revert an
-    /// optimistic mutation (PUL-257).
+    /// optimistic mutation.
     private func applyDetails(_ details: BudgetDetails) {
         budget = details.budget
         month = MonthMovements(
@@ -154,7 +154,7 @@ final class BudgetDataStore {
     }
 
     /// Callers capture `mutationGeneration` before their fetch: a snapshot older than a local
-    /// mutation is dropped, `false`, or it would silently revert it (PUL-257). Its report still
+    /// mutation is dropped, `false`, or it would silently revert it. Its report still
     /// counts: the months before set it, never a tap on this one.
     @discardableResult
     func applyDetails(_ details: BudgetDetails, ifGenerationMatches generation: Int) -> Bool {
@@ -191,7 +191,7 @@ final class BudgetDataStore {
             cachedRealizedMetrics = nil
         }
         // Swapping the budget invalidates any in-flight reload of the previous
-        // month — bump so its stale snapshot is dropped on arrival (PUL-257).
+        // month — bump so its stale snapshot is dropped on arrival.
         bumpGeneration()
     }
 
@@ -249,7 +249,7 @@ final class BudgetDataStore {
     }
 
     /// Fired by every `syncCache()` and once the server has moved a row to the next month. Lets
-    /// the coordinator invalidate app-scoped stores without this layer knowing them (PUL-270).
+    /// the coordinator invalidate app-scoped stores without this layer knowing them.
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
     /// The budget list's last invalidation this month caused itself.
     @ObservationIgnored var ownInvalidation: Int?

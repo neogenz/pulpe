@@ -2,10 +2,10 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-391 CA10: the gap the reconciliation notes names no account, so the server gives it the default
+/// The gap the reconciliation notes names no account, so the server gives it the default
 /// one. Driven through the real write — `ReconcileAccountsFlow` → `TransactionService` → `APIClient` —
 /// down to the bytes of the request: an explicit null would keep the gap off every account.
-@Suite("CA10: the reconciliation gap goes out without an account key", .serialized)
+@Suite("the reconciliation gap goes out without an account key", .serialized)
 @MainActor
 struct ReconcileAdjustmentRequestTests {
     @Test("the gap's POST body has no account key")

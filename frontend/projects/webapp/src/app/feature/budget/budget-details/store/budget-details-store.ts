@@ -143,11 +143,11 @@ export class BudgetDetailsStore {
 
   readonly #allBudgetsResource = injectBudgetListResource();
 
-  // PUL-12 — savings-goal names, so a saving envelope linked to a goal can show
+  // Savings-goal names, so a saving envelope linked to a goal can show
   // and link to it across the detail surfaces.
   readonly #savingsGoalsResource = injectSavingsGoalListResource();
 
-  // PUL-17 Lot C — cross-month occurrences of a spread group. Suspended (idle)
+  // Cross-month occurrences of a spread group. Suspended (idle)
   // until a `spreadGroupId` is set when the user opens the occurrences panel.
   readonly #spreadGroupId = signal<string | null>(null);
   readonly #spreadOccurrencesResource = cachedResource<
@@ -175,7 +175,7 @@ export class BudgetDetailsStore {
     this.#spreadGroupId.set(spreadGroupId);
   }
 
-  // PUL-17 — single source of the spread occurrences derived view, shared by all
+  // Single source of the spread occurrences derived view, shared by all
   // 5 detail surfaces. Reference = the VIEWED budget period ("Ici" and the
   // position); live = today, payDay-aware (dimming and realization). These are
   // intentionally distinct axes.
@@ -261,7 +261,7 @@ export class BudgetDetailsStore {
   /**
    * Next CALENDAR month relative to the current budget (with year rollover).
    * Distinct from `nextBudgetId`, which is the next budget in the sorted list.
-   * Used to gate the "report to next month" action (PUL-22, CA5): postponing
+   * Used to gate the "report to next month" action: postponing
    * requires that the target month's budget already exists.
    */
   readonly #nextCalendarMonth = computed<BudgetPeriod | null>(() => {
@@ -320,7 +320,7 @@ export class BudgetDetailsStore {
     };
   });
 
-  // PUL-361 — only a month AFTER the live payday-aware period can be deleted.
+  // Only a month AFTER the live payday-aware period can be deleted.
   // The server owns the rule (409 otherwise); this only decides whether the
   // action is offered.
   readonly isViewedMonthFuture = computed(() => this.#monthsAhead() > 0);
@@ -341,7 +341,7 @@ export class BudgetDetailsStore {
     return Math.max(0, moneyDifference(0, remaining));
   });
 
-  // PUL-292 — origin month label (month − 1, with year rollover) shared by every
+  // Origin month label (month − 1, with year rollover) shared by every
   // "Remettre sur ton épargne" line of the viewed budget: they all repay a pioche
   // taken the month before.
   readonly savingsWithdrawalOriginLabel = computed<string>(() => {
@@ -544,7 +544,7 @@ export class BudgetDetailsStore {
     });
   }
 
-  // PUL-17 — a spread fans out across N months, possibly created on the way, so
+  // A spread fans out across N months, possibly created on the way, so
   // there is no edit to show on this one before the refresh.
   async createBudgetLineSpread(
     input: BudgetLineSpreadCreate,
@@ -555,7 +555,7 @@ export class BudgetDetailsStore {
     return data;
   }
 
-  // PUL-292 — the pioche couple fans out across M and M+1, like the spread.
+  // The pioche couple fans out across M and M+1, like the spread.
   async createSavingsWithdrawal(
     input: BudgetLineSavingsWithdrawalCreate,
   ): Promise<BudgetLineSavingsWithdrawalResponse['data']> {
@@ -565,7 +565,7 @@ export class BudgetDetailsStore {
     return data;
   }
 
-  // PUL-25 — a bank-statement import creates N free Réels server-side, all or
+  // A bank-statement import creates N free Réels server-side, all or
   // nothing. The caller needs the refusal code (a stale preview is recovered
   // differently from a plain failure), so this one keeps it.
   async importTransactions(
@@ -606,7 +606,7 @@ export class BudgetDetailsStore {
     });
   }
 
-  // PUL-17 v1.1 — the server redistributes the total of an EXISTING prévision or
+  // The server redistributes the total of an EXISTING prévision or
   // free transaction over N months, then DELETES the source.
   async spreadExistingBudgetLine(
     id: string,
@@ -670,7 +670,7 @@ export class BudgetDetailsStore {
     await this.#send('Budget line delete failed', {
       request: this.#budgetApi.deleteBudgetLine$(id),
       edit: (month) => {
-        // Freed movements keep the account of the prévision they leave (CA46).
+        // Freed movements keep the account of the prévision they leave.
         const accountId =
           month.budgetLines.find((line) => line.id === id)?.accountId ?? null;
         return {

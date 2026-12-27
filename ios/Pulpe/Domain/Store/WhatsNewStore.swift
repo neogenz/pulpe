@@ -11,7 +11,7 @@ import OSLog
 /// disrupt a working app.
 @Observable @MainActor
 final class WhatsNewStore {
-    /// Last iOS version shipped before PUL-186 started persisting a seen marker.
+    /// Last iOS version shipped before the app persisted a seen marker.
     static let migrationBaselineVersion = "1.0.4"
 
     private(set) var entries: [WhatsNewEntry] = []
@@ -53,9 +53,9 @@ final class WhatsNewStore {
         if let persistedVersion = flagsStore.lastSeenVersion {
             lastSeenVersion = persistedVersion
         } else if flagsStore.wasInstalledBeforeWhatsNew {
-            // Existing installations predate the PUL-186 key. Start from the
+            // Existing installations predate the seen marker. Start from the
             // last marketing version released before the feature, so the first
-            // PUL-186-capable update is not mistaken for a fresh installation.
+            // update that has it is not mistaken for a fresh installation.
             lastSeenVersion = Self.migrationBaselineVersion
         } else {
             // Defensive fallback for injected/custom flag stores. Production's

@@ -253,7 +253,7 @@ export interface AllocatedTransactionsDialogResult {
           </div>
         }
 
-        <!-- PUL-17 — spread occurrences (when this line is part of a spread) -->
+        <!-- Spread occurrences, when this line is part of a spread -->
         @if (data.budgetLine.spreadGroupId) {
           <mat-divider />
           <div class="flex items-center gap-2">
@@ -333,7 +333,7 @@ export class AllocatedTransactionsDialog {
     ),
   );
 
-  // PUL-12 — the savings goal this envelope is linked to, resolved from the
+  // The savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.
   protected readonly linkedGoal = computed<{ id: string; name: string } | null>(
     () => {

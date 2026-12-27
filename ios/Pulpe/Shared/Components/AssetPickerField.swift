@@ -102,7 +102,7 @@ struct AccountChoiceSections: View {
     }
 }
 
-/// An Épargne paid into a separated account with no goal is probably a Dépense (CA10): offers to
+/// An Épargne paid into a separated account with no goal is probably a Dépense: offers to
 /// change its nature, which keeps the amount, the « Compte » and the account « d'en face ».
 struct ExpenseSuggestion: View {
     let kind: TransactionKind

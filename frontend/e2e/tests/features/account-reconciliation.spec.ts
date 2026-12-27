@@ -116,7 +116,7 @@ const VIEWPORTS = [
 const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
 // About what Safari leaves on an iPhone SE once its bars are drawn.
 const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
-// The sizes PUL-398 requires the guide to fit.
+// The guide must fit each of these without a scroll.
 const GUIDE_VIEWPORTS = [
   ...VIEWPORTS,
   { name: 'laptop', width: 1280, height: 720 },

@@ -15,7 +15,7 @@ export interface SpreadSource {
 }
 
 /**
- * Total-preserving redistribution (PUL-17 v1.1): splits the source total over
+ * Total-preserving redistribution: splits the source total over
  * the requested months so Σ === T to the cent, remainder on the earliest ones.
  * The first month must be the source's own (M0): forward-only, a closed month is
  * never rewritten. The request schemas guarantee unique months, at least two.

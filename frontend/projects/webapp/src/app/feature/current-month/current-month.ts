@@ -192,7 +192,7 @@ type UndoableAction =
             data-tour="dashboard-hero"
           />
 
-          <!-- PUL-306: says why recording the first expense matters, right
+          <!-- Says why recording the first expense matters, right
                under the figure it keeps true. The first entry retires it. -->
           @if (showFirstExpenseInvite()) {
             <pulpe-state-card

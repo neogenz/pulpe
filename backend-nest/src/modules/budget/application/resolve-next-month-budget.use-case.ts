@@ -22,7 +22,7 @@ export class ResolveNextMonthBudgetUseCase {
   /**
    * Resolve the `{month, year}` immediately following the given source budget
    * (same December → January rollover), regardless of whether that month has a
-   * budget yet — the caller provisions it if needed (PUL-292). Throws NOT_FOUND
+   * budget yet — the caller provisions it if needed. Throws NOT_FOUND
    * when the source budget does not exist or is not the user's.
    */
   async findNextMonthPeriod(

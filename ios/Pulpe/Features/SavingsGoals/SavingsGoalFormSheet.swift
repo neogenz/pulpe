@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Create / edit a savings goal (PUL-12). `goal == nil` → create.
-/// Target amount is in the account currency (no currency selector in v1, CA27).
+/// Create / edit a savings goal. `goal == nil` → create.
+/// Target amount is in the account currency (no currency selector in v1).
 struct SavingsGoalFormSheet: View {
     let goal: SavingsGoal?
     private let onUpdate: ((SavingsGoalUpdate) -> Void)?
@@ -25,7 +25,7 @@ struct SavingsGoalFormSheet: View {
     @State private var isLoading = false
     @State private var error: Error?
     @State private var submitSuccessTrigger = 0
-    // PUL-285 CA6 — opt-in « décomposer en mensualités », création uniquement.
+    // Opt-in « décomposer en mensualités », création uniquement.
     @State private var decomposeEnabled = true
     @State private var monthlyContributionOverride: Decimal?
     @FocusState private var focusedField: AmountDescriptionField?
@@ -130,7 +130,7 @@ struct SavingsGoalFormSheet: View {
         .accessibilityIdentifier("savingsGoalNameField")
     }
 
-    /// Montant de départ (PUL-293): already saved, so the plan only covers what is left.
+    /// Montant de départ: already saved, so the plan only covers what is left.
     private var initialAmountField: some View {
         inlineAmountRow(AppLocale.string("Montant de départ"), value: $initialAmount, style: .startAmount)
     }

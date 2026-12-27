@@ -6,7 +6,7 @@ import {
 } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
-// create_budget_lines_spread — p_lines JSONB item shape (PUL-17 fan-out).
+// create_budget_lines_spread — p_lines JSONB item shape.
 //
 // One item = one tranche → one budget_line row. `amount` / `original_amount`
 // are AES-256-GCM ciphertexts produced via ENCRYPTION_PORT (stored as-is by the
@@ -46,7 +46,7 @@ export const SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE =
   'Spread source unavailable';
 
 // Exact message the spread RPC RAISEs (P0001) when `p_spread_group_id` already
-// has rows — the idempotency guard (PUL-17). A retry that replays the SAME
+// has rows — the idempotency guard. A retry that replays the SAME
 // client-supplied key trips this instead of inserting a duplicate group. Mirrored
 // verbatim by create_budget_lines_spread and pinned by its SQL test;
 // the repository matches on it to raise a typed ClientKeyAlreadyUsedError so the

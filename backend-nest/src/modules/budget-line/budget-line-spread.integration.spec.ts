@@ -14,7 +14,7 @@ import type { BudgetLineCreateInput } from './domain/budget-line.entity';
 const logger = createMockPinoLogger();
 
 /**
- * PUL-17 — the ERROR-DETECTION SEAM of the spread idempotency guard, end-to-end
+ * The ERROR-DETECTION SEAM of the spread idempotency guard, end-to-end
  * against real local Supabase.
  *
  * The unit suites prove each link in ISOLATION with mocks: the SQL test proves the
@@ -113,7 +113,7 @@ describeWithDatabase(
       ).rejects.toBeInstanceOf(ClientKeyAlreadyUsedError);
     });
 
-    // PUL-286 — the guard under REAL concurrency, not just the sequential replay
+    // The guard under REAL concurrency, not just the sequential replay
     // case above (group pre-seeded, single call). Two parallel RPC calls race on a
     // FRESH group id: the advisory xact lock must serialize them so exactly one
     // fans out and the other trips the EXISTS guard after the winner commits. A
@@ -184,7 +184,7 @@ describeWithDatabase(
 );
 
 /**
- * PUL-287 review finding — the horizon guard on the SPREAD path was only proven
+ * The horizon guard on the SPREAD path was only proven
  * by reading the `enforce_savings_goal_line_link` trigger and the repository's error
  * mapping in isolation. This closes the gap end-to-end against the real
  * `create_budget_lines_spread` RPC: seeds a dated goal whose horizon falls

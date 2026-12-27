@@ -14,7 +14,7 @@ Le code applicatif vit dans [`projects/webapp/src/app/`](projects/webapp/src/app
 - [`ui/`](projects/webapp/src/app/ui/) : présentation générique sans logique métier.
 
 `eslint-plugin-boundaries` applique les dépendances entre couches. Les détails utiles à
-l'édition sont chargés depuis `.claude/rules/00-architecture/layer-*.md`.
+l'édition sont chargés depuis `.claude/rules/00-architecture/frontend-layers.md`.
 
 ## Développement
 

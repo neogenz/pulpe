@@ -3,7 +3,7 @@ import type { SavingsGoal, SavingsGoalProgress } from 'pulpe-shared';
 import { mockJson } from '../../utils/api';
 
 /**
- * PUL-293: "Montant de départ" (initial amount) on a savings goal.
+ * "Montant de départ" (initial amount) on a savings goal.
  * Drives the create dialog and the detail page with mocked routes — no live
  * backend: the local DB may be reset by another agent at any time.
  */
@@ -12,7 +12,7 @@ const CREATE_GOAL_ID = '00000000-0000-4000-a000-000000000501';
 const DETAIL_GOAL_ID = '00000000-0000-4000-a000-000000000502';
 const USER_ID = '00000000-0000-4000-a000-000000000201';
 
-test.describe('Savings goal initial amount (PUL-293)', () => {
+test.describe('Savings goal initial amount', () => {
   test('keeps the empty initial amount label clear of its suffix on mobile', async ({
     authenticatedPage: page,
   }) => {

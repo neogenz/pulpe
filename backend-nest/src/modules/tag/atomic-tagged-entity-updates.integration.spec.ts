@@ -49,7 +49,7 @@ async function callUpdate(
   });
 }
 
-describeWithDatabase('PUL-18 atomic tagged entity updates', (db) => {
+describeWithDatabase('atomic tagged entity updates', (db) => {
   let owner: DatabaseUser;
   let other: DatabaseUser;
 

@@ -68,7 +68,7 @@ describe('SupabaseBudgetLineRepository', () => {
     ['delete', '08006', '', 500, 'ERR_BUDGET_LINE_DELETE_FAILED'],
     ['update', '23505', '', 409, 'ERR_BUDGET_LINE_ALREADY_EXISTS'],
     ['update', '42000', '', 500, 'ERR_BUDGET_LINE_UPDATE_FAILED'],
-    // CA25: the account of a line cannot be the asset it feeds.
+    // The account of a line cannot be the asset it feeds.
     ['update', '23514', ACCOUNT_IS_ASSET, 400, 'ERR_BUSINESS_RULE_VIOLATION'],
     [
       'update',
@@ -323,7 +323,7 @@ describe('SupabaseBudgetLineRepository', () => {
         { name: 'Updated', amount: 'enc:900' },
       ],
       ['the tags alone', {}, {}],
-      ['a cleared account (CA26)', { accountId: null }, { account_id: null }],
+      ['a cleared account', { accountId: null }, { account_id: null }],
     ])('sends %s in one RPC', async (_, patch, written) => {
       const update = query(row(RENT_ROW));
       const { repo } = setup({ 'rpc:update_budget_line_with_tags': [update] });

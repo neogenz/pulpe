@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot C — the `GET /budget-lines/spread/:id` contract as exercised by
+/// The `GET /budget-lines/spread/:id` contract as exercised by
 /// `BudgetLineService.getSpreadOccurrences`. Drives a test-configured `APIClient`
 /// over the real decode path, asserting:
 ///   - the request is a GET on `/budget-lines/spread/{id}`,

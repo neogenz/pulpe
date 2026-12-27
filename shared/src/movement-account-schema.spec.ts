@@ -15,7 +15,7 @@ import {
 } from '../schemas.js';
 import { aTransaction, refusals } from './test-helpers.js';
 
-// PUL-378: the account of a movement is optional everywhere, so a client or a
+// The account of a movement is optional everywhere, so a client or a
 // backend deployed before it keeps working.
 const ID = '550e8400-e29b-41d4-a716-446655440000';
 const COMPTE_COURANT = '550e8400-e29b-41d4-a716-446655440001';
@@ -77,7 +77,7 @@ const writes: [string, z.ZodType, Record<string, unknown>][] = [
   ['template line update', templateLineUpdateSchema, { amount: 1500 }],
 ];
 
-describe('account of a movement on write contracts (PUL-378)', () => {
+describe('account of a movement on write contracts', () => {
   it.each(writes)(
     '%s: an old payload without the account parses',
     (_, schema, payload) => {
@@ -105,7 +105,7 @@ describe('account of a movement on write contracts (PUL-378)', () => {
   );
 });
 
-describe('account of a movement on responses (PUL-378)', () => {
+describe('account of a movement on responses', () => {
   const responses: [string, z.ZodType, Record<string, unknown>][] = [
     [
       'budget line',
@@ -172,7 +172,7 @@ describe('account of a movement on responses (PUL-378)', () => {
   );
 });
 
-describe('counterpart assetId on transaction contracts (PUL-396)', () => {
+describe('counterpart assetId on transaction contracts', () => {
   const TROISIEME_PILIER = '550e8400-e29b-41d4-a716-446655440002';
   const SAVINGS_GOAL = '550e8400-e29b-41d4-a716-446655440003';
 

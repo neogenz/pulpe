@@ -55,7 +55,7 @@ function setup(accounts: NamedSideAccount[]) {
   return { useCase, repo };
 }
 
-describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
+describe('ListEarlierSeparatedMovementsUseCase', () => {
   it('reads the separated movements of the earlier budgets only', async () => {
     const { useCase, repo } = setup([
       side('courant', 'Compte courant', false),

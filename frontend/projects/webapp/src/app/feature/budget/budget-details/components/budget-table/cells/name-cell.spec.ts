@@ -96,7 +96,7 @@ describe('NameCell', () => {
     expect(icons()).toContain('lock');
   });
 
-  describe('savings-goal source (PUL-329)', () => {
+  describe('savings-goal source', () => {
     const LONG_NAME =
       'Objectif de rénovation complète de la cuisine et de la salle de bain';
 

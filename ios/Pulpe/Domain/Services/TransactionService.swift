@@ -35,7 +35,7 @@ actor TransactionService: TransactionServicing {
 
     // MARK: - CRUD Operations
 
-    /// Whether the account has recorded at least one transaction, in any budget (PUL-306)
+    /// Whether the account has recorded at least one transaction, in any budget
     func hasAnyTransaction() async throws -> Bool {
         let response: TransactionExistsResponse = try await apiClient.request(.transactionsExists, method: .get)
         return response.hasTransaction
@@ -58,8 +58,8 @@ actor TransactionService: TransactionServicing {
         try await apiClient.requestVoid(.transaction(id: id), method: .delete)
     }
 
-    /// Lisse une transaction libre EXISTANTE en préservant son total (PUL-17
-    /// v1.1). Le serveur lit le total T, le redistribue en T/N sur les `periods`,
+    /// Lisse une transaction libre EXISTANTE en préservant son total.
+    /// Le serveur lit le total T, le redistribue en T/N sur les `periods`,
     /// puis supprime la transaction source — une seule transaction. Retourne les
     /// `budget_line` créées (les occurrences sont des prévisions, pas des réels).
     func spreadExistingTransaction(
@@ -80,7 +80,7 @@ actor TransactionService: TransactionServicing {
         try await apiClient.request(.transactionToggle(id: id), method: .post)
     }
 
-    /// Move an unchecked transaction to next month's budget (PUL-22). Returns
+    /// Move an unchecked transaction to next month's budget. Returns
     /// the moved transaction; the backend's extra `sourceBudgetId`/
     /// `targetBudgetId` fields are ignored by `Codable`.
     func postpone(id: String) async throws -> Transaction {

@@ -1,4 +1,4 @@
--- PUL-329 — guards of the savings-goal withdrawal RPCs and of the source link.
+-- Guards of the savings-goal withdrawal RPCs and of the source link.
 --
 -- Amounts stay ciphertexts, so PostgreSQL never recomputes the balance. What
 -- it must guarantee is proven here: ownership, shape of a linked income,

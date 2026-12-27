@@ -1,6 +1,6 @@
 import Foundation
 
-/// One materialized occurrence of a "Lisser" expense (PUL-17, Lot C).
+/// One materialized occurrence of a "Lisser" expense.
 ///
 /// Returned by `GET /budget-lines/spread/:id`: every budget line that shares the
 /// spread group, flattened with its host budget's `month`/`year` so the
@@ -12,7 +12,7 @@ struct SpreadOccurrence: Decodable, Identifiable, Sendable {
     let year: Int
     let amount: Decimal
     let checkedAt: Date?
-    /// Réalisé (PUL-17 tracker): `consumed` = Σ of this occurrence's
+    /// Réalisé: `consumed` = Σ of this occurrence's
     /// sub-transactions (decrypted server-side); `transactionCount` lets the
     /// client pick consommé vs prévu.
     let consumed: Decimal

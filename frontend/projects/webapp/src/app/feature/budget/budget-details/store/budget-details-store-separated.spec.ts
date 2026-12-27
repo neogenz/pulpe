@@ -21,7 +21,7 @@ const BUDGET = 'budget-novembre';
 const DUPONT = '00000000-0000-4000-8000-000000000d01';
 const COMPTE = '00000000-0000-4000-8000-000000000b01';
 
-// The ticket's data set: a Salaire of 6 000 on the budget side; on Chantier
+// A Salaire of 6 000 on the budget side; on Chantier
 // Dupont a Menuisier 5 000 and an Acompte 10 000 (checked), a Carreleur 3 000
 // not checked.
 const salaire = createMockBudgetLine({
@@ -122,14 +122,14 @@ describe('BudgetDetailsStore - separated accounts', () => {
     await createStore();
   });
 
-  it('CA11: a section totals its movements, a prévision counting its amount', () => {
+  it('a section totals its movements, a prévision counting its amount', () => {
     const [section] = store.separatedSections();
     expect(section.accountName).toBe('Chantier Dupont');
     expect(section.income).toBe(10000);
     expect(section.expenses).toBe(8000);
   });
 
-  it('CA8, CA9: the budget figures ignore the section', () => {
+  it('the budget figures ignore the section', () => {
     expect(store.financialTotals().remaining).toBe(6000);
     expect(store.filteredBudgetLines().map((line) => line.id)).toEqual([
       'salaire',
@@ -137,7 +137,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.filteredTransactions()).toEqual([]);
   });
 
-  it('CA30: the count to check includes the movements of the sections', async () => {
+  it('the count to check includes the movements of the sections', async () => {
     // Salaire and Carreleur are unchecked, Menuisier and Acompte checked.
     expect(store.totalItemsCount()).toBe(4);
     expect(store.checkedItemsCount()).toBe(2);
@@ -182,7 +182,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     }
   });
 
-  it('CA11: checking a line of a section works from the section', async () => {
+  it('checking a line of a section works from the section', async () => {
     toggleBudgetLineCheck$.mockReturnValue(
       of({ data: { ...carreleur, checkedAt: '2026-11-12T10:00:00.000Z' } }),
     );
@@ -196,7 +196,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.financialTotals().remaining).toBe(6000);
   });
 
-  it('CA29: deleting a separated prévision keeps its freed real on the account', async () => {
+  it('deleting a separated prévision keeps its freed real on the account', async () => {
     const real = createMockTransaction({
       id: 'carreleur-real',
       budgetId: BUDGET,

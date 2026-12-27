@@ -4,7 +4,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 /**
- * PUL-329 — d'où vient l'argent d'un revenu financé par un objectif d'épargne.
+ * D'où vient l'argent d'un revenu financé par un objectif d'épargne.
  *
  * Deux états, jamais un troisième : le lien est ACTIF (identifiant + nom) ou
  * CASSÉ (nom seul, l'objectif a été supprimé). Le lien cassé reste neutre —
@@ -12,7 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
  * l'histoire. La navigation appartient à l'appelant : les listes compactes
  * affichent l'origine, seul le détail la rend cliquable.
  *
- * Ne pas confondre avec `SavingsWithdrawalBadge` (PUL-292), qui marque une
+ * Ne pas confondre avec `SavingsWithdrawalBadge`, qui marque une
  * pioche remboursée le mois suivant.
  *
  * Le texte visible EST le nom accessible : un `<span>` générique ne peut pas

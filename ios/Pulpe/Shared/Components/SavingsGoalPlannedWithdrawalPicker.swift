@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Which goal an income FORECAST announces a withdrawal from (PUL-329 v2).
+/// Which goal an income FORECAST announces a withdrawal from.
 ///
 /// Presented by `SavingsGoalPickerField` in `.plannedWithdrawal` mode; split into
 /// its own file because that one is already at its length budget.

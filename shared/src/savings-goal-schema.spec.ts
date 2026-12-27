@@ -39,7 +39,7 @@ function isoDateOffsetMonths(months: number): string {
     .slice(0, 10);
 }
 
-describe('PUL-329 — savingsGoalPlannedWithdrawalSchema', () => {
+describe('savingsGoalPlannedWithdrawalSchema', () => {
   const plannedWithdrawal = {
     budgetLineId: UUID,
     budgetId: UUID_2,
@@ -68,7 +68,7 @@ describe('PUL-329 — savingsGoalPlannedWithdrawalSchema', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalCreateSchema', () => {
+describe('savingsGoalCreateSchema', () => {
   const base = {
     name: 'Vacances 2027',
     targetAmount: 3000,
@@ -136,7 +136,7 @@ describe('PUL-12 — savingsGoalCreateSchema', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalSchema (read) drops priority', () => {
+describe('savingsGoalSchema (read) drops priority', () => {
   test('parses a row without priority', () => {
     const now = new Date().toISOString();
     const result = savingsGoalSchema.safeParse({
@@ -156,7 +156,7 @@ describe('PUL-12 — savingsGoalSchema (read) drops priority', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalUpdateSchema keeps PATCH semantics', () => {
+describe('savingsGoalUpdateSchema keeps PATCH semantics', () => {
   test('does not default status to ACTIVE on partial updates', () => {
     const result = savingsGoalUpdateSchema.safeParse({ name: 'Maison bis' });
     expect(result.success).toBe(true);
@@ -183,7 +183,7 @@ describe('PUL-12 — savingsGoalUpdateSchema keeps PATCH semantics', () => {
   });
 });
 
-describe('PUL-314 — optional savings interval contract', () => {
+describe('optional savings interval contract', () => {
   test('accepts a creation with only the required name', () => {
     const result = savingsGoalCreateSchema.safeParse({ name: 'Matelas' });
 
@@ -340,7 +340,7 @@ describe('PUL-314 — optional savings interval contract', () => {
   });
 });
 
-describe('PUL-293 — savingsGoalCreateSchema.initialAmount', () => {
+describe('savingsGoalCreateSchema.initialAmount', () => {
   const base = {
     name: 'Vacances 2027',
     targetAmount: 3000,
@@ -381,7 +381,7 @@ describe('PUL-293 — savingsGoalCreateSchema.initialAmount', () => {
   });
 });
 
-describe('PUL-293 — savingsGoalUpdateSchema.initialAmount', () => {
+describe('savingsGoalUpdateSchema.initialAmount', () => {
   test('accepts an absent initialAmount (PATCH semantics: not sent = unchanged)', () => {
     const result = savingsGoalUpdateSchema.safeParse({ name: 'Maison bis' });
     expect(result.success).toBe(true);
@@ -402,7 +402,7 @@ describe('PUL-293 — savingsGoalUpdateSchema.initialAmount', () => {
   });
 });
 
-describe('PUL-293 — savingsGoalProgressSchema.initialAmount default', () => {
+describe('savingsGoalProgressSchema.initialAmount default', () => {
   const validProgress = {
     goalId: UUID,
     status: 'ACTIVE' as const,
@@ -440,7 +440,7 @@ describe('PUL-293 — savingsGoalProgressSchema.initialAmount default', () => {
   });
 });
 
-describe('PUL-319 — savings goal deletion contract', () => {
+describe('savings goal deletion contract', () => {
   const now = new Date().toISOString();
   const emptyRevision = {
     templateLines: [],
@@ -555,7 +555,7 @@ describe('PUL-319 — savings goal deletion contract', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
+describe('savingsGoalPlanApplySchema final contract', () => {
   test('accepts a signed plan-only withdrawal while keeping contribution amounts non-negative', () => {
     const withdrawal = savingsGoalPlanApplySchema.safeParse({
       planWithdrawalAdjustments: [{ month: 9, year: 2026, amount: -4500 }],
@@ -658,7 +658,7 @@ describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
   });
 });
 
-describe('PUL-12 — template line schemas carry savingsGoalId', () => {
+describe('template line schemas carry savingsGoalId', () => {
   const line = {
     name: 'Épargne',
     amount: 200,

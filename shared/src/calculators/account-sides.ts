@@ -1,6 +1,6 @@
 /**
  * @fileoverview Which side of the month a movement is on, and which accounts
- * a list offers (PUL-388). One rule decides the side: the movement's
+ * a list offers. One rule decides the side: the movement's
  * « Compte ». A separated account puts it outside every budget total; a real
  * attached to a prévision follows its prévision's account; no account keeps it
  * in the budget.
@@ -53,7 +53,7 @@ export type AccountListRequest =
   | { list: 'transferFrom'; selectedId?: string | null }
   /**
    * « Vers »: my own accounts of the same currency as « De »; both sides when
-   * `allowCrossSide` is true (creation, PUL-396), same side otherwise (editing
+   * `allowCrossSide` is true (creation), same side otherwise (editing
    * an existing `asset_transfer`).
    */
   | {
@@ -62,7 +62,7 @@ export type AccountListRequest =
       selectedId?: string | null;
       allowCrossSide?: boolean;
     }
-  /** « Cet argent est sur un de tes comptes ? » (CA13), on a new account. */
+  /** « Cet argent est sur un de tes comptes ? », on a new account. */
   | {
       list: 'creationSource';
       currency: SupportedCurrency;
@@ -71,7 +71,7 @@ export type AccountListRequest =
       value: number;
     }
   /**
-   * « Son argent est sur » (PUL-388): the budget's own accounts a separated
+   * « Son argent est sur »: the budget's own accounts a separated
    * account's money can be on. `accountId` is absent on a creation.
    */
   | {
@@ -81,7 +81,7 @@ export type AccountListRequest =
       selectedId?: string | null;
     };
 
-/** « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ». */
+/** « Comparer avec mes comptes »: its balance lines and « Choisir ». */
 export interface ReconcileListRequest {
   list: 'reconcile';
   /** The budget currency. */
@@ -180,10 +180,10 @@ export function splitBySide<
 /**
  * What a list offers. « Compte »: the budget's own and owe accounts, then the
  * separated ones; an archived account only when it is the stored choice, in
- * its own group (CA18). « Compte par défaut »: the budget's accounts only,
- * never a separated one (CA5). The comparison: its balance lines are the
+ * its own group. « Compte par défaut »: the budget's accounts only,
+ * never a separated one. The comparison: its balance lines are the
  * budget's active accounts in the budget currency, and « Choisir » the
- * separated own ones, active, in that currency (PUL-391 CA1, CA7).
+ * separated own ones, active, in that currency.
  */
 export function accountChoices<A extends SideAccount>(
   accounts: readonly A[],
@@ -478,7 +478,7 @@ export function isAccountOffered(
   );
 }
 
-/** « Noter un virement » on this account (CA1, CA5, CA7). */
+/** « Noter un virement » on this account. */
 export function offersTransfer(
   accounts: readonly SideAccount[],
   accountId: string,
@@ -500,7 +500,7 @@ export type TransferToHint =
   | { kind: 'separatedNotOffered' }
   | { kind: 'budgetNotOffered' };
 
-/** True when « De » and « Vers » sit on opposite sides (budget ↔ separated, PUL-396). */
+/** True when « De » and « Vers » sit on opposite sides (budget ↔ separated). */
 export function isCrossSideTransfer(
   accounts: readonly SideAccount[],
   fromId: string | null | undefined,
@@ -516,7 +516,7 @@ export function isCrossSideTransfer(
   );
 }
 
-/** The sentence under « Vers » (CA4 to CA7), `null` without one. */
+/** The sentence under « Vers », `null` without one. */
 export function transferToHint(
   accounts: readonly SideAccount[],
   fromId: string | null,
@@ -545,9 +545,9 @@ export function transferToHint(
 }
 
 /**
- * « Vers » after « De » changed: « De » picked as « Vers » swaps them (CA4),
+ * « Vers » after « De » changed: « De » picked as « Vers » swaps them,
  * else the current « Vers » while the new list offers it (the stored one only
- * while « De » is the stored « De »), else the only account offered (CA2).
+ * while « De » is the stored « De »), else the only account offered.
  */
 export function keptTransferTo(
   accounts: readonly SideAccount[],

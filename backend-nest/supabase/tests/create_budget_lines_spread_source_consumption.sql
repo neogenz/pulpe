@@ -1,4 +1,4 @@
--- Regression test for PUL-17 source-backed spread atomicity.
+-- Atomicity of a spread that consumes its source.
 -- A consumed source must make a retry fail before any second fan-out is inserted,
 -- and callers must not provide both source kinds in one request. A source
 -- without target lines or owned by another person is refused, and a spread
@@ -222,7 +222,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: cross-user spread inserted % line(s)', v_count;
   END IF;
 
-  -- PUL-17 idempotency: the SOURCELESS additive create flow has no source DELETE
+  -- Idempotency: the SOURCELESS additive create flow has no source DELETE
   -- to serialize on, so the dup-group guard is what makes a retry safe. Replaying
   -- the SAME spread_group_id (no source) must RAISE 'Spread group already exists'
   -- and leave the group untouched (still 1 line) — the application catches this

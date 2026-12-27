@@ -165,8 +165,8 @@ describe('SupabaseAssetRepository', () => {
     }
 
     it('reads every movement in one call and hangs the checked movements on their prévision', async () => {
-      // « Courses » 400 on the Compte courant, unchecked, with 120 checked
-      // (CA17), and the imprévu « Restaurant » 80 (CA5).
+      // « Courses » 400 on the Compte courant, unchecked, with 120 checked,
+      // and the imprévu « Restaurant » 80.
       const rpc = query(
         row([
           movementRow('line', 'courses', 400, {
@@ -215,7 +215,7 @@ describe('SupabaseAssetRepository', () => {
       ]);
     });
 
-    it('keeps free movements linked by asset_id alone (account_id null) (PUL-396)', async () => {
+    it('keeps free movements linked by asset_id alone (account_id null)', async () => {
       const rpc = query(
         row([
           movementRow('free', 'versement', 500, {
@@ -397,7 +397,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('reads the prévisions of the asset with all their movements, and its free movements, checked or not', async () => {
       // « Courses » 400 on the Compte courant, 450 of movements of which 100
-      // checked (CA5), an Épargne 500 to it, and « Pharmacie » 40 (CA9).
+      // checked, an Épargne 500 to it, and « Pharmacie » 40.
       const lines = query(
         row([
           {
@@ -507,7 +507,7 @@ describe('SupabaseAssetRepository', () => {
         ['monthly_budget.user_id', 'user-1'],
       ];
       // Without `!inner` the budget filters only empty the embed and every
-      // month's rows come back (CA4: « Impôts » of December would count).
+      // month's rows come back (« Impôts » of December would count).
       const innerBudget = 'monthly_budget!inner(month, year, user_id)';
       expect(lines.argsOf('select')[0]?.[0]).toContain(innerBudget);
       expect(free.argsOf('select')[0]?.[0]).toContain(innerBudget);
@@ -674,7 +674,7 @@ describe('SupabaseAssetRepository', () => {
       ]);
     });
 
-    it('opens a funded account at 0 with its encrypted creation line, in the same call (CA11)', async () => {
+    it('opens a funded account at 0 with its encrypted creation line, in the same call', async () => {
       const create = query(row(assetRow('new')));
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [create],
@@ -696,7 +696,7 @@ describe('SupabaseAssetRepository', () => {
       });
     });
 
-    it('sends the Dépense budget and the holding account when given (PUL-393, PUL-391)', async () => {
+    it('sends the Dépense budget and the holding account when given', async () => {
       const create = query(row(assetRow('new')));
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [create],
@@ -793,7 +793,7 @@ describe('SupabaseAssetRepository', () => {
       );
     });
 
-    it('writes and reads « Son argent est sur », and clears it with null (PUL-391)', async () => {
+    it('writes and reads « Son argent est sur », and clears it with null', async () => {
       const set = query(
         row(
           assetRow('chantier', {
@@ -914,7 +914,7 @@ describe('SupabaseAssetRepository', () => {
     });
   });
 
-  describe('transfers (PUL-393)', () => {
+  describe('transfers', () => {
     const transferRow = (overrides: Record<string, unknown> = {}) => ({
       id: 't1',
       user_id: 'user-1',

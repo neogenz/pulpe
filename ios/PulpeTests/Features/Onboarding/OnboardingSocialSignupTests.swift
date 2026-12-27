@@ -154,9 +154,9 @@ struct OnboardingSocialSignupTests {
         #expect(!state.isFirstNameValid)
     }
 
-    // MARK: - PUL-196: Cross-account draft pollution
+    // MARK: - Cross-account draft pollution
 
-    /// Repro from PUL-196: a previous email signup left a persisted draft on the
+    /// A previous email signup left a persisted draft on the
     /// device. The next OnboardingFlow init for a social user runs
     /// `OnboardingState() → loadFromStorage() → configureSocialUser()`. Without
     /// the draft reset, financial fields from the email user bleed into the
@@ -263,7 +263,7 @@ struct OnboardingFirstNamePersistTests {
         return state
     }
 
-    // MARK: - First-name persist (PUL-344)
+    // MARK: - First-name persist
 
     private enum PersistStubError: Error {
         case failed

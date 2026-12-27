@@ -38,7 +38,7 @@ enum GoalPlanMonthAvailability: Equatable {
     }
 }
 
-/// One month row of « Ton plan » (PUL-12+, pilier B). Cloned from
+/// One month row of « Ton plan ». Cloned from
 /// `SpreadOccurrenceRow`: same grammar as the lissage timeline so there is zero new
 /// language to learn (`docs/SAVINGS.md` §10.1).
 ///
@@ -98,7 +98,7 @@ struct GoalPlanMonthRow: View {
         return nil
     }
 
-    /// PUL-329 v2 — ce que le mois ANNONCE sortir. Somme brute, affichage seul :
+    /// Ce que le mois ANNONCE sortir. Somme brute, affichage seul :
     /// la part déjà réalisée vit dans le stock confirmé et le reliquat est ce que
     /// la projection retranche — la sous-ligne, elle, dit seulement « ce mois
     /// prévoit de sortir 500 ». Rien à éditer : le simulateur n'ajuste que les

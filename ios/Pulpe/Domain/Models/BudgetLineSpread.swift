@@ -1,21 +1,21 @@
 import Foundation
 
 /// Which amount the user typed: a per-month figure (server replicates it) or a
-/// TOTAL the server divides cents-preservingly over the selected months (PUL-17
-/// dual-mode). The raw values are the wire contract — keep 1:1 with the backend.
+/// TOTAL the server divides cents-preservingly over the selected months.
+/// The raw values are the wire contract — keep 1:1 with the backend.
 enum SpreadAmountKind: String, Encodable, Sendable {
     case perMonth
     case total
 }
 
 /// Request body for `POST /budget-lines/spread`. `kind` excludes `.income`
-/// (revenu lissé hors scope V1). Two amount modes share this body (PUL-17 dual):
+/// (revenu lissé hors scope V1). Two amount modes share this body:
 /// - `mode == .perMonth`: `perMonthAmount` set, the server replicates it per month;
 /// - `mode == .total`: `totalAmount` set, the server divides it cents-preservingly.
 /// A single frozen FX trio (figé) covers every month; the `*OriginalAmount` mirror
 /// of the active amount is present only in full-FX (multi-currency) spreads.
 ///
-/// `spreadGroupId` is the client-minted idempotency key (PUL-17): one stable uuid
+/// `spreadGroupId` is the client-minted idempotency key: one stable uuid
 /// per create intent, replayed verbatim on every retry so the server REPLAYS the
 /// existing group instead of duplicating it (cf. docs/SPREAD.md « Idempotence »).
 /// Lowercased to mirror the web's `crypto.randomUUID()` byte-for-byte.
@@ -24,7 +24,7 @@ struct BudgetLineSpreadCreate: Encodable, Sendable {
     let kind: TransactionKind
     var savingsGoalId: String?
     var assetId: String?
-    /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
+    /// Tri-state, see `TransactionCreate.accountId`.
     var accountId: String??
     var mode = SpreadAmountKind.perMonth
     let months: [BudgetPeriod]

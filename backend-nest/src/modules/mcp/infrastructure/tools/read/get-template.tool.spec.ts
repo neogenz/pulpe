@@ -113,7 +113,7 @@ describe('GetTemplateTool', () => {
     expect(text).toContain('Aucun mois créé depuis ce modèle.');
   });
 
-  // CA21, CA32: the separated line is quoted apart, outside the template lines.
+  // The separated line is quoted apart, outside the template lines.
   it('should list the lines of a separated account in their own block', async () => {
     const { text } = await toolFor(
       details({

@@ -1,8 +1,8 @@
 import Foundation
 
 extension MovementSheet {
-    /// Whether an income comes from savings, a goal (PUL-329) or « À remettre »
-    /// (PUL-292), and what that implies for the form. A value type so the rule can be tested on its own.
+    /// Whether an income comes from savings, a goal or « À remettre »,
+    /// and what that implies for the form. A value type so the rule can be tested on its own.
     struct SavingsOriginRule: Equatable {
         let kind: TransactionKind
         let isEnabled: Bool
@@ -12,7 +12,7 @@ extension MovementSheet {
         /// there is nothing to weigh the goal's balance against (RG-009).
         let hasConversionFailed: Bool
         /// Which savings, once the income comes from savings. « À remettre » leaves
-        /// this sheet for the budget page's withdrawal preview (PUL-292).
+        /// this sheet for the budget page's withdrawal preview.
         var origin: SavingsOrigin = .goal
 
         /// Only an income can come out of savings.

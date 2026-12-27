@@ -54,9 +54,9 @@ export function useAccountChoices(
 
 /**
  * The « Compte » of a form. A creation starts on the default account; an edit
- * on the account it already has. `change` is what a PATCH carries (CA26) and
+ * on the account it already has. `change` is what a PATCH carries and
  * `create` what a creation sends: stated once the field is offered, `null` for
- * « Aucun », so the server's default never overrides a choice (CA3). Not
+ * « Aucun », so the server's default never overrides a choice. Not
  * offered, it carries no key: the request is the one from before the feature.
  */
 export function useAccountSelection(

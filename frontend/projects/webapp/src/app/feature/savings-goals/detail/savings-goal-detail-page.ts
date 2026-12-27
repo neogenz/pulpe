@@ -424,7 +424,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             </div>
 
-            <!-- D1 — deadline passed (stays ACTIVE, neutral, actionable) -->
+            <!-- Deadline passed (stays ACTIVE, neutral, actionable) -->
             @if (
               p.targetDate !== null && p.isOverdue && g.status === 'ACTIVE'
             ) {
@@ -442,7 +442,8 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   {{ 'savingsGoals.detail.overdueMessage' | transloco }}
                 </p>
                 <!-- Outlined : un seul bouton primaire par écran (DA §3.5) —
-                         D1 et D2 peuvent coexister, le filled reste au CTA D2. -->
+                         ce bloc et la suggestion d'objectif atteint peuvent
+                         coexister, le filled reste à la suggestion. -->
                 <button
                   matButton="outlined"
                   class="w-fit"
@@ -455,7 +456,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             }
 
-            <!-- D2 — suggest completion (never auto-flipped) -->
+            <!-- Suggest completion (never auto-flipped) -->
             @if (
               p.targetAmount !== null &&
               p.suggestCompletion &&
@@ -513,7 +514,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             }
 
-            <!-- PUL-285 CA8 — advisory: future linked lines of a stopped goal -->
+            <!-- Advisory: future linked lines of a stopped goal -->
             @if (g.status !== 'ACTIVE' && store.futureLines().length > 0) {
               <div
                 class="mt-2 flex flex-col gap-2 rounded-2xl bg-surface-container p-4"
@@ -1086,7 +1087,7 @@ export default class SavingsGoalDetailPage {
   }
 
   /**
-   * PUL-285 CA8 — advisory après l'arrêt d'un objectif : liste les prévisions
+   * Advisory après l'arrêt d'un objectif : liste les prévisions
    * liées futures et applique la décision explicite (figer ou retirer).
    * Aucune écriture sans accord ; fermer le dialog ne change rien (la carte
    * dérivée de l'état serveur reste comme porte de ré-entrée).

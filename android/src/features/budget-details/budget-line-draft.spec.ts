@@ -50,7 +50,7 @@ describe("buildBudgetLineCreate", () => {
     expect(payload).not.toHaveProperty("assetId");
   });
 
-  it("CA13 carries the counterpart once chosen", () => {
+  it("carries the counterpart once chosen", () => {
     const payload = buildBudgetLineCreate(
       {
         ...emptyBudgetLineDraft(),
@@ -132,10 +132,10 @@ describe("buildBudgetLineUpdate", () => {
   });
 });
 
-describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
+describe("buildBudgetLineUpdate counterpart", () => {
   const paid = line({ assetId: COMPTE_COMMUN });
 
-  it("CA14 sends no counterpart for an amount alone", () => {
+  it("sends no counterpart for an amount alone", () => {
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(paid), amount: 1700 },
       paid,
@@ -144,7 +144,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(payload).toEqual({ id: paid.id, amount: 1700 });
   });
 
-  it("CA9 states the kept counterpart when the nature changes", () => {
+  it("states the kept counterpart when the nature changes", () => {
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(paid), kind: "saving" },
       paid,
@@ -158,7 +158,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(budgetLineUpdateSchema.safeParse(payload).success).toBe(true);
   });
 
-  it("CA9 states the clearing when the nature changes and the link goes", () => {
+  it("states the clearing when the nature changes and the link goes", () => {
     const saving = line({ kind: "saving", assetId: LIVRET });
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(saving), kind: "income", assetId: null },
@@ -177,7 +177,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(payload).toEqual({ id: paid.id, assetId: null });
   });
 
-  it("CA13 never sends the origin of a Revenu that stays one", () => {
+  it("never sends the origin of a Revenu that stays one", () => {
     const income = line({ kind: "income", assetId: DUPONT });
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(income), amount: 100, assetId: null },

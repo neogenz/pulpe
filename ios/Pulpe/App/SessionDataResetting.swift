@@ -43,7 +43,7 @@ final class LiveSessionDataResetter: SessionDataResetting {
         tagStore.reset()
         assetStore.reset()
         featureFlagsStore.reset()
-        // App-wide rather than injected: every create surface reports to it (PUL-306).
+        // App-wide rather than injected: every create surface reports to it.
         FirstTransactionTracker.shared.reset()
         ReconcileFreeAccountsStore.shared.clear()
         ReconcileDraftStore.shared.keep(nil)

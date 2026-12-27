@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The preview a planned withdrawal is judged on (PUL-329 v2): the pot's expected
+/// The preview a planned withdrawal is judged on: the pot's expected
 /// balance at the BUDGET's own month, not what it holds today — a retrait planned
 /// for August is judged on August.
 ///

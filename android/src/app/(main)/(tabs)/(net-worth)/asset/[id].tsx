@@ -73,7 +73,7 @@ export default function AssetDetailScreen() {
   );
   const archive = (account: Asset) =>
     archiving.archive(account, () => router.back());
-  // A pointing in a budget only marks this read stale (CA8): coming back here
+  // A pointing in a budget only marks this read stale: coming back here
   // is when it is looked at again.
   useFocusEffect(
     useCallback(() => {
@@ -92,7 +92,7 @@ export default function AssetDetailScreen() {
     archiving.isSuccess ||
     deleteAsset.isPending ||
     deleteAsset.isSuccess;
-  // Archived or deleted elsewhere: the server no longer shows it (CA15).
+  // Archived or deleted elsewhere: the server no longer shows it.
   const isNotFound =
     !isLeaving &&
     history.error instanceof ApiError &&
@@ -169,7 +169,7 @@ export default function AssetDetailScreen() {
         (category) => category.id === asset.categoryId,
       )?.name ?? "";
     const entryDate = formatEntryDate(asset.latestRecordedAt, locale);
-    // Newest first: an entry on top means nothing was checked since (CA10).
+    // Newest first: an entry on top means nothing was checked since.
     const isUntouchedSinceEntry = entries[0]?.type === "snapshot";
     const monthEnd = projection && {
       month: formatMonthName(projection.month, projection.year, locale),

@@ -524,7 +524,7 @@ describe('CreateAllocatedTransactionForm — currency create rules', () => {
   });
 });
 
-// PUL-329 v2 — realizing an announced withdrawal is copying the forecast over:
+// Realizing an announced withdrawal is copying the forecast over:
 // the entry opens prefilled with what is left to take out, next to the goal it
 // will debit. The source is shown, never chosen — the backend inherits it from
 // the line, so this form must not carry it.

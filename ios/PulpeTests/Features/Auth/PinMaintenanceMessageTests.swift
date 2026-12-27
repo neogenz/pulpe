@@ -1,7 +1,7 @@
 @testable import Pulpe
 import Testing
 
-/// PUL-337: a 503 raised during PIN validation must never read as a wrong code.
+/// A 503 raised during PIN validation must never read as a wrong code.
 @Suite(.serialized)
 struct PinMaintenanceMessageTests {
     @Test("Maintenance does not reuse the wrong-code message")

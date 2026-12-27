@@ -4,7 +4,7 @@ import SwiftUI
 /// card on top says what leaving the movement without a prévision costs, then the prévisions
 /// of the same kind in three sections.
 struct MovementLinePicker: View {
-    /// The prévisions of one separated account, listed under its name (CA12).
+    /// The prévisions of one separated account, listed under its name.
     struct SeparatedGroup: Equatable, Identifiable {
         /// The account's id: two accounts may carry the same name.
         let id: String

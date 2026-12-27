@@ -61,7 +61,7 @@ Consequence, and the reason it bites: any correction to the stock has to travel 
 
 ## Why a mirror at all
 
-This is a deliberate break from "the client implements NO formula". The plan simulator gives a live preview while the user drags a slider — a round trip per keystroke is not an option. The mitigation is the pair itself: one tested calculator, one tested Swift twin, and this rule. Same doctrine as PUL-17 / spread.
+This is a deliberate break from "the client implements NO formula". The plan simulator gives a live preview while the user drags a slider — a round trip per keystroke is not an option. The mitigation is the pair itself: one tested calculator, one tested Swift twin, and this rule.
 
 Do not extend the doctrine. A **new** formula belongs server-side unless it must run under the user's finger; only then does it earn a twin, and it earns this rule with it.
 

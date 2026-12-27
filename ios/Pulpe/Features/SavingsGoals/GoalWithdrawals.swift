@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Namespace of the goal's withdrawals as the detail and the history list them
-/// (PUL-329). A withdrawal is a decision, never an anomaly (RG-002): the amount keeps
+/// Namespace of the goal's withdrawals as the detail and the history list them.
+/// A withdrawal is a decision, never an anomaly (RG-002): the amount keeps
 /// its minus sign but the ordinary text colour.
 enum GoalWithdrawals {
     enum PlannedItem: Identifiable {

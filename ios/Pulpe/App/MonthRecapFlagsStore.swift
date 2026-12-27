@@ -1,6 +1,6 @@
 import Foundation
 
-/// The last closed month whose recap the user dismissed, as "YYYY-MM" (PUL-111). One
+/// The last closed month whose recap the user dismissed, as "YYYY-MM". One
 /// value rather than a set: the key moves forward with the calendar, so dismissing
 /// October's recap can never hide November's.
 ///

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Ajuster mon plan » (PUL-12+, pilier C) — the full-height simulation sheet.
+/// « Ajuster mon plan » — the full-height simulation sheet.
 ///
 /// A local sandbox: the compact trajectory chart + editable timeline deform live
 /// (< 16 ms, all client-side — loi de Doherty) while the user drags the global

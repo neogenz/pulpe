@@ -10,13 +10,13 @@ import { buildSpreadTranchesFromSource } from '@modules/budget-line/domain/sprea
 import { TransactionInvariants } from '../domain/transaction.invariants';
 
 /**
- * PUL-17 v1.1 — TOTAL-PRESERVING spread of an existing FREE réel
+ * TOTAL-PRESERVING spread of an existing FREE réel
  * (`POST /transactions/:id/spread`). Redistributes the réel's total `T` into N
  * `one_off` budget-line tranches of `T/N` (Σ === T) across the chosen months
  * (M0 included), then DELETES the réel — the actual is replaced by the
  * amortization plan (product-validated full redistribution).
  *
- * Atomicity (PUL-17 v1.1 Defect 2): the réel deletion is folded INTO the strict
+ * Atomicity: the réel deletion is folded INTO the strict
  * fan-out RPC — insert(N tranches) + delete(réel) are one all-or-nothing
  * transaction. Critical for a RÉEL: delete-then-fanout is NOT a safe fallback (a
  * fan-out failure after delete would LOSE the actual). A failure now leaves the

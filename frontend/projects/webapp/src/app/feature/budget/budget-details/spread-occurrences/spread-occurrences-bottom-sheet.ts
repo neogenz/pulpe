@@ -7,7 +7,7 @@ import { BudgetDetailsStore } from '../store/budget-details-store';
 import { SpreadOccurrencesSection } from './spread-occurrences-section';
 
 /**
- * PUL-17 Lot C — mobile bottom-sheet variant of the spread occurrences view.
+ * Mobile bottom-sheet variant of the spread occurrences view.
  * Thin shell over the shared `pulpe-spread-occurrences-list` (compact density);
  * same data as the desktop side-panel; read-only.
  */

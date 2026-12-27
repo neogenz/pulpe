@@ -291,7 +291,7 @@ describe('fetchBudgets', () => {
 });
 
 describe('fetchMonthMovements', () => {
-  // CA19, CA20: whatever moved on a separated account stays out of the month.
+  // Whatever moved on a separated account stays out of the month.
   it('leaves out a separated account, the reals of its prévisions included', async () => {
     const november = addBudget(2026, 11, null);
     const salary = addLine(november, {

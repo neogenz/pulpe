@@ -88,7 +88,7 @@ struct RootViewSheets: ViewModifier {
 
     /// Drives the what's-new sheet off the store's `isPresented` flag. The setter
     /// funnels every dismissal — including swipe-to-dismiss — through `dismiss()`
-    /// so the last-seen version is persisted on both paths (CA4/CA5).
+    /// so the last-seen version is persisted on both paths.
     private var whatsNewPresentedBinding: Binding<Bool> {
         Binding(
             get: { whatsNewStore.isPresented },
@@ -192,12 +192,12 @@ struct RootViewLifecycle: ViewModifier {
 struct PrivacyShieldOverlay: View {
     var body: some View {
         Rectangle()
-            // Blurred shapes, and no amount readable at the largest text size (PUL-279 CA3):
+            // Blurred shapes, and no amount readable at the largest text size:
             // .ultraThinMaterial blurs less and leaves it legible. No spinner or label.
             .fill(.thinMaterial)
             .ignoresSafeArea()
             // Absorb all touches: while the shield is up the content below must not be
-            // interactive (PUL-279). A full-screen hit-testable shape with no gesture
+            // interactive. A full-screen hit-testable shape with no gesture
             // simply swallows taps/scrolls until the unlock resolves.
             .contentShape(Rectangle())
             .accessibilityHidden(true)

@@ -64,7 +64,7 @@ NavigationLink { destination } label: { content }
 
 ## Animations
 
-- Use `DesignTokens.Animation` springs for all animations, never hard-coded `.easeInOut`
+- Springs and durations come from `DesignTokens.Animation`, never a literal duration in a view
 - `gentleSpring` for soft confirmations, `selectionSpring` for selection changes
 - Always respect `@Environment(\.accessibilityReduceMotion)` for spring/bouncy animations
 
@@ -136,5 +136,5 @@ child extends:
 | Glass on content views | Glass on navigation elements only |
 | `AsyncImage` without caching | `CachedAsyncImage` (`Shared/Components/`) |
 | `DispatchQueue.main.asyncAfter` / `Task.sleep` for animation delay | `withAnimation { } completion: { }` |
-| Hard-coded `.easeInOut(duration:)` | `DesignTokens.Animation` springs |
+| `.easeInOut(duration: 0.3)` | A `DesignTokens.Animation` spring, or its duration tokens |
 | `UIImpactFeedbackGenerator` | `.sensoryFeedback()` modifier |

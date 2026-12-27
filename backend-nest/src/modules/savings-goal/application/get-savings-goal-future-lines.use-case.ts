@@ -9,9 +9,9 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 
 /**
- * PUL-285 CA5 — candidates advisory à l'arrêt de génération : les prévisions
+ * Candidates advisory à l'arrêt de génération : les prévisions
  * liées du cycle courant (payDay-aware) et au-delà, non pointées et non
- * ajustées à la main (CA9). Aucune borne à l'échéance : les lignes générées
+ * ajustées à la main. Aucune borne à l'échéance : les lignes générées
  * après `target_date` sont candidates aussi. Lecture pure — aucune écriture ;
  * la conversion en DTO wire appartient au mapper, au boundary HTTP.
  */

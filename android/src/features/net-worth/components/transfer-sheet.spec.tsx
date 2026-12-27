@@ -184,7 +184,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-describe("noting a transfer (CA2)", () => {
+describe("noting a transfer", () => {
   it("starts on the account it was noted from, with Revolut as Vers when it is the only other CHF account", async () => {
     const { view } = await open({ netWorth: twoBudgetChf() });
 
@@ -224,8 +224,8 @@ describe("noting a transfer (CA2)", () => {
   });
 });
 
-describe("the lists and their sentences (CA4 to CA7)", () => {
-  it("CA4 offers both sides on creation with no side-restriction hint, and swaps when De takes Vers", async () => {
+describe("the lists and their sentences", () => {
+  it("offers both sides on creation with no side-restriction hint, and swaps when De takes Vers", async () => {
     const { view } = await open();
     expect(
       view.queryByText(/Les comptes séparés du budget ne sont pas proposés/),
@@ -249,7 +249,7 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
     ).toBeTruthy();
   });
 
-  it("CA5 offers no account and no way to save when nothing else shares the currency", async () => {
+  it("offers no account and no way to save when nothing else shares the currency", async () => {
     const alone = transferAccounts().filter(
       (account) => account.id === COMPTE_COURANT || account.id === LYON,
     );
@@ -265,7 +265,7 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
     expect(mockCreate.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("CA7 says there is no other account in the currency", async () => {
+  it("says there is no other account in the currency", async () => {
     const { view } = await open({ fromId: LYON });
 
     expect(view.getByText("Aucun autre compte en EUR.")).toBeTruthy();
@@ -275,7 +275,7 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
   });
 });
 
-describe("swapping De and Vers (PUL-409)", () => {
+describe("swapping De and Vers", () => {
   const swap = (view: Awaited<ReturnType<typeof open>>["view"]) =>
     view.getByRole("button", { name: "Inverser De et Vers" });
 
@@ -364,7 +364,7 @@ describe("swapping De and Vers (PUL-409)", () => {
   });
 });
 
-describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
+describe("noting a cross-side transfer (Budget ↔ Separated)", () => {
   it("Budget → Separated: defaults to saving, switches to expense, previews month impact and creates a checked transaction", async () => {
     const { view, onDismiss } = await open();
     await fireEvent.press(view.getByTestId("transfer-to"));
@@ -670,7 +670,7 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
   });
 });
 
-describe("the day (CA10)", () => {
+describe("the day", () => {
   it("cannot go past today", async () => {
     const { view } = await open({ netWorth: twoBudgetChf() });
 
@@ -702,7 +702,7 @@ describe("the day (CA10)", () => {
   });
 });
 
-describe("editing and deleting a transfer (CA8, CA9)", () => {
+describe("editing and deleting a transfer", () => {
   it("keeps same-side hint with elision when editing a separated transfer", async () => {
     const renamed = (name: string) =>
       netWorth(
@@ -774,7 +774,7 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
   });
 });
 
-describe("a « Création de … » line (CA14, CA15)", () => {
+describe("a « Création de … » line", () => {
   const line = storedTransfer({
     toAssetId: MARTIN,
     amount: 3000,
@@ -881,7 +881,7 @@ describe("a transfer whose account was deleted", () => {
   });
 });
 
-describe("what the form says it does (PUL-394 CA9)", () => {
+describe("what the form says it does", () => {
   const SUBTITLE =
     "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.";
 

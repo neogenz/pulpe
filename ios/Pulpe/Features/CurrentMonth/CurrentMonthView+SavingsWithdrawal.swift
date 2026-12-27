@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Opens that month's budget page with the withdrawal preview (PUL-292). The app shell
+/// Opens that month's budget page with the withdrawal preview. The app shell
 /// sets it, so this feature never reaches into the budget feature. `nil` where nothing
 /// routes « À remettre »: the add sheet then hides that option.
 extension EnvironmentValues {

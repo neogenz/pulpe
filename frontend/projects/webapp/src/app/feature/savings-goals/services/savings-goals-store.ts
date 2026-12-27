@@ -37,7 +37,7 @@ export class SavingsGoalStore {
   );
   readonly isEmpty = computed(() => this.goals().length === 0);
 
-  // ── Detail page (PUL-8) ──
+  // ── Detail page ──
   // One goal is "selected" when a detail page is mounted. The goal entity comes
   // from the already-loaded list (no extra request); progression comes from the
   // dedicated /progress endpoint (server computes every formula).
@@ -73,7 +73,7 @@ export class SavingsGoalStore {
   readonly isContributionsLoading =
     this.#contributionsResource.isInitialLoading;
 
-  // Sorties d'argent (PUL-329) — chargées en parallèle de la progression et des
+  // Sorties d'argent — chargées en parallèle de la progression et des
   // contributions, avec leurs propres états pour qu'une erreur ici n'emporte pas
   // le reste du détail.
   readonly #withdrawalsResource = this.#forGoal(
@@ -106,7 +106,7 @@ export class SavingsGoalStore {
     this.#progressResource.reload();
   }
 
-  // Arrêt de génération (PUL-285 CA5/CA8) — candidates advisory quand
+  // Arrêt de génération — candidates advisory quand
   // l'objectif n'est pas ACTIVE : prévisions liées futures figeables/retirables.
   readonly #futureLinesResource = this.#forGoal(
     'future-lines',

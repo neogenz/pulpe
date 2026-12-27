@@ -1,6 +1,6 @@
 import Foundation
 
-/// The sections of the separated accounts (PUL-389). They sit after the budget's own sections and read
+/// The sections of the separated accounts. They sit after the budget's own sections and read
 /// the same pointed filter; their totals read the whole section.
 extension BudgetDetailsProjector {
     static func makeSeparatedSections(

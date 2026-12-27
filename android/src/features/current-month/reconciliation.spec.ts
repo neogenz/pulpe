@@ -8,7 +8,7 @@ import {
 // `account-reconciliation.spec.ts` and `account-comparison.spec.ts` of `shared/src/calculators/`.
 
 describe("buildAdjustmentPayload", () => {
-  it("writes one checked, free entry on the active budget, and no account: the server picks the default one (CA10)", () => {
+  it("writes one checked, free entry on the active budget, and no account: the server picks the default one", () => {
     const now = new Date("2026-10-02T09:30:00.000Z");
 
     expect(

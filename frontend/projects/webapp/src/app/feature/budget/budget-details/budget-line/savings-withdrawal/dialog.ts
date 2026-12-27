@@ -38,7 +38,7 @@ export interface SavingsWithdrawalDialogData {
   budgetYear: number;
   /** Positive magnitude of the month's deficit — pre-fills the quick chip. */
   deficitAmount: number;
-  /** Toggle-driven entry (PUL-292, CA2): start on the preview with these values. */
+  /** Toggle-driven entry: start on the preview with these values. */
   prefill?: {
     amount?: number;
     source?: string;
@@ -55,12 +55,12 @@ interface SavingsWithdrawalModel {
 }
 
 /**
- * PUL-292 — "piocher dans son épargne" (web). One dialog, two steps via a `step`
+ * "piocher dans son épargne" (web). One dialog, two steps via a `step`
  * signal: step 1 captures the amount (with a deficit quick-fill chip + optional
  * source), step 2 previews the two-month couple (M / M+1). Confirm freezes the
  * FX (RG-009) and mints ONE idempotency key per instance, then hands the built
  * DTO back — the caller runs the store mutation with a retry snackbar. Copy is
- * contractual (CA5, validated in test user): never "avance" nor "emprunt".
+ * contractual (validated in test user): never "avance" nor "emprunt".
  */
 @Component({
   selector: 'pulpe-savings-withdrawal-dialog',

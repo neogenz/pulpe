@@ -333,7 +333,7 @@ export function TransactionSheet({
         ? null
         : pickedLineId;
   const selectedLine = lines.find((line) => line.id === selectedLineId);
-  // A movement allocated to a prévision follows its account (CA4). An income
+  // A movement allocated to a prévision follows its account. An income
   // drawn from a goal is still a free movement: iOS and the web keep the field.
   const isFreeMovement = selectedLineId === null;
   const showsAccount = account.isOffered && isFreeMovement;

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Bilan d'octobre » (PUL-111, V2): what the closed month carried over, the summary that adds
+/// « Bilan d'octobre » (V2): what the closed month carried over, the summary that adds
 /// up to it, and « Ce qui a compté », read from that month's details in one fetch. Read-only:
 /// « Voir le budget d'octobre » opens that month, « C'est noté » retires the row. Both only
 /// report the choice; the presenter acts on it once the sheet is gone.

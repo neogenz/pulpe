@@ -8,7 +8,7 @@ metadata:
 Two different limits, don't conflate them:
 
 - **Global `file_length`** (`ios/.swiftlint.yml`): `warning: 500`, `error: 800`. Many existing files are 450-720 LOC and pass. `type_body_length`: warn 300 / error 500. `function_body_length`: warn 50 / error 100. `function_parameter_count`: 5 (warning).
-- **BudgetDetails-only 350-LOC cap**: enforced by the feature architecture rule `.claude/rules/00-architecture/budget-details-feature-architecture.md` (rule #8 "every file ≤ 350 LOC") and a custom regex rule (`.swiftlint.yml` ~line 184) that ERRORS if you `swiftlint:disable file_length`/`type_body_length` inside `.../Pulpe/Features/Budgets/BudgetDetails/.*`. Scope is that folder only.
+- **BudgetDetails-only 350-LOC cap**: held by `BudgetDetailsArchitectureTests` and the custom rule `no_swiftlint_disable_in_feature` of `.swiftlint.yml` that ERRORS if you `swiftlint:disable file_length`/`type_body_length` inside `.../Pulpe/Features/Budgets/BudgetDetails/.*`. Scope is that folder only.
 
 **Why this matters:** don't assume a global 350 ceiling and over-refactor to shrink files that are fine. A file at 365 LOC outside BudgetDetails is well under the 500 warning. Inside BudgetDetails, prefer splitting (new extension/component file) over disabling — disabling is a hard CI error there.
 

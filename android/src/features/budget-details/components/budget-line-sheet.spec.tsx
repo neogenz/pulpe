@@ -472,7 +472,7 @@ it("blocks dismissal while pending and keeps a rejected form editable", async ()
   );
 });
 
-describe("« Compte » (PUL-378)", () => {
+describe("« Compte »", () => {
   const forecast = {
     id: "line-1",
     budgetId: "budget-1",
@@ -500,7 +500,7 @@ describe("« Compte » (PUL-378)", () => {
     };
   });
 
-  it("CA1 lists the elements, and CA2 hides them with the flag off", async () => {
+  it("lists the elements, and hides them with the flag off", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await openAccounts(view);
     for (const name of ["Compte courant", "Revolut", "Livret", "Leasing"]) {
@@ -512,7 +512,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(off.queryByTestId("account-field")).toBeNull();
   });
 
-  it("CA2 sends no account with the flag off", async () => {
+  it("sends no account with the flag off", async () => {
     mockAccounts = { ...mockAccounts, isFlagOn: false };
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await fill(view);
@@ -521,7 +521,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("accountId");
   });
 
-  it("CA3 creates on « Aucun » by default, and sends null", async () => {
+  it("creates on « Aucun » by default, and sends null", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await fill(view);
     await fireEvent.press(view.getByText("budgets.mutations.add"));
@@ -531,7 +531,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("CA29 prefills the default account, and CA23 gives the spread the same one", async () => {
+  it("prefills the default account, and gives the spread the same one", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<BudgetLineSheet {...baseProps} />);
     expect(
@@ -552,7 +552,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("CA26 leaves the account out of an edit that does not touch it", async () => {
+  it("leaves the account out of an edit that does not touch it", async () => {
     const view = await render(
       <BudgetLineSheet {...baseProps} line={forecast} />,
     );
@@ -581,7 +581,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("PUL-392 CA2 the « Compte » list does not offer the element the line already feeds", async () => {
+  it("the « Compte » list does not offer the element the line already feeds", async () => {
     const savings = {
       ...forecast,
       kind: "saving",
@@ -597,7 +597,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
   });
 
-  it("CA24 an archived element is no longer offered, a debt still is", async () => {
+  it("an archived element is no longer offered, a debt still is", async () => {
     mockAccounts = {
       ...mockAccounts,
       assets: contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
@@ -610,7 +610,7 @@ describe("« Compte » (PUL-378)", () => {
   });
 });
 
-describe("Compte d'en face (PUL-392)", () => {
+describe("Compte d'en face", () => {
   const FIELD = "counterpart-field";
   const OWN = "netWorth.link.ownLabel";
   const NONE = "netWorth.account.none";
@@ -650,7 +650,7 @@ describe("Compte d'en face (PUL-392)", () => {
     };
   });
 
-  it("CA1 offers « Aucun », the debts, then the separated accounts, never Livret", async () => {
+  it("offers « Aucun », the debts, then the separated accounts, never Livret", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await pickAccount(view, COMPTE_COURANT);
     await press(view, FIELD);
@@ -667,7 +667,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(view.queryByText("Livret")).toBeNull();
   });
 
-  it("CA2 an Épargne is paid into, a Revenu is drawn from, and the body carries assetId", async () => {
+  it("an Épargne is paid into, a Revenu is drawn from, and the body carries assetId", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await kind(view, "saving");
     await fill(view);
@@ -693,7 +693,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA2 the flag off hides the field and keeps today's body", async () => {
+  it("the flag off hides the field and keeps today's body", async () => {
     mockAccounts = { ...mockAccounts, isFlagOn: false };
     const view = await render(<BudgetLineSheet {...baseProps} />);
     expect(view.queryByTestId(FIELD)).toBeNull();
@@ -702,7 +702,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
   });
 
-  it("CA3 a separated « Compte » turns a Dépense into « Dette remboursée » and clears the counterpart", async () => {
+  it("a separated « Compte » turns a Dépense into « Dette remboursée » and clears the counterpart", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await fill(view);
     await pickCounterpart(view, COMPTE_COMMUN);
@@ -720,7 +720,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
   });
 
-  it("CA3 a separated « Compte » removes the field from an Épargne and a Revenu", async () => {
+  it("a separated « Compte » removes the field from an Épargne and a Revenu", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await pickAccount(view, DUPONT);
     for (const value of ["saving", "income"]) {
@@ -729,7 +729,7 @@ describe("Compte d'en face (PUL-392)", () => {
     }
   });
 
-  it("CA4 CA11 shows the disponible, then each account in the way the money goes", async () => {
+  it("shows the disponible, then each account in the way the money goes", async () => {
     mockIsFrench = true;
     mockDetails = {
       budget: { rollover: 0 },
@@ -762,7 +762,7 @@ describe("Compte d'en face (PUL-392)", () => {
     );
   });
 
-  it("PUL-396 says « hors budget » once a separated account is the « Compte »", async () => {
+  it("says « hors budget » once a separated account is the « Compte »", async () => {
     mockIsFrench = true;
     mockDetails = {
       budget: { rollover: 0 },
@@ -780,7 +780,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(view.getByLabelText(/Chantier Dupont .*hors budget/)).toBeTruthy();
   });
 
-  it("CA9 a change of nature keeps the counterpart from Dépense to Épargne, then clears it for a Revenu", async () => {
+  it("a change of nature keeps the counterpart from Dépense to Épargne, then clears it for a Revenu", async () => {
     const view = await render(
       <BudgetLineSheet {...baseProps} line={forecast} />,
     );
@@ -801,7 +801,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA14 an edit of the amount alone keeps the field and sends no assetId", async () => {
+  it("an edit of the amount alone keeps the field and sends no assetId", async () => {
     const view = await render(
       <BudgetLineSheet {...baseProps} line={forecast} />,
     );
@@ -816,7 +816,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA13 a saved Revenu shows its origin read-only and sends no assetId", async () => {
+  it("a saved Revenu shows its origin read-only and sends no assetId", async () => {
     const income = {
       ...forecast,
       kind: "income",
@@ -839,7 +839,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("PUL-392 CA2 the counterpart list never offers the « Compte », and the « Compte » list never offers the counterpart", async () => {
+  it("the counterpart list never offers the « Compte », and the « Compte » list never offers the counterpart", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await kind(view, "saving");
@@ -853,7 +853,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
   });
 
-  it("CA10 offers to make a separated Épargne an Expense, and keeps the amount, « Compte » and link", async () => {
+  it("offers to make a separated Épargne an Expense, and keeps the amount, « Compte » and link", async () => {
     mockIsFrench = true;
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await fireEvent.press(view.getByText("vocabulary.kind.saving"));
@@ -895,7 +895,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(separated).not.toHaveProperty("assetId");
   });
 
-  it("CA16 a spread carries the counterpart", async () => {
+  it("a spread carries the counterpart", async () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await fill(view);
     await pickCounterpart(view, CREDIT_AUTO);

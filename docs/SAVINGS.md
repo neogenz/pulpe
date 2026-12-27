@@ -394,7 +394,7 @@ sont exclusives par période et la transition est atomique. Une contribution
 positive existante peut donc coexister avec le retrait, sans écrasement ni
 double comptage. La destination budget exige que le budget du mois existe.
 
-Pour une récupération, les clients arrondissent `required` au **centime supérieur** puis réutilisent exactement ce montant positif dans la preview, sa projection et chaque `missingMonthAdjustment`. Un `required` nul ne propose aucune récupération.
+Pour une récupération, les clients arrondissent `required` au **centime supérieur** puis réutilisent exactement ce montant positif dans la preview, sa projection et chaque entrée de `missingMonthAdjustments`. Un `required` nul ne propose aucune récupération.
 
 Le flux valide toutes les préconditions avant mutation. Il provisionne d'abord
 les budgets absents ou réutilise les budgets existants. Un nouvel essai

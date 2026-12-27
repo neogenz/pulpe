@@ -1,8 +1,8 @@
 /**
- * PUL-12 — savings_goal DB behaviour on the real local Postgres.
- *   - CA5: deleting a goal unlinks tagged budget_line + template_line rows
+ * savings_goal DB behaviour on the real local Postgres.
+ *   - Deleting a goal unlinks tagged budget_line + template_line rows
  *     (savings_goal_id -> null) via FK ON DELETE SET NULL; no prévision deleted.
- *   - CA7: RLS isolates savings_goal by user_id (a foreign user cannot read it).
+ *   - RLS isolates savings_goal by user_id (a foreign user cannot read it).
  */
 import { expect, it } from 'bun:test';
 import {
@@ -40,7 +40,7 @@ interface DeletionSeed {
   transactionId: string;
 }
 
-describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
+describeWithDatabase('savings_goal DB integration', (db) => {
   const encryption = fakeEncryption();
 
   function createUseCaseFor(user: DatabaseUser): {
@@ -316,7 +316,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     ]);
   });
 
-  it('CA5: deleting a goal unlinks tagged lines, deletes no prévision', async () => {
+  it('deleting a goal unlinks tagged lines, deletes no prévision', async () => {
     const user = await db.user();
 
     const templateId = crypto.randomUUID();
@@ -387,7 +387,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     expect(tl.data?.savings_goal_id).toBeNull(); // unlinked
   });
 
-  it('CA7: RLS isolates savings_goal by user_id', async () => {
+  it('RLS isolates savings_goal by user_id', async () => {
     const owner = await db.user();
     const other = await db.user();
 
@@ -413,7 +413,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     expect(otherView.data?.length ?? 0).toBe(0); // foreign user blocked by RLS
   });
 
-  it('CA7: foreign goals cannot be linked to owned template or budget lines', async () => {
+  it('foreign goals cannot be linked to owned template or budget lines', async () => {
     const owner = await db.user();
     const other = await db.user();
 
@@ -469,7 +469,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     ['goal_and_forecasts', false, false, true, null],
     ['goal_forecasts_and_transactions', false, false, false, null],
   ] as const)(
-    'PUL-319: %s applies the exact deletion scope',
+    '%s applies the exact deletion scope',
     async (
       mode,
       keepsTemplateLine,
@@ -526,7 +526,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     },
   );
 
-  it('PUL-319: the preview counts what each part of the deletion takes', async () => {
+  it('the preview counts what each part of the deletion takes', async () => {
     const seed = await seedDeletionImpact();
     await db.insert('transaction', {
       budget_id: seed.budgetIds[0],
@@ -554,7 +554,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
 
   // A mocked read cannot tell the account of a line from its counterpart: only
   // the database knows which foreign key the preview follows.
-  it('PUL-319: flags a line by its own account, archived or not, never by its counterpart', async () => {
+  it('flags a line by its own account, archived or not, never by its counterpart', async () => {
     const seed = await seedDeletionImpact();
     const separated = crypto.randomUUID();
     const archived = crypto.randomUUID();
@@ -616,7 +616,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     });
   });
 
-  it('PUL-319: rejects a stale preview and rolls back every mutation', async () => {
+  it('rejects a stale preview and rolls back every mutation', async () => {
     const seed = await seedDeletionImpact();
     const impact = await getDeletionImpact(seed);
 
@@ -656,7 +656,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     expect(transactions.data?.[0]?.budget_line_id).toBe(seed.budgetLineIds[0]);
   });
 
-  it('PUL-319: hides preview and mutation from another user', async () => {
+  it('hides preview and mutation from another user', async () => {
     const seed = await seedDeletionImpact();
     const attacker = await db.user();
     const impact = await getDeletionImpact(seed);
@@ -675,7 +675,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     );
   });
 
-  it('PUL-319: previews and removes all lines across 76 budgets', async () => {
+  it('previews and removes all lines across 76 budgets', async () => {
     const seed = await seedDeletionImpact(76);
     const impact = await getDeletionImpact(seed);
 

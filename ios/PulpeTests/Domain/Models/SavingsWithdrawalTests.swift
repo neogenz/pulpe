@@ -2,10 +2,10 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-292 — the "piocher dans son épargne" model surface: the badge derivation,
+/// The "piocher dans son épargne" model surface: the badge derivation,
 /// the pure origin-month arithmetic (with January rollover), and the strict
 /// response decode (the two lines + the eventual created budget).
-@Suite("Savings withdrawal (PUL-292)")
+@Suite("Savings withdrawal")
 struct SavingsWithdrawalTests {
     // MARK: - Origin month derivation
 
@@ -47,7 +47,7 @@ struct SavingsWithdrawalTests {
         #expect(line.isSavingsWithdrawalIncome == false)
     }
 
-    // MARK: - Postpone / spread exclusions (CA9)
+    // MARK: - Postpone / spread exclusions
 
     @Test
     func isPostponeEligible_excludesSavingsWithdrawalLine() {

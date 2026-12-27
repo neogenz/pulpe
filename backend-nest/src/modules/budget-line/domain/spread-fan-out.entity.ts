@@ -32,7 +32,7 @@ export interface SpreadFanOutInput {
   targetCurrency?: SupportedCurrency | null;
   exchangeRate?: number | null;
   /**
-   * PUL-17 idempotency key (additive create flow only). When the client supplies
+   * Idempotency key (additive create flow only). When the client supplies
    * it, it becomes the `spread_group_id` AND opts this fan-out into REPLAY: a
    * retry with the same key returns the existing group instead of duplicating it.
    * Absent → the server generates a fresh key (no replay). The total-preserving

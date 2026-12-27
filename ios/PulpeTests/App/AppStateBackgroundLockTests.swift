@@ -296,7 +296,7 @@ struct AppStateBackgroundLockTests {
         #expect(sut.biometricAskedBeforePinEntry == false)
     }
 
-    // MARK: - PUL-279: Bounded Foreground Unlock (Frozen Privacy Shield)
+    // MARK: - Bounded Foreground Unlock (Frozen Privacy Shield)
 
     /// A Face ID prompt the user never answers must not freeze the privacy shield: once
     /// `resolveKey` exceeds `foregroundUnlockTimeout`, the restore is abandoned and the app
@@ -475,7 +475,7 @@ struct AppStateBackgroundLockTests {
         #expect(sut.biometricError != nil, "The login page must say why the user is back on it")
     }
 
-    // MARK: - PUL-278: Transient Refresh Failure Must NOT Force Logout
+    // MARK: - Transient Refresh Failure Must NOT Force Logout
 
     /// An indeterminate refresh failure must preserve the unlocked session and biometric state.
     @Test func foregroundBiometricUnlock_authServerError_keepsSessionAndBiometric() async {

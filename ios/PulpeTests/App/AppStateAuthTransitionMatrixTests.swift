@@ -307,7 +307,7 @@ struct AppStateAuthTransitionMatrixTests {
         // Per-transition policy resets on each enterAuthenticated call → retry allowed
         #expect(await spy.callCount() == 2, "Per-transition policy allows retry on subsequent session")
     }
-    // MARK: - Matrix Row 10: Cold restart after social signup mid-onboarding (PUL-71 regression)
+    // MARK: - Matrix Row 10: Cold restart after social signup mid-onboarding
 
     @Test("vaultCheckFailed with incomplete onboarding redirects to onboarding, not PIN")
     func vaultCheckFailed_incompleteOnboarding_redirectsToOnboarding() async {

@@ -2,7 +2,7 @@ import Foundation
 
 /// Read surface of `BudgetService` consumed by `BudgetDetailsCoordinator`'s
 /// reload paths. Lets the coordinator be driven by a test double so the
-/// reload-vs-optimistic-mutation race (PUL-257) can be asserted
+/// reload-vs-optimistic-mutation race can be asserted
 /// deterministically (see `MockBudgetService`).
 protocol BudgetServicing: Sendable {
     func getBudgetWithDetails(id: String) async throws -> BudgetDetails
@@ -28,7 +28,7 @@ actor BudgetService: BudgetServicing {
         try await apiClient.request(.budgetDetails(id: id), method: .get)
     }
 
-    /// What is left to point on the separated accounts before this budget's month (PUL-388).
+    /// What is left to point on the separated accounts before this budget's month.
     func fetchEarlierSeparatedMovements(budgetId: String) async throws -> [EarlierSeparatedMonth] {
         try await apiClient.request(.earlierSeparatedMovements(budgetId: budgetId), method: .get)
     }

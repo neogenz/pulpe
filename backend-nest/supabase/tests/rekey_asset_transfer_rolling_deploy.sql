@@ -1,4 +1,4 @@
--- Virements entre mes comptes (PUL-393): the rekey v0.67.0 calls (v4) must fail
+-- Virements entre mes comptes: the rekey v0.67.0 calls (v4) must fail
 -- before mutating any ciphertext or key_check once the person holds a transfer.
 -- v5 must refuse a payload that misses a transfer or names one that is not
 -- theirs, then rekey transfers and key_check with the rest. People without a

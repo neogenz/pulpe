@@ -35,8 +35,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
 /// Process-wide store shared across all `CachedAsyncImage` generic specializations —
 /// a `static let` inside the generic struct would create one cache per Content/Placeholder pair.
-/// `@MainActor` because every access site (view body, `.task`) is already main-actor isolated;
-/// `nonisolated(unsafe)` is banned in production code by the project's Swift rule.
+/// `@MainActor` because every access site (view body, `.task`) is already main-actor isolated.
 private enum SharedImageCache {
     @MainActor static let store = NSCache<NSURL, UIImage>()
 }

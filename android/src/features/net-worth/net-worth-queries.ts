@@ -164,7 +164,7 @@ export function useCreateTransfer() {
 /**
  * A cross-side transfer (`Budget ↔ Séparé`) writes a checked free movement:
  * actively invalidates `netWorthKeys.all` (via `useNetWorthMutation`, no
- * `refetchType: "none"`) AND the budget/goal reads (PUL-396). The payload
+ * `refetchType: "none"`) AND the budget/goal reads. The payload
  * carries a client id, so a retry after a lost answer reads the row back
  * instead of moving the money twice; the reads are refreshed on a failure too,
  * since it may have landed.

@@ -18,8 +18,8 @@ struct AssetFormDraftTests {
         return draft
     }
 
-    @Test("CA1: a new element counts in the budget; off, the form says what it means")
-    func ca1_countsInBudgetOnNewAndHintOff() {
+    @Test("a new element counts in the budget; off, the form says what it means")
+    func countsInBudgetOnNewAndHintOff() {
         var draft = valid()
         #expect(draft.countsInBudget)
         #expect(!draft.createPayload(categoryId: "c1").separatedFromBudget)
@@ -30,8 +30,8 @@ struct AssetFormDraftTests {
         #expect(AssetFormDraft.separatedHint.hasSuffix("Seule la valeur de ce compte bouge."))
     }
 
-    @Test("CA1: editing reads the setting back, and only a change sends it")
-    func ca1_editSendsOnlyAChange() {
+    @Test("editing reads the setting back, and only a change sends it")
+    func editSendsOnlyAChange() {
         let separated = TestDataFactory.makeAsset(separatedFromBudget: true)
         var draft = AssetFormDraft(asset: separated)
         #expect(!draft.countsInBudget)
@@ -43,8 +43,8 @@ struct AssetFormDraftTests {
         #expect(draft.submission(original: separated) == .edit(AssetEdit(updates: updates)))
     }
 
-    @Test("CA6: separating the default account warns before saving, once only")
-    func ca6_defaultAccountWarning() {
+    @Test("separating the default account warns before saving, once only")
+    func warnsAboutTheDefaultAccount() {
         let revolut = TestDataFactory.makeAsset(id: "revolut", name: "Revolut")
         var draft = AssetFormDraft(asset: revolut)
         #expect(draft.defaultAccountWarning(original: revolut, defaultId: "revolut") == nil)
@@ -172,7 +172,7 @@ struct AssetFormDraftTests {
         #expect(overdraft.submission(original: original) == .edit(AssetEdit(value: -1000)))
     }
 
-    // MARK: - PUL-393: « Cet argent est sur un de tes comptes ? »
+    // MARK: - « Cet argent est sur un de tes comptes ? »
 
     private func separated(_ amount: Decimal = 3000) -> AssetFormDraft {
         var draft = AssetFormDraft(currency: .chf)
@@ -185,8 +185,8 @@ struct AssetFormDraftTests {
 
     private let book = TransferFixtures.book
 
-    @Test("CA11: a separated own account with a value is asked, and the sentence says 5 000 → 2 000")
-    func ca11_questionAndSentence() throws {
+    @Test("a separated own account with a value is asked, and the sentence says 5 000 → 2 000")
+    func questionAndSentence() throws {
         var draft = separated()
         #expect(draft.offersCreationSource(accounts: book))
         #expect(draft.creationSourceChoices(accounts: book).own.map(\.id) == ["compte-courant", "revolut"])
@@ -201,8 +201,8 @@ struct AssetFormDraftTests {
         #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == "compte-courant")
     }
 
-    @Test("CA13: no question for a debt, a value of 0 or less, an account in the budget or another currency")
-    func ca13_questionAbsent() {
+    @Test("no question for a debt, a value of 0 or less, an account in the budget or another currency")
+    func questionAbsent() {
         var debt = separated()
         debt.direction = .owe
         var zero = separated(0)
@@ -222,8 +222,8 @@ struct AssetFormDraftTests {
         #expect(!separated().offersCreationSource(accounts: [TransferFixtures.dupont]))
     }
 
-    @Test("CA13: a choice the list no longer offers is not sent")
-    func ca13_staleChoiceIsDropped() {
+    @Test("a choice the list no longer offers is not sent")
+    func staleChoiceIsDropped() {
         var draft = separated()
         draft.fundedFromAssetId = "compte-courant"
         #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == "compte-courant")
@@ -238,8 +238,8 @@ struct AssetFormDraftTests {
         #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
     }
 
-    @Test("CA12, CA13: without a choice, nothing is sent, and an edit never asks")
-    func ca12_noChoiceNothingSent() {
+    @Test("without a choice, nothing is sent, and an edit never asks")
+    func noChoiceNothingSent() {
         let draft = separated()
         #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
 
@@ -248,7 +248,7 @@ struct AssetFormDraftTests {
         #expect(draft.showsCreationSource(isEditing: false, accounts: book))
     }
 
-    // MARK: - Holding account (PUL-388)
+    // MARK: - Holding account
 
     private static let pro = TestDataFactory.makeAsset(id: "pro", name: "Compte pro", latestValue: 5000)
     private static let revolut = TestDataFactory.makeAsset(id: "revolut", name: "Revolut", latestValue: 200)

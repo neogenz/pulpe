@@ -12,7 +12,7 @@ import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/sup
 import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /**
- * Les objectifs proposables comme origine d'un revenu (PUL-329).
+ * Les objectifs proposables comme origine d'un revenu.
  *
  * Le filtre est ici, pas dans le client : un objectif vide n'est pas une
  * origine, et le client n'a aucun moyen honnête de le savoir — le solde se

@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Progression detail for a single savings goal (PUL-8, CA7–CA9). Pushed from the
-/// goals list row; the edit form now opens from here (« … » menu + the D1 CTA),
+/// Progression detail for a single savings goal. Pushed from the
+/// goals list row; the edit form now opens from here (« … » menu + the postpone CTA),
 /// never straight from the row.
 ///
 /// Renders the confirmed balance and its planned projection toward the target,
 /// plus the plan verdict and the
-/// derived states D1 (échéance dépassée) / D2 (auto-complétion suggérée). Épargne
+/// derived states (échéance dépassée, auto-complétion suggérée). Épargne
 /// is never an alert, so every accent is savings/primary or neutral — never
 /// amber/red (RG-002, `docs/SAVINGS.md` §7).
 struct SavingsGoalDetailView: View {
@@ -16,7 +16,7 @@ struct SavingsGoalDetailView: View {
     @Environment(SavingsGoalStore.self) private var store
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(ToastManager.self) private var toastManager
-    // Sibling aggregate stores invalidated after a plan apply (PUL-270 seam).
+    // Sibling aggregate stores invalidated after a plan apply.
     @Environment(CurrentMonthStore.self) var currentMonthStore
     @Environment(BudgetListStore.self) var budgetListStore
     @Environment(\.dismiss) private var dismiss
@@ -232,7 +232,7 @@ struct SavingsGoalDetailView: View {
 extension SavingsGoalDetailView {
     // MARK: - Actions
 
-    /// Post-apply invalidation (PUL-270): a plan apply rewrites budget-line amounts,
+    /// Post-apply invalidation: a plan apply rewrites budget-line amounts,
     /// so every store projecting those aggregates goes stale. Invalidate them, drop
     /// the shared budget-detail cache and the goal list, then refetch this goal's
     /// progression and confirm.
@@ -291,7 +291,7 @@ extension SavingsGoalDetailView {
             Task {
                 await viewModel.load()
                 // The goal may have been paused/completed meanwhile — refresh the
-                // advisory candidates so the CA8 card reflects the new status.
+                // advisory candidates so the future-lines card reflects the new status.
                 await refreshFutureLinesIfStopped()
             }
         } else {
@@ -358,7 +358,7 @@ extension SavingsGoalDetailView {
         }
     }
 
-    // MARK: - Generation stop (PUL-285 CA8)
+    // MARK: - Generation stop
 
     private func refreshFutureLinesIfStopped() async {
         guard currentGoal.status != .active else { return }
@@ -432,7 +432,7 @@ extension SavingsGoalDetailView {
 
     /// Applies the decision through the store seam, which owns the aggregate
     /// invalidation (frozen or deleted budget lines stale every store projecting
-    /// them, PUL-270). Then refetches this goal's progression and candidates.
+    /// them). Then refetches this goal's progression and candidates.
     private func applyGenerationStop(
         _ mode: SavingsGoalGenerationStopMode,
         lines: [SavingsGoalFutureLine]

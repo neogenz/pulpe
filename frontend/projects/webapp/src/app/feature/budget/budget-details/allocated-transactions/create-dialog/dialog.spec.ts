@@ -139,7 +139,7 @@ describe('CreateAllocatedTransactionDialog — the prefilled amount', () => {
   });
 });
 
-// PUL-329 v2 — realizing an announced withdrawal debits the goal, so the server
+// Realizing an announced withdrawal debits the goal, so the server
 // can refuse it. Closing on refusal would throw away everything the user typed.
 describe.each([
   ['dialog', CreateAllocatedTransactionDialog],

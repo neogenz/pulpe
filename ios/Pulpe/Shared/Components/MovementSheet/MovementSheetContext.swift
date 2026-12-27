@@ -3,7 +3,7 @@ import Foundation
 /// Everything the movement sheet needs to know about the month it writes into. The hosts
 /// (accueil, budget page, widget) own the stores; the sheet only reads this snapshot.
 struct MovementSheetContext {
-    /// The budget side of the month, with its separated sections beside it (PUL-389).
+    /// The budget side of the month, with its separated sections beside it.
     var ledger: MonthLedger {
         MonthLedger(
             lines: budgetLines, transactions: transactions, rollover: rollover,
@@ -11,7 +11,7 @@ struct MovementSheetContext {
         )
     }
 
-    /// Every prévision a movement can be attached to, the separated accounts' included (CA12).
+    /// Every prévision a movement can be attached to, the separated accounts' included.
     var allLines: [BudgetLine] { budgetLines + sections.flatMap(\.budgetLines) }
     var allTransactions: [Transaction] { transactions + sections.flatMap(\.transactions) }
 
@@ -25,7 +25,7 @@ struct MovementSheetContext {
     var preselectedLineId: String?
     /// The movement being edited: switches the sheet to its "Modifier" variant.
     var editing: Transaction?
-    /// Which control opened the sheet, for `first_transaction_created` (PUL-306).
+    /// Which control opened the sheet, for `first_transaction_created`.
     var source: FirstTransactionTracker.Source = .addButton
 }
 
@@ -38,7 +38,7 @@ struct MovementSheetEditActions {
     let delete: (Transaction) -> Void
     /// `nil` where spreading a free movement has no sheet to open.
     let spread: ((Transaction) -> Void)?
-    /// « Reporter au mois suivant » (PUL-22). `nil` where next month has no budget yet.
+    /// « Reporter au mois suivant ». `nil` where next month has no budget yet.
     var postpone: MovementPostpone?
 }
 

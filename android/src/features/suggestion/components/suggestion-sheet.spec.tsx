@@ -16,7 +16,7 @@ jest.mock("@/core/observability/analytics-client", () => ({
 }));
 jest.mock("../suggestion-api", () => ({ sendSuggestion: jest.fn() }));
 jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-// The real French catalog, so the exact strings of the ticket are asserted.
+// The real French catalog, so the exact strings are asserted.
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
@@ -79,7 +79,7 @@ function selected(view: Awaited<ReturnType<typeof render>>, label: string) {
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.useRealTimers());
 
-it("shows the exact French copy of the ticket", async () => {
+it("shows the exact French copy", async () => {
   const { view } = await open();
 
   expect(view.getByText("Une idée ? Un souci ?")).toBeTruthy();

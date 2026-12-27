@@ -383,7 +383,7 @@ it("refreshes the budget views once a movement is postponed", async () => {
   expect(client.invalidateQueries).toHaveBeenCalled();
 });
 
-describe("a created movement of a separated account (PUL-389)", () => {
+describe("a created movement of a separated account", () => {
   const dupontLine = {
     id: "carreleur",
     name: "Carreleur",

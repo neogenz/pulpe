@@ -2,9 +2,9 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-389 CA24 to CA29: the words and figures of the effect block and of every announcement that
+/// The words and figures of the effect block and of every announcement that
 /// repeats it. The numbers come from the shared effect; these tests pin what the user reads.
-/// Data set of the ticket: Compte courant 5 000 (budget), Chantier Dupont 20 000 (separated),
+/// Data set: Compte courant 5 000 (budget), Chantier Dupont 20 000 (separated),
 /// Carte pro (debt, separated) at 0, Chantier Lyon 1 000 EUR (separated), Salaire 6 000.
 @MainActor
 struct EffectAnnouncementTests {
@@ -51,10 +51,10 @@ struct EffectAnnouncementTests {
 
     private func amount(_ value: Decimal) -> String { value.asAmount(for: .chf) }
 
-    // MARK: - CA24, CA25
+    // MARK: - Which side a checked movement moves
 
-    @Test("CA24: Courses 80 on Compte courant lowers the disponible, no account line")
-    func ca24_budgetAccount() async throws {
+    @Test("Courses 80 on Compte courant lowers the disponible, no account line")
+    func budgetAccount() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "courant", isChecked: true
@@ -65,8 +65,8 @@ struct EffectAnnouncementTests {
         #expect(impact.accounts.isEmpty)
     }
 
-    @Test("CA24: the same 80 on Chantier Dupont: the disponible does not move, the account does")
-    func ca24_separatedAccount() async throws {
+    @Test("the same 80 on Chantier Dupont: the disponible does not move, the account does")
+    func separatedAccount() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "chantier", isChecked: true
@@ -81,8 +81,8 @@ struct EffectAnnouncementTests {
             == "ton disponible ne bouge pas · Chantier Dupont : \(amount(20000)) → \(amount(19920))")
     }
 
-    @Test("CA25: unchecked, the account lines sit under « Une fois pointée : »")
-    func ca25_uncheckedCarreleur() async throws {
+    @Test("unchecked, the account lines sit under « Une fois pointée : »")
+    func uncheckedCarreleur() async throws {
         let impact = try #require(MovementImpact.forecast(
             ledger: await Self.ledger(), kind: .expense, amount: 3000, accountId: "chantier"
         ))
@@ -92,18 +92,18 @@ struct EffectAnnouncementTests {
         #expect(account.before == 20000 && account.after == 17000)
     }
 
-    @Test("CA25: a Revenu reads « Une fois pointé : »")
-    func ca25_uncheckedIncome() async throws {
+    @Test("a Revenu reads « Une fois pointé : »")
+    func uncheckedIncome() async throws {
         let impact = try #require(MovementImpact.forecast(
             ledger: await Self.ledger(), kind: .income, amount: 10000, accountId: "chantier"
         ))
         #expect(impact.pendingTitle == "Une fois pointé :")
     }
 
-    // MARK: - CA26
+    // MARK: - Overdrawn, other currency, debt
 
-    @Test("CA26: below zero the figure takes the ocre ink and the minus sign, and saving stays allowed")
-    func ca26_overdrawn() async throws {
+    @Test("below zero the figure takes the ocre ink and the minus sign, and saving stays allowed")
+    func overdrawn() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 25000, lineId: nil, accountId: "chantier", isChecked: true
@@ -117,8 +117,8 @@ struct EffectAnnouncementTests {
         #expect(line.text(line.after, blockCurrency: .chf).first.map { "-−".contains($0) } == true)
     }
 
-    @Test("CA26: an account in another currency reads in its own")
-    func ca26_otherCurrency() async throws {
+    @Test("an account in another currency reads in its own")
+    func otherCurrency() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 200, lineId: nil, accountId: "lyon", isChecked: true
@@ -130,8 +130,8 @@ struct EffectAnnouncementTests {
         #expect(line.text(line.after, blockCurrency: .chf) == Decimal(790).asCurrency(.eur))
     }
 
-    @Test("CA26: a debt says what is left to pay")
-    func ca26_debt() async throws {
+    @Test("a debt says what is left to pay")
+    func debtAccount() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 300, lineId: nil, accountId: "carte", isChecked: true
@@ -143,7 +143,7 @@ struct EffectAnnouncementTests {
         #expect(impact.announcement(currency: .chf).contains("Reste dû sur Carte pro : \(amount(0)) → \(amount(300))"))
     }
 
-    // MARK: - CA27
+    // MARK: - Edits
 
     private static func menuisier() -> BudgetLine {
         TestDataFactory.createBudgetLine(
@@ -151,8 +151,8 @@ struct EffectAnnouncementTests {
         )
     }
 
-    @Test("CA27: an edit that moves an account keeps the verdict as its title, not the month")
-    func ca27_editMovingAnAccountKeepsTheVerdict() async {
+    @Test("an edit that moves an account keeps the verdict as its title, not the month")
+    func editMovingAnAccountKeepsTheVerdict() async {
         let line = Self.menuisier()
         let impact = BudgetLineEditImpact.compute(
             ledger: await Self.ledger(sectionLines: [line]), line: line, amount: 5000, kind: .expense,
@@ -163,8 +163,8 @@ struct EffectAnnouncementTests {
         #expect(impact.figures.accounts.map(\.name) == ["Compte courant", "Chantier Dupont"])
     }
 
-    @Test("CA27: the block appears only when the amount, the nature, the account or the link moves")
-    func ca27_onlyOnAChange() {
+    @Test("the block appears only when the amount, the nature, the account or the link moves")
+    func onlyOnAChange() {
         let line = Self.menuisier()
         let same = (accountId: line.accountId, assetId: line.assetId)
         #expect(!BudgetLineEditImpact.isChange(of: line, amount: 5000, kind: .expense, place: same))
@@ -176,10 +176,10 @@ struct EffectAnnouncementTests {
         ))
     }
 
-    // MARK: - CA28
+    // MARK: - What screen readers hear
 
-    @Test("CA28: screen readers read the block as one label")
-    func ca28_oneLabel() async throws {
+    @Test("screen readers read the block as one label")
+    func oneLabel() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "chantier", isChecked: true
@@ -192,8 +192,8 @@ struct EffectAnnouncementTests {
             == "Ton disponible ne bouge pas. Chantier Dupont, avant \(before), après \(after).")
     }
 
-    @Test("CA28: hidden amounts hide every figure, the title's included, and keep the names")
-    func ca28_hiddenAmounts() async throws {
+    @Test("hidden amounts hide every figure, the title's included, and keep the names")
+    func hiddenAmounts() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "courant", isChecked: true
@@ -217,10 +217,10 @@ struct EffectAnnouncementTests {
         #expect(named.titleParts == nil)
     }
 
-    // MARK: - CA29
+    // MARK: - Announcements
 
-    @Test("CA29: « Aucune prévision » reads the verdict then the account lines")
-    func ca29_unplannedAnnouncement() async throws {
+    @Test("« Aucune prévision » reads the verdict then the account lines")
+    func unplannedAnnouncement() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "chantier", isChecked: true
@@ -229,8 +229,8 @@ struct EffectAnnouncementTests {
         #expect(impact.announcement(currency: .chf).hasPrefix("ton disponible ne bouge pas · Chantier Dupont :"))
     }
 
-    @Test("CA29: unchecked, « Une fois pointée : » heads the first account line without a stray separator")
-    func ca29_pendingTitleJoinsFirstLine() async throws {
+    @Test("unchecked, « Une fois pointée : » heads the first account line without a stray separator")
+    func pendingTitleJoinsFirstLine() async throws {
         let impact = try #require(MovementImpact.forecast(
             ledger: await Self.ledger(), kind: .expense, amount: 3000, accountId: "chantier"
         ))
@@ -238,8 +238,8 @@ struct EffectAnnouncementTests {
             == "ton disponible ne bouge pas · Une fois pointée : Chantier Dupont : \(amount(20000)) → \(amount(17000))")
     }
 
-    @Test("CA29: hidden amounts keep the account names and drop every figure")
-    func ca29_announcementHidesAmounts() async throws {
+    @Test("hidden amounts keep the account names and drop every figure")
+    func announcementHidesAmounts() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "chantier", isChecked: true
@@ -250,8 +250,8 @@ struct EffectAnnouncementTests {
         #expect(!text.contains("19"))
     }
 
-    @Test("CA29: hidden amounts replace the verdict's figure")
-    func ca29_hiddenVerdict() async throws {
+    @Test("hidden amounts replace the verdict's figure")
+    func hiddenVerdict() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
                 kind: .expense, amount: 80, lineId: nil, accountId: "courant", isChecked: true
@@ -260,8 +260,8 @@ struct EffectAnnouncementTests {
         #expect(impact.announcement(currency: .chf, hidesAmounts: true) == "ton disponible baisse de Montant masqué")
     }
 
-    @Test("CA29: deleting a checked Carreleur gives its 3 000 back to Chantier Dupont")
-    func ca29_deleteCarreleur() async throws {
+    @Test("deleting a checked Carreleur gives its 3 000 back to Chantier Dupont")
+    func deleteCarreleur() async throws {
         let carreleur = TestDataFactory.createBudgetLine(
             id: "carreleur", name: "Carreleur", amount: 3000, isChecked: true, accountId: "chantier"
         )
@@ -282,8 +282,8 @@ struct EffectAnnouncementTests {
             == "ton disponible ne bouge pas · Chantier Dupont : \(amount(17000)) → \(amount(20000))")
     }
 
-    @Test("CA29: flag off, deleting announces the disponible alone")
-    func ca29_deleteFlagOff() async {
+    @Test("flag off, deleting announces the disponible alone")
+    func deleteFlagOff() async {
         let carreleur = TestDataFactory.createBudgetLine(id: "carreleur", amount: 3000, accountId: "chantier")
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget-1", budgetLineService: MockBudgetLineService())
         await coord.dispatch(.addBudgetLine(carreleur))
@@ -298,8 +298,8 @@ struct EffectAnnouncementTests {
         #expect(impact.delta == 0)
     }
 
-    @Test("CA29: spreading a Dépense of Chantier Dupont announces its account and spares the disponible")
-    func ca29_spread() async throws {
+    @Test("spreading a Dépense of Chantier Dupont announces its account and spares the disponible")
+    func spread() async throws {
         let bois = TestDataFactory.createBudgetLine(
             id: "bois", name: "Bois", amount: 1200, recurrence: .oneOff, accountId: "chantier"
         )
@@ -315,9 +315,9 @@ struct EffectAnnouncementTests {
         #expect(account.before == 20000 && account.after == 19900)
     }
 
-    // MARK: - PUL-396: assetId on free movements, hors-budget note & eyebrow
+    // MARK: - assetId on free movements, hors-budget note & eyebrow
 
-    @Test("PUL-396: free saving with counterpart moves both Compte courant and Chantier Dupont")
+    @Test("free saving with counterpart moves both Compte courant and Chantier Dupont")
     func freeSavingWithCounterpart() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(
@@ -330,7 +330,7 @@ struct EffectAnnouncementTests {
         #expect(impact.accounts.last?.after == 24500)
     }
 
-    @Test("PUL-396: separatedNote is spoken by VoiceOver even when amounts are hidden, and eyebrow leads the summary")
+    @Test("separatedNote is spoken by VoiceOver even when amounts are hidden, and eyebrow leads the summary")
     func separatedNoteAndEyebrowAccessibility() async throws {
         let impact = try #require(MovementImpact.compute(
             ledger: await Self.ledger(), draft: .init(

@@ -77,7 +77,7 @@ describe('toProgressApi', () => {
     expect(progress.monthsRemaining).toBeNull();
   });
 
-  it('mirrors the goal FX door-keepers — all null in v1 (CA6)', () => {
+  it('mirrors the goal FX door-keepers — all null in v1', () => {
     const progress = toProgressApi({ goal: base, computed, months });
 
     expect(progress.originalTargetAmount).toBeNull();

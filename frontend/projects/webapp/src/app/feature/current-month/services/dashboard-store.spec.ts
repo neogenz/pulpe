@@ -1205,7 +1205,7 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(3);
     });
 
-    it('should keep a check on screen, and refuse a second tap, when a refetch lands before its answer (PUL-148)', async () => {
+    it('should keep a check on screen, and refuse a second tap, when a refetch lands before its answer', async () => {
       const budget = juneBudget();
       const lineA = createMockBudgetLine({
         id: 'line-a',

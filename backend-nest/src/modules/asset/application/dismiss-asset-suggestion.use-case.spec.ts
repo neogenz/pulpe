@@ -10,7 +10,7 @@ const livret: Asset = anAsset({
   name: 'Livret',
 });
 
-describe('DismissAssetSuggestionUseCase (CA18: installed apps)', () => {
+describe('DismissAssetSuggestionUseCase (installed apps)', () => {
   let useCase: DismissAssetSuggestionUseCase;
 
   beforeEach(() => {

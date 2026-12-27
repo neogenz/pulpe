@@ -165,7 +165,7 @@ describe('CreateTransactionUseCase', () => {
     expect(mockRepo.insert).not.toHaveBeenCalled();
   });
 
-  describe('savings-goal withdrawal (PUL-329)', () => {
+  describe('savings-goal withdrawal', () => {
     const goalId = '123e4567-e89b-12d3-a456-426614174009';
 
     it('should write an ordinary transaction without consulting the balance', async () => {
@@ -266,7 +266,7 @@ describe('CreateTransactionUseCase', () => {
   // contrat le lui interdit dès qu'il alloue — et le serveur le lit sur la
   // prévision. C'est ce qui empêche d'inventer une origine sur une prévision
   // qui n'en porte pas, et de compter le prévu et le réel deux fois.
-  describe('realizing a planned withdrawal (PUL-329 v2)', () => {
+  describe('realizing a planned withdrawal', () => {
     const goalId = '123e4567-e89b-12d3-a456-426614174009';
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
 
@@ -378,11 +378,11 @@ describe('CreateTransactionUseCase', () => {
     });
   });
 
-  describe('account of the movement (PUL-378)', () => {
+  describe('account of the movement', () => {
     const compteCourantId = '123e4567-e89b-42d3-a456-000000000001';
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
 
-    it('PUL-388: accepts a separated account, refuses an archived one before writing', async () => {
+    it('accepts a separated account, refuses an archived one before writing', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute(
@@ -412,7 +412,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert).toHaveBeenCalledTimes(1);
     });
 
-    it('CA5: writes the chosen account on a free movement (Restaurant 80 on Compte courant)', async () => {
+    it('writes the chosen account on a free movement (Restaurant 80 on Compte courant)', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute(
@@ -430,7 +430,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
     });
 
-    it('CA4: an allocated movement stores no account, it follows its prévision', async () => {
+    it('an allocated movement stores no account, it follows its prévision', async () => {
       const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
         budgetId,
@@ -486,7 +486,7 @@ describe('CreateTransactionUseCase', () => {
     });
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const compteCourantId = '123e4567-e89b-42d3-a456-000000000001';
     const revolutId = '123e4567-e89b-42d3-a456-000000000002';
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
@@ -497,7 +497,7 @@ describe('CreateTransactionUseCase', () => {
       kind: 'expense' as const,
     };
 
-    it('CA32, CA36: a movement created without account takes the default (Restaurant 80 on Compte courant)', async () => {
+    it('a movement created without account takes the default (Restaurant 80 on Compte courant)', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
@@ -506,7 +506,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
     });
 
-    it('CA32, PUL-391 CA10: an explicit « Aucun » stays without account, the default is not read', async () => {
+    it('an explicit « Aucun » stays without account, the default is not read', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
@@ -523,7 +523,7 @@ describe('CreateTransactionUseCase', () => {
       ['Écart avec mes comptes', 'the current name'],
       ['Ajustement', 'a name of the older apps'],
     ])(
-      'PUL-391 CA10: the gap « %s », %s, sent without account takes the default',
+      'the gap « %s », %s, sent without account takes the default',
       async (name) => {
         const { mockRepo, mockUserRepo, useCase } = build();
         mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
@@ -541,7 +541,7 @@ describe('CreateTransactionUseCase', () => {
       },
     );
 
-    it('CA29: a chosen account wins over the default', async () => {
+    it('a chosen account wins over the default', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
@@ -550,7 +550,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(revolutId);
     });
 
-    it('CA4, CA32: an allocated movement never takes the default', async () => {
+    it('an allocated movement never takes the default', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
@@ -569,7 +569,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockUserRepo.findDefaultAccountId).not.toHaveBeenCalled();
     });
 
-    it('CA33: once the default is Revolut, the next movement takes Revolut', async () => {
+    it('once the default is Revolut, the next movement takes Revolut', async () => {
       const { mockRepo, mockUserRepo, useCase } = build();
       mockUserRepo.findDefaultAccountId.mockResolvedValue(revolutId);
 
@@ -578,7 +578,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(revolutId);
     });
 
-    it('CA34: without a default, the next movement has no account', async () => {
+    it('without a default, the next movement has no account', async () => {
       const { mockRepo, useCase } = build();
 
       await useCase.execute(restaurant, mockUser);
@@ -587,7 +587,7 @@ describe('CreateTransactionUseCase', () => {
     });
   });
 
-  describe('counterpart assetId (PUL-396)', () => {
+  describe('counterpart assetId', () => {
     const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
 
     it('persists assetId on a free saving or income cross-side movement', async () => {

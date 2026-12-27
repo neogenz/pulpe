@@ -27,8 +27,8 @@ export function canAttach(
 }
 
 /**
- * The Prévision that stands out for an operation, with the criteria it meets
- * (CA4). The month is implicit — every line belongs to the target budget —
+ * The Prévision that stands out for an operation, with the criteria it meets.
+ * The month is implicit — every line belongs to the target budget —
  * and the type is a precondition. Then a name found in the bank label weighs
  * more than an equal amount, since recurring amounts often coincide. Two
  * Prévisions scoring the same yield no suggestion: guessing between equals
@@ -95,7 +95,7 @@ export type DecisionProblem =
   | 'kind_incompatible';
 
 /**
- * Applies the attachments the user accepted or chose (CA5, CA6). Every other
+ * Applies the attachments the user accepted or chose. Every other
  * candidate stays a free, unchecked Réel: suggestions the user did not accept
  * are never applied. A decision that no longer fits — the operation is not
  * new any more, the Prévision is gone or cannot take it — refuses the whole

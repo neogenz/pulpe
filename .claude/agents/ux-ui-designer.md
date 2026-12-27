@@ -88,7 +88,7 @@ Always produce structured findings:
 
 | # | Category | Status | Finding | File:Line | Suggestion |
 |---|----------|--------|---------|-----------|------------|
-| 1 | Tokens | FAIL | Hardcoded color #006E25 | component.scss:42 | Use `var(--pulpe-primary)` |
+| 1 | Tokens | FAIL | Hardcoded color #006E25 | component.scss:42 | Use `var(--mat-sys-primary)` |
 | 2 | Tone | WARN | Formal phrasing "Veuillez..." | template.html:18 | Use tutoiement: "Tu peux..." |
 
 ### Score: X/4 categories passing

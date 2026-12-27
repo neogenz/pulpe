@@ -37,12 +37,12 @@ import { UserSettingsStore } from '@core/user-settings';
  * Reusable "Objectif" picker.
  *
  * Three modes, deliberately distinct:
- * - `link` (default) — the 3 CA26 saving-line surfaces: which goal a saving
+ * - `link` (default) — the three saving-line surfaces: which goal a saving
  *   forecast contributes to. Money goes IN.
- * - `withdrawal` (PUL-329) — which goal funds an income. Money goes OUT, so the
+ * - `withdrawal` — which goal funds an income. Money goes OUT, so the
  *   list is restricted to goals with a positive balance and the field shows what
  *   is left after the withdrawal.
- * - `plannedWithdrawal` (PUL-329 v2) — which goal a FORECAST income will be
+ * - `plannedWithdrawal` — which goal a FORECAST income will be
  *   taken from. Nothing leaves the pot yet, so the list is NOT restricted to
  *   today's funded goals and an insufficient balance only warns: the money has
  *   months to arrive. The preview reads the projection of the budget's own
@@ -53,7 +53,7 @@ import { UserSettingsStore } from '@core/user-settings';
  * first option maps to `null` ("Aucun objectif"); in `withdrawal` mode the
  * choice is required, so there is no such option.
  *
- * PUL-313 — when the caller supplies the budget's period, goals whose deadline
+ * When the caller supplies the budget's period, goals whose deadline
  * falls before it are listed but disabled: the `enforce_savings_goal_line_link`
  * trigger would reject the link. Listed, not hidden — a goal that silently
  * disappears is unexplainable. Template lines carry no period and stay

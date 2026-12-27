@@ -206,7 +206,7 @@ describe('NetWorthPage', () => {
     fixture = TestBed.createComponent(NetWorthPage);
   });
 
-  it('CA1, CA16: opens the detail of a tapped row at its own address, never the edit sheet', async () => {
+  it('opens the detail of a tapped row at its own address, never the edit sheet', async () => {
     render(populated);
     const navigate = vi
       .spyOn(TestBed.inject(Router), 'navigate')
@@ -486,7 +486,7 @@ describe('NetWorthPage', () => {
     expect(snackBar.open).toHaveBeenCalledOnce();
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const rowOf = (name: string) =>
       [...fixture.nativeElement.querySelectorAll('[data-testid="asset-row"]')]
         .map((row) => row as HTMLElement)
@@ -511,7 +511,7 @@ describe('NetWorthPage', () => {
       fixture.detectChanges();
     };
 
-    it('CA47: the badge sits on the default account only', () => {
+    it('the badge sits on the default account only', () => {
       defaultAccountId.set('a1');
       render(populated);
 
@@ -534,7 +534,7 @@ describe('NetWorthPage', () => {
       fixture.detectChanges();
     };
 
-    it('CA29, CA47: « Utiliser par défaut… » asks first, then moves the badge and writes the setting', async () => {
+    it('« Utiliser par défaut… » asks first, then moves the badge and writes the setting', async () => {
       defaultAccountId.set('a1');
       render(populated);
 
@@ -548,7 +548,7 @@ describe('NetWorthPage', () => {
       expect(badgeNames()).toEqual(['Leasing']);
     });
 
-    it('CA29: leaving the dialog writes nothing', async () => {
+    it('leaving the dialog writes nothing', async () => {
       defaultAccountId.set('a1');
       dialogs.confirmDefaultAccount.mockResolvedValue(false);
       render(populated);
@@ -559,7 +559,7 @@ describe('NetWorthPage', () => {
       expect(badgeNames()).toEqual(['UBS']);
     });
 
-    it('CA30: the badge reopens the dialog in removal mode, and confirming puts the setting back on « Aucun »', async () => {
+    it('the badge reopens the dialog in removal mode, and confirming puts the setting back on « Aucun »', async () => {
       defaultAccountId.set('a1');
       render(populated);
 
@@ -573,7 +573,7 @@ describe('NetWorthPage', () => {
       expect(badgeNames()).toEqual([]);
     });
 
-    it('CA30: leaving the removal dialog keeps the badge', async () => {
+    it('leaving the removal dialog keeps the badge', async () => {
       defaultAccountId.set('a1');
       dialogs.confirmDefaultAccount.mockResolvedValue(false);
       render(populated);
@@ -584,7 +584,7 @@ describe('NetWorthPage', () => {
       expect(badgeNames()).toEqual(['UBS']);
     });
 
-    it('CA32: archiving says where the account went, and « Annuler » unarchives it', async () => {
+    it('archiving says where the account went, and « Annuler » unarchives it', async () => {
       render(populated);
 
       await fixture.componentInstance['onAction']({
@@ -608,7 +608,7 @@ describe('NetWorthPage', () => {
       expect(settings.setDefaultAccount).not.toHaveBeenCalled();
     });
 
-    it('CA32: « Annuler » on the default account gives it its role back', async () => {
+    it('« Annuler » on the default account gives it its role back', async () => {
       defaultAccountId.set('a1');
       render(populated);
       // The server drops the role with the archiving.
@@ -629,7 +629,7 @@ describe('NetWorthPage', () => {
       expect(defaultAccountId()).toBe('a1');
     });
 
-    it('CA32: a refused archiving shows the error and no message', async () => {
+    it('a refused archiving shows the error and no message', async () => {
       render(populated);
       store.setArchived.mockRejectedValue(new Error('boom'));
 
@@ -642,7 +642,7 @@ describe('NetWorthPage', () => {
       expect(snackBar.open.mock.calls[0][0]).not.toContain('archives');
     });
 
-    it('CA32: a refused « Annuler » shows the error and does not touch the default account', async () => {
+    it('a refused « Annuler » shows the error and does not touch the default account', async () => {
       defaultAccountId.set('a1');
       render(populated);
       await fixture.componentInstance['onAction']({
@@ -657,7 +657,7 @@ describe('NetWorthPage', () => {
       expect(settings.setDefaultAccount).not.toHaveBeenCalled();
     });
 
-    it('CA35: « Supprimer » deletes once confirmed', async () => {
+    it('« Supprimer » deletes once confirmed', async () => {
       render(populated);
 
       await fixture.componentInstance['onAction']({
@@ -668,7 +668,7 @@ describe('NetWorthPage', () => {
       expect(store.deleteAsset).toHaveBeenCalledWith('a1');
     });
 
-    it('CA10: « Archiver plutôt » archives the account and deletes nothing', async () => {
+    it('« Archiver plutôt » archives the account and deletes nothing', async () => {
       render(populated);
       dialogs.confirmDelete.mockResolvedValue('archive');
 
@@ -681,7 +681,7 @@ describe('NetWorthPage', () => {
       expect(store.deleteAsset).not.toHaveBeenCalled();
     });
 
-    it('CA10: leaving the confirmation changes nothing', async () => {
+    it('leaving the confirmation changes nothing', async () => {
       render(populated);
       dialogs.confirmDelete.mockResolvedValue(null);
 
@@ -694,7 +694,7 @@ describe('NetWorthPage', () => {
       expect(store.setArchived).not.toHaveBeenCalled();
     });
 
-    it('CA10: a failed dry run shows the error and deletes nothing', async () => {
+    it('a failed dry run shows the error and deletes nothing', async () => {
       render(populated);
       dialogs.confirmDelete.mockRejectedValue(new Error('boom'));
 
@@ -729,7 +729,7 @@ describe('NetWorthPage', () => {
     });
   });
 
-  describe('« Noter un virement » (PUL-393)', () => {
+  describe('« Noter un virement »', () => {
     const openMenuOf = (name: string) => {
       [...fixture.nativeElement.querySelectorAll('[data-testid="asset-row"]')]
         .find((row) => row.textContent?.includes(name))!
@@ -742,7 +742,7 @@ describe('NetWorthPage', () => {
         '[data-testid="asset-transfer-action"]',
       );
 
-    it('CA1: opens the transfer dialog on the account', async () => {
+    it('opens the transfer dialog on the account', async () => {
       render(populated);
 
       openMenuOf('UBS');
@@ -752,7 +752,7 @@ describe('NetWorthPage', () => {
       expect(dialogs.openTransfer).toHaveBeenCalledWith({ fromId: 'a1' });
     });
 
-    it('CA1: a debt has no such entry', () => {
+    it('a debt has no such entry', () => {
       render(populated);
 
       openMenuOf('Leasing');

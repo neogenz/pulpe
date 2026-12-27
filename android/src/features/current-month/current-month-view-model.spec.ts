@@ -563,7 +563,7 @@ describe("realized", () => {
   });
 });
 
-describe("separated accounts to point (PUL-389 CA30)", () => {
+describe("separated accounts to point", () => {
   const details = (separatedAccounts: BudgetDetails["separatedAccounts"]) =>
     ({
       budget: budget(),

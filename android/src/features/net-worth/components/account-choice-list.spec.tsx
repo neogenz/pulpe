@@ -13,7 +13,7 @@ import { AccountChoiceList } from "./account-choice-list";
 
 beforeAll(() => setLocale("fr"));
 
-describe("AccountChoiceList (CA7)", () => {
+describe("AccountChoiceList", () => {
   it("badges each account of the « Séparés du budget » group, and only those", async () => {
     const view = await render(
       <PaperProvider>
@@ -47,7 +47,7 @@ describe("AccountChoiceList (CA7)", () => {
   });
 });
 
-describe("AccountChoiceList « Aucun » (PUL-393 CA4)", () => {
+describe("AccountChoiceList « Aucun »", () => {
   const choices = accountChoices(transferAccounts(), { list: "transferFrom" });
 
   async function renderList(noneLabel?: string | null) {

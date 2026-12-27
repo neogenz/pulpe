@@ -53,7 +53,7 @@ final class CurrentMonthStore {
 
     private(set) var contentState: ContentState = .idle
     private(set) var budget: Budget?
-    /// The month as stored, both sides of the budget (PUL-389).
+    /// The month as stored, both sides of the budget.
     private(set) var month = MonthMovements()
     /// The budget side: what every total of the accueil reads.
     var budgetLines: [BudgetLine] { month.budgetSide.budgetLines }
@@ -84,7 +84,7 @@ final class CurrentMonthStore {
 
     /// Fired by `addTransaction`, not by toggles, which change no aggregate. Lets the app
     /// invalidate `BudgetListStore` without this store knowing it — wired once in
-    /// `PulpeApp.init` (PUL-270).
+    /// `PulpeApp.init`.
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
 
     // Cache for expensive computed properties
@@ -544,7 +544,7 @@ extension CurrentMonthStore {
     /// and sat irreconcilable next to the hero's "Engagé" — the count is the actionable part.
     var uncheckedCount: Int { month.uncheckedCount }
 
-    /// What is left to point on the separated accounts (CA30): counted with the rest, pointing it
+    /// What is left to point on the separated accounts: counted with the rest, pointing it
     /// moves the account and never the pointed balance.
     var separatedUncheckedCount: Int { month.separatedUncheckedCount }
 

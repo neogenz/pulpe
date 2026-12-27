@@ -224,7 +224,7 @@ extension MovementSheet {
         }
     }
 
-    /// What leaving the movement without a prévision does, by the block's own verdict (CA29): it
+    /// What leaving the movement without a prévision does, by the block's own verdict: it
     /// follows the account chosen at the time the list shows.
     private var unplannedSubtitle: String {
         guard let value = amountInAccountCurrency,

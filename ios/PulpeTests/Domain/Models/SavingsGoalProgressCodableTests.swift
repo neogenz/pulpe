@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Locks the PUL-8 iOS ↔ API contract for `GET /savings-goals/:id/progress`:
+/// Locks the iOS ↔ API contract for `GET /savings-goals/:id/progress`:
 /// full decode, the null shape (échéance dépassée → `required` null,
 /// `isOverdue` true), and the derived bar fractions. `targetDate` must
 /// stay a `String` (known ISO-datetime decoder trap).

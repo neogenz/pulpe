@@ -386,11 +386,11 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     });
   });
 
-  describe('account (PUL-378)', () => {
+  describe('account', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
 
-    it('CA22: hands a changed account to the propagating RPC, kept across a kind change', async () => {
+    it('hands a changed account to the propagating RPC, kept across a kind change', async () => {
       const { bulk, sentLines } = build();
 
       await bulk({ update: [{ id: lineId, accountId: compteCourantId }] });
@@ -398,7 +398,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(sentLines().updatedLines[0].accountId).toBe(compteCourantId);
     });
 
-    it('PUL-388: refuses an archived account, in an update or a creation, before any write', async () => {
+    it('refuses an archived account, in an update or a creation, before any write', async () => {
       const { mockRepo, bulk } = build();
 
       const archivedId = '8a0f6c80-1234-4e5f-89ab-888888888888';
@@ -423,7 +423,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
-    it('PUL-392: refuses to clear the account of a line whose « Versée sur » is no longer offered', async () => {
+    it('refuses to clear the account of a line whose « Versée sur » is no longer offered', async () => {
       const { mockRepo, bulk } = build();
 
       mockRepo.findLinesByTemplateId.mockResolvedValue([
@@ -441,7 +441,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
-    it('PUL-388: keeps the archived account a line already holds', async () => {
+    it('keeps the archived account a line already holds', async () => {
       const { mockRepo, bulk, sentLines } = build();
 
       const archivedId = '8a0f6c80-1234-4e5f-89ab-888888888888';
@@ -462,7 +462,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(sentLines().updatedLines[0].accountId).toBeNull();
     });
 
-    it('PUL-388: accepts a separated account, in an update or a creation', async () => {
+    it('accepts a separated account, in an update or a creation', async () => {
       const { bulk, sentLines } = build();
 
       const separatedId = '8a0f6c80-1234-4e5f-89ab-777777777777';
@@ -485,7 +485,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(sentLines().createdLines[0].accountId).toBe(separatedId);
     });
 
-    it('CA26: an update without the account leaves the key out', async () => {
+    it('an update without the account leaves the key out', async () => {
       const { bulk, sentLines } = build();
 
       await bulk({ update: [{ id: lineId, kind: 'expense' }] });
@@ -781,7 +781,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     });
   });
 
-  describe('counterpart (PUL-392)', () => {
+  describe('counterpart', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
 

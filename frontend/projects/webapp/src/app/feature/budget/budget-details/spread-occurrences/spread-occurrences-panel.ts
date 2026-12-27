@@ -8,7 +8,7 @@ import { BudgetDetailsStore } from '../store/budget-details-store';
 import { SpreadOccurrencesSection } from './spread-occurrences-section';
 
 /**
- * PUL-17 Lot C — read-only cross-month view of a spread group's occurrences.
+ * Read-only cross-month view of a spread group's occurrences.
  *
  * Thin desktop side-panel shell (~480px, slides from the right) over the shared
  * `pulpe-spread-occurrences-list`: header + close + loading/error, then the ui

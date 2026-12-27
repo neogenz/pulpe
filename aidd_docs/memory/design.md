@@ -5,7 +5,7 @@
 - Green means savings/actions, blue income/info, amber expense/warning, red only global-deficit hero or irreversible destruction.
 
 ## Tokens
-- Angular: `frontend/projects/webapp/src/styles/`; iOS: `DesignTokens.swift`, `Color+Pulpe.swift`, `Typography.swift`; landing: `landing/app/globals.css`.
+- Angular: `frontend/projects/webapp/src/app/styles/`; iOS: `DesignTokens.swift`, `Color+Pulpe.swift`, `Typography.swift`; landing: `landing/app/globals.css`.
 - Display face: Poppins on iOS, Android (titles and amounts, body in the system face) and landing; Manrope on web.
 
 ## Components

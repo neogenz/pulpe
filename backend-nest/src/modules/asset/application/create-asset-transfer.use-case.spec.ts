@@ -21,7 +21,7 @@ function account(id: string, overrides: Partial<Asset> = {}): Asset {
   return anAsset({ id, categoryId: 'cat', name: id, ...overrides });
 }
 
-// PUL-393 shared case set.
+// The case set the transfer specs share.
 const ACCOUNTS = [
   account('compte-courant'),
   account('revolut'),
@@ -62,7 +62,7 @@ describe('CreateAssetTransferUseCase', () => {
   beforeEach(() => setSystemTime(new Date(NOW)));
   afterEach(() => setSystemTime());
 
-  it('CA2: notes 600 from the Compte courant to Revolut, the plain amount going to the repository', async () => {
+  it('notes 600 from the Compte courant to Revolut, the plain amount going to the repository', async () => {
     const { useCase, insertTransfer } = setup();
 
     const transfer = await useCase.execute(
@@ -78,7 +78,7 @@ describe('CreateAssetTransferUseCase', () => {
     expect(transfer).toMatchObject({ id: 'virement', amount: 600 });
   });
 
-  it('CA6: notes a transfer between two separated accounts', async () => {
+  it('notes a transfer between two separated accounts', async () => {
     const { useCase, insertTransfer } = setup();
 
     await useCase.execute(
@@ -95,11 +95,11 @@ describe('CreateAssetTransferUseCase', () => {
 
   it.each([
     [
-      'Chantier Dupont from the Compte courant (CA4)',
+      'Chantier Dupont from the Compte courant',
       'compte-courant',
       'chantier-dupont',
     ],
-    ['CHF to EUR (CA7)', 'compte-courant', 'chantier-lyon'],
+    ['CHF to EUR', 'compte-courant', 'chantier-lyon'],
     ['to a debt', 'compte-courant', 'credit-auto'],
     ['from an archived account', 'ancien', 'revolut'],
     ['the same account twice', 'revolut', 'revolut'],
@@ -112,7 +112,7 @@ describe('CreateAssetTransferUseCase', () => {
     expect(insertTransfer).not.toHaveBeenCalled();
   });
 
-  it('CA10: accepts the start of a past day and refuses a future instant', async () => {
+  it('accepts the start of a past day and refuses a future instant', async () => {
     const { useCase, insertTransfer } = setup();
     const pair = {
       fromAssetId: 'compte-courant',

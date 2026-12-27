@@ -106,7 +106,7 @@ describe('read tools · number concordance', () => {
     ).toBe('06.09.2026');
   });
 
-  // CA20: the assistant quotes a separated account apart, outside its totals.
+  // The assistant quotes a separated account apart, outside its totals.
   it('lists a separated account after the totals without adding it up', () => {
     const chantier = {
       accountId: 'chantier',

@@ -207,7 +207,7 @@ export type FollowableAccount = Omit<SideAccount, 'id'> & {
 
 /**
  * The comparison never follows an account its balance lines do not offer: a
- * separated or archived one (PUL-391 CA1). Checked only when the request
+ * separated or archived one. Checked only when the request
  * follows an account that was not followed, or moves it in the same patch;
  * any other request passes, as `assertAccountChoice` lets the stored value
  * pass. Its own currency is asked: the rule is about the side and the archive.
@@ -257,8 +257,8 @@ export interface TransferAccounts {
 }
 
 /**
- * A transfer pairs two accounts the lists « De » and « Vers » offer (CA4 to
- * CA7). For a stored transfer only a changed account is checked: an unchanged
+ * A transfer pairs two accounts the lists « De » and « Vers » offer.
+ * For a stored transfer only a changed account is checked: an unchanged
  * « De » passes as the stored choice even archived or re-sided, while a changed
  * « De » re-checks the whole pair, so no edit crosses the sides.
  */
@@ -288,7 +288,7 @@ export async function assertTransferAccounts(
   }
 }
 
-/** « Cet argent est sur un de tes comptes ? » on a new account (CA11, CA13). */
+/** « Cet argent est sur un de tes comptes ? » on a new account. */
 export async function assertFundingAccount(
   loadAccounts: () => Promise<readonly SideAccount[]>,
   request: Omit<
@@ -314,7 +314,7 @@ export async function assertFundingAccount(
 }
 
 /**
- * « Son argent est sur » (PUL-391): a separated own account names a budget
+ * « Son argent est sur »: a separated own account names a budget
  * account its list offers. Checked only when set or changed: `null`,
  * `undefined` and the stored value pass without reading any account. Shared by
  * the update and the creation (no `accountId` nor stored value there).

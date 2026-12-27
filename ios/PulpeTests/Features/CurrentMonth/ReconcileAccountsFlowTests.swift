@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The state of one « Comparer avec mes comptes » presentation (PUL-351): rows, the comparison, and
+/// The state of one « Comparer avec mes comptes » presentation: rows, the comparison, and
 /// the single write at the end. The context read and the create call are faked at their seams.
 @MainActor
 struct ReconcileAccountsFlowTests {

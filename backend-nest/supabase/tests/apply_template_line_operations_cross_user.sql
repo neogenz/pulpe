@@ -1,4 +1,4 @@
--- PUL-272: owning a template must not let a user write into someone else's budget
+-- Owning a template must not let a user write into someone else's budget
 -- by naming its id in `p_budget_ids`. Run as the table owner, so nothing but the
 -- function's own check stands in the way.
 

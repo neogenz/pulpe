@@ -1,6 +1,6 @@
 import Foundation
 
-/// A month's prévisions and movements as stored, both sides of the budget (PUL-389). Every
+/// A month's prévisions and movements as stored, both sides of the budget. Every
 /// write finds its row here; every total and list of the budget reads `budgetSide`, and each
 /// separated account reads its own section.
 struct MonthMovements: Equatable {

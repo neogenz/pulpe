@@ -1,5 +1,5 @@
--- « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393) and « Son argent
--- est sur » at creation (PUL-391): `create_asset_with_first_snapshot` with
+-- « Cet argent compte-t-il déjà dans ton budget ? » and « Son argent
+-- est sur » at creation: `create_asset_with_first_snapshot` with
 -- `p_funding_budget_id` writes the account, its starting entry and a checked
 -- one-off Dépense « Versée sur » it, checked 1 ms after the entry, and no
 -- creation line; `p_holding_account_id` writes the link from its own argument.

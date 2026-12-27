@@ -53,7 +53,7 @@ describe('ExpenseSuggestion', () => {
   const suggestion = () =>
     fixture.nativeElement.querySelector('[data-testid="expense-suggestion"]');
 
-  it('CA10: offers the Dépense, with the amount in the sentence', async () => {
+  it('offers the Dépense, with the amount in the sentence', async () => {
     await render({});
 
     expect(suggestion().textContent.replace(/\s+/g, ' ').trim()).toMatch(
@@ -72,7 +72,7 @@ describe('ExpenseSuggestion', () => {
     expect(suggestion().classList).toContain('ph-no-capture');
   });
 
-  it('CA10: emits `convert` from the button', async () => {
+  it('emits `convert` from the button', async () => {
     await render({});
     const emitted = vi.fn();
     fixture.componentInstance.convert.subscribe(emitted);
@@ -84,17 +84,17 @@ describe('ExpenseSuggestion', () => {
     expect(emitted).toHaveBeenCalledOnce();
   });
 
-  it('CA10: hidden with a savings goal', async () => {
+  it('hidden with a savings goal', async () => {
     await render({ savingsGoalId: 'goal-1' });
     expect(suggestion()).toBeNull();
   });
 
-  it('CA10: hidden when paid into an account of the budget', async () => {
+  it('hidden when paid into an account of the budget', async () => {
     await render({ counterpartId: LIVRET.id });
     expect(suggestion()).toBeNull();
   });
 
-  it('CA10: hidden without a counterpart, with no amount, and for a Dépense', async () => {
+  it('hidden without a counterpart, with no amount, and for a Dépense', async () => {
     await render({ counterpartId: null });
     expect(suggestion()).toBeNull();
     await render({ counterpartId: COMPTE_COMMUN.id, amount: 0 });

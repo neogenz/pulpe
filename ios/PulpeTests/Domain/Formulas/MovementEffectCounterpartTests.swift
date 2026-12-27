@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-392 — the twin of the `an account « d'en face »` cases of
+/// The twin of the `an account « d'en face »` cases of
 /// `shared/src/calculators/movement-effect.spec.ts`: we are on 12 November, every account was last
 /// entered on 1 November, and the November budget holds a Salaire of 6 000 on Compte courant.
 @Suite("MovementEffect, account d'en face")
@@ -75,7 +75,7 @@ struct MovementEffectCounterpartTests {
         effect?.accounts.map { "\($0.name): \($0.before) -> \($0.after)" } ?? []
     }
 
-    // MARK: - an account « d'en face » (PUL-392)
+    // MARK: - an account « d'en face »
 
     /// The accounts come in alphabetical order, so the order of the lines comes from the calculation.
     private static func book(
@@ -101,7 +101,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca4_aDepenseVerseeSurCompteCommun_lowersTheBudgetAndRaisesTheAccount() {
+    func aDepenseVerseeSurCompteCommun_lowersTheBudgetAndRaisesTheAccount() {
         let result = effect(accounts: Self.book(), after: prevision(.expense, 1500, "compte-commun"))
 
         #expect(result?.available == .init(before: 6000, after: 4500, delta: -1500))
@@ -109,7 +109,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca4_aLoyerPaidFromTheAccountItWasVerseeOn_leavesTheBudgetAlone() {
+    func aLoyerPaidFromTheAccountItWasVerseeOn_leavesTheBudgetAlone() {
         let versee = Self.line(
             "versee", amount: 1500, accountId: "compte-courant", assetId: "compte-commun", checkedAt: Self.checked
         )
@@ -124,7 +124,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca6_anEpargneTowardChantierDupontLeavesTheBudget() {
+    func anEpargneTowardChantierDupontLeavesTheBudget() {
         let result = effect(accounts: Self.book(), after: prevision(.saving, 2000, "chantier-dupont"))
 
         #expect(result?.available == .init(before: 6000, after: 4000, delta: -2000))
@@ -132,7 +132,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca7_aRevenuDrawnFromChantierDupontReadsTheOriginFirst() {
+    func aRevenuDrawnFromChantierDupontReadsTheOriginFirst() {
         let result = effect(accounts: Self.book(), after: prevision(.income, 3000, "chantier-dupont"))
 
         #expect(result?.available == .init(before: 6000, after: 9000, delta: 3000))
@@ -140,7 +140,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca8_aDepenseThatLiftsAnOverdrawnAccountToZero() {
+    func aDepenseThatLiftsAnOverdrawnAccountToZero() {
         let result = effect(accounts: Self.book(chantier: -5000), after: prevision(.expense, 5000, "chantier-dupont"))
 
         #expect(result?.available == .init(before: 6000, after: 1000, delta: -5000))
@@ -148,7 +148,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca11_anEpargne500TowardLivret() {
+    func anEpargne500TowardLivret() {
         let result = effect(accounts: Self.book(), after: prevision(.saving, 500, "livret"))
 
         #expect(result?.available == .init(before: 6000, after: 5500, delta: -500))
@@ -156,17 +156,17 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func ca12_aDepense400RepayingCreditAuto() {
+    func aDepense400RepayingCreditAuto() {
         let result = effect(accounts: Self.book(), after: prevision(.expense, 400, "credit-auto"))
 
         #expect(result?.available == .init(before: 6000, after: 5600, delta: -400))
         #expect(moves(result) == ["Compte courant: 5000 -> 4600", "Crédit auto: 12000 -> 11600"])
     }
 
-    // MARK: - Free transaction counterpart (PUL-396)
+    // MARK: - Free transaction counterpart
 
     @Test
-    func pul396_freeSaving4500FromCompteCourantToChantierDupont() {
+    func freeSaving4500FromCompteCourantToChantierDupont() {
         let result = effect(
             accounts: Self.book(),
             after: Item(
@@ -181,7 +181,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func pul396_freeIncome2000DrawnFromChantierDupontToCompteCourant() {
+    func freeIncome2000DrawnFromChantierDupontToCompteCourant() {
         let result = effect(
             accounts: Self.book(),
             after: Item(
@@ -196,7 +196,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func pul396_freeSaving500WithNilAccountIdAndChantierDupontAssetId() {
+    func freeSaving500WithNilAccountIdAndChantierDupontAssetId() {
         let result = effect(
             accounts: Self.book(),
             after: Item(
@@ -210,7 +210,7 @@ struct MovementEffectCounterpartTests {
     }
 
     @Test
-    func pul396_deletingPrevisionCarryingAccountIdAndAssetIdLeavesCheckedRealOnBothAccounts() {
+    func deletingPrevisionCarryingAccountIdAndAssetIdLeavesCheckedRealOnBothAccounts() {
         let epargne = Self.line(
             "epargne", kind: .saving, amount: 2000,
             accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: nil
@@ -238,7 +238,7 @@ struct MovementEffectCounterpartTests {
     /// The server leaves the freed withdrawal on Compte courant only: the 500 is no longer drawn
     /// from Chantier Dupont.
     @Test
-    func pul396_deletingPlannedGoalWithdrawalFreesItsRealWithoutTheCounterpart() {
+    func deletingPlannedGoalWithdrawalFreesItsRealWithoutTheCounterpart() {
         let retrait = Self.line(
             "retrait", kind: .income, amount: 500,
             accountId: "compte-courant", assetId: "chantier-dupont"

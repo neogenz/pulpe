@@ -8,7 +8,7 @@ extension PulpeApp {
         _ savingsGoalStore: SavingsGoalStore,
         _ assetStore: AssetStore
     ) {
-        // Cross-store consistency (PUL-270): any amount-changing mutation on
+        // Cross-store consistency: any amount-changing mutation on
         // the home marks the sibling stores reading the same amounts
         // stale, so their next loadIfNeeded() refetches.
         currentMonthStore.onMutation = { [budgetListStore, assetStore] in
@@ -17,14 +17,14 @@ extension PulpeApp {
             assetStore.invalidateCache()
         }
 
-        // Any goal mutation touching budget data (delete-unlink, create with auto-décomposition, generation-stop freeze/remove) stales every aggregate store (PUL-270).
+        // Any goal mutation touching budget data (delete-unlink, create with auto-décomposition, generation-stop freeze/remove) stales every aggregate store.
         savingsGoalStore.onBudgetDataMutation = { [currentMonthStore, budgetListStore] in
             currentMonthStore.invalidateCache()
             budgetListStore.invalidateCache()
             BudgetDetailCache.shared.invalidateAll()
         }
 
-        // A side change or a deletion of an account moves movements between the budget and the accounts (PUL-390).
+        // A side change or a deletion of an account moves movements between the budget and the accounts.
         assetStore.onBudgetDataMutation = savingsGoalStore.onBudgetDataMutation
     }
 

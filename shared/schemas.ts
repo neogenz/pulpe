@@ -257,10 +257,10 @@ const tagIdsSchema = z
 
 // Savings Goal schemas
 /**
- * SAVINGS GOAL - Objectifs d'épargne (PUL-98)
+ * SAVINGS GOAL - Objectifs d'épargne
  *
- * Livré : CRUD + tagging des prévisions Épargne (PUL-12), progression
- * prévu/confirmé (PUL-8). Source de vérité métier : docs/SAVINGS.md.
+ * Livré : CRUD + tagging des prévisions Épargne, progression
+ * prévu/confirmé. Source de vérité métier : docs/SAVINGS.md.
  * Le lien vit sur template_line (modèle, survit aux régénérations) et
  * budget_line (mois effectif) — jamais sur transaction.
  */
@@ -381,7 +381,7 @@ export const savingsGoalUpdateSchema = z
   .superRefine(checkStartNotAfterTarget);
 export type SavingsGoalUpdate = z.infer<typeof savingsGoalUpdateSchema>;
 
-// Tag schemas (PUL-18)
+// Tag schemas
 /**
  * TAG - Étiquette utilisateur pour classifier les dépenses
  *
@@ -447,7 +447,7 @@ export const tagHistorySchema = z.object({
 export type TagHistory = z.infer<typeof tagHistorySchema>;
 
 /**
- * SAVINGS GOAL PROGRESS - Progression d'un objectif (PUL-8)
+ * SAVINGS GOAL PROGRESS - Progression d'un objectif
  *
  * Deux couches (docs/SAVINGS.md §4/§5) :
  * - `plannedCumulative` : engagement — Σ `line.amount` BRUT des prévisions
@@ -457,12 +457,12 @@ export type TagHistory = z.infer<typeof tagHistorySchema>;
  *   `initialAmount` (stock de départ). `confirmedPace`/`cumulativeGap`
  *   restent des mesures de FLUX et excluent ce stock.
  *
- * `achievementPercent` et `suggestCompletion` (D2) portent EXCLUSIVEMENT sur
+ * `achievementPercent` et `suggestCompletion` portent EXCLUSIVEMENT sur
  * le confirmé — jamais le prévu. La projection (`projected`) ajoute au confirmé
  * le reliquat planifié courant/futur jusqu'à l'échéance ; `paceStatus` compare
  * ce solde projeté à la cible. `confirmedPace` reste une mesure du rythme réel.
  *
- * D1 échéance dépassée (`monthsRemaining ≤ 0`, exposé via `isOverdue`) :
+ * Échéance dépassée (`monthsRemaining ≤ 0`, exposé via `isOverdue`) :
  * `required` et `paceStatus` sont `null`, `projected = confirmed` — état
  * factuel, jamais un `behind` générique. `PAUSED` ⇒ `paceStatus = null`.
  * Le serveur calcule tout (payDay-aware, montants déchiffrés) ; les clients
@@ -506,7 +506,7 @@ export const savingsGoalPlanMonthSchema = z.object({
   /**
    * Σ des retraits (§11) portés par ce mois, toujours positive. Sortie de stock :
    * elle creuse les cumuls, jamais `confirmedAmount`. Optionnelle — les payloads
-   * antérieurs à PUL-329 ne la portent pas.
+   * d'un serveur plus ancien ne la portent pas.
    *
    * Sur la PREMIÈRE row, elle porte en plus les retraits antérieurs à la
    * fenêtre, que l'horizon de 120 périodes a écartés : le mois d'ouverture
@@ -568,7 +568,7 @@ export const savingsGoalProgressSchema = z.object({
   confirmed: z.number(),
   achievementPercent: z.number().int().min(0).max(100).nullable(),
   monthsElapsed: z.number().int().min(1),
-  // Mois courant ET mois d'échéance inclus ; ≤ 0 ⇒ échéance dépassée (D1).
+  // Mois courant ET mois d'échéance inclus ; ≤ 0 ⇒ échéance dépassée.
   monthsRemaining: z.number().int().nullable(),
   isOverdue: z.boolean(),
   pace: z.number(),
@@ -576,7 +576,7 @@ export const savingsGoalProgressSchema = z.object({
   required: z.number().nullable(),
   projected: z.number().nullable(),
   paceStatus: savingsGoalPaceStatusSchema.nullable(),
-  // D2 — suggestion « marquer terminé ? ». Jamais d'auto-flip côté serveur.
+  // Suggestion « marquer terminé ? ». Jamais d'auto-flip côté serveur.
   suggestCompletion: z.boolean().nullable(),
   linkedLineCount: z.number().int().min(0),
   /** Formule 10 — écart cumulé `plannedCumulative − confirmed` (signé, jamais clampé). */
@@ -588,7 +588,7 @@ export const savingsGoalProgressSchema = z.object({
   initialAmount: z.number().nonnegative().default(0),
   // Timeline ancrage → cible (chart A + calendrier B + rebase simulateur C).
   months: z.array(savingsGoalPlanMonthSchema),
-  // FX door-keepers (CA6) — devise du compte uniquement en v1, toujours null.
+  // FX door-keepers — devise du compte uniquement en v1, toujours null.
   originalTargetAmount: z.number().nullable(),
   originalCurrency: supportedCurrencySchema.nullable(),
   targetCurrency: supportedCurrencySchema.nullable(),
@@ -618,7 +618,7 @@ export const savingsGoalPlanApplySchema = z
         z.strictObject({
           ...budgetPeriodSchema.shape,
           /**
-           * Zéro toléré, jamais provisionné. Les clients publiés avant PUL-316
+           * Zéro toléré, jamais provisionné. Des clients plus anciens
            * envoient 0 sur un mois trou (« Réajuster la suite » quand la cible
            * est déjà atteinte), et le backend se déploie avant qu'ils soient
            * mis à jour : refuser ici rejetterait tout le plan, y compris ses
@@ -678,7 +678,7 @@ export type SavingsGoalPlanApply = Omit<
 };
 
 /**
- * Prévision liée future d'un objectif (PUL-285 CA5) : candidate advisory à
+ * Prévision liée future d'un objectif : candidate advisory à
  * figer ou retirer quand l'objectif passe PAUSED/COMPLETED. Servie par
  * `GET /savings-goals/:id/future-lines` — lignes liées, non pointées, non
  * ajustées à la main, du cycle courant (payDay-aware) et au-delà, y compris
@@ -696,13 +696,13 @@ export const savingsGoalFutureLinesQuerySchema = z.strictObject({
 });
 /**
  * Décision advisory à l'arrêt de génération
- * (`POST /savings-goals/:id/generation-stop`, PUL-285 CA5/CA8) :
+ * (`POST /savings-goals/:id/generation-stop`) :
  * - `freeze` : garde la prévision, la délie de l'objectif ET la marque
  *   `is_manually_adjusted` (sinon une propagation RG-001 ultérieure la
  *   relierait) ;
  * - `remove` : supprime la prévision des mois futurs (ses transactions
  *   deviennent libres via FK `ON DELETE SET NULL`).
- * Refus atomique (CA9) : jamais de mois passé, de ligne pointée ou déjà
+ * Refus atomique : jamais de mois passé, de ligne pointée ou déjà
  * ajustée à la main.
  */
 export const savingsGoalGenerationStopSchema = savingsGoalReconciliationSchema;
@@ -711,11 +711,11 @@ export type SavingsGoalGenerationStop = z.infer<
 >;
 
 /**
- * RETRAIT D'UN OBJECTIF (PUL-329) — un Revenu libre dont l'argent SORT du pot.
+ * RETRAIT D'UN OBJECTIF — un Revenu libre dont l'argent SORT du pot.
  *
  * Mouvement de STOCK : `confirmé = initialAmount + contributions confirmées −
  * retraits`. Il ne réécrit ni les prévisions futures, ni `confirmedPace`, ni le
- * statut de l'objectif. À ne pas confondre avec PUL-292
+ * statut de l'objectif. À ne pas confondre avec l'avance remboursée
  * (`budgetLineSavingsWithdrawalCreateSchema`), qui programme un remboursement
  * en M+1 — ici l'argent est retiré définitivement.
  */
@@ -798,7 +798,7 @@ export const savingsGoalWithdrawalsResponseSchema = createListResponse(
 });
 
 /**
- * Suppression d'un objectif (PUL-319).
+ * Suppression d'un objectif.
  *
  * La révision reprend l'identité et la date de modification de chaque entité
  * affichée. Le client la renvoie telle quelle ; la RPC refuse la mutation si
@@ -853,7 +853,7 @@ export const savingsGoalDeletionBudgetLineSchema = z.object({
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   updatedAt: z.iso.datetime({ offset: true }),
   transactions: z.array(z.lazy(() => transactionSchema)),
-  /** Sur un compte séparé du budget : supprimée, elle ne libère aucun disponible (PUL-389). */
+  /** Sur un compte séparé du budget : supprimée, elle ne libère aucun disponible. */
   separated: z.boolean().default(false),
 });
 export const savingsGoalDeletionBudgetSchema = z.object({
@@ -872,14 +872,14 @@ export const savingsGoalDeletionImpactSchema = z.object({
     budgetLineTotal: z.number().nonnegative(),
     transactionCount: z.number().int().nonnegative(),
     transactionTotal: z.number().nonnegative(),
-    // `default` — additif : un payload antérieur à PUL-329 reste lisible.
+    // `default` — additif : un payload plus ancien reste lisible.
     withdrawalCount: z.number().int().nonnegative().default(0),
     withdrawalTotal: z.number().nonnegative().default(0),
   }),
   templateLines: z.array(savingsGoalDeletionTemplateLineSchema),
   budgets: z.array(savingsGoalDeletionBudgetSchema),
   /**
-   * Revenus provenant de cet objectif (PUL-329). TOUJOURS conservés, quel que
+   * Revenus provenant de cet objectif. TOUJOURS conservés, quel que
    * soit le mode : la transaction reste une réalité comptable du budget. Leur
    * lien devient cassé (identifiant null, dernier nom figé).
    */
@@ -932,14 +932,14 @@ export const budgetLineSchema = z.object({
   // Absent d'une réponse = aucun lien : un backend plus ancien ne l'envoie pas
   // pendant le déploiement.
   assetId: z.uuid().nullable().default(null),
-  // Compte d'où part ou où arrive le mouvement (PUL-378), avoir ou dette,
+  // Compte d'où part ou où arrive le mouvement, avoir ou dette,
   // distinct de `assetId`. Absent d'une réponse = aucun compte (backend ancien).
   accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
-  // Tags (PUL-18) — même contrat que transaction.tagIds (ids only, noms via GET /tags)
+  // Tags — même contrat que transaction.tagIds (ids only, noms via GET /tags)
   tagIds: z.array(z.uuid()).optional(),
   isManuallyAdjusted: z.boolean(),
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -951,7 +951,7 @@ export const budgetLineSchema = z.object({
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
   ...fxReadShape,
   /**
-   * Lissage (PUL-17): clé de groupe des N prévisions `one_off` sœurs réparties
+   * Lissage: clé de groupe des N prévisions `one_off` sœurs réparties
    * sur plusieurs mois (interprétation B — chaque mois est une ligne indépendante).
    * uuid non-financier → JAMAIS chiffré. `null`/absent = ligne non lissée.
    * Read-only ici : l'assignation du groupe appartient à `POST /budget-lines/spread`,
@@ -959,7 +959,7 @@ export const budgetLineSchema = z.object({
    */
   spreadGroupId: z.uuid().nullable().optional(),
   /**
-   * Pioche dans l'épargne (PUL-292): clé du COUPLE Revenu M ↔ Épargne M+1
+   * Pioche dans l'épargne: clé du COUPLE Revenu M ↔ Épargne M+1
    * (« Remettre sur ton épargne »). Lien léger — badge et suppression groupée
    * uniquement, JAMAIS de synchro de montants. uuid non-financier → JAMAIS
    * chiffré. Read-only ici : l'assignation appartient à
@@ -969,7 +969,7 @@ export const budgetLineSchema = z.object({
   /**
    * Retrait PLANIFIÉ depuis un objectif — l'origine d'un revenu prévu qui sera
    * puisé dans un objectif d'épargne. Mêmes noms et même sémantique à trois
-   * états que sur `transaction` (PUL-329) : les deux nuls = revenu ordinaire ;
+   * états que sur `transaction` : les deux nuls = revenu ordinaire ;
    * les deux présents = lien ACTIF ; identifiant nul + nom présent = lien CASSÉ
    * (objectif supprimé, provenance encore lisible).
    *
@@ -993,7 +993,7 @@ const budgetLineCreateBaseSchema = z.strictObject({
   templateLineId: z.uuid().nullable().optional(),
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
-  // Absent en mise à jour = compte gardé (PUL-378) ; `null` = aucun compte.
+  // Absent en mise à jour = compte gardé ; `null` = aucun compte.
   accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.number().positive(),
@@ -1017,7 +1017,7 @@ const budgetLineCreateBaseSchema = z.strictObject({
  * gardes ferme un état dans lequel le montant serait compté deux fois ou
  * n'aurait pas de sens comptable.
  *
- * Le lissage (PUL-17) et « remettre le mois prochain » (PUL-292) n'ont pas
+ * Le lissage et « remettre le mois prochain » n'ont pas
  * besoin de garde ici : leurs clés de groupe appartiennent à leurs endpoints
  * dédiés et n'existent pas sur ce contrat de création.
  */
@@ -1119,7 +1119,7 @@ function checkFxCoherence(
 }
 
 /**
- * SPREAD — Création d'une dépense lissée sur plusieurs mois (PUL-17 / PUL-287).
+ * SPREAD — Création d'une dépense lissée sur plusieurs mois.
  *
  * Le CLIENT envoie une INTENTION, pas des tranches. DEUX modes (`mode`) :
  *
@@ -1246,7 +1246,7 @@ export type BudgetLineSpreadResponse = z.infer<
 >;
 
 /**
- * SPREAD-FROM-EXISTING (PUL-17 v1.1) — lissage TOTAL-PRÉSERVANT d'une source
+ * SPREAD-FROM-EXISTING — lissage TOTAL-PRÉSERVANT d'une source
  * DÉJÀ existante (prévision OU transaction). Le montant total `T` de la source
  * est REDISTRIBUÉ en N tranches `one_off` de `T/N` (Σ = T exactement, reste en
  * centimes sur les PREMIERS mois, mois courant M0 inclus). Contrairement à la
@@ -1294,7 +1294,7 @@ export type TransactionSpreadFromTxnCreate = z.infer<
 >;
 
 /**
- * SPREAD OCCURRENCES (PUL-17 Lot C) — one occurrence per `budget_line` of a
+ * SPREAD OCCURRENCES — one occurrence per `budget_line` of a
  * spread group, across all its months. Read-only cross-budget view.
  *
  * `month`/`year` are returned RAW — the client computes past/current/future
@@ -1311,7 +1311,7 @@ export const spreadOccurrenceSchema = z.object({
   kind: transactionKindSchema,
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   /**
-   * Réalisé (PUL-17): `consumed` = Σ des sous-transactions de cette occurrence
+   * Réalisé: `consumed` = Σ des sous-transactions de cette occurrence
    * (déchiffrées côté serveur) ; `transactionCount` permet au client de choisir
    * consommé vs prévu. La détermination « mois clôturé » (vs aujourd'hui, payDay)
    * reste CLIENT — le serveur ne renvoie que ces faits. `default(0)` = additif.
@@ -1328,7 +1328,7 @@ export const spreadOccurrencesResponseSchema = createListResponse(
 );
 
 /**
- * PIOCHE DANS L'ÉPARGNE (PUL-292) — `POST /budget-lines/savings-withdrawal`.
+ * PIOCHE DANS L'ÉPARGNE — `POST /budget-lines/savings-withdrawal`.
  *
  * UNE action crée le COUPLE lié : un Revenu `one_off` de `amount` sur le mois du
  * `budgetId` consulté (M), et une Épargne `one_off` du MÊME `amount` sur M+1
@@ -1344,7 +1344,7 @@ export const spreadOccurrencesResponseSchema = createListResponse(
  * ton épargne » et le sous-titre « mois d'origine » se DÉRIVENT du groupe et de
  * month±1 côté client — rien d'autre n'est stocké.
  *
- * `groupId` = clé d'idempotence OPTIONNELLE (pattern `spreadGroupId` PUL-17) :
+ * `groupId` = clé d'idempotence OPTIONNELLE (pattern `spreadGroupId`) :
  * uuid v4 stable par intention, rejoué à l'identique sur un retry. Le serveur
  * l'utilise comme `savings_withdrawal_group_id` ; un POST rejoué REPLAYE le
  * couple d'origine (201, à la Stripe) au lieu d'en créer un second.
@@ -1400,7 +1400,7 @@ export type BudgetLineSavingsWithdrawalResponse = z.infer<
 
 /**
  * Suppression groupée (`DELETE /budget-lines/savings-withdrawal/:groupId`) —
- * le choix explicite de CA9, porté par `scope` :
+ * le choix explicite de l'utilisateur, porté par `scope` :
  * - `pair` : « tout annuler » — les DEUX lignes sont supprimées ;
  * - `repayment` : « garder le Revenu de M seul » — seule l'Épargne de M+1 est
  *   supprimée ; le Revenu conserve son groupe (le badge « pris sur ton
@@ -1426,17 +1426,17 @@ export const transactionSchema = z.object({
   id: z.uuid(),
   budgetId: z.uuid(),
   budgetLineId: z.uuid().nullable(),
-  // Compte du mouvement (PUL-378), toujours nul sur un mouvement rattaché à une
+  // Compte du mouvement, toujours nul sur un mouvement rattaché à une
   // prévision : il suit le compte de sa prévision. Absent = aucun compte.
   accountId: z.uuid().nullable().optional(),
   // Compte d'en face d'un mouvement libre (« Versée sur », « Dette remboursée »,
-  // « Tiré de », PUL-396). Toujours nul sur un mouvement rattaché à une prévision.
+  // « Tiré de »). Toujours nul sur un mouvement rattaché à une prévision.
   assetId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
   transactionDate: z.iso.datetime({ offset: true }),
-  // Tags remplacent l'ancien champ libre `category` (PUL-18). ids uniquement :
+  // Tags remplacent l'ancien champ libre `category`. ids uniquement :
   // le client résout les noms via GET /tags (cache) — pas de join côté réponse.
   tagIds: z.array(z.uuid()).optional(),
   createdAt: z.iso.datetime({ offset: true }),
@@ -1445,7 +1445,7 @@ export const transactionSchema = z.object({
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
   ...fxReadShape,
   /**
-   * Origine d'épargne (PUL-329) — LECTURE SEULE, jamais éditable après coup.
+   * Origine d'épargne — LECTURE SEULE, jamais éditable après coup.
    * Trois états : les deux nuls = revenu ordinaire ; les deux présents = lien
    * ACTIF navigable ; identifiant nul + nom présent = lien CASSÉ (l'objectif a
    * été supprimé, la provenance reste lisible). `optional()` couvre le
@@ -1464,9 +1464,9 @@ const transactionCreateBaseSchema = z.strictObject({
   id: z.uuid().optional(),
   budgetId: z.uuid(),
   budgetLineId: z.uuid().nullable().optional(),
-  // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
+  // Ignoré sur un mouvement rattaché à une prévision.
   accountId: z.uuid().nullable().optional(),
-  // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
+  // Compte d'en face d'un mouvement libre, ignoré si rattaché à une prévision.
   assetId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.number().positive(),
@@ -1477,7 +1477,7 @@ const transactionCreateBaseSchema = z.strictObject({
   originalAmount: z.number().positive().optional(),
   ...fxWriteShape,
   /**
-   * Origine d'épargne (PUL-329) — acceptée UNIQUEMENT ici. Le lien est
+   * Origine d'épargne — acceptée UNIQUEMENT ici. Le lien est
    * immuable : ni le PATCH ni aucun autre contrat ne peut l'ajouter, le
    * remplacer ou l'effacer. Le nom snapshot appartient au serveur, jamais au
    * client. Un seul objectif par revenu, par cardinalité du champ.
@@ -1536,7 +1536,7 @@ export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 /**
  * PATCH : absent = valeur gardée. `tagIds` présent remplace l'ensemble des tags.
  * `accountId` et `assetId` à `null` retirent le compte ; ignorés sur un mouvement
- * rattaché à une prévision (PUL-396). L'origine d'épargne est immuable.
+ * rattaché à une prévision. L'origine d'épargne est immuable.
  */
 export const transactionUpdateSchema = transactionCreateBaseSchema
   .omit({
@@ -1607,7 +1607,7 @@ export type TransactionSearchResult = z.infer<
 
 /**
  * `GET /transactions/exists` — whether the account has recorded at least one
- * transaction, in any budget. Drives the first-expense invitation (PUL-306).
+ * transaction, in any budget. Drives the first-expense invitation.
  */
 export const transactionExistsResponseSchema = z.object({
   hasTransaction: z.boolean(),
@@ -1621,7 +1621,7 @@ export type TransactionSearchResponse = z.infer<
 >;
 
 /**
- * TRANSACTION IMPORT (PUL-25) — a bank export becomes Réels in one budget.
+ * TRANSACTION IMPORT — a bank export becomes Réels in one budget.
  *
  * The client uploads the raw file twice: once for the preview, once for the
  * confirmation. The server re-parses it on confirmation, so what gets written
@@ -1710,7 +1710,7 @@ export const TRANSACTION_IMPORT_ATTACHABLE_KINDS: Readonly<
 };
 
 /**
- * The explicit criteria a suggested Prévision meets (CA4). The month is
+ * The explicit criteria a suggested Prévision meets. The month is
  * implicit: only the target budget's Prévisions are ever candidates.
  *
  * - `kind`: its type can carry the operation (a Revenu for money in; a
@@ -1742,7 +1742,7 @@ export const transactionImportBudgetLineSchema = z.object({
   name: z.string(),
   kind: transactionKindSchema,
   amount: z.number().nonnegative(),
-  /** Le compte séparé du budget de la prévision, `null` côté budget (PUL-389). */
+  /** Le compte séparé du budget de la prévision, `null` côté budget. */
   separatedAccountName: z.string().nullable().default(null),
 });
 export type TransactionImportBudgetLine = z.infer<
@@ -1809,8 +1809,8 @@ export const transactionImportRequestSchema = z.strictObject({
   budgetId: z.uuid(),
 });
 /**
- * An attachment the user explicitly accepted or chose (CA5). The Réel created
- * for `position` is attached to `budgetLineId` and checked (CA6).
+ * An attachment the user explicitly accepted or chose. The Réel created
+ * for `position` is attached to `budgetLineId` and checked.
  */
 export const transactionImportDecisionSchema = z.strictObject({
   position: z.number().int().positive(),
@@ -1876,14 +1876,14 @@ export type BudgetTemplate = z.infer<typeof budgetTemplateSchema>;
 export const templateLineSchema = z.object({
   id: z.uuid(),
   templateId: z.uuid(),
-  // Link to a savings goal (PUL-12). Lives on the model so a recurring saving
+  // Link to a savings goal. Lives on the model so a recurring saving
   // line stays tagged across monthly regenerations.
   savingsGoalId: z.uuid().nullable(),
   // Link to an asset or a debt, independent from the goal. Copied onto the
   // budget lines like the goal link. Missing from a response means no link: an
   // older backend omits it while it deploys.
   assetId: z.uuid().nullable().default(null),
-  // Account the movement leaves or reaches (PUL-378), copied onto the budget
+  // Account the movement leaves or reaches, copied onto the budget
   // lines like `assetId`. Missing from a response means no account.
   accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
@@ -1891,7 +1891,7 @@ export const templateLineSchema = z.object({
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
   description: z.string().max(500).trim(),
-  // Tags (PUL-18) — même contrat que budgetLine.tagIds (ids only, noms via GET /tags).
+  // Tags — même contrat que budgetLine.tagIds (ids only, noms via GET /tags).
   // Copiés sur les budget_lines à la génération et lors de la propagation.
   tagIds: z.array(z.uuid()).optional(),
   createdAt: z.iso.datetime({ offset: true }),
@@ -2055,7 +2055,7 @@ export const driftHistorySchema = z.object({
 export type DriftHistory = z.infer<typeof driftHistorySchema>;
 
 /**
- * Les mouvements d'un compte séparé du budget pour un mois (PUL-389). Ils
+ * Les mouvements d'un compte séparé du budget pour un mois. Ils
  * sortent de `budgetLines` et `transactions`, que les apps déjà installées
  * additionnent : leur disponible reste juste. Un réel rattaché à une prévision
  * suit le compte de sa prévision.
@@ -2216,7 +2216,7 @@ export const transactionListResponseSchema =
   createListResponse(transactionSchema);
 
 /**
- * Response for `POST /transactions/:id/postpone` (PUL-22). Carries the
+ * Response for `POST /transactions/:id/postpone`. Carries the
  * postponed transaction plus both impacted budget ids so SWR clients can
  * invalidate the source and target months.
  */
@@ -2278,7 +2278,7 @@ export type TemplateLineListResponse = z.infer<
   typeof templateLineListResponseSchema
 >;
 
-/** Les lignes d'un modèle dont le compte est séparé du budget (PUL-389). */
+/** Les lignes d'un modèle dont le compte est séparé du budget. */
 export const separatedTemplateLinesSchema = z.object({
   accountId: z.uuid(),
   accountName: z.string(),
@@ -2342,7 +2342,7 @@ export const updateUserSettingsSchema = z
     currency: supportedCurrencySchema.optional(),
     showCurrencySelector: z.boolean().optional(),
     locale: supportedLocaleSchema.optional(),
-    // Absent = compte par défaut gardé (PUL-378) ; `null` le retire.
+    // Absent = compte par défaut gardé ; `null` le retire.
     defaultAccountId: z.uuid().nullable().optional(),
   })
   .refine(
@@ -2360,7 +2360,7 @@ export const userSettingsSchema = z.object({
   currency: supportedCurrencySchema.default('CHF'),
   showCurrencySelector: z.boolean().default(false),
   locale: supportedLocaleSchema.optional(),
-  // Compte rattaché aux mouvements créés sans compte (PUL-378). Absent d'une
+  // Compte rattaché aux mouvements créés sans compte. Absent d'une
   // réponse = aucun (backend ancien).
   defaultAccountId: z.uuid().nullable().optional(),
 });
@@ -2396,7 +2396,7 @@ export const budgetDeletionImpactResponseSchema = createSuccessResponse(
   budgetDeletionImpactSchema,
 );
 
-// Tag response schemas (PUL-18)
+// Tag response schemas
 export const tagResponseSchema = createSuccessResponse(tagSchema);
 
 export const tagListResponseSchema = createListResponse(tagSchema);
@@ -2409,7 +2409,7 @@ export const savingsGoalProgressResponseSchema = createSuccessResponse(
 );
 
 /**
- * Contribution d'un objectif (PUL-12) : une prévision Épargne liée, avec la
+ * Contribution d'un objectif : une prévision Épargne liée, avec la
  * période de son budget parent et les transactions qui lui sont allouées.
  * Pointer la prévision (checkedAt) est une contribution SANS transaction —
  * la liste du suivi doit donc partir des lignes, pas des transactions.
@@ -2459,7 +2459,7 @@ export const budgetLineResponseSchema = createSuccessResponse(budgetLineSchema);
 export type BudgetLineResponse = z.infer<typeof budgetLineResponseSchema>;
 
 /**
- * Response for `POST /budget-lines/:id/postpone` (PUL-22). Carries the
+ * Response for `POST /budget-lines/:id/postpone`. Carries the
  * postponed budget line plus both impacted budget ids so SWR clients can
  * invalidate the source and target months.
  */
@@ -2770,7 +2770,7 @@ export const mcpActivityListResponseSchema =
   createListResponse(mcpActivitySchema);
 
 // ---------------------------------------------------------------------------
-// Net worth: « Mon patrimoine » (PUL-366)
+// Net worth: « Mon patrimoine »
 // ---------------------------------------------------------------------------
 
 /** `own` = ce que j'ai ; `owe` = ce que je dois, valorisé par le reste dû. */
@@ -2810,7 +2810,7 @@ export const assetRecordSchema = z.object({
   inPulpe: z.boolean(),
   archivedAt: z.iso.datetime({ offset: true }).nullable(),
   /**
-   * « Séparé du budget » (PUL-389) : ses mouvements ne font bouger que sa
+   * « Séparé du budget » : ses mouvements ne font bouger que sa
    * valeur, jamais un total du budget. Absent d'un serveur plus ancien = non.
    */
   separatedFromBudget: z.boolean().default(false),
@@ -2823,7 +2823,7 @@ export const assetRecordSchema = z.object({
 export type AssetRecord = z.infer<typeof assetRecordSchema>;
 
 /**
- * @deprecated Toujours `null` depuis PUL-377 : la valeur suit ce qui est pointé,
+ * @deprecated Toujours `null` : la valeur suit ce qui est pointé,
  * il n'y a plus rien à appliquer. Le serveur envoie toujours la clé : le web et
  * Android 0.67.0 rejettent la réponse sans elle. À retirer quand leurs versions
  * minimales acceptent son absence.
@@ -2889,7 +2889,7 @@ export const assetCreateSchema = z.strictObject({
   /** Première photo de l'avoir. */
   value: assetValueSchema,
   separatedFromBudget: z.boolean().default(false),
-  /** Compte du budget dont l'argent ouvre ce compte séparé (CA11). */
+  /** Compte du budget dont l'argent ouvre ce compte séparé. */
   fundedFromAssetId: z.uuid().optional(),
   /** « Son argent est sur » : compte séparé `own` seulement, contrôlé par l'API. */
   holdingAccountId: z.uuid().optional(),

@@ -45,7 +45,7 @@ struct AppStateDependencies {
 
     var nowProvider: @Sendable () -> Date = { Date() }
 
-    /// Upper bound on the foreground biometric unlock (PUL-279). Test seam — production
+    /// Upper bound on the foreground biometric unlock. Test seam — production
     /// leaves this at `AppConfiguration.foregroundUnlockTimeout`.
     var foregroundUnlockTimeout: Duration = AppConfiguration.foregroundUnlockTimeout
 

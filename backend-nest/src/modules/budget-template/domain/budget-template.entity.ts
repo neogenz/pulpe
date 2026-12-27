@@ -92,7 +92,7 @@ export interface TemplateWithLines {
   lines: TemplateLine[];
 }
 
-/** The template lines of one separated account (PUL-388). */
+/** The template lines of one separated account. */
 export interface SeparatedTemplateLines {
   accountId: string;
   accountName: string;

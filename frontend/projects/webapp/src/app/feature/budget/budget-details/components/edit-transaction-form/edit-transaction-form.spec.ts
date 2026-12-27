@@ -147,7 +147,7 @@ describe('EditTransactionForm', () => {
     });
   });
 
-  describe('savings-goal source (PUL-329)', () => {
+  describe('savings-goal source', () => {
     const GOAL_ID = '00000000-0000-4000-8000-0000000000a1';
 
     it('should link an active source to its goal without offering to change it', () => {
@@ -674,7 +674,7 @@ describe('EditTransactionForm — currency edit rules', () => {
   });
 });
 
-describe('EditTransactionForm account field (PUL-378)', () => {
+describe('EditTransactionForm account field', () => {
   const setup = async (
     transaction: Transaction,
     { isNetWorthEnabled = true, assets = TICKET_ASSETS, month = null } = {} as {
@@ -739,7 +739,7 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     expect(component['model']().accountId).toBe(REVOLUT.id);
   });
 
-  it('CA4: shows no « Compte » on a movement under a prévision', async () => {
+  it('shows no « Compte » on a movement under a prévision', async () => {
     const { fixture } = await setup(
       makeTransaction({ budgetLineId: 'line-1' }),
     );
@@ -759,7 +759,7 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     expect(emitted.map((d) => d.accountId)).toEqual([REVOLUT.id, null]);
   });
 
-  it('CA26: sends no accountId when the field is not shown (under a prévision, flag off)', async () => {
+  it('sends no accountId when the field is not shown (under a prévision, flag off)', async () => {
     const underLine = await setup(
       makeTransaction({ budgetLineId: 'line-1', accountId: null }),
     );
@@ -774,7 +774,7 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     expect(field(flagOff.fixture)).toBeNull();
   });
 
-  it('CA27: shows nothing until the account changes, then only that change', async () => {
+  it('shows nothing until the account changes, then only that change', async () => {
     const menuisier = makeTransaction({
       id: 'menuisier',
       amount: 5000,

@@ -220,7 +220,7 @@ describe('EditTemplateLineDialog', () => {
 describe('EditTemplateLineDialog — Create mode currency rules', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('B4: should initialize inputCurrency to user currency', () => {
+  it('should initialize inputCurrency to user currency', () => {
     const { component } = setup({
       userCurrency: 'EUR',
     });
@@ -228,7 +228,7 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
     expect(component['model']().money.inputCurrency).toBe('EUR');
   });
 
-  it('B6: should call convertWithMetadata and include metadata in result when currencies differ', async () => {
+  it('should call convertWithMetadata and include metadata in result when currencies differ', async () => {
     const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
@@ -264,7 +264,7 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
     expect(result.originalCurrency).toBe('EUR');
   });
 
-  it('B7: should block submit and set conversionError when convertWithMetadata throws', async () => {
+  it('should block submit and set conversionError when convertWithMetadata throws', async () => {
     const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
@@ -413,7 +413,7 @@ describe('EditTemplateLineDialog — asset link', () => {
   });
 });
 
-describe('EditTemplateLineDialog — account field (PUL-378)', () => {
+describe('EditTemplateLineDialog — account field', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const withTicketAssets = (isEnabled: boolean): Provider[] => {
@@ -455,13 +455,13 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     return context.dialogRef.close.mock.calls.at(-1)![0];
   };
 
-  it('CA2: flag off, a new line sends no accountId', async () => {
+  it('flag off, a new line sends no accountId', async () => {
     const context = await open({ defaultAccountId: COMPTE_COURANT.id }, false);
 
     expect(await fillAndSubmit(context)).not.toHaveProperty('accountId');
   });
 
-  it('CA1, CA3: a new line shows « Compte » on « Aucun » and sends the null', async () => {
+  it('a new line shows « Compte » on « Aucun » and sends the null', async () => {
     const context = await open({});
 
     expect(
@@ -475,13 +475,13 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     expect((await fillAndSubmit(context)).accountId).toBeNull();
   });
 
-  it('CA29: a new line starts on the default account', async () => {
+  it('a new line starts on the default account', async () => {
     const context = await open({ defaultAccountId: COMPTE_COURANT.id });
 
     expect((await fillAndSubmit(context)).accountId).toBe(COMPTE_COURANT.id);
   });
 
-  it('CA30: an existing line keeps its own account, never the default', async () => {
+  it('an existing line keeps its own account, never the default', async () => {
     const context = await open({
       line: { ...baseLine, accountId: REVOLUT.id },
       defaultAccountId: COMPTE_COURANT.id,
@@ -491,7 +491,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     expect((await fillAndSubmit(context)).accountId).toBe(REVOLUT.id);
   });
 
-  it('CA2, CA26: flag off, an edit sends no accountId and the field is absent', async () => {
+  it('flag off, an edit sends no accountId and the field is absent', async () => {
     const context = await open(
       { line: { ...baseLine, accountId: REVOLUT.id } },
       false,
@@ -506,7 +506,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
   });
 });
 
-describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
+describe('EditTemplateLineDialog — counterpart account', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const open = async (
@@ -543,7 +543,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     return dialog;
   };
 
-  it('CA5: a new Dépense line is paid into Compte commun and sends it', async () => {
+  it('a new Dépense line is paid into Compte commun and sends it', async () => {
     const { fixture, component, dialogRef } = await open(undefined);
     component['model'].update((m) => ({
       ...m,
@@ -570,7 +570,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     );
   });
 
-  it('CA5: a Revenu line has no counterpart field', async () => {
+  it('a Revenu line has no counterpart field', async () => {
     const { fixture, component } = await open(undefined);
 
     component['setKind']('income');
@@ -581,7 +581,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     ).toBeNull();
   });
 
-  it('CA9: the account follows between Dépense and Épargne, and goes across a Revenu', async () => {
+  it('the account follows between Dépense and Épargne, and goes across a Revenu', async () => {
     const { component } = await open({
       ...baseLine,
       kind: 'expense',
@@ -595,7 +595,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBeNull();
   });
 
-  it('CA14: a stored counterpart the list no longer offers survives a nature round trip', async () => {
+  it('a stored counterpart the list no longer offers survives a nature round trip', async () => {
     const { component } = await open(
       {
         ...baseLine,
@@ -616,7 +616,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
   });
 
-  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+  it('moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
     const { component } = await open({
       ...baseLine,
       kind: 'saving',
@@ -630,7 +630,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
   });
 });
 
-describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
+describe('EditTemplateLineDialog — movement effect', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const open = async (options: SetupOptions, isFlagOn = true) => {
@@ -671,7 +671,7 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
       (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
     );
 
-  it('CA28: a separated line leaves the starting disponible still and shows no account line', async () => {
+  it('a separated line leaves the starting disponible still and shows no account line', async () => {
     const context = await open({});
     expect(lines(context, 'movement-effect-verdict')).toEqual([]);
 
@@ -700,7 +700,7 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
     expect(lines(context, 'movement-effect-verdict')).toEqual([]);
   });
 
-  it('CA27: editing shows nothing until the account changes, then only that change', async () => {
+  it('editing shows nothing until the account changes, then only that change', async () => {
     const context = await open({ line: baseLine });
     expect(lines(context, 'movement-effect-verdict')).toEqual([]);
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { describeWithDatabase } from '@/test/integration-harness';
 
-describeWithDatabase('PUL-18 — atomic template creation with tags', (db) => {
+describeWithDatabase('atomic template creation with tags', (db) => {
   it('persists tagIds with savingsGoalId and propagates both to a budget', async () => {
     const user = await db.user();
 

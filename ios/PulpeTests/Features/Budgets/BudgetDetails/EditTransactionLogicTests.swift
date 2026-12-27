@@ -5,7 +5,7 @@ import Testing
 @Suite("EditTransactionLogic Tests")
 @MainActor
 struct EditTransactionLogicTests {
-    // MARK: - Savings-goal origin invariants (PUL-329)
+    // MARK: - Savings-goal origin invariants
 
     /// The origin is set once, at creation, and the server rejects a kind change
     /// on a linked income — including after the goal was deleted, where the link
@@ -40,7 +40,7 @@ struct EditTransactionLogicTests {
         #expect(!EditTransactionLogic.isKindEditable(for: allocated))
     }
 
-    // MARK: - Currency Edit Mode (PUL-99 v1)
+    // MARK: - Currency Edit Mode
 
     private static func makeTransaction(
         amount: Decimal = 100,
@@ -155,7 +155,7 @@ struct EditTransactionLogicTests {
         #expect(update.tagIds == [])
     }
 
-    // MARK: - Links (PUL-396)
+    // MARK: - Links
 
     private static func linkedBody(
         _ tx: Transaction, kind: TransactionKind, accountId: String?, assetId: String?

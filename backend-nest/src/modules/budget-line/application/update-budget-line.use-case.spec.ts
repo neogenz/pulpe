@@ -299,10 +299,10 @@ describe('UpdateBudgetLineUseCase', () => {
     });
   });
 
-  describe('account (PUL-378)', () => {
+  describe('account', () => {
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
 
-    it('CA26: an update without the account keeps it, without tags', async () => {
+    it('an update without the account keeps it, without tags', async () => {
       const { useCase, patchSentToRepo } = build();
 
       await useCase.execute(
@@ -314,7 +314,7 @@ describe('UpdateBudgetLineUseCase', () => {
       expect(patchSentToRepo()).not.toHaveProperty('accountId');
     });
 
-    it('CA26: an update without the account keeps it, with tags', async () => {
+    it('an update without the account keeps it, with tags', async () => {
       const { useCase, patchSentToRepo } = build();
 
       await useCase.execute(
@@ -342,7 +342,7 @@ describe('UpdateBudgetLineUseCase', () => {
       expect(patchSentToRepo().accountId).toBe(compteCourantId);
     });
 
-    // PUL-388: only a choice being set or changed is checked against the list.
+    // Only a choice being set or changed is checked against the list.
     it('accepts a separated account', async () => {
       const { useCase, patchSentToRepo } = build();
 
@@ -466,7 +466,7 @@ describe('UpdateBudgetLineUseCase', () => {
     ).rejects.toThrow('recalc failed');
   });
 
-  describe('counterpart (PUL-392)', () => {
+  describe('counterpart', () => {
     const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
     const stored = {

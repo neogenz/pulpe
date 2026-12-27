@@ -62,7 +62,7 @@ export class GetAssetHistoryUseCase {
     const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [movements, transfers, monthMovements, rate] = await Promise.all([
       this.repo.findMovementsSince(snapshots[0].recordedAt, id),
-      // All of them: a transfer before the first entry is listed too (CA10).
+      // All of them: a transfer before the first entry is listed too.
       this.repo.findTransfers({ assetId: id }),
       this.monthMovementsOf(id, month, year, user),
       asset.currency === baseCurrency

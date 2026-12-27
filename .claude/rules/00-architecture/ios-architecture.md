@@ -15,9 +15,11 @@ ios/Pulpe/
 │   ├── AppState.swift      # Global state machine (@Observable @MainActor)
 │   └── MainTabView.swift   # Root tab navigation
 ├── Core/                   # Infrastructure (actors, singletons)
+│   ├── Analytics/          # AnalyticsEvent, AnalyticsService
 │   ├── Auth/               # AuthService, KeychainManager, BiometricService
 │   ├── Network/            # APIClient, Endpoints, APIError
 │   ├── Config/             # AppConfiguration
+│   ├── Encryption/         # Key derived from the PIN, EncryptionAPI
 │   └── Background/         # BackgroundTaskService
 ├── Domain/                 # Business logic
 │   ├── Models/             # Sendable structs (Budget, Transaction, BudgetLine)
@@ -27,16 +29,19 @@ ios/Pulpe/
 ├── Features/               # UI organized by feature
 │   ├── Auth/               # Login flow
 │   ├── CurrentMonth/       # Dashboard views
-│   ├── Budgets/            # Budget CRUD
+│   ├── Budgets/            # Budget list, month detail
+│   ├── SavingsGoals/       # Goals and their plan
+│   ├── NetWorth/           # Accounts and transfers
 │   ├── Templates/          # Template management
 │   ├── Onboarding/         # First-run experience
 │   └── Account/            # User settings
 ├── Shared/                 # Reusable building blocks
 │   ├── Components/         # ToastManager, FormCard
-│   ├── Design/             # Design tokens, colors
-│   ├── Extensions/         # Date, Decimal, String extensions
+│   ├── Design/             # Design tokens, button styles
+│   ├── Extensions/         # Colors; Date, Decimal, String extensions
 │   ├── Formatters/         # Currency, date formatters
-│   └── Styles/             # Button, text styles
+│   ├── Localization/       # AppLocale, the language chosen in the app
+│   └── Styles/             # Typography, glass
 └── Resources/              # Assets, string catalog, fonts
 ```
 
@@ -70,7 +75,7 @@ Global stores in `Domain/Store/`, with the same four cache functions (`reset()` 
 final class CurrentMonthStore {
     private(set) var contentState: ContentState = .idle
     private(set) var budget: Budget?
-    private(set) var transactions: [Transaction] = []
+    private(set) var month = MonthMovements()
     private(set) var error: APIError?
 
     private let budgetService: BudgetService
@@ -90,7 +95,7 @@ final class CurrentMonthStore {
 - Constructor injection, `.shared` defaults
 - Inject via `.environment()` in views
 
-**Cross-store invalidation (PUL-270):**
+**Cross-store invalidation:**
 - Any mutation surface whose data overlaps an app-scoped store MUST call that store's `invalidateCache()` after the mutation — otherwise the TTL silently serves stale aggregates on the next screen.
 - A surface states ONE fact ("I mutated budget data") through a single `onMutation: (@MainActor () -> Void)?` seam fired by its mutation choke point — never a hand-enumerated store list at each mutation site. Wiring lives at app level (`PulpeApp.init`) or in the view's `.task` (`coordinator.bind(...)`).
 - Existing seams: `BudgetDataStore.onMutation` (fired by `syncCache()`), `CurrentMonthStore.onMutation` (fired by `addTransaction`; toggles change no aggregate).
@@ -112,10 +117,10 @@ struct TemplateDetailsView: View {
 @Observable @MainActor
 final class TemplateDetailsViewModel {
     private(set) var template: BudgetTemplate?
-    private(set) var isLoading = false
-    private let templateService = TemplateService.shared
+    private(set) var error: Error?
+    private let templateService: any TemplateServicing
 
-    init(templateId: String) { /* ... */ }
+    init(templateId: String, templateService: any TemplateServicing = TemplateService.shared) { /* ... */ }
 }
 ```
 
@@ -125,7 +130,7 @@ final class TemplateDetailsViewModel {
 - Owned by view via `@State private var viewModel`
 - Use when feature needs local state beyond global store
 - A page body renders exactly one of loading / failed / loaded through a `switch` on a content enum (`CurrentMonthStore.ContentState`, `BudgetDetailsScreenState.Content`, `TemplateDetailsViewModel.Content`), never through `if` chains on booleans: a container that renders nothing never runs its modifiers, `.task` included, so the load never starts.
-- **Ceiling**: a single ViewModel stops holding once **all five** criteria in `budget-details-feature-architecture.md` are met at once — then split into Stores + Projector + Coordinator + Router. Meeting one or two is not enough; that rule says so and warns against over-engineering. `Features/Budgets/BudgetDetails` went through that split, so its rule 10 forbids a monolithic `BudgetDetailsViewModel` — leaf-sheet ViewModels still live in the folder.
+- **Ceiling**: a single ViewModel stops holding once **all five** criteria in `budget-details-feature-architecture.md` are met at once — then split into Stores + Projector + Coordinator + Router. Meeting one or two is not enough; that rule says so and warns against over-engineering. `Features/Budgets/BudgetDetails` went through that split, so its rule forbids a monolithic `BudgetDetailsViewModel` — leaf-sheet ViewModels still live in the folder.
 
 ## Service Pattern (Data Access)
 
@@ -136,7 +141,7 @@ actor BudgetService {
     static let shared = BudgetService()
     private let apiClient: APIClient
 
-    func getCurrentMonthBudget() async throws -> Budget?
+    func getCurrentMonthBudget(payDayOfMonth: Int?) async throws -> BudgetSparse?
     func getBudgetWithDetails(id: String) async throws -> BudgetDetails
 }
 ```
@@ -153,12 +158,12 @@ actor BudgetService {
 Models = **Sendable structs**:
 
 ```swift
-struct Budget: Codable, Sendable, Identifiable {
+struct Budget: Codable, Identifiable, Hashable, Sendable {
     let id: String
-    let name: String
-    let startDate: Date
-    let endDate: Date
-    let budgetLines: [BudgetLine]
+    let month: Int
+    let year: Int
+    let templateId: String
+    let rollover: Decimal?
 }
 ```
 
@@ -167,27 +172,25 @@ struct Budget: Codable, Sendable, Identifiable {
 - Always `Sendable` (thread-safe)
 - Always `Codable` (API serialization)
 - `Identifiable` when used in lists
+- Only the fields the app reads: a field declared and required makes the app refuse an answer without it
 - No business logic in models (use Formulas/)
 
 ## Navigation Pattern
 
 ```swift
-// Typed navigation with NavigationStack
-@State private var path = NavigationPath()
-
-NavigationStack(path: $path) {
+// App/MainTabView.swift — the path of each tab lives in AppState
+NavigationStack(path: $state.budgetPath) {
     BudgetListView()
-        .navigationDestination(for: BudgetDestination.self) { dest in
-            switch dest {
-            case .details(let id): BudgetDetailsView(budgetId: id)
-            case .edit(let budget): BudgetEditView(budget: budget)
+        .navigationDestination(for: BudgetDestination.self) { destination in
+            switch destination {
+            case .details(let budgetId): BudgetDetailsView(budgetId: budgetId)
             }
         }
 }
 ```
 
 - Use `NavigationStack(path:)` with typed destinations
-- Define destination enums per feature
+- One destination enum per feature, in `App/AppState+Navigation.swift`
 - Sheet-based forms with completion callbacks
 
 ## Dependency Injection
@@ -218,4 +221,3 @@ struct BudgetListView: View {
 | Models as classes | Models as `Sendable` structs |
 | ViewModel in separate file | Co-locate ViewModel in view file (split out past SwiftLint's `file_length` warning at 500 lines; inside `Features/Budgets/BudgetDetails` the cap is 350 lines per file, asserted by `PulpeTests/Architecture/BudgetDetailsArchitectureTests.swift`) |
 | Deeply nested NavigationLink | `NavigationStack(path:)` + typed destinations |
-| `providedIn: root` equivalent | `.shared` singleton for actors |

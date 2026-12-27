@@ -155,7 +155,7 @@ struct EditBudgetLineSheet: View {
                     )
                 )
             }
-            // PUL-329 v2 — the goal an income was announced to be drawn from is
+            // The goal an income was announced to be drawn from is
             // read-only: the origin is fixed at creation, and a second picker
             // here would suggest the source could be swapped.
             if let source = budgetLine.savingsGoalSource {
@@ -368,7 +368,7 @@ struct EditBudgetLineDependencies: Sendable {
 
 extension EditBudgetLineSheet {
     /// Unlike the goal link, only emitted when it moved: an untouched edit must not clear it.
-    /// Only emitted when it moved, so an untouched edit keeps the account (CA26).
+    /// Only emitted when it moved, so an untouched edit keeps the account.
     static func accountChange(line: BudgetLine, accountId: String?) -> String?? {
         assetLinkChange(initial: line.accountId, current: accountId)
     }
@@ -439,7 +439,7 @@ private struct DrawnFromAssetCard: View {
 }
 
 extension EditBudgetLineSheet {
-    /// A Revenu keeps the origin it was created with: only its « Compte » may give way (CA3).
+    /// A Revenu keeps the origin it was created with: only its « Compte » may give way.
     fileprivate var frozenOriginId: String? {
         kind == .income && budgetLine.kind == .income ? budgetLine.assetId : nil
     }

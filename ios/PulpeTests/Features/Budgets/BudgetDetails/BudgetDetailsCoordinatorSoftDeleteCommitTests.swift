@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression harness for PUL-264 — the deferred soft-delete commit.
+/// The deferred soft-delete commit.
 ///
 /// The soft-delete flow removes a line locally immediately, but defers the
 /// server `DELETE` until the undo toast ends. Two defects let that commit be
@@ -173,7 +173,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
     }
 }
 
-/// Regression harness for PUL-258 — month navigation must not strand a pending
+/// Month navigation must not strand a pending
 /// soft-delete or a stale error on the previous month.
 ///
 /// `prepareNavigation(to:)` swaps the `BudgetDataStore`'s budget out from under

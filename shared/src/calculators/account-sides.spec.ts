@@ -13,7 +13,7 @@ import {
   type SideAccount,
 } from './account-sides.js';
 
-// The ticket's data set (PUL-389), the same in AccountSidesTests.swift, plus a
+// The data set, the same in AccountSidesTests.swift, plus a
 // debt of the budget so the « owe » group is not empty.
 type Account = SideAccount & { name: string };
 
@@ -60,7 +60,7 @@ describe('separatedAccountIds', () => {
 });
 
 describe('accountChoices', () => {
-  it('CA7: « Compte » lists the budget accounts, then the separated ones', () => {
+  it('« Compte » lists the budget accounts, then the separated ones', () => {
     const choices = accountChoices(ACCOUNTS, { list: 'account' });
 
     expect(ids(choices.own)).toEqual(['compte-courant']);
@@ -72,7 +72,7 @@ describe('accountChoices', () => {
     ]);
   });
 
-  it('CA5: « Compte par défaut » never offers a separated account', () => {
+  it('« Compte par défaut » never offers a separated account', () => {
     const choices = accountChoices(ACCOUNTS, { list: 'defaultAccount' });
 
     expect(ids(choices.own)).toEqual(['compte-courant']);
@@ -80,7 +80,7 @@ describe('accountChoices', () => {
     expect(choices.separated).toEqual([]);
   });
 
-  it('CA18: an archived account stays only as the stored choice, in its group', () => {
+  it('an archived account stays only as the stored choice, in its group', () => {
     const accounts = [
       { ...COMPTE_COURANT, archivedAt: ARCHIVED_AT },
       { ...CHANTIER_DUPONT, archivedAt: ARCHIVED_AT },
@@ -109,8 +109,8 @@ describe('accountChoices', () => {
   });
 });
 
-describe('accountChoices for the comparison (PUL-391)', () => {
-  // The ticket's data set, the same in AccountSidesTests.swift, plus a
+describe('accountChoices for the comparison', () => {
+  // The data set, the same in AccountSidesTests.swift, plus a
   // separated debt, an archived separated account, a separated account in EUR
   // and a debt of the budget.
   const choice = (
@@ -135,7 +135,7 @@ describe('accountChoices for the comparison (PUL-391)', () => {
     choice('leasing', 'owe', false),
   ];
 
-  it('CA1, CA7: balance lines are the budget accounts; « Choisir » the separated own ones, active, in the budget currency', () => {
+  it('balance lines are the budget accounts; « Choisir » the separated own ones, active, in the budget currency', () => {
     const choices = accountChoices(COMPARISON_ACCOUNTS, {
       list: 'reconcile',
       currency: 'CHF',
@@ -181,7 +181,7 @@ describe('movementSide', () => {
     ['libre', null],
   ]);
 
-  it('CA14: a movement without an account stays in the budget', () => {
+  it('a movement without an account stays in the budget', () => {
     expect(movementSide({ accountId: null }, separated, lineAccountIds)).toBe(
       'budget',
     );
@@ -196,7 +196,7 @@ describe('movementSide', () => {
     ).toBe('budget');
   });
 
-  it('CA12: a real follows the account of its prévision', () => {
+  it('a real follows the account of its prévision', () => {
     expect(
       movementSide(
         { accountId: null, budgetLineId: 'carreleur' },
@@ -269,7 +269,7 @@ describe('splitBySide', () => {
   const menuisier = { id: 'menuisier', accountId: 'chantier-dupont' };
   const courses = { id: 'courses', accountId: null };
 
-  it('CA11: gives each separated account its movements, reals with their prévision', () => {
+  it('gives each separated account its movements, reals with their prévision', () => {
     const { budget, separated } = splitBySide(
       [salaire, carreleur],
       [carreleurReal, menuisier, courses],
@@ -284,7 +284,7 @@ describe('splitBySide', () => {
     });
   });
 
-  it('CA21: splits template lines the same way', () => {
+  it('splits template lines the same way', () => {
     const assurance = { id: 'assurance', accountId: 'chantier-dupont' };
 
     const { budget, separated } = splitBySide(
@@ -330,7 +330,7 @@ describe('splitBySide', () => {
   });
 });
 
-// PUL-392: the accounts « d'en face », the same cases in AccountSidesTests.swift.
+// The accounts « d'en face », the same cases in AccountSidesTests.swift.
 describe('counterpart lists', () => {
   const COURANT = account('compte-courant', 'own', false);
   const LIVRET = account('livret', 'own', false);
@@ -362,7 +362,7 @@ describe('counterpart lists', () => {
   };
 
   it.each(['compte-courant', null])(
-    'CA1: a Dépense on %s offers debts and separated accounts, never a budget own',
+    'a Dépense on %s offers debts and separated accounts, never a budget own',
     (accountId) => {
       expect(lists('expense', accountId)).toEqual({
         own: [],
@@ -373,7 +373,7 @@ describe('counterpart lists', () => {
     },
   );
 
-  it('CA2: an Épargne and a Revenu offer my own accounts, budget then separated, never the « Compte » itself', () => {
+  it('an Épargne and a Revenu offer my own accounts, budget then separated, never the « Compte » itself', () => {
     const separated = ['chantier-dupont', 'compte-commun'];
 
     expect(lists('saving', 'compte-courant')).toEqual({
@@ -390,13 +390,13 @@ describe('counterpart lists', () => {
     });
   });
 
-  it('CA2: the « Compte » is not offered even when it is the chosen counterpart', () => {
+  it('the « Compte » is not offered even when it is the chosen counterpart', () => {
     expect(lists('saving', 'compte-courant', 'compte-courant').own).toEqual([
       'livret',
     ]);
   });
 
-  it('CA2: the counterpart is not offered as « Compte »', () => {
+  it('the counterpart is not offered as « Compte »', () => {
     const account = (linkedId: string | null) =>
       ids(accountChoices(BOOK, { list: 'account', linkedId }).own);
 
@@ -404,7 +404,7 @@ describe('counterpart lists', () => {
     expect(account(null)).toEqual(['compte-courant', 'livret']);
   });
 
-  it('CA3: on a separated « Compte », a Dépense keeps its debts only, the others nothing', () => {
+  it('on a separated « Compte », a Dépense keeps its debts only, the others nothing', () => {
     expect(lists('expense', 'chantier-dupont')).toEqual({
       own: [],
       owe: ['credit-auto'],
@@ -436,7 +436,7 @@ describe('counterpart lists', () => {
     });
   });
 
-  it('CA14: the chosen account stays in the group of its side, archived or back in the budget', () => {
+  it('the chosen account stays in the group of its side, archived or back in the budget', () => {
     const backInBudget = { ...COMMUN, separatedFromBudget: false };
     const book = [
       COURANT,
@@ -464,7 +464,7 @@ describe('counterpart lists', () => {
     ]);
   });
 
-  it('CA3: a Revenu drawn from an own account freezes the « Compte » list on the budget side', () => {
+  it('a Revenu drawn from an own account freezes the « Compte » list on the budget side', () => {
     const request = (counterpartId?: string) =>
       ids(
         accountChoices(BOOK, {
@@ -608,7 +608,7 @@ describe('counterpart lists', () => {
   });
 });
 
-describe('« Son argent est sur » (PUL-388)', () => {
+describe('« Son argent est sur »', () => {
   // Shared case set of the plan, the same in AccountSidesTests.swift.
   type Holder = SideAccount & Pick<Asset, 'holdingAccountId'>;
   const holder = (

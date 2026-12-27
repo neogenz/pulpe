@@ -93,7 +93,7 @@ const apart = (...transactions: Transaction[]) => [
   },
 ];
 
-describe("ToPointPage count (CA30)", () => {
+describe("ToPointPage count", () => {
   it("counts the movements of a separated account when only those remain", async () => {
     mockMonth.details.transactions = [];
     mockMonth.details.separatedAccounts = apart(

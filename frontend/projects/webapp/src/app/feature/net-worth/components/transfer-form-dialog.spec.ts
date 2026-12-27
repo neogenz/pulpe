@@ -290,7 +290,7 @@ describe('TransferFormDialog', () => {
   }
 
   describe('noting a transfer', () => {
-    it('CA2: starts on the account, prefills « Vers » when only one other account exists, announces the figures and sends without a date', async () => {
+    it('starts on the account, prefills « Vers » when only one other account exists, announces the figures and sends without a date', async () => {
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -386,7 +386,7 @@ describe('TransferFormDialog', () => {
       expect(writes()).toHaveLength(1);
     });
 
-    it('CA4: offers both sides on creation without a side-restriction hint, and swaps when « De » takes the account of « Vers »', async () => {
+    it('offers both sides on creation without a side-restriction hint, and swaps when « De » takes the account of « Vers »', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
       expect(byTestId(fixture, 'transfer-hint')).toBeNull();
@@ -414,7 +414,7 @@ describe('TransferFormDialog', () => {
       expect(options).toContain('Chantier Lyon');
     });
 
-    it('CA5: with no other account in the same currency, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
+    it('with no other account in the same currency, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id }, [
         COMPTE_COURANT,
         CHANTIER_LYON_TRANSFER,
@@ -426,7 +426,7 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('CA6: from a separated account, offers the other separated ones and announces both figures', async () => {
+    it('from a separated account, offers the other separated ones and announces both figures', async () => {
       const fixture = await render({ fromId: CHANTIER_DUPONT.id });
 
       await pick(fixture, 'to', CHANTIER_MARTIN.id);
@@ -437,7 +437,7 @@ describe('TransferFormDialog', () => {
       ]);
     });
 
-    it('CA7: from an account with no other in its currency, says so and offers nothing', async () => {
+    it('from an account with no other in its currency, says so and offers nothing', async () => {
       const fixture = await render({ fromId: CHANTIER_LYON_TRANSFER.id });
 
       expect(select(fixture, 'to')).toBe('Aucun compte possible');
@@ -445,7 +445,7 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('CA10: a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
+    it('a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -469,7 +469,7 @@ describe('TransferFormDialog', () => {
       });
     });
 
-    it('CA10: the date cannot be after today', async () => {
+    it('the date cannot be after today', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
       expect(
@@ -944,7 +944,7 @@ describe('TransferFormDialog', () => {
       ...TRANSFER_ASSETS.slice(2),
     ];
 
-    it('CA8: opens filled, stays same-side with the side hint, announces the new amount and patches the amount only', async () => {
+    it('opens filled, stays same-side with the side hint, announces the new amount and patches the amount only', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
 
       expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
@@ -1033,7 +1033,7 @@ describe('TransferFormDialog', () => {
       });
     });
 
-    it('CA9: deleting asks first, with both accounts coming back, then deletes', async () => {
+    it('deleting asks first, with both accounts coming back, then deletes', async () => {
       const fixture = await render({ transfer: stored({ amount: 700 }) }, [
         { ...COMPTE_COURANT, latestValue: 4_300 },
         { ...REVOLUT_TRANSFER, latestValue: 900 },
@@ -1244,7 +1244,7 @@ describe('TransferFormDialog', () => {
       ...TRANSFER_ASSETS.slice(1),
     ];
 
-    it('CA14: is titled by its label, edits the amount only and announces both accounts', async () => {
+    it('is titled by its label, edits the amount only and announces both accounts', async () => {
       const fixture = await render({ transfer: line }, accounts);
 
       expect(text(fixture, 'transfer-title')).toBe(
@@ -1271,7 +1271,7 @@ describe('TransferFormDialog', () => {
       });
     });
 
-    it('CA15: « Supprimer la ligne » asks « Supprimer cette ligne ? » with the accounts going back', async () => {
+    it('« Supprimer la ligne » asks « Supprimer cette ligne ? » with the accounts going back', async () => {
       const fixture = await render({ transfer: line }, accounts);
 
       expect(text(fixture, 'transfer-delete-button')).toBe(

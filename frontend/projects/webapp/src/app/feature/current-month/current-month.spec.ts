@@ -202,7 +202,7 @@ describe('Dashboard (TestBed)', () => {
     };
   }
 
-  // PUL-306 — an account with a budget and nothing recorded is where most
+  // An account with a budget and nothing recorded is where most
   // users stop. Whether this entry is the first is the tracker's call.
   describe('first-expense invitation', () => {
     const firstExpense: TransactionFormData = {
@@ -438,7 +438,7 @@ describe('Dashboard (TestBed)', () => {
       );
     });
 
-    it('CA10: the adjustment carries no accountId, flag on or off, so the server applies the default account', async () => {
+    it('the adjustment carries no accountId, flag on or off, so the server applies the default account', async () => {
       const record = async (isNetWorthEnabled: boolean) => {
         const { component, mockReconcileDialog, mockStore } = await setup(
           budgetId,

@@ -28,12 +28,12 @@ export interface SavingsWithdrawalResult {
 }
 
 /**
- * PUL-292 — « piocher dans son épargne » : ONE action creates the linked PAIR —
+ * « piocher dans son épargne » : ONE action creates the linked PAIR —
  * an income `one_off` of `amount` on the viewed month M and a repayment saving
  * `one_off` of the SAME `amount` on M+1, sharing `savings_withdrawal_group_id`.
  * Zero-sum over two months by construction (a single wire `amount`).
  *
- * Flow (mirrors the PUL-17 spread create, pair-simplified):
+ * Flow (mirrors the spread create, pair-simplified):
  * 1. derive M+1 from the source budget (ownership-checked, December rollover);
  * 2. STRICT provisioning of M+1 via `EnsureBudgetsForPeriodsUseCase` — no default
  *    template → 422 and NOTHING is created (half a pair corrupts the books);
@@ -42,7 +42,7 @@ export interface SavingsWithdrawalResult {
  *    duplicating (Stripe-style idempotency, constraint-guarded);
  * 4. recalculate BOTH budgets (the mutation crosses two months).
  *
- * Atomicity boundary (same as PUL-17): the M+1 budget auto-creation runs in its
+ * Atomicity boundary (same as the spread create): the M+1 budget auto-creation runs in its
  * own short idempotent transaction and is deliberately NOT rolled back if the
  * pair insert later fails — a retry reuses it.
  */

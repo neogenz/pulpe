@@ -17,18 +17,18 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     var tagIds: [String]?
 
     /// Shared identifier of the spread group when this line is one occurrence of a
-    /// "Lisser" expense (PUL-17). Non-financial UUID — never encrypted. `nil` for
+    /// "Lisser" expense. Non-financial UUID — never encrypted. `nil` for
     /// ordinary lines. Generated server-side by `POST /budget-lines/spread`.
     var spreadGroupId: UUID?
 
     /// Shared identifier of the Revenu-M ↔ Épargne-(M+1) couple created by
-    /// "piocher dans son épargne" (PUL-292). Light link — drives the badge on the
+    /// "piocher dans son épargne". Light link — drives the badge on the
     /// income line and the grouped delete only, never any amount sync.
     /// Non-financial UUID — never encrypted. `nil` for ordinary lines. Assigned
     /// server-side by `POST /budget-lines/savings-withdrawal`.
     var savingsWithdrawalGroupId: UUID?
 
-    /// Savings goal this INCOME forecast announces a withdrawal from (PUL-329 v2).
+    /// Savings goal this INCOME forecast announces a withdrawal from.
     /// Both stay optional so a payload served before the feature is deployed still
     /// decodes. The name is a snapshot: it survives the goal, and outlives the id
     /// when the goal is deleted.
@@ -42,7 +42,7 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     /// payloads served before the feature.
     var assetId: String?
 
-    /// Net-worth element this prévision moves once pointed (PUL-378). Absent in payloads
+    /// Net-worth element this prévision moves once pointed. Absent in payloads
     /// served before the feature.
     var accountId: String?
 
@@ -60,7 +60,7 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         checkedAt != nil
     }
 
-    /// `true` when this line is one occurrence of a "Lisser" expense (PUL-17),
+    /// `true` when this line is one occurrence of a "Lisser" expense,
     /// i.e. it carries a `spreadGroupId`. Read by the projector / detail page to
     /// surface the "Lissé" indicator — never recomputed inline in a view body.
     var isSpread: Bool {
@@ -68,7 +68,7 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// `true` when this INCOME line is the "pris sur ton épargne" half of a
-    /// savings-withdrawal couple (PUL-292) — drives the muted badge on the row.
+    /// savings-withdrawal couple — drives the muted badge on the row.
     /// The paired saving line ("Remettre sur ton épargne") lives in M+1 and is
     /// an ordinary saving otherwise.
     var isSavingsWithdrawalIncome: Bool {
@@ -79,8 +79,8 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         isRollover == true
     }
 
-    /// The savings goal this income forecast draws from, active or broken
-    /// (PUL-329 v2), or `nil` when the money is planned to come from elsewhere.
+    /// The savings goal this income forecast draws from, active or broken,
+    /// or `nil` when the money is planned to come from elsewhere.
     var savingsGoalSource: SavingsGoalSource? {
         SavingsGoalSource(goalId: sourceSavingsGoalId, name: sourceSavingsGoalName)
     }
@@ -106,14 +106,14 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         isPlannedSavingsWithdrawal ? allocated >= amount : isChecked
     }
 
-    /// PUL-22 (CA1/CA6/CA7) — whether "Reporter au mois suivant" may be offered:
+    /// Whether "Reporter au mois suivant" may be offered:
     /// an unchecked, one-off line that isn't the virtual rollover, isn't a spread
-    /// occurrence (PUL-17 — moving one slice breaks the group's month distribution),
-    /// isn't half of a savings-withdrawal couple (PUL-292 — moving one side breaks
+    /// occurrence (moving one slice breaks the group's month distribution),
+    /// isn't half of a savings-withdrawal couple (moving one side breaks
     /// the M/M+1 derivations: badge, origin subtitle, choice-alert months), and
     /// carries no allocated transactions. The caller supplies the allocation flag
-    /// (the line itself doesn't hold its transactions); CA5 (next-month budget
-    /// exists) is a screen-wide check applied separately in the view.
+    /// (the line itself doesn't hold its transactions); whether next month's
+    /// budget exists is a screen-wide check applied separately in the view.
     func isPostponeEligible(hasAllocatedTransactions: Bool) -> Bool {
         !isChecked
             && recurrence == .oneOff
@@ -152,12 +152,12 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Savings Withdrawal (PUL-292)
+// MARK: - Savings Withdrawal
 
 extension BudgetLine {
     /// Origin month (1-12) of a savings-withdrawal repayment: the paired saving
     /// ("Remettre sur ton épargne") sits on M+1, so the money was drawn in
-    /// M = its budget month − 1, wrapping January → December (PUL-292). Pure
+    /// M = its budget month − 1, wrapping January → December. Pure
     /// arithmetic — a line doesn't carry its own month, so the caller supplies
     /// the saving line's budget month.
     static func savingsWithdrawalOriginMonth(forBudgetMonth month: Int) -> Int {
@@ -175,12 +175,12 @@ struct BudgetLineCreate: Encodable {
     let recurrence: TransactionRecurrence
     var templateLineId: String?
     var savingsGoalId: String?
-    /// Only ever set at creation (PUL-329 v2). The origin is immutable
+    /// Only ever set at creation. The origin is immutable
     /// afterwards, so `BudgetLineUpdate` deliberately has no counterpart —
     /// the same asymmetry `TransactionCreate` already carries.
     var sourceSavingsGoalId: String?
     var assetId: String?
-    /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
+    /// Tri-state, see `TransactionCreate.accountId`.
     var accountId: String??
     var isManuallyAdjusted = false
     var checkedAt: Date?
@@ -205,7 +205,7 @@ struct BudgetLineUpdate: Encodable {
     /// Tri-state net-worth asset link, same contract as `savingsGoalId`.
     var assetId: String??
     /// Tri-state net-worth account: omitted when untouched so a client that does not know the
-    /// field keeps it (PUL-378 CA26).
+    /// field keeps it.
     var accountId: String??
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?

@@ -87,7 +87,7 @@ function edit(overrides: Parameters<typeof contractAssets>[0]) {
   );
 }
 
-describe("editing an element after checked lines moved it (PUL-377 CA10)", () => {
+describe("editing an element after checked lines moved it", () => {
   const moved = {
     recordedValue: 5000,
     latestValue: 4920,
@@ -119,7 +119,7 @@ describe("editing an element after checked lines moved it (PUL-377 CA10)", () =>
   });
 });
 
-describe("« Compter dans mon budget du mois » (CA1, CA4, CA6)", () => {
+describe("« Compter dans mon budget du mois »", () => {
   const hint =
     "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.";
 
@@ -148,7 +148,7 @@ describe("« Compter dans mon budget du mois » (CA1, CA4, CA6)", () => {
     expect(view.getByText(hint)).toBeTruthy();
   });
 
-  it("warns that the default account stops being it (CA6)", async () => {
+  it("warns that the default account stops being it", async () => {
     mockState.defaultAccountId = REVOLUT;
     const [, revolut] = contractAssets();
     const view = await render(
@@ -186,7 +186,7 @@ describe("« Compter dans mon budget du mois » (CA1, CA4, CA6)", () => {
   });
 });
 
-describe("the announcement before saving a side change (PUL-390)", () => {
+describe("the announcement before saving a side change", () => {
   const november = { month: 11, year: 2026 };
   const impact: AssetBudgetImpact = {
     movementCount: 3,
@@ -237,7 +237,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     return shown;
   }
 
-  it("CA1 announces the server's figures and writes nothing yet", async () => {
+  it("announces the server's figures and writes nothing yet", async () => {
     const { view } = await separateCourant();
 
     expect(fetchAssetBudgetImpact).toHaveBeenCalledWith(COMPTE_COURANT, true);
@@ -250,7 +250,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("CA1 cancel changes nothing and returns to the form", async () => {
+  it("cancel changes nothing and returns to the form", async () => {
     const { view, onDismiss } = await separateCourant();
 
     await fireEvent.press(view.getByText("Annuler"));
@@ -265,7 +265,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     expect(view.getByDisplayValue(courant.name)).toBeTruthy();
   });
 
-  it("CA2 confirming saves the side, then closes the form", async () => {
+  it("confirming saves the side, then closes the form", async () => {
     mockMutation.mutateAsync.mockResolvedValue({});
     const { view, onDismiss } = await separateCourant();
 
@@ -278,7 +278,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     });
   });
 
-  it("CA4 announces the way back", async () => {
+  it("announces the way back", async () => {
     jest.mocked(fetchAssetBudgetImpact).mockResolvedValue({
       ...impact,
       available: { before: 6_000, after: 11_000 },
@@ -302,7 +302,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     ).toBeTruthy();
   });
 
-  it("CA5 ends with the default account sentence", async () => {
+  it("ends with the default account sentence", async () => {
     const { view } = await separateCourant(true);
 
     expect(
@@ -310,7 +310,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     ).toBeTruthy();
   });
 
-  it("CA8 saves straight away when no movement changes side", async () => {
+  it("saves straight away when no movement changes side", async () => {
     jest
       .mocked(fetchAssetBudgetImpact)
       .mockResolvedValue({ ...impact, movementCount: 0 });
@@ -368,7 +368,7 @@ describe("the announcement before saving a side change (PUL-390)", () => {
   });
 });
 
-describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA11 to CA13)", () => {
+describe("the question « Cet argent est sur un de tes comptes ? »", () => {
   const question = "Cet argent est sur un de tes comptes ?";
   const worth = {
     totals: { baseCurrency: "CHF" },
@@ -489,7 +489,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     expect(created()).not.toHaveProperty("fundedFromAssetId");
   });
 
-  describe("« Cet argent compte-t-il déjà dans ton budget ? » and « Son argent est sur » (PUL-388)", () => {
+  describe("« Cet argent compte-t-il déjà dans ton budget ? » and « Son argent est sur »", () => {
     const budgetQuestion = "Cet argent compte-t-il déjà dans ton budget ?";
     const holdingField = "Son argent est sur";
     // The effect line is read as part of its answer's name, so the screen reader skips it as text.
@@ -733,7 +733,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
   });
 });
 
-describe("the guide « Séparé du budget » at the setting (PUL-394 CA1, CA5, CA6)", () => {
+describe("the guide « Séparé du budget » at the setting", () => {
   const COUNTS = "Compter dans mon budget du mois";
   const LINK_ID = "separated-guide-link";
 
@@ -842,7 +842,7 @@ describe("the guide « Séparé du budget » at the setting (PUL-394 CA1, CA5, C
   });
 });
 
-describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
+describe("« Son argent est sur » and the bank breakdown", () => {
   const accounts = transferAccounts().map((account) =>
     account.id === DUPONT
       ? { ...account, holdingAccountId: COMPTE_COURANT }

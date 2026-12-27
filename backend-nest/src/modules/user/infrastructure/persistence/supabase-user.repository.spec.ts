@@ -379,7 +379,7 @@ describe('SupabaseUserRepository', () => {
   });
 
   describe('updateSettings', () => {
-    // CA28: the setting is written and read back through the same route.
+    // The setting is written and read back through the same route.
     it('stores the default account', async () => {
       const client = buildAuthenticatedClient({});
       const { defaultQuery } = withDefaultAccountTable(client, null);
@@ -399,7 +399,7 @@ describe('SupabaseUserRepository', () => {
       expect(result.defaultAccountId).toBe(COMPTE_COURANT_ID);
     });
 
-    // CA33: switching the default only rewrites the setting row.
+    // Switching the default only rewrites the setting row.
     it('replaces the default account by another one', async () => {
       const client = buildAuthenticatedClient({});
       const { defaultQuery } = withDefaultAccountTable(
@@ -418,7 +418,7 @@ describe('SupabaseUserRepository', () => {
       expect(defaultQuery.upsert).toHaveBeenCalledTimes(1);
     });
 
-    // CA34: null removes the setting.
+    // Null removes the setting.
     it('deletes the setting when the patch sends null', async () => {
       const client = buildAuthenticatedClient({});
       const { defaultQuery } = withDefaultAccountTable(

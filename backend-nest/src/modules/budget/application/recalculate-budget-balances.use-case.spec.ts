@@ -196,7 +196,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
   });
 
   describe('previewAvailable', () => {
-    // The ticket's data set: October ends on 6 000 (Acompte Dupont 10 000,
+    // October ends on 6 000 (Acompte Dupont 10 000,
     // Bois 4 000, both on Chantier Dupont), November holds Salaire 6 000 and
     // Carreleur 1 000 on Chantier Dupont.
     const CHANTIER = {
@@ -245,13 +245,13 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       );
     });
 
-    it('should announce 11 000 then 6 000 when the account leaves the budget (CA1)', async () => {
+    it('should announce 11 000 then 6 000 when the account leaves the budget', async () => {
       const result = await useCase.previewAvailable(input);
 
       expect(result).toEqual({ before: 11000, after: 6000 });
     });
 
-    it('should announce 6 000 then 11 000 when the account returns (CA4, CA10)', async () => {
+    it('should announce 6 000 then 11 000 when the account returns', async () => {
       mockRepo.fetchBudgets = mock(() => Promise.resolve(stored(0)));
       mockRepo.fetchMonthMovements = mock(
         movementsOf((budgetId, sideAccounts) =>

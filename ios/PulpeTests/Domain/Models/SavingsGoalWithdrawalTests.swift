@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Locks the PUL-329 read contracts. Amounts must land as `Decimal`: a `Double`
+/// Locks the read contracts of the withdrawals. Amounts must land as `Decimal`: a `Double`
 /// round-trip would turn a 0.55 franc withdrawal into 0.5500000000000001 and
 /// make the "disponible → restant" preview disagree with the server.
 struct SavingsGoalWithdrawalTests {

@@ -36,9 +36,9 @@ export const ANALYTICS_PROPERTIES = {
  * never what the API accepts. Remove a key once its feature ships to everyone.
  */
 export const FEATURE_FLAGS = {
-  /** Shows the bank-statement import on a budget's details (PUL-25). */
+  /** Shows the bank-statement import on a budget's details. */
   TRANSACTION_IMPORT: 'transaction_import',
-  /** Shows « Mon patrimoine » in the main navigation (PUL-366). */
+  /** Shows « Mon patrimoine » in the main navigation. */
   NET_WORTH: 'net_worth',
   /** Shows the Android closed-test invitation on the web dashboard. */
   ANDROID_BETA_INVITE: 'android_beta_invite',
@@ -121,8 +121,8 @@ export const ANALYTICS_EVENTS = {
   TRANSACTION_CREATED: 'transaction_created',
   /**
    * Fires when an entry is recorded while the server said the account held
-   * none yet — the activation step that follows `first_budget_created`
-   * (PUL-306). Every create surface reports it, so it fires once per account
+   * none yet — the activation step that follows `first_budget_created`.
+   * Every create surface reports it, so it fires once per account
    * unless two devices record their first entry from the same stale answer.
    * Properties: `type` (`'income' | 'expense' | 'saving'`), `source`
    * (`'activation_prompt'` for the first-expense invitation, `'add_button'` for

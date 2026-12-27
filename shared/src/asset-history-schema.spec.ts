@@ -83,7 +83,7 @@ describe('assetHistoryEntrySchema', () => {
   });
 });
 
-describe('assetHistoryEntrySchema: transfer (PUL-393)', () => {
+describe('assetHistoryEntrySchema: transfer', () => {
   const movement = {
     type: 'movement',
     id: ID,
@@ -136,7 +136,7 @@ describe('assetHistoryEntrySchema: transfer (PUL-393)', () => {
   });
 });
 
-describe('asset transfer schemas (PUL-393)', () => {
+describe('asset transfer schemas', () => {
   const create = { fromAssetId: ID, toAssetId: ID, amount: 600 };
 
   it('creates a transfer, its date optional', () => {
@@ -224,7 +224,7 @@ const page = (extra: Record<string, unknown>) => ({
   data: { asset: ASSET, entries: [], nextCursor: null, ...extra },
 });
 
-describe('assetHistoryResponseSchema: monthEndProjection (PUL-380)', () => {
+describe('assetHistoryResponseSchema: monthEndProjection', () => {
   it('reads « Fin novembre : 8 000 »', () => {
     const result = assetHistoryResponseSchema.parse(
       page({ monthEndProjection: { month: 11, year: 2026, value: 8000 } }),

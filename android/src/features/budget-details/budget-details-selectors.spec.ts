@@ -318,7 +318,7 @@ describe("sectionTotals", () => {
   });
 });
 
-describe("separatedSections (PUL-389 CA11, CA14)", () => {
+describe("separatedSections", () => {
   const dupont = (
     lines: BudgetLine[],
     transactions: Transaction[] = [],
@@ -329,7 +329,7 @@ describe("separatedSections (PUL-389 CA11, CA14)", () => {
     transactions,
   });
 
-  it("CA11 totals entries and exits of the account, planned amounts included", () => {
+  it("totals entries and exits of the account, planned amounts included", () => {
     const [view] = separatedSections(
       [
         dupont([
@@ -351,7 +351,7 @@ describe("separatedSections (PUL-389 CA11, CA14)", () => {
     ]);
   });
 
-  it("CA14 filters and searches inside a section but keeps its full totals, and drops it when empty", () => {
+  it("filters and searches inside a section but keeps its full totals, and drops it when empty", () => {
     const account = dupont([
       line("virement", "income", 20_000),
       line("carreleur", "expense", 3000),

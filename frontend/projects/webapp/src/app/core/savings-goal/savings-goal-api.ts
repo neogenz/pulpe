@@ -47,7 +47,7 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Objectifs pouvant financer un revenu (PUL-329). Le serveur filtre les
+   * Objectifs pouvant financer un revenu. Le serveur filtre les
    * soldes nuls et renvoie le disponible dans la devise du compte : le client
    * n'invente aucun calcul de sélection.
    */
@@ -116,7 +116,7 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Candidates advisory à l'arrêt de génération (PUL-285 CA5) : prévisions
+   * Candidates advisory à l'arrêt de génération : prévisions
    * liées futures non pointées, non ajustées à la main. Le serveur calcule la
    * borne payDay-aware — le client ne filtre rien.
    */
@@ -131,7 +131,7 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Applique la décision advisory figer/retirer (PUL-285 CA8). Atomique
+   * Applique la décision advisory figer/retirer. Atomique
    * serveur-side — tout id inéligible refuse l'ensemble.
    */
   applyGenerationStop$(id: string, decision: SavingsGoalGenerationStop) {

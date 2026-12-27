@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reactive state for the "Lisser sur plusieurs mois" flow (PUL-17, interpretation B).
+/// Reactive state for the "Lisser sur plusieurs mois" flow (interpretation B).
 ///
 /// The user picks an amount-per-month and the last month of the window, which starts at the
 /// opened month; every month in it starts selected and can be individually deselected. The total is simply

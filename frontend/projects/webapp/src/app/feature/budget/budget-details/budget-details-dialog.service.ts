@@ -82,7 +82,7 @@ export interface SpreadProcessingEcho {
 }
 
 /**
- * PUL-17 — minimum on-screen time for the spread processing dialog. A spread
+ * Minimum on-screen time for the spread processing dialog. A spread
  * over a few months resolves in well under a second; without a floor the dialog
  * would flash. The dialog stays at least this long, then closes as soon as the
  * (possibly multi-second) server fan-out resolves.
@@ -135,7 +135,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-292 — "piocher dans son épargne". Returns the built (frozen-FX)
+   * "piocher dans son épargne". Returns the built (frozen-FX)
    * withdrawal DTO, or undefined if cancelled. The caller runs the store
    * mutation with a retry snackbar (mirrors the additive spread flow).
    */
@@ -151,7 +151,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-292 (CA9) — three-way choice when deleting a line linked to a pioche.
+   * Three-way choice when deleting a line linked to a pioche.
    * Returns the chosen scope (`pair` / `repayment`) or undefined if cancelled.
    */
   async openLinkedDeleteChoice(
@@ -250,7 +250,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-329 QA fix — the dialog runs `submit` itself and closes only once it
+   * The dialog runs `submit` itself and closes only once it
    * went through; navigation and success toasts stay with the caller.
    */
   async openEditAllocatedTransactionDialog(
@@ -313,7 +313,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-17 — wrap a slow spread mutation in a non-dismissable processing dialog.
+   * Wrap a slow spread mutation in a non-dismissable processing dialog.
    *
    * The input dialog closes before the server fan-out starts (it only returns a
    * DTO), so the spread runs with nothing on screen. This opens a blocking

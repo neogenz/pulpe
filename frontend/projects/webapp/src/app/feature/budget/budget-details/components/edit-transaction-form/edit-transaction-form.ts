@@ -100,7 +100,7 @@ interface DateOutOfRangeError {
       [attr.aria-label]="'transactionForm.formAriaLabel' | transloco"
     >
       <!--
-        PUL-329 — l'origine est un contexte, pas un champ : elle se lit, ne se
+        L'origine est un contexte, pas un champ : elle se lit, ne se
         modifie jamais. Le lien actif ouvre l'objectif (le dialog se ferme seul,
         MatDialog navigue avec closeOnNavigation) ; le lien cassé reste du texte.
       -->

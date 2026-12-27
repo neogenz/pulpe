@@ -123,7 +123,7 @@ export function createTransactionMock(
 }
 
 /**
- * PUL-329 — savings-goal fixtures. The whole withdrawal journey is read against
+ * Savings-goal fixtures. The whole withdrawal journey is read against
  * a frozen goal: no clock, no exchange rate, no server arithmetic. The scenario
  * moves the numbers itself, so any drift is the app's, never the fixture's.
  */

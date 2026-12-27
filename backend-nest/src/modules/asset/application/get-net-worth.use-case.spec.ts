@@ -151,7 +151,7 @@ describe('GetNetWorthUseCase', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
-  describe('the value follows what is checked (PUL-377, PUL-378)', () => {
+  describe('the value follows what is checked', () => {
     const checkedAt = '2026-11-05T10:00:00.000Z';
 
     function revenu(accountId: string, amount: number): FreeMovement {
@@ -165,7 +165,7 @@ describe('GetNetWorthUseCase', () => {
       };
     }
 
-    it('PUL-378 CA6: a checked Revenu of 6 000 on the Compte courant brings it to 11 000', async () => {
+    it('a checked Revenu of 6 000 on the Compte courant brings it to 11 000', async () => {
       assets = [asset('compte-courant', 'CHF', 5_000)];
       movements.freeMovements = [revenu('compte-courant', 6_000)];
 
@@ -213,8 +213,8 @@ describe('GetNetWorthUseCase', () => {
     });
   });
 
-  describe('a transfer moves its two accounts (PUL-393)', () => {
-    it('CA2: 600 from the Compte courant to Revolut gives 4 400 and 800, net worth unchanged', async () => {
+  describe('a transfer moves its two accounts', () => {
+    it('600 from the Compte courant to Revolut gives 4 400 and 800, net worth unchanged', async () => {
       assets = [
         asset('compte-courant', 'CHF', 5_000),
         asset('revolut', 'CHF', 200),

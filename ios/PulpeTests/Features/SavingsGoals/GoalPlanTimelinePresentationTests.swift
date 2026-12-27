@@ -56,7 +56,7 @@ struct GoalPlanTimelinePresentationTests {
         #expect(months.filter(\.isRepairable).map(\.month) == [5, 6, 7])
     }
 
-    // MARK: - Announced withdrawals (PUL-329 v2)
+    // MARK: - Announced withdrawals
 
     /// An announcement takes nothing out yet: it moves neither the contribution
     /// nor the cumulative shown here. Without a sub-line the month says nothing

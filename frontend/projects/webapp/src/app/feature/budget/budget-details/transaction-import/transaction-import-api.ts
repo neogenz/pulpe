@@ -15,7 +15,7 @@ const PREVIEW_PATH = '/transaction-imports/preview';
 const IMPORT_PATH = '/transaction-imports';
 
 /**
- * PUL-25 — the bank statement travels as the raw file both times: the server
+ * The bank statement travels as the raw file both times: the server
  * re-parses it on confirmation, so what gets written is what it recognised.
  */
 @Service({ autoProvided: false })

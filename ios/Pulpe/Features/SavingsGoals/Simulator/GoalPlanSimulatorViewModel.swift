@@ -9,7 +9,7 @@ final class GoalPlanSimulatorViewModel {
     private let baseline: [SavingsGoalPlanMonth]
     private let targetAmount: Decimal?
     private let confirmedAmount: Decimal
-    private let initialAmount: Decimal // PUL-293 seed for every simulate/redistribute call below
+    private let initialAmount: Decimal // seeds every simulate/redistribute call below
     private let service: any SavingsGoalServicing
 
     /// Deadline period for the early/on-time verdict — refined once payDay lands.

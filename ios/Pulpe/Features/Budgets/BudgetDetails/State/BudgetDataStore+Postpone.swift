@@ -1,6 +1,6 @@
 import Foundation
 
-/// Postpone (PUL-22) eligibility derivations for `BudgetDataStore`. Split into
+/// Postpone eligibility derivations for `BudgetDataStore`. Split into
 /// a dedicated extension so the core store file stays under the feature's
 /// 350-LOC ceiling (same precedent as `BudgetDetailsCoordinator+Postpone.swift`).
 /// Read-only — these never mutate state; they gate the "reporter au mois
@@ -9,14 +9,14 @@ extension BudgetDataStore {
     /// Calendar month/year immediately after the current budget (Dec → Jan,
     /// year + 1). `nil` until the current budget loads. Distinct from
     /// `nextBudgetId`, which is list-adjacent (next existing month in the
-    /// sorted list) and can skip a gap — postpone (PUL-22) targets the literal
+    /// sorted list) and can skip a gap — postpone targets the literal
     /// next calendar month, so eligibility must check that specific month.
     var nextCalendarMonth: BudgetPeriod? {
         budget.map { BudgetPeriodCalculator.addMonths(BudgetPeriod(month: $0.month, year: $0.year), 1) }
     }
 
     /// True when a budget for the next CALENDAR month already exists. Gates the
-    /// postpone action (PUL-22, CA5): the server has nowhere to move the line if
+    /// postpone action: the server has nowhere to move the line if
     /// next month hasn't been created yet.
     var hasNextMonthBudget: Bool {
         guard let next = nextCalendarMonth else { return false }

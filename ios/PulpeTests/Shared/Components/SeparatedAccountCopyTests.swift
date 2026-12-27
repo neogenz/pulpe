@@ -2,12 +2,12 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-389: the smaller proofs around the separated accounts, apart from the effect figures.
+/// The smaller proofs around the separated accounts, apart from the effect figures.
 @MainActor
 struct SeparatedAccountCopyTests {
-    // MARK: - CA29 overrun
+    // MARK: - Overrun
 
-    @Test("CA29: an overrun of a separated prévision says where the surplus goes")
+    @Test("an overrun of a separated prévision says where the surplus goes")
     func overrunSentence() {
         #expect(
             BudgetLineHero.separatedOverrunSentence(over: "500.00", account: "Chantier Dupont")
@@ -15,7 +15,7 @@ struct SeparatedAccountCopyTests {
         )
     }
 
-    @Test("CA29: the movement sheet names the separated account the Carreleur surplus leaves")
+    @Test("the movement sheet names the separated account the Carreleur surplus leaves")
     func movementSheetOverrunSentence() {
         #expect(
             MovementSheet.separatedOverrunSentence(line: "Carreleur", account: "Chantier Dupont")
@@ -23,7 +23,7 @@ struct SeparatedAccountCopyTests {
         )
     }
 
-    // MARK: - CA29 template propagation
+    // MARK: - Template propagation
 
     private static func monthLine(manuallyAdjusted: Bool = false) -> BudgetLine {
         BudgetLine(
@@ -34,7 +34,7 @@ struct SeparatedAccountCopyTests {
         )
     }
 
-    @Test("CA29: the month's line made from a model line is searched on both sides of the budget")
+    @Test("the month's line made from a model line is searched on both sides of the budget")
     func monthLineSearchesBothSides() {
         let section = SeparatedAccountMovements(
             accountId: "chantier", accountName: "Chantier Dupont",
@@ -45,7 +45,7 @@ struct SeparatedAccountCopyTests {
         #expect(TemplateLinePropagation.monthLine(of: "tpl-other", lines: [], sections: [section]) == nil)
     }
 
-    @Test("CA29: updating a separated model line announces the verdict then its account")
+    @Test("updating a separated model line announces the verdict then its account")
     func propagationNamesTheAccount() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
@@ -76,7 +76,7 @@ struct SeparatedAccountCopyTests {
         #expect(!flagOff.bothDetail(currency: .chf).contains("Chantier Dupont"))
     }
 
-    @Test("CA29: a checked model line moved onto a separated account announces that account")
+    @Test("a checked model line moved onto a separated account announces that account")
     func propagationAnnouncesTheNewCounterpart() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
@@ -128,11 +128,11 @@ struct SeparatedAccountCopyTests {
         #expect(store.offeredDefaultAccountId("courant") == "courant")
     }
 
-    // MARK: - CA24: where the block sits
+    // MARK: - Where the block sits
 
     /// The block follows the « Compte » field in each of the four forms. A source-order check: no
     /// view-tree inspection exists in this project.
-    @Test("CA24: the effect block comes after the « Compte » field in the four forms")
+    @Test("the effect block comes after the « Compte » field in the four forms")
     func blockFollowsAccountField() throws {
         let forms: [(file: String, block: String)] = [
             ("Shared/Components/MovementSheet/MovementSheet.swift", "impactBlock"),
@@ -151,9 +151,9 @@ struct SeparatedAccountCopyTests {
         }
     }
 
-    // MARK: - PUL-396: directional account labels, hors-budget copy & free assetId link rules
+    // MARK: - Directional account labels, hors-budget copy & free assetId link rules
 
-    @Test("PUL-396: AccountPickerField uses directional labels per movement kind")
+    @Test("AccountPickerField uses directional labels per movement kind")
     func directionalAccountLabels() {
         #expect(AccountPickerField.label(for: .expense, language: .fr) == "Payé depuis")
         #expect(AccountPickerField.label(for: .saving, language: .fr) == "Pris sur")
@@ -163,7 +163,7 @@ struct SeparatedAccountCopyTests {
         #expect(AccountPickerField.label(for: .income, language: .en) == "Received on")
     }
 
-    @Test("PUL-396: separatedAccountNote differentiates income from expense/saving")
+    @Test("separatedAccountNote differentiates income from expense/saving")
     func separatedAccountNoteCopy() {
         let expenseNote = MovementImpact.separatedAccountNote(
             accountName: "3ème pilier", kind: .expense, language: .fr
@@ -176,7 +176,7 @@ struct SeparatedAccountCopyTests {
         #expect(incomeNote.contains("Versée sur"))
     }
 
-    @Test("PUL-396: AccountLink free assetId creation and update rules")
+    @Test("AccountLink free assetId creation and update rules")
     func accountLinkAssetRules() {
         #expect(AccountLink.onCreateAsset(lineId: nil, kind: .saving, asset: "a1", flagEnabled: true) == "a1")
         #expect(AccountLink.onCreateAsset(lineId: nil, kind: .income, asset: "a1", flagEnabled: true) == nil)
@@ -202,7 +202,7 @@ struct SeparatedAccountCopyTests {
         ) == nil)
     }
 
-    @Test("PUL-396: a change of nature always states the kept counterpart, the server clears an unstated one")
+    @Test("a change of nature always states the kept counterpart, the server clears an unstated one")
     func accountLinkAssetOnKindChange() {
         // Épargne → Dépense keeping 3ème pilier: stated even though it did not move.
         #expect(AccountLink.onUpdateAsset(
@@ -229,7 +229,7 @@ struct SeparatedAccountCopyTests {
         ) == nil)
     }
 
-    @Test("PUL-396: createCrossSideTransfer creates transaction, refetches net worth and notifies budget mutation")
+    @Test("createCrossSideTransfer creates transaction, refetches net worth and notifies budget mutation")
     func assetStoreCrossSideTransferNotifiesBudgetMutation() async throws {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [

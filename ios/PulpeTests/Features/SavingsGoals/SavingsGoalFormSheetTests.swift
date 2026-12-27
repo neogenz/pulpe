@@ -75,7 +75,7 @@ struct SavingsGoalFormSheetTests {
         )
     }
 
-    // MARK: - Initial amount patch diff (PUL-293)
+    // MARK: - Initial amount patch diff
 
     private func goalWithInitialAmount(_ amount: Decimal?) -> SavingsGoal {
         SavingsGoal(

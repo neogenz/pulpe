@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// PUL-17 — progress tracker header for the "Dépense lissée" sheet: a position
+/// Progress tracker header for the "Dépense lissée" sheet: a position
 /// line, the realized cumulé/total, a `pulpePrimary` bar filled to
-/// `progressPercent`, and (PUL-290) the explicit catch-up that replaces the
+/// `progressPercent`, and the explicit catch-up that replaces the
 /// static "T/N par mois" line the user used to compute by hand. Mirrors the web
 /// `SpreadOccurrencesList` tracker block.
 struct SpreadTrackerHeader: View {
@@ -37,7 +37,7 @@ struct SpreadTrackerHeader: View {
         .accessibilityLabel(accessibilityLabel)
     }
 
-    /// PUL-290 — three serene states: objectif atteint (nothing left), the
+    /// Three serene states: objectif atteint (nothing left), the
     /// rattrapage (reste + à prévoir par mois), or the final gap (every month
     /// closed yet under-provisioned — no actionable month, no division by zero).
     @ViewBuilder

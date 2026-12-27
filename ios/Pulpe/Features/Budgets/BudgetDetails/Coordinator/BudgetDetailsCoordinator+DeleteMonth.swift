@@ -1,6 +1,6 @@
 import Foundation
 
-/// Deleting a month from its detail screen (PUL-361). The view only offers it on a future
+/// Deleting a month from its detail screen. The view only offers it on a future
 /// month; the server owns that rule and the link handshake, so a refusal lands in the
 /// failure toast.
 extension BudgetDetailsCoordinator {

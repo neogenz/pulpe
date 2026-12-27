@@ -42,7 +42,7 @@ import {
   createTemplateLinesRpcPayloadSchema,
 } from './schemas/rpc-payload.schemas';
 
-/** Template line row with its embedded tag junction (PUL-18). */
+/** Template line row with its embedded tag junction. */
 type TemplateLineRowWithTags = TemplateLineRow & {
   template_line_tag?: { tag_id: string }[];
 };
@@ -119,7 +119,7 @@ export class SupabaseBudgetTemplateRepository {
     return count ?? 0;
   }
 
-  /** PUL-17: id of the template flagged `is_default`, or null if the user has none. */
+  /** Id of the template flagged `is_default`, or null if the user has none. */
   async findDefaultTemplateId(userId: string): Promise<string | null> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase

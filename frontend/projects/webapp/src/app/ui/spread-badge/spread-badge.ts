@@ -4,7 +4,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 /**
- * PUL-17 — status chip marking a budget line as part of a spread group
+ * Status chip marking a budget line as part of a spread group
  * ("lissage": one expense distributed in equal parts across several months).
  *
  * Icon + label form a single unit (the icon alone is ambiguous). The

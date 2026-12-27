@@ -236,13 +236,13 @@ struct EditBudgetLineSheetTests {
         #expect(EditBudgetLineSheet.assetChange(line: income, kind: .expense, assetId: nil) == .some(nil))
     }
 
-    @Test("A Dépense turned into an Épargne that keeps Compte commun sends it (CA9)")
+    @Test("A Dépense turned into an Épargne that keeps Compte commun sends it")
     func assetChange_keptLinkIsSent() {
         let expense = Self.makeLine(kind: .expense, assetId: "commun")
         #expect(EditBudgetLineSheet.assetChange(line: expense, kind: .saving, assetId: "commun") == .some("commun"))
     }
 
-    @Test("Changing only the amount sends no assetId, even for a stored separated link (CA14)")
+    @Test("Changing only the amount sends no assetId, even for a stored separated link")
     func assetChange_amountOnlySendsNothing() {
         let expense = Self.makeLine(kind: .expense, assetId: "commun")
         #expect(EditBudgetLineSheet.assetChange(line: expense, kind: .expense, assetId: "commun") == nil)

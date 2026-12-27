@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// « Ta trajectoire » (PUL-12+, pilier A) — cumulative savings chart.
+/// « Ta trajectoire » — cumulative savings chart.
 ///
 /// One solid line from the anchor to the target (`docs/SAVINGS.md` §10.1): what is saved so
 /// far, then the confirmed balance plus the remaining planned contributions, over a flat

@@ -9,7 +9,7 @@ enum GoalPlanApplyRecapMode: Equatable {
     case creation
 }
 
-/// « On met ton plan à jour ? » (PUL-12+, pilier C) — the apply-on-confirm recap.
+/// « On met ton plan à jour ? » — the apply-on-confirm recap.
 ///
 /// A medium-detent sheet summarising the edited months, the destination of every
 /// planned withdrawal, the projection verdict, and a loading confirm button doing

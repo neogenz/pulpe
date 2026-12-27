@@ -10,8 +10,8 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 
 /**
- * PUL-292 — grouped deletion of a savings-withdrawal pair, the server side of
- * the explicit choice (CA9): `pair` = « tout annuler » removes both lines,
+ * Grouped deletion of a savings-withdrawal pair, the server side of
+ * the explicit choice: `pair` = « tout annuler » removes both lines,
  * `repayment` = « garder le Revenu de M seul » removes only the M+1 saving
  * (the income keeps its group id — the badge stays true). One DELETE statement
  * → atomic; no `checked_at` gate (consistent with the single-line delete).

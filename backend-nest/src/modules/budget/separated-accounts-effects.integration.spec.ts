@@ -1,8 +1,7 @@
 /**
- * PUL-389 (epic PUL-388) effects of a separated account's movements, on the
- * ticket's data set, in the current budget month: « Chantier Dupont » 20 000
- * with an unchecked « Carreleur » 3 000 (CA10), and « Compte commun » 4 000
- * with a checked savings line of 500 linked to « Voyage » (CA31).
+ * Effects of a separated account's movements, on this data set in the current budget month: « Chantier Dupont » 20 000
+ * with an unchecked « Carreleur » 3 000, and « Compte commun » 4 000
+ * with a checked savings line of 500 linked to « Voyage ».
  */
 import { beforeAll, expect, it } from 'bun:test';
 import { describeWithDatabase } from '@/test/integration-harness';
@@ -40,7 +39,7 @@ const ids = {
   voyage: crypto.randomUUID(),
 };
 
-describeWithDatabase('effects of a separated account (PUL-389)', (db) => {
+describeWithDatabase('effects of a separated account', (db) => {
   const encryption = fakeEncryption();
 
   let userId: string;
@@ -147,7 +146,7 @@ describeWithDatabase('effects of a separated account (PUL-389)', (db) => {
     return useCase.execute(assetId, { limit: 10 }, authUser);
   }
 
-  it('leaves the available on 6 000 and projects Chantier Dupont on 17 000 (CA10)', async () => {
+  it('leaves the available on 6 000 and projects Chantier Dupont on 17 000', async () => {
     const budgets = new SupabaseBudgetRepository(provider, encryption);
     const movements = await budgets.fetchMonthMovements({ ids: [ids.budget] });
     const budgetLines = movements.get(ids.budget)?.budgetLines ?? [];
@@ -158,7 +157,7 @@ describeWithDatabase('effects of a separated account (PUL-389)', (db) => {
     expect(page.monthEndProjection).toEqual({ month, year, value: 17000 });
   });
 
-  it('puts 500 on the goal, takes it off Compte commun and keeps the available (CA31)', async () => {
+  it('puts 500 on the goal, takes it off Compte commun and keeps the available', async () => {
     const progress = new GetSavingsGoalProgressUseCase(
       new SupabaseSavingsGoalRepository(provider, encryption),
       new SupabaseBudgetTemplateRepository(provider, encryption),

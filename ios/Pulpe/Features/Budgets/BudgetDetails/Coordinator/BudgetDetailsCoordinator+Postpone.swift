@@ -1,6 +1,6 @@
 import Foundation
 
-/// Postpone (report to next month) extension — PUL-22. Moving an unchecked,
+/// Postpone (report to next month) extension. Moving an unchecked,
 /// one-off line / a free transaction to next month's budget is a hard server
 /// mutation with no undo (unlike soft-delete): the row leaves the current
 /// month entirely. Optimistic local remove → server call → rollback on error,
@@ -28,7 +28,7 @@ extension BudgetDetailsCoordinator {
     @discardableResult
     func postponeBudgetLine(_ line: BudgetLine, context: ToastContext) async -> Bool {
         // The view gates eligibility (unchecked, one-off, no allocated tx) and
-        // CA5 (next-month budget exists). This guard only rejects the virtual
+        // that next month's budget exists. This guard only rejects the virtual
         // rollover line, which is never a real server entity.
         guard !(line.isRollover ?? false) else { return false }
 

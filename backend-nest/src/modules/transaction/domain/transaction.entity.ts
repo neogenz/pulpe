@@ -35,7 +35,7 @@ export type Transaction = TransactionApi &
 
 /**
  * Decrypted spread SOURCE: a transaction plus its budget's month/year (M0),
- * fetched in one join so the use case stays I/O-free (PUL-17 v1.1).
+ * fetched in one join so the use case stays I/O-free.
  */
 export type SpreadSourceTransaction = Omit<Transaction, 'tagIds'> &
   BudgetPeriod;
@@ -46,7 +46,7 @@ export type TransactionCreateInput = ClearableFx<
 > & {
   transactionDate: string;
   /**
-   * Objectif d'épargne d'origine (PUL-329). Présent = l'insertion passe par la
+   * Objectif d'épargne d'origine. Présent = l'insertion passe par la
    * RPC atomique qui prélève le stock, pas par l'INSERT ordinaire. Le nom
    * snapshot n'est PAS ici : le serveur le fige lui-même sous le verrou, un
    * nom fourni par l'appelant serait déjà périmé.
@@ -58,7 +58,7 @@ export type TransactionCreateInput = ClearableFx<
 export type TransactionUpdatePatch = ClearableFx<TransactionUpdateApi>;
 
 /**
- * L'état d'une transaction juste avant qu'on l'édite ou la supprime (PUL-329).
+ * L'état d'une transaction juste avant qu'on l'édite ou la supprime.
  *
  * `amount` est déchiffré : c'est lui qui fait le disponible d'une édition
  * (`confirmé + ancien montant`) et le montant restitué par une suppression.

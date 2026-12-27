@@ -114,7 +114,7 @@ export class ConfirmTransactionImportUseCase {
     return { createdCount: planned.length, attachedCount, skippedCount };
   }
 
-  /** CA32: a bank import never names an account, free Réels take the default. */
+  /** A bank import never names an account, free Réels take the default. */
   private async insertAll(
     budgetId: string,
     planned: readonly PlannedImport[],

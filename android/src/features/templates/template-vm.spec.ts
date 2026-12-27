@@ -244,7 +244,7 @@ describe("propagationAvailableImpact", () => {
   });
 });
 
-describe("templateStartEffect (PUL-389 CA21)", () => {
+describe("templateStartEffect", () => {
   const separated = new Set(["dupont"]);
   const salary = line({ id: "salary", kind: "income", amount: 6000 });
 

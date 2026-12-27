@@ -1,7 +1,7 @@
 import { addMonths, type BudgetPeriod, periodIndex } from 'pulpe-shared';
 
 /**
- * Pure helpers for the "Lisser sur plusieurs mois" (PUL-17) entry flow.
+ * Pure helpers for the "Lisser sur plusieurs mois" entry flow.
  *
  * Interprétation B: the client computes WHICH months are selected in the
  * picked range; the server replicates the per-month amount across them. These

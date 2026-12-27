@@ -18,7 +18,7 @@ export interface LinkedDeletionChoiceDialogData {
 }
 
 /**
- * PUL-292 (CA9) — three-way choice for deleting one half of a savings-withdrawal
+ * Three-way choice for deleting one half of a savings-withdrawal
  * couple. Its choices are stacked full width, where `ConfirmationDialog` puts
  * its buttons on one row.
  */

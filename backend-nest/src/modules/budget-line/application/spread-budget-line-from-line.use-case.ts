@@ -10,13 +10,13 @@ import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import { buildSpreadTranchesFromSource } from '../domain/spread-from-existing.formulas';
 
 /**
- * PUL-17 v1.1 — TOTAL-PRESERVING spread of an EXISTING prévision
+ * TOTAL-PRESERVING spread of an EXISTING prévision
  * (`POST /budget-lines/:id/spread`). Redistributes the source's total `T` into
  * N `one_off` tranches of `T/N` (Σ === T) across the chosen months (M0 included),
  * then DELETES the source. Distinct from the additive create flow, which keeps
  * the per-month amount the user typed.
  *
- * Atomicity (PUL-17 v1.1 Defect 2): the source deletion is folded INTO the
+ * Atomicity: the source deletion is folded INTO the
  * strict fan-out RPC — insert(N tranches) + delete(source) are one all-or-nothing
  * transaction. A failure leaves the source intact with nothing created (no
  * double-count, no money loss), and a retry can't duplicate (the source is gone

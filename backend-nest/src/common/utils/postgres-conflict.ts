@@ -43,7 +43,7 @@ export function isRetryableTransactionConflict(error: unknown): boolean {
  * Le premier réflexe de tout gestionnaire d'erreur qui écrit sur une table
  * reliée à un objectif d'épargne.
  *
- * Depuis PUL-329, une écriture ordinaire sur une ligne ou une transaction
+ * Une écriture ordinaire sur une ligne ou une transaction
  * rattachée à un objectif prend son propre verrou puis celui de l'objectif, via
  * les triggers de révision — l'ordre inverse des RPC objectif, qui verrouillent
  * l'objectif d'abord. Les deux se croisent, PostgreSQL annule un côté entier.

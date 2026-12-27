@@ -24,7 +24,7 @@ import { Amount } from '@ui/amount/amount';
 const MIN_SPREAD_MONTHS = 2;
 
 /**
- * SPREAD-EXISTING (PUL-17 v1.1) — total-preserving "lisser une dépense
+ * SPREAD-EXISTING — total-preserving "lisser une dépense
  * existante". The source total `T` is LOCKED (read-only): the user only picks
  * the end month, and `T` is redistributed into `T/N` per month, M0 included
  * (its amount drops to T/N). The live per-month preview uses the SAME

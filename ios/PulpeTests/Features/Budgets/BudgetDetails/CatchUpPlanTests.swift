@@ -88,7 +88,7 @@ struct CatchUpPlanTests {
         #expect(plan.defaultChoiceId == nil)
     }
 
-    /// CA29: « Carreleur » 3 000 on the separated « Chantier Dupont », 3 500 spent: the 500 leave
+    /// « Carreleur » 3 000 on the separated « Chantier Dupont », 3 500 spent: the 500 leave
     /// that account, not the disponible, so it is not caught up, but it stays listed and counted under « Dépassées ».
     @MainActor
     @Test func separatedOverrun_isNotCaughtUpButShownAndCountedOver() {

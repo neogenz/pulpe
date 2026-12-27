@@ -127,7 +127,7 @@ describe('NetWorthAssetRow', () => {
     expect(text('asset-linked-note')).toBe('· à la comparaison');
   });
 
-  it('CA1: opens the detail from a tap on the row, beside the menu and never around it', () => {
+  it('opens the detail from a tap on the row, beside the menu and never around it', () => {
     render();
     const row = fixture.nativeElement.querySelector(
       '[data-testid="asset-row-open-button"]',
@@ -141,7 +141,7 @@ describe('NetWorthAssetRow', () => {
     ]);
   });
 
-  it('CA15: leaves an archived row untappable', () => {
+  it('leaves an archived row untappable', () => {
     render({ archivedAt: '2026-10-01T00:00:00.000Z' });
 
     expect(
@@ -313,7 +313,7 @@ describe('NetWorthAssetRow', () => {
     expect(name.parentElement?.classList).toContain('min-w-[8ch]');
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const openMenu = () => {
       fixture.nativeElement
         .querySelector('[data-testid="asset-row-menu-button"]')
@@ -325,7 +325,7 @@ describe('NetWorthAssetRow', () => {
         '[data-testid="asset-default-action"]',
       );
 
-    it('CA47: the default account carries the badge, the others do not', () => {
+    it('the default account carries the badge, the others do not', () => {
       render({ name: 'Compte courant' });
       expect(text('asset-default-chip')).toBeNull();
 
@@ -335,7 +335,7 @@ describe('NetWorthAssetRow', () => {
       expect(text('asset-default-chip')).toBe('Par défaut');
     });
 
-    it('CA28: offers « Utiliser par défaut… » and emits setDefault', () => {
+    it('offers « Utiliser par défaut… » and emits setDefault', () => {
       render({ name: 'Revolut' });
 
       openMenu();
@@ -348,7 +348,7 @@ describe('NetWorthAssetRow', () => {
       });
     });
 
-    it('CA28: on the default account the menu no longer offers « Ne plus utiliser par défaut »', () => {
+    it('on the default account the menu no longer offers « Ne plus utiliser par défaut »', () => {
       defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
@@ -360,7 +360,7 @@ describe('NetWorthAssetRow', () => {
       );
     });
 
-    it('CA30: the badge is a button of its own, outside the opening button, with an explicit name', () => {
+    it('the badge is a button of its own, outside the opening button, with an explicit name', () => {
       defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
@@ -384,14 +384,14 @@ describe('NetWorthAssetRow', () => {
       ).toBe(false);
     });
 
-    it('CA3: an account set apart carries the badge « Séparé du budget »', () => {
+    it('an account set apart carries the badge « Séparé du budget »', () => {
       render({ separatedFromBudget: true });
       expect(text('asset-separated-chip')).toBe('Séparé du budget');
       render({ separatedFromBudget: false });
       expect(text('asset-separated-chip')).toBeNull();
     });
 
-    it('CA5: an account set apart is never offered as the default account', () => {
+    it('an account set apart is never offered as the default account', () => {
       render({ separatedFromBudget: true });
 
       openMenu();
@@ -399,7 +399,7 @@ describe('NetWorthAssetRow', () => {
       expect(defaultEntry()).toBeNull();
     });
 
-    it('CA31: explains Archiver and Supprimer under their label', () => {
+    it('explains Archiver and Supprimer under their label', () => {
       render();
 
       openMenu();
@@ -423,7 +423,7 @@ describe('NetWorthAssetRow', () => {
     });
   });
 
-  describe('« Noter un virement » (PUL-393)', () => {
+  describe('« Noter un virement »', () => {
     const menuEntries = () =>
       Array.from(document.querySelectorAll<HTMLElement>('[mat-menu-item]')).map(
         (entry) => entry.textContent?.replace(/\s+/g, ' ').trim(),
@@ -441,7 +441,7 @@ describe('NetWorthAssetRow', () => {
       fixture.detectChanges();
     };
 
-    it('CA1: comes right after « Modifier » and emits transfer', () => {
+    it('comes right after « Modifier » and emits transfer', () => {
       openFor(COMPTE_COURANT);
 
       const entries = menuEntries();
@@ -457,7 +457,7 @@ describe('NetWorthAssetRow', () => {
       ['a debt', CREDIT_AUTO],
       ['an archived account', OLD_ACCOUNT],
       ['an account with no other in its currency', CHANTIER_LYON_TRANSFER],
-    ])('CA1: is absent on %s', (_label, row) => {
+    ])('is absent on %s', (_label, row) => {
       openFor(row);
 
       expect(
@@ -465,7 +465,7 @@ describe('NetWorthAssetRow', () => {
       ).toBeNull();
     });
 
-    it('CA5: stays on a separated account while another one shares its currency', () => {
+    it('stays on a separated account while another one shares its currency', () => {
       openFor(CHANTIER_DUPONT, [COMPTE_COURANT, CHANTIER_DUPONT]);
 
       expect(

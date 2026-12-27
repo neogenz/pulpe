@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits at the bank.
+/// « Son argent est sur »: the budget account where a separated account's money sits at the bank.
 /// « Comparer avec mes comptes » reads it to take that money out of the bank balance. Nothing is shown
 /// where the shared rule offers no account.
 struct AssetHoldingAccountField: View {

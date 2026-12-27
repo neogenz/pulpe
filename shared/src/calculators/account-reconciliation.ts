@@ -1,5 +1,5 @@
 /**
- * @fileoverview "Rapprocher mes comptes" (PUL-351): the bank balances a user
+ * @fileoverview "Rapprocher mes comptes": the bank balances a user
  * types, held against the checked balance of the loaded month. Runs under the
  * finger — the total and the verdict follow every keystroke — so the web and
  * Android clients import it from here.
@@ -166,7 +166,7 @@ export interface BankBreakdown {
 
 /**
  * The typed bank total minus the current value of each separated account whose
- * money is on the compared bank account (PUL-391). An overdrawn one is
+ * money is on the compared bank account. An overdrawn one is
  * subtracted at its negative value, so « Pour ton budget » goes up.
  */
 export function bankBreakdown(input: {
@@ -195,7 +195,7 @@ export function bankBreakdown(input: {
 
 /**
  * The unchecked separated accounts worth exactly the gap, in cents; none when
- * the gap is 0 (PUL-388): the bank balance probably still holds their money.
+ * the gap is 0: the bank balance probably still holds their money.
  */
 export function gapMatchingAccounts<
   T extends Pick<Asset, 'id' | 'latestValue'>,
@@ -211,7 +211,7 @@ export function gapMatchingAccounts<
 
 /**
  * What the bank shows for a budget account that holds separated money: its
- * value plus theirs (PUL-388), summed in cents.
+ * value plus theirs, summed in cents.
  */
 export function bankBalance(
   account: Pick<Asset, 'latestValue'>,
@@ -298,9 +298,9 @@ type CandidateTransaction = FormulaTransaction & {
  * Two sources of the month only: unchecked budget lines, then unchecked
  * movements; closest to settling first (ties keep that source order), at most
  * three. The budget side offers only the month; a chosen separated account's
- * earlier unchecked movements may be passed in `separated` (PUL-388).
+ * earlier unchecked movements may be passed in `separated`.
  *
- * With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
+ * With `separated`, Pulpe's side also holds the chosen accounts'
  * values: an item's effect adds what pointing it moves on them, and their own
  * unchecked movements are offered after the budget's. A movement of an
  * account not chosen is never offered.

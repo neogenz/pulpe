@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-393, the transfer form on the shared case set: « Compte courant » 5 000, « Revolut » 200.
+/// The transfer form on the shared case set: « Compte courant » 5 000, « Revolut » 200.
 @Suite("TransferFormDraft")
 struct TransferFormDraftTests {
     private typealias Fixtures = TransferFixtures
@@ -30,8 +30,8 @@ struct TransferFormDraftTests {
         (effect?.accounts ?? []).map { "\($0.name) \($0.before) \($0.after)" }
     }
 
-    @Test("CA1, CA2: from the account, « Vers » starts on the only other one and 600 moves both")
-    func ca2_newTransfer() throws {
+    @Test("from the account, « Vers » starts on the only other one and 600 moves both")
+    func newTransfer() throws {
         let twoAccounts = [Fixtures.courant, Fixtures.revolut]
         var draft = newDraft(accounts: twoAccounts)
         draft.amount = 600
@@ -46,8 +46,8 @@ struct TransferFormDraftTests {
         ))
     }
 
-    @Test("CA4: creation offers both sides with no side-restriction hint, and picking « Vers » as « De » swaps them")
-    func ca4_swap() {
+    @Test("creation offers both sides with no side-restriction hint, and picking « Vers » as « De » swaps them")
+    func swapsTheAccounts() {
         var draft = newDraft()
         draft.selectTo("revolut")
         draft.selectFrom("revolut", accounts: Fixtures.book)
@@ -57,8 +57,8 @@ struct TransferFormDraftTests {
         #expect(newDraft().toHint(accounts: Fixtures.book, language: .fr) == nil)
     }
 
-    @Test("CA5: with no other account in the same currency, « Vers » is nil and the form cannot be submitted")
-    func ca5_noAccountPossible() {
+    @Test("with no other account in the same currency, « Vers » is nil and the form cannot be submitted")
+    func noAccountPossible() {
         let alone = [Fixtures.courant, Fixtures.lyon]
         var draft = newDraft(accounts: alone)
         draft.amount = 600
@@ -69,8 +69,8 @@ struct TransferFormDraftTests {
         #expect(draft.toHint(accounts: alone, language: .fr) == "Aucun autre compte en CHF.")
     }
 
-    @Test("CA6: editing a transfer keeps the same-side hint, including elision for a separated account")
-    func ca6_editSideHints() {
+    @Test("editing a transfer keeps the same-side hint, including elision for a separated account")
+    func editSideHints() {
         let budgetEdit = TransferFormDraft(
             editing: Fixtures.stored(600, from: "compte-courant", to: "revolut")
         )
@@ -95,8 +95,8 @@ struct TransferFormDraftTests {
         #expect(editHint("Yuh")?.hasSuffix("ajoute un revenu tiré de Yuh.") == true)
     }
 
-    @Test("CA7: another currency is never offered, and the hint says so")
-    func ca7_otherCurrency() {
+    @Test("another currency is never offered, and the hint says so")
+    func otherCurrency() {
         let draft = newDraft(from: "chantier-lyon")
 
         #expect(draft.toId == nil)
@@ -104,8 +104,8 @@ struct TransferFormDraftTests {
         #expect(draft.toHint(accounts: Fixtures.book, language: .en) == "No other account in EUR.")
     }
 
-    @Test("CA8: editing the amount sends the amount alone, and announces 4 400 → 4 300")
-    func ca8_editAmount() {
+    @Test("editing the amount sends the amount alone, and announces 4 400 → 4 300")
+    func editAmount() {
         let books = [
             Fixtures.account("compte-courant", "Compte courant", latestValue: 4400),
             Fixtures.account("revolut", "Revolut", latestValue: 800, recordedAt: Fixtures.date("2026-11-11T08:00:00Z")),
@@ -121,8 +121,8 @@ struct TransferFormDraftTests {
         #expect(figures(effect(draft, accounts: books)) == ["Compte courant 4400 4300", "Revolut 800 900"])
     }
 
-    @Test("CA9: removing a transfer gives the money back, 4 300 → 5 000 and 900 → 200")
-    func ca9_delete() {
+    @Test("removing a transfer gives the money back, 4 300 → 5 000 and 900 → 200")
+    func deletesTheTransfer() {
         let books = [
             Fixtures.account("compte-courant", "Compte courant", latestValue: 4300),
             Fixtures.account("revolut", "Revolut", latestValue: 900, recordedAt: Fixtures.date("2026-11-11T08:00:00Z")),
@@ -137,8 +137,8 @@ struct TransferFormDraftTests {
         #expect(draft.deleteTitle(language: .fr) == "Supprimer le virement")
     }
 
-    @Test("CA10: a past day sends the start of that day, and Revolut reads « déjà compris »")
-    func ca10_pastDay() throws {
+    @Test("a past day sends the start of that day, and Revolut reads « déjà compris »")
+    func pastDay() throws {
         var draft = newDraft()
         draft.selectTo("revolut")
         draft.amount = 600
@@ -154,8 +154,8 @@ struct TransferFormDraftTests {
         #expect(line.includedIn == Fixtures.date("2026-11-11T08:00:00Z"))
     }
 
-    @Test("CA10: tomorrow cannot be submitted, and the date picker stops at today")
-    func ca10_futureDay() {
+    @Test("tomorrow cannot be submitted, and the date picker stops at today")
+    func futureDay() {
         var draft = newDraft()
         draft.selectTo("revolut")
         draft.amount = 600
@@ -165,8 +165,8 @@ struct TransferFormDraftTests {
         #expect(TransferFormDraft.dayRange(now: now).upperBound == now)
     }
 
-    @Test("CA10: an edit sends the day only when it changed, null for today")
-    func ca10_editDay() {
+    @Test("an edit sends the day only when it changed, null for today")
+    func editDay() {
         let past = Fixtures.stored(
             600, from: "compte-courant", to: "revolut", at: Fixtures.date("2026-11-09T23:00:00Z")
         )
@@ -182,7 +182,7 @@ struct TransferFormDraftTests {
             == AssetTransferUpdate(transferredAt: .some(Fixtures.date("2026-11-10T23:00:00Z"))))
     }
 
-    @Test("CA11: a changed « De » re-checks the pair, the stored « Vers » counts only for the stored « De »")
+    @Test("a changed « De » re-checks the pair, the stored « Vers » counts only for the stored « De »")
     func changedFromRechecksTheTarget() {
         var draft = TransferFormDraft(
             editing: Fixtures.stored(600, from: "compte-courant", to: "revolut")
@@ -194,8 +194,8 @@ struct TransferFormDraftTests {
         #expect(update == AssetTransferUpdate(fromAssetId: "chantier-dupont", toAssetId: "chantier-martin"))
     }
 
-    @Test("CA14: a creation line edits its amount alone and announces 2 000 → 1 500, 3 000 → 3 500")
-    func ca14_creationLine() {
+    @Test("a creation line edits its amount alone and announces 2 000 → 1 500, 3 000 → 3 500")
+    func creationLine() {
         let books = [
             Fixtures.account("compte-courant", "Compte courant", latestValue: 2000),
             Fixtures.martin,
@@ -215,8 +215,8 @@ struct TransferFormDraftTests {
             == ["Compte courant 2000 1500", "Chantier Martin 3000 3500"])
     }
 
-    @Test("CA15: deleting a creation line reads « Supprimer la ligne » and gives 2 000 → 5 000, 3 000 → 0")
-    func ca15_deleteCreationLine() {
+    @Test("deleting a creation line reads « Supprimer la ligne » and gives 2 000 → 5 000, 3 000 → 0")
+    func deleteCreationLine() {
         let books = [
             Fixtures.account("compte-courant", "Compte courant", latestValue: 2000),
             Fixtures.martin,
@@ -258,9 +258,9 @@ struct TransferFormDraftTests {
 }
 
 extension TransferFormDraftTests {
-    // MARK: - Cross-side (`Budget ↔ Séparé`, PUL-396)
+    // MARK: - Cross-side (`Budget ↔ Séparé`)
 
-    @Test("PUL-396: Budget → Séparé defaults to saving, prefills description and builds TransactionCreate")
+    @Test("Budget → Séparé defaults to saving, prefills description and builds TransactionCreate")
     func crossSideBudgetToSeparated() throws {
         var draft = newDraft(from: "compte-courant")
         draft.selectTo("chantier-dupont")
@@ -288,7 +288,7 @@ extension TransferFormDraftTests {
         #expect(body.checkedAt == now)
     }
 
-    @Test("PUL-396: Séparé → Budget creates an income with elided description and aligns past date on startOfDay")
+    @Test("Séparé → Budget creates an income with elided description and aligns past date on startOfDay")
     func crossSideSeparatedToBudget() throws {
         let epargne = TestDataFactory.makeAsset(
             id: "epargne", name: "Épargne projet", latestValue: 10000, separatedFromBudget: true
@@ -314,7 +314,7 @@ extension TransferFormDraftTests {
         #expect(body.checkedAt == Fixtures.date("2026-11-09T23:00:00Z"))
     }
 
-    @Test("PUL-396: FX cross-side transfer blocks when rate is missing and attaches FX metadata when converted")
+    @Test("FX cross-side transfer blocks when rate is missing and attaches FX metadata when converted")
     func crossSideFxConversion() throws {
         let budgetEur = TestDataFactory.makeAsset(
             id: "eur-budget", name: "Compte EUR", currency: .eur, latestValue: 2000, separatedFromBudget: false
@@ -347,7 +347,7 @@ extension TransferFormDraftTests {
         #expect(body.exchangeRate == 0.94)
     }
 
-    @Test("PUL-396: a 100-character account name prefills a 100-character description, and 101 cannot be sent")
+    @Test("a 100-character account name prefills a 100-character description, and 101 cannot be sent")
     func crossSideDescriptionLength() throws {
         let longName = String(repeating: "P", count: 100)
         let pilier = TestDataFactory.makeAsset(id: "pilier", name: longName, separatedFromBudget: true)
@@ -369,7 +369,7 @@ extension TransferFormDraftTests {
         #expect(!draft.canSubmit(accounts: accounts, now: now, calendar: calendar, targetBudgetId: "budget-nov"))
     }
 
-    @Test("PUL-396: a typed description outlives a change of « Vers » or « De », an emptied one comes back")
+    @Test("a typed description outlives a change of « Vers » or « De », an emptied one comes back")
     func typedDescriptionSurvivesAccountChanges() {
         var draft = newDraft()
         draft.selectTo("chantier-dupont")
@@ -387,7 +387,7 @@ extension TransferFormDraftTests {
         #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Virement vers Chantier Martin")
     }
 
-    @Test("PUL-396: paid on the 25th, the 24 December goes to December and the 26 to January of the next year")
+    @Test("paid on the 25th, the 24 December goes to December and the 26 to January of the next year")
     func targetBudgetAcrossTheYear() {
         let budgets = [
             BudgetSparse(id: "budget-dec", month: 12, year: 2026),
@@ -402,7 +402,7 @@ extension TransferFormDraftTests {
         #expect(draft.targetBudgetId(in: budgets, payDayOfMonth: 25) == "budget-jan")
     }
 
-    @Test("PUL-396: the description cap never cuts a character in half")
+    @Test("the description cap never cuts a character in half")
     func cappedDescriptionKeepsWholeCharacters() {
         let typed = String(repeating: "a", count: 99) + "👍"
 
@@ -412,9 +412,9 @@ extension TransferFormDraftTests {
 }
 
 extension TransferFormDraftTests {
-    // MARK: - Swap and « Compté dans » (PUL-409)
+    // MARK: - Swap and « Compté dans »
 
-    @Test("PUL-409: swapping puts « Vers » in « De » and the old « De » in « Vers » through the existing rule")
+    @Test("swapping puts « Vers » in « De » and the old « De » in « Vers » through the existing rule")
     func swap_twoAccounts_exchangesThem() {
         var draft = newDraft()
         draft.selectTo("revolut")
@@ -426,7 +426,7 @@ extension TransferFormDraftTests {
         #expect(draft.toId == "compte-courant")
     }
 
-    @Test("PUL-409: swapping Budget → Séparé gives Séparé → Budget: no choice or note, typed description kept")
+    @Test("swapping Budget → Séparé gives Séparé → Budget: no choice or note, typed description kept")
     func swap_budgetToSeparated_givesSeparatedToBudget() {
         var draft = newDraft()
         draft.selectTo("chantier-dupont")
@@ -446,7 +446,7 @@ extension TransferFormDraftTests {
         #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Versement travaux")
     }
 
-    @Test("PUL-409: no swap while a side is empty or when the accounts are locked")
+    @Test("no swap while a side is empty or when the accounts are locked")
     func swap_sideEmptyOrLocked_isDisabled() {
         let alone = [Fixtures.courant, Fixtures.lyon]
         var empty = newDraft(accounts: alone)
@@ -460,7 +460,7 @@ extension TransferFormDraftTests {
         #expect(!locked.canSwap(accounts: Fixtures.book))
     }
 
-    @Test("PUL-409: no swap when the stored « Vers » is archived, since « De » never offers it")
+    @Test("no swap when the stored « Vers » is archived, since « De » never offers it")
     func swap_storedToArchived_isDisabled() {
         var draft = TransferFormDraft(editing: Fixtures.stored(600, from: "compte-courant", to: "ancien"))
         #expect(draft.toId == "ancien")
@@ -472,7 +472,7 @@ extension TransferFormDraftTests {
         #expect(draft.toId == "ancien")
     }
 
-    @Test("PUL-409: the « Compté dans » note follows the Épargne/Dépense choice and is absent otherwise")
+    @Test("the « Compté dans » note follows the Épargne/Dépense choice and is absent otherwise")
     func countedAsNote_savingOrExpenseChoice_followsIt() {
         var draft = newDraft()
         #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == nil)

@@ -65,7 +65,7 @@ describe('RemoveAssetUseCase', () => {
     expect(calls).toEqual(['compute ', 'delete', 'persist']);
   });
 
-  it('should read and compute the months before deleting a separated account and persist them after (CA10)', async () => {
+  it('should read and compute the months before deleting a separated account and persist them after', async () => {
     const { useCase, calls } = setup(true);
 
     await useCase.execute('asset-1', user);

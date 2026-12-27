@@ -153,7 +153,7 @@ struct CurrentMonthView: View {
                activeSheet == nil, store.budget != nil {
                 activeSheet = .calculation
             }
-            // After the reveal: the first-expense tip (PUL-306) can arrive a beat late
+            // After the reveal: the first-expense tip can arrive a beat late
             await FirstTransactionTracker.shared.loadIfNeeded()
             // Sparse budget list feeds "retour au vert" (deficit hero) + create-budget gating
             await budgetListStore.loadIfNeeded()

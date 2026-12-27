@@ -35,7 +35,7 @@ export function inputNumber(value: string): number | null {
 }
 
 /**
- * `monthlyContribution` (PUL-285 CA6) : montant mensuel choisi quand l'option
+ * `monthlyContribution` : montant mensuel choisi quand l'option
  * « décomposer en mensualités » est active — présence = opt-in serveur (la
  * mensualité est matérialisée en prévisions `one_off` liées dans les budgets
  * déjà existants, jusqu'à l'échéance ; le Mois Type reste intact).
@@ -67,7 +67,7 @@ export function buildSavingsGoalCreate(
  * Builds a PATCH payload containing ONLY the fields the user changed.
  *
  * `savingsGoalUpdateSchema.targetDate` carries no past-date refine (unlike
- * create) — an overdue goal stays editable, and D1's "repousser la date" CTA
+ * create) — an overdue goal stays editable, and the "repousser la date" CTA
  * can move a goal's deadline in either direction. Diffing against `original`
  * is purely a payload-size optimization (skip unchanged fields), not a
  * correctness requirement.

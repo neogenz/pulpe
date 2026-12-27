@@ -1,6 +1,6 @@
 import Foundation
 
-/// A goal-linked saving prévision on a current-or-future month (PUL-285 CA5) —
+/// A goal-linked saving prévision on a current-or-future month —
 /// advisory candidate to freeze or remove when the goal stops generating.
 /// Decoded from `GET /savings-goals/:id/future-lines`. Foundation-only:
 /// `Domain/Models` is globbed into the widget target.
@@ -13,7 +13,7 @@ struct SavingsGoalFutureLine: Codable, Identifiable, Hashable, Sendable {
     var id: String { budgetLineId }
 }
 
-/// Explicit advisory decision (PUL-285 CA8):
+/// Explicit advisory decision:
 /// - `freeze` keeps the prévision, unlinked from the goal and shielded from
 ///   RG-001 (`is_manually_adjusted` server-side);
 /// - `remove` deletes it from the future months (transactions become free).

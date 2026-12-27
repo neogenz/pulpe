@@ -223,7 +223,7 @@ export class BudgetFormulas {
 
   /**
    * Épargne réalisée (pointée) avec logique d'enveloppe — progression d'un
-   * objectif d'épargne (PUL-8, docs/SAVINGS.md §4).
+   * objectif d'épargne (docs/SAVINGS.md §4).
    *
    * Comme `calculateRealizedExpenses`, avec DEUX différences OBLIGATOIRES :
    * - filtre `kind === 'saving'` STRICT (PAS `isOutflowKind`, qui agrégerait

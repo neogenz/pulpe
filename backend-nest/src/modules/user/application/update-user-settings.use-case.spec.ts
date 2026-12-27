@@ -80,7 +80,7 @@ describe('UpdateUserSettingsUseCase', () => {
     });
   });
 
-  // CA5: a separated account is refused, whatever the app that sends it.
+  // A separated account is refused, whatever the app that sends it.
   it('refuses a separated default account with a 400 and writes nothing', async () => {
     const { mockRepo, useCase } = build();
 

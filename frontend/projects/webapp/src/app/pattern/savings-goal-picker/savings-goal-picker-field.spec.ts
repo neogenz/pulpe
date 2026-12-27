@@ -129,7 +129,7 @@ describe('SavingsGoalPickerField', () => {
     expect(emitted).toHaveBeenCalledWith(null);
   });
 
-  // PUL-313 — the picker must not offer a link the enforce_savings_goal_line_link
+  // The picker must not offer a link the enforce_savings_goal_line_link
   // trigger would reject with a 422.
   describe('goal horizon', () => {
     // Returns the rendered goal option (the "Aucun objectif" entry comes first).
@@ -287,7 +287,7 @@ describe('SavingsGoalPickerField', () => {
     });
   });
 
-  // PUL-329 — both sides compare the same cent-rounded difference. The balance
+  // Both sides compare the same cent-rounded difference. The balance
   // arrives as a server-side sum, so emptying a goal can land a hair under zero.
   describe('withdrawal balance', () => {
     const withdrawalPicker = async (
@@ -369,7 +369,7 @@ describe('SavingsGoalPickerField', () => {
     });
   });
 
-  // PUL-329 v2 — announcing a withdrawal takes nothing out yet. The pot is
+  // Announcing a withdrawal takes nothing out yet. The pot is
   // judged on the projection of the budget's own period, and a shortfall only
   // warns: money still has months to arrive.
   describe('planned withdrawal', () => {

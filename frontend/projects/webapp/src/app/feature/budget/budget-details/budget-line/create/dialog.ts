@@ -88,8 +88,8 @@ type EntryMode = 'single' | 'spread';
 type AmountMode = 'total' | 'perMonth';
 
 /**
- * PUL-329 v2 — d'où vient un revenu, en un seul contrôle exclusif. Les deux
- * bascules qui coexistaient (PUL-292 « je rembourse le mois prochain » et le
+ * D'où vient un revenu, en un seul contrôle exclusif. Les deux
+ * bascules qui coexistaient (« je rembourse le mois prochain » et le
  * retrait d'objectif) pouvaient être armées ensemble alors qu'elles décrivent
  * deux provenances incompatibles. `asset` est « Tiré de mon patrimoine » :
  * derrière le flag, et seulement s'il existe un élément à débiter.
@@ -607,7 +607,7 @@ export class AddBudgetLineDialog {
     'minLength',
   );
 
-  // ── Spread (PUL-17) state ──
+  // ── Spread state ──
   readonly #mode = linkedSignal<TransactionKind, EntryMode>({
     source: () => this.model().kind,
     // Income can't be spread (V1): force single on income, preserve the user's
@@ -624,15 +624,15 @@ export class AddBudgetLineDialog {
   readonly #amountMode = signal<AmountMode>('total');
   protected readonly amountMode = this.#amountMode.asReadonly();
 
-  // Idempotency key for THIS create intent (PUL-17). Minted ONCE per dialog
+  // Idempotency key for THIS create intent. Minted ONCE per dialog
   // instance and reused across submit retries, so a double-tap or a retry after a
   // post-commit failure replays the same spread group server-side instead of
   // creating a duplicate. A new dialog = a new intent = a new key.
   readonly #spreadGroupId = crypto.randomUUID();
 
-  // Income-only, exclusive. `repayNextMonth` (PUL-292) hands a
+  // Income-only, exclusive. `repayNextMonth` hands a
   // `savingsWithdrawal` prefill back so the caller opens the two-month flow;
-  // `savingsGoal` (PUL-329 v2) creates a plain forecast carrying its source.
+  // `savingsGoal` creates a plain forecast carrying its source.
   // Ignored for non-income kinds.
   readonly #incomeOrigin = signal<IncomeOrigin>('regular');
   protected readonly incomeOrigin = this.#incomeOrigin.asReadonly();
@@ -797,7 +797,7 @@ export class AddBudgetLineDialog {
     await this.#submitSingle();
   }
 
-  // PUL-292 — saving-kind shortcut into the two-month withdrawal flow. Bypasses
+  // Saving-kind shortcut into the two-month withdrawal flow. Bypasses
   // form validation on purpose: it redirects instead of submitting, and only
   // hands over a prefill when an amount was actually typed (the withdrawal
   // dialog otherwise starts at its amount step with the deficit chip).

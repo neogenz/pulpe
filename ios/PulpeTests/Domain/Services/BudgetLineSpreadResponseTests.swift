@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot A — decoding of the `{ spreadGroupId, lines, createdBudgets,
+/// Decoding of the `{ spreadGroupId, lines, createdBudgets,
 /// skippedMonths }` response from `POST /budget-lines/spread`. Split out of
 /// `BudgetLineSpreadRequestTests`, which covers what goes out on the wire; this
 /// covers what comes back.

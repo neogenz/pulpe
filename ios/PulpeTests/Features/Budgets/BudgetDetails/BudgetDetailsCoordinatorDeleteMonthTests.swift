@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-361: deleting a month through `dispatch(.deleteMonth)`. The server is
+/// Deleting a month through `dispatch(.deleteMonth)`. The server is
 /// the authority, so the screen only changes after it confirms; a refusal leaves the
 /// screen and its cache as they were.
 @Suite("BudgetDetailsCoordinator: delete month", .serialized)

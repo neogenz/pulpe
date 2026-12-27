@@ -9,7 +9,7 @@ struct AssetHistoryLine: Equatable {
     let amount: String?
     let legend: String?
     let isSuperseded: Bool
-    /// A transfer line (PUL-393): it opens the transfer form.
+    /// A transfer line: it opens the transfer form.
     let transfer: AssetTransfer?
 
     /// The amount is left out while amounts are hidden, as the blurred figure is.

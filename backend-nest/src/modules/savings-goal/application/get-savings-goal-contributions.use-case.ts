@@ -6,7 +6,7 @@ import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/sup
 import type { SavingsGoalContribution } from '../domain/savings-goal.entity';
 
 /**
- * Contributions à un objectif (PUL-12) : une par prévision Épargne liée, avec
+ * Contributions à un objectif : une par prévision Épargne liée, avec
  * la période de son budget parent et les transactions qui lui sont allouées.
  *
  * Pointer une prévision est une contribution SANS transaction : la liste part

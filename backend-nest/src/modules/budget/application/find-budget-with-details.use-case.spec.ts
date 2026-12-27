@@ -237,7 +237,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     await expect(useCase.execute('cur', USER)).rejects.toThrow('list failed');
   });
 
-  // CA11, CA14, CA18, CA32: a separated account's movements leave the lists
+  // A separated account's movements leave the lists
   // the installed apps add up, and come back in their own section.
   describe('separated accounts', () => {
     const account = (

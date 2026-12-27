@@ -35,16 +35,16 @@ struct Asset: Codable, Identifiable, Hashable, Sendable {
     let recordedValue: Decimal
     let latestRecordedAt: Date
     let convertedValue: Decimal?
-    /// Its movements stay out of « Disponible à dépenser » (PUL-389). `var` so the memberwise
+    /// Its movements stay out of « Disponible à dépenser ». `var` so the memberwise
     /// initializer keeps it optional.
     var separatedFromBudget = false
-    /// « Son argent est sur » (PUL-388): the budget account where this separated account's money sits at
+    /// « Son argent est sur »: the budget account where this separated account's money sits at
     /// the bank. `nil` for none, and for a server that does not send it.
     var holdingAccountId: String?
 }
 
 extension Asset {
-    /// Hand-written so a payload served before PUL-389 reads `separatedFromBudget` as `false`.
+    /// Hand-written so a payload without `separatedFromBudget` (older server) reads it as `false`.
     /// Declared in an extension to keep the memberwise initializer.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -99,7 +99,7 @@ extension NetWorth {
         case totals, categories, assets, rates
     }
 
-    /// A payload served before PUL-389 has no `rates`; a currency this app does not know is skipped.
+    /// An older server sends no `rates`; a currency this app does not know is skipped.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         totals = try container.decode(NetWorthTotals.self, forKey: .totals)
@@ -122,13 +122,13 @@ struct AssetCreate: Codable, Hashable, Sendable {
     let inPulpe: Bool
     /// First snapshot of the asset.
     let value: Decimal
-    /// `true`: its movements stay out of « Disponible à dépenser » (PUL-389).
+    /// `true`: its movements stay out of « Disponible à dépenser ».
     var separatedFromBudget = false
-    /// The account whose money opens this one (PUL-393): sent only while `creationSource` offers it.
+    /// The account whose money opens this one: sent only while `creationSource` offers it.
     var fundedFromAssetId: String?
-    /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits.
+    /// « Son argent est sur »: the budget account where a separated account's money sits.
     var holdingAccountId: String?
-    /// « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393): sent only when the question was asked.
+    /// « Cet argent compte-t-il déjà dans ton budget ? »: sent only when the question was asked.
     var fundedFromBudget: Bool?
 }
 
@@ -139,7 +139,7 @@ struct AssetUpdate: Codable, Hashable, Sendable {
     var inPulpe: Bool?
     var archived: Bool?
     var separatedFromBudget: Bool?
-    /// Tri-state « Son argent est sur » (PUL-388), same contract as `BudgetLineUpdate.assetId`:
+    /// Tri-state « Son argent est sur », same contract as `BudgetLineUpdate.assetId`:
     /// `.some(nil)` sends an explicit `null`, `nil` omits the key.
     var holdingAccountId: String??
 }
@@ -160,7 +160,7 @@ struct AssetCategoryWrite: Codable, Hashable, Sendable {
     let name: String
 }
 
-// MARK: - Link from a prévision (PUL-366)
+// MARK: - Link from a prévision
 
 extension TransactionKind {
     /// The link to write for this kind: a Revenu carries none here (its origin is its own thing).

@@ -37,7 +37,7 @@ export class UpdateAssetTransferUseCase {
         context,
       );
     }
-    // A creation line is the money that opened its account (CA14).
+    // A creation line is the money that opened its account.
     if (
       stored.isCreation &&
       (dto.fromAssetId !== undefined ||

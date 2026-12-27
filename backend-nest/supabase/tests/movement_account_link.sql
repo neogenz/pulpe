@@ -1,4 +1,4 @@
--- The account of a movement (PUL-378): the guard on the three tables, the CHECK
+-- The account of a movement: the guard on the three tables, the CHECK
 -- against the same asset in `account_id` and `asset_id`, ON DELETE SET NULL,
 -- freed movements taking the account of their deleted prévision, the read
 -- behind the value of an asset, and a user deletion cascading through it all.
@@ -124,7 +124,7 @@ BEGIN
     $f$UPDATE public.template_line SET account_id = %L WHERE id = %L$f$,
     v_other_asset_id, v_template_line), 'Account access denied');
 
-  -- ---------- 2. CA25: the same asset as account and as « Versée sur » ----------
+  -- ---------- 2. The same asset as account and as « Versée sur » ----------
   PERFORM public.test_expect_refusal(format(
     $f$INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, account_id, asset_id)
        VALUES (%L, 'x', 'c', 'saving', 'one_off', %L, %L)$f$,
@@ -135,7 +135,7 @@ BEGIN
        VALUES (%L, 'x', 'c', 'saving', 'fixed', %L, %L)$f$,
     v_template_id, v_livret_id, v_livret_id),
     'new row for relation "template_line" violates check constraint "template_line_account_not_asset"');
-  -- Two different assets are fine (CA7).
+  -- Two different assets are fine.
   INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, account_id, asset_id)
   VALUES (v_budget_id, 'Épargne mensuelle', 'c', 'saving', 'fixed', v_compte_id, v_livret_id);
 
@@ -191,7 +191,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: list_asset_movements_for lost a column';
   END IF;
 
-  -- ---------- 4. CA46: freed movements take the account, in the same statement ----------
+  -- ---------- 4. Freed movements take the account, in the same statement ----------
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, checked_at, account_id)
   VALUES
     (v_courses, v_budget_id, 'Courses', 'c', 'expense', 'one_off', v_after, v_revolut_id),
@@ -210,7 +210,7 @@ BEGIN
     AND budget_line_id IS NULL
     AND account_id = v_revolut_id;
   IF v_count <> 2 THEN
-    RAISE EXCEPTION 'FAIL: CA46 freed movements must keep Revolut, % did', v_count;
+    RAISE EXCEPTION 'FAIL: freed movements must keep Revolut, % did', v_count;
   END IF;
   IF (SELECT account_id FROM public.transaction WHERE id = v_plain_real) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: a prévision without account must leave its movements without one';
@@ -220,10 +220,10 @@ BEGIN
     SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.movement = 'free' AND m.id = v_courses_real_1 AND m.account_id = v_revolut_id
   ) THEN
-    RAISE EXCEPTION 'FAIL: CA46 freed movement must be read as a free movement';
+    RAISE EXCEPTION 'FAIL: freed movement must be read as a free movement';
   END IF;
 
-  -- ---------- 5. CA24: archive keeps the link, delete clears it ----------
+  -- ---------- 5. Archive keeps the link, delete clears it ----------
   UPDATE public.asset SET archived_at = now() WHERE id = v_revolut_id;
   -- An archived account is still accepted on an edit that keeps or sets it.
   UPDATE public.transaction SET account_id = v_revolut_id WHERE id = v_plain_real;

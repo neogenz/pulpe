@@ -19,7 +19,7 @@ export interface EditTransactionDialogData {
   minDate: Date;
   maxDate: Date;
   /**
-   * PUL-329 QA fix — the dialog submits itself and awaits the verdict: it
+   * The dialog submits itself and awaits the verdict: it
    * closes once this resolves. A refusal (e.g. 422 insufficient balance) shows
    * inside and leaves the typed values intact.
    */

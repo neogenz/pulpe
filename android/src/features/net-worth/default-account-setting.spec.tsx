@@ -73,7 +73,7 @@ const inApp = (screen: React.ReactNode) => (
   <PaperProvider>{screen}</PaperProvider>
 );
 
-describe("« Compte par défaut » in the preferences (CA28)", () => {
+describe("« Compte par défaut » in the preferences", () => {
   it("reads « Aucun » until an account is chosen, then the account's name", async () => {
     const none = await render(inApp(<PreferencesScreen />));
     expect(none.getByText("Compte par défaut")).toBeTruthy();
@@ -102,7 +102,7 @@ describe("« Compte par défaut » in the preferences (CA28)", () => {
   });
 });
 
-describe("the choice of default account (CA28, CA34, CA35)", () => {
+describe("the choice of default account", () => {
   it("lists « Aucun », what I have, then what I owe, a debt included", async () => {
     const view = await render(inApp(<DefaultAccountScreen />));
 
@@ -124,7 +124,7 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     );
   });
 
-  it("CA28 writes the account chosen, CA34 « Aucun » as null", async () => {
+  it("writes the account chosen, « Aucun » as null", async () => {
     mockState.defaultAccountId = COMPTE_COURANT;
     const view = await render(inApp(<DefaultAccountScreen />));
 
@@ -150,7 +150,7 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     expect(view.getByText("L'enregistrement a échoué. Réessaie.")).toBeTruthy();
   });
 
-  it("CA35 reads an archived default as « Aucun »", async () => {
+  it("reads an archived default as « Aucun »", async () => {
     mockState.defaultAccountId = COMPTE_COURANT;
     mockState.assets = contractAssets([
       { archivedAt: "2026-11-02T00:00:00.000Z" },

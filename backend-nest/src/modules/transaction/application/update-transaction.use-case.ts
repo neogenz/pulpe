@@ -20,7 +20,7 @@ import type {
   TransactionUpdatePatch,
 } from '../domain/transaction.entity';
 
-/** Absent keeps the account (CA26); an allocated movement stores none (CA4). */
+/** Absent keeps the account; an allocated movement stores none. */
 function accountPatch(
   accountId: string | null | undefined,
   context: TransactionMutationContext | null,
@@ -30,7 +30,7 @@ function accountPatch(
 }
 
 /**
- * PUL-396: absent keeps `assetId` (unless kind changed without an explicit
+ * Absent keeps `assetId` (unless kind changed without an explicit
  * replacement); allocated movements and savings-goal withdrawals never carry
  * one (the withdrawal RPC payload schema is strict and rejects `asset_id`).
  */

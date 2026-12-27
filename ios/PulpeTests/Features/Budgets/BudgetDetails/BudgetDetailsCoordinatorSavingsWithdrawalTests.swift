@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-292 — the coordinator's graft of the "piocher dans son épargne" income
+/// The coordinator's graft of the "piocher dans son épargne" income
 /// line: the sheet awaited the server (FX frozen, idempotency key), then hands
 /// back the confirmed income line. The coordinator grafts it into the OPEN
 /// budget M so its disponible updates instantly; the paired saving lands in M+1
@@ -44,7 +44,7 @@ struct SavingsWithdrawalCoordinatorTests {
         #expect(grafted == false)
     }
 
-    // MARK: - Grouped delete (CA9) — interception + scopes
+    // MARK: - Grouped delete — interception + scopes
 
     @Test
     func softDeleteBudgetLine_linkedLine_raisesChoice_andKeepsLine() async {
@@ -58,7 +58,7 @@ struct SavingsWithdrawalCoordinatorTests {
         #expect(coord.syncStore.showSavingsWithdrawalDeleteChoice)
         #expect(coord.syncStore.budgetLineToDeleteWithdrawal?.id == "income-m")
         let stillPresent = coord.dataStore.budgetLines.contains { $0.id == "income-m" }
-        #expect(stillPresent) // CA9 — never silently soft-deleted as a single line
+        #expect(stillPresent) // Never silently soft-deleted as a single line
     }
 
     @Test

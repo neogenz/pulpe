@@ -100,7 +100,7 @@ describe("row presentation", () => {
     ).toEqual([]);
   });
 
-  describe("entryCaption (PUL-377 CA9)", () => {
+  describe("entryCaption", () => {
     const now = new Date("2026-11-24T12:00:00.000Z");
     const t = (key: string, options?: Record<string, unknown>) =>
       translateForLocale("fr", key, options);

@@ -45,13 +45,13 @@ describe('separated sections', () => {
     expect(flat.separatedAccounts).toEqual([]);
   });
 
-  it('CA14: puts a movement without an account back on the budget side', () => {
+  it('puts a movement without an account back on the budget side', () => {
     const placed = placeBySide(flattenSections(details), names);
     expect(placed.transactions.map((tx) => tx.id)).toEqual(['courses']);
     expect(placed.separatedAccounts[0].transactions).toEqual([menuisier]);
   });
 
-  it('CA13: a movement moved to a budget account leaves its section, and comes back', () => {
+  it('a movement moved to a budget account leaves its section, and comes back', () => {
     const moved = flattenSections(details);
     moved.transactions = moved.transactions.map((tx) =>
       tx.id === 'menuisier' ? { ...tx, accountId: COMPTE } : tx,

@@ -17,7 +17,7 @@ enum AddAllocatedTransactionLogic {
         let tagIds: [String]?
     }
 
-    /// Realizing an announced withdrawal (PUL-329 v2) is copying the forecast:
+    /// Realizing an announced withdrawal is copying the forecast:
     /// its name and what is left to take out are prefilled, the real amount stays
     /// free to diverge. `nil` on any other line, which starts empty as before.
     struct RealizationPrefill: Equatable {

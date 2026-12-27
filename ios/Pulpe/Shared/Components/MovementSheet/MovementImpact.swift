@@ -85,7 +85,7 @@ struct MovementImpact: Equatable {
         }
     }
 
-    /// Explicit « hors budget » note when a movement's primary account is separated (PUL-396).
+    /// Explicit « hors budget » note when a movement's primary account is separated.
     static func separatedAccountNote(
         accountName: String,
         kind: TransactionKind,
@@ -137,7 +137,7 @@ struct MovementImpact: Equatable {
 }
 
 /// The month a prévision or a movement is judged against: the budget side, which the disponible
-/// reads, and the sides apart (PUL-389), which only the effect of a change reads.
+/// reads, and the sides apart, which only the effect of a change reads.
 struct MonthLedger {
     let lines: [BudgetLine]
     let transactions: [Transaction]

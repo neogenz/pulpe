@@ -50,18 +50,18 @@ struct BudgetDetailsScreenState: Equatable {
     /// movements. Empty kinds are dropped so the view never renders a header without rows.
     let sections: [Section]
 
-    /// One section per separated account, after the budget's own (PUL-389): its rows pass the same
+    /// One section per separated account, after the budget's own: its rows pass the same
     /// pointed filter, its totals ignore it.
     let separated: [SeparatedSection]
 
     let checkedCounts: CheckedFilterCounts
 
-    /// An overrun on the budget side only: « Rattraper le dépassement » ignores separated accounts (CA29).
+    /// An overrun on the budget side only: « Rattraper le dépassement » ignores separated accounts.
     let canCatchUp: Bool
 
     let checkedFilter: CheckedFilterOption
 
-    /// `dataStore.hasNextMonthBudget` (PUL-22, CA5). Hoisted into the DTO so the
+    /// `dataStore.hasNextMonthBudget`. Hoisted into the DTO so the
     /// view gates the postpone affordance without reaching into the data store.
     let canPostpone: Bool
 

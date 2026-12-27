@@ -10,11 +10,11 @@ struct AssetFormDraft: Equatable {
     /// Always a magnitude; `isOverdraft` carries the sign of an account.
     var amount: Decimal?
     var isOverdraft = false
-    /// « Compter dans mon budget du mois »: on for a new element (CA1).
+    /// « Compter dans mon budget du mois »: on for a new element.
     var countsInBudget = true {
         didSet { swapUntouchedBankPrefill(from: oldValue) }
     }
-    /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
+    /// « Cet argent est sur un de tes comptes ? »: the account that funds a new separated one.
     var fundedFromAssetId: String? {
         didSet {
             guard fundedFromAssetId != oldValue else { return }
@@ -22,15 +22,15 @@ struct AssetFormDraft: Equatable {
             if let fundedFromAssetId { holdingAccountId = fundedFromAssetId }
         }
     }
-    /// « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393): `nil` until the user answers.
+    /// « Cet argent compte-t-il déjà dans ton budget ? »: `nil` until the user answers.
     var fundedFromBudget: Bool?
-    /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits at the bank.
+    /// « Son argent est sur »: the budget account where a separated account's money sits at the bank.
     var holdingAccountId: String?
     /// The account being edited; `nil` on a creation.
     private(set) var accountId: String?
-    /// The separated accounts this budget account holds (PUL-388): its bank balance includes their money.
+    /// The separated accounts this budget account holds: its bank balance includes their money.
     private(set) var held: [Asset] = []
-    /// What the bank shows at opening, the prefill of the value (PUL-388).
+    /// What the bank shows at opening, the prefill of the value.
     private var prefilledBank: Decimal?
     /// The account's own last value, what the field shows instead of the bank figure once the account is set aside.
     private var ownValue: Decimal?
@@ -40,7 +40,7 @@ struct AssetFormDraft: Equatable {
     }
 
     /// `assets` are the accounts of « Mon patrimoine »: an account that holds separated money opens on the
-    /// balance its bank shows (PUL-388), and `submission` saves what is left for the budget.
+    /// balance its bank shows, and `submission` saves what is left for the budget.
     init(asset: Asset, assets: [Asset] = []) {
         accountId = asset.id
         holdingAccountId = asset.holdingAccountId
@@ -63,13 +63,13 @@ struct AssetFormDraft: Equatable {
         }
     }
 
-    /// Shown under the setting once it is off (CA1).
+    /// Shown under the setting once it is off.
     static let separatedHint = AppLocale.string("""
         Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser \
         ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.
         """)
 
-    /// Separating the default account takes it off the setting (CA6): said before saving.
+    /// Separating the default account takes it off the setting: said before saving.
     func defaultAccountWarning(original: Asset?, defaultId: String?) -> String? {
         guard let original, original.id == defaultId, !original.separatedFromBudget, !countsInBudget else { return nil }
         return AppLocale.string("\(original.name) ne sera plus ton compte par défaut")
@@ -204,7 +204,7 @@ struct AssetFormDraft: Equatable {
     }
 }
 
-// MARK: - Funded creation (PUL-393)
+// MARK: - Funded creation
 
 extension AssetFormDraft {
     var creationSourceRequest: AccountListRequest {
@@ -279,7 +279,7 @@ extension AssetFormDraft {
     }
 }
 
-// MARK: - Holding account (PUL-388)
+// MARK: - Holding account
 
 extension AssetFormDraft {
     var holdingAccountRequest: AccountListRequest {

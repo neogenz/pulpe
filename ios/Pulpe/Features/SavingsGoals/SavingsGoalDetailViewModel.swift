@@ -51,7 +51,7 @@ final class SavingsGoalDetailViewModel {
         await withdrawalsLoad
     }
 
-    /// Incomes drawn from this goal (PUL-329), newest first — the server's order
+    /// Incomes drawn from this goal, newest first — the server's order
     /// is the displayed order.
     func loadWithdrawals() async {
         isLoadingWithdrawals = true
@@ -120,7 +120,7 @@ final class SavingsGoalDetailViewModel {
         }
     }
 
-    // MARK: - Generation stop (PUL-285 CA8)
+    // MARK: - Generation stop
 
     /// Advisory candidates: the goal's future linked lines. Read is advisory —
     /// a failure just leaves the card hidden (the user can pull-to-refresh).

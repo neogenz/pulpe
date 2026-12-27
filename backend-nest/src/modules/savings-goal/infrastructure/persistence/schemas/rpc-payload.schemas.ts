@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { supportedCurrencySchema } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
-// apply_savings_goal_plan_with_destinations — JSONB item shapes (PUL-12 plan apply).
+// apply_savings_goal_plan_with_destinations — JSONB item shapes.
 //
 // One `line` item = one budget_line UPDATE. `amount` is an AES-256-GCM ciphertext produced via
 // ENCRYPTION_PORT and stored as-is by the RPC (no SQL-side crypto). The column
@@ -36,7 +36,7 @@ export const applySavingsGoalPlanWithdrawalListSchema = z.array(
   applySavingsGoalPlanWithdrawalSchema,
 );
 
-// release_savings_goal_lines, `p_goal_patch` (PUL-313) — le repository chiffre tous
+// release_savings_goal_lines, `p_goal_patch` — le repository chiffre tous
 // les montants avant de franchir la frontière RPC. `target_date` est requis :
 // cette commande n'existe que pour une échéance non nulle avancée.
 export const reconcileSavingsGoalTargetDatePatchSchema = z

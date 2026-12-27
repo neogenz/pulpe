@@ -33,7 +33,7 @@ function setup(tables: Parameters<typeof fakeSupabase>[0]) {
 }
 
 describe('SupabaseTransactionImportRepository', () => {
-  // CA32: the free row takes the default account; CA4: the attached one none.
+  // The free row takes the default account, the attached one none.
   it('encrypts every amount and sends free and attached rows in a single insert', async () => {
     const insert = query(row(null));
     const { repo, encryption } = setup({ transaction: [insert] });
@@ -117,7 +117,7 @@ describe('SupabaseTransactionImportRepository', () => {
     expect([...imported]).toEqual(['fp1']);
   });
 
-  // CA12, CA23: a Prévision of a separated account is offered under its name.
+  // A Prévision of a separated account is offered under its name.
   it('reads the Prévisions of the budget without savings-goal withdrawals, decrypted, and names a separated account', async () => {
     const line = (id: string, amount: string, accountId: string | null) => ({
       id,

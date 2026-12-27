@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { supportedCurrencySchema } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
-// create_savings_goal_withdrawal / update_savings_goal_withdrawal (PUL-329)
+// create_savings_goal_withdrawal / update_savings_goal_withdrawal
 //
 // The `p_transaction` / `p_patch` JSONB is fed to `jsonb_populate_record` against
 // `public.transaction`, so the keys are the COLUMN names, not the camelCase API
@@ -22,7 +22,7 @@ import { supportedCurrencySchema } from 'pulpe-shared';
  * appelant figer un nom déjà périmé, ou pire, réclamer un autre objectif que
  * celui dont il a fait vérifier le solde.
  *
- * `budget_line_id` en revanche traverse (PUL-329 v2) : réaliser un retrait
+ * `budget_line_id` en revanche traverse : réaliser un retrait
  * ANNONCÉ, c'est allouer le réel à sa prévision. Sans lui, la sortie est
  * comptée deux fois — une fois dans le stock confirmé, une fois dans un
  * reliquat annoncé que plus rien ne vient éteindre.

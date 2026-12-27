@@ -15,7 +15,7 @@ vivent dans `aidd_docs/tasks/`.
 
 - [Règles métier](BUSINESS_RULES.md) — index des invariants transverses.
 - [Workflow métier](BUSINESS_WORKFLOW.md) — cycle Mois Type, budget, Prévu et Réel.
-- [Scénarios](SCENARIOS.md) — scénarios fonctionnels web et iOS.
+- [Scénarios](SCENARIOS.md) — scénarios fonctionnels de la webapp.
 - [Objectifs d'épargne](SAVINGS.md) — progression, plan et retraits.
 - [Lissage](SPREAD.md) — étalement et report d'une dépense.
 - [Consentement](CONSENT.md) — contrat de consentement à l'inscription.
@@ -27,7 +27,8 @@ vivent dans `aidd_docs/tasks/`.
 - [Base de données](../backend-nest/docs/DATABASE.md).
 - [Erreurs et logs backend](../.claude/rules/05-workflows-and-processes/error-handling-backend.md).
 - [Stores et cache Angular](../.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md).
-- [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md).
+- [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md) et
+  [vérifications à la main](../ios/docs/auth-manual-checklist.md).
 
 ## Sécurité et exploitation
 

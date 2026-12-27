@@ -260,7 +260,7 @@ describe('DashboardSavingsSummary', () => {
     });
   });
 
-  describe('savings goals navigation (CA24)', () => {
+  describe('savings goals navigation', () => {
     function clickButtonContaining(text: string): boolean {
       const buttons = fixture.debugElement.queryAll(By.css('button'));
       const target = buttons.find((b) =>

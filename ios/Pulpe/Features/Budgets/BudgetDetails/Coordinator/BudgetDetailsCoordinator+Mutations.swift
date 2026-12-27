@@ -5,7 +5,7 @@ import Foundation
 extension BudgetDetailsCoordinator {
     /// Late-binds the app-scoped stores projecting the same budget aggregates
     /// so every mutation below marks them stale and their
-    /// next `loadIfNeeded()` refetches (PUL-270). Called from the view's
+    /// next `loadIfNeeded()` refetches. Called from the view's
     /// `.task` because `@Environment` is unavailable in `init` — same
     /// precedent as `router.bind(to:)` in `MainTabView`. Strong captures on
     /// purpose: the stores are app-scoped and outlive this coordinator.
@@ -33,7 +33,7 @@ extension BudgetDetailsCoordinator {
                 currentMonthStore.invalidateCache()
             }
             // Goals read the same budget lines: a linked saving moves the plan,
-            // and realizing an announced withdrawal (PUL-329 v2) moves the
+            // and realizing an announced withdrawal moves the
             // balance itself. Stating it here rather than at each mutation site
             // keeps the one-fact seam intact.
             savingsGoalStore.invalidateFromBudgetMutation()
@@ -148,17 +148,17 @@ extension BudgetDetailsCoordinator {
         }
     }
 
-    // MARK: - Savings withdrawal (PUL-292)
+    // MARK: - Savings withdrawal
 
     /// Grafts the Revenu-M line of a "piocher dans son épargne" couple into the
-    /// open budget so its disponible updates instantly (CA7). The sheet already
+    /// open budget so its disponible updates instantly. The sheet already
     /// awaited the server (FX frozen, idempotency key) and hands back the
     /// confirmed income line. The paired Épargne lands in M+1 — a budget this
     /// coordinator doesn't own, possibly freshly created — so every detail cache
-    /// is wiped to force a server-authoritative refetch on navigation (CA6),
+    /// is wiped to force a server-authoritative refetch on navigation,
     /// exactly like the cross-month spread graft. `syncCache()` first, as always,
     /// is the choke point firing `onMutation` (list, current month, goals and accounts
-    /// invalidation, PUL-270); its optimistic cache WRITE is then superseded by
+    /// invalidation); its optimistic cache WRITE is then superseded by
     /// `invalidateAllCache()`.
     func graftSavingsWithdrawal(incomeLine: BudgetLine) {
         if incomeLine.budgetId == dataStore.budgetId {
@@ -168,7 +168,7 @@ extension BudgetDetailsCoordinator {
         dataStore.invalidateAllCache()
     }
 
-    /// Grouped delete with explicit choice (PUL-292, CA9). Direct server call —
+    /// Grouped delete with explicit choice. Direct server call —
     /// NO soft-delete/undo (the MutationQueue only knows single lines). Applied
     /// AFTER the server confirms (no optimistic rollback): a failure leaves the
     /// local state untouched and surfaces an explicit error toast (`syncStore`'s
@@ -214,7 +214,7 @@ extension BudgetDetailsCoordinator {
         dataStore.invalidateAllCache()
     }
 
-    // MARK: - Spread from existing (PUL-17 v1.1)
+    // MARK: - Spread from existing
 
     /// Lisse une prévision existante (total préservé). The server deletes the
     /// source line and fans out N tranches in one transaction; on success we drop
@@ -273,7 +273,7 @@ extension BudgetDetailsCoordinator {
             dataStore.appendBudgetLine(m0Line)
         }
         // `syncCache()` first: it's the mutation choke point that fires `onMutation`
-        // (invalidates the app-scoped stores, PUL-270). Its cache WRITE is
+        // (invalidates the app-scoped stores). Its cache WRITE is
         // deliberately superseded by `invalidateAllCache()` below — a cross-month
         // spread restructures N budgets the coordinator doesn't own, so every detail
         // cache is wiped to force a server-authoritative refetch rather than serve

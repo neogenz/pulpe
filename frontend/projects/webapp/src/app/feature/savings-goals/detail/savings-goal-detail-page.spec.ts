@@ -446,7 +446,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('savings-goal-progress-bar')).toBeFalsy();
   });
 
-  it('shows the "Montant de départ" stat only when initialAmount > 0 (PUL-293)', () => {
+  it('shows the "Montant de départ" stat only when initialAmount > 0', () => {
     fixture.detectChanges();
     expect(query('stat-initial-amount')).toBeFalsy();
 
@@ -474,7 +474,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(stat.nativeElement.textContent).toContain('5’000.60 CHF');
   });
 
-  it('shows the D1 overdue block + postpone CTA when isOverdue', () => {
+  it('shows the overdue block + postpone CTA when isOverdue', () => {
     progressSig.set(
       createMockSavingsGoalProgress({
         isOverdue: true,
@@ -490,7 +490,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('stat-required')).toBeFalsy();
   });
 
-  it('hides the D1 overdue block when the goal is completed', () => {
+  it('hides the overdue block when the goal is completed', () => {
     goalSig.set(createMockSavingsGoal({ status: 'COMPLETED' }));
     progressSig.set(
       createMockSavingsGoalProgress({
@@ -505,7 +505,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('savings-goal-overdue-block')).toBeFalsy();
   });
 
-  it('shows the D2 suggestion and PATCHes COMPLETED on confirm', async () => {
+  it('shows the completion suggestion and PATCHes COMPLETED on confirm', async () => {
     progressSig.set(createMockSavingsGoalProgress({ suggestCompletion: true }));
     fixture.detectChanges();
 
@@ -1640,7 +1640,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/', 'savings-goals']);
   });
 
-  describe('withdrawals section (PUL-329)', () => {
+  describe('withdrawals section', () => {
     const withdrawal: SavingsGoalWithdrawal = {
       transactionId: '00000000-0000-4000-8000-000000000200',
       budgetId: '00000000-0000-4000-8000-000000000100',

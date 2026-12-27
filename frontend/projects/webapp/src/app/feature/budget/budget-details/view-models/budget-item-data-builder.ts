@@ -25,7 +25,7 @@ import {
 } from './budget-item-constants';
 
 /**
- * Cross-budget context for the "report to next month" action (PUL-22).
+ * Cross-budget context for the "report to next month" action.
  * Carried into each item's metadata so the dumb menu components can read
  * disable state + target label without injecting the store.
  */
@@ -121,7 +121,7 @@ function insertGroupHeaders(
 /**
  * Transloco key explaining why "Reporter au mois suivant" is disabled, or `null`
  * when it's enabled. Only computed for postpone-relevant items (`isRelevant`):
- * irrelevant ones are hidden, not greyed (PUL-22 — mirrors how spread hides
+ * irrelevant ones are hidden, not greyed (mirrors how spread hides
  * income/already-spread rather than disabling them). Precedence: already pointed
  * wins over the missing next-month budget — un-pointing a line that still has no
  * target month would leave it blocked, so the pointed reason is the honest one.
@@ -187,8 +187,8 @@ function createBudgetLineViewModel(
   // A one-off forecast with no allocated transactions can be reported; a
   // recurring line, a consumed envelope, or a spread occurrence cannot (those
   // stay hidden). Moving a single spread occurrence would break its group's
-  // cross-month distribution (PUL-17 × PUL-22). A savings-withdrawal half is
-  // excluded too — reporting one side would orphan its M/M+1 sibling (PUL-292).
+  // cross-month distribution. A savings-withdrawal half is
+  // excluded too — reporting one side would orphan its M/M+1 sibling.
   const isPostponeRelevant =
     budgetLine.recurrence === 'one_off' &&
     transactionCount === 0 &&
@@ -221,7 +221,7 @@ function createBudgetLineViewModel(
         budgetLine.amount > 0,
       isRecurringOutflow:
         budgetLine.recurrence === 'fixed' && budgetLine.kind !== 'income',
-      // PUL-292 — the two halves of a pioche both carry the group id; kind splits
+      // The two halves of a pioche both carry the group id; kind splits
       // them: income → the badged Revenu, saving → the M+1 « Remettre sur ton
       // épargne » repayment (its origin month is the viewed budget's month − 1).
       isSavingsWithdrawalIncome:

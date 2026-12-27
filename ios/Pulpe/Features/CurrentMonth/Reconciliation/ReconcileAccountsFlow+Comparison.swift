@@ -21,7 +21,7 @@ extension ReconcileAccountsFlow {
         let name: String
         let amount: Decimal
         var origin: Origin
-        /// Set for an item the separated accounts left unpointed before the compared month (PUL-388):
+        /// Set for an item the separated accounts left unpointed before the compared month:
         /// its row reads « Carreleur, octobre ».
         var earlierMonth: BudgetPeriod?
         /// Checking it alone settles the gap, and its amount is the gap to the cent.
@@ -69,7 +69,7 @@ extension ReconcileAccountsFlow {
     struct Comparison: Equatable {
         /// « À la banque »: the typed total.
         let accounts: Decimal
-        /// The unchecked separated accounts worth exactly the gap: « son argent est sur ce compte ? » (PUL-388).
+        /// The unchecked separated accounts worth exactly the gap: « son argent est sur ce compte ? ».
         let gapMatches: [Asset]
         /// One « Dont » line per chosen separated account. Empty: the step reads « Sur tes comptes ».
         let deductions: [AccountReconciliation.SeparatedDeduction]

@@ -42,7 +42,7 @@ export interface BudgetWithRelations {
   accounts: readonly NamedSideAccount[];
 }
 
-/** The movements of one separated account for a month (PUL-388). */
+/** The movements of one separated account for a month. */
 export interface SeparatedAccountSection {
   accountId: string;
   accountName: string;

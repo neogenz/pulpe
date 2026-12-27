@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Savings goal link (PUL-12)
+// MARK: - Savings goal link
 
 extension BudgetLineDetailPage {
     @ViewBuilder
@@ -61,7 +61,7 @@ extension BudgetLineDetailPage {
         }
     }
 
-    /// PUL-329 v2 — the goal an income forecast announces a withdrawal FROM, the
+    /// The goal an income forecast announces a withdrawal FROM, the
     /// opposite direction of the link above. Same read-only treatment as the
     /// transaction editor's origin row: fixed at creation, and neutral once the
     /// goal is gone.

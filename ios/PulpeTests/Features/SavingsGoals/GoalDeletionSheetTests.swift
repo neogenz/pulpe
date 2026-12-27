@@ -4,7 +4,7 @@ import Testing
 
 /// What the deletion sheet lets the user choose, and what it never puts up for
 /// choice. The toggles decide the fate of prévisions and transactions; they have
-/// no say over an income already drawn from the goal (PUL-329), so that list is
+/// no say over an income already drawn from the goal, so that list is
 /// the same under every mode.
 @Suite("GoalDeletionSheet")
 struct GoalDeletionSheetTests {
@@ -73,7 +73,7 @@ struct GoalDeletionSheetTests {
         #expect(presentation.budgets.last?.year == 2032)
     }
 
-    // MARK: - Kept incomes (PUL-329)
+    // MARK: - Kept incomes
 
     private func makeWithdrawal(id: String, amount: Decimal) -> SavingsGoalWithdrawal {
         SavingsGoalWithdrawal(

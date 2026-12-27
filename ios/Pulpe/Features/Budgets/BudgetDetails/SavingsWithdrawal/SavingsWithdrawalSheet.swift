@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Couvrir avec mon épargne" (PUL-292, V2 board 16): one screen. The amount the month
+/// "Couvrir avec mon épargne" (V2 board 16): one screen. The amount the month
 /// lacks as the hero, where the money comes from, the two-month couple it sets up (M / M+1)
 /// and its impact on M's disponible. Submit freezes the FX (RG-009) and replays one
 /// idempotency key on retry, then hands the confirmed income line back through `onAdd`.
@@ -134,7 +134,7 @@ struct SavingsWithdrawalSheet: View {
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task {
             // Preserve the currency the amount was typed in on the toggle path;
-            // fall back to the user's setting on the card path (PUL-292).
+            // fall back to the user's setting on the card path.
             let seed = prefill.inputCurrency ?? userSettingsStore.currency
             if inputCurrency != seed { inputCurrency = seed }
             let options = (try? await savingsGoalStore.fetchWithdrawalOptions()) ?? []

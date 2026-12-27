@@ -45,7 +45,7 @@ import { injectInPlaceSubmit } from '../../utils/in-place-submit';
 import { computeBudgetPeriodDateConstraints } from './budget-period-date-constraints';
 
 /**
- * PUL-329 v2 — contexte de réalisation d'un retrait annoncé. Présent seulement
+ * Contexte de réalisation d'un retrait annoncé. Présent seulement
  * quand la ligne porte une source encore rattachable : le formulaire préremplit
  * alors le reste à sortir et rappelle l'objectif débité, qu'on ne peut pas
  * changer ici.
@@ -217,7 +217,7 @@ export class CreateAllocatedTransactionForm {
 
   protected readonly currency = this.#settings.currency;
 
-  // PUL-329 v2 — le solde confirmé plafonne ce qu'on peut sortir : il partage la
+  // Le solde confirmé plafonne ce qu'on peut sortir : il partage la
   // clé de cache du reste de l'app, que toute écriture budgétaire périme déjà.
   readonly #goalProgressResource = injectSavingsGoalProgressResource(
     () => this.data().withdrawalRealization?.goalId,
@@ -251,7 +251,7 @@ export class CreateAllocatedTransactionForm {
       untracked(
         () =>
           previous?.value ?? {
-            // PUL-329 v2 — réaliser un retrait annoncé, c'est recopier la
+            // Réaliser un retrait annoncé, c'est recopier la
             // prévision : le nom et ce qu'il en reste à sortir sont préremplis,
             // le montant réel restant libre de diverger.
             name: data.withdrawalRealization ? data.budgetLine.name : '',

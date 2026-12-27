@@ -78,7 +78,7 @@ const withdrawalResponse = {
   },
 };
 
-describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
+describe('BudgetDetailsStore — savings withdrawal', () => {
   let store: BudgetDetailsStore;
   let createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
   let deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;

@@ -9,10 +9,10 @@ import { buildViewData } from './budget-item-data-builder';
 const SPREAD_GROUP_ID = '11111111-1111-1111-1111-111111111111';
 
 /**
- * PUL-17: the flags behind the "Lissé" pill and the "Lisser" action, asserted
+ * The flags behind the "Lissé" pill and the "Lisser" action, asserted
  * against the real builder so that they stay the rule the templates read.
  */
-describe('budget-item-data-builder — spreading (PUL-17)', () => {
+describe('budget-item-data-builder — spreading', () => {
   const metadataOf = (
     rows: { budgetLines?: BudgetLine[]; transactions?: Transaction[] },
     id: string,

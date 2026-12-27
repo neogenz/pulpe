@@ -278,7 +278,7 @@ describe("buildTransactionUpdate", () => {
   });
 });
 
-describe("buildTransactionUpdate counterpart (PUL-396)", () => {
+describe("buildTransactionUpdate counterpart", () => {
   const pillar = "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d1c";
   const brokerage = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 
@@ -419,7 +419,7 @@ describe("buildTransactionRestore", () => {
     ).toHaveProperty("accountId", "acc-1");
   });
 
-  it("states no account with the flag off (CA2)", () => {
+  it("states no account with the flag off", () => {
     expect(
       buildTransactionRestore(transaction({ accountId: "acc-1" }), false),
     ).not.toHaveProperty("accountId");

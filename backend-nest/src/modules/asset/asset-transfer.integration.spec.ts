@@ -1,6 +1,6 @@
 /**
- * PUL-393 (epic PUL-388) transfers between accounts, against local Supabase,
- * on the ticket's data set: « Compte courant » 5 000 (entry of 1 November),
+ * Transfers between accounts, against local Supabase, on this data set:
+ * « Compte courant » 5 000 (entry of 1 November),
  * « Revolut » 200 (entry of 11 November), « Chantier Dupont » 20 000 separated
  * (1 November), and Salaire 6 000 in November, so its available is 6 000.
  * Amounts stay opaque (`enc:N`). The cases run in order: each one starts from
@@ -53,7 +53,7 @@ const ids = {
 
 const iso = (instant: string) => new Date(instant).toISOString();
 
-describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
+describeWithDatabase('transfers between accounts', (db) => {
   const encryption = fakeEncryption();
 
   let client: DatabaseUser['client'];
@@ -224,7 +224,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
 
   let ca2Id: string;
 
-  it('starts as the ticket says: 5 000, 200, 20 000 and 6 000 available', async () => {
+  it('starts on 5 000, 200, 20 000 and 6 000 available', async () => {
     const { of } = await values();
 
     expect([of(ids.courant), of(ids.revolut), of(ids.dupont)]).toEqual([
@@ -233,7 +233,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     expect(await available()).toBe(6000);
   });
 
-  it('moves 600 from Compte courant to Revolut and touches no budget figure (CA2)', async () => {
+  it('moves 600 from Compte courant to Revolut and touches no budget figure', async () => {
     const before = await values();
     const rowsBefore = await budgetRows();
 
@@ -251,7 +251,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     expect(await budgetRows()).toEqual(rowsBefore);
   });
 
-  it('lists the transfer once on each account, named after the other one (CA3)', async () => {
+  it('lists the transfer once on each account, named after the other one', async () => {
     const [out] = await transferEntries(ids.courant);
     const [incoming] = await transferEntries(ids.revolut);
 
@@ -279,7 +279,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     });
   });
 
-  it('refuses a pair the lists do not offer, and a future date, writing nothing (CA4, CA7, CA10)', async () => {
+  it('refuses a pair the lists do not offer, and a future date, writing nothing', async () => {
     const count = await transferCount();
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
     const refused = [
@@ -309,7 +309,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     expect(await transferCount()).toBe(count);
   });
 
-  it('follows an edit of the amount, then of the accounts and the date (CA8, CA10)', async () => {
+  it('follows an edit of the amount, then of the accounts and the date', async () => {
     await updateTransfer.execute(ca2Id, { amount: 700 }, authUser);
     const amount = await values();
     await updateTransfer.execute(
@@ -340,7 +340,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     expect([dated.of(ids.courant), dated.of(ids.revolut)]).toEqual([5700, 200]);
   });
 
-  it('removes the transfer from both accounts and both histories (CA9)', async () => {
+  it('removes the transfer from both accounts and both histories', async () => {
     await removeTransfer.execute(ca2Id, authUser);
 
     const { of } = await values();
@@ -360,7 +360,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     ).rejects.toMatchObject(NOT_FOUND);
   });
 
-  it('counts a transfer dated before Revolut entry only on Compte courant, greyed under that entry (CA10)', async () => {
+  it('counts a transfer dated before Revolut entry only on Compte courant, greyed under that entry', async () => {
     const transfer = await createTransfer.execute(
       {
         fromAssetId: ids.courant,
@@ -394,7 +394,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     ]);
   });
 
-  it('greys a transfer once Revolut has a newer entry (CA10)', async () => {
+  it('greys a transfer once Revolut has a newer entry', async () => {
     const transfer = await createTransfer.execute(
       {
         fromAssetId: ids.courant,
@@ -421,7 +421,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     await removeTransfer.execute(transfer.id, authUser);
   });
 
-  it('creates a separated account without funding: its entry, net worth up 3 000 (CA12), then moves 2 000 between separated accounts (CA6)', async () => {
+  it('creates a separated account without funding: its entry, net worth up 3 000, then moves 2 000 between separated accounts', async () => {
     const before = await values();
 
     const martin = await createAsset.execute(
@@ -464,7 +464,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     });
   });
 
-  it('refuses a funding the creation list does not offer, creating nothing (CA13)', async () => {
+  it('refuses a funding the creation list does not offer, creating nothing', async () => {
     const count = await assetCount();
     const martin = {
       name: 'Chantier Martin',
@@ -493,11 +493,11 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     expect(await assetCount()).toBe(count);
   });
 
-  describe('a separated account funded from Compte courant (CA11, CA14, CA15)', () => {
+  describe('a separated account funded from Compte courant', () => {
     let martinId: string;
     let creationId: string;
 
-    it('opens Chantier Martin with 3 000 taken from Compte courant, one history line each (CA11)', async () => {
+    it('opens Chantier Martin with 3 000 taken from Compte courant, one history line each', async () => {
       const before = await values();
 
       const martin = await createAsset.execute(
@@ -541,7 +541,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
       expect(await available()).toBe(6000);
     });
 
-    it('changes only the amount of the creation line (CA14)', async () => {
+    it('changes only the amount of the creation line', async () => {
       for (const patch of [
         { toAssetId: ids.revolut },
         { fromAssetId: ids.revolut },
@@ -557,7 +557,7 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
       expect([of(ids.courant), of(martinId)]).toEqual([1500, 3500]);
     });
 
-    it('gives the money back and shows the starting entry again once the line is deleted (CA15)', async () => {
+    it('gives the money back and shows the starting entry again once the line is deleted', async () => {
       await removeTransfer.execute(creationId, authUser);
 
       const { of } = await values();

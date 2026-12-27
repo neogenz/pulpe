@@ -184,7 +184,7 @@ export function ImpactBlock({
         ]
           .filter((part) => part !== null)
           .join(", "),
-        // One reading, as the epic asks: the verdict, then each account.
+        // One reading: the verdict, then each account.
         ...(accounts.length > 0 && pendingLabel !== undefined
           ? [pendingLabel]
           : []),
@@ -492,7 +492,7 @@ export function availableOfTitle(t: Translate, monthName: string): string {
   });
 }
 
-/** Explicit « hors budget » note when a movement's primary account is separated (PUL-396). */
+/** Explicit « hors budget » note when a movement's primary account is separated. */
 export function separatedAccountNote(
   t: Translate,
   accountName: string | undefined,

@@ -33,7 +33,7 @@ extension AppState {
             lastLockReason = .backgroundTimeout
         }
 
-        // PUL-337: probe once, before unlocking. Under maintenance every route answers 503:
+        // Probe once, before unlocking. Under maintenance every route answers 503:
         // `validateKey` reads that as a stale key and wipes Face ID, and an unlocked user lands
         // on empty screens. Probing first also spares a pointless Face ID prompt.
         if sessionLifecycleCoordinator.backgroundLockApplies(authState: authState),
@@ -92,7 +92,7 @@ extension AppState {
             } catch let error as URLError {
                 // Keep the session: this URLError is either a transient connectivity blip on a
                 // freshly-resumed radio (the session is still valid server-side — logging out
-                // would server-revoke a live session and wipe Face ID, the PUL-265 root cause)
+                // would server-revoke a live session and wipe Face ID)
                 // or a deliberate cancellation from a concurrent logout. Either way, do NOT log
                 // out; the next successful network call / SDK auto-refresh refreshes the token.
                 if error.code == .cancelled {
@@ -208,7 +208,7 @@ extension AppState {
     }
 
     /// Run the sign-out side-effect; on throw, log + show a warning toast but continue
-    /// the local cleanup. PUL-208: a `.global` revoke that fails leaves the access token
+    /// the local cleanup. A `.global` revoke that fails leaves the access token
     /// valid server-side for up to ~1h. Surfacing the failure lets the user change their
     /// password again or pre-empt session theft. Local SDK storage is already cleared by
     /// supabase-swift before the HTTP call, so state reset MUST proceed regardless.

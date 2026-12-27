@@ -533,7 +533,7 @@ describe('GoalPlanSimulatorStore', () => {
     expect(store.dirtyCount()).toBe(1);
   });
 
-  it('seeds simulateSavingsPlan with initialAmount (PUL-293): the verdict is reached earlier', () => {
+  it('seeds simulateSavingsPlan with initialAmount: the verdict is reached earlier', () => {
     // Baseline (initialAmount 0): 200/mo over 2 months only reaches 400 of 800
     // → never met. Seeding 500 pushes June to 700 and July to 900 ≥ target.
     progressSig.set(makeProgress({ initialAmount: 500 }));
@@ -544,7 +544,7 @@ describe('GoalPlanSimulatorStore', () => {
     expect(draft.attainedPeriod).toEqual({ month: 7, year: 2026 });
   });
 
-  it('seeds redistributeRemainingEffort with initialAmount (PUL-293): remaining effort shrinks', () => {
+  it('seeds redistributeRemainingEffort with initialAmount: remaining effort shrinks', () => {
     // Same target (800) and 2 open months as the no-seed case above (400/mo),
     // but 400 already banked → only 400 left to split over 2 months = 200/mo.
     progressSig.set(makeProgress({ initialAmount: 400 }));

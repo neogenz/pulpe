@@ -1,7 +1,7 @@
 import { toCents, toUnits } from '../money.js';
 
 /**
- * @fileoverview SPREAD SPLIT (PUL-17 v1.1) — lissage TOTAL-PRÉSERVANT.
+ * @fileoverview SPREAD SPLIT — lissage TOTAL-PRÉSERVANT.
  *
  * Répartit un montant total en N parts EN CENTIMES de sorte que Σ parts === total
  * exactement. Le reste d'arrondi (`total*100 mod N` centimes) est distribué un

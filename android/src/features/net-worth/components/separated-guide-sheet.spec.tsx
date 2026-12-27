@@ -16,7 +16,7 @@ jest.mock("react-native-reanimated", () =>
 jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
-// The real French catalog: the sentences the ticket promises are under test.
+// The real French catalog: the exact sentences are under test.
 jest.mock("@/core/i18n/locale-store", () => {
   const fr = jest.requireActual("@/core/i18n/catalogs/fr.json");
   return {

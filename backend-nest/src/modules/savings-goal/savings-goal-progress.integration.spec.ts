@@ -1,5 +1,5 @@
 /**
- * PUL-8 — savings-goal progress DATA-PATH on the real local Postgres.
+ * Savings-goal progress DATA-PATH on the real local Postgres.
  *
  * The progress formulas are unit-tested in shared/src/calculators/savings-goal-progress.spec.ts;
  * this suite proves the SERVER WIRING those formulas depend on against real RLS:
@@ -46,7 +46,7 @@ const goalAId = crypto.randomUUID();
 const goalBId = crypto.randomUUID();
 
 describeWithDatabase(
-  'PUL-8 — savings-goal progress data path (local Supabase)',
+  'savings-goal progress data path (local Supabase)',
   (db) => {
     const encryption = fakeEncryption();
 

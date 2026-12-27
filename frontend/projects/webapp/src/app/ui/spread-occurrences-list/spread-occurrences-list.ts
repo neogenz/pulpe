@@ -13,10 +13,10 @@ import {
 import { Amount } from '@ui/amount/amount';
 
 /**
- * PUL-17 — pure presentational cross-month view of a spread group.
+ * Pure presentational cross-month view of a spread group.
  *
  * Renders the progress tracker (ordinal position · cumulé · `bg-primary` bar ·
- * PUL-290 catch-up) followed by the month-by-month occurrence list (past dimmed,
+ * catch-up) followed by the month-by-month occurrence list (past dimmed,
  * viewed-month badged, future normal, checked struck-through).
  *
  * Pure `ui/`: inputs only, NO `@core/` import, NO store. Every amount follows
@@ -75,9 +75,8 @@ import { Amount } from '@ui/amount/amount';
             [style.width.%]="t.progressPercent"
           ></div>
         </div>
-        <!-- PUL-290 — explicit catch-up: replaces the static "T/N par mois"
-             (which forced the user to do the math) with the forward-looking
-             amount to provision to hit the objectif. Three serene states. -->
+        <!-- The amount still to provision each month to reach the objectif, so
+             the user has no math to do. Three serene states. -->
         @if (isZeroAtCent(t.remainingToProvision)) {
           <span
             class="text-body-small font-medium text-primary"

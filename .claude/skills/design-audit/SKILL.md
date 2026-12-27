@@ -27,9 +27,7 @@ Before forming any opinion, read these files:
 | Visual foundation | `DESIGN.md` → target platform `DESIGN.md` |
 | User needs and workflows | `docs/BUSINESS_WORKFLOW.md` |
 | Cross-feature business behavior | `docs/BUSINESS_RULES.md` |
-| Design tokens, CSS variables, utility classes, surfaces, motion | `.claude/rules/06-templates-and-models/design-system.md` |
-| 3-layer token hierarchy (Material + Tailwind + Pulpe) | `.claude/rules/03-frameworks-and-libraries/material-tailwind-integration.md` |
-| Material 22 APIs, removed selectors, M3 tokens | `.claude/rules/03-frameworks-and-libraries/angular-material-22.md` |
+| Web tokens, colors, buttons, form fields, Material overrides | `.claude/rules/03-frameworks-and-libraries/web-styling.md` |
 | Macro architecture | `aidd_docs/memory/architecture.md` |
 
 Always read the product and visual hierarchy. Load only the workflow, business, architecture, rule, and Practical UI references relevant to the target:

@@ -1,5 +1,5 @@
 /**
- * @fileoverview SAVINGS GOAL PROGRESS - Les 9 formules de progression (PUL-8)
+ * @fileoverview SAVINGS GOAL PROGRESS - Les 9 formules de progression
  *
  * Source de vérité métier : docs/SAVINGS.md §4. Fonctions pures, payDay-aware
  * via `getBudgetPeriodForDate`. Le backend fournit des montants DÉCHIFFRÉS ;
@@ -58,7 +58,7 @@ export interface LinkedSavingTransaction {
 }
 
 /**
- * Retrait (PUL-329) : Revenu LIBRE dont l'origine est cet objectif. Sortie de
+ * Retrait : Revenu LIBRE dont l'origine est cet objectif. Sortie de
  * STOCK, jamais une contribution négative — d'où un type distinct de
  * `LinkedSavingTransaction`, qui décrit l'entrée d'argent allouée à une
  * prévision. `month`/`year` sont la période du budget porteur (payDay-aware),
@@ -143,7 +143,7 @@ export interface SavingsGoalProgressInput {
    */
   initialAmount?: number;
   /**
-   * Retraits liés (PUL-329). Se soustraient du CONFIRMÉ dès leur création,
+   * Retraits liés. Se soustraient du CONFIRMÉ dès leur création,
    * indépendamment du pointage. Ils n'entrent jamais dans `confirmedPace` : ce
    * qu'on retire du pot ne change pas la capacité mensuelle à le remplir.
    */
@@ -174,7 +174,7 @@ export type SavingsGoalProgressResult = Omit<
 /**
  * Date d'atteinte estimée au rythme CONFIRMÉ (docs/SAVINGS.md §10.2).
  * `null` si PAUSED / cible non déchiffrée / aucun pointage / horizon dégénéré.
- * Calculée même en overdue (compagnon factuel de D1).
+ * Calculée même en overdue (compagnon factuel de l'échéance dépassée).
  */
 function computeEstimatedCompletion(input: {
   status: SavingsGoalStatus;
@@ -234,8 +234,8 @@ export interface SuggestedMonthlyContributionInput {
 }
 
 /**
- * Suggestion « reste à épargner ÷ mois restants » à la création d'un objectif
- * (PUL-285 CA1/CA6). Même base que la formule 5 — `required = max(0, cible −
+ * Suggestion « reste à épargner ÷ mois restants » à la création d'un objectif.
+ * Même base que la formule 5 — `required = max(0, cible −
  * confirmé) / monthsRemaining` — où le confirmé à la création se réduit au
  * montant de départ : payDay-aware, mois courant ET mois d'échéance inclus.
  * Arrondi au centime SUPÉRIEUR pour que `suggestion × mois ≥ reste` (jamais de
@@ -399,7 +399,7 @@ export function computeSavingsGoalProgress(
         ? null
         : calculatePaceStatus(projected, input.targetAmount);
 
-  // D2 — suggérer « marquer terminé ? » sur le confirmé, jamais d'auto-flip.
+  // Suggérer « marquer terminé ? » sur le confirmé, jamais d'auto-flip.
   const suggestCompletion =
     input.targetAmount == null
       ? null

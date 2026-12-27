@@ -49,7 +49,7 @@ describe('AssetHistoryStore', () => {
     expect(store.asset()).toBeNull();
   });
 
-  it('CA2, CA3: reads the asset and its first page for the routed id', async () => {
+  it('reads the asset and its first page for the routed id', async () => {
     await open(historyResponse());
 
     expect(getHistory$).toHaveBeenCalledWith(HISTORY_ACCOUNT.id);
@@ -65,7 +65,7 @@ describe('AssetHistoryStore', () => {
     expect(store.hasMore()).toBe(false);
   });
 
-  it('CA11: appends the next pages until the server says there are no more', async () => {
+  it('appends the next pages until the server says there are no more', async () => {
     await open(
       historyResponse({
         entries: HISTORY_ENTRIES.slice(0, 2),
@@ -110,7 +110,7 @@ describe('AssetHistoryStore', () => {
     expect(getHistory$).toHaveBeenCalledTimes(3);
   });
 
-  it('PUL-380: keeps the month-end projection of the first page when a later page loads', async () => {
+  it('keeps the month-end projection of the first page when a later page loads', async () => {
     await open(
       historyResponse({
         monthEndProjection: { month: 11, year: 2026, value: 8_000 },
@@ -133,7 +133,7 @@ describe('AssetHistoryStore', () => {
     expect(store.monthEndProjection()?.value).toBe(8_000);
   });
 
-  it('PUL-380: reads a missing projection as none', async () => {
+  it('reads a missing projection as none', async () => {
     await open(historyResponse());
 
     expect(store.monthEndProjection()).toBeNull();
@@ -153,7 +153,7 @@ describe('AssetHistoryStore', () => {
     expect(getHistory$).toHaveBeenCalledTimes(2);
   });
 
-  it('CA8, CA9: starts again from the new first page when the history moved', async () => {
+  it('starts again from the new first page when the history moved', async () => {
     await open(
       historyResponse({
         entries: HISTORY_ENTRIES.slice(0, 3),
@@ -226,7 +226,7 @@ describe('AssetHistoryStore', () => {
     expect(store.hasMore()).toBe(false);
   });
 
-  it('CA15: tells an unknown or archived asset apart from a failed load', async () => {
+  it('tells an unknown or archived asset apart from a failed load', async () => {
     getHistory$.mockReturnValueOnce(
       throwError(
         () => new ApiError('Not found', 'ERR_ASSET_NOT_FOUND', 404, undefined),

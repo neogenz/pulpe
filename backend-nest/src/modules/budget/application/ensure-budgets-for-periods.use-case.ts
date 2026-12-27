@@ -7,7 +7,7 @@ import type { EnsureBudgetsResult } from '../domain/budget.entity';
 
 /**
  * Resolves a budget for each requested period, creating the missing ones from
- * the user's default template (PUL-17 Lot A).
+ * the user's default template.
  *
  * All missing periods are created in one transaction (an existing period is
  * reused, never duplicated), kept OUTSIDE the spread fan-out's one so a fan-out

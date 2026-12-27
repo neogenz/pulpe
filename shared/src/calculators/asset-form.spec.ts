@@ -152,7 +152,7 @@ describe('draft', () => {
     ).toEqual({ name: 'Autre', value: 10 });
   });
 
-  it('CA10 opens on the value today, and saves nothing until it changes', () => {
+  it('opens on the value today, and saves nothing until it changes', () => {
     // Livret entered at 10 000, 500 checked since.
     const original = asset({ recordedValue: 10_000, latestValue: 10_500 });
     const draft = assetDraftFrom(original);
@@ -165,7 +165,7 @@ describe('draft', () => {
   });
 });
 
-describe('the setting « Compter dans mon budget du mois » (CA1, CA2, CA6)', () => {
+describe('the setting « Compter dans mon budget du mois »', () => {
   it('starts on yes and creates an account in the budget', () => {
     const draft = emptyAssetDraft('CHF');
 
@@ -197,7 +197,7 @@ describe('the setting « Compter dans mon budget du mois » (CA1, CA2, CA6)', ()
   });
 });
 
-describe('the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA11 to CA13)', () => {
+describe('the question « Cet argent est sur un de tes comptes ? »', () => {
   const martin = {
     ...emptyAssetDraft('CHF'),
     name: 'Chantier Martin',
@@ -256,7 +256,7 @@ describe('the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
   });
 });
 
-describe('« Son argent est sur » (PUL-388 A)', () => {
+describe('« Son argent est sur »', () => {
   const linked = accounts.map((account) =>
     account.id === DUPONT
       ? { ...account, holdingAccountId: COMPTE_COURANT }
@@ -398,7 +398,7 @@ describe('« Son argent est sur » (PUL-388 A)', () => {
   });
 });
 
-describe('« Cet argent compte-t-il déjà dans ton budget ? » and the holder at creation (PUL-393)', () => {
+describe('« Cet argent compte-t-il déjà dans ton budget ? » and the holder at creation', () => {
   const martin: AssetFormDraft = {
     ...emptyAssetDraft('CHF'),
     name: 'Chantier Martin',

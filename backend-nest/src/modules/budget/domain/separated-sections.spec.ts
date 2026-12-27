@@ -68,7 +68,7 @@ describe('separatedSections', () => {
   });
 });
 
-describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
+describe('earlierSeparatedMonths', () => {
   const budgets = [
     { id: 'oct', month: 10, year: 2026 },
     { id: 'sep', month: 9, year: 2026 },

@@ -40,7 +40,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     <h1>{{ 'auth.login.title' | transloco }}</h1>
     <button>{{ 'common.save' | transloco }}</button>
     <!-- With parameters -->
-    <p>{{ 'budget.payDayHint' | transloco: { day: selectedDay() } }}</p>
+    <p>{{ 'settings.payDayHintStandard' | transloco: { day: selectedDay() } }}</p>
   `,
 })
 ```
@@ -61,7 +61,7 @@ export class MyService {
   }
 
   getMessageWithParam(name: string): string {
-    return this.#transloco.translate('budget.checkLabel', { name });
+    return this.#transloco.translate('settings.tags.deleteMessage', { name });
   }
 }
 ```
@@ -83,8 +83,7 @@ Every spec already has the French catalogue, from `src/test-providers.ts`. Decla
     "signup": { "title": "...", "submit": "..." }
   },
   "budget": { "loadError": "..." },
-  "form": { "emailRequired": "..." },
-  "errors": { "generic": "..." }
+  "form": { "emailRequired": "..." }
 }
 ```
 

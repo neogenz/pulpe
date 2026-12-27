@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// What a followed account's typed amount checks among the separated accounts (PUL-388).
+/// What a followed account's typed amount checks among the separated accounts.
 @MainActor
 struct ReconcileHeldRowsTests {
     private static let now = Date(timeIntervalSince1970: 1_790_000_000)

@@ -4,7 +4,7 @@ import Testing
 
 /// Regression tests for `AppState.resolvePostAuthOrThrow(user:)`.
 ///
-/// Pins the contract introduced to fix the iOS post-PUL-132 bug where
+/// Pins the contract introduced to fix the iOS bug where
 /// `vault-status` 401 → `.unauthenticatedSessionExpired` left the LoginView
 /// mounted with the primary button stuck in a loading state — because
 /// `appState.login()` returned successfully even when post-auth determined

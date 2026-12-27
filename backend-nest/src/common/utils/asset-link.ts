@@ -23,9 +23,9 @@ export function assetIdPatchForKind(
 }
 
 /**
- * Create path (PUL-378, CA32): an account sent by the client wins, `null`
+ * Create path: an account sent by the client wins, `null`
  * included; absent, the default account applies, unless it is the asset the
- * line already feeds, draws from or repays (CA45, the CHECK would refuse it).
+ * line already feeds, draws from or repays (the CHECK would refuse it).
  * The default is read only when it may apply.
  */
 export async function accountIdForCreate(
@@ -50,7 +50,7 @@ const ASSET_LINK_DIRECTION_MESSAGE =
 /**
  * Refusals of the account link: the `enforce_account_link` trigger RAISEs this
  * message for an account that isn't the owner's, and the `*_account_not_asset`
- * CHECKs refuse the same asset as account and as `asset_id` (CA25).
+ * CHECKs refuse the same asset as account and as `asset_id`.
  */
 const ACCOUNT_LINK_DENIED_MESSAGE = 'Account access denied';
 const ACCOUNT_NOT_ASSET_CONSTRAINT = '_account_not_asset';

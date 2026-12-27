@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Cet argent est sur un de tes comptes ? » (PUL-393): a new separated account can take its money
+/// « Cet argent est sur un de tes comptes ? »: a new separated account can take its money
 /// from one of the budget's accounts, which then goes down by the same amount. Nothing is shown
 /// where the shared rule offers no account.
 struct AssetCreationSourceField: View {

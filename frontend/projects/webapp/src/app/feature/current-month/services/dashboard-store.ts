@@ -368,7 +368,7 @@ export class DashboardStore {
       this.budgetLines().some((line) => line.checkedAt != null),
   );
 
-  // PUL-306: a budget and nothing ever recorded on the account. The month's own
+  // A budget and nothing ever recorded on the account. The month's own
   // list is read too, so an entry the tracker never heard of still retires the
   // invitation.
   readonly isAwaitingFirstTransaction = computed<boolean>(

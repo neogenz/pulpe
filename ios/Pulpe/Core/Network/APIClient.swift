@@ -20,7 +20,7 @@ actor APIClient {
         self.baseURL = AppConfiguration.apiBaseURL
         self.decoder = Self.makeDecoder()
         self.encoder = Self.makeEncoder()
-        // SDK-owned session is the single source of truth (PUL-132).
+        // SDK-owned session is the single source of truth.
         // Reading from a separate keychain slot would race / drift with PulpeAuthStorage.
         self.authTokenProvider = {
             await AuthService.shared.getAccessToken()
@@ -289,7 +289,7 @@ actor APIClient {
             // A definitive 4xx from the auth server means the refresh token itself was
             // rejected — retrying can never succeed, so end the session instead of
             // looping on the network-error screen. Unconfirmed `sessionMissing`,
-            // URLError, 5xx, 408 and 429 stay retryable (PUL-278: no logout on
+            // URLError, 5xx, 408 and 429 stay retryable (no logout on
             // transient failures).
             if Self.isDefinitiveRefreshRejection(error) {
                 await invalidateSession()

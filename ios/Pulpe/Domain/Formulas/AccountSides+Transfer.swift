@@ -1,18 +1,18 @@
 import Foundation
 
-/// The sentence under « Vers » (CA4 to CA7).
+/// The sentence under « Vers ».
 enum TransferToHint: Equatable, Sendable {
     case noOtherInCurrency(SupportedCurrency)
     case separatedNotOffered
     case budgetNotOffered
 }
 
-/// The lists and choices of a transfer between accounts (PUL-393, PUL-396).
+/// The lists and choices of a transfer between accounts.
 ///
 /// MIROIR TS : `shared/src/calculators/account-sides.ts`. Toute modif ici se fait aussi là-bas,
 /// tests inclus, même commit (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
 extension AccountSides {
-    /// True when « De » and « Vers » sit on opposite sides (budget ↔ separated, PUL-396).
+    /// True when « De » and « Vers » sit on opposite sides (budget ↔ separated).
     static func isCrossSideTransfer(_ accounts: [Asset], fromId: String?, toId: String?) -> Bool {
         guard let fromId, let toId, fromId != toId,
               let from = accounts.first(where: { $0.id == fromId }),
@@ -21,7 +21,7 @@ extension AccountSides {
         return from.separatedFromBudget != to.separatedFromBudget
     }
 
-    /// « Noter un virement » on this account (CA1, CA5, CA7): an active own with another active own
+    /// « Noter un virement » on this account: an active own with another active own
     /// in its currency, any side.
     static func offersTransfer(_ accounts: [Asset], accountId: String) -> Bool {
         let active = accounts.filter { $0.archivedAt == nil && $0.direction == .own }
@@ -29,7 +29,7 @@ extension AccountSides {
         return active.contains { $0.id != accountId && $0.currency == account.currency }
     }
 
-    /// The sentence under « Vers » (CA4 to CA7), `nil` without one.
+    /// The sentence under « Vers », `nil` without one.
     static func transferToHint(_ accounts: [Asset], fromId: String?, allowCrossSide: Bool = false) -> TransferToHint? {
         guard let from = accounts.first(where: { $0.id == fromId }) else { return nil }
         let others = accounts.filter {
@@ -50,9 +50,9 @@ extension AccountSides {
     }
 
     // swiftlint:disable function_parameter_count
-    /// « Vers » after « De » changed: « De » picked as « Vers » swaps them (CA4), else the current
+    /// « Vers » after « De » changed: « De » picked as « Vers » swaps them, else the current
     /// « Vers » while the new list offers it (the stored one only while « De » is the stored
-    /// « De »), else the only account offered (CA2).
+    /// « De »), else the only account offered.
     static func keptTransferTo(
         _ accounts: [Asset],
         fromId: String?,

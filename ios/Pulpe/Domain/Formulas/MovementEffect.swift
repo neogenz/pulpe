@@ -1,6 +1,6 @@
 import Foundation
 
-/// The effect of a movement before it is saved (PUL-389): on « Disponible à dépenser », and on each
+/// The effect of a movement before it is saved: on « Disponible à dépenser », and on each
 /// account it moves when it touches a separated account or carries an account « d'en face ». The
 /// disponible comes from `BudgetFormulas` on the budget side of the month; an account's value from
 /// the value rules at the bottom of this file.

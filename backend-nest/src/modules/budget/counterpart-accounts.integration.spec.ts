@@ -1,6 +1,6 @@
 /**
- * PUL-392 (epic PUL-388) the counterpart of a prévision, on the ticket's data
- * set in the current budget month: « Compte courant » 5 000, « Livret » 10 000,
+ * The counterpart of a prévision, on this data set in the current budget
+ * month: « Compte courant » 5 000, « Livret » 10 000,
  * « Chantier Dupont » 20 000 and « Compte commun » 4 000 (both separated),
  * « Salaire » 6 000 on the Compte courant.
  */
@@ -61,7 +61,7 @@ const salaire: Line = {
   account_id: ids.courant,
 };
 
-describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
+describeWithDatabase('counterpart of a prévision', (db) => {
   const encryption = fakeEncryption();
 
   let client: DatabaseUser['client'];
@@ -159,7 +159,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     return months.get(budgetId)?.budgetLines ?? [];
   }
 
-  it('raises Compte commun by a Dépense « Versée sur » it, then lowers it by a Loyer (CA4)', async () => {
+  it('raises Compte commun by a Dépense « Versée sur » it, then lowers it by a Loyer', async () => {
     await setLines([
       salaire,
       {
@@ -215,7 +215,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     expect(error?.message).toContain('Asset direction does not match');
   });
 
-  it('puts 2 000 on Chantier Dupont from an Épargne (CA6)', async () => {
+  it('puts 2 000 on Chantier Dupont from an Épargne', async () => {
     await setLines([
       salaire,
       {
@@ -231,7 +231,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     expect(await value(ids.chantier)).toBe(22000);
   });
 
-  it('takes 3 000 off Chantier Dupont and puts it on Compte courant from a Revenu (CA7)', async () => {
+  it('takes 3 000 off Chantier Dupont and puts it on Compte courant from a Revenu', async () => {
     await setLines([
       {
         name: 'Retrait chantier',
@@ -247,7 +247,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     expect(await value(ids.courant)).toBe(8000);
   });
 
-  it('brings Chantier Dupont from -5 000 back to 0 with a Dépense « Versée sur » it (CA8)', async () => {
+  it('brings Chantier Dupont from -5 000 back to 0 with a Dépense « Versée sur » it', async () => {
     await setLines([
       {
         name: 'Charpente',
@@ -280,7 +280,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     expect(await value(ids.chantier)).toBe(0);
   });
 
-  it('copies both counterparts from the template and shows Compte commun at 4 600 (CA5)', async () => {
+  it('copies both counterparts from the template and shows Compte commun at 4 600', async () => {
     await ok(db.admin.from('monthly_budget').delete().eq('id', ids.budget));
     await db.insert(
       'template_line',
@@ -346,7 +346,7 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
     expect(available).toBe(4500);
   });
 
-  it('keeps the counterpart of a Dépense once Compte commun is back in the budget (CA14)', async () => {
+  it('keeps the counterpart of a Dépense once Compte commun is back in the budget', async () => {
     await ok(
       db.admin
         .from('asset')

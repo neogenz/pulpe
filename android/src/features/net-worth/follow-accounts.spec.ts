@@ -11,7 +11,7 @@ const PLAN: AccountLinkPlan = { links: ["a"], unlinks: ["b"] };
 
 beforeEach(() => jest.clearAllMocks());
 
-it("links and unlinks each account (CA9)", async () => {
+it("links and unlinks each account", async () => {
   await followAccounts(PLAN);
 
   expect(jest.mocked(updateAsset).mock.calls).toEqual([

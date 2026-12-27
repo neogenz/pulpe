@@ -54,7 +54,7 @@ beforeEach(() => {
   mockIsFlagOn = true;
 });
 
-describe("ExpenseSuggestion (CA10)", () => {
+describe("ExpenseSuggestion", () => {
   it("shows the sentence and converts on the button", async () => {
     const { view, onConvert } = await show();
 

@@ -144,7 +144,7 @@ class BudgetTagFilterDialog {
 }
 
 /**
- * Multi-select tag filter for the budget-details table/grid (PUL-18 PR4).
+ * Multi-select tag filter for the budget-details table/grid.
  * Mirrors `pulpe-budget-table-checked-filter` but allows selecting several tags;
  * the host filters rows to those carrying at least one selected tag.
  */

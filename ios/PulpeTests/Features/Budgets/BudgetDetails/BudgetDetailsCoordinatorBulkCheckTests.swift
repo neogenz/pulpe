@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression harness for PUL-259 — bulk-check ("check all") of a budget line's
+/// Bulk-check ("check all") of a budget line's
 /// transactions must surface a feedback toast when some server calls fail.
 ///
 /// Before the fix `checkAllAllocatedTransactions` set `hadFailure`, reloaded the

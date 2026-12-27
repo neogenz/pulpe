@@ -65,7 +65,7 @@ function build() {
 }
 
 describe('CreateTemplateUseCase', () => {
-  describe('account of an inline line (PUL-388)', () => {
+  describe('account of an inline line', () => {
     const inlineLine = (accountId: string) => ({
       name: 'Carreleur',
       amount: 3000,
@@ -255,7 +255,7 @@ describe('CreateTemplateUseCase', () => {
     expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
   });
 
-  describe('counterpart of an inline line (PUL-392)', () => {
+  describe('counterpart of an inline line', () => {
     const inlineLine = (assetId: string) => ({
       name: 'Courses',
       amount: 100,

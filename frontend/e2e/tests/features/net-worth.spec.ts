@@ -275,7 +275,7 @@ test.describe('Mon patrimoine', () => {
     await expect(page.getByTestId('asset-form-dialog')).toBeVisible();
   });
 
-  test('PUL-398: the default account is explained, set, removed and survives an archiving undone', async ({
+  test('the default account is explained, set, removed and survives an archiving undone', async ({
     authenticatedPage: page,
   }) => {
     const state = await mockAccountState(page, null);
@@ -283,7 +283,7 @@ test.describe('Mon patrimoine', () => {
     const row = (name: string) =>
       page.getByTestId('asset-row').filter({ hasText: name });
 
-    // CA28, CA29: menu entry, then the dialog, then the badge.
+    // Menu entry, then the dialog, then the badge.
     await row('UBS').getByTestId('asset-row-menu-button').click();
     await expect(page.getByTestId('asset-archive-hint')).toHaveText(
       'Ne compte plus dans ta fortune. Tu le retrouves dans Archives.',
@@ -300,7 +300,7 @@ test.describe('Mon patrimoine', () => {
     await expect(row('UBS').getByTestId('asset-default-chip')).toBeVisible();
     expect(state.defaultId).toBe(UBS_ID);
 
-    // CA30: the badge reopens the dialog; the menu no longer offers the removal.
+    // The badge reopens the dialog; the menu no longer offers the removal.
     await row('UBS').getByTestId('asset-row-menu-button').click();
     await expect(page.getByTestId('asset-default-action')).toBeHidden();
     await page.keyboard.press('Escape');
@@ -313,7 +313,7 @@ test.describe('Mon patrimoine', () => {
     await page.getByTestId('default-account-cancel-button').click();
     await expect(row('UBS').getByTestId('asset-default-chip')).toBeVisible();
 
-    // CA32: archive the default account, then undo: the role comes back.
+    // Archive the default account, then undo: the role comes back.
     await row('UBS').getByTestId('asset-row-menu-button').click();
     await page.getByTestId('asset-archive-action').click();
     await expect(page.getByText('UBS est dans les archives.')).toBeVisible();
@@ -323,7 +323,7 @@ test.describe('Mon patrimoine', () => {
     expect(state.defaultId).toBe(UBS_ID);
     expect(state.archived.size).toBe(0);
 
-    // CA30: removing keeps the account, loses the badge.
+    // Removing keeps the account, loses the badge.
     await row('UBS').getByTestId('asset-default-chip').click();
     await page.getByTestId('default-account-confirm-button').click();
     await expect(page.getByTestId('asset-default-chip')).toBeHidden();

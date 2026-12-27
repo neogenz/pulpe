@@ -82,7 +82,7 @@ describe('TransactionApi', () => {
     },
   );
 
-  // PUL-378 CA44: an absent key lets the server apply the default account, so
+  // An absent key lets the server apply the default account, so
   // the reconciliation gap's explicit null must survive request validation.
   it('should keep an explicit null account in the POST body', () => {
     service

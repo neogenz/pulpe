@@ -171,7 +171,7 @@ describe('PreviewTransactionImportUseCase', () => {
     expect(repo.insertAll).not.toHaveBeenCalled();
   });
 
-  it('suggests a Prévision per new operation and says why (CA4)', async () => {
+  it('suggests a Prévision per new operation and says why', async () => {
     const { previewImport } = setup();
 
     const { preview: result } = await previewImport.execute(
@@ -192,7 +192,7 @@ describe('PreviewTransactionImportUseCase', () => {
     ]);
   });
 
-  // CA12, CA23: the separated account's name reaches the preview.
+  // The separated account's name reaches the preview.
   it('hands the name of a separated account to the preview', async () => {
     const carreleur: TransactionImportBudgetLine = {
       id: 'a5555555-5555-4555-8555-555555555555',
@@ -346,7 +346,7 @@ describe('ConfirmTransactionImportUseCase', () => {
     expect(ctx.recalculation.recalculate).toHaveBeenCalledWith([BUDGET_ID]);
   });
 
-  it('attaches and checks only the decisions the user sent (CA5, CA6)', async () => {
+  it('attaches and checks only the decisions the user sent', async () => {
     ctx = setup();
     const result = await ctx.confirm.execute(
       sample,
@@ -385,7 +385,7 @@ describe('ConfirmTransactionImportUseCase', () => {
     });
   });
 
-  // CA32: free Réels of an import take the default account; CA4: attached
+  // Free Réels of an import take the default account; attached
   // ones follow their Prévision, the repository writes no account on them.
   it('hands the default account to the batch for its free Réels', async () => {
     const compteCourantId = 'c0000000-0000-4000-8000-000000000001';

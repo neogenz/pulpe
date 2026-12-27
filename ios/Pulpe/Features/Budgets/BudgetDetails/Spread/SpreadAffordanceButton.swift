@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PUL-17 — the "Prévision lissée → voir les mois" affordance of the budget-line detail page.
+/// The "Prévision lissée → voir les mois" affordance of the budget-line detail page.
 /// The caller provides the action (it owns the router + the spread group id).
 struct SpreadAffordanceButton: View {
     let kind: TransactionKind

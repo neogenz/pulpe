@@ -375,7 +375,7 @@ export class NetWorthAssetRow {
           ?.name
       : null,
   );
-  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
+  /** The account new movements start on: shows the badge and flips the menu entry. */
   protected readonly isDefault = computed(
     () => this.asset().id === this.#defaultAccountId(),
   );

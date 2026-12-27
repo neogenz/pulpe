@@ -12,7 +12,7 @@ import type { SavingsGoalProgressComputation } from '../domain/savings-goal.enti
 import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /**
- * Progression d'un objectif (PUL-8 + PUL-12) — les 11 formules de docs/SAVINGS.md
+ * Progression d'un objectif — les 11 formules de docs/SAVINGS.md
  * §4 et §10.2 plus la timeline mensuelle (ancrage → cible).
  *
  * Le repo fournit la cible et les contributions DÉCHIFFRÉES ; le calcul est
@@ -42,7 +42,7 @@ export class GetSavingsGoalProgressUseCase {
     const input = {
       ...toProgressInput(ledger, user.payDayOfMonth),
       materializedPeriods,
-      // PUL-316 — combler un trou ne recopie plus une ligne du Mois Type : il
+      // Combler un trou ne recopie plus une ligne du Mois Type : il
       // crée la prévision liée directement. Seul le modèle par défaut reste
       // nécessaire, pour matérialiser le budget du mois absent — l'horizon
       // cible est vérifié par le calculateur lui-même (via targetDate), pas

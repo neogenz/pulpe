@@ -91,7 +91,7 @@ describe('ResetBudgetLineFromTemplateUseCase', () => {
     );
   });
 
-  it('takes back the account of its template line (CA31)', async () => {
+  it('takes back the account of its template line', async () => {
     const { mockRepo, mockTemplateRepo, useCase } = build();
 
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';

@@ -16,7 +16,7 @@ export interface SavingsGoalWithdrawalsReadModel {
 }
 
 /**
- * Le suivi des retraits d'un objectif (PUL-329) : Prévisions, progression de
+ * Le suivi des retraits d'un objectif : Prévisions, progression de
  * leur réalisation et historique des Réels du plus récent au plus ancien.
  */
 @Injectable()

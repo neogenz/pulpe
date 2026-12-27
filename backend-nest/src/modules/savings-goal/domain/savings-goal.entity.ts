@@ -66,7 +66,7 @@ export interface SavingsGoalProgressComputation {
   months: SavingsPlanTimelineMonth[];
 }
 
-/** One line-scoped month adjustment of an applied plan (PUL-12, §4.3). */
+/** One line-scoped month adjustment of an applied plan (§4.3). */
 export type SavingsGoalPlanMonthAdjustment =
   SavingsGoalPlanApply['monthAdjustments'][number];
 
@@ -76,7 +76,7 @@ export type SavingsGoalPlanWithdrawalAdjustment = NonNullable<
 >[number];
 
 /**
- * Result of applying a plan (PUL-12). `updatedLines` are the decrypted budget
+ * Result of applying a plan. `updatedLines` are the decrypted budget
  * lines the RPC rewrote; `touchedBudgetIds` drives the post-commit recalc.
  */
 export interface SavingsGoalPlanApplyResult {
@@ -85,7 +85,7 @@ export interface SavingsGoalPlanApplyResult {
 }
 
 /**
- * Result of applying a generation-stop decision (PUL-285 CA5). `affectedLineIds`
+ * Result of applying a generation-stop decision. `affectedLineIds`
  * are the frozen or removed budget lines; `touchedBudgetIds` drives the
  * post-commit recalc.
  */

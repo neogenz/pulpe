@@ -50,7 +50,7 @@ function createMockTransloco(): TranslocoService {
 describe('computeEnvelopeSnackbarMessage', () => {
   const transloco = createMockTransloco();
 
-  it('AC1 — returns null when checkedAt is null (unchecked)', () => {
+  it('returns null when checkedAt is null (unchecked)', () => {
     const budgetLine = makeBudgetLine({ checkedAt: null });
 
     const result = computeEnvelopeSnackbarMessage(
@@ -65,25 +65,25 @@ describe('computeEnvelopeSnackbarMessage', () => {
   });
 
   it.each([
-    ['AC2, AC3: nothing spent yet', [], 'Pointé · 408 CHF'],
-    ['AC2, AC3: 123 of 408 spent', [{ amount: 123 }], 'Pointé · 408 CHF'],
+    ['nothing spent yet', [], 'Pointé · 408 CHF'],
+    ['123 of 408 spent', [{ amount: 123 }], 'Pointé · 408 CHF'],
     [
-      'AC3: exactly the envelope spent',
+      'exactly the envelope spent',
       [{ amount: 200 }, { amount: 208 }],
       'Pointé · 408 CHF',
     ],
     [
-      'AC3: 1574 of 408 spent',
+      '1574 of 408 spent',
       [{ amount: 800 }, { amount: 774 }],
       'Pointé · 1’574 CHF — 408 CHF prévus',
     ],
     [
-      'AC3: a few cents over the envelope',
+      'a few cents over the envelope',
       [{ amount: 200.1 }, { amount: 208.2 }],
       'Pointé · 408.30 CHF — 408 CHF prévus',
     ],
     [
-      'AC4: an income is not spending',
+      'an income is not spending',
       [{ amount: 200 }, { amount: 5000, kind: 'income' as const }],
       'Pointé · 408 CHF',
     ],
@@ -108,7 +108,7 @@ describe('computeEnvelopeSnackbarMessage', () => {
   it.each([
     ['over the envelope', 100, [150], 'Pointé · 150 € — 100 € prévus'],
     ['within the envelope', 234, [], 'Pointé · 234 €'],
-  ])('CA3: writes euros with their symbol, %s', (_, amount, spent, message) => {
+  ])('writes euros with their symbol, %s', (_, amount, spent, message) => {
     const budgetLine = makeBudgetLine({ amount });
 
     expect(
@@ -141,20 +141,15 @@ describe('computeTransactionSnackbarMessage', () => {
   const transloco = createMockTransloco();
 
   it.each([
-    ['AC5: nothing when unpointed', { checkedAt: null }, 'CHF', null],
+    ['nothing when unpointed', { checkedAt: null }, 'CHF', null],
+    ['the amount when pointed', { amount: 150 }, 'CHF', 'Pointé · 150 CHF'],
     [
-      'AC5: the amount when pointed',
-      { amount: 150 },
-      'CHF',
-      'Pointé · 150 CHF',
-    ],
-    [
-      'AC6: the absolute amount, with its cents',
+      'the absolute amount, with its cents',
       { amount: -42.5 },
       'CHF',
       'Pointé · 42.50 CHF',
     ],
-    ['CA3: euros with their symbol', { amount: 234 }, 'EUR', 'Pointé · 234 €'],
+    ['euros with their symbol', { amount: 234 }, 'EUR', 'Pointé · 234 €'],
   ] as const)('says %s', (_, movement, currency, message) => {
     const transaction = makeTransaction(movement);
 
@@ -172,7 +167,7 @@ describe('computeTransactionSnackbarMessage', () => {
 describe('computeSpreadSnackbarMessage', () => {
   // Uses the REAL fr.json via provideTranslocoForTest (not a mock that echoes the
   // key) so a missing translation surfaces as the raw key and fails the test.
-  // Guards PUL-17: the spread success toast i18n keys must exist and interpolate.
+  // The spread success toast keys must exist and interpolate.
   let transloco: TranslocoService;
 
   beforeEach(() => {

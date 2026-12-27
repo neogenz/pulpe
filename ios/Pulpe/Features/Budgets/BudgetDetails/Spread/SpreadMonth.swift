@@ -1,6 +1,6 @@
 import Foundation
 
-/// A concrete `{year, month}` target inside a spread window (PUL-17).
+/// A concrete `{year, month}` target inside a spread window.
 /// Identifiable by its sortable ordinal so the grid keeps stable identity.
 struct SpreadMonth: Identifiable, Hashable, Sendable {
     let year: Int

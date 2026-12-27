@@ -22,10 +22,10 @@ import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { settled } from '@app/testing/settled';
 
 /**
- * PUL-361 — "Supprimer ce mois". The store owns the future-month gate and the
+ * "Supprimer ce mois". The store owns the future-month gate and the
  * order of the cache work around a delete, so these run the real store.
  */
-describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
+describe('BudgetDetailsStore — delete a future month', () => {
   const VIEWED_ID = 'budget-viewed';
   const OTHER_ID = 'budget-other';
 

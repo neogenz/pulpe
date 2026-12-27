@@ -10,7 +10,7 @@ import {
 
 const ASSET = '8a0f6c80-1234-4e5f-89ab-444444444444';
 
-describe('accountIdForCreate (CA32 priority, CA45)', () => {
+describe('accountIdForCreate', () => {
   const COMPTE = 'compte-courant';
   const LIVRET = 'livret';
   const defaultIs = (id: string | null) => async () => id;
@@ -24,7 +24,7 @@ describe('accountIdForCreate (CA32 priority, CA45)', () => {
     );
   });
 
-  it('keeps an explicit null without account (CA32, CA44)', async () => {
+  it('keeps an explicit null without account', async () => {
     expect(await accountIdForCreate(null, null, noRead)).toBeNull();
   });
 
@@ -38,7 +38,7 @@ describe('accountIdForCreate (CA32 priority, CA45)', () => {
     ).toBeNull();
   });
 
-  it('skips the default when it is the asset the line feeds (CA45)', async () => {
+  it('skips the default when it is the asset the line feeds', async () => {
     expect(
       await accountIdForCreate(undefined, LIVRET, defaultIs(LIVRET)),
     ).toBeNull();
@@ -132,7 +132,7 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
     expect(refusal.code).toBe('ERR_ASSET_NOT_FOUND');
   });
 
-  it('maps the same asset as account and link to 400 (CA25)', () => {
+  it('maps the same asset as account and link to 400', () => {
     const refusal = catchRefusal({
       code: '23514',
       message:

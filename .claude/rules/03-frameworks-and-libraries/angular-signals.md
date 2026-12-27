@@ -93,7 +93,6 @@ to read. The webapp is near-unanimous: a `templateUrl` is the rare exception.
 | Don't                                                | Do                                                                   |
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | `effect(() => this.b.set(this.a()))` in one class    | `b = computed(() => this.a())` or `b = linkedSignal(() => this.a())` |
-| `signal.mutate(arr => arr.push(x))`                  | `signal.update(arr => [...arr, x])`                                  |
 | Read signal in constructor before init               | `afterNextRender()` or `effect()`                                    |
 | `toSignal()` without `initialValue` when sync needed | Provide `initialValue` or handle `undefined`                         |
 | Subscribe in a component without cleanup             | `takeUntilDestroyed()` or `toSignal()`                               |

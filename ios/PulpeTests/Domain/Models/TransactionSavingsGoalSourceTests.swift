@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// How a transaction carries the savings goal that funded it (PUL-329): what the
+/// How a transaction carries the savings goal that funded it: what the
 /// wire may or may not send, what survives a toggle, and what the two fields mean
 /// once read together.
 @MainActor
@@ -96,7 +96,7 @@ struct TransactionSavingsGoalSourceTests {
         #expect(plain?["sourceSavingsGoalId"] == nil)
     }
 
-    // MARK: - Source of an income (PUL-329)
+    // MARK: - Source of an income
 
     @Test("a surviving goal reads as an active source")
     func source_activeWhenTheGoalStillExists() {

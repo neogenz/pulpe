@@ -71,7 +71,7 @@ describe('buildSavingsGoalCreate', () => {
     expect(() => buildSavingsGoalCreate({ ...baseValue, name: '' })).toThrow();
   });
 
-  it('carries monthlyContribution when the decompose option is active (PUL-285 CA6)', () => {
+  it('carries monthlyContribution when the decompose option is active', () => {
     expect(buildSavingsGoalCreate(baseValue, 250.5)).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,
@@ -93,7 +93,7 @@ describe('buildSavingsGoalCreate', () => {
     expect(buildSavingsGoalCreate(baseValue, 0)).toEqual(expected);
   });
 
-  it('carries initialAmount when positive (PUL-293)', () => {
+  it('carries initialAmount when positive', () => {
     expect(
       buildSavingsGoalCreate({ ...baseValue, initialAmount: '5000' }),
     ).toEqual({
@@ -157,7 +157,7 @@ describe('buildSavingsGoalUpdate', () => {
     });
   });
 
-  it('accepts an explicit past target date on update (no refine — D1 "repousser la date")', () => {
+  it('accepts an explicit past target date on update (no refine: an overdue goal can be postponed)', () => {
     expect(
       buildSavingsGoalUpdate(
         { ...baseValue, targetDate: PAST_DATE },
@@ -192,7 +192,7 @@ describe('buildSavingsGoalUpdate', () => {
     expect(dto).toEqual({ status: 'COMPLETED' });
   });
 
-  it('omits initialAmount when unchanged (PUL-293)', () => {
+  it('omits initialAmount when unchanged', () => {
     const original = storedGoal({ initialAmount: 5000 });
 
     const dto = buildSavingsGoalUpdate(
@@ -237,7 +237,7 @@ describe('buildSavingsGoalUpdate', () => {
     });
   });
 
-  it('leaves a never-set initial amount alone when the field stays empty (PUL-293)', () => {
+  it('leaves a never-set initial amount alone when the field stays empty', () => {
     const original = storedGoal();
 
     const dto = buildSavingsGoalUpdate(

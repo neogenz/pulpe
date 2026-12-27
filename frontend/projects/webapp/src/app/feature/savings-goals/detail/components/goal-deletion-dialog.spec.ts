@@ -226,7 +226,7 @@ describe('GoalDeletionDialog', () => {
     expect(list.nativeElement.className).toContain('overflow-y-auto');
   });
 
-  describe('withdrawals kept by every mode (PUL-329)', () => {
+  describe('withdrawals kept by every mode', () => {
     const LONG_NAME =
       'Apport pour la rénovation complète de la cuisine et de la salle de bain';
 

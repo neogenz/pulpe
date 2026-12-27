@@ -1,7 +1,7 @@
 ---
-description: "TypeScript class member conventions and patterns"
+description: "Class members and import paths of the web app"
 paths:
-  - "**/*.ts"
+  - "frontend/**/*.ts"
 ---
 
 # Coding Rules

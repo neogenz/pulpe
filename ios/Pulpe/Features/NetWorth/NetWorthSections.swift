@@ -100,7 +100,7 @@ struct NetWorthSections: Equatable {
 enum NetWorthBadge: Equatable {
     case overdraft
     case excluded
-    /// Its movements stay out of « Disponible à dépenser » (PUL-389).
+    /// Its movements stay out of « Disponible à dépenser ».
     case separated
 }
 

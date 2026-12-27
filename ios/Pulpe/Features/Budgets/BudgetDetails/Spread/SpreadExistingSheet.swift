@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PUL-17 v1.1 — "lisser une dépense existante" sheet (total-preserving).
+/// "lisser une dépense existante" sheet (total-preserving).
 ///
 /// The source total is LOCKED (read-only): the user picks the end month + the
 /// months to skip, and `T` is redistributed into `T/N` via the calculator's

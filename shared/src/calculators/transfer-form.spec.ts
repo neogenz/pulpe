@@ -67,7 +67,7 @@ const stored: AssetTransfer = {
   isCreation: false,
 };
 
-describe('a new transfer (PUL-393 CA2)', () => {
+describe('a new transfer', () => {
   it('starts on the account it was noted from, Vers prefilled when only one other account shares its currency', () => {
     const draft = newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now);
 
@@ -94,7 +94,7 @@ describe('a new transfer (PUL-393 CA2)', () => {
     });
   });
 
-  it('CA10 sends the start of a past day in local time', () => {
+  it('sends the start of a past day in local time', () => {
     const draft = {
       ...newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now),
       amount: 600,
@@ -107,7 +107,7 @@ describe('a new transfer (PUL-393 CA2)', () => {
   });
 });
 
-describe('the instant of a day (CA10)', () => {
+describe('the instant of a day', () => {
   it('is nothing for today, whatever the hour', () => {
     expect(transferInstant(new Date(2026, 10, 12, 0, 5), now)).toBeNull();
   });
@@ -119,7 +119,7 @@ describe('the instant of a day (CA10)', () => {
   });
 });
 
-describe('changing « De » (CA4, CA7)', () => {
+describe('changing « De »', () => {
   it('swaps the two accounts when De takes the Vers', () => {
     const draft = changeTransferTo(
       newTransferDraft(accounts, COMPTE_COURANT, now),
@@ -188,7 +188,7 @@ describe('what can be saved', () => {
   });
 });
 
-describe('editing a transfer (CA8)', () => {
+describe('editing a transfer', () => {
   const draft = storedTransferDraft(stored);
 
   it('sends the amount alone when only it changed', () => {
@@ -222,7 +222,7 @@ describe('editing a transfer (CA8)', () => {
     ).toEqual({ transferredAt: null });
   });
 
-  it('CA14 sends only the amount of a creation line', () => {
+  it('sends only the amount of a creation line', () => {
     const line = { ...stored, isCreation: true };
 
     expect(
@@ -263,7 +263,7 @@ describe('editing a transfer (CA8)', () => {
   });
 });
 
-describe('cross-side transfers (Budget ↔ Separated, PUL-396)', () => {
+describe('cross-side transfers (Budget ↔ Separated)', () => {
   const LABELS: Record<string, string> = {
     'netWorth.transfer.label.to': 'Virement vers ',
     'netWorth.transfer.label.from': 'Virement de ',

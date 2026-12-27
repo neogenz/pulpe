@@ -248,7 +248,7 @@ it("closes on « Compris » without opening the form when accounts exist", async
   expect(view.queryByText("asset-form")).toBeNull();
 });
 
-describe("the default account from « Mon patrimoine » (PUL-378)", () => {
+describe("the default account from « Mon patrimoine »", () => {
   const compteCourant = contractAssets()[0];
   const revolut = contractAssets()[1];
   const assets = contractAssets().slice(0, 2);
@@ -263,7 +263,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     });
   });
 
-  it("CA47 takes the first element as default after the dialog, then lets it go", async () => {
+  it("takes the first element as default after the dialog, then lets it go", async () => {
     const view = await renderTab();
     await fireEvent.press(view.getByTestId("row-default"));
     expect(mockUpdateSettings.mutate).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     expect(revolut.id).not.toBe(compteCourant.id);
   });
 
-  it("CA35 reads the setting again once an element is archived", async () => {
+  it("reads the setting again once an element is archived", async () => {
     const view = await renderTab();
     let land = () => {};
     mockUpdateAsset.mutateAsync.mockReturnValueOnce(
@@ -307,7 +307,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
   });
 });
 
-it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async () => {
+it("opens « Noter un virement » on the account of the row", async () => {
   mockHasSeenIntro = true;
   const assets = contractAssets().slice(0, 2);
   serve({
@@ -322,7 +322,7 @@ it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async 
   expect(view.getByText(`transfer-sheet:${assets[0].id}`)).toBeTruthy();
 });
 
-it("PUL-396 renders NetWorthSkeleton with progressbar role during initial load", async () => {
+it("renders NetWorthSkeleton with progressbar role during initial load", async () => {
   jest.mocked(useNetWorth).mockReturnValue({
     isPending: true,
     data: undefined,

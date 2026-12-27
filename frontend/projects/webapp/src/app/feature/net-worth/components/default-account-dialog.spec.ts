@@ -36,7 +36,7 @@ describe('DefaultAccountDialog', () => {
     TestBed.resetTestingModule();
   });
 
-  it('CA29: says what the default account does, word for word', () => {
+  it('says what the default account does, word for word', () => {
     render('set');
 
     expect(text('default-account-explanation')).toBe(
@@ -44,7 +44,7 @@ describe('DefaultAccountDialog', () => {
     );
   });
 
-  it('CA29: the illustration is hidden from assistive tech and already shows « Payé depuis » filled with the account', () => {
+  it('the illustration is hidden from assistive tech and already shows « Payé depuis » filled with the account', () => {
     render('set');
 
     const illustration = byTestId('default-account-illustration')!;
@@ -58,7 +58,7 @@ describe('DefaultAccountDialog', () => {
     expect(text('default-account-field')).toBe('Compte courant');
   });
 
-  it('CA29: in set mode the primary button is « Utiliser par défaut » and confirms with true', () => {
+  it('in set mode the primary button is « Utiliser par défaut » and confirms with true', () => {
     render('set');
 
     expect(text('default-account-confirm-button')).toBe('Utiliser par défaut');
@@ -66,7 +66,7 @@ describe('DefaultAccountDialog', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
-  it('CA30: in unset mode the primary button is « Ne plus utiliser par défaut »', () => {
+  it('in unset mode the primary button is « Ne plus utiliser par défaut »', () => {
     render('unset');
 
     expect(text('default-account-confirm-button')).toBe(
@@ -74,7 +74,7 @@ describe('DefaultAccountDialog', () => {
     );
   });
 
-  it('CA29: « Annuler » closes with nothing', () => {
+  it('« Annuler » closes with nothing', () => {
     render('set');
 
     expect(text('default-account-cancel-button')).toBe('Annuler');

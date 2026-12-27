@@ -1,6 +1,6 @@
 /**
- * PUL-391 (epic PUL-388) what the apps read once a comparison no longer counts
- * separated money, against local Supabase, on the ticket's data set: the 24
+ * What the apps read once a comparison no longer counts separated money,
+ * against local Supabase, on this data set: the 24
  * November, « Compte pro » (default, followed, 5 000), « Chantier Dupont »
  * (separated, 20 000) and « Compte commun » (separated, 3 000), entered on the
  * 10th; November holds Salaire 5 000 checked on the 5th on Compte pro, so its
@@ -55,7 +55,7 @@ const ids = {
 };
 
 describeWithDatabase(
-  'a comparison that does not count separated money (PUL-391)',
+  'a comparison that does not count separated money',
   (db) => {
     const encryption = fakeEncryption();
 
@@ -263,7 +263,7 @@ describeWithDatabase(
 
     afterAll(() => void setSystemTime());
 
-    it('starts as the ticket says: Compte pro 5 000, Chantier 20 000, Compte commun 3 000, checked balance 5 000', async () => {
+    it('starts on Compte pro 5 000, Chantier 20 000, Compte commun 3 000, checked balance 5 000', async () => {
       expect(await values()).toEqual({
         'Compte pro': 5000,
         'Chantier Dupont': 20000,
@@ -272,7 +272,7 @@ describeWithDatabase(
       expect((await november()).checked).toBe(5000);
     });
 
-    it('refuses to follow Chantier or to create a followed separated account, and writes nothing (CA1)', async () => {
+    it('refuses to follow Chantier or to create a followed separated account, and writes nothing', async () => {
       await expect(
         update.execute(ids.chantier, { inPulpe: true }, authUser),
       ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
@@ -297,13 +297,13 @@ describeWithDatabase(
       ).toEqual(['Chantier Dupont', 'Compte commun', 'Compte pro']);
     });
 
-    it('ends a comparison by following Compte pro only: its 5 000 stays (CA9)', async () => {
+    it('ends a comparison by following Compte pro only: its 5 000 stays', async () => {
       await update.execute(ids.comptePro, { inPulpe: true }, authUser);
 
       expect((await values())['Compte pro']).toBe(5000);
     });
 
-    it('moves Chantier to 15 000, then 12 000, and nothing on the budget side (CA5, CA8)', async () => {
+    it('moves Chantier to 15 000, then 12 000, and nothing on the budget side', async () => {
       await createTransaction.execute(
         {
           budgetId: ids.november,
@@ -343,12 +343,12 @@ describeWithDatabase(
       expect((await values())['Compte pro']).toBe(3500);
       expect((await november()).checked).toBe(3500);
 
-      // Unchecked again, so the next cases start from the ticket's 5 000.
+      // Unchecked again, so the next cases start from 5 000.
       await toggleLine.execute(ids.loyer, authUser);
       expect((await values())['Compte pro']).toBe(5000);
     });
 
-    it('leaves a gap sent with « Aucun » without account: Compte pro stays 5 000 (CA10, apps v0.67.0)', async () => {
+    it('leaves a gap sent with « Aucun » without account: Compte pro stays 5 000 (apps v0.67.0)', async () => {
       const before = await november();
 
       const gap = await noteGap(null);
@@ -358,7 +358,7 @@ describeWithDatabase(
       expect((await november()).available).toBe(before.available - 60);
     });
 
-    it('leaves a gap without account when there is no default account: Compte pro stays 5 000 (CA10)', async () => {
+    it('leaves a gap without account when there is no default account: Compte pro stays 5 000', async () => {
       await ok(
         db.admin.from('user_default_account').delete().eq('user_id', userId),
       );
@@ -373,7 +373,7 @@ describeWithDatabase(
       expect((await values())['Compte pro']).toBe(5000);
     });
 
-    it('puts the gap of 60 sent without account on Compte pro: 4 940, available −60 (CA10)', async () => {
+    it('puts the gap of 60 sent without account on Compte pro: 4 940, available −60', async () => {
       const before = await november();
 
       const gap = await noteGap();
@@ -383,7 +383,7 @@ describeWithDatabase(
       expect((await november()).available).toBe(before.available - 60);
     });
 
-    it('counts the gap once when an app installed before PUL-378 then records the typed 24 940', async () => {
+    it('counts the gap once when an app that knows no account link then records the typed 24 940', async () => {
       await recordSnapshots.execute(
         { items: [{ assetId: ids.comptePro, value: 24940 }] },
         authUser,
@@ -392,7 +392,7 @@ describeWithDatabase(
       expect((await values())['Compte pro']).toBe(24940);
     });
 
-    it('recomputes the past months when Compte pro is separated, stops following it, and does not follow it back (PUL-391 CA1)', async () => {
+    it('recomputes the past months when Compte pro is separated, stops following it, and does not follow it back', async () => {
       const past = [ids.september, ids.october];
       await db.insert(
         'monthly_budget',
@@ -446,7 +446,7 @@ describeWithDatabase(
       expect(await endingBalances(past)).toEqual(['enc:-1500', 'enc:-1500']);
     });
 
-    it('links Chantier Dupont to the account its money is on, lists it, then clears it (PUL-391)', async () => {
+    it('links Chantier Dupont to the account its money is on, lists it, then clears it', async () => {
       const linked = await update.execute(
         ids.chantier,
         { holdingAccountId: ids.comptePro },
@@ -470,7 +470,7 @@ describeWithDatabase(
       expect((await listedLinks())['Chantier Dupont']).toBeNull();
     });
 
-    it('keeps the link on a rename once the account holding the money is archived (PUL-391)', async () => {
+    it('keeps the link on a rename once the account holding the money is archived', async () => {
       await update.execute(
         ids.chantier,
         { holdingAccountId: ids.comptePro },

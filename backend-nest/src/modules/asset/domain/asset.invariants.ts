@@ -32,7 +32,7 @@ export class AssetInvariants {
     }
   }
 
-  /** A transfer is noted once done: its instant is never in the future (CA10). */
+  /** A transfer is noted once done: its instant is never in the future. */
   static validateTransferredAt(transferredAt: string | null | undefined): void {
     if (transferredAt && Date.parse(transferredAt) > Date.now()) {
       throw new BusinessException(ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION, {

@@ -17,7 +17,7 @@ struct OnboardingStateTests {
 
     /// Combined charge + saving suggestions for tests that exercise toggle/identity
     /// behaviour independent of currency. Uses `.chf` as the canonical reference —
-    /// saving labels differ by currency (PUL-119) but UUID + amount (the only things
+    /// saving labels differ by currency but UUID + amount (the only things
     /// these tests assert on) are identical across variants.
     private static let allSuggestions: [OnboardingTransaction] =
         OnboardingState.chargeSuggestions + OnboardingState.savingSuggestions(for: .chf)
@@ -665,7 +665,7 @@ struct OnboardingStateTests {
         #expect(properties["suggestion_name"] as? String == sent)
     }
 
-    /// PUL-119: the retirement-pillar saving suggestion is labelled per currency —
+    /// The retirement-pillar saving suggestion is labelled per currency —
     /// Swiss users see "3e pilier", others "Épargne retraite". UUID + amount are
     /// identical so chip identity stays currency-agnostic (see `isKnownSuggestion`).
     @Test
@@ -957,7 +957,7 @@ struct OnboardingStateTests {
         #expect(state.currency == .eur)
     }
 
-    /// PUL-100 parity with the webapp `onCurrencyChange`: health insurance is a
+    /// Parity with the webapp `onCurrencyChange`: health insurance is a
     /// CHF-only onboarding line. Switching to EUR must drop any entered amount so
     /// a value typed in CHF can't silently leak into a French budget where the
     /// field is hidden.

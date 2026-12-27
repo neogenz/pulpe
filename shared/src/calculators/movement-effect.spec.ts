@@ -12,7 +12,7 @@ import {
   type MovementEffectInput,
 } from './movement-effect.js';
 
-// The ticket's data set (PUL-389), the same in MovementEffectTests.swift: we
+// The data set, the same in MovementEffectTests.swift: we
 // are on 12 November, every account was last entered on 1 November, and the
 // November budget holds a Salaire of 6 000 on Compte courant.
 const ENTRY = '2026-11-01T08:00:00.000Z';
@@ -140,7 +140,7 @@ function effect(
 const UNMOVED = { before: 6000, after: 6000, delta: 0 };
 
 describe('movementEffect', () => {
-  it('CA24: Courses 80 on Compte courant lowers the disponible, no account line', () => {
+  it('Courses 80 on Compte courant lowers the disponible, no account line', () => {
     expect(effect({ after: expense(80, 'compte-courant') })).toEqual({
       available: { before: 6000, after: 5920, delta: -80 },
       accounts: [],
@@ -148,7 +148,7 @@ describe('movementEffect', () => {
     });
   });
 
-  it('CA24: on Chantier Dupont, only the account moves', () => {
+  it('on Chantier Dupont, only the account moves', () => {
     expect(effect({ after: expense(80, 'chantier-dupont') })).toEqual({
       available: UNMOVED,
       accounts: [
@@ -165,7 +165,7 @@ describe('movementEffect', () => {
     });
   });
 
-  it('CA25: an unchecked Carreleur announces the account once checked', () => {
+  it('an unchecked Carreleur announces the account once checked', () => {
     const result = effect({
       after: {
         type: 'budgetLine',
@@ -183,7 +183,7 @@ describe('movementEffect', () => {
     ).toEqual([[20000, 17000]]);
   });
 
-  it('CA27: moving Menuisier to Compte courant moves the disponible and both accounts', () => {
+  it('moving Menuisier to Compte courant moves the disponible and both accounts', () => {
     const menuisier = real('menuisier', {
       amount: 5000,
       accountId: 'chantier-dupont',
@@ -214,7 +214,7 @@ describe('movementEffect', () => {
     ]);
   });
 
-  it('CA12: a real of 1 000 attached to Carreleur moves Chantier Dupont only', () => {
+  it('a real of 1 000 attached to Carreleur moves Chantier Dupont only', () => {
     const carreleur = line('carreleur', {
       amount: 3000,
       accountId: 'chantier-dupont',
@@ -235,14 +235,14 @@ describe('movementEffect', () => {
     ).toEqual([[20000, 19000]]);
   });
 
-  it('CA15: Charpente 25 000 overdraws Chantier Dupont', () => {
+  it('Charpente 25 000 overdraws Chantier Dupont', () => {
     const result = effect({ after: expense(25000, 'chantier-dupont') });
 
     expect(result?.available).toEqual(UNMOVED);
     expect(result?.accounts.map(({ after }) => after)).toEqual([-5000]);
   });
 
-  it('CA17: Chantier Lyon reads in its own currency', () => {
+  it('Chantier Lyon reads in its own currency', () => {
     const result = effect({ after: expense(200, 'chantier-lyon') });
 
     expect(result?.accounts).toEqual([
@@ -250,7 +250,7 @@ describe('movementEffect', () => {
     ]);
   });
 
-  it('CA16: a debt shows what remains due', () => {
+  it('a debt shows what remains due', () => {
     const result = effect({ after: expense(300, 'carte-pro') });
 
     expect(result?.accounts).toEqual([
@@ -258,7 +258,7 @@ describe('movementEffect', () => {
     ]);
   });
 
-  it('CA29: deleting a checked Carreleur gives its 3 000 back to Chantier Dupont', () => {
+  it('deleting a checked Carreleur gives its 3 000 back to Chantier Dupont', () => {
     const carreleur = line('carreleur', {
       amount: 3000,
       accountId: 'chantier-dupont',
@@ -277,7 +277,7 @@ describe('movementEffect', () => {
     ).toEqual([[17000, 20000]]);
   });
 
-  it('CA27: an edit that changes nothing, or an amount of 0, announces nothing', () => {
+  it('an edit that changes nothing, or an amount of 0, announces nothing', () => {
     const menuisier = real('menuisier', {
       amount: 5000,
       accountId: 'chantier-dupont',
@@ -425,7 +425,7 @@ describe('templateLineEffect', () => {
     accountId: 'compte-courant',
   } as TemplateLine;
 
-  it('CA28: Assurance chantier leaves the starting disponible unchanged', () => {
+  it('Assurance chantier leaves the starting disponible unchanged', () => {
     const assurance = {
       kind: 'expense' as const,
       amount: 200,
@@ -451,7 +451,7 @@ describe('templateLineEffect', () => {
   });
 });
 
-// PUL-392: a prévision with an account « d'en face ». The accounts come in
+// A prévision with an account « d'en face ». The accounts come in
 // alphabetical order, so the order of the lines comes from the calculation.
 describe("movementEffect with an account « d'en face »", () => {
   const book = (overrides: Record<string, Partial<EffectAccount>> = {}) => [
@@ -493,7 +493,7 @@ describe("movementEffect with an account « d'en face »", () => {
 
   it.each([
     [
-      'CA4: a Dépense 1 500 « Versée sur » Compte commun lowers the budget and raises the account',
+      'a Dépense 1 500 « Versée sur » Compte commun lowers the budget and raises the account',
       prevision('expense', 1500, 'compte-commun'),
       -1500,
       [
@@ -502,7 +502,7 @@ describe("movementEffect with an account « d'en face »", () => {
       ],
     ],
     [
-      'CA6: an Épargne 2 000 toward Chantier Dupont leaves the budget',
+      'an Épargne 2 000 toward Chantier Dupont leaves the budget',
       prevision('saving', 2000, 'chantier-dupont'),
       -2000,
       [
@@ -511,7 +511,7 @@ describe("movementEffect with an account « d'en face »", () => {
       ],
     ],
     [
-      'CA7: a Revenu 3 000 drawn from Chantier Dupont reads origin first',
+      'a Revenu 3 000 drawn from Chantier Dupont reads origin first',
       prevision('income', 3000, 'chantier-dupont'),
       3000,
       [
@@ -520,7 +520,7 @@ describe("movementEffect with an account « d'en face »", () => {
       ],
     ],
     [
-      'CA11: an Épargne 500 toward Livret',
+      'an Épargne 500 toward Livret',
       prevision('saving', 500, 'livret'),
       -500,
       [
@@ -529,7 +529,7 @@ describe("movementEffect with an account « d'en face »", () => {
       ],
     ],
     [
-      'CA12: a Dépense 400 repaying Crédit auto',
+      'a Dépense 400 repaying Crédit auto',
       prevision('expense', 400, 'credit-auto'),
       -400,
       [
@@ -548,7 +548,7 @@ describe("movementEffect with an account « d'en face »", () => {
     expect(shown(result)).toEqual(accounts);
   });
 
-  it('CA4: a Loyer paid from the account it was versée on leaves the budget alone', () => {
+  it('a Loyer paid from the account it was versée on leaves the budget alone', () => {
     const versee = line('versee', {
       amount: 1500,
       accountId: 'compte-courant',
@@ -570,7 +570,7 @@ describe("movementEffect with an account « d'en face »", () => {
     expect(shown(result)).toEqual([['Compte commun', 5500, 3100]]);
   });
 
-  it('CA8: a Dépense that lifts an overdrawn account to 0', () => {
+  it('a Dépense that lifts an overdrawn account to 0', () => {
     const result = effect({
       accounts: book({ 'chantier-dupont': { latestValue: -5000 } }),
       after: prevision('expense', 5000, 'chantier-dupont'),
@@ -587,7 +587,7 @@ describe("movementEffect with an account « d'en face »", () => {
     ]);
   });
 
-  it('PUL-396: a free saving 4 500 from Compte courant to Chantier Dupont lowers disponible and moves both accounts', () => {
+  it('a free saving 4 500 from Compte courant to Chantier Dupont lowers disponible and moves both accounts', () => {
     const result = effect({
       accounts: book(),
       after: {
@@ -612,7 +612,7 @@ describe("movementEffect with an account « d'en face »", () => {
     ]);
   });
 
-  it('PUL-396: a free income 2 000 drawn from Chantier Dupont to Compte courant raises disponible and reads origin first', () => {
+  it('a free income 2 000 drawn from Chantier Dupont to Compte courant raises disponible and reads origin first', () => {
     const result = effect({
       accounts: book(),
       after: {
@@ -637,7 +637,7 @@ describe("movementEffect with an account « d'en face »", () => {
     ]);
   });
 
-  it('PUL-396: a free saving 500 with accountId null and assetId Chantier Dupont moves Chantier Dupont in movementEffect and retainedMoves', () => {
+  it('a free saving 500 with accountId null and assetId Chantier Dupont moves Chantier Dupont in movementEffect and retainedMoves', () => {
     const result = effect({
       accounts: book(),
       after: {
@@ -687,7 +687,7 @@ describe("movementEffect with an account « d'en face »", () => {
     ]);
   });
 
-  it('PUL-396: deleting a prévision carrying accountId and assetId leaves its checked real on both accounts', () => {
+  it('deleting a prévision carrying accountId and assetId leaves its checked real on both accounts', () => {
     const epargne = line('epargne', {
       kind: 'saving',
       amount: 2000,
@@ -719,7 +719,7 @@ describe("movementEffect with an account « d'en face »", () => {
     expect(result?.accounts).toEqual([]);
   });
 
-  it('PUL-396: deleting a planned goal withdrawal « tiré de » Chantier Dupont frees its real without the counterpart, like the trigger', () => {
+  it('deleting a planned goal withdrawal « tiré de » Chantier Dupont frees its real without the counterpart, like the trigger', () => {
     const retrait = line('retrait', {
       kind: 'income',
       amount: 500,

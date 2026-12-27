@@ -15,7 +15,7 @@ export const STORAGE_KEYS = {
   DASHBOARD_POINTING_LEARNED: 'pulpe-dashboard-pointing-learned',
 
   // An entry was recorded from this browser, so the first-expense invitation
-  // is retired for good, even if that entry is later undone (PUL-306)
+  // is retired for good, even if that entry is later undone
   FIRST_TRANSACTION_RECORDED: 'pulpe-first-transaction-recorded',
   // Dashboard: the last closed month whose recap was dismissed, as "YYYY-MM"
   DASHBOARD_MONTH_RECAP_SEEN: 'pulpe-dashboard-month-recap-seen',

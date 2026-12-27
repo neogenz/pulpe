@@ -214,7 +214,7 @@ export class BudgetGrid {
   // Inputs
   readonly currency = input<SupportedCurrency>('CHF');
   readonly budgetLineItems = input.required<BudgetLineTableItem[]>();
-  /** Goal id → name for the linked-goal indicator on saving envelope tiles (PUL-12) */
+  /** Goal id → name for the linked-goal indicator on saving envelope tiles */
   readonly savingsGoalNameById = input<Map<string, string>>(new Map());
   /** Movements outside any forecast; the row builder already drops the others. */
   readonly transactionItems = input.required<TransactionTableItem[]>();

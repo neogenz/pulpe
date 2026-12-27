@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The withdrawal-option cache (PUL-329). Balances go stale faster than the goals
+/// The withdrawal-option cache. Balances go stale faster than the goals
 /// themselves, so this suite pins when the store may reuse them and when it must
 /// go back to the server.
 @MainActor

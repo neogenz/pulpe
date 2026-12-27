@@ -277,7 +277,7 @@ export const ERROR_DEFINITIONS = defineErrors({
     httpStatus: HttpStatus.CONFLICT,
   },
 
-  // Transaction import (PUL-25)
+  // Transaction import
   TRANSACTION_IMPORT_FILE_MISSING: {
     message: () => 'A bank export file is required in the "file" field',
     httpStatus: HttpStatus.BAD_REQUEST,
@@ -306,7 +306,7 @@ export const ERROR_DEFINITIONS = defineErrors({
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
 
-  // Tag Errors (PUL-18)
+  // Tag Errors
   TAG_NOT_FOUND: {
     message: (details) =>
       details?.id ? `Tag with ID '${details.id}' not found` : 'Tag not found',
@@ -342,7 +342,7 @@ export const ERROR_DEFINITIONS = defineErrors({
     httpStatus: HttpStatus.CONFLICT,
   },
 
-  // Net worth Errors (PUL-366). The *_FAILED codes cover assets, categories and
+  // Net worth Errors. The *_FAILED codes cover assets, categories and
   // snapshots alike: `details.entity` names which one in the message.
   ASSET_NOT_FOUND: {
     message: (details) =>
@@ -487,7 +487,7 @@ export const ERROR_DEFINITIONS = defineErrors({
       'The savings goal was deleted, but budget balances could not be refreshed. Reload without retrying the deletion.',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  // Savings goal plan apply (PUL-12 — POST /savings-goals/:id/plan)
+  // Savings goal plan apply (POST /savings-goals/:id/plan)
   SAVINGS_GOAL_PLAN_LINE_INVALID: {
     message: () =>
       'One or more plan lines are no longer linked to this goal. Refresh and re-simulate.',
@@ -506,7 +506,7 @@ export const ERROR_DEFINITIONS = defineErrors({
     message: () => 'Failed to apply the savings goal plan',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  // Savings goal generation stop (PUL-285 — POST /savings-goals/:id/generation-stop)
+  // Savings goal generation stop (POST /savings-goals/:id/generation-stop)
   SAVINGS_GOAL_GENERATION_STOP_FAILED: {
     message: () => 'Failed to apply the generation stop decision',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -540,7 +540,7 @@ export const ERROR_DEFINITIONS = defineErrors({
     message: () => 'Failed to reconcile the savings goal deadline',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  // Savings goal withdrawals (PUL-329 — an income sourced from a goal)
+  // Savings goal withdrawals (an income sourced from a goal)
   SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE: {
     // No amount in the message: it would leak a financial figure into logs and
     // error trackers. The client already knows what it asked for and reads the
@@ -624,7 +624,7 @@ export const ERROR_DEFINITIONS = defineErrors({
       'The spread was created, but budget balances could not be refreshed. Reload without retrying the spread.',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  // PUL-292 — savings withdrawal (income on M + repayment saving on M+1)
+  // Savings withdrawal (income on M + repayment saving on M+1)
   SAVINGS_WITHDRAWAL_GROUP_NOT_FOUND: {
     message: (details) =>
       details?.groupId

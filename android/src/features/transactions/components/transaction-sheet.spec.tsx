@@ -505,7 +505,7 @@ it("updates only the fields changed on an existing operation", async () => {
   await chooseTag(view);
   await fireEvent.press(view.getByText("budgets.mutations.save"));
 
-  // A kind change states the counterpart it keeps, none here (PUL-396).
+  // A kind change states the counterpart it keeps, none here.
   expect(mockUpdate.mutate).toHaveBeenCalledWith(
     {
       id: "transaction-1",
@@ -838,7 +838,7 @@ describe("editing a movement typed in another currency", () => {
   });
 });
 
-describe("« Compte » (PUL-378)", () => {
+describe("« Compte »", () => {
   const NONE = "netWorth.account.none";
   const free = movement({
     id: "transaction-1",
@@ -858,7 +858,7 @@ describe("« Compte » (PUL-378)", () => {
   const add = (view: Awaited<ReturnType<typeof render>>) =>
     fireEvent.press(view.getByText("budgets.mutations.activity.addAmount"));
 
-  it("CA1 lists « Aucun », then what I have and what I owe", async () => {
+  it("lists « Aucun », then what I have and what I owe", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     await openAccounts(view);
 
@@ -876,7 +876,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(view.getByText("netWorth.owe")).toBeTruthy();
   });
 
-  it("CA2 shows no field with the flag off, and sends no account", async () => {
+  it("shows no field with the flag off, and sends no account", async () => {
     mockAccounts = { isFlagOn: false, assets: contractAssets() };
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(view.queryByTestId("account-field")).toBeNull();
@@ -886,14 +886,14 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).not.toHaveProperty("accountId");
   });
 
-  it("CA2 shows no field without an active element", async () => {
+  it("shows no field without an active element", async () => {
     mockAccounts = { isFlagOn: true, assets: [] };
     const view = await render(<TransactionSheet {...baseProps} />);
 
     expect(view.queryByTestId("account-field")).toBeNull();
   });
 
-  it("CA3 starts on « Aucun » without a default and sends null", async () => {
+  it("starts on « Aucun » without a default and sends null", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
@@ -906,7 +906,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).toMatchObject({ accountId: null });
   });
 
-  it("CA29 prefills the default account, which stays changeable", async () => {
+  it("prefills the default account, which stays changeable", async () => {
     mockSettings = { data: { defaultAccountId: COMPTE_COURANT } };
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
@@ -927,7 +927,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).toMatchObject({ accountId: REVOLUT });
   });
 
-  it("CA1 keeps « Compte » on an income drawn from a goal, like iOS", async () => {
+  it("keeps « Compte » on an income drawn from a goal, like iOS", async () => {
     mockSettings = { data: { defaultAccountId: COMPTE_COURANT } };
     const view = await render(<TransactionSheet {...baseProps} />);
     await fireEvent.press(view.getByText("vocabulary.kind.income"));
@@ -948,7 +948,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("CA29 lets me choose « Aucun » over the default", async () => {
+  it("lets me choose « Aucun » over the default", async () => {
     mockSettings = { data: { defaultAccountId: COMPTE_COURANT } };
     const view = await render(<TransactionSheet {...baseProps} />);
     await fill(view);
@@ -959,7 +959,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).toMatchObject({ accountId: null });
   });
 
-  it("CA35 ignores a default that was archived", async () => {
+  it("ignores a default that was archived", async () => {
     mockSettings = { data: { defaultAccountId: REVOLUT } };
     mockAccounts = {
       isFlagOn: true,
@@ -972,7 +972,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).toMatchObject({ accountId: null });
   });
 
-  it("CA4 has no field, and sends no account, once filed under a prévision", async () => {
+  it("has no field, and sends no account, once filed under a prévision", async () => {
     mockDetails = {
       data: {
         budget: { rollover: 0 },
@@ -1000,7 +1000,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).not.toHaveProperty("accountId");
   });
 
-  it("CA4 has no field when editing a movement filed under a prévision", async () => {
+  it("has no field when editing a movement filed under a prévision", async () => {
     const view = await render(
       <TransactionSheet
         {...baseProps}
@@ -1011,7 +1011,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(view.queryByTestId("account-field")).toBeNull();
   });
 
-  it("CA26 keeps the account when an edit leaves the field alone", async () => {
+  it("keeps the account when an edit leaves the field alone", async () => {
     const view = await render(
       <TransactionSheet {...baseProps} transaction={free} />,
     );
@@ -1045,7 +1045,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("PUL-396: switches primary account label by kind, offers counterpart on free saving, and hides it on income creation", async () => {
+  it("switches primary account label by kind, offers counterpart on free saving, and hides it on income creation", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
@@ -1076,7 +1076,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(created()).toMatchObject({ kind: "saving", assetId: REVOLUT });
   });
 
-  it("PUL-396: shows editable Tiré de only when editing a free income already linked to a separated account", async () => {
+  it("shows editable Tiré de only when editing a free income already linked to a separated account", async () => {
     const separated = {
       ...contractAssets()[0],
       id: "sep-1",
@@ -1121,7 +1121,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(unlinked.queryByTestId("counterpart-field")).toBeNull();
   });
 
-  describe("the impact of a separated account (PUL-396)", () => {
+  describe("the impact of a separated account", () => {
     beforeEach(() => {
       mockAccounts = { isFlagOn: true, assets: separatedAccounts() };
       mockDetails = {

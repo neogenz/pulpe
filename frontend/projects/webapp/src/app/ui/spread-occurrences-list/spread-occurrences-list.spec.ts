@@ -14,7 +14,7 @@ import { SpreadOccurrencesList } from './spread-occurrences-list';
 registerLocaleData(localeFr);
 
 /**
- * PUL-17 — the pure presentational cross-month occurrence list. Tests assert
+ * The pure presentational cross-month occurrence list. Tests assert
  * the tracker line, one row per occurrence, the dual decimal policy
  * (adaptive cents), `ph-no-capture` on every amount span, and
  * the viewed-month marker. The items and the tracker are tested in
@@ -144,7 +144,7 @@ describe('SpreadOccurrencesList', () => {
     expect(text).not.toContain('100,00');
   });
 
-  it('should render the PUL-290 catch-up (reste + à prévoir/mois) with cents only when it has some', () => {
+  it('should render the catch-up (reste + à prévoir/mois) with cents only when it has some', () => {
     const occurrences = [viewModel(occurrence({ month: 6, year: 2026 }))];
 
     const host = render({

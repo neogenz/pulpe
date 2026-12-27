@@ -116,7 +116,7 @@ struct NetWorthSectionsTests {
         #expect(today.ageLabel(now: later, calendar: calendar, locale: locale) == "il y a 3 jours")
     }
 
-    // MARK: - Since the last entry (PUL-377)
+    // MARK: - Since the last entry
 
     /// Livret entered at 10 000 on 3 November, then an Épargne of 500 checked; read on 24 November.
     private let entryDate = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 12)) ?? .now

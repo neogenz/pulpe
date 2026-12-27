@@ -298,7 +298,7 @@ export class BudgetGridCard {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;
   readonly item = input.required<BudgetLineTableItem>();
   readonly currency = input<SupportedCurrency>('CHF');
-  /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
+  /** Name of the linked savings goal, when this saving envelope targets one */
   readonly linkedGoalName = input<string | undefined>(undefined);
 
   readonly #tagStore = inject(TagStore);

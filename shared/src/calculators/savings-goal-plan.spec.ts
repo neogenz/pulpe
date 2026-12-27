@@ -1202,7 +1202,7 @@ describe('allocateMonthAmountToLines', () => {
   });
 });
 
-describe('PUL-314 — timeline and simulation over an optional interval', () => {
+describe('timeline and simulation over an optional interval', () => {
   it('ends an undated timeline at the last linked period without a 120-month cap', () => {
     const timeline = buildSavingsGoalTimeline({
       targetAmount: null,
@@ -1310,7 +1310,7 @@ describe('PUL-314 — timeline and simulation over an optional interval', () => 
   });
 });
 
-describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
+describe('buildSavingsGoalTimeline withdrawals', () => {
   const input = goalInput([3], {
     withdrawals: [{ amount: 400, month: 2, year: 2026 }],
   });
@@ -1573,7 +1573,7 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
   });
 });
 
-describe('buildSavingsGoalTimeline planned withdrawals (PUL-329 v2)', () => {
+describe('buildSavingsGoalTimeline planned withdrawals', () => {
   const PLAN_ID = 'plan-may';
 
   /**

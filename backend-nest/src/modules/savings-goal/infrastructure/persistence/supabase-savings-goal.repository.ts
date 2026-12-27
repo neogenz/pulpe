@@ -511,7 +511,7 @@ export class SupabaseSavingsGoalRepository {
   }
 
   /**
-   * One contribution per linked prévision Épargne (PUL-12), oldest month first,
+   * One contribution per linked prévision Épargne, oldest month first,
    * with its movements, newest first. Throws SAVINGS_GOAL_NOT_FOUND for a missing
    * or foreign goal.
    */
@@ -570,7 +570,7 @@ export class SupabaseSavingsGoalRepository {
   }
 
   /**
-   * Applique un plan simulé (PUL-12) via la RPC atomique `apply_savings_goal_plan_with_destinations`.
+   * Applique un plan simulé via la RPC atomique `apply_savings_goal_plan_with_destinations`.
    * Chiffre chaque montant, écrit les prévisions liées non pointées du cycle
    * courant ou futur (`is_manually_adjusted = true`). Tout écart de garde
    * → RAISE → rollback total (rien de partiel). Le
@@ -651,7 +651,7 @@ export class SupabaseSavingsGoalRepository {
   }
 
   /**
-   * PUL-285 CA5: releases the listed future lines of a goal that stops. One line
+   * Releases the listed future lines of a goal that stops. One line
    * that is checked, adjusted by hand, past or not linked refuses them all.
    */
   async applyGenerationStop(
@@ -675,7 +675,7 @@ export class SupabaseSavingsGoalRepository {
     };
   }
 
-  /** PUL-313: moves the date forward and releases every future line left after it. */
+  /** Moves the date forward and releases every future line left after it. */
   async reconcileTargetDate(
     goalId: string,
     command: SavingsGoalTargetDateReconciliationCommand,
@@ -745,7 +745,7 @@ export class SupabaseSavingsGoalRepository {
     // These RPCs take the goal lock first and the linked lines second, while any
     // ordinary line or transaction write takes its own row first and reaches the
     // goal through the balance-revision triggers. The two orders can meet, and
-    // PostgreSQL then rolls one side back whole (PUL-329 review): the caller
+    // PostgreSQL then rolls one side back whole: the caller
     // reissues the same request.
     if (isRetryableTransactionConflict(error)) {
       return concurrent

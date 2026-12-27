@@ -301,7 +301,7 @@ describe('SettingsPage', () => {
     });
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const accountSelect = () =>
       fixture.nativeElement.querySelector(
         'pulpe-account-picker-field mat-select',
@@ -317,7 +317,7 @@ describe('SettingsPage', () => {
         .query(By.directive(AccountPickerField))
         .componentInstance.valueChanged.emit(accountId);
 
-    it('CA28: shows « Compte par défaut » with the flag on and an active item', async () => {
+    it('shows « Compte par défaut » with the flag on and an active item', async () => {
       await render();
 
       expect(accountSelect()).not.toBeNull();
@@ -346,14 +346,14 @@ describe('SettingsPage', () => {
       ).toBeTruthy();
     });
 
-    it('CA28: is absent with the flag off', async () => {
+    it('is absent with the flag off', async () => {
       mockPostHog.isFeatureEnabled.mockReturnValue(false);
       await render();
 
       expect(accountSelect()).toBeNull();
     });
 
-    it('CA28: is absent without an active item', async () => {
+    it('is absent without an active item', async () => {
       netWorthAssets = [];
       TestBed.inject(MoneyCache).written();
       await render();
@@ -361,7 +361,7 @@ describe('SettingsPage', () => {
       expect(accountSelect()).toBeNull();
     });
 
-    it('writes the picked account, then « Aucun » as a null (CA34)', async () => {
+    it('writes the picked account, then « Aucun » as a null', async () => {
       await render();
 
       pick(LIVRET.id);
@@ -400,7 +400,7 @@ describe('SettingsPage', () => {
       );
     });
 
-    it('shows the account the store holds, so both screens agree (CA28)', async () => {
+    it('shows the account the store holds, so both screens agree', async () => {
       mockUserSettingsStore.defaultAccountId.set(LIVRET.id);
       await render();
 
@@ -431,7 +431,7 @@ describe('SettingsPage', () => {
     });
   });
 
-  describe('saveSettings currency change confirmation (PUL-205)', () => {
+  describe('saveSettings currency change confirmation', () => {
     async function saveSettings(): Promise<void> {
       await fixture.componentInstance.saveSettings();
       await fixture.whenStable();

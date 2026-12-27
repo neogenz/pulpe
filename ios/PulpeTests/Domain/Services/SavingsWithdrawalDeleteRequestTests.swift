@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-292 (CA1) — the DELETE contract behind
+/// The DELETE contract behind
 /// `BudgetLineService.deleteSavingsWithdrawal`. The service init is private, so
 /// (like `BudgetLineSpreadRequestTests`) this drives a test-configured
 /// `APIClient` over the SAME `.budgetLinesSavingsWithdrawalDelete` endpoint the

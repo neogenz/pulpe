@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 v1.1 — the coordinator's "lisser un existant" flow: calls the right
+/// The coordinator's "lisser un existant" flow: calls the right
 /// service, removes the source AFTER the server confirms, grafts the M0 tranche
 /// that landed in THIS budget, and leaves the source intact on failure.
 @Suite("BudgetDetailsCoordinator — spread from existing", .serialized)

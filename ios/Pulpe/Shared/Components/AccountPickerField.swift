@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the « Compte » of a movement sends and starts on (PUL-378).
+/// What the « Compte » of a movement sends and starts on.
 enum AccountLink {
     /// The default account as a start value: still offered (not archived, not separated).
     @MainActor
@@ -9,7 +9,7 @@ enum AccountLink {
     }
 
     /// What a creation sends. Nothing until the field has shown, so with the flag off the body
-    /// is the one from before the feature (CA2). Then always stated (`null` = « Aucun »), so the
+    /// is the one from before the feature. Then always stated (`null` = « Aucun »), so the
     /// server's default never overrides a choice.
     static func onCreate(account: String?, didPrefill: Bool) -> String?? {
         didPrefill ? .some(account) : nil
@@ -21,7 +21,7 @@ enum AccountLink {
     }
 
     /// What a movement PATCH sends: only a free movement whose account moved, so an untouched
-    /// edit keeps it (CA26).
+    /// edit keeps it.
     static func onUpdate(lineId: String?, initial: String?, account: String?) -> String?? {
         lineId == nil ? assetLinkChange(initial: initial, current: account) : nil
     }
@@ -51,7 +51,7 @@ enum AccountLink {
     }
 }
 
-/// Form field that says which net-worth element a movement moves once pointed (PUL-378):
+/// Form field that says which net-worth element a movement moves once pointed:
 /// « Aucun », then what I have, what I owe, and the separated accounts the shared rule offers. Renders nothing when the `net_worth` flag is
 /// off or no element is active, so callers place it unconditionally. `selection` is the element
 /// id (`nil` = « Aucun »).
@@ -63,7 +63,7 @@ struct AccountPickerField: View {
     var kind: TransactionKind?
     /// The « Versée sur » / « Dette remboursée » / « Tiré de » element: never offered as « Compte ».
     var link: String?
-    /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered (CA3).
+    /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered.
     var counterpartId: String?
     /// Starts on the default account once the elements are loaded (creation only): `nil` never
     /// prefills. The sheet owns the flag, because the field leaves the screen and comes back
@@ -71,10 +71,10 @@ struct AccountPickerField: View {
     var didPrefill: Binding<Bool>?
     /// Alone in its own card, or a bare row inside the caller's.
     var style: FormRowStyle = .standalone
-    /// The « Compte par défaut » setting: never a separated account (CA5).
+    /// The « Compte par défaut » setting: never a separated account.
     var isDefaultAccountSetting = false
     /// The list the shared rules ask for, instead of the « Compte » one (« De », « Vers », the funding
-    /// account of a new account: PUL-393).
+    /// account of a new account).
     var request: AccountListRequest?
     /// The empty choice's name; `nil` leaves it out, so a choice is always made.
     var noneTitle: String? = AppLocale.string("Aucun")
@@ -99,12 +99,12 @@ struct AccountPickerField: View {
         return store.netWorth?.assets.first { $0.id == selection }
     }
 
-    /// Absent with the flag off, or with no element to choose from (CA2, CA28).
+    /// Absent with the flag off, or with no element to choose from.
     static func isShown(flagEnabled: Bool, store: AssetStore) -> Bool {
         flagEnabled && !store.activeAssets.isEmpty
     }
 
-    /// Directional field title for a movement's primary account (PUL-396).
+    /// Directional field title for a movement's primary account.
     static func label(for kind: TransactionKind, language: SupportedLocale = AppLocale.current) -> String {
         let locale = AppLocale.uiLocale(for: language)
         return switch kind {

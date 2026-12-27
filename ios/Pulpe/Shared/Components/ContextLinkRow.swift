@@ -16,7 +16,7 @@ struct ContextLinkRow: View {
     var accessibilityLabel: String?
     var accessibilityHint: String?
     /// `nil` turns the row into a statement instead of a link: no button, no
-    /// chevron, no tap. A dead end must not look navigable (PUL-329).
+    /// chevron, no tap. A dead end must not look navigable.
     var action: (() -> Void)?
 
     @ViewBuilder

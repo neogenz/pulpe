@@ -64,8 +64,8 @@ describe('NetWorthDialogService', () => {
       expect(injector.get(NetWorthDialogService)).toBe(service);
   });
 
-  describe('confirmDefaultAccount (PUL-398)', () => {
-    it('CA29: opens the default-account dialog on the account name and resolves with the confirmation', async () => {
+  describe('confirmDefaultAccount', () => {
+    it('opens the default-account dialog on the account name and resolves with the confirmation', async () => {
       closeWith(true);
 
       const result = await service.confirmDefaultAccount(
@@ -82,7 +82,7 @@ describe('NetWorthDialogService', () => {
       });
     });
 
-    it('CA29: leaving the dialog resolves with false', async () => {
+    it('leaving the dialog resolves with false', async () => {
       closeWith(undefined);
 
       expect(await service.confirmDefaultAccount(buildAsset({}), 'set')).toBe(
@@ -91,7 +91,7 @@ describe('NetWorthDialogService', () => {
     });
   });
 
-  it('CA10: a separated account with movements announces their return and offers « Archiver plutôt »', async () => {
+  it('a separated account with movements announces their return and offers « Archiver plutôt »', async () => {
     closeWith('alternative');
     const asset = buildAsset({
       name: 'Chantier Dupont',
@@ -113,7 +113,7 @@ describe('NetWorthDialogService', () => {
     expect(config.width).toBe('440px');
   });
 
-  it('CA10: an archived separated account cannot be archived again', async () => {
+  it('an archived separated account cannot be archived again', async () => {
     closeWith(true);
     const asset = buildAsset({
       separatedFromBudget: true,
@@ -124,7 +124,7 @@ describe('NetWorthDialogService', () => {
     expect(open.mock.calls[0][1].data.alternativeText).toBeUndefined();
   });
 
-  it('CA10: a separated account without movement gets the plain confirmation', async () => {
+  it('a separated account without movement gets the plain confirmation', async () => {
     budgetImpact$.mockReturnValue(
       of({
         success: true,

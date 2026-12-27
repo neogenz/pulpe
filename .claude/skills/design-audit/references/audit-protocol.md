@@ -25,7 +25,7 @@ Review every target screen against these 15 dimensions. Miss nothing.
 ### 4. Color
 - Is color used with restraint and purpose? Does it guide attention or scatter it?
 - Is contrast sufficient for accessibility (WCAG AA minimum)?
-- Are financial semantics correct? (`--pulpe-financial-income`, `--pulpe-financial-expense`, `--pulpe-financial-saving`)
+- Are financial semantics correct? (`--pulpe-financial-income`, `--pulpe-financial-expense`, `--pulpe-financial-savings`)
 - No hardcoded hex values — everything through tokens?
 
 ### 5. Alignment & Grid
@@ -125,7 +125,7 @@ Review: Reasoning and expected cumulative impact.
 
 ### Token Updates Required
 Any new tokens, colors, spacing values, typography changes, or component additions needed in:
-- `.claude/rules/06-templates-and-models/design-system.md`
+- `.claude/rules/03-frameworks-and-libraries/web-styling.md`
 - `styles/vendors/_tailwind.css`
 - Global SCSS files
 

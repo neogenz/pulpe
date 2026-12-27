@@ -303,7 +303,7 @@ export class BudgetGridMobileCard {
     this.#tagStore.resolveNames(this.item().data.tagIds),
   );
   readonly currency = input<SupportedCurrency>('CHF');
-  /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
+  /** Name of the linked savings goal, when this saving envelope targets one */
   readonly linkedGoalName = input<string | undefined>(undefined);
 
   readonly matchAnnotation = computed(() =>

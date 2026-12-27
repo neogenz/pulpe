@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Reporting a one-off prévision to next month (V2 `Reporter`, PUL-22 CA10): what leaves this
+/// Reporting a one-off prévision to next month (V2 `Reporter`): what leaves this
 /// month, what it does to its disponible, and that next month keeps its figure because the
 /// report carries the amount over with the line.
 struct PostponeConfirmation: ViewModifier {

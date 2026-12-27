@@ -405,7 +405,7 @@ describe('NetWorthStore', () => {
     );
   });
 
-  describe('the default account, which the server clears (CA6, CA35)', () => {
+  describe('the default account, which the server clears', () => {
     it.each([
       ['archiving', () => store.setArchived(ASSET_ID, true)],
       ['unarchiving', () => store.setArchived(ASSET_ID, false)],

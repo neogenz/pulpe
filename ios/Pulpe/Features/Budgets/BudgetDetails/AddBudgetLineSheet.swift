@@ -8,7 +8,7 @@ struct AddBudgetLineSheet: View {
     /// The month as it stands, to judge what the new prévision does to the disponible.
     let ledger: MonthLedger?
     let onAdd: (BudgetLine) -> Void
-    /// PUL-292: routes the CTA to a prefilled withdrawal instead of creating plain income.
+    /// Routes the CTA to a prefilled withdrawal instead of creating plain income.
     let onRequestSavingsWithdrawal: ((SavingsWithdrawalPrefill) -> Void)?
     /// Called once an every-month prévision is written into the model, so the month reloads.
     let onTemplateLineAdded: (() -> Void)?
@@ -36,8 +36,8 @@ struct AddBudgetLineSheet: View {
     @State var mode: BudgetLineCreationMode = .once
     @State var spreadMonthCount = 6
     /// Income-only, `.regular` by default. `.repayNextMonth` reroutes the CTA to
-    /// the "piocher dans son épargne" preview (PUL-292); `.savingsGoal` plans a
-    /// withdrawal from the picked goal (PUL-329 v2).
+    /// the "piocher dans son épargne" preview; `.savingsGoal` plans a
+    /// withdrawal from the picked goal.
     @State var incomeOrigin: IncomeOrigin = .regular
     /// The goal a `.savingsGoal` income is announced to be drawn FROM — the
     /// opposite direction of `savingsGoalId`, which pays INTO one.
@@ -48,7 +48,7 @@ struct AddBudgetLineSheet: View {
     /// which the server never validates against a rate anyway.
     @State var convertedAmount: Decimal?
     @State var spreadCalculator: SpreadCalculator
-    /// Idempotency key for the spread create (PUL-17), minted ONCE per sheet
+    /// Idempotency key for the spread create, minted ONCE per sheet
     /// presentation and replayed on every submit retry so a double-tap replays
     /// the group instead of duplicating it. Lowercased to mirror `crypto.randomUUID()`.
     @State var spreadGroupId = UUID().uuidString.lowercased()
@@ -79,7 +79,7 @@ struct AddBudgetLineSheet: View {
         self.dependencies = dependencies
         self.onRequestSavingsWithdrawal = onRequestSavingsWithdrawal
         self.onAdd = onAdd
-        // Anchor the spread on the opened budget's period (PUL-17).
+        // Anchor the spread on the opened budget's period.
         self._spreadCalculator = State(initialValue: SpreadCalculator(
             anchorMonth: anchorMonth,
             anchorYear: anchorYear

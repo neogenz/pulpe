@@ -13,4 +13,4 @@ Turbo already orders the build (`quality` has `dependsOn: ["^build"]`) — build
 - `src/currency.ts`, `src/currency-format.ts` — supported currencies and their formatting
 - `src/error-codes.ts`, `src/feature-flags.ts`, `src/http-headers.ts` — shared constants
 
-Schema conventions live in `.claude/rules/03-frameworks-and-libraries/shared-schemas.md`, which loads on every file here.
+Schema conventions live in `.claude/rules/00-architecture/api-contracts.md`, which loads on every TypeScript file here.

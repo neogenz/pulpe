@@ -197,7 +197,7 @@ extension AppState {
     }
 
     /// Social users who never completed onboarding get redirected.
-    /// For `.needsPinSetup`: no vault + no pending data = skipped onboarding (PUL-102).
+    /// For `.needsPinSetup`: no vault + no pending data = skipped onboarding.
     /// For `.needsPinEntry`/`.vaultCheckFailed`: uses `isIncompleteOnboarding` (mid-onboarding recovery).
     private func shouldRedirectToOnboarding(for destination: PostAuthDestination) -> Bool {
         switch destination {

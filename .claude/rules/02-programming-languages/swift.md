@@ -7,7 +7,7 @@ paths:
 # Swift
 
 Apple's API Design Guidelines apply as written — naming, argument labels, boolean
-assertions. `.swiftlint.yml` enforces `sorted_imports`, `force_unwrapping`,
+assertions. `.swiftlint.yml` enforces `sorted_imports`, `force_cast`, `force_unwrapping`,
 `implicitly_unwrapped_optional`, `identifier_name` and the length limits; what follows is
 only what neither the guidelines nor the linter cover.
 
@@ -44,7 +44,7 @@ Task.detached(name: "BudgetList.widgetSync", priority: .utility) { ... }
 Task { appState.send(.someEvent) }
 ```
 
-### nonisolated(unsafe) — Test-Only Pattern
+### nonisolated(unsafe) — a test pattern
 
 Swift 6: captured `var` in `@Sendable` closures = compile error. Tests where closures run sequentially on `@MainActor`, use `nonisolated(unsafe)`:
 
@@ -56,7 +56,9 @@ await vm.submit()
 #expect(callCount == 1)
 ```
 
-**Never `nonisolated(unsafe)` in production** — use actors or `@MainActor` isolation.
+In production, use an actor or `@MainActor` isolation. The few `nonisolated(unsafe)` left are safe
+for a reason the compiler cannot see: a thread-safe `NSCache` or `UserDefaults`, an immutable regex,
+a system callback that only runs on the main actor. A new one gives that reason in a comment.
 
 ### TaskGroup + @MainActor (Swift 6 Limitation)
 
@@ -77,10 +79,9 @@ for task in tasks { await task.value }
 
 | Don't | Do |
 |-------|-----|
-| `as!` force cast | `as?` conditional cast |
 | `Any` / `AnyObject` | Concrete types or generics |
 | `Task {` for stored tasks | `Task(name: "Context.action") {` |
-| `nonisolated(unsafe)` in prod | `actor` or `@MainActor` isolation |
+| `nonisolated(unsafe)` for mutable state in prod | `actor` or `@MainActor` isolation |
 
 ## Analytics
 

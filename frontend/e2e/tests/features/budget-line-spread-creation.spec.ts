@@ -5,7 +5,7 @@ import type { BudgetDetailsResponse } from 'pulpe-shared';
 import { mockJson } from '../../utils/api';
 
 /**
- * Dual-mode additive spread create (PUL-17): the user picks `total` (default —
+ * Dual-mode additive spread create: the user picks `total` (default —
  * the server divides cents-preservingly) or `perMonth` (the server replicates).
  * These tests drive the webapp through the add-line dialog and assert the
  * toggle, the live per-month breakdown, and the wire payload. Locators are

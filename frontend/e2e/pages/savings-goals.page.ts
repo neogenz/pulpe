@@ -3,7 +3,7 @@ import { normalizeAmount } from '../utils/amount';
 
 /**
  * Savings-goal detail screen: the balance, the withdrawal history and the
- * deletion preview (PUL-329).
+ * deletion preview.
  *
  * The balance is read through `expect.poll` rather than a one-shot read: every
  * assertion in the withdrawal journey lands after a mutation invalidated the

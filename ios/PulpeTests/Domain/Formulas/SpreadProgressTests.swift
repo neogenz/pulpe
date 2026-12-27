@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 — locks the client-side spread progress derivation against
+/// Locks the client-side spread progress derivation against
 /// `shared/src/calculators/spread-progress.spec.ts`: the two axes (display `isPast`/
 /// `isCurrent` vs the VIEWED period, realization `isClosed` vs TODAY), and the
 /// tracker (cumulé over realized-only, total, position, per-month, percent).
@@ -124,7 +124,7 @@ struct SpreadProgressTests {
         #expect(tracker(noCurrent, ref: 2, live: 2)?.perMonthAmount == 333)
     }
 
-    // MARK: - PUL-290 reste à provisionner (parity with the shared spec)
+    // MARK: - Reste à provisionner (parity with the shared spec)
 
     @Test func buildTracker_perRemainingMonth_growsToCoverAnUnderProvisionedMonth() {
         // 300 / 3, mois 2 réalisé 50 → reste 150, le mois restant doit prévoir 150.

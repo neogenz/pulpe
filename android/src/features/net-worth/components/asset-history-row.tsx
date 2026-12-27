@@ -26,7 +26,7 @@ interface EntryText {
   legend: string | null;
 }
 
-/** What a history row says, in the order TalkBack reads it (CA18, as iOS). */
+/** What a history row says, in the order TalkBack reads it (as iOS). */
 export function assetHistoryEntryText(
   entry: AssetHistoryEntry,
   currency: SupportedCurrency,

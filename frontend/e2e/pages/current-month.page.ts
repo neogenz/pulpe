@@ -34,7 +34,7 @@ export class CurrentMonthPage {
   }
 
   /**
-   * PUL-329 — an income funded by a savings goal. The origin toggle only exists
+   * An income funded by a savings goal. The origin toggle only exists
    * for an income, so the kind is picked before it is looked for; the goal is
    * chosen by its visible name, never by option index.
    */

@@ -35,7 +35,7 @@ const account = (id: string, name: string, separatedFromBudget: boolean) => ({
 });
 
 describe('ExportAllBudgetsUseCase', () => {
-  // CA20, CA32: the export keeps the separated movements apart, out of the totals.
+  // The export keeps the separated movements apart, out of the totals.
   it('computes remaining from the budget side and returns the separated accounts apart', async () => {
     const repo = {
       fetchBudgets: mock(async () => [budget]),

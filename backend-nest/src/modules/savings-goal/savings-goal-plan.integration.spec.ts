@@ -1,5 +1,5 @@
 /**
- * PUL-12 — savings-goal plan READ timeline + WRITE apply on the real local Postgres.
+ * Savings-goal plan READ timeline + WRITE apply on the real local Postgres.
  *
  * The timeline/simulation formulas are unit-tested in shared
  * (savings-goal-plan.spec.ts); the RPC guards are pinned in
@@ -70,7 +70,7 @@ const targetDateIso = `${targetPeriod.year}-${String(targetPeriod.month).padStar
 const createdAtIso = `${pastPeriod.year}-${String(pastPeriod.month).padStart(2, '0')}-01T00:00:00.000Z`;
 
 describeWithDatabase(
-  'PUL-12 — savings goal plan, read and applied, on local Supabase',
+  'savings goal plan, read and applied, on local Supabase',
   (db) => {
     const encryption = fakeEncryption();
 

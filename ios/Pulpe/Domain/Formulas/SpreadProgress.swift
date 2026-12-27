@@ -1,6 +1,6 @@
 import Foundation
 
-/// PUL-17 — per-occurrence display metadata for a spread group, computed
+/// Per-occurrence display metadata for a spread group, computed
 /// CLIENT-SIDE (no stored fields). Mirrors `spreadOccurrenceItems` of
 /// `shared/src/calculators/spread-progress.ts` so iOS, Android and the webapp
 /// resolve the same past/current/realized state.
@@ -21,13 +21,13 @@ struct SpreadOccurrenceItem: Identifiable, Sendable {
     var id: String { occurrence.id }
 }
 
-/// PUL-17 — derived progress of a smoothed expense. All fields are pure
+/// Derived progress of a smoothed expense. All fields are pure
 /// functions of the occurrence list (mirrors the shared `SpreadTracker`):
 /// `cumulatedAmount` sums REALIZED occurrences only (closed OR pointé) of their
 /// realized amount (consommé if sub-transactions, else prévu) — never
 /// `index × perMonth`.
 ///
-/// PUL-290 — the explicit catch-up: `remainingToProvision` =
+/// The explicit catch-up: `remainingToProvision` =
 /// `max(0, totalAmount − cumulatedAmount)` (objectif − provisionné, 0 ⇒ objectif
 /// atteint); `perRemainingMonth` = that remainder ÷ the number of OPEN months
 /// (occurrences neither closed NOR pointée — exact complement of the réalisé

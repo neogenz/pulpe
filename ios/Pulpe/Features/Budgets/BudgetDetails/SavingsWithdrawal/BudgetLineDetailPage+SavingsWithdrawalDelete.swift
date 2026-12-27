@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Savings withdrawal delete choice copy (PUL-336)
+// MARK: - Savings withdrawal delete choice copy
 
 extension BudgetLineDetailPage {
     func dispatchDeleteSavingsWithdrawal(_ line: BudgetLine, scope: SavingsWithdrawalDeleteScope) {

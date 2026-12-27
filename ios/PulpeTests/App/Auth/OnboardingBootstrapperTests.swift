@@ -242,7 +242,7 @@ struct OnboardingBootstrapperTests {
         #expect(sut.pendingOnboardingData == nil)
     }
 
-    // MARK: - Currency Persistence (PUL-118)
+    // MARK: - Currency Persistence
 
     @Test("bootstrapIfNeeded with pending currency calls persistCurrency")
     func bootstrapIfNeeded_withPendingCurrency_callsPersistCurrency() async {
@@ -307,7 +307,7 @@ struct OnboardingBootstrapperTests {
         #expect(persistCallCount == 0)
     }
 
-    // MARK: - Currency Persistence Retry (PUL-203)
+    // MARK: - Currency Persistence Retry
 
     @Test("bootstrapIfNeeded retries persistCurrency on failure and succeeds on 2nd attempt")
     func bootstrapIfNeeded_persistCurrencyFailsThenSucceeds_succeedsWithoutToast() async {

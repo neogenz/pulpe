@@ -11,7 +11,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import type { SupportedCurrency } from 'pulpe-shared';
 
 /**
- * Deterministic regression spec for the datepicker locale bug (PUL-100).
+ * Deterministic regression spec for the datepicker locale bug.
  *
  * Root cause: `MatNativeDateModule` in the component's standalone `imports[]`
  * registered `NativeDateAdapter` + `MAT_NATIVE_DATE_FORMATS` into the
