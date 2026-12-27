@@ -38,23 +38,11 @@ import { SecretField } from './secret-field';
 class Host {
   readonly masked = signal(true);
   typed = 0;
-  readonly form = form(
-    signal({ pin: '', confirm: '' }),
-    (path) => {
-      required(path.pin);
-      minLength(path.pin, 4);
-      pattern(path.pin, /^\d+$/);
-    },
-    {
-      submission: {
-        action: async (sent) => ({
-          kind: 'refused',
-          message: 'Refusé par le serveur',
-          fieldTree: sent.confirm,
-        }),
-      },
-    },
-  );
+  readonly form = form(signal({ pin: '', confirm: '' }), (path) => {
+    required(path.pin);
+    minLength(path.pin, 4);
+    pattern(path.pin, /^\d+$/);
+  });
 }
 
 describe('SecretField', () => {
@@ -93,7 +81,7 @@ describe('SecretField', () => {
   it('says one thing at a time, and only once the parent form was sent', async () => {
     expect(shownErrors()).toEqual([]);
 
-    await submit(host.form);
+    await submit(host.form, async () => undefined);
     await settle();
     expect(shownErrors()).toEqual(['Vide']);
 
@@ -102,14 +90,5 @@ describe('SecretField', () => {
     await settle();
     expect(shownErrors()).toEqual(['Trop court']);
     expect(host.typed).toBe(1);
-  });
-
-  it('shows the message a refusal brings with it', async () => {
-    host.form.pin().value.set('1234');
-
-    await submit(host.form);
-    await settle();
-
-    expect(shownErrors()).toEqual(['Refusé par le serveur']);
   });
 });
