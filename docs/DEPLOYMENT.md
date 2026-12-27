@@ -107,10 +107,11 @@ in the Supabase dashboard for a preview. To keep its rows, push the files of v0.
 before the current ones. This works only if the current files were never pushed to it: even a
 failed push records the stubs as applied, and the changes they replaced can no longer run.
 
-A release applies its migrations right after the dry-run, with no pause to read it. So before
-merging the release that ships the squash, check with
-`supabase migration list --remote=<project ref>` that staging holds every version up to
-`20261126120000`. Production does: the v0.67.0 release run listed all 126.
+Staging applies the files as soon as they reach `main`, and records the stub of a version it
+lacks: after that, nothing shows the gap. So before merging into `main` the pull request that
+brings the squash, check with `supabase migration list --remote=<project ref>` that staging
+holds every version up to `20261126120000`. Production does: the v0.67.0 release run listed
+all 126.
 
 #### Maintenance window
 

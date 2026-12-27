@@ -40,7 +40,7 @@ protected readonly lineForm = form(
 
 ## Build the shared type, the API client validates
 
-The form builds the request of `pulpe-shared` as a typed literal. Never restate a shared schema, never write a `<form>.schema.ts` that maps the form to the request.
+The form builds the request of `pulpe-shared` as a typed literal. Never restate a shared schema, never write a `<form>.schema.ts` that maps the form to the request. Two old ones still parse in the form, `savings-goal-form-dialog.schema.ts` and `asset-form-dialog.schema.ts`: do not copy them.
 
 ```typescript
 build: (amount, fx): BudgetLineCreate => ({
