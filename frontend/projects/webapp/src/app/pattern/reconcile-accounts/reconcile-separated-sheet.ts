@@ -1,20 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
-import {
-  MAT_BOTTOM_SHEET_DATA,
-  MatBottomSheetRef,
-} from '@angular/material/bottom-sheet';
+import { Component, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { Amount } from '@ui/amount/amount';
+import { injectSheet } from '@ui/dialogs/responsive-sheet';
 
 export interface SeparatedSheetData {
   /** The separated accounts « Choisir » offers, with their value today. */
@@ -27,7 +18,6 @@ export interface SeparatedSheetData {
 @Component({
   selector: 'pulpe-reconcile-separated-sheet',
   imports: [Amount, MatButtonModule, MatCheckboxModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex flex-col gap-3 p-5"
@@ -74,11 +64,8 @@ export interface SeparatedSheetData {
   `,
 })
 export class ReconcileSeparatedSheet {
-  readonly #dialogRef = inject(MatDialogRef, { optional: true });
-  readonly #sheetRef = inject(MatBottomSheetRef, { optional: true });
-  protected readonly data: SeparatedSheetData =
-    inject(MAT_DIALOG_DATA, { optional: true }) ??
-    inject(MAT_BOTTOM_SHEET_DATA);
+  readonly #sheet = injectSheet<SeparatedSheetData, readonly string[]>();
+  protected readonly data = this.#sheet.data;
   protected readonly ticked = signal(this.data.chosenIds);
 
   protected toggle(id: string): void {
@@ -91,7 +78,6 @@ export class ReconcileSeparatedSheet {
     const ids = this.data.accounts
       .map(({ id }) => id)
       .filter((id) => this.ticked().includes(id));
-    if (this.#dialogRef) this.#dialogRef.close(ids);
-    else this.#sheetRef?.dismiss(ids);
+    this.#sheet.close(ids);
   }
 }

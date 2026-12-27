@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -8,7 +7,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
@@ -18,19 +17,18 @@ import {
   type MatSelectChange,
   MatSelectModule,
 } from '@angular/material/select';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Toasts } from '@core/toasts/toasts';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { AuthSessionService } from '@core/auth/auth-session.service';
-import { AuthStore } from '@core/auth';
+import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { DemoModeService } from '@core/demo/demo-mode.service';
-import { ROUTES } from '@core/routing/routes-constants';
+import { PAGE_TITLES, ROUTES } from '@core/routing/routes-constants';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import {
   RecoveryKeyDialog,
   type RecoveryKeyDialogData,
@@ -40,20 +38,19 @@ import { LanguageService } from '@core/i18n/language.service';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { CurrencyConverterWidget } from '@pattern/currency-converter-widget';
 import {
+  API_ERROR_CODES,
   ANALYTICS_EVENTS,
-  ANALYTICS_PROPERTIES,
   CURRENCY_METADATA,
   PAY_DAY_MAX,
   type SupportedCurrency,
   type SupportedLocale,
 } from 'pulpe-shared';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { ChangePasswordDialog } from './components/change-password-dialog';
 import { ChangePinDialog } from './components/change-pin-dialog';
 import { DeleteAccountDialog } from './components/delete-account-dialog';
 import { RegenerateRecoveryKeyDialog } from './components/regenerate-recovery-key-dialog';
 import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
 
 @Component({
   selector: 'pulpe-settings-page',
@@ -62,14 +59,12 @@ import { SettingsDialogService } from './settings-dialog.service';
     AccountPickerField,
     MatButtonModule,
     MatButtonToggleModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatDividerModule,
     LoadingButton,
     MatSelectModule,
     MatSlideToggleModule,
-    MatSnackBarModule,
     LanguageSelector,
     TranslocoPipe,
   ],
@@ -78,7 +73,7 @@ import { SettingsDialogService } from './settings-dialog.service';
       <header class="pulpe-page-header mb-8" data-testid="page-header">
         <div>
           <h1 class="page-title" data-testid="page-title">
-            {{ 'settings.title' | transloco }}
+            {{ 'pageTitle.settings' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.subtitle' | transloco }}
@@ -278,61 +273,39 @@ import { SettingsDialogService } from './settings-dialog.service';
         </div>
 
         <div class="space-y-3">
-          <button
-            type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            data-testid="tags-settings-link"
-            (click)="openTagCatalog()"
-          >
-            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
-              >sell</mat-icon
+          @for (page of SUB_PAGES; track page.route) {
+            <button
+              type="button"
+              class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              [attr.data-testid]="page.key + '-settings-link'"
+              (click)="openSubPage(page.route)"
             >
-            <span class="min-w-0 flex-1">
-              <span class="block text-title-medium">{{
-                'settings.tags.title' | transloco
-              }}</span>
-              <span
-                class="block text-body-small text-on-surface-variant mt-1"
-                >{{ 'settings.tags.description' | transloco }}</span
+              <mat-icon class="text-primary! shrink-0" aria-hidden="true">{{
+                page.icon
+              }}</mat-icon>
+              <span class="min-w-0 flex-1">
+                <span class="block text-title-medium">{{
+                  page.titleKey | transloco
+                }}</span>
+                <span
+                  class="block text-body-small text-on-surface-variant mt-1"
+                  >{{ page.descriptionKey | transloco }}</span
+                >
+              </span>
+              <mat-icon
+                class="text-on-surface-variant! shrink-0"
+                aria-hidden="true"
+                >chevron_right</mat-icon
               >
-            </span>
-            <mat-icon
-              class="text-on-surface-variant! shrink-0"
-              aria-hidden="true"
-              >chevron_right</mat-icon
-            >
-          </button>
-          <button
-            type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            data-testid="connections-settings-link"
-            (click)="openConnections()"
-          >
-            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
-              >smart_toy</mat-icon
-            >
-            <span class="min-w-0 flex-1">
-              <span class="block text-title-medium">{{
-                'settings.connections.title' | transloco
-              }}</span>
-              <span
-                class="block text-body-small text-on-surface-variant mt-1"
-                >{{ 'settings.connections.description' | transloco }}</span
-              >
-            </span>
-            <mat-icon
-              class="text-on-surface-variant! shrink-0"
-              aria-hidden="true"
-              >chevron_right</mat-icon
-            >
-          </button>
+            </button>
+          }
         </div>
       </section>
 
       <mat-divider class="my-8!"></mat-divider>
 
       <!-- ═══ Section: Sécurité ═══ -->
-      @if (!isDemoMode()) {
+      @if (!isDemo()) {
         <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
           <div>
             <h2 class="text-title-large mb-2">
@@ -460,7 +433,7 @@ import { SettingsDialogService } from './settings-dialog.service';
       <mat-divider class="my-8!"></mat-divider>
 
       <!-- ═══ Section: Compte ═══ -->
-      @if (!isDemoMode()) {
+      @if (!isDemo()) {
         <section
           class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 pb-12"
         >
@@ -509,26 +482,41 @@ import { SettingsDialogService } from './settings-dialog.service';
       display: none;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SettingsPage {
   readonly #logger = inject(Logger);
   readonly #userSettingsStore = inject(UserSettingsStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #dialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #authSession = inject(AuthSessionService);
+  readonly #openLoginPage = inject(OPEN_LOGIN_PAGE);
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #authStore = inject(AuthStore);
   readonly #transloco = inject(TranslocoService);
-  readonly #analytics = inject(AnalyticsService);
-  readonly #settingsDialog = inject(SettingsDialogService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
+  readonly #postHog = inject(PostHogService);
   readonly #language = inject(LanguageService);
 
-  readonly isDemoMode = this.#demoMode.isDemoMode;
-  readonly diagnosticSharingEnabled = this.#analytics.diagnosticSharingEnabled;
+  protected readonly SUB_PAGES = [
+    {
+      key: 'tags',
+      icon: 'sell',
+      route: ROUTES.SETTINGS_TAGS,
+      titleKey: PAGE_TITLES.SETTINGS_TAGS,
+      descriptionKey: 'settings.tags.description',
+    },
+    {
+      key: 'connections',
+      icon: 'smart_toy',
+      route: ROUTES.SETTINGS_CONNECTIONS,
+      titleKey: PAGE_TITLES.SETTINGS_CONNECTIONS,
+      descriptionKey: 'settings.connections.description',
+    },
+  ];
+  protected readonly isDemo = this.#authStore.isDemo;
+  readonly diagnosticSharingEnabled = this.#postHog.diagnosticSharingEnabled;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
   protected readonly isSaving = signal(false);
   protected readonly isDeleting = signal(false);
@@ -536,35 +524,26 @@ export default class SettingsPage {
   readonly availableDays = Array.from({ length: PAY_DAY_MAX }, (_, i) => i + 1);
 
   // Pay day settings
-  readonly selectedPayDay = linkedSignal(
-    () => this.#userSettingsStore.payDayOfMonth() ?? null,
-  );
+  readonly selectedPayDay = linkedSignal(() => this.initialPayDay());
 
   // Currency settings
-  readonly selectedCurrency = linkedSignal(() =>
-    this.#userSettingsStore.currency(),
-  );
+  readonly selectedCurrency = linkedSignal(() => this.initialCurrency());
 
   // Show currency selector toggle
   readonly selectedShowCurrencySelector = linkedSignal(() =>
-    this.#userSettingsStore.showCurrencySelector(),
+    this.initialShowCurrencySelector(),
   );
 
   // Language is written straight away rather than joining the draft the save
   // button commits: the change ends in a page reload, so there is nothing left
   // to save alongside it.
-  protected readonly currentLocale = computed(() =>
-    this.#userSettingsStore.locale(),
-  );
+  protected readonly currentLocale = this.#userSettingsStore.locale;
   protected readonly isChangingLanguage = signal(false);
 
-  readonly initialPayDay = computed(() =>
-    this.#userSettingsStore.payDayOfMonth(),
-  );
-  readonly initialCurrency = computed(() => this.#userSettingsStore.currency());
-  readonly initialShowCurrencySelector = computed(() =>
-    this.#userSettingsStore.showCurrencySelector(),
-  );
+  readonly initialPayDay = this.#userSettingsStore.payDayOfMonth;
+  readonly initialCurrency = this.#userSettingsStore.currency;
+  readonly initialShowCurrencySelector =
+    this.#userSettingsStore.showCurrencySelector;
 
   readonly hasChanges = computed(() => {
     return (
@@ -587,7 +566,7 @@ export default class SettingsPage {
   }
 
   onDiagnosticSharingChange(enabled: boolean): void {
-    this.#analytics.setDiagnosticSharingEnabled(enabled);
+    this.#postHog.setDiagnosticSharingEnabled(enabled);
   }
 
   onCurrencyChange(value: SupportedCurrency): void {
@@ -613,21 +592,14 @@ export default class SettingsPage {
   }
 
   #notifySaved(messageKey: string, duration: number): void {
-    this.#snackBar.open(this.#transloco.translate(messageKey), 'OK', {
+    this.#toasts.show(this.#transloco.translate(messageKey), {
+      action: 'OK',
       duration,
     });
   }
 
-  openTagCatalog(): void {
-    void this.#router.navigate(['/', ROUTES.SETTINGS, ROUTES.SETTINGS_TAGS]);
-  }
-
-  openConnections(): void {
-    void this.#router.navigate([
-      '/',
-      ROUTES.SETTINGS,
-      ROUTES.SETTINGS_CONNECTIONS,
-    ]);
+  protected openSubPage(route: string): void {
+    void this.#router.navigate(['/', ROUTES.SETTINGS, route]);
   }
 
   async saveSettings(): Promise<void> {
@@ -639,8 +611,21 @@ export default class SettingsPage {
     const newSelector = this.selectedShowCurrencySelector();
 
     if (previousCurrency !== newCurrency) {
-      const confirmed =
-        await this.#settingsDialog.confirmCurrencyChange(newCurrency);
+      // PUL-205: a currency flip changes only the display unit — amounts are
+      // never converted. The confirmation makes that explicit before persisting.
+      const confirmed = await confirm(
+        this.#dialog,
+        {
+          title: this.#transloco.translate('settings.currencyChangeTitle'),
+          message: this.#transloco.translate('settings.currencyChangeMessage', {
+            symbol: CURRENCY_METADATA[newCurrency].symbol,
+          }),
+          confirmText: this.#transloco.translate(
+            'settings.currencyChangeConfirm',
+          ),
+        },
+        { autoFocus: '[data-testid="confirmation-confirm-button"]' },
+      );
       if (!confirmed) {
         this.selectedCurrency.set(previousCurrency);
         newCurrency = previousCurrency;
@@ -670,15 +655,12 @@ export default class SettingsPage {
               symbol: CURRENCY_METADATA[newCurrency].symbol,
             })
           : this.#transloco.translate('settings.saveSuccess');
-      this.#snackBar.open(saveMessage, 'OK', {
-        duration: 3000,
-      });
+      this.#toasts.show(saveMessage, { action: 'OK', duration: 3000 });
     } catch (error) {
       this.#logger.error('Failed to save settings', error);
-      this.#snackBar.open(
-        this.#transloco.translate('settings.saveError'),
-        'OK',
-      );
+      this.#toasts.show(this.#transloco.translate('settings.saveError'), {
+        action: 'OK',
+      });
     } finally {
       this.isSaving.set(false);
     }
@@ -702,26 +684,15 @@ export default class SettingsPage {
     const selectorChanged = previousSelector !== newSelector;
 
     if (currencyChanged) {
-      this.#analytics.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
+      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
         from: previousCurrency,
         to: newCurrency,
       });
     }
 
     if (selectorChanged) {
-      this.#analytics.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
+      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
         enabled: newSelector,
-      });
-    }
-
-    // The auth-store-driven `personPropertiesEffect` already mirrors store
-    // state to PostHog reactively. Only fire an explicit `$set` when a tracked
-    // value actually changed in this save — avoids redundant network calls
-    // when only `payDayOfMonth` was edited.
-    if (currencyChanged || selectorChanged) {
-      this.#analytics.setPersonProperties({
-        [ANALYTICS_PROPERTIES.CURRENCY]: newCurrency,
-        [ANALYTICS_PROPERTIES.SHOW_CURRENCY_SELECTOR]: newSelector,
       });
     }
   }
@@ -734,13 +705,10 @@ export default class SettingsPage {
     const changed = await firstValueFrom(dialogRef.afterClosed());
     if (!changed) return;
 
-    this.#snackBar.open(
-      this.#transloco.translate('settings.passwordChanged'),
-      'OK',
-      {
-        duration: 3000,
-      },
-    );
+    this.#toasts.show(this.#transloco.translate('settings.passwordChanged'), {
+      action: 'OK',
+      duration: 3000,
+    });
   }
 
   async onChangePin(): Promise<void> {
@@ -767,16 +735,13 @@ export default class SettingsPage {
       await firstValueFrom(recoveryRef.afterClosed());
     }
 
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate(
         result.recoveryKey
           ? 'settings.pinChanged'
           : 'settings.pinChangedNoRecovery',
       ),
-      'OK',
-      {
-        duration: result.recoveryKey ? 3000 : 6000,
-      },
+      { action: 'OK', duration: result.recoveryKey ? 3000 : 6000 },
     );
   }
 
@@ -811,8 +776,13 @@ export default class SettingsPage {
     } catch (error) {
       this.isDeleting.set(false);
       this.#logger.error('Failed to delete account', error);
-      const message = this.#getDeleteAccountErrorMessage(error);
-      this.#snackBar.open(message, 'OK');
+      const message = this.#errorLocalizer.localizeApiError(error, {
+        0: 'common.networkError',
+        [API_ERROR_CODES.USER_ACCOUNT_BLOCKED]:
+          'settings.alreadyScheduledForDeletion',
+        other: 'settings.deleteError',
+      });
+      this.#toasts.show(message, { action: 'OK' });
       return;
     }
 
@@ -826,12 +796,10 @@ export default class SettingsPage {
         error,
       );
     }
-    await this.#router.navigate(['/', ROUTES.LOGIN]);
+    this.#openLoginPage();
   }
 
   async #generateAndShowRecoveryKey(): Promise<void> {
-    if (this.isGeneratingRecoveryKey()) return;
-
     try {
       this.isGeneratingRecoveryKey.set(true);
 
@@ -849,51 +817,19 @@ export default class SettingsPage {
 
       const confirmed = await firstValueFrom(dialogRef.afterClosed());
       if (confirmed) {
-        this.#snackBar.open(
+        this.#toasts.show(
           this.#transloco.translate('settings.newRecoveryKeySaved'),
-          'OK',
-          {
-            duration: 3000,
-          },
+          { action: 'OK', duration: 3000 },
         );
       }
     } catch (error) {
       this.#logger.error('Failed to generate recovery key', error);
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate('settings.generateKeyError'),
-        'OK',
+        { action: 'OK' },
       );
     } finally {
       this.isGeneratingRecoveryKey.set(false);
     }
-  }
-
-  #getDeleteAccountErrorMessage(error: unknown): string {
-    if (isApiError(error)) {
-      if (error.status === 0) {
-        return this.#transloco.translate('common.networkError');
-      }
-
-      if (error.code === 'ERR_USER_ACCOUNT_BLOCKED') {
-        return this.#transloco.translate(
-          'settings.alreadyScheduledForDeletion',
-        );
-      }
-    }
-
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) {
-        return this.#transloco.translate('common.networkError');
-      }
-
-      const errorCode = error.error?.code;
-      if (errorCode === 'ERR_USER_ACCOUNT_BLOCKED') {
-        return this.#transloco.translate(
-          'settings.alreadyScheduledForDeletion',
-        );
-      }
-    }
-
-    return this.#transloco.translate('settings.deleteError');
   }
 }

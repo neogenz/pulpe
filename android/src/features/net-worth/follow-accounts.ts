@@ -1,12 +1,6 @@
-import { updateAsset } from "./net-worth-api";
+import type { AccountLinkPlan } from "pulpe-shared";
 
-/** `ReconcileAccountsFlow.LinkPlan` on iOS, `planAccountLinks` on the web. */
-export interface AccountLinkPlan {
-  /** Accounts picked here that were not followed yet. */
-  links: string[];
-  /** Followed accounts that no row holds any more. */
-  unlinks: string[];
-}
+import { updateAsset } from "./net-worth-api";
 
 /**
  * Follows or unfollows the accounts a comparison chose, and never records a

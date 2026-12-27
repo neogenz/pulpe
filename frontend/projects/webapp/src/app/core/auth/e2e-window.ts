@@ -1,20 +1,16 @@
 import { isDevMode } from '@angular/core';
-import type { AuthState } from './auth-store';
+import type { Session, User } from '@supabase/supabase-js';
 
-export interface DemoSession {
-  user: {
-    id: string;
-    email: string;
-  };
-  access_token: string;
-  refresh_token: string;
+export interface E2EAuthState {
+  user: User | null;
+  session: Session | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
 }
 
 export interface E2EWindow extends Window {
   __E2E_AUTH_BYPASS__?: boolean;
-  __E2E_MOCK_AUTH_STATE__?: AuthState;
-  __E2E_DEMO_BYPASS__?: boolean;
-  __E2E_DEMO_SESSION__?: DemoSession;
+  __E2E_MOCK_AUTH_STATE__?: E2EAuthState;
 }
 
 /**
@@ -31,8 +27,5 @@ export function isE2EMode(): boolean {
     return false;
   }
 
-  return (
-    typeof window !== 'undefined' &&
-    (window as E2EWindow).__E2E_AUTH_BYPASS__ === true
-  );
+  return (window as E2EWindow).__E2E_AUTH_BYPASS__ === true;
 }

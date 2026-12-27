@@ -33,7 +33,7 @@ export function resolveStartupLanguage(
     new URLSearchParams(search).get('lang'),
   );
   if (incoming.success) {
-    storage.setString(STORAGE_KEYS.SETTINGS_LANGUAGE, incoming.data);
+    storage.set(STORAGE_KEYS.SETTINGS_LANGUAGE, incoming.data);
     return incoming.data;
   }
 

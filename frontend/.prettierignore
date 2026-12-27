@@ -1,5 +1,4 @@
 # Lottie animations - keep minified for performance
-projects/webapp/public/lottie/**/*.json
 **/lottie/**/*.json
 
 # Generated build info - auto-generated, not versioned

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -11,12 +6,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 @Component({
   selector: 'pulpe-loading-button',
   imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'pulpe-button-48' },
   template: `
     <button
       [matButton]="variant()"
-      [color]="color()"
       [type]="type()"
       [attr.form]="form()"
       [class]="buttonClass()"
@@ -50,7 +43,6 @@ export class LoadingButton {
   readonly loading = input(false);
   readonly disabled = input(false);
   readonly variant = input<'filled' | 'outlined' | 'tonal' | ''>('filled');
-  readonly color = input<'primary' | 'accent' | 'warn'>('primary');
   readonly type = input<'button' | 'submit'>('submit');
   readonly loadingText = input.required<string>();
   readonly icon = input<string>();

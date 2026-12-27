@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,11 +7,12 @@ import { MatDividerModule } from '@angular/material/divider';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type BudgetTemplate, type TemplateLine } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
+import { calculateTemplateTotals } from './services/template-store';
 import { Amount } from '@ui/amount/amount';
 
 export interface TemplateDetailsDialogData {
   template: BudgetTemplate;
-  templateLines: TemplateLine[]; // Lignes du template passées depuis le cache
+  templateLines: TemplateLine[];
 }
 
 @Component({
@@ -40,20 +41,20 @@ export interface TemplateDetailsDialogData {
         </p>
       }
 
-      @let lines = templateLines;
+      @let lines = data.templateLines;
       @if (lines.length > 0) {
         <!-- Summary Section -->
         <div class="flex justify-between mb-4">
           <div class="flex flex-col">
             <div>{{ 'template.totalIncome' | transloco }}</div>
             <div class="ph-no-capture text-financial-income text-label-large">
-              <pulpe-amount [value]="totalIncome" [currency]="currency()" />
+              <pulpe-amount [value]="totals.income" [currency]="currency()" />
             </div>
           </div>
           <div class="flex flex-col">
             <div>{{ 'template.totalExpenses' | transloco }}</div>
             <div class="ph-no-capture text-financial-negative text-label-large">
-              <pulpe-amount [value]="totalExpenses" [currency]="currency()" />
+              <pulpe-amount [value]="totals.expenses" [currency]="currency()" />
             </div>
           </div>
         </div>
@@ -101,7 +102,7 @@ export interface TemplateDetailsDialogData {
         <div class="flex justify-between text-body-medium font-medium">
           <span>{{ 'template.netBalanceLabel' | transloco }}</span>
           <span class="ph-no-capture">
-            <pulpe-amount [value]="netBalance" [currency]="currency()" />
+            <pulpe-amount [value]="totals.netBalance" [currency]="currency()" />
           </span>
         </div>
       } @else {
@@ -133,20 +134,10 @@ export interface TemplateDetailsDialogData {
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateDetailsDialog {
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly currency = this.#userSettings.currency;
   readonly data = inject<TemplateDetailsDialogData>(MAT_DIALOG_DATA);
-
-  readonly templateLines = this.data.templateLines;
-  readonly totalIncome = this.templateLines
-    .filter((line) => line.kind === 'income')
-    .reduce((sum, line) => sum + line.amount, 0);
-
-  readonly totalExpenses = this.templateLines
-    .filter((line) => line.kind === 'expense' || line.kind === 'saving')
-    .reduce((sum, line) => sum + line.amount, 0);
-  readonly netBalance = this.totalIncome - this.totalExpenses;
+  protected readonly totals = calculateTemplateTotals(this.data.templateLines);
 }

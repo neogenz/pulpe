@@ -1,8 +1,4 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
@@ -11,9 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { UserSettingsStore } from '@core/user-settings';
 import { buildAsset } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
-import { AccountDeletionDialog } from '../components/account-deletion-dialog';
+import { AssetFormDialog } from '../components/asset-form-dialog';
 import { DefaultAccountDialog } from '../components/default-account-dialog';
 import { TransferFormDialog } from '../components/transfer-form-dialog';
 import { NetWorthDialogService } from './net-worth-dialog.service';
@@ -26,7 +21,7 @@ const impact = {
   available: { before: 6000, after: 11000 },
 };
 
-describe('NetWorthDialogService.confirmDelete', () => {
+describe('NetWorthDialogService', () => {
   const open = vi.fn();
   const budgetImpact$ = vi.fn();
   let service: NetWorthDialogService;
@@ -38,8 +33,6 @@ describe('NetWorthDialogService.confirmDelete', () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         { provide: MatDialog, useValue: { open } },
         { provide: BreakpointObserver, useValue: { isMatched: () => false } },
@@ -52,17 +45,23 @@ describe('NetWorthDialogService.confirmDelete', () => {
     budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
   });
 
-  describe('openTransfer (PUL-393)', () => {
-    it('opens the transfer dialog on the account with the write it must wait for', async () => {
-      const save = vi.fn();
-      closeWith(undefined);
+  it('opens each form with the injector of the route, where the store it writes to lives', async () => {
+    closeWith(undefined);
+    const asset = buildAsset({});
 
-      await service.openTransfer({ fromId: 'a' }, save);
+    await service.openCreate();
+    await service.openEdit(asset);
+    await service.openTransfer({ fromId: 'a' });
 
-      const [component, config] = open.mock.calls[0];
-      expect(component).toBe(TransferFormDialog);
-      expect(config.data).toEqual({ fromId: 'a', save, isFullScreen: false });
-    });
+    expect(
+      open.mock.calls.map(([component, { data }]) => [component, data]),
+    ).toEqual([
+      [AssetFormDialog, { asset: undefined, isFullScreen: false }],
+      [AssetFormDialog, { asset, isFullScreen: false }],
+      [TransferFormDialog, { fromId: 'a', isFullScreen: false }],
+    ]);
+    for (const [, { injector }] of open.mock.calls)
+      expect(injector.get(NetWorthDialogService)).toBe(service);
   });
 
   describe('confirmDefaultAccount (PUL-398)', () => {
@@ -93,7 +92,7 @@ describe('NetWorthDialogService.confirmDelete', () => {
   });
 
   it('CA10: a separated account with movements announces their return and offers « Archiver plutôt »', async () => {
-    closeWith('archive');
+    closeWith('alternative');
     const asset = buildAsset({
       name: 'Chantier Dupont',
       separatedFromBudget: true,
@@ -103,23 +102,26 @@ describe('NetWorthDialogService.confirmDelete', () => {
 
     expect(budgetImpact$).toHaveBeenCalledWith(asset.id, false);
     const [component, config] = open.mock.calls[0];
-    expect(component).toBe(AccountDeletionDialog);
+    expect(component).toBe(ConfirmationDialog);
     expect(config.data.title).toBe('Supprimer Chantier Dupont ?');
     expect(config.data.message).toBe(
       "3 mouvements d'octobre à novembre reviennent dans ton budget. Ton disponible de novembre passe de 6’000 à 11’000.\n\nTout son historique de valeurs est supprimé aussi. Archive-le plutôt pour le sortir des totaux en gardant l'historique.",
     );
-    expect(config.data.canArchive).toBe(true);
+    expect(config.data.alternativeText).toBe('Archiver plutôt');
+    expect(config.data.confirmText).toBe('Supprimer');
+    expect(config.data.confirmColor).toBe('warn');
+    expect(config.width).toBe('440px');
   });
 
   it('CA10: an archived separated account cannot be archived again', async () => {
-    closeWith('delete');
+    closeWith(true);
     const asset = buildAsset({
       separatedFromBudget: true,
       archivedAt: '2026-11-01T10:00:00.000Z',
     });
 
     expect(await service.confirmDelete(asset)).toBe('delete');
-    expect(open.mock.calls[0][1].data.canArchive).toBe(false);
+    expect(open.mock.calls[0][1].data.alternativeText).toBeUndefined();
   });
 
   it('CA10: a separated account without movement gets the plain confirmation', async () => {
@@ -145,12 +147,15 @@ describe('NetWorthDialogService.confirmDelete', () => {
     expect(open.mock.calls[0][0]).toBe(ConfirmationDialog);
   });
 
-  it('leaving the three-choice dialog resolves with nothing', async () => {
-    closeWith(undefined);
-    expect(
-      await service.confirmDelete(buildAsset({ separatedFromBudget: true })),
-    ).toBeNull();
-  });
+  it.each([false, undefined])(
+    'leaving the three-choice dialog with %s resolves with nothing',
+    async (answer) => {
+      closeWith(answer);
+      expect(
+        await service.confirmDelete(buildAsset({ separatedFromBudget: true })),
+      ).toBeNull();
+    },
+  );
 
   it('a failed dry run rejects, opening nothing', async () => {
     budgetImpact$.mockReturnValue(throwError(() => new Error('boom')));

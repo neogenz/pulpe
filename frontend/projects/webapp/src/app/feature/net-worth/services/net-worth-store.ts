@@ -1,10 +1,10 @@
-import { computed, inject, Service } from '@angular/core';
-import { cachedMutation } from 'ngx-ziflux';
+import { computed, inject, Service, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   API_ERROR_CODES,
   type Asset,
   type AssetCategory,
+  type AssetCategoryChoice,
   type AssetCreate,
   type AssetTransferCreate,
   type AssetTransferUpdate,
@@ -14,16 +14,15 @@ import {
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import {
-  resolveAssetCategory,
-  type CategoryChoice,
-} from '@core/asset/asset-category';
+import { resolveAssetCategory } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { BudgetApi } from '@core/budget';
+import { MoneyCache } from '@core/cache/money-cache';
+import { TransactionApi } from '@core/transaction/transaction-api';
+import { UserSettingsStore } from '@core/user-settings';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
-  category: CategoryChoice;
+  category: AssetCategoryChoice;
 }
 
 /** Only what changed; `value` is the new signed value of today. */
@@ -32,27 +31,20 @@ export interface AssetEditRequest {
     AssetUpdate,
     'name' | 'separatedFromBudget' | 'holdingAccountId'
   >;
-  category?: CategoryChoice;
+  category?: AssetCategoryChoice;
   value?: number;
 }
 
-/** What the transfer dialog asks the store to write. */
-export type TransferWrite =
-  | { kind: 'create'; transfer: AssetTransferCreate }
-  | { kind: 'createCrossSide'; transaction: TransactionCreate }
-  | { kind: 'update'; id: string; updates: AssetTransferUpdate }
-  | { kind: 'delete'; id: string };
-
 /**
  * « Mon patrimoine » state. Every figure is read from the API response; the
- * store only sorts assets into active and archived. Writes share one mutation
- * so any failure, including a category created before its asset failed,
- * refetches the page.
+ * store only sorts assets into active and archived.
  */
 @Service({ autoProvided: false })
 export class NetWorthStore {
   readonly #api = inject(AssetApi);
-  readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
+  readonly #transactionApi = inject(TransactionApi);
+  readonly #settings = inject(UserSettingsStore);
 
   readonly netWorth = injectNetWorthResource();
 
@@ -73,18 +65,9 @@ export class NetWorthStore {
   );
   readonly isEmpty = computed(() => this.assets().length === 0);
 
-  readonly #write = cachedMutation<() => Promise<unknown>, true>({
-    cache: this.#api.cache,
-    invalidateKeys: () => [['assets']],
-    mutationFn: async (run) => {
-      await run();
-      return true as const;
-    },
-    onError: () => this.#api.cache.invalidate(['assets']),
-  });
-
+  readonly #isSaving = signal(false);
   /** True while a write is in flight; a second one is not written meanwhile. */
-  readonly isSaving = this.#write.isPending;
+  readonly isSaving = this.#isSaving.asReadonly();
 
   refresh(): void {
     this.netWorth.reload();
@@ -98,11 +81,11 @@ export class NetWorthStore {
   }
 
   /** Patches the name and the Type, then records the value: each only when present. */
-  saveAsset(
+  async saveAsset(
     id: string,
     { updates, category, value }: AssetEditRequest,
   ): Promise<void> {
-    return this.#run(async () => {
+    await this.#run(async () => {
       if (updates || category) {
         const categoryId = category && (await this.#resolveCategory(category));
         await firstValueFrom(
@@ -118,23 +101,14 @@ export class NetWorthStore {
         );
       }
     }, true);
+    // The server clears the default account when it is set apart (CA6).
+    if (updates?.separatedFromBudget) this.#settings.reload();
   }
 
   setArchived(id: string, archived: boolean): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.update$(id, { archived })));
-  }
-
-  saveTransfer(write: TransferWrite): Promise<void> {
-    switch (write.kind) {
-      case 'create':
-        return this.addTransfer(write.transfer);
-      case 'createCrossSide':
-        return this.addCrossSideTransfer(write.transaction);
-      case 'update':
-        return this.updateTransfer(write.id, write.updates);
-      case 'delete':
-        return this.removeTransfer(write.id);
-    }
+    return this.#runThenReloadSettings(() =>
+      firstValueFrom(this.#api.update$(id, { archived })),
+    );
   }
 
   addTransfer(transfer: AssetTransferCreate): Promise<void> {
@@ -148,7 +122,7 @@ export class NetWorthStore {
   addCrossSideTransfer(transaction: TransactionCreate): Promise<void> {
     return this.#run(async () => {
       try {
-        await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+        await firstValueFrom(this.#transactionApi.create$(transaction));
       } catch (error) {
         if (
           !isApiError(error) ||
@@ -157,7 +131,6 @@ export class NetWorthStore {
           throw error;
         }
       }
-      this.#budgetApi.cache.invalidate(['budget']);
     }, true);
   }
 
@@ -173,7 +146,9 @@ export class NetWorthStore {
   }
 
   deleteAsset(id: string): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.delete$(id)));
+    return this.#runThenReloadSettings(() =>
+      firstValueFrom(this.#api.delete$(id)),
+    );
   }
 
   renameCategory(id: string, name: string): Promise<void> {
@@ -196,13 +171,26 @@ export class NetWorthStore {
       if (isRefusedWhenBusy) throw new Error('Another write is in flight');
       return;
     }
-    const done = await this.#write.mutate(run);
-    if (!done) {
-      throw this.#write.error() ?? new Error('Net worth write failed');
+    this.#isSaving.set(true);
+    try {
+      await run();
+    } finally {
+      // Also when refused: the category may be created before its asset fails.
+      this.#cache.written();
+      this.#isSaving.set(false);
     }
   }
 
-  #resolveCategory(choice: CategoryChoice): Promise<string> {
+  /** The server clears the default account when it goes away (CA35): read it again, refused or not. */
+  async #runThenReloadSettings(run: () => Promise<unknown>): Promise<void> {
+    try {
+      await this.#run(run);
+    } finally {
+      this.#settings.reload();
+    }
+  }
+
+  #resolveCategory(choice: AssetCategoryChoice): Promise<string> {
     return resolveAssetCategory(this.#api, this.categories(), choice);
   }
 }

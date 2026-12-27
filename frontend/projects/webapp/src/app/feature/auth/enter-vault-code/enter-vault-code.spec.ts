@@ -1,11 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
 import {
@@ -14,11 +12,9 @@ import {
   EncryptionApi,
 } from '@core/encryption';
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
-import { AuthSessionService } from '@core/auth/auth-session.service';
 import { PostHogService } from '@core/analytics/posthog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { LogoutDialog } from '@ui/dialogs/logout-dialog';
 
 import EnterVaultCode from './enter-vault-code';
@@ -31,13 +27,11 @@ describe('EnterVaultCode', () => {
     getSalt$: ReturnType<typeof vi.fn>;
     validateKey$: ReturnType<typeof vi.fn>;
   };
-  let mockLogger: {
-    debug: ReturnType<typeof vi.fn>;
-    info: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-  };
   let mockPostHogService: { captureEvent: ReturnType<typeof vi.fn> };
+  let logoutFlow: {
+    run: ReturnType<typeof vi.fn>;
+    isRunning: WritableSignal<boolean>;
+  };
   let navigateSpy: ReturnType<typeof vi.fn>;
   let deriveClientKeySpy: Mock;
 
@@ -55,29 +49,21 @@ describe('EnterVaultCode', () => {
       validateKey$: vi.fn().mockReturnValue(of(undefined)),
     };
 
-    mockLogger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
-
     mockPostHogService = {
       captureEvent: vi.fn(),
     };
 
+    logoutFlow = { run: vi.fn(), isRunning: signal(false) };
+
     await TestBed.configureTestingModule({
       imports: [EnterVaultCode],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
-        { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
+        { provide: LogoutFlow, useValue: logoutFlow },
       ],
     }).compileComponents();
 
@@ -106,10 +92,6 @@ describe('EnterVaultCode', () => {
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render vault code input and remember device checkbox', () => {
       const codeInput = fixture.nativeElement.querySelector(
         '[data-testid="vault-code-input"]',
@@ -146,30 +128,28 @@ describe('EnterVaultCode', () => {
   describe('Form Validation', () => {
     it('should be invalid when vaultCode is empty', () => {
       fillFormViaDom('');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should be invalid when vaultCode is too short', () => {
       fillFormViaDom('123');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should be valid when vaultCode is exactly 4 digits', () => {
-      component['form'].controls.vaultCode.setValue('1234', {
-        emitEvent: false,
-      });
-      expect(component['form'].valid).toBe(true);
+      component['form'].vaultCode().value.set('1234');
+      expect(component['form']().valid()).toBe(true);
     });
 
     it('should be invalid for non-numeric vaultCode', () => {
       fillFormViaDom('abcd');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
   });
 
   describe('Auto-submit', () => {
     it('should auto-submit when 4 digits are entered', async () => {
-      component['form'].controls.vaultCode.setValue('1234');
+      component['form'].vaultCode().value.set('1234');
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -179,7 +159,7 @@ describe('EnterVaultCode', () => {
     });
 
     it('should not auto-submit for less than 4 digits', async () => {
-      component['form'].controls.vaultCode.setValue('123');
+      component['form'].vaultCode().value.set('123');
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -195,7 +175,7 @@ describe('EnterVaultCode', () => {
   });
 
   async function triggerAutoSubmit(): Promise<void> {
-    component['form'].controls.vaultCode.setValue('1234');
+    component['form'].vaultCode().value.set('1234');
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -271,9 +251,19 @@ describe('EnterVaultCode', () => {
       );
     });
 
+    it('should lock the field while the code is checked', async () => {
+      mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
+      await triggerAutoSubmit();
+      await fixture.whenStable();
+
+      expect(getVaultCodeInput().disabled).toBe(true);
+    });
+
     it('should reset isSubmitting after onSubmit completes', async () => {
       await triggerAutoSubmit();
-      await vi.waitFor(() => expect(component['isSubmitting']()).toBe(false));
+      await vi.waitFor(() =>
+        expect(component['form']().submitting()).toBe(false),
+      );
     });
   });
 
@@ -321,7 +311,7 @@ describe('EnterVaultCode', () => {
 
       await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
 
-      expect(component['form'].controls.vaultCode.value).toBe('');
+      expect(component['form'].vaultCode().value()).toBe('');
     });
 
     it('should allow retry after error (error then re-enter succeeds)', async () => {
@@ -347,10 +337,7 @@ describe('EnterVaultCode', () => {
   describe('onSubmit - HTTP errors', () => {
     it('should show specific error when validateKey$ returns HTTP 400', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await triggerAutoSubmit();
 
@@ -363,10 +350,7 @@ describe('EnterVaultCode', () => {
 
     it('should not store key or navigate when validateKey$ returns HTTP 400', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await triggerAutoSubmit();
 
@@ -381,13 +365,7 @@ describe('EnterVaultCode', () => {
 
     it('should show generic error when getSalt$ returns HTTP 500', async () => {
       mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 500,
-              statusText: 'Server Error',
-            }),
-        ),
+        throwError(() => new ApiError('Server Error', undefined, 500, null)),
       );
       await triggerAutoSubmit();
 
@@ -401,11 +379,7 @@ describe('EnterVaultCode', () => {
     it('should show rate-limit error when validateKey$ returns HTTP 429', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
         throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 429,
-              statusText: 'Too Many Requests',
-            }),
+          () => new ApiError('Too Many Requests', undefined, 429, null),
         ),
       );
       await triggerAutoSubmit();
@@ -467,55 +441,19 @@ describe('EnterVaultCode', () => {
     });
   });
 
-  describe('Logout Button', () => {
-    let mockAuthSession: {
-      signOut: ReturnType<typeof vi.fn>;
-    };
+  it('should sign out from the logout button, once', async () => {
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="vault-code-logout-button"]',
+    ) as HTMLButtonElement;
 
-    beforeEach(async () => {
-      mockAuthSession = {
-        signOut: vi.fn().mockResolvedValue(undefined),
-      };
+    button.click();
+    await fixture.whenStable();
 
-      await TestBed.resetTestingModule();
-      await TestBed.configureTestingModule({
-        imports: [EnterVaultCode],
-        providers: [
-          provideZonelessChangeDetection(),
-          provideAnimationsAsync(),
-          provideRouter([]),
-          ...provideTranslocoForTest(),
-          { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
-          { provide: ClientKeyService, useValue: mockClientKeyService },
-          { provide: EncryptionApi, useValue: mockEncryptionApi },
-          { provide: AuthSessionService, useValue: mockAuthSession },
-          { provide: Logger, useValue: mockLogger },
-        ],
-      }).compileComponents();
+    expect(logoutFlow.run).toHaveBeenCalledExactlyOnceWith('vault_code');
 
-      const logoutFixture = TestBed.createComponent(EnterVaultCode);
-      logoutFixture.detectChanges();
-      await logoutFixture.whenStable();
-
-      component = logoutFixture.componentInstance;
-      fixture = logoutFixture;
-    });
-
-    it('should call authSession.signOut when logout button is clicked', async () => {
-      vi.spyOn(window, 'location', 'get').mockReturnValue({
-        ...window.location,
-        href: '/',
-      });
-
-      const logoutButton = fixture.nativeElement.querySelector(
-        '[data-testid="vault-code-logout-button"]',
-      ) as HTMLButtonElement;
-      logoutButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      expect(mockAuthSession.signOut).toHaveBeenCalled();
-    });
+    logoutFlow.isRunning.set(true);
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
   });
 
   describe('Navigation Links', () => {

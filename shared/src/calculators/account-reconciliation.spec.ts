@@ -10,13 +10,16 @@ import {
   comparisonScreen,
   gapClosedByChecks,
   gapMatchingAccounts,
+  isEmptyPlan,
   isSalaryMaybeEarly,
   matchedBreakdown,
   parseAccountAmount,
   partlySpentBudgetLines,
+  planAccountLinks,
   rankedPointingCandidates,
   reconciliationVerdict,
-  summarizeAccounts,
+  summarizeRows,
+  type RowAccount,
   type SeparatedCandidates,
 } from './account-reconciliation.js';
 import type { EffectAccount } from './movement-effect.js';
@@ -73,59 +76,76 @@ describe('parseAccountAmount', () => {
   });
 });
 
-describe('summarizeAccounts', () => {
+describe('summarizeRows', () => {
+  const own = (amountText: string) => ({ amountText, side: 'own' as const });
+  const owe = (amountText: string) => ({ amountText, side: 'owe' as const });
+  const totalOf = (...amounts: string[]) =>
+    summarizeRows(amounts.map(own)).totalCents;
+
   it('adds up in cents, so 0.1 + 0.2 is exactly 0.30', () => {
-    expect(summarizeAccounts(['0.1', '0.2'])).toEqual({
-      totalCents: 30,
-      canContinue: true,
-    });
+    expect(totalOf('0.1', '0.2')).toBe(30);
   });
 
   it('subtracts an overdrawn account', () => {
-    expect(summarizeAccounts(['1500.25', '-200,50', '0.01'])).toEqual({
-      totalCents: 129_976,
-      canContinue: true,
-    });
+    expect(totalOf('1500.25', '-200,50', '0.01')).toBe(129_976);
+    expect(totalOf('-80')).toBe(-8000);
   });
 
   it('skips blank rows, and still counts a zero balance', () => {
-    expect(summarizeAccounts(['', '12', '  '])).toEqual({
-      totalCents: 1_200,
-      canContinue: true,
-    });
-    expect(summarizeAccounts(['0'])).toEqual({
-      totalCents: 0,
-      canContinue: true,
-    });
+    expect(totalOf('', '12', '  ')).toBe(1_200);
+    expect(totalOf('0')).toBe(0);
   });
 
   it('has no total without one filled amount', () => {
-    expect(summarizeAccounts([''])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
-    expect(summarizeAccounts(['', ' '])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
+    expect(totalOf()).toBeNull();
+    expect(totalOf('')).toBeNull();
+    expect(totalOf('', ' ')).toBeNull();
   });
 
   it('withholds the total over one refused amount, even among blank rows', () => {
-    expect(summarizeAccounts(['100', '', '12.'])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
-    expect(summarizeAccounts(['', 'abc'])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
+    expect(totalOf('100', '', '12.')).toBeNull();
+    expect(totalOf('', 'abc')).toBeNull();
   });
 
   it('keeps nine-digit balances on several accounts exact', () => {
-    expect(summarizeAccounts(Array(3).fill('999999999.99'))).toEqual({
-      totalCents: 299_999_999_997,
-      canContinue: true,
-    });
+    expect(totalOf(...Array<string>(3).fill('999999999.99'))).toBe(
+      299_999_999_997,
+    );
+  });
+
+  it('takes what I owe off what I have, whatever sign was typed', () => {
+    const expected = {
+      totalCents: 320_000,
+      haveCents: 400_000,
+      oweCents: 80_000,
+      hasOwe: true,
+    };
+
+    expect(summarizeRows([own('4000'), owe('800')])).toEqual(expected);
+    expect(summarizeRows([own('4000'), owe('-800')])).toEqual(expected);
+    expect(summarizeRows([own('4000')]).hasOwe).toBe(false);
+  });
+});
+
+describe('planAccountLinks', () => {
+  const rows = (...accounts: RowAccount[]) =>
+    accounts.map((account) => ({ account }));
+  const asset = (id: string): RowAccount => ({ kind: 'asset', id });
+
+  it('follows a picked account once, and stops following one no row holds', () => {
+    expect(
+      planAccountLinks(
+        rows(asset('kept'), asset('new'), asset('new'), { kind: 'free' }),
+        ['kept', 'dropped'],
+      ),
+    ).toEqual({ links: ['new'], unlinks: ['dropped'] });
+  });
+
+  it('is empty when I finish with the accounts already followed', () => {
+    expect(isEmptyPlan(planAccountLinks(rows(asset('kept')), ['kept']))).toBe(
+      true,
+    );
+    expect(isEmptyPlan(planAccountLinks([], ['kept']))).toBe(false);
   });
 });
 

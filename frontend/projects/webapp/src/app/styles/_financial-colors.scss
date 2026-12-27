@@ -81,7 +81,6 @@
   --pulpe-on-financial-light: var(--mat-sys-on-surface);
 
   // Border/accent variants
-  --pulpe-financial-income-dark: var(--mat-sys-on-tertiary-container);
   --pulpe-financial-expense-dark: var(--pulpe-amber-on-container);
   --pulpe-financial-savings-dark: var(--mat-sys-on-primary-container);
   --pulpe-financial-negative-dark: var(--pulpe-amber-on-container);
@@ -106,8 +105,6 @@
 .dark-theme {
   --pulpe-financial-savings: var(--mat-sys-on-primary-container);
   --pulpe-financial-critical: var(--mat-sys-on-error-container);
-  --pulpe-financial-near-limit: var(--pulpe-warning-primary);
-  --pulpe-financial-over-budget: var(--pulpe-amber);
 }
 
 // ─── Layer 3: Hero gradient tokens ───────────────────────────────────

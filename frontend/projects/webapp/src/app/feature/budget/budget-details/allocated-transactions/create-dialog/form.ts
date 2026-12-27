@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -11,6 +10,7 @@ import {
 } from '@angular/core';
 import {
   FormField,
+  FormRoot,
   form,
   maxLength,
   required,
@@ -21,32 +21,27 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { cachedResource } from 'ngx-ziflux';
-import { map } from 'rxjs';
 import {
   type BudgetLine,
-  type SavingsGoalProgress,
+  NAME_MAX_LENGTH,
   type TransactionCreate,
 } from 'pulpe-shared';
 
-import { transactionCreateFromFormSchema } from '../../components/edit-transaction-form';
 import { formatLocalDate } from '@core/date/format-local-date';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   AppCurrencyPipe,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import { injectSavingsGoalProgressResource } from '@core/savings-goal/savings-goal-resources';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
-import { Logger } from '@core/logging/logger';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
+import { injectInPlaceSubmit } from '../../utils/in-place-submit';
 import { computeBudgetPeriodDateConstraints } from './budget-period-date-constraints';
 
 /**
@@ -62,12 +57,14 @@ export interface WithdrawalRealizationContext {
   remainingAmount: number;
 }
 
-export interface CreateAllocatedTransactionFormData {
+export interface CreateAllocatedTransactionData {
   budgetLine: BudgetLine;
   budgetMonth: number;
   budgetYear: number;
   payDayOfMonth: number | null;
   withdrawalRealization?: WithdrawalRealizationContext | null;
+  /** A refusal must throw: the box then shows why and keeps what was typed, otherwise it closes. */
+  submit: (transaction: TransactionCreate) => Promise<void>;
 }
 
 interface CreateAllocatedTransactionModel {
@@ -87,6 +84,7 @@ interface CreateAllocatedTransactionModel {
     MatSlideToggleModule,
     TranslocoPipe,
     FormField,
+    FormRoot,
     AmountInput,
     AppCurrencyPipe,
     SavingsGoalSourceLine,
@@ -94,9 +92,8 @@ interface CreateAllocatedTransactionModel {
   ],
   template: `
     <form
-      (ngSubmit)="submit()"
+      [formRoot]="transactionForm"
       class="flex flex-col gap-4"
-      novalidate
       [attr.aria-label]="'transactionForm.formAriaLabel' | transloco"
     >
       @if (data().withdrawalRealization; as realization) {
@@ -205,35 +202,26 @@ interface CreateAllocatedTransactionModel {
     }
   `,
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateAllocatedTransactionForm {
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
-  readonly #savingsGoalApi = inject(SavingsGoalApi);
+  readonly #submitter = inject(AmountFormSubmitter);
 
-  readonly data = input.required<CreateAllocatedTransactionFormData>();
+  readonly data = input.required<CreateAllocatedTransactionData>();
+  /** The server accepted the movement. */
   readonly created = output<TransactionCreate>();
+  readonly request = injectInPlaceSubmit<TransactionCreate>(
+    (transaction) => this.data().submit(transaction),
+    (transaction) => this.created.emit(transaction),
+  );
 
   protected readonly currency = this.#settings.currency;
 
   // PUL-329 v2 — le solde confirmé plafonne ce qu'on peut sortir : il partage la
   // clé de cache du reste de l'app, que toute écriture budgétaire périme déjà.
-  readonly #goalProgressResource = cachedResource<
-    SavingsGoalProgress,
-    { goalId: string }
-  >({
-    cache: this.#savingsGoalApi.cache,
-    cacheKey: (params) => ['savings-goals', 'progress', params.goalId],
-    params: () => {
-      const goalId = this.data().withdrawalRealization?.goalId;
-      return goalId ? { goalId } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#savingsGoalApi.getProgress$(params.goalId).pipe(map((r) => r.data)),
-  });
+  readonly #goalProgressResource = injectSavingsGoalProgressResource(
+    () => this.data().withdrawalRealization?.goalId,
+  );
 
   protected readonly confirmedBalance = computed(
     () => this.#goalProgressResource.value()?.confirmed ?? null,
@@ -250,13 +238,12 @@ export class CreateAllocatedTransactionForm {
   protected readonly maxDate = computed(() => this.#dateConstraints().maxDate);
 
   protected readonly conversionError = signal(false);
-  readonly #isSubmitting = signal(false);
 
   // `data` is dialog/sheet-injected (MAT_DIALOG_DATA / MAT_BOTTOM_SHEET_DATA) and
   // immutable per instance, so `previous?.value` always wins after the first build —
   // user edits are preserved across any incidental re-runs.
   protected readonly model = linkedSignal<
-    CreateAllocatedTransactionFormData,
+    CreateAllocatedTransactionData,
     CreateAllocatedTransactionModel
   >({
     source: this.data,
@@ -281,8 +268,8 @@ export class CreateAllocatedTransactionForm {
   });
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name);
-    maxLength(path.name, 100);
+    requiredText(path.name);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.transactionDate);
     validate(path.transactionDate, ({ value }) => {
@@ -297,7 +284,10 @@ export class CreateAllocatedTransactionForm {
   });
 
   readonly canSubmit = computed(
-    () => this.transactionForm().valid() && !this.#isSubmitting(),
+    () =>
+      this.transactionForm().valid() &&
+      !this.transactionForm().submitting() &&
+      !this.request.isSending(),
   );
 
   protected readonly nameErrors = touchedFieldErrors(
@@ -312,36 +302,24 @@ export class CreateAllocatedTransactionForm {
   );
 
   async submit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    const { budgetLine } = this.data();
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const { budgetLine } = this.data();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            transactionCreateFromFormSchema.parse({
-              budgetId: budgetLine.budgetId,
-              budgetLineId: budgetLine.id,
-              name: m.name.trim(),
-              amount,
-              kind: budgetLine.kind,
-              transactionDate: formatLocalDate(m.transactionDate),
-              isChecked: m.isChecked,
-              tagIds: m.tagIds,
-              conversion: metadata ?? null,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.created.emit(value);
-      },
+      build: (amount, fx): TransactionCreate => ({
+        budgetId: budgetLine.budgetId,
+        budgetLineId: budgetLine.id,
+        name: m.name.trim(),
+        amount,
+        kind: budgetLine.kind,
+        transactionDate: formatLocalDate(m.transactionDate),
+        checkedAt: m.isChecked ? new Date().toISOString() : null,
+        tagIds: m.tagIds,
+        ...fx,
+      }),
+      onSuccess: (value) => void this.request.submit(value),
     });
   }
 }

@@ -1,25 +1,10 @@
-import {
-  Component,
-  computed,
-  input,
-  output,
-  ChangeDetectionStrategy,
-  afterNextRender,
-  ElementRef,
-  inject,
-  model,
-} from '@angular/core';
-import {
-  CURRENCY_METADATA,
-  type SupportedCurrency,
-  SUPPORTED_CURRENCIES,
-} from 'pulpe-shared';
+import { Component, input, output, model } from '@angular/core';
+import type { SupportedCurrency } from 'pulpe-shared';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { CurrencySuffix } from '@ui/currency-suffix';
 
 @Component({
   selector: 'pulpe-currency-input',
@@ -28,10 +13,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
-    MatSelectModule,
-    TranslocoPipe,
+    CurrencySuffix,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-form-field class="w-full" appearance="outline">
       @if (icon()) {
@@ -40,6 +23,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
         }}</mat-icon>
       }
       <mat-label class="ph-no-capture">{{ label() }}</mat-label>
+      <!-- ngModel gives null for a text the browser cannot read as a number (« 12e »); a
+           Signal Forms field would keep the previous amount, and the parents would send it. -->
       <input
         #amountModel="ngModel"
         matInput
@@ -48,7 +33,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
         class="ph-no-capture"
         [(ngModel)]="value"
         [placeholder]="placeholder()"
-        [attr.aria-describedby]="describedBy()"
+        [attr.aria-describedby]="errorId() || null"
         [attr.aria-invalid]="
           errorId() || (amountModel.touched && amountModel.invalid)
             ? 'true'
@@ -59,31 +44,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
         step="0.01"
         [attr.data-testid]="testId()"
       />
-      @if (showCurrencySelector()) {
-        <mat-select
-          matTextSuffix
-          [value]="currency()"
-          (selectionChange)="currencyChange.emit($event.value)"
-          class="!w-[70px] text-on-surface-variant font-medium"
-          [attr.aria-label]="'common.currencySelector' | transloco"
-        >
-          @for (c of currencies; track c) {
-            <mat-option [value]="c">
-              <span class="mr-1">{{ CURRENCY_METADATA[c].flag }}</span
-              >{{ c }}
-            </mat-option>
-          }
-        </mat-select>
-      } @else if (showSuffix()) {
-        <span matTextSuffix class="text-on-surface-variant font-medium">{{
-          currency()
-        }}</span>
-      }
-      @if (ariaDescribedBy()) {
-        <mat-hint [id]="ariaDescribedBy()!" class="ph-no-capture">
-          {{ 'currency.inputHint' | transloco: { currency: currency() } }}
-        </mat-hint>
-      } @else if (hint()) {
+      <pulpe-currency-suffix
+        matTextSuffix
+        [showSelector]="showCurrencySelector()"
+        [currency]="currency()"
+        (currencyChange)="currencyChange.emit($event)"
+      />
+      @if (hint()) {
         <mat-hint class="ph-no-capture">{{ hint() }}</mat-hint>
       }
       @if (
@@ -109,14 +76,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
   `,
 })
 export class CurrencyInput {
-  readonly #elementRef = inject(ElementRef);
-
   readonly label = input.required<string>();
   readonly value = model<number | null>(null);
   readonly placeholder = input<string>('0.00');
   readonly icon = input<string | null>(null);
-  readonly ariaDescribedBy = input<string>();
-  /** Free text under the field. `ariaDescribedBy` already fills that slot when set. */
+  /** Free text under the field. */
   readonly hint = input<string>();
   /** Id of the element carrying this field's error message. Its presence is
    *  what marks the field invalid for assistive tech, so pass it only while
@@ -127,27 +91,7 @@ export class CurrencyInput {
    * empty or non-positive. */
   readonly requiredError = input<string>();
   readonly testId = input<string>('currency-input');
-  readonly currency = input<string>('CHF');
+  readonly currency = input<SupportedCurrency>('CHF');
   readonly showCurrencySelector = input<boolean>(false);
-  /** The trailing currency-code suffix (e.g. "CHF"). Hide it when the field
-   *  carries a non-amount state (e.g. "Montants variables") so long text does
-   *  not collide with the suffix in a narrow field. */
-  readonly showSuffix = input<boolean>(true);
   readonly currencyChange = output<SupportedCurrency>();
-  readonly autoFocus = input<boolean>(true);
-  protected readonly currencies = SUPPORTED_CURRENCIES;
-  protected readonly CURRENCY_METADATA = CURRENCY_METADATA;
-  protected readonly describedBy = computed(
-    () =>
-      [this.ariaDescribedBy(), this.errorId()].filter(Boolean).join(' ') ||
-      null,
-  );
-
-  constructor() {
-    afterNextRender(() => {
-      if (this.autoFocus()) {
-        this.#elementRef.nativeElement.querySelector('input')?.focus();
-      }
-    });
-  }
 }

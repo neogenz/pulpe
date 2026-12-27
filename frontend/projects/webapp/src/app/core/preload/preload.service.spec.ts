@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { PreloadService } from './preload.service';
 import { AuthStore } from '../auth/auth-store';
 import { BudgetApi } from '../budget/budget-api';
+import { MoneyCache } from '../cache/money-cache';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { Logger } from '../logging/logger';
 
 const mockLogger = {
@@ -19,28 +19,18 @@ const mockLogger = {
 function setup({
   authenticated = true,
   hasClientKey = true,
-  isDemoMode = false,
 }: {
   authenticated?: boolean;
   hasClientKey?: boolean;
-  isDemoMode?: boolean;
 } = {}) {
   const mockBudgetApi = {
     getAllBudgets$: vi.fn().mockReturnValue(of([])),
     getBudgetWithDetails$: vi.fn(),
-    cache: {
-      get: vi.fn().mockReturnValue(null),
-      set: vi.fn(),
-      has: vi.fn().mockReturnValue(false),
-      invalidate: vi.fn(),
-      prefetch: vi.fn((_key: string[], fn: () => Promise<unknown>) => fn()),
-      clear: vi.fn(),
-    },
   };
+  const isKeySaved = signal(hasClientKey);
 
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
       PreloadService,
       {
         provide: AuthStore,
@@ -48,11 +38,7 @@ function setup({
       },
       {
         provide: ClientKeyService,
-        useValue: { hasClientKey: signal(hasClientKey) },
-      },
-      {
-        provide: DemoModeService,
-        useValue: { isDemoMode: () => isDemoMode },
+        useValue: { hasClientKey: isKeySaved },
       },
       { provide: BudgetApi, useValue: mockBudgetApi },
       { provide: Logger, useValue: mockLogger },
@@ -61,7 +47,7 @@ function setup({
 
   TestBed.inject(PreloadService);
 
-  return { mockBudgetApi };
+  return { mockBudgetApi, isKeySaved, cache: TestBed.inject(MoneyCache) };
 }
 
 describe('PreloadService', () => {
@@ -71,19 +57,6 @@ describe('PreloadService', () => {
 
   it('should preload budgets when authenticated with client key', async () => {
     const { mockBudgetApi } = setup();
-
-    await TestBed.flushEffects();
-
-    await vi.waitFor(() => {
-      expect(mockBudgetApi.getAllBudgets$).toHaveBeenCalled();
-    });
-  });
-
-  it('should preload in demo mode even without client key', async () => {
-    const { mockBudgetApi } = setup({
-      hasClientKey: false,
-      isDemoMode: true,
-    });
 
     await TestBed.flushEffects();
 
@@ -112,46 +85,44 @@ describe('PreloadService', () => {
     expect(mockBudgetApi.getAllBudgets$).not.toHaveBeenCalled();
   });
 
-  it('stores the current month under its details key in the shape the budget page reads', async () => {
-    const { mockBudgetApi } = setup();
+  it('stores the current month under its details key', async () => {
+    const { mockBudgetApi, cache } = setup();
     const now = new Date();
     const budget = {
       id: 'budget-now',
       month: now.getMonth() + 1,
       year: now.getFullYear(),
     };
-    mockBudgetApi.cache.get.mockReturnValue({ data: [budget], fresh: true });
-    mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
-      of({
-        success: true,
-        data: {
-          budget,
-          budgetLines: [{ id: 'line-1' }],
-          transactions: [{ id: 'tx-1' }],
-          separatedAccounts: [],
-        },
-      }),
-    );
+    const details = { ...budget, budgetLines: [], transactions: [] };
+    mockBudgetApi.getAllBudgets$.mockReturnValue(of([budget]));
+    mockBudgetApi.getBudgetWithDetails$.mockReturnValue(of(details));
 
     await TestBed.flushEffects();
 
     await vi.waitFor(() => {
-      expect(mockBudgetApi.cache.prefetch).toHaveBeenCalledWith(
-        ['budget', 'details', 'budget-now'],
-        expect.any(Function),
+      expect(cache.get(['budget', 'details', 'budget-now'])?.data).toEqual(
+        details,
       );
     });
-    const call = mockBudgetApi.cache.prefetch.mock.calls.findIndex(
-      ([key]) => key.join('/') === 'budget/details/budget-now',
+    expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledExactlyOnceWith(
+      'budget-now',
     );
-    await expect(
-      mockBudgetApi.cache.prefetch.mock.results[call].value,
-    ).resolves.toEqual({
-      ...budget,
-      budgetLines: [{ id: 'line-1' }],
-      transactions: [{ id: 'tx-1' }],
-      separatedAccounts: [],
+  });
+
+  it('ages what was read with the old vault key once a new one is entered', async () => {
+    const { mockBudgetApi, isKeySaved, cache } = setup();
+    await TestBed.flushEffects();
+    await vi.waitFor(() => {
+      expect(cache.get(['budget', 'list'])?.fresh).toBe(true);
     });
+
+    isKeySaved.set(false);
+    await TestBed.flushEffects();
+    isKeySaved.set(true);
+    await TestBed.flushEffects();
+
+    expect(cache.get(['budget', 'list'])?.fresh).toBe(false);
+    expect(mockBudgetApi.getAllBudgets$).toHaveBeenCalledOnce();
   });
 
   it('should log warning when getAllBudgets fails', async () => {

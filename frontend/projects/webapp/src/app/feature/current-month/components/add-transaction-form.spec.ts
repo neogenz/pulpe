@@ -1,19 +1,16 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { of } from 'rxjs';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
+import type { MovementEffectMonth } from '@pattern/movement-effect/movement-effect-block';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { TagStore } from '@core/tag';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
@@ -87,23 +84,19 @@ function configureForm({
   TestBed.configureTestingModule({
     imports: [AddTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: PostHogService, useValue: postHog },
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(assets)),
         },
       },
       { provide: TagStore, useValue: createMockTagStore() },
       {
         provide: SavingsGoalApi,
-        useValue: { cache: createMockDataCache(), getWithdrawalOptions$ },
+        useValue: { getWithdrawalOptions$ },
       },
     ],
   });
@@ -187,7 +180,7 @@ describe('AddTransactionForm', () => {
           name: 'Courses Migros',
           amount: 45.5,
           kind: 'expense',
-          tagIds: [],
+          tagIds: undefined,
         }),
       );
     });
@@ -321,8 +314,9 @@ describe('AddTransactionForm', () => {
 
       await component.submit();
 
-      expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ sourceSavingsGoalId: null }),
+      expect(createdSpy).toHaveBeenCalledOnce();
+      expect(createdSpy.mock.calls[0][0]).not.toHaveProperty(
+        'sourceSavingsGoalId',
       );
     });
   });
@@ -340,7 +334,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: true }),
+        expect.objectContaining({ checkedAt: expect.any(String) }),
       );
     });
 
@@ -356,7 +350,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: false }),
+        expect.objectContaining({ checkedAt: null }),
       );
     });
   });
@@ -467,12 +461,10 @@ describe('AddTransactionForm', () => {
       expect(createdSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: 108.97,
-          conversion: {
-            originalAmount: 100,
-            originalCurrency: 'EUR',
-            targetCurrency: 'CHF',
-            exchangeRate: 1.0897,
-          },
+          originalAmount: 100,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 1.0897,
         }),
       );
     });
@@ -556,7 +548,7 @@ describe('AddTransactionForm', () => {
         defaultAccountId: COMPTE_COURANT.id,
         assets: [COMPTE_COURANT, CHANTIER_DUPONT],
       });
-      setTestInput(component.effectMonth, {
+      fixture.componentRef.setInput('effectMonth', {
         ledger: {
           budgetLines: [
             createMockBudgetLine({
@@ -570,7 +562,7 @@ describe('AddTransactionForm', () => {
           rollover: 0,
         },
         sectionAccountIds: [CHANTIER_DUPONT.id],
-      });
+      } satisfies MovementEffectMonth);
       fixture.detectChanges();
       await fixture.whenStable();
       const lines = (testId: string) => {

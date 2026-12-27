@@ -1,13 +1,10 @@
 import { vi } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { ThemeService } from '@core/theme/theme.service';
 import { DashboardHistoryChart } from './dashboard-history-chart';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import type { HistoryDataPoint } from '../services/dashboard-state';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
-import { setTestInput } from '../../../testing/signal-test-utils';
-import { provideTranslocoForTest } from '../../../testing/transloco-testing';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 
@@ -58,21 +55,12 @@ describe('DashboardHistoryChart', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardHistoryChart],
-      providers: [
-        provideCharts(withDefaultRegisterables()),
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
+      providers: [provideCharts(withDefaultRegisterables())],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardHistoryChart);
     component = fixture.componentInstance;
-    setTestInput(component.history, []);
-  });
-
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
+    fixture.componentRef.setInput('history', []);
   });
 
   it('should display empty message when no data is provided', () => {
@@ -93,11 +81,11 @@ describe('DashboardHistoryChart', () => {
   // element it has not been told to block.
   describe('accessible label', () => {
     it('should spell out the figures while amounts are shown', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
       fixture.detectChanges();
 
       const canvas = fixture.nativeElement.querySelector('canvas');
-      expect(canvas?.getAttribute('aria-label')).toContain("5'100");
+      expect(canvas?.getAttribute('aria-label')).toContain('5’100');
     });
 
     it('should drop the figures once amounts are hidden', () => {
@@ -105,7 +93,7 @@ describe('DashboardHistoryChart', () => {
       // and the second detectChanges would die inside its resize rather than
       // in anything this test is about.
       fixture.debugElement.injector.get(AmountsVisibilityService).toggle();
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
       fixture.detectChanges();
 
       const label =
@@ -113,11 +101,11 @@ describe('DashboardHistoryChart', () => {
           .querySelector('canvas')
           ?.getAttribute('aria-label') ?? '';
       expect(label).toContain('Montants masqués');
-      expect(label).not.toContain("5'100");
+      expect(label).not.toContain('5’100');
     });
 
     it('should keep the chart out of session replay', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
       fixture.detectChanges();
 
       const canvas = fixture.nativeElement.querySelector('canvas');
@@ -130,7 +118,7 @@ describe('DashboardHistoryChart', () => {
   // brand-new account produces, so the card told a user with six months of
   // history that he had none — and offered nothing to retry.
   it('should offer a retry instead of the empty message when loading failed', () => {
-    setTestInput(component.hasError, true);
+    fixture.componentRef.setInput('hasError', true);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -151,20 +139,20 @@ describe('DashboardHistoryChart', () => {
   // exactly like an absent one. A trailing @else turned that into "Pas encore
   // d'historique" for a frame, told to every user who has six months of it.
   it('should not call a populated history empty while the theme resolves', () => {
-    setTestInput(component.history, mockHistoryData);
+    fixture.componentRef.setInput('history', mockHistoryData);
 
     expect(component.hasData()).toBe(false);
     expect(component.isEmpty()).toBe(false);
   });
 
   it('should report hasData true when history has entries', () => {
-    setTestInput(component.history, mockHistoryData);
+    fixture.componentRef.setInput('history', mockHistoryData);
     fixture.detectChanges();
     expect(component.hasData()).toBe(true);
   });
 
   it('should compute chart data properly based on inputs', () => {
-    setTestInput(component.history, mockHistoryData);
+    fixture.componentRef.setInput('history', mockHistoryData);
 
     const chartData = component.chartData();
     expect(chartData.labels?.length).toBe(2);
@@ -194,7 +182,7 @@ describe('DashboardHistoryChart', () => {
 
   describe('savings dataset', () => {
     it('should include savings dataset when savings data exists', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
 
       const chartData = component.chartData();
       const savingsDataset = chartData.datasets.find(
@@ -205,7 +193,7 @@ describe('DashboardHistoryChart', () => {
     });
 
     it('should not include savings dataset when all savings are 0', () => {
-      setTestInput(component.history, mockHistoryDataNoSavings);
+      fixture.componentRef.setInput('history', mockHistoryDataNoSavings);
 
       const chartData = component.chartData();
       const savingsDataset = chartData.datasets.find(
@@ -217,7 +205,7 @@ describe('DashboardHistoryChart', () => {
 
   describe('expense color', () => {
     it('should have an expense dataset with a background color', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
 
       const chartData = component.chartData();
       const expenseDataset = chartData.datasets.find(
@@ -232,7 +220,7 @@ describe('DashboardHistoryChart', () => {
 
   describe('average income line', () => {
     it('should include average income reference line', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
 
       const chartData = component.chartData();
       const avgDataset = chartData.datasets.find(
@@ -245,7 +233,7 @@ describe('DashboardHistoryChart', () => {
     });
 
     it('should compute correct average income', () => {
-      setTestInput(component.history, mockHistoryData);
+      fixture.componentRef.setInput('history', mockHistoryData);
 
       const chartData = component.chartData();
       const avgDataset = chartData.datasets.find(

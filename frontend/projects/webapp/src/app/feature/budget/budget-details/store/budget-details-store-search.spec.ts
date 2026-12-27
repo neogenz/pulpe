@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   provideHttpClientTesting,
@@ -12,21 +12,18 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   createMockBudgetLine,
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockTransaction,
 } from '../../../../testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
 
 const mockBudgetId = 'budget-search-test';
 
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId },
   budgetLines: [
     createMockBudgetLine({
@@ -111,9 +108,9 @@ describe('BudgetDetailsStore - Search Filtering', () => {
   const waitForResourceStable = async (timeout = 1000): Promise<void> => {
     const startTime = Date.now();
     while (Date.now() - startTime < timeout) {
-      if (!store.isLoading()) {
+      if (!store.isInitialLoading()) {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        if (!store.isLoading()) return;
+        if (!store.isInitialLoading()) return;
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
@@ -123,10 +120,8 @@ describe('BudgetDetailsStore - Search Filtering', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -134,19 +129,16 @@ describe('BudgetDetailsStore - Search Filtering', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: {
@@ -324,7 +316,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
         sourceSavingsGoalId: 'goal-1',
         sourceSavingsGoalName: 'Voyage',
       });
-      const response = createMockBudgetDetailsResponse({
+      const response = createMockBudgetDetails({
         budget: { id: mockBudgetId },
         budgetLines: [fullLine, partialLine],
         transactions: [

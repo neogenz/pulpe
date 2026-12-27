@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { GUIDE_SAMPLE, guideFigures } from './reconcile-guide.model';
-import { formatAmountNumber } from '@ui/amount/amount';
+import { FigureSwap } from '@ui/step-guide';
+import {
+  formatAmountNumber,
+  RECONCILE_GUIDE_SAMPLE,
+  reconcileGuideFigures,
+} from 'pulpe-shared';
 
 /** What every scene drawing shares: the figures, formatted like the board (bare numbers). */
 abstract class GuideScene {
   readonly #settings = inject(UserSettingsStore);
-  protected readonly sample = GUIDE_SAMPLE;
-  protected readonly figures = guideFigures(GUIDE_SAMPLE);
+  protected readonly sample = RECONCILE_GUIDE_SAMPLE;
+  protected readonly figures = reconcileGuideFigures(RECONCILE_GUIDE_SAMPLE);
 
   protected money(value: number): string {
-    const { numberLocale } = CURRENCY_CONFIG[this.#settings.currency()];
-    return formatAmountNumber(value, numberLocale);
+    return formatAmountNumber(value, this.#settings.currency());
   }
 }
 
@@ -228,47 +230,12 @@ const MOVE_STYLES = `
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
     }
-    .swap {
-      display: inline-grid;
-      justify-items: start;
-    }
-    .swap > * {
-      grid-area: 1 / 1;
-    }
-    .flash {
-      display: inline-block;
-      margin: 0 -0.25rem;
-      padding: 0 0.25rem;
-      border-radius: 6px;
-    }
-    .in {
-      animation: fadein 300ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
     .out {
       animation: fadeout 300ms ease calc(var(--i, 0) * var(--beat)) forwards;
-    }
-    .flash {
-      animation: flash 900ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
-    @keyframes fadein {
-      from {
-        opacity: 0;
-      }
     }
     @keyframes fadeout {
       to {
         opacity: 0;
-      }
-    }
-    @keyframes flash {
-      0% {
-        background: transparent;
-      }
-      30% {
-        background: color-mix(in srgb, var(--mat-sys-primary) 22%, transparent);
-      }
-      100% {
-        background: transparent;
       }
     }
 `;
@@ -304,7 +271,6 @@ const TAP_STYLES = `
 @Component({
   selector: 'pulpe-guide-same-scene',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pair">
       <div class="card rise">
@@ -352,8 +318,7 @@ export class GuideSameScene extends GuideScene {}
 
 @Component({
   selector: 'pulpe-guide-gap-scene',
-  imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FigureSwap, MatIconModule, TranslocoPipe],
   template: `
     <div class="pair">
       <div class="card rise">
@@ -388,16 +353,11 @@ export class GuideSameScene extends GuideScene {}
             'currentMonth.reconcile.guide.sample.checked' | transloco
           }}</span>
           <span class="figure">
-            <span class="flash" style="--i: 7"
-              ><span class="swap"
-                ><span class="out" style="--i: 7">{{
-                  money(sample.start)
-                }}</span
-                ><span class="in" style="--i: 7">{{
-                  money(figures.afterEssence)
-                }}</span></span
-              ></span
-            >
+            <pulpe-figure-swap
+              [from]="money(sample.start)"
+              [to]="money(figures.afterEssence)"
+              [beat]="7"
+            />
           </span>
           <div class="rise" style="--i: 3">
             <div class="line">
@@ -429,8 +389,7 @@ export class GuideGapScene extends GuideScene {}
 
 @Component({
   selector: 'pulpe-guide-card-scene',
-  imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FigureSwap, MatIconModule, TranslocoPipe],
   template: `
     <div class="pair">
       <div class="card rise">
@@ -445,16 +404,11 @@ export class GuideGapScene extends GuideScene {}
             'currentMonth.reconcile.guide.sample.onAccounts' | transloco
           }}</span>
           <span class="figure">
-            <span class="flash" style="--i: 6"
-              ><span class="swap"
-                ><span class="out" style="--i: 6">{{
-                  money(figures.afterEssence)
-                }}</span
-                ><span class="in" style="--i: 6">{{
-                  money(figures.afterRestaurant)
-                }}</span></span
-              ></span
-            >
+            <pulpe-figure-swap
+              [from]="money(figures.afterEssence)"
+              [to]="money(figures.afterRestaurant)"
+              [beat]="6"
+            />
           </span>
           <div class="rise" style="--i: 4">
             <div class="line">

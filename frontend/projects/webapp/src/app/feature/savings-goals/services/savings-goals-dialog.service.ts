@@ -7,10 +7,7 @@ import type {
   SavingsGoalCreate,
   SavingsGoalUpdate,
 } from 'pulpe-shared';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import {
   SavingsGoalFormDialog,
   type SavingsGoalFormDialogData,
@@ -73,17 +70,12 @@ export class SavingsGoalsDialogService {
 
   /** « Abandonner tes ajustements ? » — exit the simulator with pending changes. */
   async confirmDiscardChanges(): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('savingsGoals.simulate.discardTitle'),
-        message: this.#transloco.translate(
-          'savingsGoals.simulate.discardMessage',
-        ),
-        confirmText: this.#transloco.translate('savingsGoals.simulate.discard'),
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('savingsGoals.simulate.discardTitle'),
+      message: this.#transloco.translate(
+        'savingsGoals.simulate.discardMessage',
+      ),
+      confirmText: this.#transloco.translate('savingsGoals.simulate.discard'),
     });
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 }

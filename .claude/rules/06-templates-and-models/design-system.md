@@ -42,7 +42,7 @@ All of them live in a single file, `app/styles/vendors/_tailwind.css`:
 |-------|---------|
 | Typography (M3 typescale) | `.text-display-large` … `.text-label-small` |
 | Financial colors | `.text-financial-income`, `.text-financial-expense`, `.text-financial-savings`, `.text-financial-critical`, `.text-financial-over-budget` |
-| Icons | `.icon-filled`, `.mat-icon-sm`, `.form-field-error-icon` |
+| Icons | `.icon-filled`, `.mat-icon-sm` |
 | Misc | `.scrollbar-hide` |
 
 Colors, radius and type otherwise come from stock Tailwind utilities, wired to Material
@@ -139,7 +139,6 @@ Tailwind equivalents: `rounded-corner-small`, `rounded-corner-medium`, …
 
 | Token | CSS Variable | Value |
 |-------|--------------|-------|
-| `neutral-warm` | `--pulpe-neutral-warm` | `#F7F6F3` (`DESIGN.md` §2 reference) |
 | `surface-radius-card` | `--pulpe-surface-radius-card` | `24px` |
 | `surface-radius-panel` | `--pulpe-surface-radius-panel` | `16px` |
 | `surface-border-subtle` | `--pulpe-surface-border-subtle` | `1px solid var(--mat-sys-outline-variant)` |

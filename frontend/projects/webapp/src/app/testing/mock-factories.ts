@@ -4,6 +4,10 @@ import type {
   Budget,
   BudgetTemplate,
   TemplateLine,
+  SavingsGoal,
+  SavingsGoalDeletionImpact,
+  SavingsGoalPlanMonth,
+  SavingsGoalProgress,
   SeparatedAccountMovements,
 } from 'pulpe-shared';
 
@@ -135,65 +139,107 @@ export function createMockTemplateLine(
   return { ...defaultTemplateLine, ...overrides };
 }
 
-// ============================================================================
-// Convenience Factory Functions
-// ============================================================================
-
-/**
- * Creates multiple mock BudgetLines with sequential IDs
- * @param count Number of budget lines to create
- * @param baseOverrides Base properties to apply to all lines
- * @returns Array of BudgetLine objects
- */
-export function createMockBudgetLines(
-  count: number,
-  baseOverrides?: Partial<BudgetLine>,
-): BudgetLine[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockBudgetLine({
-      ...baseOverrides,
-      id: `budget-line-${index + 1}`,
-      name: `Budget Line ${index + 1}`,
-    }),
-  );
+/** On track: 900 set aside out of 3000, a third of the way. */
+export function createMockSavingsGoalProgress(
+  overrides?: Partial<SavingsGoalProgress>,
+): SavingsGoalProgress {
+  return {
+    goalId: 'goal-1',
+    status: 'ACTIVE',
+    startDate: null,
+    targetAmount: 3000,
+    targetDate: '2027-08-01',
+    plannedCumulative: 1200,
+    plannedProjection: 1200,
+    confirmed: 900,
+    initialAmount: 0,
+    achievementPercent: 30,
+    monthsElapsed: 3,
+    monthsRemaining: 12,
+    isOverdue: false,
+    pace: 400,
+    confirmedPace: 300,
+    required: 175,
+    projected: 4500,
+    paceStatus: 'on_track',
+    suggestCompletion: false,
+    linkedLineCount: 2,
+    cumulativeGap: 300,
+    estimatedCompletion: { month: 6, year: 2027 },
+    months: [],
+    originalTargetAmount: null,
+    originalCurrency: null,
+    targetCurrency: null,
+    exchangeRate: null,
+    ...overrides,
+  };
 }
 
-/**
- * Creates multiple mock Transactions with sequential IDs
- * @param count Number of transactions to create
- * @param baseOverrides Base properties to apply to all transactions
- * @returns Array of Transaction objects
- */
-export function createMockTransactions(
-  count: number,
-  baseOverrides?: Partial<Transaction>,
-): Transaction[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockTransaction({
-      ...baseOverrides,
-      id: `transaction-${index + 1}`,
-      name: `Transaction ${index + 1}`,
-    }),
-  );
+export function createMockSavingsGoal(
+  overrides?: Partial<SavingsGoal>,
+): SavingsGoal {
+  return {
+    id: 'goal-1',
+    userId: 'user-1',
+    name: 'Vacances été 2027',
+    startDate: null,
+    targetAmount: 3000,
+    targetDate: '2027-08-01',
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
 }
 
-/**
- * Creates multiple mock TemplateLines with sequential IDs
- * @param count Number of template lines to create
- * @param baseOverrides Base properties to apply to all lines
- * @returns Array of TemplateLine objects
- */
-export function createMockTemplateLines(
-  count: number,
-  baseOverrides?: Partial<TemplateLine>,
-): TemplateLine[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockTemplateLine({
-      ...baseOverrides,
-      id: `template-line-${index + 1}`,
-      name: `Template Line ${index + 1}`,
-    }),
-  );
+/** A month to come that one forecast of the goal fills. */
+export function createMockPlanMonth({
+  plannedAmount = 450,
+  ...overrides
+}: Partial<SavingsGoalPlanMonth> = {}): SavingsGoalPlanMonth {
+  return {
+    month: 3,
+    year: 2026,
+    state: 'future',
+    isLocked: false,
+    plannedAmount,
+    confirmedAmount: 0,
+    plannedCumulative: plannedAmount,
+    confirmedCumulative: 0,
+    lines: [
+      {
+        budgetLineId: '11111111-1111-4111-8111-111111111111',
+        amount: plannedAmount,
+        checkedAt: null,
+        isManuallyAdjusted: false,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** What deleting a goal without any link would touch: nothing. */
+export function createMockDeletionImpact(
+  goalId = 'goal-1',
+): SavingsGoalDeletionImpact {
+  return {
+    goalId,
+    summary: {
+      templateLineCount: 0,
+      templateLineTotal: 0,
+      budgetCount: 0,
+      budgetLineCount: 0,
+      budgetLineTotal: 0,
+      transactionCount: 0,
+      transactionTotal: 0,
+      withdrawalCount: 0,
+      withdrawalTotal: 0,
+    },
+    templateLines: [],
+    budgets: [],
+    withdrawals: [],
+    revision: { templateLines: [], budgetLines: [], transactions: [] },
+  };
 }
 
 // ============================================================================
@@ -222,26 +268,8 @@ export function createMockRolloverBudgetLine(
   };
 }
 
-/**
- * Creates a mock out-of-budget Transaction
- * @param overrides Additional properties to override
- * @returns Transaction configured as out-of-budget
- */
-export function createMockOutOfBudgetTransaction(
-  overrides?: Partial<Transaction>,
-): Transaction {
-  return createMockTransaction({
-    name: 'Emergency Expense',
-    ...overrides,
-  });
-}
-
-/**
- * Creates a complete mock BudgetDetails response structure
- * @param overrides Properties to override in the response
- * @returns Complete BudgetDetailsResponse structure
- */
-export function createMockBudgetDetailsResponse(overrides?: {
+/** One month as `BudgetApi.getBudgetWithDetails$` returns it. */
+export function createMockBudgetDetails(overrides?: {
   budget?: Partial<Budget>;
   budgetLines?: BudgetLine[];
   transactions?: Transaction[];
@@ -276,13 +304,9 @@ export function createMockBudgetDetailsResponse(overrides?: {
   ];
 
   return {
-    success: true as const,
-    data: {
-      budget,
-      budgetLines,
-      transactions,
-      history: null,
-      separatedAccounts: overrides?.separatedAccounts ?? [],
-    },
+    ...budget,
+    budgetLines,
+    transactions,
+    separatedAccounts: overrides?.separatedAccounts ?? [],
   };
 }

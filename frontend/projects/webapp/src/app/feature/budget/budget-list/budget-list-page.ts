@@ -1,9 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   Injector,
@@ -12,25 +10,21 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, Scroll } from '@angular/router';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { FileDownloadService } from '@core/file-download';
-import { ROUTES, TitleDisplay } from '@core/routing';
-import {
-  type CalendarMonth,
-  type MonthTileLabels,
-  YearCalendar,
-} from '@ui/calendar';
+import { ROUTES } from '@core/routing';
+import { type CalendarMonth, YearCalendar } from '@ui/calendar';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { BaseLoading } from '@ui/loading';
-import { filter, firstValueFrom, map, shareReplay, take } from 'rxjs';
-import { MonthsError } from './ui/budget-error';
+import { filter, firstValueFrom, map, take } from 'rxjs';
 import { BudgetListStore } from './budget-list-store';
 import { CreateBudgetDialogComponent } from './create-budget/budget-creation-dialog';
 import {
@@ -44,19 +38,23 @@ import {
   type BudgetGenerateResponse,
   type TransactionSearchResult,
 } from 'pulpe-shared';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import {
+  LoadingIndicator,
+  trackLoading,
+} from '@core/loading/loading-indicator';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
+import { StateCard } from '@ui/state-card/state-card';
 
 @Component({
   selector: 'pulpe-budget-list',
   imports: [
     MatIconModule,
     MatButtonModule,
+    StateCard,
     MatMenuModule,
     MatTooltipModule,
     BaseLoading,
-    MonthsError,
     MatTabsModule,
     YearCalendar,
     TranslocoPipe,
@@ -65,7 +63,7 @@ import { UserSettingsStore } from '@core/user-settings';
     <div class="flex flex-col 2xl:h-full gap-4 2xl:min-h-0 min-w-0">
       <header class="pulpe-page-header" data-testid="page-header">
         <h1 class="page-title truncate min-w-0 shrink" data-testid="page-title">
-          {{ titleDisplay.currentTitle() }}
+          {{ 'pageTitle.budget' | transloco }}
         </h1>
         <div class="flex gap-2 items-center shrink-0 ml-auto">
           <button
@@ -156,7 +154,7 @@ import { UserSettingsStore } from '@core/user-settings';
             data-tour="create-budget"
           >
             <mat-icon class="md:inline hidden">add_circle</mat-icon>
-            <span class="md:hidden">{{ 'budget.addShort' | transloco }}</span>
+            <span class="md:hidden">{{ 'common.add' | transloco }}</span>
             <span class="hidden md:inline">{{
               'budget.addBudget' | transloco
             }}</span>
@@ -171,7 +169,14 @@ import { UserSettingsStore } from '@core/user-settings';
           testId="months-loading"
         />
       } @else if (state.budgets.error()) {
-        <pulpe-months-error (reload)="state.refreshData()" />
+        <pulpe-state-card
+          variant="error"
+          testId="months-error-card"
+          [title]="'budget.loadBudgetsError' | transloco"
+          [message]="'budget.loadBudgetsMessage' | transloco"
+          [actionLabel]="'common.retry' | transloco"
+          (action)="state.refreshData()"
+        />
       } @else {
         <mat-tab-group
           mat-stretch-tabs="false"
@@ -179,7 +184,6 @@ import { UserSettingsStore } from '@core/user-settings';
           fitInkBarToContent
           [selectedIndex]="state.selectedYearIndex()"
           (selectedIndexChange)="onTabChange($event)"
-          data-tour="year-tabs"
         >
           @for (
             budgetsOfYear of state.calendarYears();
@@ -188,7 +192,6 @@ import { UserSettingsStore } from '@core/user-settings';
             <mat-tab [label]="budgetsOfYear.year.toString()">
               <pulpe-year-calendar
                 [calendarYear]="budgetsOfYear"
-                [labels]="monthTileLabels"
                 [currency]="currency()"
                 [currentDate]="state.currentDate()"
                 (monthClick)="navigateToDetails($event)"
@@ -205,18 +208,15 @@ import { UserSettingsStore } from '@core/user-settings';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class BudgetListPage {
   protected readonly state = inject(BudgetListStore);
-  protected readonly titleDisplay = inject(TitleDisplay);
   readonly #dialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #breakpointObserver = inject(BreakpointObserver);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #logger = inject(Logger);
   readonly #loadingIndicator = inject(LoadingIndicator);
-  readonly #destroyRef = inject(DestroyRef);
   readonly #excelExportService = inject(ExcelExportService);
   readonly #fileDownload = inject(FileDownloadService);
   readonly #transloco = inject(TranslocoService);
@@ -224,35 +224,12 @@ export default class BudgetListPage {
   readonly #injector = inject(Injector);
 
   protected readonly currency = this.#userSettingsStore.currency;
-
-  // FR-only app. Translated once at component init; rebuild this if/when a
-  // language switcher lands (use `transloco.langChanges$ \| toSignal()`).
-  protected readonly monthTileLabels: MonthTileLabels = {
-    current: this.#transloco.translate('monthTile.current'),
-    available: this.#transloco.translate('monthTile.available'),
-    deficit: this.#transloco.translate('monthTile.deficit'),
-    create: this.#transloco.translate('monthTile.create'),
-    availableSuffixAriaLabel: this.#transloco.translate(
-      'monthTile.availableSuffixAriaLabel',
-    ),
-    createBudgetAriaLabel: this.#transloco.translate(
-      'monthTile.createBudgetAriaLabel',
-    ),
-  };
   protected readonly isExporting = signal(false);
   protected readonly isExportingExcel = signal(false);
 
   constructor() {
-    this.state.refreshData();
-
-    effect(() => {
-      const status = this.state.budgets.status();
-      this.#loadingIndicator.setLoading(status === 'reloading');
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    const { isLoading, isInitialLoading } = this.state.budgets;
+    trackLoading(() => isLoading() && !isInitialLoading());
 
     // On a phone December sits far down the column. The router resets the scroll
     // after navigation, so we only scroll once it has, and not when it restores a position.
@@ -287,25 +264,15 @@ export default class BudgetListPage {
   );
 
   readonly #isHandset = toSignal(
-    this.#breakpointObserver.observe(Breakpoints.Handset).pipe(
-      map((result) => result.matches),
-      shareReplay({ bufferSize: 1, refCount: true }),
-    ),
+    this.#breakpointObserver
+      .observe(Breakpoints.Handset)
+      .pipe(map((result) => result.matches)),
     { initialValue: false },
   );
 
-  readonly #dialogConfig = computed<MatDialogConfig>(() => {
-    const isHandset = this.#isHandset();
-    return {
-      width: '600px',
-      maxWidth: isHandset ? '100dvw' : '90vw',
-      minWidth: isHandset ? '100dvw' : undefined,
-      height: isHandset ? '100dvh' : undefined,
-      maxHeight: isHandset ? '100dvh' : undefined,
-      panelClass: isHandset ? 'full-screen-dialog' : undefined,
-      disableClose: false,
-    };
-  });
+  readonly #dialogConfig = computed(() =>
+    dialogFrame(this.#isHandset(), { width: '600px', maxWidth: '90vw' }),
+  );
 
   navigateToDetails(month: CalendarMonth): void {
     if (month.hasContent && month.id) {
@@ -341,58 +308,46 @@ export default class BudgetListPage {
   }
 
   async openPlanBudgetsDialog(): Promise<void> {
-    try {
-      const dialogRef = this.#dialog.open<
-        PlanBudgetsDialog,
-        PlanBudgetsDialogData,
-        BudgetGenerateResponse
-      >(PlanBudgetsDialog, {
-        ...this.#dialogConfig(),
-        data: { currentPeriod: this.state.currentDate() },
-        autoFocus: 'first-header',
-      });
-      const result = await firstValueFrom(dialogRef.afterClosed());
-      if (!result) return;
+    const dialogRef = this.#dialog.open<
+      PlanBudgetsDialog,
+      PlanBudgetsDialogData,
+      BudgetGenerateResponse
+    >(PlanBudgetsDialog, {
+      ...this.#dialogConfig(),
+      data: { currentPeriod: this.state.currentDate() },
+      autoFocus: 'first-header',
+    });
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    if (!result) return;
 
-      const created = result.data.budgets.length;
-      const skipped = result.data.skippedMonths.length;
-      const messages = [
-        ...(created > 0
-          ? [
-              this.#transloco.translate(
-                created === 1
-                  ? 'budget.planSuccessCreatedOne'
-                  : 'budget.planSuccessCreated',
-                { count: created },
-              ),
-            ]
-          : []),
-        ...(skipped > 0
-          ? [
-              this.#transloco.translate(
-                skipped === 1
-                  ? 'budget.planSuccessSkippedOne'
-                  : 'budget.planSuccessSkipped',
-                { count: skipped },
-              ),
-            ]
-          : []),
-      ];
+    const created = result.data.budgets.length;
+    const skipped = result.data.skippedMonths.length;
+    const messages = [
+      ...(created > 0
+        ? [
+            this.#transloco.translate(
+              created === 1
+                ? 'budget.planSuccessCreatedOne'
+                : 'budget.planSuccessCreated',
+              { count: created },
+            ),
+          ]
+        : []),
+      ...(skipped > 0
+        ? [
+            this.#transloco.translate(
+              skipped === 1
+                ? 'budget.planSuccessSkippedOne'
+                : 'budget.planSuccessSkipped',
+              { count: skipped },
+            ),
+          ]
+        : []),
+    ];
 
-      this.#snackBar.open(
-        messages.join(' · '),
-        this.#transloco.translate('common.close'),
-        {
-          panelClass: ['!bg-primary', '!text-on-primary'],
-        },
-      );
-    } catch (error) {
-      this.#logger.error('Error opening plan budgets dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
-    }
+    this.#toasts.show(messages.join(' · '), {
+      panelClass: ['!bg-primary', '!text-on-primary'],
+    });
   }
 
   onTabChange(selectedIndex: number): void {
@@ -406,23 +361,15 @@ export default class BudgetListPage {
     month: number,
     year: number,
   ): Promise<void> {
-    try {
-      const dialogConfig = this.#dialogConfig();
-      const dialogRef = this.#dialog.open(CreateBudgetDialogComponent, {
-        ...dialogConfig,
-        data: { month, year },
-      });
+    const dialogConfig = this.#dialogConfig();
+    const dialogRef = this.#dialog.open(CreateBudgetDialogComponent, {
+      ...dialogConfig,
+      data: { month, year },
+    });
 
-      // Store auto-refreshes via cache invalidation when budget is created
-      const result = await firstValueFrom(dialogRef.afterClosed());
-      if (result?.success) this.#showCreatedMonth(result.data.monthYear);
-    } catch (error) {
-      this.#logger.error('Error opening create budget dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
-    }
+    // Store auto-refreshes via cache invalidation when budget is created
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    if (result?.success) this.#showCreatedMonth(result.data.monthYear);
   }
 
   async onExportBudgets(): Promise<void> {
@@ -461,17 +408,12 @@ export default class BudgetListPage {
     try {
       const data = await this.state.exportAllBudgets();
       await options.download(data);
-      this.#snackBar.open(
-        this.#transloco.translate(options.successKey),
-        this.#transloco.translate('common.close'),
-        { duration: 3000 },
-      );
+      this.#toasts.show(this.#transloco.translate(options.successKey), {
+        duration: 3000,
+      });
     } catch (error) {
       this.#logger.error('Export failed', error);
-      this.#snackBar.open(
-        this.#transloco.translate(options.errorKey),
-        this.#transloco.translate('common.close'),
-      );
+      this.#toasts.show(this.#transloco.translate(options.errorKey));
     } finally {
       options.isLoadingSignal.set(false);
       this.#loadingIndicator.setLoading(false);
@@ -479,24 +421,16 @@ export default class BudgetListPage {
   }
 
   async openSearchDialog(): Promise<void> {
-    try {
-      const dialogRef = this.#dialog.open(SearchTransactionsDialogComponent, {
-        ...this.#dialogConfig(),
-      });
+    const dialogRef = this.#dialog.open(SearchTransactionsDialogComponent, {
+      ...this.#dialogConfig(),
+    });
 
-      const result = await firstValueFrom<TransactionSearchResult | undefined>(
-        dialogRef.afterClosed(),
-      );
+    const result = await firstValueFrom<TransactionSearchResult | undefined>(
+      dialogRef.afterClosed(),
+    );
 
-      if (result) {
-        this.#router.navigate(['/', ROUTES.BUDGET, result.budgetId]);
-      }
-    } catch (error) {
-      this.#logger.error('Error opening search dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
+    if (result) {
+      this.#router.navigate(['/', ROUTES.BUDGET, result.budgetId]);
     }
   }
 }

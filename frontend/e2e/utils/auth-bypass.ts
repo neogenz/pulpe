@@ -5,19 +5,6 @@ import { MOCK_API_RESPONSES } from '../mocks/api-responses';
 import { LATEST_RELEASE } from '../../projects/webapp/src/app/layout/whats-new/whats-new-releases';
 
 /**
- * Tour IDs that match the ProductTourService.
- * We define them here to avoid importing Angular code into Playwright.
- */
-const TOUR_IDS = [
-  'intro',
-  'dashboard',
-  'budget-list',
-  'budget-details',
-  'templates-list',
-  'savings-goals',
-] as const;
-
-/**
  * Shared utility for E2E auth bypass setup
  * Consolidates the auth bypass logic used in both setup and fixtures
  */
@@ -25,18 +12,16 @@ export async function setupAuthBypass(
   page: Page,
   options: {
     includeApiMocks?: boolean;
-    setLocalStorage?: boolean;
     provider?: 'email' | 'google' | 'apple';
     vaultCodeConfigured?: boolean;
-    featureFlags?: Record<string, boolean>;
+    isDemo?: boolean;
   } = {},
 ) {
   const {
     includeApiMocks = true,
-    setLocalStorage = false,
     provider,
     vaultCodeConfigured,
-    featureFlags,
+    isDemo = false,
   } = options;
 
   // Inject E2E auth bypass
@@ -54,6 +39,18 @@ export async function setupAuthBypass(
       }
       if (config.vaultCodeConfigured !== undefined) {
         userMetadata['vaultCodeConfigured'] = config.vaultCodeConfigured;
+      }
+      if (config.isDemo) {
+        userMetadata['is_demo'] = true;
+        // DEMO_CLIENT_KEY, which the app sets when a demo starts
+        sessionStorage.setItem(
+          'pulpe-vault-client-key-session',
+          JSON.stringify({
+            version: 1,
+            data: '0123456789abcdef'.repeat(4),
+            updatedAt: new Date().toISOString(),
+          }),
+        );
       }
 
       const mockUser = {
@@ -89,23 +86,15 @@ export async function setupAuthBypass(
         isAuthenticated: true,
       };
 
-      // Only set localStorage if explicitly requested (for fixtures)
-      if (config.setLocalStorage) {
-        localStorage.setItem('auth_token', config.TOKENS.ACCESS);
-      }
-
-      // Disable product tours in E2E tests by marking them as already seen
-      // Key format matches ProductTourService: pulpe-tour-{tourId} (device-scoped)
-      // Uses versioned storage format matching StorageService
-      // Value 'true' matches ProductTourService.hasSeenIntro() check
-      for (const tourId of config.tourIds) {
-        const entry = {
+      // The first-run tour opens by itself and would cover the page
+      localStorage.setItem(
+        'pulpe-tour-intro',
+        JSON.stringify({
           version: 1,
           data: 'true',
           updatedAt: new Date().toISOString(),
-        };
-        localStorage.setItem(`pulpe-tour-${tourId}`, JSON.stringify(entry));
-      }
+        }),
+      );
 
       // The « Mon patrimoine » explainer opens by itself once and would cover the page
       localStorage.setItem(
@@ -130,21 +119,12 @@ export async function setupAuthBypass(
     },
     {
       ...TEST_CONFIG,
-      setLocalStorage,
-      tourIds: TOUR_IDS,
       provider,
       vaultCodeConfigured,
+      isDemo,
       appVersion: LATEST_RELEASE.version,
     },
   );
-
-  if (featureFlags) {
-    await page.addInitScript((flags) => {
-      (
-        window as unknown as { __E2E_POSTHOG_FLAGS__: Record<string, boolean> }
-      ).__E2E_POSTHOG_FLAGS__ = flags;
-    }, featureFlags);
-  }
 
   // Setup API mocks if requested
   if (includeApiMocks) {
@@ -310,7 +290,7 @@ export async function setupApiMocks(page: Page) {
       });
     }
 
-    // App version endpoint - polled on bootstrap by AppVersionApi via native fetch.
+    // App version endpoint - read on bootstrap by AppVersionStore via native fetch.
     // Left unmocked it reaches a real backend, whose published minVersion would
     // raise the force-update wall over every test.
     if (url.includes('app/version')) {

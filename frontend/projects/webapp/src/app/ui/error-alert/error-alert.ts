@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'pulpe-error-alert',
   imports: [MatIconModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.hidden]': '!message()' },
   template: `
     <div

@@ -1,15 +1,14 @@
-import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import {
+  formatAmount,
+  formatMonth,
+  type SupportedCurrency,
+  toCents,
+} from 'pulpe-shared';
 
-import { Amount, formatAmount } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import type {
   SpreadOccurrenceViewModel,
   SpreadTracker,
@@ -35,7 +34,7 @@ import type {
  */
 @Component({
   selector: 'pulpe-spread-occurrences-list',
-  imports: [Amount, MatIconModule, TranslocoPipe, DatePipe],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   template: `
     @if (tracker(); as t) {
       <div
@@ -139,10 +138,7 @@ import type {
               [class.line-through]="vm.isChecked"
               [class.text-on-surface-variant]="vm.isChecked"
             >
-              {{
-                monthDates().get(vm.occurrence.budgetLineId)
-                  | date: 'MMMM yyyy' : undefined : locale()
-              }}
+              {{ monthLabels().get(vm.occurrence.budgetLineId) }}
             </span>
             @if (vm.isViewed) {
               <span
@@ -200,7 +196,6 @@ import type {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpreadOccurrencesList {
   readonly occurrences = input.required<readonly SpreadOccurrenceViewModel[]>();
@@ -211,14 +206,12 @@ export class SpreadOccurrencesList {
   /** True when the viewed budget IS the live current budget period. */
   readonly isCurrentPeriod = input<boolean>(false);
 
-  // One stable Date per occurrence, rebuilt only when the list changes — keeps
-  // the `date` pipe from re-formatting a fresh ref on every change detection.
-  protected readonly monthDates = computed(
+  protected readonly monthLabels = computed(
     () =>
       new Map(
-        this.occurrences().map((vm) => [
-          vm.occurrence.budgetLineId,
-          new Date(vm.occurrence.year, vm.occurrence.month - 1, 1),
+        this.occurrences().map(({ occurrence }) => [
+          occurrence.budgetLineId,
+          formatMonth(occurrence, this.locale()),
         ]),
       ),
   );
@@ -234,6 +227,6 @@ export class SpreadOccurrencesList {
 
   /** Asked at the cent: a leftover under a cent is "goal reached", not "0 left". */
   protected isZeroAtCent(value: number): boolean {
-    return Math.round(value * 100) === 0;
+    return toCents(value) === 0;
   }
 }

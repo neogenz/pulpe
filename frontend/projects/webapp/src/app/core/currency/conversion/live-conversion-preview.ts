@@ -31,10 +31,8 @@ export interface LivePreviewState {
  * triggers a `computed()` recomputation (`amount × rate`), never a new
  * network call.
  *
- * Currency signals accept `null` so callers can pass an "unbound" sentinel
- * (e.g., a `computed()` that depends on a required signal input that is
- * not yet bound). When either currency is `null`, the preview stays hidden
- * and no rate fetch is triggered.
+ * The transfer form passes a `null` currency when a transfer needs no
+ * conversion: the preview then stays hidden and no rate is fetched.
  */
 export function injectLiveConversionPreview(
   amount: Signal<number | null | undefined>,

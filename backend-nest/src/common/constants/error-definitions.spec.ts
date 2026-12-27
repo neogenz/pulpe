@@ -11,7 +11,7 @@ describe('ERROR_DEFINITIONS', () => {
   // backend changes, which is all it takes to rename an entry.
   it.each([
     'ios/Pulpe/Core/Network/APIError.swift',
-    'frontend/projects/webapp/src/app/core/api/api-error-localizer.ts',
+    'frontend/projects/webapp/public/i18n/fr.json',
   ])('sends every code that %s reads', (path) => {
     // @ts-expect-error Bun supports import.meta.dir; production TS targets CommonJS.
     const file = resolve(import.meta.dir, '../../../..', path);

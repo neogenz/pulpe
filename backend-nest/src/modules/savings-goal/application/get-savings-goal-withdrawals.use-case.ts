@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import {
   moneyDifference,
+  periodIndex,
   type SavingsGoalPlannedWithdrawal,
   type SavingsGoalPlanOnlyWithdrawal,
   type SavingsGoalWithdrawal,
@@ -39,7 +40,7 @@ export class GetSavingsGoalWithdrawalsUseCase {
 
     const planned = ledger.plannedWithdrawals
       .map((record) => this.toPlannedWithdrawal(record, realizedByLine))
-      .sort((a, b) => a.year - b.year || a.month - b.month);
+      .sort((a, b) => periodIndex(a) - periodIndex(b));
 
     const planOnly = ledger.planWithdrawals
       .map((record) => ({
@@ -50,7 +51,7 @@ export class GetSavingsGoalWithdrawalsUseCase {
         plannedAmount: record.amount,
         origin: 'plan_only' as const,
       }))
-      .sort((a, b) => a.year - b.year || a.month - b.month);
+      .sort((a, b) => periodIndex(a) - periodIndex(b));
 
     return { withdrawals, planned, planOnly };
   }

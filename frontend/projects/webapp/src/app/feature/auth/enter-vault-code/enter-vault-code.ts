@@ -1,56 +1,39 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  signal,
-  inject,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Component, effect, signal, inject, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { disabled, form, FormRoot, submit } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { Dialog } from '@angular/cdk/dialog';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
-import { filter, firstValueFrom } from 'rxjs';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
-import {
-  ClientKeyService,
-  DERIVE_CLIENT_KEY,
-  EncryptionApi,
-} from '@core/encryption';
-import { isApiError } from '@core/api/api-error';
-import { AuthSessionService } from '@core/auth/auth-session.service';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { ClientKeyService, VaultCodeService } from '@core/encryption';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { VAULT_CODE_LENGTH, vaultCodeRules } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
-import { LogoutDialog } from '@ui/dialogs/logout-dialog';
+import { SecretField } from '@ui/secret-field';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PostHogService } from '@core/analytics';
+import { RememberDeviceField } from '../components/remember-device-field';
 
 @Component({
   selector: 'pulpe-enter-vault-code',
   imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
+    FormRoot,
     MatButtonModule,
     MatIconModule,
-    MatCheckboxModule,
     SpinnerComponent,
     RouterLink,
     EntryHeader,
     ErrorAlert,
+    RememberDeviceField,
+    SecretField,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"
@@ -62,77 +45,35 @@ import { PostHogService } from '@core/analytics';
         [subtitle]="'auth.vaultCode.enterSubtitle' | transloco"
       />
 
-      <!-- ngSubmit kept as keyboard a11y fallback (Enter key); auto-submit fires via valueChanges -->
       <form
-        [formGroup]="form"
-        (ngSubmit)="onSubmit()"
+        [formRoot]="form"
         class="space-y-4"
         data-testid="enter-vault-code-form"
       >
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>{{ 'auth.vaultCode.pinLabel' | transloco }}</mat-label>
-          <input
-            matInput
-            class="tabular-nums! text-title-large! tracking-[0.3em]!"
-            [type]="isCodeHidden() ? 'password' : 'text'"
-            inputmode="numeric"
-            [attr.maxlength]="VAULT_CODE_LENGTH"
-            formControlName="vaultCode"
-            data-testid="vault-code-input"
-            (input)="clearError()"
-            [placeholder]="'auth.vaultCode.pinLabel' | transloco"
-          />
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="isCodeHidden.set(!isCodeHidden())"
-            [attr.aria-label]="'form.showPassword' | transloco"
-            [attr.aria-pressed]="!isCodeHidden()"
-          >
-            <mat-icon>{{
-              isCodeHidden() ? 'visibility_off' : 'visibility'
-            }}</mat-icon>
-          </button>
-          @if (
-            form.get('vaultCode')?.invalid && form.get('vaultCode')?.touched
-          ) {
-            <mat-error>
-              @if (form.get('vaultCode')?.hasError('required')) {
-                {{ 'auth.vaultCode.pinRequired' | transloco }}
-              } @else if (
-                form.get('vaultCode')?.hasError('minlength') ||
-                form.get('vaultCode')?.hasError('maxlength')
-              ) {
-                {{ 'auth.vaultCode.pinLength' | transloco }}
-              } @else if (form.get('vaultCode')?.hasError('pattern')) {
-                {{ 'auth.vaultCode.pinPattern' | transloco }}
-              }
-            </mat-error>
-          }
-          <mat-hint>{{ 'auth.vaultCode.pinHint' | transloco }}</mat-hint>
-        </mat-form-field>
+        <pulpe-secret-field
+          [field]="form.vaultCode"
+          [label]="'auth.vaultCode.pinLabel' | transloco"
+          [placeholder]="'auth.vaultCode.pinLabel' | transloco"
+          [hint]="'auth.vaultCode.pinHint' | transloco"
+          [toggleLabel]="'form.showPassword' | transloco"
+          [errors]="{
+            required: 'auth.vaultCode.pinRequired' | transloco,
+            minLength: 'auth.vaultCode.pinLength' | transloco,
+            maxLength: 'auth.vaultCode.pinLength' | transloco,
+            pattern: 'auth.vaultCode.pinPattern' | transloco,
+          }"
+          [lockIcon]="false"
+          (input)="clearError()"
+          testId="vault-code-input"
+          numeric
+          wideDigits
+        />
 
-        <div class="flex flex-col">
-          <mat-checkbox
-            formControlName="rememberDevice"
-            data-testid="remember-device-checkbox"
-          >
-            <span class="text-body-medium text-on-surface">
-              {{ 'auth.vaultCode.rememberDevice' | transloco }}
-            </span>
-          </mat-checkbox>
-          <p
-            class="pl-10 text-body-small text-on-surface-variant"
-            data-testid="remember-device-hint"
-          >
-            {{ 'auth.vaultCode.rememberDeviceHint' | transloco }}
-          </p>
-        </div>
+        <pulpe-remember-device-field [field]="form.rememberDevice" />
 
         <pulpe-error-alert [message]="errorMessage()" />
 
-        @if (isSubmitting()) {
+        @if (form().submitting()) {
           <div class="flex justify-center">
             <ngx-unicode-spinners
               name="braille"
@@ -171,76 +112,49 @@ import { PostHogService } from '@core/analytics';
 })
 export default class EnterVaultCode {
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #encryptionApi = inject(EncryptionApi);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
-  readonly #authSession = inject(AuthSessionService);
-  readonly #dialog = inject(MatDialog);
-  readonly #formBuilder = inject(FormBuilder);
+  readonly #vaultCode = inject(VaultCodeService);
+  readonly #logoutFlow = inject(LogoutFlow);
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
   readonly #postHogService = inject(PostHogService);
-  readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
-  protected readonly isSubmitting = signal(false);
-  protected readonly isLoggingOut = signal(false);
+  protected readonly isLoggingOut = this.#logoutFlow.isRunning;
   protected readonly errorMessage = signal('');
-  protected readonly isCodeHidden = signal(true);
 
-  protected readonly form = this.#formBuilder.nonNullable.group({
-    vaultCode: ['', VAULT_CODE_VALIDATORS],
-    rememberDevice: [false],
-  });
+  protected readonly form = form(
+    signal({ vaultCode: '', rememberDevice: false }),
+    (path) => {
+      vaultCodeRules(path.vaultCode);
+      disabled(path, ({ state }) => state.submitting());
+    },
+    { submission: { action: () => this.#unlock() } },
+  );
 
   constructor() {
     // Navigating by code leaves open dialogs and sheets on top of this page.
     inject(Dialog).closeAll();
 
-    this.form.controls.vaultCode.valueChanges
-      .pipe(
-        filter((value) => value.length === VAULT_CODE_LENGTH),
-        filter(() => !this.isSubmitting()),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => {
-        // valueChanges fires before FormGroup recalculates validity — force sync
-        this.form.updateValueAndValidity({ emitEvent: false });
-        this.onSubmit();
-      });
+    // There is no submit button: the last digit sends the form.
+    effect(() => {
+      if (this.form.vaultCode().value().length === VAULT_CODE_LENGTH) {
+        untracked(() => submit(this.form));
+      }
+    });
   }
 
   protected clearError(): void {
     this.errorMessage.set('');
   }
 
-  protected async onSubmit(): Promise<void> {
-    if (this.isSubmitting()) return;
-
-    if (!this.form.valid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.form.disable();
+  async #unlock(): Promise<void> {
     this.clearError();
 
-    const { vaultCode } = this.form.getRawValue();
+    const { vaultCode, rememberDevice } = this.form().value();
 
     try {
-      const { salt, kdfIterations } = await firstValueFrom(
-        this.#encryptionApi.getSalt$(),
-      );
-      const clientKeyHex = await this.#deriveClientKey(
-        vaultCode,
-        salt,
-        kdfIterations,
-      );
-
-      await firstValueFrom(this.#encryptionApi.validateKey$(clientKeyHex));
-
-      const rememberDevice = this.form.getRawValue().rememberDevice;
+      const clientKeyHex = await this.#vaultCode.verify(vaultCode);
       this.#clientKeyService.setDirectKey(clientKeyHex, rememberDevice);
 
       this.#postHogService.captureEvent(ANALYTICS_EVENTS.PIN_ENTERED);
@@ -248,53 +162,20 @@ export default class EnterVaultCode {
     } catch (error) {
       this.#logger.error('Enter vault code failed:', error);
 
-      if (
-        (error instanceof HttpErrorResponse && error.status === 429) ||
-        (isApiError(error) && error.status === 429)
-      ) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.rateLimited'),
-        );
-      } else if (
-        isApiError(error) &&
-        error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED
-      ) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.incorrectPin'),
-        );
-      } else if (
-        (error instanceof HttpErrorResponse && error.status === 400) ||
-        (isApiError(error) && error.status === 400)
-      ) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.invalidCode'),
-        );
-      } else {
-        this.errorMessage.set(
-          this.#transloco.translate('common.somethingWentWrong'),
-        );
-      }
-      this.form.controls.vaultCode.setValue('', { emitEvent: false });
-    } finally {
-      this.form.enable();
-      this.isSubmitting.set(false);
+      this.errorMessage.set(
+        this.#errorLocalizer.localizeApiError(error, {
+          [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+            'auth.vaultCode.incorrectPin',
+          429: 'auth.vaultCode.rateLimited',
+          400: 'auth.vaultCode.invalidCode',
+          other: 'common.somethingWentWrong',
+        }),
+      );
+      this.form.vaultCode().reset('');
     }
   }
 
-  protected async onLogout(): Promise<void> {
-    if (this.isLoggingOut()) return;
-
-    this.isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#authSession.signOut('vault_code');
-    } catch (error) {
-      this.#logger.error('Erreur lors de la déconnexion:', error);
-    } finally {
-      this.isLoggingOut.set(false);
-    }
-
-    window.location.href = '/' + ROUTES.LOGIN;
+  protected onLogout(): Promise<void> {
+    return this.#logoutFlow.run('vault_code');
   }
 }

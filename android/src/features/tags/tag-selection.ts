@@ -1,6 +1,11 @@
-import { MAX_TAGS_PER_TRANSACTION, type Tag } from "pulpe-shared";
+import {
+  foldForSearch,
+  MAX_TAGS_PER_TRANSACTION,
+  type Tag,
+  TAG_NAME_MAX_LENGTH,
+} from "pulpe-shared";
 
-export const TAG_NAME_MAX_LENGTH = 30;
+export { TAG_NAME_MAX_LENGTH };
 export type TagNameIssue = "tooLong" | "duplicate" | "selectionLimit";
 
 /**
@@ -40,22 +45,9 @@ export function tagsSelectedFirst(tags: Tag[], selection: string[]): Tag[] {
  * query matches everything: the field is cleared, the whole list comes back.
  */
 export function tagsMatching(query: string, tags: Tag[]): Tag[] {
-  const needle = foldedForSearch(query.trim());
+  const needle = foldForSearch(query.trim());
   if (needle.length === 0) return tags;
-  return tags.filter((tag) => foldedForSearch(tag.name).includes(needle));
-}
-
-/**
- * Case- and accent-insensitive: « epicerie » finds « Épicerie », « strasse »
- * « Straße ». Only the Latin combining accents go, so « ^ », a Devanagari
- * vowel sign or a Japanese voicing mark still has to be in the name.
- */
-export function foldedForSearch(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase()
-    .replace(/ß/g, "ss");
+  return tags.filter((tag) => foldForSearch(tag.name).includes(needle));
 }
 
 /** Case-insensitive, because the backend treats "Courses" and "courses" alike. */

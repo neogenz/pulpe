@@ -159,25 +159,32 @@ export const TICKET_ASSETS: Asset[] = [
   LEASING,
 ];
 
+export const buildNetWorth = (
+  assets: Asset[],
+  totals: Partial<NetWorth['totals']> = {},
+  categories: NetWorth['categories'] = [],
+): NetWorth => ({
+  totals: {
+    baseCurrency: 'CHF',
+    gross: 0,
+    debts: 0,
+    net: 0,
+    incomplete: false,
+    ...totals,
+  },
+  categories,
+  assets,
+  rates: {},
+});
+
 export const netWorthResponse = (
   assets: Asset[],
 ): { data: NetWorth; success: true } => ({
   success: true,
-  data: {
-    totals: {
-      baseCurrency: 'CHF',
-      gross: 15_400,
-      debts: 8_000,
-      net: 7_400,
-      incomplete: false,
-    },
-    categories: [
-      { id: SAVINGS_CATEGORY_ID, name: 'Épargne', total: 15_400 },
-      { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
-    ],
-    assets,
-    rates: {},
-  },
+  data: buildNetWorth(assets, { gross: 15_400, debts: 8_000, net: 7_400 }, [
+    { id: SAVINGS_CATEGORY_ID, name: 'Épargne', total: 15_400 },
+    { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
+  ]),
 });
 
 /** PUL-379 jeu d'essai: the Compte courant is worth 9 420 since its entry of 5 000 on 1 November. */

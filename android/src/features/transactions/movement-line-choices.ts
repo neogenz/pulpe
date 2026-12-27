@@ -1,12 +1,11 @@
 import {
   BudgetFormulas,
   type BudgetLine,
+  foldForSearch,
   type SeparatedAccountMovements,
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
-
-import { foldedForSearch } from "@/features/tags/tag-selection";
 
 /** The picker's sections: room left, already past the forecast, everything else. */
 export interface LineSections {
@@ -142,10 +141,10 @@ export function matchingSections(
   sections: LineSections,
   query: string,
 ): LineSections {
-  const needle = foldedForSearch(query.trim());
+  const needle = foldForSearch(query.trim());
   if (needle === "") return sections;
   const keep = (lines: BudgetLine[]) =>
-    lines.filter((line) => foldedForSearch(line.name).includes(needle));
+    lines.filter((line) => foldForSearch(line.name).includes(needle));
   return {
     margin: keep(sections.margin),
     over: keep(sections.over),

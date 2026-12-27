@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -11,8 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
-import type { OAuthProvider } from '@core/auth';
+import { OAuthButtons } from '@app/pattern/oauth-provider';
 import { PostHogService } from '@core/analytics/posthog';
 import { DemoInitializerService } from '@core/demo/demo-initializer.service';
 import { Logger } from '@core/logging/logger';
@@ -34,12 +32,11 @@ import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
     RouterLink,
     NgxTurnstileModule,
     TranslocoPipe,
-    OAuthProviderButton,
+    OAuthButtons,
     ErrorAlert,
     LanguageSelector,
     LoadingButton,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="pulpe-welcome-stagger w-full max-w-md mx-auto flex flex-col items-center text-center px-2 md:px-0"
@@ -137,22 +134,13 @@ import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
           <div class="flex-1 h-px bg-outline-variant/40"></div>
         </div>
 
-        <pulpe-oauth-provider-button
+        <pulpe-oauth-buttons
           class="w-full"
-          [provider]="'apple'"
-          testId="apple-oauth-button"
+          testIdSuffix="oauth-button"
+          [tracksSignup]="true"
           [disabled]="isLoading()"
-          (authError)="onOAuthError($event)"
-          (loadingChange)="onOAuthLoadingChange('apple', $event)"
-        />
-
-        <pulpe-oauth-provider-button
-          class="w-full"
-          [provider]="'google'"
-          testId="google-oauth-button"
-          [disabled]="isLoading()"
-          (authError)="onOAuthError($event)"
-          (loadingChange)="onOAuthLoadingChange('google', $event)"
+          (authError)="errorMessage.set($event)"
+          (busyChange)="isOAuthLoading.set($event)"
         />
 
         <button
@@ -265,28 +253,6 @@ export default class WelcomePage {
 
   protected readonly turnstileWidget =
     viewChild<NgxTurnstileComponent>('turnstileWidget');
-
-  protected onOAuthLoadingChange(
-    method: OAuthProvider,
-    isLoading: boolean,
-  ): void {
-    this.isOAuthLoading.set(isLoading);
-    if (isLoading) {
-      this.#postHogService.setPendingSignupMethod(method);
-      this.#postHogService.captureEvent(ANALYTICS_EVENTS.SIGNUP_STARTED, {
-        method,
-      });
-    }
-    // Pas de clear sur `false` : le succès OAuth émet loadingChange(false)
-    // avant que le redirect n'emporte la page — effacer ici tue le
-    // signup_completed lu au retour. La clé est consommée à la lecture
-    // (capturePendingSignupCompleted) ; l'échec avéré passe par onOAuthError.
-  }
-
-  protected onOAuthError(message: string): void {
-    this.errorMessage.set(message);
-    this.#postHogService.clearPendingSignupMethod();
-  }
 
   onEmailSignupClick(): void {
     this.#postHogService.captureEvent(ANALYTICS_EVENTS.SIGNUP_STARTED, {

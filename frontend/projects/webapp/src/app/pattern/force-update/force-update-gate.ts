@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -15,7 +15,6 @@ import { EntryHeader } from '@ui/entry-header';
 @Component({
   selector: 'pulpe-force-update-gate',
   imports: [EntryHeader, MatButtonModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isUpdateRequired()) {
       <div

@@ -1,24 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import type { AssetHistoryResponse } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import {
   HISTORY_ACCOUNT,
   HISTORY_ENTRIES,
   historyResponse,
 } from '@app/testing/net-worth-fixtures';
 import { AssetHistoryStore } from './asset-history-store';
+import { settled } from '@app/testing/settled';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const CURSOR_1 = 'cursor-1';
 const CURSOR_2 = 'cursor-2';
 
 describe('AssetHistoryStore', () => {
-  const cache = createMockDataCache();
   const getHistory$ = vi.fn();
   let store: AssetHistoryStore;
 
@@ -28,14 +25,12 @@ describe('AssetHistoryStore', () => {
       .map((entry) => (entry.type === 'movement' ? entry.name : entry.value));
 
   beforeEach(() => {
-    cache.get.mockReturnValue(null);
     getHistory$.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         AssetHistoryStore,
-        { provide: AssetApi, useValue: { cache, getHistory$ } },
+        { provide: AssetApi, useValue: { getHistory$ } },
       ],
     });
     store = TestBed.inject(AssetHistoryStore);
@@ -44,11 +39,11 @@ describe('AssetHistoryStore', () => {
   async function open(first: AssetHistoryResponse): Promise<void> {
     getHistory$.mockReturnValueOnce(of(first));
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
   }
 
   it('loads nothing before it knows which asset to show', async () => {
-    await settle();
+    await settled();
 
     expect(getHistory$).not.toHaveBeenCalled();
     expect(store.asset()).toBeNull();
@@ -187,7 +182,7 @@ describe('AssetHistoryStore', () => {
       ),
     );
     store.reload();
-    await settle();
+    await settled();
 
     expect(store.asset()?.latestValue).toBe(9_500);
     expect(names()).toEqual(['Salaire', 'Loyer']);
@@ -204,7 +199,7 @@ describe('AssetHistoryStore', () => {
       of(historyResponse({ entries: [HISTORY_ENTRIES[0]], nextCursor: null })),
     );
     store.reload();
-    await settle();
+    await settled();
     late.next(
       historyResponse({ entries: [HISTORY_ENTRIES[5]], nextCursor: null }),
     );
@@ -238,7 +233,7 @@ describe('AssetHistoryStore', () => {
       ),
     );
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
 
     expect(store.isNotFound()).toBe(true);
     expect(store.asset()).toBeNull();
@@ -251,7 +246,7 @@ describe('AssetHistoryStore', () => {
       ),
     );
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
 
     expect(store.isNotFound()).toBe(false);
     expect(store.firstPage.status()).toBe('error');

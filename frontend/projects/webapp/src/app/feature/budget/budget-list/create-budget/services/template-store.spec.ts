@@ -1,16 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { of, switchMap } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { type TemplateLine } from 'pulpe-shared';
 import { TemplateStore } from './template-store';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
-import { Logger } from '@core/logging/logger';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
-
-const mockBudgetCache = createMockDataCache();
+import { MoneyCache } from '@core/cache/money-cache';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
+import { settled } from '@app/testing/settled';
 
 describe('TemplateStore', () => {
   let store: TemplateStore;
@@ -38,41 +34,24 @@ describe('TemplateStore', () => {
     },
   ];
 
-  const mockTemplateLines: TemplateLine[] = [
-    {
+  const mockTemplateLines = [
+    createMockTemplateLine({
       id: 'line1',
       templateId: 'template1',
-      savingsGoalId: null,
-      assetId: null,
       kind: 'income',
       name: 'Salary',
-      description: 'Monthly salary',
       amount: 5000,
-      recurrence: 'fixed',
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
-    },
-    {
+    }),
+    createMockTemplateLine({
       id: 'line2',
       templateId: 'template1',
-      savingsGoalId: null,
-      assetId: null,
       kind: 'expense',
       name: 'Rent',
-      description: 'Monthly rent',
       amount: 1500,
-      recurrence: 'fixed',
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
-    },
+    }),
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(undefined);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockBudgetCache.invalidate.mockClear();
-
     budgetApiMock = {
       createBudget$: vi.fn().mockReturnValue(
         of({
@@ -86,7 +65,6 @@ describe('TemplateStore', () => {
           data: { budgets: [], skippedMonths: [{ month: 2, year: 2026 }] },
         }),
       ),
-      cache: mockBudgetCache as unknown as BudgetApi['cache'],
     };
 
     budgetTemplatesApiMock = {
@@ -96,43 +74,32 @@ describe('TemplateStore', () => {
       getTemplateTransactions$: vi
         .fn()
         .mockReturnValue(of({ data: mockTemplateLines, success: true })),
-      cache: mockCache as unknown as BudgetTemplatesApi['cache'],
     };
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         TemplateStore,
         { provide: BudgetApi, useValue: budgetApiMock },
         { provide: BudgetTemplatesApi, useValue: budgetTemplatesApiMock },
-        {
-          provide: Logger,
-          useValue: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-        },
       ],
     });
 
     store = TestBed.inject(TemplateStore);
   });
 
-  it('should create', () => {
-    expect(store).toBeTruthy();
-  });
+  function cacheMonthsAndUsage(): () => boolean {
+    const cache = TestBed.inject(MoneyCache);
+    const keys = [
+      ['budget', 'list'],
+      ['templates', 'usage', 'template1'],
+    ];
+    for (const key of keys) cache.set(key, {});
+    return () => keys.every((key) => !cache.get(key)?.fresh);
+  }
 
   describe('template selection', () => {
-    it('should select a template', () => {
-      store.selectTemplate('template1');
-      expect(store.selectedTemplateId()).toBe('template1');
-    });
-
-    it('should clear selection', () => {
-      store.selectTemplate('template1');
-      store.clearSelection();
-      expect(store.selectedTemplateId()).toBeNull();
-    });
-
     it('should auto-select default template once templates are loaded', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await settled();
 
       expect(store.selectedTemplateId()).toBe('template1');
     });
@@ -148,13 +115,16 @@ describe('TemplateStore', () => {
 
       store = TestBed.inject(TemplateStore);
 
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await settled();
 
       expect(store.selectedTemplateId()).toBe('template2');
     });
 
-    it('should allow manual selection override', () => {
+    it('should keep a manual choice over the default template', async () => {
+      await settled();
+
       store.selectTemplate('template2');
+
       expect(store.selectedTemplateId()).toBe('template2');
     });
   });
@@ -167,14 +137,16 @@ describe('TemplateStore', () => {
       expect(
         budgetTemplatesApiMock.getTemplateTransactions$,
       ).toHaveBeenCalledWith('template1');
-      expect(mockCache.set).toHaveBeenCalledWith(
-        ['templates', 'lines', 'template1'],
-        mockTemplateLines,
-      );
+      expect(
+        TestBed.inject(MoneyCache).get(['templates', 'lines', 'template1']),
+      ).toEqual({ data: mockTemplateLines, fresh: true });
     });
 
     it('should return cached lines without API call', async () => {
-      mockCache.get.mockReturnValue({ data: mockTemplateLines });
+      TestBed.inject(MoneyCache).set(
+        ['templates', 'lines', 'template1'],
+        mockTemplateLines,
+      );
 
       const lines = await store.loadTemplateLines('template1');
 
@@ -183,37 +155,90 @@ describe('TemplateStore', () => {
         budgetTemplatesApiMock.getTemplateTransactions$,
       ).not.toHaveBeenCalled();
     });
+
+    it('should ask again for lines a write has aged', async () => {
+      const cache = TestBed.inject(MoneyCache);
+      cache.set(['templates', 'lines', 'template1'], []);
+      cache.written();
+
+      expect(await store.loadTemplateLines('template1')).toEqual(
+        mockTemplateLines,
+      );
+    });
   });
 
-  describe('template totals loading', () => {
-    it('should load totals for multiple templates', async () => {
-      await store.loadTemplateTotals(['template1', 'template2']);
+  describe('templates to choose from', () => {
+    it('should put the default first, then the newest, whatever the cached order', async () => {
+      const newest = {
+        ...mockTemplates[1],
+        id: 'template3',
+        createdAt: '2024-01-03T00:00:00Z',
+      };
+      budgetTemplatesApiMock.getAll$ = vi.fn().mockReturnValue(
+        of({
+          data: [mockTemplates[1], mockTemplates[0], newest],
+          success: true,
+        }),
+      );
 
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledTimes(2);
-      expect(store.templateTotalsMap()['template1']).toBeDefined();
-      expect(store.templateTotalsMap()['template2']).toBeDefined();
+      await vi.waitFor(() =>
+        expect(store.templates().map(({ template }) => template.id)).toEqual([
+          'template1',
+          'template3',
+          'template2',
+        ]),
+      );
     });
 
-    it('should skip already loaded templates', async () => {
-      await store.loadTemplateTotals(['template1']);
-      vi.clearAllMocks();
-      mockCache.get.mockReturnValue(undefined);
+    it('should wait for the lines, then count savings as expenses', async () => {
+      const lines$ = new Subject<{ data: TemplateLine[]; success: true }>();
+      budgetTemplatesApiMock.getTemplateTransactions$ = vi
+        .fn()
+        .mockReturnValue(lines$);
+      await vi.waitFor(() => expect(lines$.observed).toBe(true));
 
-      await store.loadTemplateTotals(['template1', 'template2']);
+      expect(store.templates()[0]).toMatchObject({ income: 0, loading: true });
 
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledTimes(1);
-      expect(
-        budgetTemplatesApiMock.getTemplateTransactions$,
-      ).toHaveBeenCalledWith('template2');
+      const saving: TemplateLine = {
+        ...mockTemplateLines[1],
+        id: 'line3',
+        kind: 'saving',
+        amount: 500,
+      };
+      lines$.next({ data: [...mockTemplateLines, saving], success: true });
+      lines$.complete();
+
+      await vi.waitFor(() =>
+        expect(store.templates()[0]).toMatchObject({
+          income: 5000,
+          expenses: 2000,
+          netBalance: 3000,
+          loading: false,
+        }),
+      );
+    });
+
+    it('should not ask again for the lines of a template it already totalled', async () => {
+      const linesOf = budgetTemplatesApiMock.getTemplateTransactions$;
+      await vi.waitFor(() =>
+        expect(store.templates().at(-1)).toMatchObject({ loading: false }),
+      );
+      expect(linesOf).toHaveBeenCalledTimes(2);
+
+      TestBed.inject(MoneyCache).written();
+      store.reloadTemplates();
+      await vi.waitFor(() =>
+        expect(budgetTemplatesApiMock.getAll$).toHaveBeenCalledTimes(2),
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(linesOf).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('budget creation', () => {
-    it('should create a budget and invalidate budget cache', async () => {
+    it('should create a budget and age the months and the usage of its template', async () => {
+      const areAged = cacheMonthsAndUsage();
       const budgetData = {
         month: 3,
         year: 2026,
@@ -225,34 +250,30 @@ describe('TemplateStore', () => {
 
       expect(result).toBeDefined();
       expect(budgetApiMock.createBudget$).toHaveBeenCalledWith(budgetData);
-      expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(mockCache.invalidate).toHaveBeenCalledWith(['templates', 'usage']);
+      expect(areAged()).toBe(true);
     });
 
-    it('should return undefined on error', async () => {
-      budgetApiMock.createBudget$ = vi.fn().mockReturnValue(
-        of(null).pipe(
-          switchMap(() => {
-            throw new Error('API error');
-          }),
-        ),
-      );
+    it('should age nothing when the server refuses', async () => {
+      const areAged = cacheMonthsAndUsage();
+      budgetApiMock.createBudget$ = vi
+        .fn()
+        .mockReturnValue(throwError(() => new Error('API error')));
 
-      const result = await store.createBudget({
-        month: 3,
-        year: 2026,
-        description: '',
-        templateId: 'template1',
-      });
-
-      expect(result).toBeUndefined();
-      expect(store.createBudgetError()).toBeDefined();
-      expect(mockCache.invalidate).not.toHaveBeenCalled();
+      await expect(
+        store.createBudget({
+          month: 3,
+          year: 2026,
+          description: '',
+          templateId: 'template1',
+        }),
+      ).rejects.toThrow('API error');
+      expect(areAged()).toBe(false);
     });
   });
 
   describe('budget planning', () => {
-    it('should generate budgets and invalidate budget cache', async () => {
+    it('should generate budgets and age the months and the usage of their template', async () => {
+      const areAged = cacheMonthsAndUsage();
       const data = {
         startMonth: 1,
         startYear: 2026,
@@ -262,35 +283,9 @@ describe('TemplateStore', () => {
 
       const result = await store.generateBudgets(data);
 
-      expect(result?.data.skippedMonths).toHaveLength(1);
+      expect(result.data.skippedMonths).toHaveLength(1);
       expect(budgetApiMock.generateBudgets$).toHaveBeenCalledWith(data);
-      expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(mockCache.invalidate).toHaveBeenCalledWith(['templates', 'usage']);
-    });
-  });
-
-  describe('computed values', () => {
-    it('should compute selected template', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      store.selectTemplate('template1');
-      const selected = store.selectedTemplate();
-
-      expect(selected).toEqual(mockTemplates[0]);
-    });
-
-    it('should return null when no template selected', () => {
-      const selected = store.selectedTemplate();
-      expect(selected).toBeNull();
-    });
-
-    it('should compute sorted templates with default first', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const sorted = store.sortedTemplates();
-
-      expect(sorted[0].isDefault).toBe(true);
-      expect(sorted[0].id).toBe('template1');
+      expect(areAged()).toBe(true);
     });
   });
 });

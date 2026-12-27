@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { environment } from '@env/environment';
 import { Logger } from './logger';
 
 // Use vi.hoisted to create a controllable environment mock
@@ -33,6 +34,23 @@ describe('Logger', () => {
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
       // Mock implementation
     });
+  });
+
+  it('prints errors only in production', () => {
+    environment.production = true;
+    try {
+      logger.debug('quiet');
+      logger.info('quiet');
+      logger.warn('quiet');
+      logger.error('loud');
+    } finally {
+      environment.production = false;
+    }
+
+    expect(consoleDebugSpy).not.toHaveBeenCalled();
+    expect(consoleInfoSpy).not.toHaveBeenCalled();
+    expect(consoleWarnSpy).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledOnce();
   });
 
   describe('in development mode', () => {

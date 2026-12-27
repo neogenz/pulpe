@@ -1,4 +1,6 @@
-import { type AccountLinkPlan, followAccounts } from "./follow-accounts";
+import type { AccountLinkPlan } from "pulpe-shared";
+
+import { followAccounts } from "./follow-accounts";
 import { updateAsset } from "./net-worth-api";
 
 jest.mock("./net-worth-api", () => ({

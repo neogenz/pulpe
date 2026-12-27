@@ -1,19 +1,8 @@
-import type { StorageKey } from './storage.types';
-
 /**
- * Centralized storage keys for the application.
- * All keys MUST use the 'pulpe-' or 'pulpe_' prefix.
- *
- * Add new keys here to ensure they are:
- * 1. Type-checked at compile time
- * 2. Cleaned on user logout
- * 3. Easy to find and maintain
+ * Every storage key of the app. Sign-out clears by the `pulpe` prefix, so a key
+ * without it would survive the account it belongs to.
  */
 export const STORAGE_KEYS = {
-  // Demo mode
-  DEMO_MODE: 'pulpe-demo-mode',
-  DEMO_USER_EMAIL: 'pulpe-demo-user-email',
-
   // Budget UI preferences
   BUDGET_DESKTOP_VIEW: 'pulpe-budget-desktop-view',
   BUDGET_SHOW_ONLY_UNCHECKED: 'pulpe-budget-show-only-unchecked',
@@ -62,6 +51,9 @@ export const STORAGE_KEYS = {
   // Vault key validation cache (sessionStorage)
   VAULT_KEY_VALIDATED_AT: 'pulpe-vault-key-validated-at',
 
+  // First-run tour: it has run once on this device
+  TOUR_INTRO: 'pulpe-tour-intro',
+
   // What's New dismissal
   WHATS_NEW_DISMISSED: 'pulpe-whats-new-dismissed',
   // What's New: the version whose toast was already shown once on this device
@@ -81,4 +73,6 @@ export const STORAGE_KEYS = {
 
   // Dev-only manual feature-flag override (honored in test/local/development only)
   DEV_FEATURE_FLAGS: 'pulpe-dev-feature-flags',
-} as const satisfies Record<string, StorageKey>;
+} as const satisfies Record<string, `pulpe-${string}` | `pulpe_${string}`>;
+
+export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

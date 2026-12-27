@@ -1,41 +1,90 @@
-import { describe, expect, it } from 'vitest';
-import {
-  budgetDetailPanelLayout,
-  filterFreeTransactionItems,
-  groupByKind,
-} from './budget-grid';
-import { createMockTransaction } from '../../../../../testing/mock-factories';
-import type { Transaction } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
-import {
-  calculatePercentage,
-  consumptionProgressMessage,
-} from '../../view-models/budget-item-constants';
-
-/**
- * BudgetGrid — unit tests for extracted pure logic functions.
- *
- * Due to Angular 21 JIT compilation issues with signal-based input.required(),
- * DOM-level assertions are validated through E2E tests. These unit tests cover
- * the component's pure logic via exported utility functions.
- */
-
-interface TransactionItem {
-  data: Transaction;
-  metadata: { isLoading?: boolean; envelopeName?: string | null };
-}
-
-function createTransactionItem(
-  overrides?: Parameters<typeof createMockTransaction>[0],
-  metadata: { isLoading?: boolean; envelopeName?: string | null } = {},
-): TransactionItem {
-  return { data: createMockTransaction(overrides), metadata };
-}
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
+import type { TransactionKind } from 'pulpe-shared';
+import { describe, expect, it, vi } from 'vitest';
+import { TagStore } from '@core/tag';
+import { UserSettingsStore } from '@core/user-settings';
+import { createMockBudgetLine } from '@app/testing/mock-factories';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
+import { createBudgetLineTableItem } from '../../view-models/budget-item-data-builder';
+import { BudgetGrid } from './budget-grid';
+import { BudgetGridCard } from './budget-grid-card';
+import { BudgetGridMobileCard } from './budget-grid-mobile-card';
+import { BudgetGridSection } from './budget-grid-section';
 
 describe('BudgetGrid', () => {
-  describe('detail panel layout', () => {
-    it('should use a full-screen dialog on mobile and a side sheet on desktop', () => {
-      expect(budgetDetailPanelLayout(true)).toEqual({
+  const setup = (kinds: TransactionKind[], { isMobile = false } = {}) => {
+    const openDialog = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [BudgetGrid],
+      providers: [
+        { provide: MatDialog, useValue: { open: openDialog } },
+        { provide: TagStore, useValue: { resolveNames: () => [] } },
+        {
+          provide: UserSettingsStore,
+          useValue: { currency: signal('CHF') },
+        },
+        {
+          provide: BudgetDetailsStore,
+          useValue: {
+            collapsedSections: signal(new Set()),
+            setSectionExpanded: vi.fn(),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(BudgetGrid);
+    fixture.componentRef.setInput(
+      'budgetLineItems',
+      kinds.map((kind, index) =>
+        createBudgetLineTableItem({
+          budgetLine: createMockBudgetLine({ id: `${kind}-${index}`, kind }),
+          transactions: [],
+        }),
+      ),
+    );
+    fixture.componentRef.setInput('transactionItems', []);
+    fixture.componentRef.setInput('isMobile', isMobile);
+    fixture.detectChanges();
+    return { fixture, openDialog };
+  };
+
+  it('puts each forecast under the title of its kind and skips an empty kind', () => {
+    const { fixture } = setup(['expense', 'income', 'expense']);
+
+    const sections = fixture.debugElement
+      .queryAll(By.directive(BudgetGridSection))
+      .map((section) => ({
+        title: section.componentInstance.title(),
+        count: section.componentInstance.itemCount(),
+        lines: section
+          .queryAll(By.directive(BudgetGridCard))
+          .map((card) => card.componentInstance.item().data.id),
+      }));
+
+    expect(sections).toEqual([
+      { title: 'Revenus', count: 1, lines: ['income-1'] },
+      { title: 'Dépenses', count: 2, lines: ['expense-0', 'expense-2'] },
+    ]);
+  });
+
+  it('offers the first forecast when the month holds nothing', () => {
+    const { fixture } = setup([]);
+
+    expect(fixture.nativeElement.textContent).toContain('Créer une prévision');
+    expect(
+      fixture.debugElement.queryAll(By.directive(BudgetGridSection)),
+    ).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      isMobile: true,
+      card: BudgetGridMobileCard,
+      opens: 'viewTransactions',
+      layout: {
         panelClass: 'full-screen-dialog',
         height: '100dvh',
         width: '100dvw',
@@ -43,8 +92,13 @@ describe('BudgetGrid', () => {
         minWidth: '100dvw',
         maxHeight: '100dvh',
         maxWidth: '100dvw',
-      });
-      expect(budgetDetailPanelLayout(false)).toEqual({
+      },
+    },
+    {
+      isMobile: false,
+      card: BudgetGridCard,
+      opens: 'cardClick',
+      layout: {
         panelClass: 'side-sheet-panel',
         position: { right: '0', top: '0' },
         height: '100vh',
@@ -52,111 +106,20 @@ describe('BudgetGrid', () => {
         maxWidth: '90vw',
         enterAnimationDuration: '0ms',
         exitAnimationDuration: '160ms',
-      });
-    });
-  });
+      },
+    },
+  ])(
+    'opens the details as $layout.panelClass (phone: $isMobile)',
+    ({ isMobile, card, opens, layout }) => {
+      const { fixture, openDialog } = setup(['expense'], { isMobile });
 
-  describe('freeTransactionItems — AC1: "Hors enveloppes" section visibility', () => {
-    it('should return only transactions without budgetLineId', () => {
-      const items: TransactionItem[] = [
-        createTransactionItem({
-          id: 'free-tx-1',
-          budgetLineId: null,
-          kind: 'expense',
-          name: 'Café',
-          amount: 450,
-        }),
-        createTransactionItem({
-          id: 'alloc-tx-1',
-          budgetLineId: 'line-1',
-          kind: 'expense',
-          name: 'Loyer',
-          amount: 1500,
-        }),
-      ];
+      const element = fixture.debugElement.query(By.directive(card));
+      element.triggerEventHandler(opens, element.componentInstance.item());
 
-      const result = filterFreeTransactionItems(items);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].data.id).toBe('free-tx-1');
-      expect(result[0].data.budgetLineId).toBeNull();
-    });
-
-    it('should return empty when all transactions are allocated', () => {
-      const items: TransactionItem[] = [
-        createTransactionItem({ id: 'a1', budgetLineId: 'line-1' }),
-        createTransactionItem({ id: 'a2', budgetLineId: 'line-2' }),
-      ];
-
-      expect(filterFreeTransactionItems(items)).toHaveLength(0);
-    });
-
-    it('should return empty when no transactions exist', () => {
-      expect(filterFreeTransactionItems([])).toHaveLength(0);
-    });
-  });
-
-  describe('categories — budget line grouping', () => {
-    it('should group items by kind with correct title keys', () => {
-      const items = [
-        { data: { kind: 'income' } },
-        { data: { kind: 'saving' } },
-        { data: { kind: 'expense' } },
-        { data: { kind: 'expense' } },
-      ];
-
-      const categories = groupByKind(items);
-
-      expect(categories[0].titleKey).toBe('budgetLine.incomeGroups');
-      expect(categories[0].items).toHaveLength(1);
-      expect(categories[1].titleKey).toBe('budgetLine.savingsGroups');
-      expect(categories[1].items).toHaveLength(1);
-      expect(categories[2].titleKey).toBe('budgetLine.expensesGroups');
-      expect(categories[2].items).toHaveLength(2);
-    });
-
-    it('should return empty groups when no items exist', () => {
-      const categories = groupByKind([]);
-
-      expect(categories.every((c) => c.items.length === 0)).toBe(true);
-      expect(categories.every((c) => typeof c.titleKey === 'string')).toBe(
-        true,
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining(layout),
       );
-    });
-  });
-
-  describe('AC4 — amount format', () => {
-    it('should use CurrencyPipe format that preserves full amount', async () => {
-      // Template uses: {{ amount | currency: 'CHF' : 'symbol' : '1.0-0' }}
-      // '1.0-0' = min 1 integer digit, 0 fraction digits = no truncation.
-      const { CurrencyPipe } = await import('@angular/common');
-      const pipe = new CurrencyPipe('fr-CH');
-      const result = pipe.transform(15000, 'CHF', 'symbol', '1.0-0');
-
-      expect(result).toContain('15');
-      expect(result).toContain('000');
-    });
-
-    it('should preserve a state-driving overage without adding decimals to round amounts', () => {
-      const currencyPipe = new AppCurrencyPipe();
-      const planned = 58.5;
-      const consumed = 58.55;
-      const message = consumptionProgressMessage(
-        planned,
-        consumed,
-        calculatePercentage(planned, consumed),
-      );
-      if (message.key !== 'budgetLine.exceededBy') {
-        throw new Error('Expected the exact amounts to produce an overage');
-      }
-
-      expect(currencyPipe.transform(planned - consumed, 'CHF')).toBe(
-        '-0.05 CHF',
-      );
-      expect(currencyPipe.transform(message.params.amount, 'CHF')).toBe(
-        '0.05 CHF',
-      );
-      expect(currencyPipe.transform(3, 'CHF')).toBe('3 CHF');
-    });
-  });
+    },
+  );
 });

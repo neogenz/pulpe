@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
 import { McpApi } from '@core/mcp/mcp-api';
-import { AnalyticsService } from '@core/analytics/analytics';
+import { PostHogService } from '@core/analytics/posthog';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
@@ -16,7 +16,7 @@ it('defaults to read-only and sends only an explicitly chosen write grant', asyn
   TestBed.configureTestingModule({
     providers: [
       McpConsentStore,
-      { provide: AnalyticsService, useValue: { captureEvent } },
+      { provide: PostHogService, useValue: { captureEvent } },
       {
         provide: McpApi,
         useValue: {

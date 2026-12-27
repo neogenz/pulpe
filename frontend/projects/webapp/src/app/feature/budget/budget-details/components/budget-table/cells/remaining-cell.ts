@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Amount } from '@ui/amount/amount';
@@ -70,7 +65,6 @@ import type { BudgetLineTableItem } from '../../../view-models/table-items.view-
       );
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RemainingCell {
   readonly #userSettings = inject(UserSettingsStore);

@@ -76,9 +76,7 @@ test.describe('Current Month Transactions', () => {
       await authenticatedPage.getByTestId('add-transaction-fab').click();
 
       const surface = authenticatedPage.locator(
-        viewport.expectedSurface === 'dialog'
-          ? 'pulpe-add-transaction-dialog'
-          : 'pulpe-add-transaction-bottom-sheet',
+        `mat-${viewport.expectedSurface}-container pulpe-add-transaction-dialog`,
       );
       await expect(surface).toBeVisible();
 

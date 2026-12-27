@@ -1,21 +1,11 @@
 import { Service, computed, inject } from '@angular/core';
-import {
-  API_ERROR_CODES,
-  type Tag,
-  type TagCreate,
-  type TagListResponse,
-  type TagResponse,
-  type DeleteResponse,
-} from 'pulpe-shared';
-import { TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom, map } from 'rxjs';
-import { cachedMutation, cachedResource } from 'ngx-ziflux';
+import { API_ERROR_CODES, type Tag } from 'pulpe-shared';
+import { firstValueFrom, map, type Observable } from 'rxjs';
+import { cachedResource } from 'ngx-ziflux';
 import { TagApi } from '@core/tag/tag-api';
 import { Logger } from '@core/logging/logger';
 import { isApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { BudgetApi } from '@core/budget';
-import { BudgetTemplatesApi } from '@core/budget-template';
+import { MoneyCache } from '@core/cache/money-cache';
 
 /**
  * Shared store for user-owned tags (PUL-18). Tags are cross-feature metadata
@@ -26,18 +16,12 @@ import { BudgetTemplatesApi } from '@core/budget-template';
 export class TagStore {
   readonly #tagApi = inject(TagApi);
   readonly #logger = inject(Logger);
-  readonly #errorLocalizer = inject(ApiErrorLocalizer);
-  readonly #transloco = inject(TranslocoService);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #moneyCache = inject(MoneyCache);
 
   readonly tags = cachedResource({
     cache: this.#tagApi.cache,
     cacheKey: ['tags', 'list'],
-    loader: () =>
-      this.#tagApi
-        .getAll$()
-        .pipe(map((response) => this.#extractTags(response))),
+    loader: () => this.#tagApi.getAll$().pipe(map((response) => response.data)),
   });
 
   readonly tagNameById = computed(() => {
@@ -62,39 +46,6 @@ export class TagStore {
       .filter((name): name is string => !!name);
   }
 
-  readonly #createTagMutation = cachedMutation<TagCreate, TagResponse, void>({
-    cache: this.#tagApi.cache,
-    mutationFn: (tag) => this.#tagApi.create$(tag),
-    invalidateKeys: () => [['tags']],
-    onSuccess: (response) => {
-      this.tags.update((tags) => [...(tags ?? []), response.data]);
-    },
-  });
-
-  readonly #renameTagMutation = cachedMutation<
-    { id: string; name: string },
-    TagResponse,
-    void
-  >({
-    cache: this.#tagApi.cache,
-    mutationFn: ({ id, name }) => this.#tagApi.update$(id, { name }),
-    invalidateKeys: () => [['tags']],
-    onSuccess: ({ data }) => {
-      this.tags.update((tags) =>
-        (tags ?? []).map((tag) => (tag.id === data.id ? data : tag)),
-      );
-    },
-  });
-
-  readonly #deleteTagMutation = cachedMutation<string, DeleteResponse, void>({
-    cache: this.#tagApi.cache,
-    mutationFn: (id) => this.#tagApi.delete$(id),
-    invalidateKeys: () => [['tags']],
-    onSuccess: (_response, id) => {
-      this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
-    },
-  });
-
   /**
    * Loads tags on demand for non-reactive consumers (e.g. Excel export) that
    * read `tagNameById()` synchronously. No-op once a value is cached.
@@ -102,49 +53,50 @@ export class TagStore {
   async ensureLoaded(): Promise<void> {
     if (this.tags.hasValue()) return;
     const response = await firstValueFrom(this.#tagApi.getAll$());
-    this.tags.set(this.#extractTags(response));
+    this.tags.set(response.data);
   }
 
-  async addTag(name: string): Promise<{ tag?: Tag; error?: string }> {
-    const result = await this.#createTagMutation.mutate({ name });
-    if (result) return { tag: result.data };
-    return {
-      error: this.#failureReason(
-        'Tag creation failed',
-        this.#createTagMutation.error(),
-      ),
-    };
-  }
-
-  /** `null` once renamed, otherwise the reason to show. */
-  async renameTag(id: string, name: string): Promise<string | null> {
-    const result = await this.#renameTagMutation.mutate({ id, name });
-    if (result) return null;
-    return this.#failureReason(
-      'Tag rename failed',
-      this.#renameTagMutation.error(),
+  async addTag(name: string): Promise<Tag> {
+    const { data } = await this.#send(
+      'Tag creation failed',
+      this.#tagApi.create$({ name }),
     );
+    this.tags.update((tags) => [...(tags ?? []), data]);
+    this.#tagApi.cache.invalidate(['tags']);
+    return data;
   }
 
-  /** `null` once deleted, otherwise the reason to show. */
-  async deleteTag(id: string): Promise<string | null> {
-    const result = await this.#deleteTagMutation.mutate(id);
-    if (!result) {
-      return this.#failureReason(
-        'Tag deletion failed',
-        this.#deleteTagMutation.error(),
-      );
-    }
+  async renameTag(id: string, name: string): Promise<void> {
+    const { data } = await this.#send(
+      'Tag rename failed',
+      this.#tagApi.update$(id, { name }),
+    );
+    this.tags.update((tags) =>
+      (tags ?? []).map((tag) => (tag.id === id ? data : tag)),
+    );
+    this.#tagApi.cache.invalidate(['tags']);
+  }
+
+  async deleteTag(id: string): Promise<void> {
+    await this.#send('Tag deletion failed', this.#tagApi.delete$(id));
+    this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
+    this.#tagApi.cache.invalidate(['tags']);
     // Cached lines still carry the id and would send it back on their next
-    // edit, which the server refuses. Not in `onSuccess`: it is skipped when a
-    // later deletion starts before this one answers.
-    this.#budgetApi.cache.invalidate(['budget']);
-    this.#budgetTemplatesApi.cache.invalidate(['templates']);
-    return null;
+    // edit, which the server refuses.
+    this.#moneyCache.written();
   }
 
-  #failureReason(context: string, error: unknown): string {
-    this.#logger.error(context, error);
+  async #send<T>(failureLog: string, request: Observable<T>): Promise<T> {
+    try {
+      return await firstValueFrom(request);
+    } catch (error) {
+      this.#logger.error(failureLog, error);
+      this.#reloadIfOutdated(error);
+      throw error;
+    }
+  }
+
+  #reloadIfOutdated(error: unknown): void {
     // The list shown is out of date when another device took this name or
     // deleted this tag.
     if (
@@ -155,12 +107,5 @@ export class TagStore {
       // Not `invalidate`: it empties a list loaded more than 10 minutes ago.
       this.tags.reload();
     }
-    return isApiError(error)
-      ? this.#errorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('apiError.generic');
-  }
-
-  #extractTags(response: TagListResponse): Tag[] {
-    return Array.isArray(response.data) ? response.data : [];
   }
 }

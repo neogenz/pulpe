@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -12,15 +11,21 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
   CURRENCY_METADATA,
+  daysBetween,
+  formatAmount,
+  formatAmountNumber,
+  formatMonth,
+  getBudgetPeriodForDate,
   moneyDifference,
   type BudgetPeriodDates,
   type SupportedCurrency,
+  toCents,
 } from 'pulpe-shared';
 
-import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
+import { BUDGET_WARNING_THRESHOLD_PERCENT } from '@ui/budget-financial-overview/budget-financial-overview';
 
 const FULL_BAR_PERCENT = 100;
-const MS_PER_DAY = 86_400_000;
 
 let heroInstanceCount = 0;
 
@@ -582,13 +587,9 @@ let heroInstanceCount = 0;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardHero {
   readonly #locale = inject(LOCALE_ID);
-  readonly #monthFormatter = new Intl.DateTimeFormat(this.#locale, {
-    month: 'long',
-  });
   readonly #dayMonthFormatter = new Intl.DateTimeFormat(this.#locale, {
     day: 'numeric',
     month: 'short',
@@ -613,7 +614,6 @@ export class DashboardHero {
     'within-plan',
   );
   readonly hasRecordedActivity = input(false);
-  readonly warningThreshold = input(90);
 
   readonly currency = input<SupportedCurrency>('CHF');
   protected readonly currencySymbol = computed(
@@ -632,17 +632,13 @@ export class DashboardHero {
   // Asked at the cent, as the line prints it: a sub-cent residual would print
   // "0" in a sentence about money set aside.
   protected readonly hasSavings = computed(
-    () => Math.round(this.realizedSavings() * 100) > 0,
+    () => toCents(this.realizedSavings()) > 0,
   );
 
   // The note's translation takes the figure and the symbol apart.
-  protected readonly savingsNumber = computed(() => {
-    const value = this.realizedSavings();
-    return formatAmountNumber(
-      value,
-      CURRENCY_METADATA[this.currency()].numberLocale,
-    );
-  });
+  protected readonly savingsNumber = computed(() =>
+    formatAmountNumber(this.realizedSavings(), this.currency()),
+  );
 
   // The caption under the hero is a sentence, so its amounts are text at the caption's size.
   protected amountText(value: number): string {
@@ -650,11 +646,11 @@ export class DashboardHero {
   }
 
   protected isNonZeroAtCent(value: number): boolean {
-    return Math.round(value * 100) !== 0;
+    return toCents(value) !== 0;
   }
 
   protected isNegativeAtCent(value: number): boolean {
-    return Math.round(value * 100) < 0;
+    return toCents(value) < 0;
   }
 
   readonly heroClick = output<void>();
@@ -755,16 +751,17 @@ export class DashboardHero {
 
   readonly periodLabel = computed(() => {
     const period = this.period();
-    if (period)
-      return this.#monthFormatter.format(
-        new Date(period.year, period.month - 1, 1),
-      );
+    if (period) return formatMonth(period, this.#locale, 'long');
     const dates = this.periodDates();
     if (!dates) return '';
     const start = dates.startDate.getTime();
     const end = dates.endDate.getTime();
     const middleDate = new Date(start + (end - start) / 2);
-    return this.#monthFormatter.format(middleDate);
+    return formatMonth(
+      getBudgetPeriodForDate(middleDate),
+      this.#locale,
+      'long',
+    );
   });
 
   // Only when the period does not sit on the calendar month, which is exactly
@@ -787,10 +784,7 @@ export class DashboardHero {
     if (day <= 0) return '';
     const dates = this.periodDates();
     if (!dates) return '';
-    const totalDays =
-      Math.round(
-        (dates.endDate.getTime() - dates.startDate.getTime()) / MS_PER_DAY,
-      ) + 1;
+    const totalDays = daysBetween(dates.startDate, dates.endDate) + 1;
     if (totalDays <= 0) return '';
     return this.#transloco.translate('dashboard.monthProgress', {
       day: Math.min(day, totalDays),
@@ -832,7 +826,7 @@ export class DashboardHero {
     // true whether or not anything unplanned has happened. Nested inside one,
     // ten francs spent outside an envelope would trade the warning for "ton
     // rythme tient", above a bar still filled to 96%.
-    if (this.budgetConsumedPercentage() > this.warningThreshold())
+    if (this.budgetConsumedPercentage() > BUDGET_WARNING_THRESHOLD_PERCENT)
       return 'dashboard.status.almostSpent';
     if (this.paceStatus() === 'on-track') return 'dashboard.status.onTrack';
     // Three states, because the ledger has three: nothing recorded, everything

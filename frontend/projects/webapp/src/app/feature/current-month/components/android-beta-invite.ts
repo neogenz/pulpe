@@ -1,11 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -21,14 +15,12 @@ const PLAY_OPT_IN_URL =
   'https://play.google.com/apps/testing/app.pulpe.android';
 
 /**
- * Invites someone browsing on an Android phone to try the Android app before
- * its release. It gates itself (flag, device, not dismissed) so the page that
- * hosts it carries a single tag and nothing to remove but that tag.
+ * Invites someone on an Android phone to try the beta. It decides alone whether
+ * to show, so the page only carries its tag.
  */
 @Component({
   selector: 'pulpe-android-beta-invite',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isVisible()) {
       <section
@@ -102,21 +94,18 @@ export class AndroidBetaInvite {
     inject(DOCUMENT).defaultView?.navigator.userAgent ?? '',
   );
   readonly #isDismissed = signal(
-    this.#storage.get<boolean>(STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED) ??
-      false,
+    this.#storage.get(STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED) ?? false,
   );
 
   protected readonly groupUrl = TESTER_GROUP_URL;
   protected readonly playUrl = PLAY_OPT_IN_URL;
 
-  protected readonly isVisible = computed(() => {
-    this.#postHog.flagsVersion();
-    return (
+  protected readonly isVisible = computed(
+    () =>
       this.#isAndroid &&
       !this.#isDismissed() &&
-      this.#postHog.isFeatureEnabled(FEATURE_FLAGS.ANDROID_BETA_INVITE)
-    );
-  });
+      this.#postHog.isFeatureEnabled(FEATURE_FLAGS.ANDROID_BETA_INVITE),
+  );
 
   protected trackStep(step: 'group' | 'install'): void {
     this.#postHog.captureEvent(ANALYTICS_EVENTS.ANDROID_BETA_INVITE_CLICKED, {

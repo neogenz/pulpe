@@ -1,21 +1,25 @@
-import { FormControl } from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 import { describe, expect, it } from 'vitest';
 
 import {
   formatRecoveryKeyInput,
   RECOVERY_KEY_PATTERN,
-  recoveryKeyValidators,
+  recoveryKeyRules,
 } from './recovery-key.validator';
 
 describe('recovery-key.validator', () => {
   it('should accept only RFC4648 base32 characters', () => {
-    const control = new FormControl('', recoveryKeyValidators);
+    const key = TestBed.runInInjectionContext(() =>
+      form(signal(''), recoveryKeyRules),
+    );
 
-    control.setValue('ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567');
-    expect(control.hasError('pattern')).toBe(false);
+    key().value.set('ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567');
+    expect(key().getError('pattern')).toBeUndefined();
 
-    control.setValue('ABCD-EFGH-1234-5678');
-    expect(control.hasError('pattern')).toBe(true);
+    key().value.set('ABCD-EFGH-1234-5678');
+    expect(key().getError('pattern')).toBeDefined();
   });
 
   it('should reject ambiguous digits in pattern', () => {

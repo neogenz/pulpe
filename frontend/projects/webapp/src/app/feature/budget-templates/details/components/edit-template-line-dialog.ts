@@ -1,11 +1,11 @@
+import { Component, computed, inject, signal } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -18,11 +18,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
   FEATURE_FLAGS,
+  NAME_MAX_LENGTH,
   type TemplateLine,
   type TransactionKind,
 } from 'pulpe-shared';
-import { editTemplateLineFromFormSchema } from './edit-template-line-dialog.schema';
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineDraft } from '../services/template-details-store';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import {
@@ -30,22 +30,18 @@ import {
   TransactionLabelPipe,
 } from '@ui/transaction-display';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   createAmountSlice,
   createInitialAmountSlice,
   type AmountFormSlice,
-  CurrencyConverterService,
-  isCurrencyPickerVisible,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import {
   AccountPickerField,
   injectInitialAccountId,
@@ -230,7 +226,6 @@ interface EditTemplateLineModel {
       </button>
       <button
         matButton="filled"
-        color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
         [attr.aria-describedby]="effectBlockId"
@@ -241,17 +236,14 @@ interface EditTemplateLineModel {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditTemplateLineDialog {
   readonly #dialogRef = inject(
-    MatDialogRef<EditTemplateLineDialog, TemplateLineFormInput>,
+    MatDialogRef<EditTemplateLineDialog, TemplateLineDraft>,
   );
   readonly #data = inject<EditTemplateLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
@@ -307,8 +299,9 @@ export class EditTemplateLineDialog {
   });
 
   protected readonly addForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });
@@ -324,54 +317,17 @@ export class EditTemplateLineDialog {
   );
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(
-    () => this.addForm().valid() && !this.isSubmitting(),
+    () => this.addForm().valid() && !this.addForm().submitting(),
   );
 
-  readonly #keptCounterpart = injectKeptCounterpart();
-  #previousKind = this.#data.line?.kind ?? 'expense';
-
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.model.update((model) => ({
-      ...model,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: model.assetId },
-        to: { kind, accountId: model.accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  #stored() {
-    const line = this.#data.line;
-    return line
-      ? {
-          kind: line.kind,
-          accountId: line.accountId ?? null,
-          counterpartId: line.assetId,
-        }
-      : null;
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: () => this.#data.line,
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly submitIcon = computed(() =>
     this.isEditMode() ? 'save' : 'add',
@@ -386,10 +342,8 @@ export class EditTemplateLineDialog {
     if (!line) return createAmountSlice({ initialCurrency: userCurrency });
 
     return createInitialAmountSlice({
-      isPickerVisible: isCurrencyPickerVisible({
-        originalCurrency: line.originalCurrency ?? null,
-        userCurrency,
-      }),
+      isPickerVisible:
+        !!line.originalCurrency && line.originalCurrency !== userCurrency,
       originalAmount: line.originalAmount,
       originalCurrency: line.originalCurrency,
       fallbackAmount: line.amount,
@@ -398,34 +352,24 @@ export class EditTemplateLineDialog {
   }
 
   async handleSubmit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TemplateLineFormInput =>
-            editTemplateLineFromFormSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              tagIds: m.tagIds,
-              savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
-              assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close(value);
-      },
+      build: (amount, fx): TemplateLineDraft => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        tagIds: m.tagIds,
+        savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
+        ...(this.#isAssetLinkEnabled && {
+          assetId: m.assetId,
+          accountId: m.accountId,
+        }),
+        ...fx,
+      }),
+      onSuccess: (value) => this.#dialogRef.close(value),
     });
   }
 

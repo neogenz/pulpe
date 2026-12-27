@@ -1,5 +1,6 @@
 export { ClientKeyService } from './client-key.service';
 export { EncryptionApi } from './encryption-api';
+export { VaultCodeService } from './vault-code.service';
 export { clientKeyInterceptor } from './client-key.interceptor';
 export { encryptionSetupGuard } from './encryption-setup.guard';
 export {
@@ -7,6 +8,4 @@ export {
   DERIVE_CLIENT_KEY,
   deriveClientKey,
   isValidClientKeyHex,
-  uint8ArrayToHex,
-  hexToUint8Array,
 } from './crypto.utils';

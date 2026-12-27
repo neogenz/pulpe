@@ -1,139 +1,55 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { defer, of, Subject, throwError } from 'rxjs';
-import { inject, provideZonelessChangeDetection } from '@angular/core';
+import { inject } from '@angular/core';
 import type { Session } from '@supabase/supabase-js';
 import {
   API_ERROR_CODES,
   type SavingsGoal,
   type SavingsGoalDeletionCommand,
-  type SavingsGoalDeletionImpact,
   type SavingsGoalProgress,
   type DeleteResponse,
 } from 'pulpe-shared';
+import {
+  createMockDeletionImpact,
+  createMockSavingsGoal,
+  createMockSavingsGoalProgress,
+} from '@app/testing/mock-factories';
 import { SavingsGoalStore } from './savings-goals-store';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/api-error';
 import { AuthStore } from '@core/auth/auth-store';
 import { ClientKeyService } from '@core/encryption';
-import { Logger } from '@core/logging/logger';
 import { PreloadService } from '@core/preload/preload.service';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
-
-const mockBudgetCache = { invalidate: vi.fn() };
-const mockTemplateCache = { invalidate: vi.fn() };
-
-function makeGoal(overrides: Partial<SavingsGoal> = {}): SavingsGoal {
-  return {
-    id: 'goal-1',
-    userId: 'user-1',
-    name: 'Vacances été 2027',
-    startDate: null,
-    targetAmount: 3000,
-    targetDate: '2027-08-01',
-    status: 'ACTIVE',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    ...overrides,
-  } as SavingsGoal;
-}
-
-function makeProgress(
-  overrides: Partial<SavingsGoalProgress> = {},
-): SavingsGoalProgress {
-  return {
-    goalId: 'goal-1',
-    status: 'ACTIVE',
-    startDate: null,
-    targetAmount: 3000,
-    targetDate: '2027-08-01',
-    plannedCumulative: 1200,
-    plannedProjection: 1200,
-    confirmed: 900,
-    initialAmount: 0,
-    achievementPercent: 30,
-    monthsElapsed: 3,
-    monthsRemaining: 12,
-    isOverdue: false,
-    pace: 400,
-    confirmedPace: 300,
-    required: 175,
-    projected: 4500,
-    paceStatus: 'on_track',
-    suggestCompletion: false,
-    linkedLineCount: 2,
-    cumulativeGap: 300,
-    estimatedCompletion: { month: 6, year: 2027 },
-    months: [],
-    originalTargetAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    ...overrides,
-  };
-}
-
-function makeDeletionImpact(): SavingsGoalDeletionImpact {
-  return {
-    goalId: 'goal-1',
-    summary: {
-      templateLineCount: 0,
-      templateLineTotal: 0,
-      budgetCount: 0,
-      budgetLineCount: 0,
-      budgetLineTotal: 0,
-      transactionCount: 0,
-      transactionTotal: 0,
-      withdrawalCount: 0,
-      withdrawalTotal: 0,
-    },
-    templateLines: [],
-    budgets: [],
-    withdrawals: [],
-    revision: {
-      templateLines: [],
-      budgetLines: [],
-      transactions: [],
-    },
-  };
-}
+import { settled } from '@app/testing/settled';
 
 const deletionCommand: SavingsGoalDeletionCommand = {
   mode: 'goal_only',
-  revision: makeDeletionImpact().revision,
+  revision: createMockDeletionImpact().revision,
 };
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('SavingsGoalStore', () => {
   let store: SavingsGoalStore;
   let mockApi: Partial<SavingsGoalApi>;
+  /** Whether the write aged what it can change, here the list of months. */
+  const areMonthsAged = () =>
+    TestBed.inject(MoneyCache).get(['budget', 'list'])?.fresh === false;
 
   const goals: SavingsGoal[] = [
-    makeGoal({ id: 'goal-1', name: 'Vacances', status: 'ACTIVE' }),
-    makeGoal({ id: 'goal-2', name: 'Voiture', status: 'PAUSED' }),
+    createMockSavingsGoal({ id: 'goal-1', name: 'Vacances', status: 'ACTIVE' }),
+    createMockSavingsGoal({ id: 'goal-2', name: 'Voiture', status: 'PAUSED' }),
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockBudgetCache.invalidate.mockClear();
-    mockTemplateCache.invalidate.mockClear();
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     mockApi = {
       getAll$: vi.fn().mockReturnValue(of({ data: goals, success: true })),
       getProgress$: vi
         .fn()
-        .mockReturnValue(of({ data: makeProgress(), success: true })),
+        .mockReturnValue(
+          of({ data: createMockSavingsGoalProgress(), success: true }),
+        ),
       getContributions$: vi
         .fn()
         .mockReturnValue(of({ data: [], success: true })),
@@ -145,7 +61,9 @@ describe('SavingsGoalStore', () => {
       getFutureLines$: vi.fn().mockReturnValue(of({ data: [], success: true })),
       getDeletionImpact$: vi
         .fn()
-        .mockReturnValue(of({ data: makeDeletionImpact(), success: true })),
+        .mockReturnValue(
+          of({ data: createMockDeletionImpact(), success: true }),
+        ),
       applyDeletion$: vi
         .fn()
         .mockReturnValue(of({ success: true, message: 'deleted' })),
@@ -155,44 +73,39 @@ describe('SavingsGoalStore', () => {
           success: true,
         }),
       ),
-      cache: mockCache as unknown as SavingsGoalApi['cache'],
     };
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         SavingsGoalStore,
         { provide: SavingsGoalApi, useValue: mockApi },
-        { provide: BudgetApi, useValue: { cache: mockBudgetCache } },
-        {
-          provide: BudgetTemplatesApi,
-          useValue: { cache: mockTemplateCache },
-        },
       ],
     });
 
+    TestBed.inject(MoneyCache).set(['budget', 'list'], []);
     store = TestBed.inject(SavingsGoalStore);
   });
 
   it('loads goals and computes goals/isEmpty', async () => {
-    await settle();
+    await settled();
     expect(store.goals().length).toBe(2);
     expect(store.isEmpty()).toBe(false);
   });
 
   it('isEmpty is true when there are no goals', async () => {
     mockApi.getAll$ = vi.fn().mockReturnValue(of({ data: [], success: true }));
-    store = TestBed.inject(SavingsGoalStore);
-    await settle();
+    await settled();
+
+    expect(mockApi.getAll$).toHaveBeenCalledOnce();
     expect(store.isEmpty()).toBe(true);
   });
 
   it('addGoal creates via API and appends to state', async () => {
-    const created = makeGoal({ id: 'goal-3', name: 'Mariage' });
+    const created = createMockSavingsGoal({ id: 'goal-3', name: 'Mariage' });
     mockApi.create$ = vi
       .fn()
       .mockReturnValue(of({ data: created, success: true }));
-    await settle();
+    await settled();
 
     const result = await store.addGoal({
       name: 'Mariage',
@@ -209,7 +122,7 @@ describe('SavingsGoalStore', () => {
     mockApi.create$ = vi
       .fn()
       .mockReturnValue(throwError(() => new Error('create failed')));
-    await settle();
+    await settled();
     await expect(
       store.addGoal({
         name: 'X',
@@ -234,7 +147,7 @@ describe('SavingsGoalStore', () => {
             ),
         ),
       );
-    await settle();
+    await settled();
 
     await expect(
       store.addGoal({
@@ -246,17 +159,18 @@ describe('SavingsGoalStore', () => {
       }),
     ).rejects.toThrow();
 
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('editGoal updates a goal (status change) and persists the result', async () => {
-    const updated = makeGoal({ id: 'goal-1', status: 'COMPLETED' });
+    const updated = createMockSavingsGoal({
+      id: 'goal-1',
+      status: 'COMPLETED',
+    });
     mockApi.update$ = vi
       .fn()
       .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
+    await settled();
 
     await store.editGoal('goal-1', { status: 'COMPLETED' });
 
@@ -269,7 +183,7 @@ describe('SavingsGoalStore', () => {
   });
 
   it('editGoal preserves explicit nullable interval clears', async () => {
-    const updated = makeGoal({
+    const updated = createMockSavingsGoal({
       id: 'goal-1',
       startDate: null,
       targetAmount: null,
@@ -278,7 +192,7 @@ describe('SavingsGoalStore', () => {
     mockApi.update$ = vi
       .fn()
       .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
+    await settled();
 
     const clears = {
       startDate: null,
@@ -294,11 +208,14 @@ describe('SavingsGoalStore', () => {
   });
 
   it('keeps reconciliation wire-only and invalidates budget data', async () => {
-    const updated = makeGoal({ id: 'goal-1', targetDate: '2027-07-24' });
+    const updated = createMockSavingsGoal({
+      id: 'goal-1',
+      targetDate: '2027-07-24',
+    });
     mockApi.update$ = vi
       .fn()
       .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
+    await settled();
 
     const updates = {
       name: 'Vacances avancées',
@@ -321,8 +238,7 @@ describe('SavingsGoalStore', () => {
     await promise;
 
     expect(mockApi.update$).toHaveBeenCalledWith('goal-1', updates);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('loads a deadline preview without replacing the status-stop cache', async () => {
@@ -343,10 +259,13 @@ describe('SavingsGoalStore', () => {
       'goal-1',
       '2027-07-24',
     );
-    expect(mockCache.set).not.toHaveBeenCalledWith(
-      ['savings-goals', 'future-lines', 'goal-1'],
-      expect.anything(),
-    );
+    expect(
+      TestBed.inject(MoneyCache).get([
+        'savings-goals',
+        'future-lines',
+        'goal-1',
+      ]),
+    ).toBeNull();
   });
 
   it('invalidates committed reconciliation data after recalculation fails', async () => {
@@ -375,20 +294,40 @@ describe('SavingsGoalStore', () => {
     ).rejects.toThrow();
 
     expect(mockApi.update$).toHaveBeenCalledOnce();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(areMonthsAged()).toBe(true);
+  });
+
+  it('takes back only the goal a refused edit touched', async () => {
+    const refused = new Subject<never>();
+    const accepted = createMockSavingsGoal({ id: 'goal-2', status: 'PAUSED' });
+    mockApi.update$ = vi
+      .fn()
+      .mockReturnValueOnce(refused)
+      .mockReturnValueOnce(of({ data: accepted, success: true }));
+    await settled();
+
+    const first = store.editGoal('goal-1', { status: 'COMPLETED' });
+    await store.editGoal('goal-2', { status: 'PAUSED' });
+    refused.error(new Error('update failed'));
+
+    await expect(first).rejects.toThrow('update failed');
+    expect(store.goals().map(({ id, status }) => [id, status])).toEqual([
+      ['goal-1', 'ACTIVE'],
+      ['goal-2', 'PAUSED'],
+    ]);
   });
 
   it('editGoal rolls back the optimistic change on error', async () => {
     mockApi.update$ = vi
       .fn()
       .mockReturnValue(throwError(() => new Error('update failed')));
-    await settle();
+    await settled();
 
     await expect(
       store.editGoal('goal-1', { status: 'PAUSED' }),
     ).rejects.toThrow();
     expect(store.goals().find((g) => g.id === 'goal-1')?.status).toBe('ACTIVE');
+    expect(areMonthsAged()).toBe(false);
   });
 
   it('fetchDeletionImpact always requests a fresh impact', async () => {
@@ -401,9 +340,9 @@ describe('SavingsGoalStore', () => {
   it('deleteGoal keeps the goal until the deletion commits', async () => {
     const response = new Subject<DeleteResponse>();
     mockApi.applyDeletion$ = vi.fn().mockReturnValue(response);
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-2');
-    await settle();
+    await settled();
     expect(store.selectedGoal()?.id).toBe('goal-2');
 
     const promise = store.deleteGoal('goal-2', deletionCommand);
@@ -420,9 +359,7 @@ describe('SavingsGoalStore', () => {
     );
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('deleteGoal preserves the goal when the displayed impact changed', async () => {
@@ -439,7 +376,7 @@ describe('SavingsGoalStore', () => {
             ),
         ),
       );
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-2');
 
     await expect(store.deleteGoal('goal-2', deletionCommand)).rejects.toThrow(
@@ -448,8 +385,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(true);
     expect(store.selectedGoal()?.id).toBe('goal-2');
-    expect(mockBudgetCache.invalidate).not.toHaveBeenCalled();
-    expect(mockTemplateCache.invalidate).not.toHaveBeenCalled();
+    expect(areMonthsAged()).toBe(false);
   });
 
   it('deleteGoal settles an already absent goal as a terminal success', async () => {
@@ -466,7 +402,7 @@ describe('SavingsGoalStore', () => {
             ),
         ),
       );
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-2');
 
     await expect(
@@ -475,12 +411,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('deleteGoal settles a committed deletion when recalculation fails', async () => {
@@ -497,7 +428,7 @@ describe('SavingsGoalStore', () => {
             ),
         ),
       );
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-2');
 
     await expect(store.deleteGoal('goal-2', deletionCommand)).rejects.toThrow(
@@ -506,9 +437,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('applyPlan invalidates budget and goal caches after success', async () => {
@@ -517,8 +446,7 @@ describe('SavingsGoalStore', () => {
       missingMonthAdjustments: [{ month: 8, year: 2026, amount: 1000 }],
     });
 
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('applyPlan invalidates budget and goal caches after partial failure', async () => {
@@ -533,32 +461,32 @@ describe('SavingsGoalStore', () => {
       }),
     ).rejects.toThrow('apply failed');
 
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
+    expect(areMonthsAged()).toBe(true);
   });
 
-  it('refresh reloads the resource', async () => {
-    await settle();
-    const reloadSpy = vi.spyOn(store.savingsGoals, 'reload');
+  it('refresh asks the server for the goals again', async () => {
+    await settled();
     store.refresh();
-    expect(reloadSpy).toHaveBeenCalled();
+    await settled();
+
+    expect(mockApi.getAll$).toHaveBeenCalledTimes(2);
   });
 
   it('loads progress for the selected goal via getProgress$', async () => {
-    await settle();
+    await settled();
     expect(store.progress()).toBeNull();
 
     store.setSelectedGoalId('goal-1');
-    await settle();
+    await settled();
 
     expect(mockApi.getProgress$).toHaveBeenCalledWith('goal-1');
     expect(store.progress()?.achievementPercent).toBe(30);
   });
 
   it('reports progress loading again while reloading an existing value', async () => {
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-1');
-    await settle();
+    await settled();
     expect(store.progress()).not.toBeNull();
     expect(store.isProgressLoading()).toBe(false);
 
@@ -572,45 +500,20 @@ describe('SavingsGoalStore', () => {
 
     expect(store.isProgressLoading()).toBe(true);
 
-    reloadedProgress.next({ data: makeProgress(), success: true });
+    reloadedProgress.next({
+      data: createMockSavingsGoalProgress(),
+      success: true,
+    });
     reloadedProgress.complete();
-    await settle();
+    await settled();
 
     expect(store.isProgressLoading()).toBe(false);
   });
 
   it('selectedGoal resolves from the loaded list', async () => {
-    await settle();
+    await settled();
     store.setSelectedGoalId('goal-2');
     expect(store.selectedGoal()?.name).toBe('Voiture');
-  });
-
-  it('completeGoal PATCHes status COMPLETED', async () => {
-    const updated = makeGoal({ id: 'goal-1', status: 'COMPLETED' });
-    mockApi.update$ = vi
-      .fn()
-      .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
-
-    await store.completeGoal('goal-1');
-
-    expect(mockApi.update$).toHaveBeenCalledWith('goal-1', {
-      status: 'COMPLETED',
-    });
-  });
-
-  it('reopenGoal PATCHes status ACTIVE', async () => {
-    const updated = makeGoal({ id: 'goal-1', status: 'ACTIVE' });
-    mockApi.update$ = vi
-      .fn()
-      .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
-
-    await store.reopenGoal('goal-1');
-
-    expect(mockApi.update$).toHaveBeenCalledWith('goal-1', {
-      status: 'ACTIVE',
-    });
   });
 });
 
@@ -619,8 +522,8 @@ describe('SavingsGoalStore after a PIN change on another device', () => {
   const newKeyHex = 'b'.repeat(64);
   const contribution = { lineId: 'line-1', name: 'Épargne', amount: 300 };
   const reads: Record<string, unknown> = {
-    '/savings-goals': { data: [makeGoal()] },
-    '/savings-goals/goal-1/progress': { data: makeProgress() },
+    '/savings-goals': { data: [createMockSavingsGoal()] },
+    '/savings-goals/goal-1/progress': { data: createMockSavingsGoalProgress() },
     '/savings-goals/goal-1/contributions': { data: [contribution] },
     '/savings-goals/goal-1/withdrawals': { data: [], planned: [] },
   };
@@ -628,7 +531,6 @@ describe('SavingsGoalStore after a PIN change on another device', () => {
   it('should show the amounts the server refused once the new PIN is typed', async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         SavingsGoalStore,
         {
           provide: ApiClient,
@@ -652,7 +554,6 @@ describe('SavingsGoalStore after a PIN change on another device', () => {
             };
           },
         },
-        { provide: Logger, useValue: { debug: vi.fn(), warn: vi.fn() } },
       ],
     });
     const clientKey = TestBed.inject(ClientKeyService);
@@ -664,15 +565,15 @@ describe('SavingsGoalStore after a PIN change on another device', () => {
     TestBed.inject(PreloadService);
     const store = TestBed.inject(SavingsGoalStore);
     store.setSelectedGoalId('goal-1');
-    await settle();
+    await settled();
     expect(store.savingsGoals.status()).toBe('error');
     expect(store.progressError()).toBeInstanceOf(ApiError);
     expect(store.contributions()).toEqual([]);
 
     clientKey.clear();
-    await settle();
+    await settled();
     clientKey.setDirectKey(newKeyHex);
-    await settle();
+    await settled();
 
     expect(store.selectedGoal()?.targetAmount).toBe(3000);
     expect(store.progress()?.confirmed).toBe(900);

@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,13 +8,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
+import { MASKED_VALUE } from '@core/chart/chart-theme';
 import { TagApi } from '@core/tag';
 import { StateCard } from '@ui/state-card/state-card';
 import type { SupportedCurrency, Tag, TagHistoryMonths } from 'pulpe-shared';
 import { TagHistoryChart } from './tag-history-chart';
 import { Amount } from '@ui/amount/amount';
-
-const MASKED_VALUE = '•••••';
 
 export interface TagHistoryDialogData {
   tags: readonly Tag[];
@@ -44,7 +37,6 @@ export interface TagHistoryDialogData {
     TranslocoPipe,
     StateCard,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       mat-dialog-title

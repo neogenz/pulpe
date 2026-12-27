@@ -1,13 +1,8 @@
-import {
-  Component,
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Asset } from 'pulpe-shared';
 import {
+  buildAsset,
   CHANTIER_LYON_TRANSFER,
   COMPTE_COURANT,
   CHANTIER_DUPONT,
@@ -18,25 +13,18 @@ import {
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
-import { assetHistoryKey } from '@core/asset/asset-history';
-import { createMockDataCache } from '@core/testing/test-utils';
+import { MoneyCache } from '@core/cache/money-cache';
+import { UserSettingsStore } from '@core/user-settings';
+import { NetWorthStore } from '../services/net-worth-store';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
-const asset: Asset = {
-  id: '22222222-2222-4222-8222-222222222222',
-  categoryId: '11111111-1111-4111-8111-111111111111',
+const asset = buildAsset({
   name: 'UBS',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
   recordedValue: 1234.5,
   latestValue: 1234.5,
   latestRecordedAt: new Date().toISOString(),
   convertedValue: 1234.5,
-  suggestion: null,
-};
+});
 
 @Component({
   imports: [NetWorthAssetRow],
@@ -45,11 +33,7 @@ const asset: Asset = {
       <li>
         <pulpe-net-worth-asset-row
           [asset]="asset()"
-          baseCurrency="CHF"
-          [categoryName]="categoryName()"
-          [busy]="busy()"
-          [isDefault]="isDefault()"
-          [accounts]="accounts()"
+          [showCategory]="showCategory()"
           (action)="events.push($event)"
         />
       </li>
@@ -58,19 +42,28 @@ const asset: Asset = {
 })
 class HostComponent {
   readonly asset = signal<Asset>(asset);
-  readonly categoryName = signal<string | null>(null);
-  readonly busy = signal(false);
-  readonly isDefault = signal(false);
-  readonly accounts = signal<readonly Asset[]>([]);
+  readonly showCategory = signal(false);
   readonly events: AssetRowEvent[] = [];
 }
 
 describe('NetWorthAssetRow', () => {
   let fixture: ComponentFixture<HostComponent>;
+  const store = {
+    totals: signal({ baseCurrency: 'CHF' }),
+    categories: signal<{ id: string; name: string }[]>([]),
+    assets: signal<readonly Asset[]>([]),
+    isSaving: signal(false),
+  };
+  const defaultAccountId = signal<string | null>(null);
 
+  /** With a `categoryName`, the row is in a list that mixes several Types. */
   const render = (overrides: Partial<Asset> = {}, categoryName?: string) => {
     fixture.componentInstance.asset.set({ ...asset, ...overrides });
-    fixture.componentInstance.categoryName.set(categoryName ?? null);
+    store.categories.set([
+      { id: 'another-type', name: 'Autre' },
+      { id: asset.categoryId, name: categoryName ?? 'Comptes' },
+    ]);
+    fixture.componentInstance.showCategory.set(categoryName !== undefined);
     fixture.detectChanges();
   };
   const text = (id: string) =>
@@ -79,24 +72,27 @@ describe('NetWorthAssetRow', () => {
       ?.textContent?.replace(/\s+/g, ' ')
       .trim() ?? null;
 
-  const cache = createMockDataCache();
+  const getHistory$ = vi.fn(() => of({ data: {} }));
   const openButton = () =>
     fixture.nativeElement.querySelector(
       '[data-testid="asset-row-open-button"]',
     ) as HTMLButtonElement | null;
 
   beforeEach(() => {
-    vi.mocked(cache.prefetch).mockClear();
+    getHistory$.mockClear();
+    store.assets.set([]);
+    store.isSaving.set(false);
+    defaultAccountId.set(null);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
-        provideZonelessChangeDetection(),
         {
           provide: AssetApi,
-          useValue: { cache, getHistory$: () => of({ data: {} }) },
+          useValue: { getHistory$ },
         },
-        ...provideTranslocoForTest(),
+        { provide: NetWorthStore, useValue: store },
+        { provide: UserSettingsStore, useValue: { defaultAccountId } },
         { provide: LOCALE_ID, useValue: 'fr-FR' },
       ],
     });
@@ -163,6 +159,16 @@ describe('NetWorthAssetRow', () => {
     expect(text('asset-row-converted')).toBe('Hors total');
   });
 
+  it('should compare with the currency the server converted to', () => {
+    store.totals.set({ baseCurrency: 'EUR' });
+    render({ currency: 'EUR', latestValue: 1000, convertedValue: 1000 });
+    expect(text('asset-row-converted')).toBeNull();
+
+    render({ currency: 'CHF', latestValue: 1000, convertedValue: 1061.4 });
+    expect(text('asset-row-converted')).toContain('1 061,40 €');
+    store.totals.set({ baseCurrency: 'CHF' });
+  });
+
   it('says nothing about the total on an archived foreign asset without conversion', () => {
     render({
       currency: 'EUR',
@@ -177,6 +183,10 @@ describe('NetWorthAssetRow', () => {
     render({ direction: 'owe' }, 'Prêts');
 
     expect(text('asset-row-meta')).toContain('Prêts');
+
+    render({ direction: 'owe' });
+
+    expect(text('asset-row-meta')).not.toContain('Comptes');
   });
 
   describe('what moved since my last entry', () => {
@@ -277,7 +287,7 @@ describe('NetWorthAssetRow', () => {
   });
 
   it('locks the actions menu while a write is running', () => {
-    fixture.componentInstance.busy.set(true);
+    store.isSaving.set(true);
     render();
 
     expect(
@@ -328,7 +338,7 @@ describe('NetWorthAssetRow', () => {
       render({ name: 'Compte courant' });
       expect(text('asset-default-chip')).toBeNull();
 
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       fixture.detectChanges();
 
       expect(text('asset-default-chip')).toBe('Par défaut');
@@ -348,7 +358,7 @@ describe('NetWorthAssetRow', () => {
     });
 
     it('CA28: on the default account the menu no longer offers « Ne plus utiliser par défaut »', () => {
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
       openMenu();
@@ -360,7 +370,7 @@ describe('NetWorthAssetRow', () => {
     });
 
     it('CA30: the badge is a button of its own, outside the opening button, with an explicit name', () => {
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
       const badge = fixture.nativeElement.querySelector(
@@ -432,7 +442,7 @@ describe('NetWorthAssetRow', () => {
       row: Asset,
       accounts: readonly Asset[] = TRANSFER_ASSETS,
     ) => {
-      fixture.componentInstance.accounts.set(accounts);
+      store.assets.set(accounts);
       render(row);
       fixture.nativeElement
         .querySelector('[data-testid="asset-row-menu-button"]')
@@ -473,23 +483,23 @@ describe('NetWorthAssetRow', () => {
     });
   });
 
-  it('should prefetch the detail on pointer enter and on focus', () => {
+  it('should prefetch the detail on pointer enter and on focus', async () => {
     render();
 
     openButton()!.dispatchEvent(new Event('pointerenter'));
-    openButton()!.dispatchEvent(new Event('focus'));
+    expect(getHistory$).toHaveBeenCalledExactlyOnceWith(asset.id);
+    await new Promise((resolve) => setTimeout(resolve));
 
-    expect(cache.prefetch).toHaveBeenCalledTimes(2);
-    expect(cache.prefetch).toHaveBeenCalledWith(
-      assetHistoryKey(asset.id),
-      expect.any(Function),
-    );
+    // A history read a moment ago is not asked for again.
+    TestBed.inject(MoneyCache).written();
+    openButton()!.dispatchEvent(new Event('focus'));
+    expect(getHistory$).toHaveBeenCalledTimes(2);
   });
 
   it('should offer no prefetch trigger on an archived row', () => {
     render({ archivedAt: new Date().toISOString() });
 
     expect(openButton()).toBeNull();
-    expect(cache.prefetch).not.toHaveBeenCalled();
+    expect(getHistory$).not.toHaveBeenCalled();
   });
 });

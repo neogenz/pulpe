@@ -18,7 +18,7 @@ import {
 export type TransactionImportOutcome =
   | { readonly status: 'imported'; readonly result: TransactionImportResult }
   /** The Réels exist, but the balances were not refreshed server-side. */
-  | { readonly status: 'importedWithWarning'; readonly message: string }
+  | { readonly status: 'importedWithWarning'; readonly warning: string }
   | {
       readonly status: 'failed';
       readonly message: string;

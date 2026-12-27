@@ -22,10 +22,6 @@ export class TagApi {
     expireTime: 600_000,
   });
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
   getAll$() {
     return this.#api.get$('/tags', tagListResponseSchema);
   }

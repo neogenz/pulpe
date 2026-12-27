@@ -19,9 +19,8 @@ const MASK = "•••";
  * ASCII quote or a space, and a wrong separator is a wrong-looking amount on
  * every screen.
  *
- * This is why the numbers are formatted here rather than through
- * `getCurrencyFormatter` — it appends the symbol itself, leaving nothing to
- * normalize but a string that already contains a space of its own.
+ * The numbers are formatted here rather than through the shared
+ * `formatAmountNumber`, which knows no mask and writes a hyphen for a minus.
  */
 const SWISS_GROUPING_SEPARATOR = "’";
 /** ASCII quote plus every space ICU has been seen to group with. */
@@ -38,7 +37,7 @@ const formatters = new Map<string, Intl.NumberFormat>();
  * `1’960 CHF` / `1’960.50 CHF` — the centimes only when the amount has some,
  * both then, never one: a whole amount carries no `.00` noise, and no total is
  * rounded to the unit over centimes it really has. Every displayed amount, like
- * `formatAppCurrency` on the web.
+ * the shared `formatAmount` on the web.
  */
 export function formatCurrency(
   value: number,

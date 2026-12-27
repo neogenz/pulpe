@@ -50,7 +50,7 @@
       <p class="ph-no-capture text-body-small tabular-nums">
         <pulpe-amount
           [value]="currentImpact.summary.templateLineTotal"
-          [currency]="data.currency"
+          [currency]="currency()"
         />
       </p>
     </div>
@@ -65,7 +65,7 @@
       <p class="ph-no-capture text-body-small tabular-nums">
         <pulpe-amount
           [value]="currentImpact.summary.budgetLineTotal"
-          [currency]="data.currency"
+          [currency]="currency()"
         />
       </p>
     </div>
@@ -79,7 +79,7 @@
       <p class="ph-no-capture text-body-small tabular-nums">
         <pulpe-amount
           [value]="currentImpact.summary.transactionTotal"
-          [currency]="data.currency"
+          [currency]="currency()"
         />
       </p>
     </div>
@@ -97,7 +97,7 @@
       <p class="ph-no-capture text-body-small tabular-nums">
         <pulpe-amount
           [value]="-currentImpact.summary.withdrawalTotal"
-          [currency]="data.currency"
+          [currency]="currency()"
         />
       </p>
     </div>
@@ -172,7 +172,7 @@
             </span>
           </span>
           <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-            <pulpe-amount [value]="line.amount" [currency]="data.currency" />
+            <pulpe-amount [value]="line.amount" [currency]="currency()" />
           </span>
         </li>
         }
@@ -194,7 +194,7 @@
               {{ line.name }}
             </span>
             <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-              <pulpe-amount [value]="line.amount" [currency]="data.currency" />
+              <pulpe-amount [value]="line.amount" [currency]="currency()" />
             </span>
           </div>
           @if (line.transactions.length > 0) {
@@ -211,7 +211,7 @@
               <span class="ph-no-capture shrink-0 tabular-nums">
                 <pulpe-amount
                   [value]="transaction.amount"
-                  [currency]="data.currency"
+                  [currency]="currency()"
                 />
               </span>
             </li>
@@ -252,10 +252,7 @@
           </span>
         </span>
         <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-          <pulpe-amount
-            [value]="-withdrawal.amount"
-            [currency]="data.currency"
-          />
+          <pulpe-amount [value]="-withdrawal.amount" [currency]="currency()" />
         </span>
       </li>
       }
@@ -270,7 +267,7 @@
       >
         <pulpe-amount
           [value]="-currentImpact.summary.withdrawalTotal"
-          [currency]="data.currency"
+          [currency]="currency()"
         />
       </span>
     </p>

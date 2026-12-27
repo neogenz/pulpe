@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -11,7 +11,6 @@ export interface ProgressStep {
 @Component({
   selector: 'pulpe-step-progress',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
       display: block;

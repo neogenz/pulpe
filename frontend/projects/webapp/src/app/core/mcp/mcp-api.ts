@@ -18,10 +18,6 @@ export class McpApi {
   // Only connection metadata is cached, never consent requests or vault keys.
   readonly cache = new DataCache({ name: 'mcp-connections' });
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
   getConnections$() {
     return this.#api
       .get$('/mcp/connections', mcpConnectionListResponseSchema)

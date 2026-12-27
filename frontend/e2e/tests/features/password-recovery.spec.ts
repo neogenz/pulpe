@@ -77,7 +77,6 @@ test.describe('Password Recovery', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: false,
     });
 
@@ -99,7 +98,6 @@ test.describe('Password Recovery', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: false,
     });
 
@@ -121,7 +119,6 @@ test.describe('Password Recovery', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

@@ -1,25 +1,22 @@
 import { inject } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
 import { type Observable, of } from 'rxjs';
-import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 
 import { ClientKeyService } from './client-key.service';
 import { EncryptionApi } from './encryption-api';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { isApiError } from '@core/api/api-error';
 import { ROUTES } from '@core/routing/routes-constants';
 
 export const encryptionSetupGuard: CanActivateFn = () => {
   const clientKeyService = inject(ClientKeyService);
   const authStore = inject(AuthStore);
-  const demoModeService = inject(DemoModeService);
   const encryptionApi = inject(EncryptionApi);
   const router = inject(Router);
 
   // Demo mode bypasses vault code setup - demo data is ephemeral and public
-  if (demoModeService.isDemoMode()) {
+  if (authStore.isDemo()) {
     return true;
   }
 
@@ -77,16 +74,7 @@ export const encryptionSetupGuard: CanActivateFn = () => {
     );
   };
 
-  const currentState = authStore.authState();
-  if (!currentState.isLoading) {
-    return ensureKeyValid(evaluate(currentState.user));
-  }
-
-  return toObservable(authStore.authState).pipe(
-    filter((state) => !state.isLoading),
-    take(1),
-    switchMap((state) => ensureKeyValid(evaluate(state.user))),
-  );
+  return ensureKeyValid(evaluate(authStore.user()));
 };
 
 function evaluateUser(

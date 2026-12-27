@@ -1,40 +1,44 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  daysBetween,
+  startOfDay,
+  toIsoDate,
+} from './calendar-days.js';
 
-import { daysBetween, startOfDay } from './calendar-days.js';
+// The clocks change on 29 March and 25 October 2026: those days last 23 and 25 hours.
+process.env.TZ = 'Europe/Zurich';
 
-describe('calendar days in a zone that changes its clocks', () => {
-  const zone = process.env.TZ;
-  beforeEach(() => {
-    process.env.TZ = 'Europe/Zurich';
-  });
-  afterEach(() => {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
-  });
-
-  it('counts a 23-hour spring day and a 25-hour autumn day as one day each', () => {
-    // 29 March and 25 October 2026.
+describe('calendar days', () => {
+  it('runs in a zone where a day can last 23 hours', () => {
     expect(
       new Date(2026, 2, 30).getTime() - new Date(2026, 2, 29).getTime(),
     ).toBe(23 * 3_600_000);
-    expect(daysBetween(new Date(2026, 2, 28), new Date(2026, 2, 30))).toBe(2);
-    expect(daysBetween(new Date(2026, 2, 29), new Date(2026, 2, 30))).toBe(1);
-    expect(daysBetween(new Date(2026, 9, 25), new Date(2026, 9, 26))).toBe(1);
-    expect(daysBetween(new Date(2026, 9, 24), new Date(2026, 10, 24))).toBe(31);
   });
 
-  it('counts the days of the calendar, not the hours between two times', () => {
-    const late = new Date(2026, 9, 24, 23, 59);
-    const early = new Date(2026, 9, 25, 0, 1);
-
-    expect(daysBetween(late, early)).toBe(1);
-    expect(daysBetween(early, late)).toBe(-1);
-    expect(daysBetween(late, new Date(2026, 9, 24, 0, 1))).toBe(0);
+  it.each([
+    ['a 23-hour day', new Date(2026, 2, 29), new Date(2026, 2, 30), 1],
+    ['a 25-hour day', new Date(2026, 9, 25), new Date(2026, 9, 26), 1],
+    ['a month with a change', new Date(2026, 2, 1), new Date(2026, 3, 1), 31],
+    ['a late hour', new Date(2026, 5, 1, 23), new Date(2026, 5, 2, 1), 1],
+    ['the same day', new Date(2026, 5, 1, 1), new Date(2026, 5, 1, 23), 0],
+    ['a past day', new Date(2026, 5, 2), new Date(2026, 5, 1), -1],
+  ])('counts %s', (_label, from, to, expected) => {
+    expect(daysBetween(from, to)).toBe(expected);
   });
 
-  it('starts a day at its midnight', () => {
-    expect(startOfDay(new Date(2026, 9, 25, 15, 30))).toEqual(
-      new Date(2026, 9, 25),
+  it('keeps the hour across a clock change', () => {
+    expect(addDays(new Date(2026, 2, 23, 8, 30), 7)).toEqual(
+      new Date(2026, 2, 30, 8, 30),
     );
+    expect(addDays(new Date(2026, 0, 1, 8, 30), -1)).toEqual(
+      new Date(2025, 11, 31, 8, 30),
+    );
+  });
+
+  it('reads the local day, where UTC is still the day before', () => {
+    const midnight = startOfDay(new Date(2026, 2, 5, 14));
+
+    expect(toIsoDate(midnight)).toBe('2026-03-05');
   });
 });

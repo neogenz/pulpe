@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { StorageService } from '@core/storage/storage.service';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { WhatsNewToast } from './whats-new-toast';
 import { CURRENT_APP_VERSION } from '@core/app-version/current-app-version';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { SUPPORTED_LOCALES, type SupportedLocale } from 'pulpe-shared';
 import { LATEST_RELEASE } from './whats-new-releases';
@@ -39,8 +37,6 @@ describe('WhatsNewToast', () => {
     TestBed.configureTestingModule({
       imports: [WhatsNewToast],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: StorageService, useValue: mockStorageService },
         { provide: CURRENT_APP_VERSION, useValue: runningVersion },
       ],

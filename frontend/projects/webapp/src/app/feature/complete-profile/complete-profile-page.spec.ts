@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   EnvironmentInjector,
   LOCALE_ID,
-  provideZonelessChangeDetection,
   runInInjectionContext,
   signal,
 } from '@angular/core';
@@ -15,10 +14,9 @@ import CompleteProfilePage from './complete-profile-page';
 import { CompleteProfileStore } from './complete-profile-store';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '../../testing/transloco-testing';
 
 describe('CompleteProfilePage', () => {
-  let updateHealthInsurance: ReturnType<typeof vi.fn>;
+  let updateCharge: ReturnType<typeof vi.fn>;
   let captureEvent: ReturnType<typeof vi.fn>;
   let scrollToPosition: ReturnType<typeof vi.fn>;
 
@@ -28,7 +26,7 @@ describe('CompleteProfilePage', () => {
     hasOptionalCharge = false,
     available = 0,
   ): CompleteProfilePage {
-    updateHealthInsurance = vi.fn();
+    updateCharge = vi.fn();
     captureEvent = vi.fn();
     scrollToPosition = vi.fn();
     const currency = signal(initialCurrency);
@@ -36,15 +34,18 @@ describe('CompleteProfilePage', () => {
     const mockStore = {
       currency,
       currentStep,
-      housingCosts: signal<number | null>(hasAnyCharge ? 100 : null),
-      healthInsurance: signal<number | null>(null),
-      phonePlan: signal<number | null>(hasOptionalCharge ? 40 : null),
-      internetPlan: signal<number | null>(null),
-      transportCosts: signal<number | null>(null),
-      leasingCredit: signal<number | null>(null),
+      firstName: signal(''),
+      charges: signal({
+        housingCosts: hasAnyCharge ? 100 : null,
+        healthInsurance: null,
+        phonePlan: hasOptionalCharge ? 40 : null,
+        internetPlan: null,
+        transportCosts: null,
+        leasingCredit: null,
+      }),
       customTransactions: signal([]),
       budgetSummary: signal({ income: 1000, committed: 1000, available }),
-      updateHealthInsurance,
+      updateCharge,
       updateCurrency: vi.fn((value: SupportedCurrency) => currency.set(value)),
       updateCurrentStep: vi.fn((value: 1 | 2) => currentStep.set(value)),
       isStep1Valid: vi.fn().mockReturnValue(true),
@@ -56,8 +57,6 @@ describe('CompleteProfilePage', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: CompleteProfileStore, useValue: mockStore },
         { provide: Router, useValue: {} },
         { provide: ViewportScroller, useValue: { scrollToPosition } },
@@ -105,7 +104,7 @@ describe('CompleteProfilePage', () => {
 
     page.onCurrencyChange('EUR');
 
-    expect(updateHealthInsurance).toHaveBeenCalledWith(null);
+    expect(updateCharge).toHaveBeenCalledWith('healthInsurance', null);
   });
 
   it('keeps the health-insurance amount when staying on CHF', () => {
@@ -115,7 +114,16 @@ describe('CompleteProfilePage', () => {
 
     page.onCurrencyChange('CHF');
 
-    expect(updateHealthInsurance).not.toHaveBeenCalled();
+    expect(updateCharge).not.toHaveBeenCalled();
+  });
+
+  it('asks for the first name once the empty field is left', () => {
+    const page = createPage('CHF');
+    expect(page['firstNameErrors']().required).toBe(false);
+
+    page['firstNameForm']().markAsTouched();
+
+    expect(page['firstNameErrors']().required).toBe(true);
   });
 
   it('uses the restored step and currency from the store', () => {

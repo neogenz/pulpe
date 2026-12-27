@@ -26,7 +26,7 @@ vivent dans `aidd_docs/tasks/`.
   [ADRs](adr/README.md).
 - [Base de données](../backend-nest/docs/DATABASE.md).
 - [Erreurs et logs backend](../.claude/rules/05-workflows-and-processes/error-handling-backend.md).
-- [Cache SWR Angular](../.claude/rules/03-frameworks-and-libraries/angular-cache-swr.md).
+- [Stores et cache Angular](../.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md).
 - [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md).
 
 ## Sécurité et exploitation

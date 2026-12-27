@@ -17,5 +17,5 @@ export { DEFAULT_LOCALE };
 export function readPersistedLocale(
   storage: StorageService,
 ): SupportedLocale | null {
-  return storage.get<SupportedLocale>(STORAGE_KEYS.SETTINGS_LANGUAGE);
+  return storage.get(STORAGE_KEYS.SETTINGS_LANGUAGE);
 }

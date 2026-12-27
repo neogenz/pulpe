@@ -1,22 +1,19 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  effect,
-  forwardRef,
   input,
   output,
   signal,
-  provideZonelessChangeDetection,
+  LOCALE_ID,
+  type Type,
 } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslocoService } from '@jsverse/transloco';
 import {
   formatBudgetPeriod,
   type BudgetDeletionImpact,
@@ -24,7 +21,6 @@ import {
 } from 'pulpe-shared';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
 import BudgetDetailsPage from './budget-details-page';
@@ -33,19 +29,11 @@ import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { BudgetItemsContainer } from './components/budget-items-container';
 import { createMockBudget } from '../../../testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
+import { of } from 'rxjs';
+import { netWorthResponse } from '@app/testing/net-worth-fixtures';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 
-/**
- * Tests the loading indicator ↔ isStale contract used by BudgetDetailsPage.
- *
- * The production component (budget-details-page.ts:180-187) wires:
- *   effect(() => this.#loadingIndicator.setLoading(this.store.isStale()));
- *   destroyRef.onDestroy(() => this.#loadingIndicator.setLoading(false));
- *
- * We test this contract in isolation because the component uses templateUrl
- * which is not resolved by the vitest setup (no Angular vite plugin).
- */
 const CHANTIER_SECTION = {
   accountId: '22222222-2222-4222-8222-222222222222',
   accountName: 'Chantier Dupont',
@@ -53,63 +41,12 @@ const CHANTIER_SECTION = {
   transactions: [],
 };
 
-describe('BudgetDetailsPage — loading indicator contract', () => {
-  let loadingIndicator: LoadingIndicator;
-  let isStale: ReturnType<typeof signal<boolean>>;
-  let destroyRef: DestroyRef;
-
-  beforeEach(() => {
-    isStale = signal(false);
-
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
-
-    loadingIndicator = TestBed.inject(LoadingIndicator);
-    destroyRef = TestBed.inject(DestroyRef);
-
-    TestBed.runInInjectionContext(() => {
-      effect(() => {
-        loadingIndicator.setLoading(isStale());
-      });
-
-      destroyRef.onDestroy(() => {
-        loadingIndicator.setLoading(false);
-      });
-    });
-
-    TestBed.flushEffects();
-  });
-
-  it('should not show loading bar when budget data is fresh', () => {
-    expect(loadingIndicator.isLoading()).toBe(false);
-  });
-
-  it('should show loading bar when budget data becomes stale', () => {
-    isStale.set(true);
-    TestBed.flushEffects();
-
-    expect(loadingIndicator.isLoading()).toBe(true);
-  });
-
-  it('should hide loading bar when stale data is refreshed', () => {
-    isStale.set(true);
-    TestBed.flushEffects();
-
-    isStale.set(false);
-    TestBed.flushEffects();
-
-    expect(loadingIndicator.isLoading()).toBe(false);
-  });
-});
-
 describe('BudgetDetailsPage — localized budget period', () => {
   it.each<SupportedLocale>(['en', 'de', 'it'])(
     'formats the period with the %s interface locale',
     (locale) => {
       TestBed.configureTestingModule({
         providers: [
-          provideZonelessChangeDetection(),
           {
             provide: BudgetDetailsStore,
             useValue: {
@@ -147,7 +84,6 @@ describe('BudgetDetailsPage — localized budget period', () => {
           },
           { provide: BudgetDetailsDialogService, useValue: {} },
           { provide: MatSnackBar, useValue: {} },
-          { provide: TranslocoService, useValue: {} },
         ],
       });
 
@@ -173,21 +109,15 @@ describe('BudgetDetailsPage — localized budget period', () => {
 @Component({
   selector: 'pulpe-budget-items',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  // Found by the page's `viewChild(BudgetItemsContainer)`.
-  providers: [
-    {
-      provide: BudgetItemsContainer,
-      useExisting: forwardRef(() => BudgetItemsStub),
-    },
-  ],
 })
-class BudgetItemsStub {}
+class BudgetItemsStub {
+  readonly openAddBudgetLineDialog = vi.fn();
+  readonly openSavingsWithdrawal = vi.fn();
+}
 
 @Component({
   selector: 'pulpe-budget-financial-overview',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BudgetFinancialOverviewStub {
   readonly totals = input<unknown>();
@@ -201,7 +131,6 @@ class BudgetFinancialOverviewStub {
 @Component({
   selector: 'pulpe-base-loading',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BaseLoadingStub {
   readonly message = input<string>();
@@ -229,6 +158,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   let fixture: ComponentFixture<BudgetDetailsPage>;
   let isViewedMonthFuture: ReturnType<typeof signal<boolean>>;
   let isViewingCurrentPeriod: ReturnType<typeof signal<boolean>>;
+  const isStale = signal(false);
   let store: {
     deletionImpact: ReturnType<typeof vi.fn>;
     deleteMonth: ReturnType<typeof vi.fn>;
@@ -259,7 +189,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     isViewedMonthFuture = signal(true);
     isViewingCurrentPeriod = signal(true);
     store = {
-      createAllocatedTransaction: vi.fn().mockResolvedValue(null),
+      createAllocatedTransaction: vi.fn(),
       toggleTransactionCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
       toggleCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
       setIsShowingOnlyUnchecked: vi.fn(),
@@ -286,8 +216,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
 
     await TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
         {
           provide: PostHogService,
           useValue: {
@@ -295,10 +224,9 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
             isFeatureEnabled: vi.fn().mockReturnValue(isNetWorthEnabled),
           },
         },
-        // Flag on, the reconciliation reads the net worth first: nothing to read here.
         {
           provide: AssetApi,
-          useValue: { cache: { get: () => ({ fresh: true, data: null }) } },
+          useValue: { getNetWorth$: () => of(netWorthResponse([])) },
         },
         { provide: Router, useValue: router },
         { provide: MatSnackBar, useValue: snackBar },
@@ -317,10 +245,6 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
             clearDynamicBreadcrumb: () => undefined,
           },
         },
-        {
-          provide: LoadingIndicator,
-          useValue: { setLoading: () => undefined },
-        },
       ],
     })
       .overrideComponent(BudgetDetailsPage, {
@@ -332,7 +256,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                 ...store,
                 isInitialLoading: signal(false),
                 error: signal(undefined),
-                isStale: signal(false),
+                isStale,
                 budgetDetails: signal({
                   ...createMockBudget({
                     id: budgetId,
@@ -397,6 +321,18 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     },
   );
 
+  it('hands its two forecast shortcuts over to the list of items', () => {
+    const child = <T>(type: Type<T>): T =>
+      fixture.debugElement.query(By.directive(type)).componentInstance;
+    const items = child(BudgetItemsStub);
+
+    query('add-budget-line-fab')!.click();
+    expect(items.openAddBudgetLineDialog).toHaveBeenCalledOnce();
+
+    child(BudgetFinancialOverviewStub).coverWithSavings.emit();
+    expect(items.openSavingsWithdrawal).toHaveBeenCalledExactlyOnceWith();
+  });
+
   it('le bouton Comparer avec mes comptes est centré à la largeur de son contenu', async () => {
     TestBed.resetTestingModule();
     await setup(3, '11111111-1111-4111-8111-111111111111');
@@ -425,18 +361,20 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       await vi.waitFor(() => expect(data).toBeDefined());
       expect(data.realized()).toEqual({ balance: 40, available: 900 });
       expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
-      await data.checkItem({ source: 'transaction', id: 'tx-1' });
-      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+      await data.setChecked({ source: 'transaction', id: 'tx-1' }, true);
+      await data.setChecked({ source: 'budgetLine', id: 'line-1' }, true);
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-1');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-1');
       store.toggleTransactionCheck.mockClear();
       store.toggleCheck.mockClear();
-      await data.uncheckItem({ source: 'transaction', id: 'tx-2' });
-      await data.uncheckItem({ source: 'budgetLine', id: 'line-2' });
+      await data.setChecked({ source: 'transaction', id: 'tx-2' }, false);
+      await data.setChecked({ source: 'budgetLine', id: 'line-2' }, false);
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-2');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-2');
       const adjustment = { name: 'Écart', amount: 10, kind: 'income' as const };
-      store.createAllocatedTransaction.mockResolvedValueOnce('Réessaie');
+      store.createAllocatedTransaction.mockRejectedValueOnce(
+        new Error('Réessaie'),
+      );
       expect(await data.recordAdjustment(adjustment)).toBe(false);
       const attemptedId = store.createAllocatedTransaction.mock.calls[0][0].id;
       expect(attemptedId).toEqual(expect.any(String));
@@ -488,6 +426,19 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   };
 
   beforeEach(() => setup());
+
+  it('shows the loading bar while the month on screen is out of date', async () => {
+    const { isLoading } = TestBed.inject(LoadingIndicator);
+    expect(isLoading()).toBe(false);
+
+    isStale.set(true);
+    await fixture.whenStable();
+    expect(isLoading()).toBe(true);
+
+    isStale.set(false);
+    await fixture.whenStable();
+    expect(isLoading()).toBe(false);
+  });
 
   describe('menu', () => {
     it('should offer the menu on a future month', () => {

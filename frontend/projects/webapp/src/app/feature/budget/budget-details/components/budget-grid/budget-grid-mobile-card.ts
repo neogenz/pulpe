@@ -1,12 +1,5 @@
 import { CounterpartLine } from '../counterpart-line';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -64,9 +57,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       [recurrence]="item().data.recurrence"
       [isStriked]="!!item().data.checkedAt"
       [dataTestId]="'envelope-card-' + item().data.id"
-      [class.ring-2]="isSelected()"
-      [class.ring-primary]="isSelected()"
-      [class.opacity-60]="item().metadata.isLoading"
       class="block cursor-pointer"
       role="button"
       tabindex="0"
@@ -74,16 +64,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       (keydown.enter)="viewTransactions.emit(item())"
       (keydown.space)="viewTransactions.emit(item())"
     >
-      <ng-container ngProjectAs="[name]">
-        <span
-          class="text-title-medium font-medium truncate ph-no-capture"
-          [class.line-through]="item().data.checkedAt"
-          [class.text-on-surface-variant]="item().data.checkedAt"
-        >
-          {{ item().metadata.displayName }}
-        </span>
-      </ng-container>
-
       @if (
         item().metadata.isPropagationLocked ||
         item().metadata.isSpread ||
@@ -315,7 +295,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetGridMobileCard {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;
@@ -326,7 +305,6 @@ export class BudgetGridMobileCard {
     this.#tagStore.resolveNames(this.item().data.tagIds),
   );
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly isSelected = input<boolean>(false);
   /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
   readonly linkedGoalName = input<string | undefined>(undefined);
 

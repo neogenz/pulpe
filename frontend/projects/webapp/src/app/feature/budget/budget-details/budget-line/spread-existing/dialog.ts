@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID } from '@angular/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -15,21 +9,12 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { splitTotalPreserving } from 'pulpe-shared';
-import { formatDate } from 'date-fns';
+import { formatMonth, splitTotalPreserving } from 'pulpe-shared';
 
 import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
-import {
-  defaultSpreadEnd,
-  enumerateMonths,
-  MAX_SPREAD_MONTHS,
-  monthKey,
-  offsetMonth,
-  parseMonthKey,
-  type SpreadMonth,
-} from '../create/spread.utils';
+import { SpreadMonthChips } from '../spread-month-chips';
+import { injectSpreadMonths } from '../spread-months';
 import type {
   SpreadExistingDialogData,
   SpreadExistingDialogResult,
@@ -58,6 +43,7 @@ const MIN_SPREAD_MONTHS = 2;
     MatIconModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    SpreadMonthChips,
   ],
   host: { 'data-testid': 'spread-existing-dialog' },
   template: `
@@ -100,11 +86,12 @@ const MIN_SPREAD_MONTHS = 2;
               'budgetLine.spread.fromLabel' | transloco
             }}</mat-label>
             <mat-select
-              [value]="startKey()"
+              [value]="spreadMonths.startKey()"
               disabled
               data-testid="spread-existing-from"
             >
-              <mat-option [value]="startKey()">{{ startLabel() }}</mat-option>
+              @let start = spreadMonths.options()[0];
+              <mat-option [value]="start.key">{{ start.label }}</mat-option>
             </mat-select>
           </mat-form-field>
 
@@ -115,38 +102,22 @@ const MIN_SPREAD_MONTHS = 2;
           >
             <mat-label>{{ 'budgetLine.spread.toLabel' | transloco }}</mat-label>
             <mat-select
-              [value]="endKey()"
-              (selectionChange)="setEnd($event.value)"
+              [value]="spreadMonths.endKey()"
+              (selectionChange)="spreadMonths.setEnd($event.value)"
               data-testid="spread-existing-to"
             >
-              @for (m of monthOptions(); track m.key) {
+              @for (m of endOptions(); track m.key) {
                 <mat-option [value]="m.key">{{ m.label }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
         </div>
 
-        @if (rangeMonths().length > 0) {
-          <div
-            role="group"
-            [attr.aria-label]="'budget.spreadMonthsLabel' | transloco"
-            class="flex flex-wrap gap-2"
-            data-testid="spread-existing-months-grid"
-          >
-            @for (m of rangeMonths(); track m.key) {
-              <button
-                type="button"
-                class="spread-month-chip"
-                [class.is-selected]="isSelected(m.key)"
-                [attr.aria-pressed]="isSelected(m.key)"
-                (click)="toggleMonth(m.key)"
-                [attr.data-testid]="'spread-existing-month-' + m.key"
-              >
-                {{ m.shortLabel }}
-              </button>
-            }
-          </div>
-        }
+        <pulpe-spread-month-chips
+          testIdPrefix="spread-existing"
+          [months]="spreadMonths.chips()"
+          (toggled)="toggleMonth($event)"
+        />
 
         @if (selectedCount() < MIN_SPREAD_MONTHS) {
           <p
@@ -210,42 +181,6 @@ const MIN_SPREAD_MONTHS = 2;
       </button>
     </mat-dialog-actions>
   `,
-  styles: `
-    .spread-month-chip {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 4.5rem;
-      min-height: 2.75rem;
-      padding: 0.375rem 0.75rem;
-      border-radius: var(--mat-sys-corner-full);
-      border: 1px solid var(--mat-sys-outline);
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-large);
-      cursor: pointer;
-      transition:
-        background-color 150ms var(--pulpe-ease-standard),
-        color 150ms var(--pulpe-ease-standard),
-        border-color 150ms var(--pulpe-ease-standard);
-
-      &.is-selected {
-        background-color: var(--mat-sys-primary);
-        border-color: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        text-decoration: none;
-      }
-
-      &:not(.is-selected) {
-        text-decoration: line-through;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
-      }
-    }
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpreadExistingDialog {
   readonly #dialogRef =
@@ -254,6 +189,7 @@ export class SpreadExistingDialog {
     );
   readonly #data = inject<SpreadExistingDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly MIN_SPREAD_MONTHS = MIN_SPREAD_MONTHS;
   protected readonly currency = this.#settings.currency;
@@ -268,49 +204,15 @@ export class SpreadExistingDialog {
   );
 
   // M0 — the source's own month, the spread window start (forward-only).
-  readonly #start: SpreadMonth = {
+  protected readonly spreadMonths = injectSpreadMonths({
     year: this.#data.year,
     month: this.#data.month,
-  };
-  readonly #end = signal<SpreadMonth>(defaultSpreadEnd(this.#start));
-  // Months explicitly deselected (a month not in this set is selected).
-  readonly #deselected = signal<ReadonlySet<string>>(new Set());
-
-  protected readonly startKey = computed(() => monthKey(this.#start));
-  protected readonly endKey = computed(() => monthKey(this.#end()));
-
-  readonly #dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
-  );
-
-  protected readonly startLabel = computed(() =>
-    this.#formatMonth(this.#start, 'MMMM yyyy'),
-  );
-
-  // 36-month forward horizon from M0 for the À picker (M0 itself excluded:
-  // the end must be strictly after the start so N ≥ 2 is reachable).
-  protected readonly monthOptions = computed(() => {
-    const last = offsetMonth(this.#start, MAX_SPREAD_MONTHS - 1);
-    return enumerateMonths(offsetMonth(this.#start, 1), last).map((m) => ({
-      key: monthKey(m),
-      label: this.#formatMonth(m, 'MMMM yyyy'),
-    }));
   });
-
-  protected readonly rangeMonths = computed(() =>
-    enumerateMonths(this.#start, this.#end()).map((m) => ({
-      key: monthKey(m),
-      shortLabel: this.#formatMonth(m, 'MMM yy'),
-    })),
+  // The end must come after the start: a spread takes two months at least.
+  protected readonly endOptions = computed(() =>
+    this.spreadMonths.options().slice(1),
   );
-
-  protected readonly selectedMonths = computed<SpreadMonth[]>(() => {
-    const deselected = this.#deselected();
-    return enumerateMonths(this.#start, this.#end()).filter(
-      (m) => !deselected.has(monthKey(m)),
-    );
-  });
-
+  protected readonly selectedMonths = this.spreadMonths.selected;
   protected readonly selectedCount = computed(
     () => this.selectedMonths().length,
   );
@@ -337,33 +239,19 @@ export class SpreadExistingDialog {
     if (remainderCount === 0) return null;
     const remainderMonths = this.selectedMonths().slice(0, remainderCount);
     const lastRemainder = remainderMonths.at(-1);
-    return lastRemainder ? this.#formatMonth(lastRemainder, 'MMMM') : null;
+    return lastRemainder
+      ? formatMonth(lastRemainder, this.#locale, 'long')
+      : null;
   });
 
   protected readonly canSubmit = computed(
     () => this.selectedCount() >= MIN_SPREAD_MONTHS,
   );
 
-  protected isSelected(key: string): boolean {
-    return !this.#deselected().has(key);
-  }
-
-  protected setEnd(key: string): void {
-    this.#end.set(parseMonthKey(key));
-  }
-
   protected toggleMonth(key: string): void {
     // M0 is never deselectable — the source month always carries a tranche.
-    if (key === this.startKey()) return;
-    this.#deselected.update((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
+    if (key === this.spreadMonths.startKey()) return;
+    this.spreadMonths.toggle(key);
   }
 
   protected submit(): void {
@@ -378,11 +266,5 @@ export class SpreadExistingDialog {
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #formatMonth(period: SpreadMonth, pattern: string): string {
-    return formatDate(new Date(period.year, period.month - 1, 1), pattern, {
-      locale: this.#dateFnsLocale(),
-    });
   }
 }

@@ -1,11 +1,5 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -19,21 +13,19 @@ import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   formatBudgetPeriod,
+  periodIndex,
   type SavingsGoalDeletionCommand,
   type SavingsGoalDeletionImpact,
   type SavingsGoalDeletionMode,
-  type SupportedCurrency,
 } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
+import { UserSettingsStore } from '@core/user-settings';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 
 export interface GoalDeletionDialogData {
   goalId: string;
   goalName: string;
-  currency: SupportedCurrency;
-  locale: string;
-  payDayOfMonth: number | null;
 }
 
 type ForecastScope = 'goal_only' | 'goal_and_forecasts';
@@ -53,7 +45,6 @@ type ForecastScope = 'goal_only' | 'goal_and_forecasts';
   ],
   templateUrl: './goal-deletion-dialog/goal-deletion-dialog.html',
   styleUrl: './goal-deletion-dialog/goal-deletion-dialog.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalDeletionDialog {
   readonly #store = inject(SavingsGoalStore);
@@ -62,7 +53,10 @@ export class GoalDeletionDialog {
       MatDialogRef,
     );
   protected readonly data = inject<GoalDeletionDialogData>(MAT_DIALOG_DATA);
-  protected readonly shortDateFormat = getDateDisplayFormats(this.data.currency)
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly currency = this.#settings.currency;
+  readonly #locale = inject(LOCALE_ID);
+  protected readonly shortDateFormat = getDateDisplayFormats(this.currency())
     .shortDate;
 
   readonly #impact = signal<SavingsGoalDeletionImpact | null>(null);
@@ -74,8 +68,7 @@ export class GoalDeletionDialog {
 
   protected readonly budgets = computed(() =>
     [...(this.#impact()?.budgets ?? [])].sort(
-      (left, right) =>
-        left.year * 12 + left.month - (right.year * 12 + right.month),
+      (left, right) => periodIndex(left) - periodIndex(right),
     ),
   );
 
@@ -123,8 +116,8 @@ export class GoalDeletionDialog {
     return formatBudgetPeriod(
       month,
       year,
-      this.data.payDayOfMonth,
-      this.data.locale,
+      this.#settings.payDayOfMonth(),
+      this.#locale,
     );
   }
 

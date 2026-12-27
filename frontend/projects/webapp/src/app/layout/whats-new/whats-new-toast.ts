@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,7 +12,6 @@ import { featuresForLocale, LATEST_RELEASE } from './whats-new-releases';
 @Component({
   selector: 'pulpe-whats-new-toast',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isVisible()) {
       <div class="toast" data-testid="whats-new-toast">
@@ -150,9 +143,7 @@ export class WhatsNewToast {
 
   /** True only on the first load that shows this version's toast. */
   #recordFirstShowing(): boolean {
-    const shown = this.#storageService.get<string>(
-      STORAGE_KEYS.WHATS_NEW_SHOWN,
-    );
+    const shown = this.#storageService.get(STORAGE_KEYS.WHATS_NEW_SHOWN);
     if (shown === this.version) return false;
     this.#storageService.set(STORAGE_KEYS.WHATS_NEW_SHOWN, this.version);
     return true;
@@ -160,7 +151,7 @@ export class WhatsNewToast {
 
   #shouldShow(): boolean {
     if (LATEST_RELEASE.version !== this.version) return false;
-    const dismissed = this.#storageService.get<string>(
+    const dismissed = this.#storageService.get(
       STORAGE_KEYS.WHATS_NEW_DISMISSED,
     );
     return dismissed !== this.version;

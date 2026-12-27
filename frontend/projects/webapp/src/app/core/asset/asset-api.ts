@@ -1,5 +1,4 @@
-import { effect, inject, Service, untracked } from '@angular/core';
-import { tap } from 'rxjs';
+import { inject, Service } from '@angular/core';
 import {
   assetBudgetImpactResponseSchema,
   type AssetCategoryCreate,
@@ -25,57 +24,15 @@ import {
   deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
-import { DataCache } from 'ngx-ziflux';
-
-/** The entry the page and the reconciliation read, one request for both. */
-export const NET_WORTH_CACHE_KEY = ['assets', 'net-worth'];
 
 /**
  * « Mon patrimoine » client. Every figure comes from `getNetWorth$` (the
  * server computes totals, subtotals and conversions at today's rate): the web
- * only displays them. One cache, shared by the page, the reconciliation and
- * the prévision pickers.
+ * only displays them.
  */
 @Service()
 export class AssetApi {
   readonly #api = inject(ApiClient);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #templatesApi = inject(BudgetTemplatesApi);
-  readonly cache = new DataCache({
-    name: 'assets',
-    staleTime: 30_000,
-    expireTime: 300_000,
-  });
-
-  #seenBudgetVersion = 0;
-
-  constructor() {
-    // An asset's value includes the checked prévisions linked to it, computed
-    // server-side: any budget-domain mutation (checking one, linking one…)
-    // makes it stale, so returning to the page shows it unreloaded.
-    effect(() => {
-      this.#budgetApi.cache.version();
-      untracked(() => this.syncWithBudget());
-    });
-  }
-
-  /**
-   * Invalidates now rather than at the next change detection: a later
-   * invalidation would make the page drop a read started right after a
-   * pointing and send `GET /assets` a second time.
-   */
-  syncWithBudget(): void {
-    const version = this.#budgetApi.cache.version();
-    if (version === this.#seenBudgetVersion) return;
-    this.#seenBudgetVersion = version;
-    this.cache.invalidate(['assets']);
-  }
-
-  clearCache(): void {
-    this.cache.clear();
-  }
 
   getNetWorth$() {
     return this.#api.get$('/assets', netWorthResponseSchema);
@@ -83,8 +40,6 @@ export class AssetApi {
 
   /**
    * One page of an asset's history, newest first; without `cursor`, the first.
-   * Cache it under `['assets', …]`: every write that moves a value already
-   * invalidates that prefix.
    */
   getHistory$(id: string, cursor?: string) {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
@@ -95,16 +50,12 @@ export class AssetApi {
   }
 
   create$(asset: AssetCreate) {
-    return this.#api
-      .post$('/assets', asset, assetResponseSchema, assetCreateSchema)
-      .pipe(
-        tap(() => {
-          // « Oui » writes a pointed Dépense in the current month.
-          if (asset.fundedFromBudget === true) {
-            this.#budgetApi.cache.invalidate(['budget']);
-          }
-        }),
-      );
+    return this.#api.post$(
+      '/assets',
+      asset,
+      assetResponseSchema,
+      assetCreateSchema,
+    );
   }
 
   /** The figures to announce before the setting is saved; never cached. */
@@ -116,35 +67,18 @@ export class AssetApi {
   }
 
   update$(id: string, updates: AssetUpdate) {
-    return this.#api
-      .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
-      .pipe(
-        tap(() => {
-          // A side change moves movements and carry-overs of cached months;
-          // a rename retitles the account's section in them.
-          if (
-            updates.separatedFromBudget === undefined &&
-            updates.name === undefined
-          )
-            return;
-          this.#budgetApi.cache.invalidate(['budget']);
-          this.#templatesApi.cache.invalidate(['templates']);
-        }),
-      );
-  }
-
-  delete$(id: string) {
-    // The server unlinks the prévisions that pointed at it: cached budgets and
-    // templates would otherwise send the deleted id back on their next edit.
-    return this.#api.delete$(`/assets/${id}`, deleteResponseSchema).pipe(
-      tap(() => {
-        this.#budgetApi.cache.invalidate(['budget']);
-        this.#templatesApi.cache.invalidate(['templates']);
-      }),
+    return this.#api.patch$(
+      `/assets/${id}`,
+      updates,
+      assetResponseSchema,
+      assetUpdateSchema,
     );
   }
 
-  /** A transfer moves no budget figure: only the asset cache is stale, which the store invalidates. */
+  delete$(id: string) {
+    return this.#api.delete$(`/assets/${id}`, deleteResponseSchema);
+  }
+
   createTransfer$(transfer: AssetTransferCreate) {
     return this.#api.post$(
       '/assets/transfers',

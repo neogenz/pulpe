@@ -44,10 +44,6 @@ export class TransactionApi {
       .pipe(map((response) => response.hasTransaction));
   }
 
-  findOne$(id: string) {
-    return this.#api.get$(`/transactions/${id}`, transactionResponseSchema);
-  }
-
   update$(id: string, transaction: TransactionUpdate) {
     return this.#api.patch$(
       `/transactions/${id}`,

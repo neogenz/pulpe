@@ -1,30 +1,23 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import { AnalyticsService } from '@core/analytics';
-import { CURRENCY_CONFIG } from '@core/currency';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
-import { UserSettingsStore } from '@core/user-settings';
-import { StepGuide } from '@ui/step-guide';
 import {
+  ANALYTICS_EVENTS,
+  formatAmount,
+  type GuideSource,
   INTRO_SAMPLE,
   INTRO_STEPS,
   introTotals,
-  primaryAction,
-  type IntroSource,
-} from './net-worth-intro.model';
-import { NetWorthUpdateScene } from './net-worth-update-scene';
+} from 'pulpe-shared';
+import { PostHogService } from '@core/analytics';
+import { Amount } from '@ui/amount/amount';
+import { UserSettingsStore } from '@core/user-settings';
+import { StepGuide } from '@ui/step-guide';
+import { INTRO_ICONS, NetWorthUpdateScene } from './net-worth-update-scene';
 
 export interface NetWorthIntroDialogData {
-  source: IntroSource;
+  source: GuideSource;
   isEmpty: boolean;
 }
 
@@ -45,14 +38,18 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     Amount,
   ],
   host: { 'data-testid': 'net-worth-intro-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-step-guide
       [(step)]="step"
       [count]="steps.length"
-      [primaryLabel]="'netWorth.intro.actions.' + action() | transloco"
+      [doneLabel]="
+        (data.isEmpty
+          ? 'netWorth.intro.actions.add'
+          : 'netWorth.intro.actions.done'
+        ) | transloco
+      "
       [skipLabel]="
-        action() === 'next' ? ('netWorth.intro.later' | transloco) : null
+        step() < steps.length - 1 ? ('netWorth.intro.later' | transloco) : null
       "
       [description]="
         'netWorth.intro.steps.' + stepName() + '.scene'
@@ -60,7 +57,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       "
       testIdPrefix="net-worth-intro"
       [focusPrimary]="true"
-      (completed)="onCompleted()"
+      (completed)="close(data.isEmpty ? 'add' : 'close')"
       (skipped)="close(undefined)"
     >
       <ng-template #scene let-index>
@@ -87,7 +84,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
               ) {
                 <div class="tile converge" [style.--i]="i">
                   <span class="icon"
-                    ><mat-icon>{{ line.icon }}</mat-icon></span
+                    ><mat-icon>{{ icons[line.labelKey] }}</mat-icon></span
                   >
                   <span class="min-w-0 flex-1 truncate">{{
                     line.labelKey | transloco
@@ -317,12 +314,13 @@ export class NetWorthIntroDialog {
     inject<MatDialogRef<NetWorthIntroDialog, NetWorthIntroResult>>(
       MatDialogRef,
     );
-  readonly #data = inject<NetWorthIntroDialogData>(MAT_DIALOG_DATA);
-  readonly #analytics = inject(AnalyticsService);
+  protected readonly data = inject<NetWorthIntroDialogData>(MAT_DIALOG_DATA);
+  readonly #postHog = inject(PostHogService);
   readonly #settings = inject(UserSettingsStore);
 
   protected readonly steps = INTRO_STEPS;
   protected readonly sample = INTRO_SAMPLE;
+  protected readonly icons = INTRO_ICONS;
   protected readonly totals = introTotals(INTRO_SAMPLE);
   protected readonly debtShare = (INTRO_SAMPLE.debt / this.totals.gross) * 100;
   protected readonly currency = this.#settings.currency;
@@ -330,9 +328,7 @@ export class NetWorthIntroDialog {
   /** Screen readers get the step's example as one sentence, with the ISO code they pronounce best. */
   protected readonly sceneParams = computed(() => {
     const currency = this.currency();
-    const { numberLocale } = CURRENCY_CONFIG[currency];
-    const money = (value: number) =>
-      `${formatAmountNumber(value, numberLocale)} ${currency}`;
+    const money = (value: number) => formatAmount(value, currency, 'code');
     const [checking, savings, car] = INTRO_SAMPLE.assets;
     return {
       checking: money(checking.value),
@@ -348,45 +344,32 @@ export class NetWorthIntroDialog {
   });
 
   /** Body text is on screen, so its amount takes the symbol, like every displayed amount. */
-  protected readonly bodyParams = computed(() => {
-    const { numberLocale, symbol } = CURRENCY_CONFIG[this.currency()];
-    return {
-      line: `${formatAmountNumber(INTRO_SAMPLE.savingsLine, numberLocale)} ${symbol}`,
-    };
-  });
+  protected readonly bodyParams = computed(() => ({
+    line: formatAmount(INTRO_SAMPLE.savingsLine, this.currency()),
+  }));
 
   protected readonly step = signal(0);
   protected readonly stepName = computed(() => INTRO_STEPS[this.step()]);
-  protected readonly action = computed(() =>
-    primaryAction(this.step(), this.#data.isEmpty),
-  );
 
   constructor() {
-    const source = this.#data.source;
-    this.#analytics.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, {
+    const source = this.data.source;
+    this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, {
       source,
     });
     // afterClosed covers every way out (button, Escape, backdrop): exactly one end event.
     this.#dialogRef.afterClosed().subscribe((result) => {
       if (result === 'add' || result === 'close') {
-        this.#analytics.captureEvent(
-          ANALYTICS_EVENTS.NET_WORTH_INTRO_COMPLETED,
-          {
-            source,
-            action: result === 'add' ? 'add_asset' : 'close',
-          },
-        );
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_COMPLETED, {
+          source,
+          action: result === 'add' ? 'add_asset' : 'close',
+        });
       } else {
-        this.#analytics.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_SKIPPED, {
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_SKIPPED, {
           source,
           step: this.step(),
         });
       }
     });
-  }
-
-  protected onCompleted(): void {
-    this.close(this.action() === 'add' ? 'add' : 'close');
   }
 
   protected close(result: NetWorthIntroResult): void {

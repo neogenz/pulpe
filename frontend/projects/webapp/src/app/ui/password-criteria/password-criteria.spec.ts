@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { passwordCriteria } from './password-criteria';
 
-// La logique est testée en pur (pas de TestBed) : l'env vitest JIT ne lie pas
-// les inputs signal après la première instanciation d'un type, donc piloter le
-// composant via `setInput` est non-fiable — cf. le même contournement documenté
-// dans `oauth-provider-button`.
 describe('passwordCriteria', () => {
   const MIN_LENGTH = 8;
 

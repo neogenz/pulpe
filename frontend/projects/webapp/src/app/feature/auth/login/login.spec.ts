@@ -1,14 +1,11 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { submit } from '@angular/forms/signals';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { PostHogService } from '@core/analytics/posthog';
 
 import Login from './login';
 
@@ -27,7 +24,10 @@ describe('Login', () => {
   let fixture: ComponentFixture<Login>;
   let mockAuthCredentials: { signInWithEmail: ReturnType<typeof vi.fn> };
   let mockAuthOAuth: { signInWithOAuth: ReturnType<typeof vi.fn> };
-  let mockLogger: { error: ReturnType<typeof vi.fn> };
+  let mockPostHog: Record<
+    'captureEvent' | 'setPendingSignupMethod',
+    ReturnType<typeof vi.fn>
+  >;
   let navigateSpy: ReturnType<typeof vi.fn>;
 
   async function setupComponent(
@@ -37,19 +37,16 @@ describe('Login', () => {
     mockAuthOAuth = {
       signInWithOAuth: vi.fn().mockResolvedValue({ success: true }),
     };
-    mockLogger = { error: vi.fn() };
+    mockPostHog = { captureEvent: vi.fn(), setPendingSignupMethod: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
         { provide: AuthOAuthService, useValue: mockAuthOAuth },
-        { provide: Logger, useValue: mockLogger },
+        { provide: PostHogService, useValue: mockPostHog },
         {
           provide: ActivatedRoute,
           useValue: createMockActivatedRoute(queryParams),
@@ -64,18 +61,15 @@ describe('Login', () => {
     navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   }
 
-  describe('Component Structure', () => {
-    beforeEach(async () => {
-      await setupComponent();
-    });
+  it.each([
+    ['session_expired', 'Ta session a expiré — reconnecte-toi'],
+    ['refresh_failed', 'Reconnexion impossible — réessaie'],
+    ['account_blocked', 'Ton compte est en cours de suppression.'],
+    ['toString', ''],
+  ])('should say why the account was signed out: %s', async (reason, text) => {
+    await setupComponent({ reason });
 
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should have errorMessage empty by default with no query params', () => {
-      expect(component['errorMessage']()).toBe('');
-    });
+    expect(component['errorMessage']()).toBe(text);
   });
 
   describe('Scheduled deletion query params', () => {
@@ -129,12 +123,12 @@ describe('Login', () => {
     it('should navigate to dashboard on successful sign in', async () => {
       mockAuthCredentials.signInWithEmail.mockResolvedValue({ success: true });
 
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
 
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(navigateSpy).toHaveBeenCalledWith('/dashboard');
     });
@@ -145,12 +139,12 @@ describe('Login', () => {
         error: 'Email ou mot de passe incorrect',
       });
 
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
 
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(component['errorMessage']()).toBe(
         'Email ou mot de passe incorrect',
@@ -158,7 +152,7 @@ describe('Login', () => {
     });
 
     it('should set error message when form is invalid', async () => {
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(component['errorMessage']()).toBe(
         'Quelques champs à vérifier avant de continuer',
@@ -171,14 +165,13 @@ describe('Login', () => {
     it('should pass the pending consent URL through both provider buttons', async () => {
       const returnUrl = '/mcp-consent?authorization_id=abc';
       await setupComponent({ returnUrl });
-      fixture.detectChanges();
-      const buttons = fixture.debugElement.queryAll(
-        By.directive(OAuthProviderButton),
-      );
-      expect(buttons).toHaveLength(2);
+      await fixture.whenStable();
 
-      for (const button of buttons) {
-        await (button.componentInstance as OAuthProviderButton)['signIn']();
+      for (const provider of ['apple', 'google']) {
+        fixture.nativeElement
+          .querySelector(`[data-testid="${provider}-login-button"]`)
+          .click();
+        await fixture.whenStable();
       }
 
       expect(mockAuthOAuth.signInWithOAuth).toHaveBeenCalledWith(
@@ -189,16 +182,19 @@ describe('Login', () => {
         'google',
         returnUrl,
       );
+      // Signing in is not a signup: it must stay out of that funnel.
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
+      expect(mockPostHog.setPendingSignupMethod).not.toHaveBeenCalled();
     });
 
     async function signInWith(queryParams: Record<string, string>) {
       await setupComponent(queryParams);
       mockAuthCredentials.signInWithEmail.mockResolvedValue({ success: true });
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
-      await component['signIn']();
+      await submit(component['loginForm']);
     }
 
     it('should return to the page the guard interrupted', async () => {
@@ -231,15 +227,6 @@ describe('Login', () => {
       component['errorMessage'].set('Some error');
       component['clearMessages']();
       expect(component['errorMessage']()).toBe('');
-    });
-  });
-
-  describe('Date formatting', () => {
-    it('new Date toLocaleDateString fr-CH produces dd.MM.yyyy format', () => {
-      const formatted = new Date('2026-02-26T00:00:00Z').toLocaleDateString(
-        'fr-CH',
-      );
-      expect(formatted).toBe('26.02.2026');
     });
   });
 });

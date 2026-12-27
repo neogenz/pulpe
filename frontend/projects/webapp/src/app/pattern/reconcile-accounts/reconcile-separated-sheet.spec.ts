@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset } from 'pulpe-shared';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   ReconcileSeparatedSheet,
   type SeparatedSheetData,
@@ -30,8 +28,6 @@ function setup(chosenIds: string[] = []) {
   };
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
     ],

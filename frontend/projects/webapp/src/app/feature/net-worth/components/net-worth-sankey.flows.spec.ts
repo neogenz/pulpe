@@ -1,41 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, NetWorth } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
 import { buildNetWorthSankey } from './net-worth-sankey.flows';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const SAVINGS = '22222222-2222-4222-8222-222222222222';
 
-function asset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>): Asset {
-  return {
-    categoryId: CHECKING,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
-    recordedValue: 0,
-    latestValue: 0,
-    latestRecordedAt: '2026-11-03T10:00:00.000Z',
-    convertedValue: 0,
-    suggestion: null,
-    ...overrides,
-  };
-}
+const asset = (overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) =>
+  buildAsset({ categoryId: CHECKING, convertedValue: 0, ...overrides });
 
-function netWorth(
+const netWorth = (
   assets: Asset[],
   totals: Pick<NetWorth['totals'], 'gross' | 'debts' | 'net'>,
-  categories: NetWorth['categories'] = [
-    { id: CHECKING, name: 'Comptes', total: totals.gross },
-  ],
-): NetWorth {
-  return {
-    totals: { baseCurrency: 'CHF', incomplete: false, ...totals },
-    categories,
-    assets,
-    rates: {},
-  };
-}
+  categories = [{ id: CHECKING, name: 'Comptes', total: totals.gross }],
+) => buildNetWorth(assets, totals, categories);
 
 const LOANS = '33333333-3333-4333-8333-333333333333';
 

@@ -1,5 +1,6 @@
 import {
   BudgetFormulas,
+  isPointableLine,
   periodFromIndex,
   periodIndex,
   type BudgetLine,
@@ -9,8 +10,6 @@ import {
 
 import type { Translate } from "@/core/i18n/i18n";
 import { elidedKey, formatMonthName } from "@/core/ui/date-format";
-
-import { isPointableLine } from "./current-month-view-model";
 
 /** Half a currency unit either way, inclusive: the webapp's `monthRecapOutcome`. */
 const BALANCED_MARGIN = 0.5;

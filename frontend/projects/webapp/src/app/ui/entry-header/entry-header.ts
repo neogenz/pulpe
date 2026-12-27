@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'pulpe-entry-header',
   imports: [MatIconModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block text-center mb-8' },
   template: `
     @if (icon(); as name) {

@@ -1,28 +1,20 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  computed,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import {
-  getBudgetPeriodDates,
-  type BudgetLine,
-  type Transaction,
-  type Budget,
-} from 'pulpe-shared';
+import { ApiError } from '@core/api/api-error';
+import { API_ERROR_CODES, getBudgetPeriodDates } from 'pulpe-shared';
 import { of, Subject } from 'rxjs';
 import Dashboard, { UNDO_WINDOW_MS } from './current-month';
-import { type TransactionFormData } from './components/add-transaction-form.schema';
+import {
+  AddTransactionDialog,
+  type AddTransactionDialogData,
+} from './components/add-transaction-dialog';
+import { type TransactionFormData } from './components/add-transaction-form';
 import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
-import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
 import { DashboardStore } from './services/dashboard-store';
 import type { MonthRecap } from './services/dashboard-state';
 import { MonthRecapDialog } from './components/month-recap-dialog';
@@ -30,475 +22,42 @@ import { PostHogService } from '@core/analytics/posthog';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 import { FirstTransactionTracker } from '@core/transaction';
-
-// Test data factories
-const createBudgetLine = (overrides: Partial<BudgetLine> = {}): BudgetLine => ({
-  id: 'line-123',
-  budgetId: 'budget-456',
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
-  name: 'Test Budget Line',
-  amount: 1000,
-  kind: 'expense',
-  recurrence: 'fixed',
-  isManuallyAdjusted: false,
-  checkedAt: null,
-  createdAt: '2024-01-01T00:00:00.000Z',
-  updatedAt: '2024-01-01T00:00:00.000Z',
-  ...overrides,
-});
-
-const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
-
-const createTransaction = (
-  overrides: Partial<Transaction> = {},
-): Transaction => ({
-  id: 'transaction-123',
-  budgetId: 'budget-456',
-  budgetLineId: null,
-  name: 'Test Transaction',
-  amount: 50,
-  kind: 'expense',
-  transactionDate: '2024-01-15T10:00:00.000Z',
-  tagIds: [],
-  createdAt: '2024-01-01T00:00:00.000Z',
-  updatedAt: '2024-01-01T00:00:00.000Z',
-  checkedAt: null,
-  ...overrides,
-});
-
-const createBudget = (overrides: Partial<Budget> = {}): Budget => ({
-  id: 'budget-123',
-  month: 1,
-  year: 2024,
-  description: 'Test Budget',
-  userId: 'user-123',
-  templateId: 'template-123',
-  createdAt: '2024-01-01T00:00:00.000Z',
-  updatedAt: '2024-01-01T00:00:00.000Z',
-  ...overrides,
-});
-
-describe('CurrentMonth Component', () => {
-  // NOTE: Due to Angular 20's signal complexities with TestBed and Zone.js,
-  // these tests focus on testing the component's computed logic directly.
-  // Complete integration is tested via E2E tests.
-
-  let mockBudgetLineMapper: { toTransaction: Mock };
-
-  beforeEach(() => {
-    // Mock BudgetLineMapper
-    mockBudgetLineMapper = { toTransaction: vi.fn() };
-  });
-
-  describe('Component Architecture', () => {
-    it('should have required signals and computed properties', () => {
-      // Test that the component defines the expected interface
-      const expectedSignals = ['isCreatingTransaction', 'selectedTransactions'];
-      const expectedComputed = ['fixedTransactions'];
-      const expectedMethods = [
-        'ngOnInit',
-        'openAddTransaction',
-        'onAddTransaction',
-        'deleteTransaction',
-      ];
-
-      // This verifies the component has the correct structure
-      expect(expectedSignals.length).toBe(2);
-      expect(expectedComputed.length).toBe(1);
-      expect(expectedMethods.length).toBe(4);
-    });
-
-    it('should initialize signals with correct default values', () => {
-      const isCreatingTransaction = signal(false);
-      const selectedTransactions = signal<string[]>([]);
-
-      expect(isCreatingTransaction()).toBe(false);
-      expect(selectedTransactions()).toEqual([]);
-    });
-  });
-
-  describe('fixedTransactions computed logic', () => {
-    it('should return empty array when no budget', () => {
-      // Mock state signals
-      const budgetLines = signal<BudgetLine[]>([]);
-      const dashboardData = signal<{ budget: Budget | null }>({ budget: null });
-
-      // Recreate the computed logic
-      const fixedTransactions = computed(() => {
-        const lines = budgetLines();
-        const budgetId = dashboardData()?.budget?.id;
-
-        if (!budgetId) return [];
-
-        return lines
-          .filter((line) => line.recurrence === 'fixed')
-          .map((line) => mockBudgetLineMapper.toTransaction(line, budgetId));
-      });
-
-      // Act & Assert
-      expect(fixedTransactions()).toEqual([]);
-    });
-
-    it('should filter and map fixed budget lines to transactions', () => {
-      // Arrange
-      const budget = createBudget();
-      const fixedBudgetLine = createBudgetLine({
-        recurrence: 'fixed',
-        name: 'Loyer',
-        amount: 1800,
-      });
-      const oneOffBudgetLine = createBudgetLine({
-        recurrence: 'one_off',
-        name: 'One Off Expense',
-      });
-      const budgetLines = signal([fixedBudgetLine, oneOffBudgetLine]);
-      const dashboardData = signal({ budget });
-      const mappedTransaction = createTransaction({
-        name: 'Loyer',
-        amount: 1800,
-      });
-
-      mockBudgetLineMapper.toTransaction.mockReturnValue(mappedTransaction);
-
-      // Recreate the computed logic
-      const fixedTransactions = computed(() => {
-        const lines = budgetLines();
-        const budgetId = dashboardData()?.budget?.id;
-
-        if (!budgetId) return [];
-
-        return lines
-          .filter((line) => line.recurrence === 'fixed')
-          .map((line) => mockBudgetLineMapper.toTransaction(line, budgetId));
-      });
-
-      // Act
-      const result = fixedTransactions();
-
-      // Assert
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual(mappedTransaction);
-      expect(mockBudgetLineMapper.toTransaction).toHaveBeenCalledWith(
-        fixedBudgetLine,
-        budget.id,
-      );
-    });
-
-    it('should filter out non-fixed recurrence budget lines', () => {
-      // Arrange
-      const budget = createBudget();
-      const budgetLinesData = [
-        createBudgetLine({ recurrence: 'fixed', name: 'Fixed Expense' }),
-        createBudgetLine({ recurrence: 'one_off', name: 'One Off Expense' }),
-        createBudgetLine({ recurrence: 'one_off', name: 'One Off Expense' }),
-      ];
-      const budgetLines = signal(budgetLinesData);
-      const dashboardData = signal({ budget });
-
-      mockBudgetLineMapper.toTransaction.mockImplementation((line) =>
-        createTransaction({ name: line.name }),
-      );
-
-      // Recreate the computed logic
-      const fixedTransactions = computed(() => {
-        const lines = budgetLines();
-        const budgetId = dashboardData()?.budget?.id;
-
-        if (!budgetId) return [];
-
-        return lines
-          .filter((line) => line.recurrence === 'fixed')
-          .map((line) => mockBudgetLineMapper.toTransaction(line, budgetId));
-      });
-
-      // Act
-      const result = fixedTransactions();
-
-      // Assert
-      expect(result).toHaveLength(1);
-      expect(mockBudgetLineMapper.toTransaction).toHaveBeenCalledTimes(1);
-      expect(mockBudgetLineMapper.toTransaction).toHaveBeenCalledWith(
-        expect.objectContaining({ recurrence: 'fixed' }),
-        budget.id,
-      );
-    });
-  });
-
-  describe('ngOnInit behavior', () => {
-    it('should call state.refreshData on initialization', () => {
-      // This test verifies the component calls refreshData on initialization
-      // Testing the interaction pattern without TestBed
-      const mockRefreshData = vi.fn();
-
-      // Simulate ngOnInit behavior
-      const ngOnInit = () => {
-        mockRefreshData();
-      };
-
-      // Act
-      ngOnInit();
-
-      // Assert
-      expect(mockRefreshData).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('onAddTransaction method behavior', () => {
-    it('should map transaction types correctly', () => {
-      // Test the transaction type mapping logic
-      type TransactionType = 'income' | 'saving' | 'expense';
-
-      const getTransactionKind = (type: TransactionType): string => {
-        switch (type) {
-          case 'income':
-            return 'income';
-          case 'saving':
-            return 'saving';
-          case 'expense':
-          default:
-            return 'expense';
-        }
-      };
-
-      expect(getTransactionKind('income')).toBe('income');
-      expect(getTransactionKind('saving')).toBe('saving');
-      expect(getTransactionKind('expense')).toBe('expense');
-    });
-
-    it('should create transaction data with correct structure', () => {
-      // Test transaction data creation logic
-      const transactionFormData = {
-        name: 'Test Transaction',
-        amount: 100,
-        type: 'expense' as const,
-        tagIds: [TAG_ID],
-      };
-      const budget = createBudget();
-
-      type TransactionFormType = 'income' | 'saving' | 'expense';
-
-      const createTransactionData = (
-        formData: {
-          name: string;
-          amount: number;
-          type: TransactionFormType;
-          tagIds: string[];
-        },
-        budgetId: string,
-      ) => {
-        return {
-          budgetId,
-          amount: formData.amount,
-          name: formData.name,
-          kind:
-            formData.type === 'income'
-              ? 'income'
-              : formData.type === 'saving'
-                ? 'saving'
-                : 'expense',
-          transactionDate: new Date().toISOString(),
-          tagIds: formData.tagIds,
-        };
-      };
-
-      const result = createTransactionData(transactionFormData, budget.id);
-
-      expect(result).toEqual({
-        budgetId: budget.id,
-        amount: 100,
-        name: 'Test Transaction',
-        kind: 'expense',
-        transactionDate: expect.any(String),
-        tagIds: [TAG_ID],
-      });
-    });
-
-    it('should handle loading state correctly', async () => {
-      // Test loading state management
-      const isCreatingTransaction = signal(false);
-      const mockAddTransaction = vi.fn().mockResolvedValue(undefined);
-
-      const simulateTransactionCreation = async () => {
-        try {
-          isCreatingTransaction.set(true);
-          await mockAddTransaction();
-        } finally {
-          isCreatingTransaction.set(false);
-        }
-      };
-
-      expect(isCreatingTransaction()).toBe(false);
-
-      const promise = simulateTransactionCreation();
-      expect(isCreatingTransaction()).toBe(true);
-
-      await promise;
-      expect(isCreatingTransaction()).toBe(false);
-    });
-
-    it('should handle errors and reset loading state', async () => {
-      // Test error handling with loading state
-      const isCreatingTransaction = signal(false);
-      const mockAddTransaction = vi
-        .fn()
-        .mockRejectedValue(new Error('API Error'));
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-        // Mock console.error for testing
-      });
-
-      const simulateTransactionCreationWithError = async () => {
-        try {
-          isCreatingTransaction.set(true);
-          await mockAddTransaction();
-        } catch (error) {
-          console.error(error);
-        } finally {
-          isCreatingTransaction.set(false);
-        }
-      };
-
-      await simulateTransactionCreationWithError();
-
-      expect(isCreatingTransaction()).toBe(false);
-      expect(consoleSpy).toHaveBeenCalledWith(expect.any(Error));
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe('deleteTransaction method behavior', () => {
-    it('should find transaction correctly', () => {
-      // Test transaction finding logic
-      const transactions = [
-        createTransaction({ id: 'transaction-1', name: 'Transaction 1' }),
-        createTransaction({ id: 'transaction-2', name: 'Transaction 2' }),
-        createTransaction({ id: 'transaction-3', name: 'Transaction 3' }),
-      ];
-
-      const findTransaction = (id: string) => {
-        return transactions.find((t) => t.id === id);
-      };
-
-      expect(findTransaction('transaction-2')).toEqual(
-        expect.objectContaining({ id: 'transaction-2', name: 'Transaction 2' }),
-      );
-      expect(findTransaction('non-existent')).toBeUndefined();
-    });
-
-    it('should create correct dialog configuration', () => {
-      // Test dialog configuration logic
-      const transaction = createTransaction({
-        id: 'test-id',
-        name: 'Test Transaction',
-      });
-
-      const createDialogConfig = (transactionName: string) => ({
-        data: {
-          title: 'Supprimer la transaction',
-          message: `Êtes-vous sûr de vouloir supprimer « ${transactionName} » ?`,
-          confirmText: 'Supprimer',
-          cancelText: 'Annuler',
-          confirmColor: 'warn',
-        },
-        width: '400px',
-      });
-
-      const config = createDialogConfig(transaction.name);
-
-      expect(config).toEqual({
-        data: {
-          title: 'Supprimer la transaction',
-          message: 'Êtes-vous sûr de vouloir supprimer « Test Transaction » ?',
-          confirmText: 'Supprimer',
-          cancelText: 'Annuler',
-          confirmColor: 'warn',
-        },
-        width: '400px',
-      });
-    });
-
-    it('should handle confirmation result correctly', async () => {
-      // Test confirmation handling logic
-      const mockDeleteTransaction = vi.fn().mockResolvedValue(undefined);
-      const mockShowSuccess = vi.fn();
-      const mockShowError = vi.fn();
-
-      const handleConfirmation = async (
-        confirmed: boolean,
-        transactionId: string,
-      ) => {
-        if (!confirmed) {
-          return; // Early return if not confirmed
-        }
-
-        try {
-          await mockDeleteTransaction(transactionId);
-          mockShowSuccess('Transaction supprimée');
-        } catch (error) {
-          console.error('Error deleting transaction:', error);
-          mockShowError('Une erreur est survenue lors de la suppression');
-        }
-      };
-
-      // Test confirmation = false
-      await handleConfirmation(false, 'test-id');
-      expect(mockDeleteTransaction).not.toHaveBeenCalled();
-
-      // Test confirmation = true
-      await handleConfirmation(true, 'test-id');
-      expect(mockDeleteTransaction).toHaveBeenCalledWith('test-id');
-      expect(mockShowSuccess).toHaveBeenCalledWith('Transaction supprimée');
-    });
-
-    it('should handle deletion errors correctly', async () => {
-      // Test error handling logic
-      const mockDeleteTransaction = vi
-        .fn()
-        .mockRejectedValue(new Error('API Error'));
-      const mockShowError = vi.fn();
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-        // Mock console.error for testing
-      });
-
-      const handleDeletionWithError = async (transactionId: string) => {
-        try {
-          await mockDeleteTransaction(transactionId);
-        } catch (error) {
-          console.error('Error deleting transaction:', error);
-          mockShowError('Une erreur est survenue lors de la suppression');
-        }
-      };
-
-      await handleDeletionWithError('test-id');
-
-      expect(mockShowError).toHaveBeenCalledWith(
-        'Une erreur est survenue lors de la suppression',
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Error deleting transaction:',
-        expect.any(Error),
-      );
-
-      consoleSpy.mockRestore();
-    });
-  });
-});
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
+
+const REFUSAL = new ApiError(
+  'insufficient',
+  API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
+  422,
+  undefined,
+);
+const REFUSAL_TEXT =
+  "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché";
 
 describe('Dashboard (TestBed)', () => {
   const budgetId = '00000000-0000-4000-8000-000000000001';
 
+  const CHANTIER_SECTION = {
+    accountId: '22222222-2222-4222-8222-222222222222',
+    accountName: 'Chantier Dupont',
+    budgetLines: [],
+    transactions: [],
+  };
+
+  function showNoBudget(mockStore: ReturnType<typeof createMockStore>): void {
+    mockStore.budget.set(null);
+    mockStore.isBudgetMissing.set(true);
+  }
+
   function createMockStore(budgetId: string) {
     return {
-      dashboardData: signal<{ budget?: { id: string } | null } | null>({
-        budget: { id: budgetId },
+      budget: signal<{ id: string; separatedAccounts?: unknown[] } | null>({
+        id: budgetId,
+        separatedAccounts: [CHANTIER_SECTION],
       }),
-      addTransaction: vi.fn().mockResolvedValue({ transactionId: 'tx-new' }),
-      deleteTransaction: vi.fn().mockResolvedValue(null),
-      status: signal<'idle' | 'loading' | 'reloading' | 'resolved' | 'error'>(
-        'resolved',
-      ),
+      isBudgetMissing: signal(false),
+      addTransaction: vi.fn().mockResolvedValue({ id: 'tx-new' }),
+      deleteTransaction: vi.fn().mockResolvedValue({ status: 'applied' }),
+      isRefreshing: signal(false),
       isLoading: signal(false),
       isHistoryLoading: signal(false),
       isInitialLoading: signal(false),
@@ -509,25 +68,14 @@ describe('Dashboard (TestBed)', () => {
         { id: 'line-1', name: 'Loyer' },
         { id: 'line-2', name: 'Assurance' },
       ]),
-      checkBudgetLine: vi.fn().mockResolvedValue(null),
-      uncheckBudgetLine: vi.fn().mockResolvedValue(null),
-      checkTransaction: vi.fn().mockResolvedValue(null),
-      uncheckTransaction: vi.fn().mockResolvedValue(null),
+      setChecked: vi.fn().mockResolvedValue({ status: 'applied' }),
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
       budgetLines: signal([]),
       transactions: signal([]),
-      separatedAccounts: signal([
-        {
-          accountId: '22222222-2222-4222-8222-222222222222',
-          accountName: 'Chantier Dupont',
-          budgetLines: [],
-          transactions: [],
-        },
-      ]),
+      separatedAccounts: signal([CHANTIER_SECTION]),
       realizedBalance: signal(1499.99),
-      realizedIncome: signal(5000),
       realizedExpenses: signal(3380.01),
       rolloverAmount: signal(-120),
       periodDates: signal(getBudgetPeriodDates(4, 2026, 27)),
@@ -554,7 +102,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(component['isOutlookExpanded']()).toBe(true);
       expect(
-        TestBed.inject(StorageService).get<boolean>(
+        TestBed.inject(StorageService).get(
           STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED,
         ),
       ).toBe(true);
@@ -568,9 +116,7 @@ describe('Dashboard (TestBed)', () => {
       component['syncOutlookExpanded'](false);
 
       expect(component['isOutlookExpanded']()).toBe(false);
-      expect(
-        storage.get<boolean>(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED),
-      ).toBe(false);
+      expect(storage.get(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED)).toBe(false);
     });
   });
 
@@ -580,18 +126,14 @@ describe('Dashboard (TestBed)', () => {
     isNetWorthEnabled = false,
   ) {
     const mockStore = createMockStore(budgetId);
-    // The real shell stays open and calls `persist` with what was typed,
-    // dismissing only once the write is accepted. `persistRefusal` records
-    // what the page handed back, which is what the sheet shows the user.
+    // The real dialog stays open and calls `persist` with what was typed,
+    // closing only once the write is accepted. `persistRefusal` records what
+    // the page handed back, which is what the dialog shows the user.
     let persistRefusal: string | null = null;
-    const mockDialogService = {
+    const mockSheet = {
       open: vi.fn(
-        async (
-          persist: (tx: TransactionFormData) => Promise<string | null>,
-        ) => {
-          if (!dialogResult) return undefined;
-          persistRefusal = await persist(dialogResult);
-          return persistRefusal ? undefined : dialogResult;
+        async (_: unknown, { data }: { data: AddTransactionDialogData }) => {
+          if (dialogResult) persistRefusal = await data.persist(dialogResult);
         },
       ),
     };
@@ -613,10 +155,6 @@ describe('Dashboard (TestBed)', () => {
       open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
       afterAllClosed: new Subject<void>(),
     };
-    const mockBreakpoints = {
-      isMatched: vi.fn().mockReturnValue(false),
-      observe: vi.fn().mockReturnValue(of({ matches: false, breakpoints: {} })),
-    };
     const mockFirstTransactionTracker = { recordCreated: vi.fn() };
     // Its frame and lazy loading are the service's own spec.
     const mockReconcileDialog = { open: vi.fn().mockResolvedValue(undefined) };
@@ -625,9 +163,6 @@ describe('Dashboard (TestBed)', () => {
       .configureTestingModule({
         imports: [Dashboard],
         providers: [
-          provideZonelessChangeDetection(),
-          provideAnimationsAsync(),
-          ...provideTranslocoForTest(),
           {
             provide: PostHogService,
             useValue: {
@@ -636,14 +171,10 @@ describe('Dashboard (TestBed)', () => {
             },
           },
           { provide: DashboardStore, useValue: mockStore },
-          {
-            provide: AddTransactionDialogService,
-            useValue: mockDialogService,
-          },
+          { provide: ResponsiveSheet, useValue: mockSheet },
           { provide: Router, useValue: mockRouter },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MatDialog, useValue: mockDialog },
-          { provide: BreakpointObserver, useValue: mockBreakpoints },
           {
             provide: FirstTransactionTracker,
             useValue: mockFirstTransactionTracker,
@@ -661,10 +192,9 @@ describe('Dashboard (TestBed)', () => {
       component: fixture.componentInstance,
       fixture,
       mockStore,
-      mockDialogService,
+      mockSheet,
       mockSnackBar,
       mockDialog,
-      mockBreakpoints,
       mockRouter,
       mockFirstTransactionTracker,
       mockReconcileDialog,
@@ -680,9 +210,7 @@ describe('Dashboard (TestBed)', () => {
       name: 'Café',
       amount: 4.5,
       kind: 'expense',
-      tagIds: [],
-      isChecked: true,
-      conversion: null,
+      checkedAt: '2026-06-12T10:00:00.000Z',
     };
 
     it('should show while the account awaits its first entry', async () => {
@@ -726,7 +254,7 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         firstExpense,
       );
-      mockStore.addTransaction.mockResolvedValue({ reason: 'Hors ligne' });
+      mockStore.addTransaction.mockRejectedValue(new Error('offline'));
 
       await component['openAddTransaction']('activation_prompt');
 
@@ -761,7 +289,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(component['monthRecap']()).toBeNull();
       expect(
-        TestBed.inject(StorageService).get<string>(
+        TestBed.inject(StorageService).get(
           STORAGE_KEYS.DASHBOARD_MONTH_RECAP_SEEN,
         ),
       ).toBe('2026-03');
@@ -828,14 +356,11 @@ describe('Dashboard (TestBed)', () => {
 
   describe('reconciling the accounts', () => {
     function openedWith(mockReconcileDialog: { open: Mock }) {
-      const [data, isHandset] = mockReconcileDialog.open.mock.calls[0] as [
-        ReconcileAccountsDialogData,
-        boolean,
-      ];
-      return { data, isHandset };
+      return mockReconcileDialog.open.mock
+        .calls[0][0] as ReconcileAccountsDialogData;
     }
 
-    it('should open the dialog framed for desktop, reading the realized position live', async () => {
+    it('should open the dialog, reading the realized position live', async () => {
       const { component, mockReconcileDialog, mockStore } = await setup(
         budgetId,
         undefined,
@@ -843,72 +368,48 @@ describe('Dashboard (TestBed)', () => {
 
       component['openReconcileAccounts']();
 
-      const { data, isHandset } = openedWith(mockReconcileDialog);
-      expect(isHandset).toBe(false);
+      const data = openedWith(mockReconcileDialog);
       expect(data.realized()).toEqual({ balance: 1499.99, available: 3491 });
-      expect(data.ledger()?.separatedAccounts).toEqual(
-        mockStore.separatedAccounts(),
-      );
+      expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
 
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
     });
 
-    it('should check a movement or a prévision of the month and toast a refusal', async () => {
-      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+    it.each([true, false])(
+      'should set a row of the month to checked: %s, and toast a refusal',
+      async (isChecked) => {
+        const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+          await setup(budgetId, undefined);
+        component['openReconcileAccounts']();
+        const data = openedWith(mockReconcileDialog);
 
-      await data.checkItem({ source: 'transaction', id: 'tx-1' });
-      mockStore.checkBudgetLine.mockResolvedValueOnce('Refusé');
-      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+        const item = { source: 'transaction', id: 'tx-1' } as const;
+        const line = { source: 'budgetLine', id: 'line-1' } as const;
+        expect(await data.setChecked(item, isChecked)).toEqual({
+          status: 'applied',
+        });
+        expect(mockSnackBar.open).not.toHaveBeenCalled();
 
-      expect(mockStore.checkTransaction).toHaveBeenCalledWith('tx-1');
-      expect(mockStore.checkBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Refusé',
-        expect.any(String),
-        expect.objectContaining({ verticalPosition: 'top' }),
-      );
-    });
+        const refusal = { status: 'failed', reason: 'Refusé' };
+        mockStore.setChecked.mockResolvedValueOnce(refusal);
+        expect(await data.setChecked(line, isChecked)).toEqual(refusal);
 
-    it('should uncheck a movement or a prévision of the month and toast a refusal', async () => {
-      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
-
-      await data.uncheckItem({ source: 'transaction', id: 'tx-1' });
-      mockStore.uncheckBudgetLine.mockResolvedValueOnce('Refusé');
-      await data.uncheckItem({ source: 'budgetLine', id: 'line-1' });
-
-      expect(mockStore.uncheckTransaction).toHaveBeenCalledWith('tx-1');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Refusé',
-        expect.any(String),
-        expect.objectContaining({ verticalPosition: 'top' }),
-      );
-    });
-
-    it('should open the dialog framed for a phone', async () => {
-      const { component, mockReconcileDialog, mockBreakpoints } = await setup(
-        budgetId,
-        undefined,
-      );
-      mockBreakpoints.isMatched.mockReturnValue(true);
-
-      component['openReconcileAccounts']();
-
-      expect(openedWith(mockReconcileDialog).isHandset).toBe(true);
-    });
+        expect(mockStore.setChecked).toHaveBeenCalledWith(item, isChecked);
+        expect(mockStore.setChecked).toHaveBeenCalledWith(line, isChecked);
+        expect(mockSnackBar.open).toHaveBeenCalledWith(
+          'Refusé',
+          expect.any(String),
+          expect.objectContaining({ verticalPosition: 'top' }),
+        );
+      },
+    );
 
     it('should record the adjustment as one checked entry of the active budget', async () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -946,7 +447,7 @@ describe('Dashboard (TestBed)', () => {
           isNetWorthEnabled,
         );
         component['openReconcileAccounts']();
-        await openedWith(mockReconcileDialog).data.recordAdjustment({
+        await openedWith(mockReconcileDialog).recordAdjustment({
           name: 'Ajustement',
           kind: 'income',
           amount: 12.34,
@@ -961,11 +462,9 @@ describe('Dashboard (TestBed)', () => {
     it('should toast a refusal and report it to the dialog, which keeps the entry', async () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
-      mockStore.addTransaction.mockResolvedValue({
-        reason: 'Le serveur a refusé',
-      });
+      mockStore.addTransaction.mockRejectedValue(REFUSAL);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -975,7 +474,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(isRecorded).toBe(false);
       expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Le serveur a refusé',
+        REFUSAL_TEXT,
         expect.any(String),
         expect.objectContaining({
           verticalPosition: 'top',
@@ -989,13 +488,13 @@ describe('Dashboard (TestBed)', () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       // A refresh of the same month only moves the figures.
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
 
-      mockStore.dashboardData.set({ budget: { id: 'next-month-budget' } });
+      mockStore.budget.set({ id: 'next-month-budget' });
       expect(data.realized()).toBeNull();
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -1012,7 +511,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       // A month that failed to load, or is still loading, holds nothing either.
-      mockStore.dashboardData.set(null);
+      mockStore.budget.set(null);
       expect(data.realized()).toBeNull();
       expect(
         await data.recordAdjustment({
@@ -1035,8 +534,7 @@ describe('Dashboard (TestBed)', () => {
     it('should show the error card when the failure came from the settings', async () => {
       const { fixture, mockStore } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set(null);
-      mockStore.status.set('idle');
+      mockStore.budget.set(null);
       mockStore.error.set(new Error('settings unreachable'));
       fixture.detectChanges();
 
@@ -1049,8 +547,7 @@ describe('Dashboard (TestBed)', () => {
     it('should keep the no-budget card when nothing failed', async () => {
       const { fixture, mockStore } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set({ budget: null });
-      mockStore.status.set('resolved');
+      showNoBudget(mockStore);
       mockStore.error.set(null);
       fixture.detectChanges();
 
@@ -1058,6 +555,22 @@ describe('Dashboard (TestBed)', () => {
       expect(
         compiled.querySelector('[data-testid="dashboard-error"]'),
       ).toBeNull();
+    });
+
+    it('should keep the no-budget card when a later refresh fails', async () => {
+      const { fixture, mockStore } = await setup(budgetId, undefined);
+
+      showNoBudget(mockStore);
+      mockStore.error.set(new Error('offline'));
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(
+        compiled.querySelector('[data-testid="dashboard-error"]'),
+      ).toBeNull();
+      expect(
+        compiled.querySelector('[data-testid="empty-state"]'),
+      ).not.toBeNull();
     });
   });
 
@@ -1067,14 +580,11 @@ describe('Dashboard (TestBed)', () => {
         name: 'Test pour claude',
         amount: 108.97,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: {
-          originalAmount: 100,
-          originalCurrency: 'CHF',
-          targetCurrency: 'EUR',
-          exchangeRate: 1.0897,
-        },
+        checkedAt: null,
+        originalAmount: 100,
+        originalCurrency: 'CHF',
+        targetCurrency: 'EUR',
+        exchangeRate: 1.0897,
       });
 
       await component['openAddTransaction']();
@@ -1098,9 +608,7 @@ describe('Dashboard (TestBed)', () => {
         name: 'Courses',
         amount: 50,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: null,
+        checkedAt: null,
       });
 
       await component['openAddTransaction']();
@@ -1112,6 +620,23 @@ describe('Dashboard (TestBed)', () => {
       expect(callArg.originalCurrency).toBeUndefined();
       expect(callArg.targetCurrency).toBeUndefined();
       expect(callArg.exchangeRate).toBeUndefined();
+    });
+
+    it('should open with the amount ready to type, and never close on its own', async () => {
+      const { component, mockSheet } = await setup(budgetId, undefined);
+
+      await component['openAddTransaction']();
+
+      expect(mockSheet.open).toHaveBeenCalledExactlyOnceWith(
+        AddTransactionDialog,
+        {
+          data: expect.anything(),
+          dialogSize: { width: '720px' },
+          panelClass: 'add-transaction-dialog',
+          autoFocus: '[inputmode="decimal"]',
+          disableClose: true,
+        },
+      );
     });
 
     it('should not call store.addTransaction when the surface is dismissed without data', async () => {
@@ -1127,9 +652,7 @@ describe('Dashboard (TestBed)', () => {
         name: 'Test',
         amount: 10,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: null,
+        checkedAt: null,
       });
 
       await component['openAddTransaction']();
@@ -1146,9 +669,7 @@ describe('Dashboard (TestBed)', () => {
       name: 'Retrait Maison',
       amount: 100,
       kind: 'income',
-      tagIds: [],
-      isChecked: false,
-      conversion: null,
+      checkedAt: null,
     };
 
     // The reason goes back to the sheet, which is still on screen and still
@@ -1158,15 +679,11 @@ describe('Dashboard (TestBed)', () => {
     it('should hand the reason back to the sheet still holding the entry', async () => {
       const { component, mockStore, mockSnackBar, readPersistRefusal } =
         await setup(budgetId, quickIncome);
-      mockStore.addTransaction.mockResolvedValue({
-        reason: "Cet objectif n'a pas assez d'argent pour ce montant",
-      });
+      mockStore.addTransaction.mockRejectedValue(REFUSAL);
 
       await component['openAddTransaction']();
 
-      expect(readPersistRefusal()).toBe(
-        "Cet objectif n'a pas assez d'argent pour ce montant",
-      );
+      expect(readPersistRefusal()).toBe(REFUSAL_TEXT);
       expect(mockSnackBar.open).not.toHaveBeenCalled();
     });
 
@@ -1206,9 +723,10 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         quickIncome,
       );
-      mockStore.deleteTransaction.mockResolvedValue(
-        'Impossible d’annuler — la transaction reste enregistrée',
-      );
+      mockStore.deleteTransaction.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible d’annuler — la transaction reste enregistrée',
+      });
 
       await component['openAddTransaction']();
       undoAction.next();
@@ -1230,10 +748,13 @@ describe('Dashboard (TestBed)', () => {
       name: 'Retrait Maison',
       amount: 100,
       kind: 'income',
-      tagIds: [],
-      isChecked: false,
-      conversion: null,
+      checkedAt: null,
     };
+
+    const uncheckedIds = (mockStore: ReturnType<typeof createMockStore>) =>
+      mockStore.setChecked.mock.calls
+        .filter(([, isChecked]) => !isChecked)
+        .map(([target]) => target.id);
 
     it('should take back every check the window still covers', async () => {
       const { component, mockStore, undoAction } = await setup(
@@ -1245,9 +766,9 @@ describe('Dashboard (TestBed)', () => {
       await component['checkBudgetLine']('line-2');
       undoAction.next();
       await Promise.resolve();
+      await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenNthCalledWith(1, 'line-2');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenNthCalledWith(2, 'line-1');
+      expect(uncheckedIds(mockStore)).toEqual(['line-2', 'line-1']);
     });
 
     // The glossaries retired straight after the mutation, so a check the user
@@ -1302,7 +823,7 @@ describe('Dashboard (TestBed)', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
+      expect(uncheckedIds(mockStore)).toEqual(['line-1']);
       expect(mockStore.deleteTransaction).toHaveBeenCalledWith('tx-new');
     });
 
@@ -1314,17 +835,19 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         undefined,
       );
-      mockStore.uncheckBudgetLine.mockResolvedValue('Impossible d’annuler');
 
       await component['checkBudgetLine']('line-1');
       await component['checkBudgetLine']('line-2');
+      mockStore.setChecked.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible d’annuler',
+      });
       undoAction.next();
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-2');
+      expect(uncheckedIds(mockStore)).toEqual(['line-2', 'line-1']);
       expect(mockSnackBar.open).toHaveBeenLastCalledWith(
         expect.stringContaining('2'),
         expect.any(String),
@@ -1343,7 +866,10 @@ describe('Dashboard (TestBed)', () => {
       await component['checkBudgetLine']('line-1');
       expect(component['showPointingHints']()).toBe(true);
 
-      mockStore.checkBudgetLine.mockResolvedValue('Impossible de pointer');
+      mockStore.setChecked.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible de pointer',
+      });
       await component['checkBudgetLine']('line-2');
 
       // Settled, not merely closed: the check is a fact from here, so the
@@ -1392,7 +918,7 @@ describe('Dashboard (TestBed)', () => {
       // Rendered as the no-budget state on purpose: ticking is what flushes the
       // effect under test, and the mock store carries none of the dozen signals
       // the hero would ask for on the way past.
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1417,7 +943,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1443,7 +969,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       mockStore.isLoading.set(true);
       TestBed.tick();
 
@@ -1495,7 +1021,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1519,7 +1045,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1541,7 +1067,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       component['syncOutlookExpanded'](true);
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1568,7 +1094,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       component['syncOutlookExpanded'](true);
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       mockStore.isHistoryLoading.set(true);
@@ -1594,7 +1120,7 @@ describe('Dashboard (TestBed)', () => {
     it('should stay quiet when nothing asked for a reload', async () => {
       const { mockStore, mockSnackBar } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       mockStore.isLoading.set(true);
       TestBed.tick();
       mockStore.isLoading.set(false);

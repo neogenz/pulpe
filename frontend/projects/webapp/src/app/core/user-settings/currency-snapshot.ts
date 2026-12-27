@@ -14,8 +14,5 @@ export const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
 export function readPersistedCurrency(
   storage: StorageService,
 ): SupportedCurrency {
-  return (
-    storage.get<SupportedCurrency>(STORAGE_KEYS.SETTINGS_CURRENCY) ??
-    DEFAULT_CURRENCY
-  );
+  return storage.get(STORAGE_KEYS.SETTINGS_CURRENCY) ?? DEFAULT_CURRENCY;
 }

@@ -123,4 +123,4 @@ Turborepo handle auto with `pnpm dev` or `pnpm build`.
 
 ## Frontend form usage
 
-See `frontend-form-schemas.md` for form→DTO pattern, strict rule, and ApiClient requestSchema.
+See `frontend-form-schemas.md` for how a form builds the shared type, the strict rule, and ApiClient requestSchema.

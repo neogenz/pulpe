@@ -1,9 +1,8 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { MovementEffect } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { MovementEffectBlock } from './movement-effect-block';
 
 const available = (before: number, after: number) => ({
@@ -34,8 +33,6 @@ describe('MovementEffectBlock', () => {
     await TestBed.configureTestingModule({
       imports: [MovementEffectBlock],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: UserSettingsStore, useValue: { currency: () => 'CHF' } },
       ],

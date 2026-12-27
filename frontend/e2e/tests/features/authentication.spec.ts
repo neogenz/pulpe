@@ -60,20 +60,12 @@ test.describe('Authentication', () => {
     // Check for email and password inputs using multiple strategies
     const emailInput = page
       .getByTestId('email-input')
-      .or(
-        page
-          .locator('input[type="email"]')
-          .or(page.locator('input[formControlName="email"]')),
-      );
+      .or(page.locator('input[type="email"]'));
     await expect(emailInput).toBeVisible();
 
     const passwordInput = page
       .getByTestId('password-input')
-      .or(
-        page
-          .locator('input[type="password"]')
-          .or(page.locator('input[formControlName="password"]')),
-      );
+      .or(page.locator('input[type="password"]'));
     await expect(passwordInput).toBeVisible();
 
     // Check for submit button
@@ -199,7 +191,6 @@ test.describe('Authentication', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

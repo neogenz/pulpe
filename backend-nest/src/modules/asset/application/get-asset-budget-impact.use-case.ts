@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type AssetBudgetImpact } from 'pulpe-shared';
+import { type AssetBudgetImpact, periodIndex } from 'pulpe-shared';
 import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -47,11 +47,9 @@ export class GetAssetBudgetImpactUseCase {
     const movements = await this.repo.findMovementBudgets(id);
     if (movements.length === 0) return empty;
 
-    const rank = ({ month, year }: { month: number; year: number }) =>
-      year * 12 + month;
     const periods = movements
       .map(({ month, year }) => ({ month, year }))
-      .sort((a, b) => rank(a) - rank(b));
+      .sort((a, b) => periodIndex(a) - periodIndex(b));
 
     const available = await this.preview.previewAvailable({
       ...currentMonth,

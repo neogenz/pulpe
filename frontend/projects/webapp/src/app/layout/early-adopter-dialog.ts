@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -54,7 +54,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
       color: var(--mat-sys-on-tertiary-container);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EarlyAdopterDialog {
   readonly #dialogRef = inject(MatDialogRef<EarlyAdopterDialog>);

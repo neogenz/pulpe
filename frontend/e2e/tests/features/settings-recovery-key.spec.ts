@@ -24,7 +24,6 @@ test.describe('Settings Recovery Key', () => {
   test('regenerates recovery key after verification', async ({ page }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 
@@ -56,7 +55,6 @@ test.describe('Settings Recovery Key', () => {
   test('shows error when verification fails', async ({ page }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

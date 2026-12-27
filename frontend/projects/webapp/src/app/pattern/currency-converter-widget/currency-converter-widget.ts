@@ -1,6 +1,5 @@
 import { DecimalPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -16,28 +15,19 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FormField, form, max, min, required } from '@angular/forms/signals';
-import {
-  CURRENCY_CONFIG,
-  CurrencyConverterService,
-  type FetchRateResult,
-} from '@core/currency';
+import { CurrencyConverterService } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
 import type { SupportedCurrency } from 'pulpe-shared';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 const CONVERTER_AMOUNT_MAX = 100_000_000;
-
-/** Montant saisi dans le convertisseur (Signal Forms). */
-interface ConverterAmountModel {
-  amount: number | null;
-}
 
 /**
  * Convertisseur de devises (paramètres).
  */
 @Component({
   selector: 'pulpe-currency-converter-widget',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'block',
   },
@@ -144,7 +134,7 @@ interface ConverterAmountModel {
               >
                 <pulpe-amount
                   [value]="convertedAmount()"
-                  [currency]="converterTarget()"
+                  [currency]="pair().target"
                 />
               </p>
             }
@@ -158,7 +148,7 @@ interface ConverterAmountModel {
         </div>
       }
 
-      @if (rateForInfo() !== null) {
+      @if (fetchResult()?.rate; as rate) {
         <p
           class="text-body-small text-on-surface-variant text-center"
           data-testid="converter-rate-info"
@@ -167,9 +157,9 @@ interface ConverterAmountModel {
             'settings.converterRateInfo'
               | transloco
                 : {
-                    base: converterBase(),
-                    rate: (rateForInfo()! | number: '1.3-3' : rateLocale()),
-                    target: converterTarget(),
+                    base: pair().base,
+                    rate: (rate | number: '1.3-3' : rateLocale()),
+                    target: pair().target,
                   }
           }}
         </p>
@@ -186,15 +176,14 @@ export class CurrencyConverterWidget {
   /** Plafond de saisie du montant dans le convertisseur. */
   readonly converterAmountMax = CONVERTER_AMOUNT_MAX;
 
-  /**
-   * Devise persistée (store). `undefined` uniquement avant la première liaison
-   * parent — évite NG0950 avec `resource()` évalué à l’init de la classe.
-   */
-  readonly savedCurrency = input<SupportedCurrency | undefined>(undefined);
+  /** Devise persistée (store). */
+  readonly savedCurrency = input.required<SupportedCurrency>();
   /** Devise sélectionnée dans l’UI (brouillon). */
-  readonly draftCurrency = input<SupportedCurrency | undefined>(undefined);
+  readonly draftCurrency = input.required<SupportedCurrency>();
 
-  readonly #amountModel = signal<ConverterAmountModel>({ amount: 100 });
+  readonly #amountModel = signal<{ amount: number | null }>({
+    amount: 100,
+  });
   readonly converterForm = form(this.#amountModel, (path) => {
     required(path.amount);
     min(path.amount, 0);
@@ -221,93 +210,45 @@ export class CurrencyConverterWidget {
 
   protected readonly isConverterReversed = signal(false);
 
-  readonly #pairReady = computed(() => {
-    const s = this.savedCurrency();
-    const d = this.draftCurrency();
-    return s !== undefined && d !== undefined;
-  });
-
-  protected readonly converterBase = computed(() => {
-    const s = this.savedCurrency();
-    const d = this.draftCurrency();
-    if (!this.#pairReady()) {
-      return (s ?? 'CHF') as SupportedCurrency;
-    }
-    return this.isConverterReversed() ? d! : s!;
-  });
-  protected readonly converterTarget = computed(() => {
-    const s = this.savedCurrency();
-    const d = this.draftCurrency();
-    if (!this.#pairReady()) {
-      return (d ?? 'EUR') as SupportedCurrency;
-    }
-    return this.isConverterReversed() ? s! : d!;
-  });
+  protected readonly pair = computed(() =>
+    this.isConverterReversed()
+      ? { base: this.draftCurrency(), target: this.savedCurrency() }
+      : { base: this.savedCurrency(), target: this.draftCurrency() },
+  );
   protected readonly converterBaseSymbol = computed(
-    () => CURRENCY_CONFIG[this.converterBase()].symbol,
+    () => CURRENCY_METADATA[this.pair().base].symbol,
   );
   // The rate is "1 <base> = X <target>", so format X with the base currency's
   // numberLocale — same convention as the conversion tooltip (format-conversion),
   // which keys off the source/base currency. Keeps the rate's decimal separator
   // consistent across the converter widget and the transaction tooltip.
   protected readonly rateLocale = computed(
-    () => CURRENCY_CONFIG[this.converterBase()].numberLocale,
+    () => CURRENCY_METADATA[this.pair().base].numberLocale,
   );
 
-  /**
-   * Clé stable pour `resource` ; `null` tant que le parent n’a pas lié les deux devises.
-   * Inclut l’inversion (swap) pour recharger le taux dans le sens affiché (base → cible).
-   */
-  readonly #currencyPair = computed<{
-    base: SupportedCurrency;
-    target: SupportedCurrency;
-  } | null>(() => {
-    const s = this.savedCurrency();
-    const d = this.draftCurrency();
-    if (s === undefined || d === undefined) return null;
-    return this.isConverterReversed()
-      ? { base: d, target: s }
-      : { base: s, target: d };
-  });
-
-  protected readonly conversionResource = resource<
-    FetchRateResult | null | undefined,
-    { base: SupportedCurrency; target: SupportedCurrency } | null
-  >({
-    params: () => this.#currencyPair(),
-    loader: async ({ params }) => {
-      if (params === null) return undefined;
-      if (params.base === params.target) return null;
-      return await this.#currencyConverter.fetchRate(
-        params.base,
-        params.target,
-      );
+  protected readonly conversionResource = resource({
+    params: () => {
+      const { base, target } = this.pair();
+      return base === target ? undefined : { base, target };
     },
+    loader: ({ params: { base, target } }) =>
+      this.#currencyConverter.fetchRate(base, target),
   });
 
-  /** Résultat du fetch courant, ou `null` si indisponible (loading/error/no-pair). */
-  readonly #fetchResult = computed<FetchRateResult | null>(() => {
-    const r = this.conversionResource;
-    if (r.error() || r.isLoading()) return null;
-    if (!r.hasValue()) return null;
-    const v = r.value();
-    return v == null ? null : v;
-  });
-
-  /** Taux affiché sous le widget ; évite de lire `value()` quand la resource est en erreur. */
-  protected readonly rateForInfo = computed(() => {
-    return this.#fetchResult()?.rate ?? null;
-  });
+  // `value()` throws while the resource is in error.
+  protected readonly fetchResult = computed(() =>
+    this.conversionResource.hasValue() ? this.conversionResource.value() : null,
+  );
 
   /** Date de référence à afficher dans le badge fallback (null quand le fetch live a réussi). */
   protected readonly fallbackDate = computed(() => {
-    const result = this.#fetchResult();
+    const result = this.fetchResult();
     if (!result?.fromFallback) return null;
     return result.cachedDate ?? null;
   });
 
   protected readonly convertedAmount = computed(() => {
-    const result = this.#fetchResult();
+    const result = this.fetchResult();
     if (result == null) return null;
     const field = this.converterForm.amount();
     if (field.invalid()) return null;

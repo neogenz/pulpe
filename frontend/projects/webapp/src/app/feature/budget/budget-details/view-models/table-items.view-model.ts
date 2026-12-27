@@ -54,11 +54,6 @@ export interface TableItem {
     postponeDisabledReason?: string | null;
     /** Label of the target month for postpone tooltips/messages (e.g. "juillet") — PUL-22 */
     postponeTargetLabel?: string;
-    isLoading?: boolean;
-    /** Nom de l'enveloppe pour les transactions allouées (mode transactions) */
-    envelopeName?: string | null;
-    /** Transaction imbriquée sous une enveloppe (pour indentation visuelle) */
-    isNestedUnderEnvelope?: boolean;
     /** Noms des transactions allouées ayant matché la recherche (contexte visuel) */
     matchingTransactionNames?: string[];
     /** PUL-17 — true quand la ligne fait partie d'une dépense lissée (spreadGroupId non-null) */
@@ -70,6 +65,12 @@ export interface TableItem {
      * (prévision `one_off`, non-revenu, pas déjà lissée, montant > 0).
      */
     canSpread?: boolean;
+    /**
+     * A recurring expense or saving comes back every month on its own, so its
+     * menu greys out « Lisser » and « Reporter » and says why. Recurring income
+     * shows neither: both explanations speak of an expense.
+     */
+    isRecurringOutflow?: boolean;
     /**
      * PUL-292 — true quand cette ligne Revenu est la moitié « pris sur ton
      * épargne » d'une pioche (kind income + savingsWithdrawalGroupId). Rend le

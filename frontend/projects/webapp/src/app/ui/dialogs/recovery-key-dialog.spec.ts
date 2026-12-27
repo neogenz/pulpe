@@ -1,9 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   RecoveryKeyDialog,
   type RecoveryKeyDialogData,
@@ -25,8 +23,6 @@ describe('RecoveryKeyDialog', () => {
     await TestBed.configureTestingModule({
       imports: [RecoveryKeyDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         {
           provide: MAT_DIALOG_DATA,

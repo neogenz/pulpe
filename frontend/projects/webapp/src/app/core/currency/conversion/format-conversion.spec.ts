@@ -2,17 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { describe, it, expect, beforeEach } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
 import { formatConversion } from './format-conversion';
 
 describe('formatConversion', () => {
   let transloco: TranslocoService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [...provideTranslocoForTest()],
-    });
     transloco = TestBed.inject(TranslocoService);
   });
 

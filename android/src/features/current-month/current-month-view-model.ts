@@ -10,6 +10,7 @@ import {
   type Consumption,
   daysBetween,
   getBudgetPeriodDates,
+  isPointableLine,
   moneyDifference,
   trendBalance,
   type Transaction,
@@ -433,13 +434,6 @@ export function measurePeriodProgress(
   const day = daysBetween(startDate, now) + 1;
 
   return { day: Math.min(Math.max(day, 1), totalDays), totalDays };
-}
-
-/** A prévision the user points: not the carry-over, nor a savings withdrawal. */
-export function isPointableLine(
-  line: Pick<BudgetLine, "isRollover" | "sourceSavingsGoalId">,
-): boolean {
-  return line.isRollover !== true && line.sourceSavingsGoalId == null;
 }
 
 function isUnchecked(item: { checkedAt: string | null }): boolean {

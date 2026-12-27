@@ -12,7 +12,7 @@
  * option.
  */
 
-import { daysBetween, startOfDay } from '../calendar-days.js';
+import { addDays, daysBetween, startOfDay } from '../calendar-days.js';
 import { getBudgetPeriodDates } from './budget-period.js';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
 import type { DriftHistory, TransactionKind } from '../../schemas.js';
@@ -359,8 +359,4 @@ function firstDriftDate(
 ): Date | null {
   const drifted = landing.find((point) => point.balance !== plannedBalance);
   return drifted === undefined ? null : addDays(periodStart, drifted.day - 1);
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }

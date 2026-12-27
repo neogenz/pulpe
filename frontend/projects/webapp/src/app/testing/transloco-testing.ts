@@ -8,10 +8,9 @@ import fr from '../../../public/i18n/fr.json';
 type Catalog = Record<string, unknown>;
 
 /**
- * French only by default — the 104 specs that assert French copy keep working
- * untouched. `TranslocoTestingModule.forRoot` builds its own config and never
- * reads the application one, so widening `availableLangs` in the app changes
- * nothing here.
+ * French only by default, given to every spec by `test-providers.ts`.
+ * `TranslocoTestingModule.forRoot` builds its own config and never reads the
+ * application one, so widening `availableLangs` in the app changes nothing here.
  *
  * A spec that needs another language passes its catalog:
  * `provideTranslocoForTest({ de })`. Passing a language *without* its catalog

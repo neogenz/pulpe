@@ -1,22 +1,7 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
+import { form, FormRoot, maxLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
@@ -24,30 +9,30 @@ import { firstValueFrom } from 'rxjs';
 import { API_ERROR_CODES } from 'pulpe-shared';
 
 import { isApiError } from '@core/api/api-error';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { VAULT_CODE_LENGTH, vaultCodeRules } from '@core/auth';
 import {
-  DERIVE_CLIENT_KEY,
-  EncryptionApi,
   ClientKeyService,
+  EncryptionApi,
+  VaultCodeService,
 } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { StorageService } from '@core/storage/storage.service';
 import { ErrorAlert } from '@ui/error-alert';
-import { createFieldsMatchValidator } from '@core/validators';
+import { SecretField } from '@ui/secret-field';
+import { fieldsMatch } from '@core/validators';
 
 @Component({
   selector: 'pulpe-change-pin-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
     LoadingButton,
     TranslocoPipe,
     ErrorAlert,
+    SecretField,
   ],
   template: `
     <h2 mat-dialog-title class="pb-2!">
@@ -61,15 +46,9 @@ import { createFieldsMatchValidator } from '@core/validators';
     <mat-dialog-content>
       <p class="text-body-medium text-on-surface-variant mb-4">
         @if (step() === 1) {
-          {{
-            'settings.changePin.descriptionStep1'
-              | transloco: { length: VAULT_CODE_LENGTH }
-          }}
+          {{ 'settings.changePin.descriptionStep1' | transloco: pinLength }}
         } @else {
-          {{
-            'settings.changePin.descriptionStep2'
-              | transloco: { length: VAULT_CODE_LENGTH }
-          }}
+          {{ 'settings.changePin.descriptionStep2' | transloco: pinLength }}
         }
       </p>
 
@@ -79,150 +58,66 @@ import { createFieldsMatchValidator } from '@core/validators';
       />
 
       @if (step() === 1) {
-        <form
-          id="change-old-pin-form"
-          [formGroup]="oldPinForm"
-          (ngSubmit)="onSubmitOldPin()"
-        >
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+        <form id="change-old-pin-form" [formRoot]="oldPinForm">
+          <pulpe-secret-field
+            [field]="oldPinForm.oldPin"
+            [label]="'settings.changePin.oldPinLabel' | transloco"
+            [toggleLabel]="
+              (isOldPinHidden()
+                ? 'settings.changePin.showPin'
+                : 'settings.changePin.hidePin'
+              ) | transloco
+            "
+            [(masked)]="isOldPinHidden"
+            [errors]="{
+              required: 'settings.changePin.oldPinRequired' | transloco,
+              minLength: 'settings.pinCodeLength' | transloco: pinLength,
+              maxLength: 'settings.pinCodeLength' | transloco: pinLength,
+              pattern: 'settings.pinCodeDigitsOnly' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'settings.changePin.oldPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isOldPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="oldPin"
-              data-testid="change-pin-old-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isOldPinHidden.set(!isOldPinHidden())"
-              [attr.aria-label]="
-                isOldPinHidden()
-                  ? ('settings.changePin.showPin' | transloco)
-                  : ('settings.changePin.hidePin' | transloco)
-              "
-              [attr.aria-pressed]="!isOldPinHidden()"
-            >
-              <mat-icon>{{
-                isOldPinHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (oldPinForm.get('oldPin')?.hasError('required')) {
-              <mat-error>{{
-                'settings.changePin.oldPinRequired' | transloco
-              }}</mat-error>
-            } @else if (
-              oldPinForm.get('oldPin')?.hasError('minlength') ||
-              oldPinForm.get('oldPin')?.hasError('maxlength')
-            ) {
-              <mat-error>{{
-                'settings.pinCodeLength'
-                  | transloco: { length: VAULT_CODE_LENGTH }
-              }}</mat-error>
-            } @else if (oldPinForm.get('oldPin')?.hasError('pattern')) {
-              <mat-error>{{
-                'settings.pinCodeDigitsOnly' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+            testId="change-pin-old-pin-input"
+            numeric
+          />
         </form>
       } @else {
         <form
           id="change-new-pin-form"
           class="space-y-4"
-          [formGroup]="newPinForm"
-          (ngSubmit)="onSubmitNewPin()"
+          [formRoot]="newPinForm"
         >
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+          <pulpe-secret-field
+            [field]="newPinForm.newPin"
+            [label]="'settings.changePin.newPinLabel' | transloco"
+            [toggleLabel]="
+              (isNewPinHidden()
+                ? 'settings.changePin.showPin'
+                : 'settings.changePin.hidePin'
+              ) | transloco
+            "
+            [(masked)]="isNewPinHidden"
+            [errors]="{
+              required: 'settings.changePin.newPinRequired' | transloco,
+              minLength: 'settings.pinCodeLength' | transloco: pinLength,
+              maxLength: 'settings.pinCodeLength' | transloco: pinLength,
+              pattern: 'settings.pinCodeDigitsOnly' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'settings.changePin.newPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isNewPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="newPin"
-              data-testid="change-pin-new-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isNewPinHidden.set(!isNewPinHidden())"
-              [attr.aria-label]="
-                isNewPinHidden()
-                  ? ('settings.changePin.showPin' | transloco)
-                  : ('settings.changePin.hidePin' | transloco)
-              "
-              [attr.aria-pressed]="!isNewPinHidden()"
-            >
-              <mat-icon>{{
-                isNewPinHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (newPinForm.get('newPin')?.hasError('required')) {
-              <mat-error>{{
-                'settings.changePin.newPinRequired' | transloco
-              }}</mat-error>
-            } @else if (
-              newPinForm.get('newPin')?.hasError('minlength') ||
-              newPinForm.get('newPin')?.hasError('maxlength')
-            ) {
-              <mat-error>{{
-                'settings.pinCodeLength'
-                  | transloco: { length: VAULT_CODE_LENGTH }
-              }}</mat-error>
-            } @else if (newPinForm.get('newPin')?.hasError('pattern')) {
-              <mat-error>{{
-                'settings.pinCodeDigitsOnly' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+            testId="change-pin-new-pin-input"
+            numeric
+          />
+          <pulpe-secret-field
+            [field]="newPinForm.confirmPin"
+            [label]="'auth.vaultCode.confirmPinLabel' | transloco"
+            [masked]="isNewPinHidden()"
+            [errors]="{
+              required: 'auth.vaultCode.confirmPinRequired' | transloco,
+              pinsMismatch: 'auth.vaultCode.pinsMismatch' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'auth.vaultCode.confirmPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isNewPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="confirmPin"
-              data-testid="change-pin-confirm-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            @if (newPinForm.controls.confirmPin.hasError('required')) {
-              <mat-error>{{
-                'auth.vaultCode.confirmPinRequired' | transloco
-              }}</mat-error>
-            } @else if (
-              newPinForm.controls.confirmPin.hasError('pinsMismatch')
-            ) {
-              <mat-error>{{
-                'auth.vaultCode.pinsMismatch' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+            testId="change-pin-confirm-pin-input"
+            numeric
+          />
         </form>
       }
     </mat-dialog-content>
@@ -242,10 +137,10 @@ import { createFieldsMatchValidator } from '@core/validators';
           testId="change-pin-submit-button"
           form="change-old-pin-form"
           [loading]="isSubmitting()"
-          [disabled]="!isOldPinValid()"
+          [disabled]="!oldPinForm().valid()"
           [loadingText]="'common.loading' | transloco"
         >
-          {{ 'settings.changePin.next' | transloco }}
+          {{ 'common.next' | transloco }}
         </pulpe-loading-button>
       } @else {
         <pulpe-loading-button
@@ -253,7 +148,7 @@ import { createFieldsMatchValidator } from '@core/validators';
           testId="change-pin-submit-button"
           form="change-new-pin-form"
           [loading]="isSubmitting()"
-          [disabled]="!isNewPinValid()"
+          [disabled]="!newPinForm().valid()"
           [loadingText]="'common.loading' | transloco"
         >
           {{ 'common.confirm' | transloco }}
@@ -261,7 +156,6 @@ import { createFieldsMatchValidator } from '@core/validators';
       }
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChangePinDialog {
   readonly #dialogRef = inject(MatDialogRef<ChangePinDialog>);
@@ -270,118 +164,68 @@ export class ChangePinDialog {
   readonly #logger = inject(Logger);
   readonly #storage = inject(StorageService);
   readonly #transloco = inject(TranslocoService);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
+  readonly #vaultCode = inject(VaultCodeService);
 
   protected readonly step = signal<1 | 2>(1);
-  protected readonly isSubmitting = signal(false);
+  protected readonly isSubmitting = computed(
+    () => this.oldPinForm().submitting() || this.newPinForm().submitting(),
+  );
   protected readonly errorMessage = signal('');
   protected readonly isOldPinHidden = signal(true);
   protected readonly isNewPinHidden = signal(true);
 
-  #salt = '';
-  #kdfIterations = 0;
   #oldClientKey = '';
 
-  protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
+  protected readonly pinLength = { length: VAULT_CODE_LENGTH };
 
-  protected readonly oldPinForm = new FormGroup({
-    oldPin: new FormControl('', {
-      nonNullable: true,
-      validators: VAULT_CODE_VALIDATORS,
-    }),
-  });
-
-  protected readonly newPinForm = new FormGroup(
-    {
-      newPin: new FormControl('', {
-        nonNullable: true,
-        validators: VAULT_CODE_VALIDATORS,
-      }),
-      confirmPin: new FormControl('', {
-        nonNullable: true,
-        validators: Validators.required,
-      }),
-    },
-    {
-      validators: createFieldsMatchValidator(
-        'newPin',
-        'confirmPin',
-        'pinsMismatch',
-      ),
-    },
+  protected readonly oldPinForm = form(
+    signal({ oldPin: '' }),
+    (path) => vaultCodeRules(path.oldPin),
+    { submission: { action: () => this.#verifyOldPin() } },
   );
 
-  readonly #oldPinChanges = toSignal(this.oldPinForm.valueChanges, {
-    initialValue: this.oldPinForm.value,
-  });
+  protected readonly newPinForm = form(
+    signal({ newPin: '', confirmPin: '' }),
+    (path) => {
+      vaultCodeRules(path.newPin);
+      required(path.confirmPin);
+      maxLength(path.confirmPin, VAULT_CODE_LENGTH);
+      fieldsMatch(path.confirmPin, path.newPin, 'pinsMismatch');
+    },
+    { submission: { action: () => this.#changePin() } },
+  );
 
-  readonly #newPinChanges = toSignal(this.newPinForm.valueChanges, {
-    initialValue: this.newPinForm.value,
-  });
+  async #verifyOldPin(): Promise<void> {
+    const { oldPin } = this.oldPinForm().value();
 
-  protected readonly isOldPinValid = computed(() => {
-    this.#oldPinChanges();
-    return this.oldPinForm.valid;
-  });
-
-  protected readonly isNewPinValid = computed(() => {
-    this.#newPinChanges();
-    return this.newPinForm.valid;
-  });
-
-  protected async onSubmitOldPin(): Promise<void> {
-    if (this.isSubmitting() || !this.oldPinForm.valid) return;
-
-    const { oldPin } = this.oldPinForm.getRawValue();
-
-    this.isSubmitting.set(true);
     this.errorMessage.set('');
 
     try {
-      const { salt, kdfIterations } = await firstValueFrom(
-        this.#encryptionApi.getSalt$(),
-      );
-      this.#salt = salt;
-      this.#kdfIterations = kdfIterations;
-      this.#oldClientKey = await this.#deriveClientKey(
-        oldPin,
-        salt,
-        kdfIterations,
-      );
-      await firstValueFrom(
-        this.#encryptionApi.validateKey$(this.#oldClientKey),
-      );
-      this.oldPinForm.reset();
+      this.#oldClientKey = await this.#vaultCode.verify(oldPin);
+      this.oldPinForm().reset({ oldPin: '' });
       this.step.set(2);
     } catch (error) {
-      this.#clearSensitiveState();
-      if (isApiError(error)) {
-        if (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-          this.errorMessage.set(
-            this.#transloco.translate('settings.changePin.incorrectPin'),
-          );
-          return;
-        }
-        if (error.status === 429) {
-          this.errorMessage.set(
-            this.#transloco.translate('settings.changePin.rateLimited'),
-          );
-          return;
-        }
+      const isExpected =
+        isApiError(error) &&
+        (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED ||
+          error.status === 429);
+      if (!isExpected) {
+        this.#logger.error('Failed to fetch salt for PIN change', error);
       }
-      this.#logger.error('Failed to fetch salt for PIN change', error);
       this.errorMessage.set(
-        this.#transloco.translate('settings.changePin.genericError'),
+        this.#errorLocalizer.localizeApiError(error, {
+          [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+            'settings.changePin.incorrectPin',
+          429: 'settings.changePin.rateLimited',
+          other: 'settings.changePin.genericError',
+        }),
       );
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 
-  protected async onSubmitNewPin(): Promise<void> {
-    if (this.isSubmitting() || !this.newPinForm.valid) return;
-
-    if (!this.#salt || !this.#kdfIterations || !this.#oldClientKey) {
+  async #changePin(): Promise<void> {
+    if (!this.#oldClientKey) {
       this.errorMessage.set(
         this.#transloco.translate('settings.changePin.genericError'),
       );
@@ -389,24 +233,18 @@ export class ChangePinDialog {
       return;
     }
 
-    const { newPin } = this.newPinForm.getRawValue();
+    const { newPin } = this.newPinForm().value();
 
-    this.isSubmitting.set(true);
     this.#dialogRef.disableClose = true;
     this.errorMessage.set('');
 
     let newClientKey: string | undefined;
-    const hasLocalKey = !!this.#storage.getString(
+    const hasLocalKey = !!this.#storage.get(
       STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-      'local',
     );
 
     try {
-      newClientKey = await this.#deriveClientKey(
-        newPin,
-        this.#salt,
-        this.#kdfIterations,
-      );
+      newClientKey = await this.#vaultCode.deriveKey(newPin);
 
       const response = await firstValueFrom(
         this.#encryptionApi.changePin$(this.#oldClientKey, newClientKey),
@@ -414,14 +252,13 @@ export class ChangePinDialog {
 
       this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
 
-      this.newPinForm.reset();
-      this.#clearSensitiveState();
+      this.newPinForm().reset({ newPin: '', confirmPin: '' });
+      this.#oldClientKey = '';
       this.#dialogRef.close({ recoveryKey: response.recoveryKey });
     } catch (error) {
       this.#handlePinChangeError(error, newClientKey, hasLocalKey);
     } finally {
       this.#dialogRef.disableClose = false;
-      this.isSubmitting.set(false);
     }
   }
 
@@ -430,55 +267,42 @@ export class ChangePinDialog {
     newClientKey: string | undefined,
     hasLocalKey: boolean,
   ): void {
-    if (isApiError(error)) {
-      if (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.incorrectOldPin'),
-        );
-        this.#clearSensitiveState();
-        this.step.set(1);
-        this.oldPinForm.reset();
-        return;
-      }
-      if (error.code === API_ERROR_CODES.ENCRYPTION_SAME_KEY) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.samePin'),
-        );
-        return;
-      }
-      if (
-        error.code === API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE &&
-        newClientKey
-      ) {
-        this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
-        this.#clearSensitiveState();
-        this.#dialogRef.close({ recoveryKey: null });
-        return;
-      }
-      if (error.code === API_ERROR_CODES.ENCRYPTION_REKEY_FAILED) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.rekeyFailed'),
-        );
-        return;
-      }
-      if (error.status === 429) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.rateLimited'),
-        );
-        return;
-      }
-    }
-    this.#clearSensitiveState();
-    this.step.set(1);
-    this.#logger.error('PIN change failed', error);
-    this.errorMessage.set(
-      this.#transloco.translate('settings.changePin.changeFailed'),
-    );
-  }
+    const { code, status } = isApiError(error) ? error : {};
 
-  #clearSensitiveState(): void {
+    if (
+      code === API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE &&
+      newClientKey
+    ) {
+      this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
+      this.#oldClientKey = '';
+      this.#dialogRef.close({ recoveryKey: null });
+      return;
+    }
+
+    this.errorMessage.set(
+      this.#errorLocalizer.localizeApiError(error, {
+        [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+          'settings.changePin.incorrectOldPin',
+        [API_ERROR_CODES.ENCRYPTION_SAME_KEY]: 'settings.changePin.samePin',
+        [API_ERROR_CODES.ENCRYPTION_REKEY_FAILED]:
+          'settings.changePin.rekeyFailed',
+        429: 'settings.changePin.rateLimited',
+        other: 'settings.changePin.changeFailed',
+      }),
+    );
+
+    const canRetryFromHere =
+      code === API_ERROR_CODES.ENCRYPTION_SAME_KEY ||
+      code === API_ERROR_CODES.ENCRYPTION_REKEY_FAILED ||
+      status === 429;
+    if (canRetryFromHere) return;
+
     this.#oldClientKey = '';
-    this.#salt = '';
-    this.#kdfIterations = 0;
+    this.step.set(1);
+    if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
+      this.oldPinForm().reset({ oldPin: '' });
+    } else {
+      this.#logger.error('PIN change failed', error);
+    }
   }
 }

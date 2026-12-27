@@ -1,43 +1,20 @@
 import {
+  ANIMATION_MODULE_TYPE,
   Component,
-  EventEmitter,
-  Input,
   NO_ERRORS_SCHEMA,
-  Output,
-  provideZonelessChangeDetection,
   signal,
   type WritableSignal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import {
-  MAT_DIALOG_DATA,
-  MatDialog,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideLocale } from '@core/locale';
+import { ApiError } from '@core/api/api-error';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { Subject, of } from 'rxjs';
-
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
-import {
-  type BudgetTemplate,
-  type SupportedCurrency,
-  type SupportedLocale,
-} from 'pulpe-shared';
+import { type SupportedCurrency, type SupportedLocale } from 'pulpe-shared';
 import { CreateBudgetDialogComponent } from './budget-creation-dialog';
-import { TemplateStore, type TemplateTotals } from './services/template-store';
-import { type TemplateViewModel } from './template-view-model';
+import { TemplateStore } from './services/template-store';
 import { TemplatesList } from './templates-list';
-
-// Type-safe mock interface that includes internal methods
-interface MatDialogMock extends Partial<MatDialog> {
-  _getAfterAllClosed?: () => Subject<void>;
-}
 
 // ============================================================================
 // Test Helpers
@@ -47,73 +24,29 @@ interface MatDialogMock extends Partial<MatDialog> {
  * Creates a valid budget form data object for testing
  */
 const createValidBudgetForm = (
-  overrides: Partial<Record<string, unknown>> = {},
+  overrides: Partial<{ monthYear: Date; description: string }> = {},
 ) => ({
   monthYear: new Date(2024, 5, 1), // June 2024
   description: 'Test budget',
-  templateId: '00000000-0000-4000-8000-000000000111',
   ...overrides,
 });
 
-/**
- * Creates a test template with default values
- */
-const createTestTemplate = (
-  overrides: Partial<BudgetTemplate> = {},
-): BudgetTemplate => ({
-  id: '00000000-0000-4000-8000-000000000111',
-  name: 'Test Template',
-  description: 'A test template',
-  isDefault: false,
-  userId: 'user-123',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-  ...overrides,
-});
-
-/**
- * Creates a test template view model with default values
- */
-const createTestTemplateViewModel = (
-  templateOverrides: Partial<BudgetTemplate> = {},
-  viewModelOverrides: Partial<Omit<TemplateViewModel, 'template'>> = {},
-): TemplateViewModel => ({
-  template: createTestTemplate(templateOverrides),
-  income: 5000,
-  expenses: 3000,
-  netBalance: 2000,
-  loading: false,
-  ...viewModelOverrides,
-});
+const TEMPLATE_ID = '00000000-0000-4000-8000-000000000111';
 
 // Mock component for testing without template rendering issues
 @Component({
   selector: 'pulpe-templates-list',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<div>Mock Templates List</div>',
+  // The rows of the real list have a « Détails » button without a type.
+  template: '<button>Détails</button>',
 })
-class MockTemplatesList {
-  @Input() templates: BudgetTemplate[] = [];
-  @Input() selectedTemplateId: string | null = null;
-  @Input() isLoading = false;
-  @Input() hasError = false;
-  @Input() currency: SupportedCurrency = 'CHF';
-
-  @Output() templateSelected = new EventEmitter<string>();
-  @Output() templateDetailsRequested = new EventEmitter<BudgetTemplate>();
-  @Output() retryRequested = new EventEmitter<void>();
-}
+class MockTemplatesList {}
 
 describe('CreateBudgetDialogComponent', () => {
   let component: CreateBudgetDialogComponent;
   let fixture: ComponentFixture<CreateBudgetDialogComponent>;
   let mockDialogRef: Partial<MatDialogRef<CreateBudgetDialogComponent>>;
   let mockSnackBar: Partial<MatSnackBar>;
-  let mockDialog: MatDialogMock;
   let mockTemplateStore: Partial<TemplateStore>;
-
-  // Test data using helpers
-  const mockTemplate = createTestTemplate();
 
   beforeEach(async () => {
     // Create simplified mocks
@@ -125,95 +58,20 @@ describe('CreateBudgetDialogComponent', () => {
       open: vi.fn(),
     };
 
-    // Simplified dialog mock with required observables
-    const afterOpenedSubject = new Subject<MatDialogRef<unknown, unknown>>();
-    const afterAllClosedSubject = new Subject<void>();
-    mockDialog = {
-      open: vi.fn().mockReturnValue({
-        afterClosed: () => of(null),
-        componentInstance: {},
-        close: vi.fn(),
-      }),
-      openDialogs: [],
-      afterOpened: afterOpenedSubject,
-      afterAllClosed: afterAllClosedSubject,
-      _getAfterAllClosed: vi.fn().mockReturnValue(afterAllClosedSubject),
-    };
-
-    // Mock TemplateStore with proper signals
-    const templatesSignal = signal<BudgetTemplate[]>([]);
-    const selectedTemplateIdSignal = signal<string | null>(null);
-    const selectedTemplateSignal = signal<BudgetTemplate | null>(null);
-    const templateTotalsMapSignal = signal<Record<string, TemplateTotals>>({});
-    const isLoadingSignal = signal<boolean>(false);
-    const errorSignal = signal<Error | undefined>(undefined);
-    const isCreatingBudgetSignal = signal<boolean>(false);
-    const createBudgetErrorSignal = signal<unknown>(undefined);
-
+    const selectedTemplateId = signal<string | null>(null);
     mockTemplateStore = {
-      templates: templatesSignal,
-      selectedTemplateId: selectedTemplateIdSignal,
-      selectedTemplate: selectedTemplateSignal,
-      sortedTemplates: signal([]),
-      templateTotalsMap: templateTotalsMapSignal,
-      isLoading: isLoadingSignal,
-      error: errorSignal,
-      isCreatingBudget: isCreatingBudgetSignal,
-      createBudgetError: createBudgetErrorSignal,
-      createBudget: vi.fn().mockResolvedValue({
-        budget: {
-          id: 'budget-123',
-          month: 6,
-          year: 2024,
-          description: 'Test',
-          userId: 'user-123',
-          templateId: '00000000-0000-4000-8000-000000000111',
-          createdAt: '2024-06-01T00:00:00Z',
-          updatedAt: '2024-06-01T00:00:00Z',
-        },
-        message: 'Success',
-      }),
-      selectTemplate: vi.fn((id: string) => {
-        selectedTemplateIdSignal.set(id);
-        // Also update selectedTemplate when selecting
-        if (id === mockTemplate.id) {
-          selectedTemplateSignal.set(mockTemplate);
-        }
-      }),
-      clearSelection: vi.fn(() => {
-        selectedTemplateIdSignal.set(null);
-        selectedTemplateSignal.set(null);
-      }),
-      loadTemplateLines: vi.fn().mockResolvedValue([]),
-      loadTemplateTotals: vi.fn().mockResolvedValue(undefined),
-      reloadTemplates: vi.fn(),
+      selectedTemplateId,
+      createBudget: vi.fn().mockResolvedValue(undefined),
+      selectTemplate: vi.fn((id: string) => selectedTemplateId.set(id)),
     };
 
     await TestBed.configureTestingModule({
-      imports: [
-        CreateBudgetDialogComponent,
-        MockTemplatesList,
-        NoopAnimationsModule,
-        ReactiveFormsModule,
-      ],
+      imports: [CreateBudgetDialogComponent, MockTemplatesList],
       providers: [
-        provideZonelessChangeDetection(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         ...provideLocale(),
-        ...provideTranslocoForTest(),
-        FormBuilder,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: MatSnackBar, useValue: mockSnackBar },
-        { provide: MatDialog, useValue: mockDialog },
-        {
-          provide: BudgetTemplatesApi,
-          useValue: {
-            cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
-            getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
-            getTemplateTransactions$: vi
-              .fn()
-              .mockReturnValue(of({ data: [], success: true })),
-          },
-        },
         { provide: MAT_DIALOG_DATA, useValue: {} },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -237,10 +95,6 @@ describe('CreateBudgetDialogComponent', () => {
   });
 
   describe('Component Initialization', () => {
-    it('should create', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render the month/year hint with the locale separator (CHF dot)', () => {
       const hint: HTMLElement | null =
         fixture.nativeElement.querySelector('mat-hint');
@@ -251,30 +105,12 @@ describe('CreateBudgetDialogComponent', () => {
     it('should render the month/year hint with the slash separator for EUR', async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [
-          CreateBudgetDialogComponent,
-          MockTemplatesList,
-          NoopAnimationsModule,
-          ReactiveFormsModule,
-        ],
+        imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
-          provideZonelessChangeDetection(),
+          { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           ...provideLocale(),
-          ...provideTranslocoForTest(),
-          FormBuilder,
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
-          { provide: MatDialog, useValue: mockDialog },
-          {
-            provide: BudgetTemplatesApi,
-            useValue: {
-              cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
-              getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
-              getTemplateTransactions$: vi
-                .fn()
-                .mockReturnValue(of({ data: [], success: true })),
-            },
-          },
           { provide: MAT_DIALOG_DATA, useValue: {} },
           {
             provide: UserSettingsStore,
@@ -306,10 +142,12 @@ describe('CreateBudgetDialogComponent', () => {
       expect(hint?.textContent?.trim()).toBe('mm/aaaa');
     });
 
-    it('should initialize form with current month/year', () => {
-      const monthYearControl = component.budgetForm.get('monthYear');
-      expect(monthYearControl).toBeTruthy();
-      expect(monthYearControl?.value).toBeInstanceOf(Date);
+    it('should only let the calendar change the month, marked as required', () => {
+      const month: HTMLInputElement =
+        fixture.nativeElement.querySelector('input');
+
+      expect(month.readOnly).toBe(true);
+      expect(month.required).toBe(true);
     });
 
     it('should pre-fill the form when MAT_DIALOG_DATA contains month/year', async () => {
@@ -318,30 +156,12 @@ describe('CreateBudgetDialogComponent', () => {
       // still flows through the constructor and reaches `#getInitialDate()`.
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [
-          CreateBudgetDialogComponent,
-          MockTemplatesList,
-          NoopAnimationsModule,
-          ReactiveFormsModule,
-        ],
+        imports: [CreateBudgetDialogComponent, MockTemplatesList],
         providers: [
-          provideZonelessChangeDetection(),
+          { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           ...provideLocale(),
-          ...provideTranslocoForTest(),
-          FormBuilder,
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
-          { provide: MatDialog, useValue: mockDialog },
-          {
-            provide: BudgetTemplatesApi,
-            useValue: {
-              cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
-              getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
-              getTemplateTransactions$: vi
-                .fn()
-                .mockReturnValue(of({ data: [], success: true })),
-            },
-          },
           { provide: MAT_DIALOG_DATA, useValue: { month: 5, year: 2026 } },
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -361,7 +181,7 @@ describe('CreateBudgetDialogComponent', () => {
       const c = f.componentInstance;
       f.detectChanges();
 
-      const initial = c.budgetForm.get('monthYear')?.value as Date;
+      const initial = c.budgetForm.monthYear().value();
       // Month is 0-indexed in JS Date; data.month is 1-indexed.
       expect(initial.getMonth()).toBe(4);
       expect(initial.getFullYear()).toBe(2026);
@@ -370,70 +190,27 @@ describe('CreateBudgetDialogComponent', () => {
     it('should fall back to current date when MAT_DIALOG_DATA is null', () => {
       // Existing beforeEach uses `useValue: {}` (no month/year) — the component
       // must gracefully fall back to the current month.
-      const initial = component.budgetForm.get('monthYear')?.value as Date;
+      const initial = component.budgetForm.monthYear().value();
       const today = new Date();
       expect(initial.getMonth()).toBe(today.getMonth());
       expect(initial.getFullYear()).toBe(today.getFullYear());
     });
 
-    it('should reactively track description length with computed signal', () => {
-      // Initially should be 0 for empty description
-      expect(component.descriptionLength()).toBe(0);
+    it('should count the characters of the description', async () => {
+      component.budgetForm.description().value.set('Test description');
+      await fixture.whenStable();
 
-      // Update the form control value
-      component.budgetForm.get('description')?.setValue('Test description');
-
-      // The computed signal should reactively update
-      expect(component.descriptionLength()).toBe(16); // 'Test description'.length
-
-      // Test with another value
-      component.budgetForm
-        .get('description')
-        ?.setValue('A longer test description for the budget');
-      expect(component.descriptionLength()).toBe(40); // Length of the new string
-
-      // Test with empty string
-      component.budgetForm.get('description')?.setValue('');
-      expect(component.descriptionLength()).toBe(0);
-    });
-
-    it('should initialize with empty template totals', () => {
-      // Reset the current component's templateTotals to test initial state
-      const totalsSignal =
-        mockTemplateStore.templateTotalsMap as WritableSignal<
-          Record<string, TemplateTotals>
-        >;
-      totalsSignal.set({});
-      fixture.detectChanges();
-
-      expect(totalsSignal()).toEqual({});
-    });
-  });
-
-  // NOTE: Template totals loading is tested indirectly through user behavior
-  // We don't test private methods or implementation details
-
-  describe('Template Selection', () => {
-    it('should call selectTemplate when template is selected', () => {
-      // Simple public behavior test
-      const selectTemplateSpy = vi.spyOn(
-        mockTemplateStore as TemplateStore,
-        'selectTemplate',
-      );
-
-      component.onTemplateSelect('template-123');
-
-      expect(selectTemplateSpy).toHaveBeenCalledWith('template-123');
+      expect(fixture.nativeElement.textContent).toContain('16/100');
     });
   });
 
   describe('Budget Creation', () => {
     it('should not create budget if form is invalid', async () => {
       // Make form invalid
-      component.budgetForm.patchValue({
-        monthYear: undefined,
-        description: '',
-      });
+      component
+        .budgetForm()
+        .value.set(createValidBudgetForm({ description: 'a'.repeat(101) }));
+      mockTemplateStore.selectTemplate?.(TEMPLATE_ID);
 
       await component.onCreateBudget();
 
@@ -442,7 +219,7 @@ describe('CreateBudgetDialogComponent', () => {
 
     it('should not create budget if no template is selected', async () => {
       // Setup valid form but no template
-      component.budgetForm.patchValue(createValidBudgetForm());
+      component.budgetForm().value.set(createValidBudgetForm());
 
       // Mock no selected template through the service
       (
@@ -454,12 +231,22 @@ describe('CreateBudgetDialogComponent', () => {
       expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
     });
 
+    it('should not create the budget when the details of a template are opened', async () => {
+      mockTemplateStore.selectTemplate?.(TEMPLATE_ID);
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('form button:not([type])').click();
+      await fixture.whenStable();
+
+      expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
+    });
+
     it('should handle budget creation flow correctly', async () => {
       // Setup valid form and template
-      component.budgetForm.patchValue(createValidBudgetForm());
+      component.budgetForm().value.set(createValidBudgetForm());
 
       // Setup template selection with mock
-      mockTemplateStore.selectTemplate?.(mockTemplate.id);
+      mockTemplateStore.selectTemplate?.(TEMPLATE_ID);
 
       // Call the creation method
       await component.onCreateBudget();
@@ -469,65 +256,13 @@ describe('CreateBudgetDialogComponent', () => {
         month: 6,
         year: 2024,
         description: 'Test budget',
-        templateId: '00000000-0000-4000-8000-000000000111',
+        templateId: TEMPLATE_ID,
       });
 
       // Dialog should close on success
       expect(mockDialogRef.close).toHaveBeenCalledWith({
         success: true,
-        data: expect.objectContaining({
-          description: 'Test budget',
-          templateId: '00000000-0000-4000-8000-000000000111',
-        }),
-      });
-    });
-  });
-
-  describe('Reactivity with Record-based Signal', () => {
-    it('should properly update Record-based signal', () => {
-      // Reset to empty state first
-      const totalsSignal =
-        mockTemplateStore.templateTotalsMap as WritableSignal<
-          Record<string, TemplateTotals>
-        >;
-      totalsSignal.set({});
-
-      // Test that the templateTotals signal works correctly with Record updates
-      expect(totalsSignal()).toEqual({});
-
-      // Update with new template totals
-      const newTotals = {
-        '00000000-0000-4000-8000-000000000111': {
-          income: 3000,
-          expenses: 2000,
-          savings: 0,
-          netBalance: 1000,
-        },
-      };
-
-      totalsSignal.set(newTotals);
-      expect(totalsSignal()).toEqual(newTotals);
-
-      // Update specific template
-      totalsSignal.update((current) => ({
-        ...current,
-        'template-2': {
-          income: 4000,
-          expenses: 2500,
-          savings: 0,
-          netBalance: 1500,
-        },
-      }));
-
-      const updatedTotals = totalsSignal();
-      expect(updatedTotals['00000000-0000-4000-8000-000000000111']).toEqual(
-        newTotals['00000000-0000-4000-8000-000000000111'],
-      );
-      expect(updatedTotals['template-2']).toEqual({
-        income: 4000,
-        expenses: 2500,
-        savings: 0,
-        netBalance: 1500,
+        data: { monthYear: new Date(2024, 5, 1) },
       });
     });
   });
@@ -539,86 +274,36 @@ describe('CreateBudgetDialogComponent', () => {
 
       // Initial form value
       const initialDate = new Date(2024, 0, 1); // January 1, 2024
-      component.budgetForm.patchValue({ monthYear: initialDate });
+      component.budgetForm.monthYear().value.set(initialDate);
 
       component.onMonthSelected(testDate, mockDatePicker);
 
-      const resultDate = component.budgetForm.get('monthYear')?.value;
+      const resultDate = component.budgetForm.monthYear().value();
       expect(resultDate?.getFullYear()).toBe(2024);
       expect(resultDate?.getMonth()).toBe(11); // December (0-indexed)
       expect(resultDate?.getDate()).toBe(1); // Should be start of month
       expect(mockDatePicker.close).toHaveBeenCalled();
-      expect(component.budgetForm.get('monthYear')?.touched).toBe(true);
-    });
-
-    it('should handle month selection with null current value', () => {
-      const mockDatePicker = { close: vi.fn() };
-      const testDate = new Date(2024, 5, 10); // June 10, 2024
-
-      // Set form value to null
-      component.budgetForm.patchValue({ monthYear: undefined });
-
-      component.onMonthSelected(testDate, mockDatePicker);
-
-      const resultDate = component.budgetForm.get('monthYear')?.value;
-      expect(resultDate?.getFullYear()).toBe(2024);
-      expect(resultDate?.getMonth()).toBe(5); // June (0-indexed)
-      expect(resultDate?.getDate()).toBe(1); // Should be start of month
-    });
-  });
-
-  describe('Template Details Dialog', () => {
-    it('should open template details dialog with correct configuration', () => {
-      const templateViewModel = createTestTemplateViewModel();
-
-      // The component uses private field injection (#dialog = inject(MatDialog))
-      // which makes it difficult to spy on in tests.
-      // As a workaround, we verify the method executes without errors.
-      expect(() =>
-        component.showTemplateDetails(templateViewModel),
-      ).not.toThrow();
-
-      // In a real test environment, we would expect:
-      // expect(dialogService.open).toHaveBeenCalledWith(
-      //   TemplateDetailsDialog,
-      //   {
-      //     data: { template },
-      //     width: '600px',
-      //     maxWidth: '95vw',
-      //     maxHeight: '85vh',
-      //     autoFocus: 'first-tabbable',
-      //   }
-      // );
     });
   });
 
   describe('Budget Creation Error Handling', () => {
     it('should handle budget creation API errors', async () => {
       // Setup valid form and template
-      component.budgetForm.patchValue(
+      component.budgetForm().value.set(
         createValidBudgetForm({
           description: 'Test budget with error',
         }),
       );
 
       // Setup template selection with mock
-      mockTemplateStore.selectTemplate?.(mockTemplate.id);
+      mockTemplateStore.selectTemplate?.(TEMPLATE_ID);
 
-      // Verify form is valid and template is selected
-      expect(component.budgetForm.valid).toBe(true);
-      expect(mockTemplateStore.selectedTemplate!()).toBeTruthy();
+      expect(component.budgetForm().valid()).toBe(true);
 
-      // Mock store returning undefined (error case) with error signal set
-      const budgetApiError = {
-        message: 'La création du budget a échoué — réessaie',
-        code: 'ERR_BUDGET_ALREADY_EXISTS',
-        details: undefined,
-      };
       (
         mockTemplateStore.createBudget as ReturnType<typeof vi.fn>
-      ).mockResolvedValue(undefined);
-      (mockTemplateStore.createBudgetError as WritableSignal<unknown>).set(
-        budgetApiError,
+      ).mockRejectedValue(
+        new ApiError('taken', 'ERR_BUDGET_ALREADY_EXISTS', 409, undefined),
       );
 
       // Spy on snackbar to verify error notification
@@ -632,7 +317,7 @@ describe('CreateBudgetDialogComponent', () => {
         month: 6, // June (0-indexed + 1)
         year: 2024,
         description: 'Test budget with error',
-        templateId: '00000000-0000-4000-8000-000000000111',
+        templateId: TEMPLATE_ID,
       });
 
       // Should show error notification
@@ -646,68 +331,20 @@ describe('CreateBudgetDialogComponent', () => {
       );
     });
 
-    it('should reflect loading state from store', () => {
-      const isCreatingSignal =
-        mockTemplateStore.isCreatingBudget as WritableSignal<boolean>;
+    it('should say it is saving until the server answers', async () => {
+      let accept: () => void = () => undefined;
+      (
+        mockTemplateStore.createBudget as ReturnType<typeof vi.fn>
+      ).mockReturnValue(new Promise<void>((resolve) => (accept = resolve)));
+      component.budgetForm().value.set(createValidBudgetForm());
+      mockTemplateStore.selectTemplate?.(TEMPLATE_ID);
 
-      // Initially not loading
-      expect(isCreatingSignal()).toBe(false);
+      const creation = component.onCreateBudget();
+      expect(component.budgetForm().submitting()).toBe(true);
 
-      // When store indicates creation in progress
-      isCreatingSignal.set(true);
-      expect(isCreatingSignal()).toBe(true);
-
-      // When creation completes
-      isCreatingSignal.set(false);
-      expect(isCreatingSignal()).toBe(false);
-    });
-  });
-
-  describe('Form Validation Integration', () => {
-    it('should prevent budget creation when form is invalid', async () => {
-      // Make form invalid by clearing required fields (monthYear and templateId)
-      // Note: description is optional, so empty string is valid
-      component.budgetForm.patchValue({
-        monthYear: undefined,
-        description: '',
-      });
-
-      // Mark as touched to trigger validation
-      component.budgetForm.markAllAsTouched();
-
-      await component.onCreateBudget();
-
-      expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
-    });
-
-    it('should allow empty description (optional field)', () => {
-      component.budgetForm.patchValue({ description: '' });
-      component.budgetForm.get('description')?.markAsTouched();
-
-      expect(component.budgetForm.get('description')?.valid).toBe(true);
-      expect(component.budgetForm.get('description')?.errors).toBeNull();
-    });
-
-    it('should validate description length correctly', () => {
-      const longDescription = 'a'.repeat(101); // Over the 100 character limit
-
-      component.budgetForm.patchValue({ description: longDescription });
-      component.budgetForm.get('description')?.markAsTouched();
-
-      expect(component.budgetForm.get('description')?.invalid).toBe(true);
-      expect(
-        component.budgetForm.get('description')?.errors?.['maxlength'],
-      ).toBeTruthy();
-    });
-
-    it('should update description length computed signal', () => {
-      const testDescription = 'Test description for budget';
-
-      expect(component.descriptionLength()).toBe(0);
-
-      component.budgetForm.get('description')?.setValue(testDescription);
-
-      expect(component.descriptionLength()).toBe(testDescription.length);
+      accept();
+      await creation;
+      expect(component.budgetForm().submitting()).toBe(false);
     });
   });
 });

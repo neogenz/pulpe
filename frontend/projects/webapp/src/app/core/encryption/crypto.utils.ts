@@ -69,11 +69,6 @@ export const DERIVE_CLIENT_KEY = new InjectionToken<typeof deriveClientKey>(
   { providedIn: 'root', factory: () => deriveClientKey },
 );
 
-export function generateRandomKeyHex(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(KEY_LENGTH_BYTES));
-  return uint8ArrayToHex(bytes);
-}
-
 export function isValidClientKeyHex(hex: string): boolean {
   if (hex.length !== KEY_LENGTH_HEX) return false;
   if (!/^[0-9a-f]+$/i.test(hex)) return false;

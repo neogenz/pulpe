@@ -1,21 +1,24 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { ANIMATION_MODULE_TYPE, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter, Router } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withAutoCleanupInjectors,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type Observable, of } from 'rxjs';
 import { type SupportedLocale } from 'pulpe-shared';
 import { By } from '@angular/platform-browser';
 
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
@@ -24,19 +27,13 @@ import {
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
 import { AuthSessionService } from '@core/auth/auth-session.service';
-import { AuthStore } from '@core/auth';
+import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { DemoModeService } from '@core/demo/demo-mode.service';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
-import { AnalyticsService } from '@core/analytics';
 import { ROUTES } from '@core/routing';
 
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
-import { RecoveryKeyDialog } from '@ui/dialogs/recovery-key-dialog';
-import { ChangePinDialog } from './components/change-pin-dialog';
 import SettingsPage from './settings-page';
-import { SettingsDialogService } from './settings-dialog.service';
 
 describe('SettingsPage', () => {
   let fixture: ComponentFixture<SettingsPage>;
@@ -53,17 +50,12 @@ describe('SettingsPage', () => {
   let mockPostHog: ReturnType<typeof createMockPostHogService>;
   let netWorthAssets: typeof TICKET_ASSETS;
   let mockSnackBar: { open: ReturnType<typeof vi.fn> };
-  let mockLogger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
   let mockAuthSession: { signOut: ReturnType<typeof vi.fn> };
-  let mockAuthStore: { isOAuthOnly: ReturnType<typeof signal<boolean>> };
-  let mockAnalytics: {
-    captureEvent: ReturnType<typeof vi.fn>;
-    setPersonProperties: ReturnType<typeof vi.fn>;
-    diagnosticSharingEnabled: ReturnType<typeof signal<boolean>>;
-    setDiagnosticSharingEnabled: ReturnType<typeof vi.fn>;
+  let clientKey: { clear: ReturnType<typeof vi.fn> };
+  let openLoginPage: ReturnType<typeof vi.fn>;
+  let mockAuthStore: {
+    isOAuthOnly: ReturnType<typeof signal<boolean>>;
+    isDemo: ReturnType<typeof signal<boolean>>;
   };
   let mockDialog: { open: ReturnType<typeof vi.fn> };
   let mockDialogRef: { afterClosed: () => Observable<boolean> };
@@ -97,24 +89,16 @@ describe('SettingsPage', () => {
       open: vi.fn(),
     };
 
-    mockLogger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
-
     mockAuthSession = {
       signOut: vi.fn().mockResolvedValue(undefined),
     };
 
+    clientKey = { clear: vi.fn() };
+    openLoginPage = vi.fn();
+
     mockAuthStore = {
       isOAuthOnly: signal(false),
-    };
-
-    mockAnalytics = {
-      captureEvent: vi.fn(),
-      setPersonProperties: vi.fn(),
-      diagnosticSharingEnabled: signal(true),
-      setDiagnosticSharingEnabled: vi.fn(),
+      isDemo: signal(false),
     };
 
     mockRouter = {
@@ -124,30 +108,23 @@ describe('SettingsPage', () => {
     await TestBed.configureTestingModule({
       imports: [SettingsPage],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
-        SettingsDialogService,
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
         { provide: PostHogService, useValue: mockPostHog },
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(netWorthAssets)),
           },
         },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatSnackBar, useValue: mockSnackBar },
-        { provide: Logger, useValue: mockLogger },
         {
           provide: Router,
           useValue: mockRouter,
         },
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: AnalyticsService, useValue: mockAnalytics },
         {
           provide: EncryptionApi,
           useValue: {
@@ -155,8 +132,8 @@ describe('SettingsPage', () => {
             verifyRecoveryKey$: vi.fn().mockReturnValue(of(undefined)),
           },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
-        { provide: ClientKeyService, useValue: { clear: vi.fn() } },
+        { provide: ClientKeyService, useValue: clientKey },
+        { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
         {
           provide: CurrencyConverterService,
           useValue: { fetchRate: vi.fn(), convert: vi.fn() },
@@ -236,31 +213,22 @@ describe('SettingsPage', () => {
     expect(button.getAttribute('aria-label')).toBe('Modifier le code PIN');
   });
 
-  it('should keep the PIN change and its new recovery key open across a browser Back', async () => {
-    mockDialog.open
-      .mockReturnValueOnce({ afterClosed: () => of({ recoveryKey: 'KEY' }) })
-      .mockReturnValueOnce({ afterClosed: () => of(true) });
-
-    await fixture.componentInstance.onChangePin();
-
-    expect(mockDialog.open).toHaveBeenNthCalledWith(
-      1,
-      ChangePinDialog,
-      expect.objectContaining({ closeOnNavigation: false }),
-    );
-    expect(mockDialog.open).toHaveBeenNthCalledWith(
-      2,
-      RecoveryKeyDialog,
-      expect.objectContaining({ disableClose: true, closeOnNavigation: false }),
-    );
-  });
-
   it('shows the default budget cycle instead of an empty payday field', async () => {
     await fixture.whenStable();
     expect(
       fixture.nativeElement.querySelector('[data-testid="pay-day-select"]')
         .textContent,
     ).toContain('1er du mois');
+  });
+
+  it('should forget the PIN key, sign out, then open the login page once the account is deleted', async () => {
+    await clickDeleteAccount();
+
+    await vi.waitFor(() => expect(openLoginPage).toHaveBeenCalledOnce());
+    expect(clientKey.clear).toHaveBeenCalledOnce();
+    expect(mockAuthSession.signOut).toHaveBeenCalledExactlyOnceWith(
+      'scheduled_deletion',
+    );
   });
 
   describe('onDeleteAccount - ApiError handling', () => {
@@ -272,6 +240,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Erreur réseau — vérifie ta connexion',
         'OK',
+        {},
       );
     });
 
@@ -283,6 +252,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Ton compte est déjà programmé pour suppression',
         'OK',
+        {},
       );
     });
 
@@ -294,6 +264,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'La suppression a échoué — réessaie plus tard',
         'OK',
+        {},
       );
     });
   });
@@ -384,6 +355,7 @@ describe('SettingsPage', () => {
 
     it('CA28: is absent without an active item', async () => {
       netWorthAssets = [];
+      TestBed.inject(MoneyCache).written();
       await render();
 
       expect(accountSelect()).toBeNull();
@@ -450,49 +422,11 @@ describe('SettingsPage', () => {
       expect(fixture.componentInstance.diagnosticSharingEnabled()).toBe(true);
     });
 
-    it('delegates changes to the analytics service', () => {
+    it('hands the choice to PostHog', () => {
       fixture.componentInstance.onDiagnosticSharingChange(false);
 
-      expect(mockAnalytics.setDiagnosticSharingEnabled).toHaveBeenCalledWith(
+      expect(mockPostHog.setDiagnosticSharingEnabled).toHaveBeenCalledWith(
         false,
-      );
-    });
-  });
-
-  describe('onDeleteAccount - HttpErrorResponse handling', () => {
-    it('should show network error message when HttpErrorResponse has status 0', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({ status: 0 }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Erreur réseau — vérifie ta connexion',
-        'OK',
-      );
-    });
-
-    it('should show blocked message when HttpErrorResponse contains ERR_USER_ACCOUNT_BLOCKED', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({
-          status: 403,
-          error: { code: 'ERR_USER_ACCOUNT_BLOCKED' },
-        }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Ton compte est déjà programmé pour suppression',
-        'OK',
-      );
-    });
-
-    it('should show generic error message for other HttpErrorResponse', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({ status: 500 }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'La suppression a échoué — réessaie plus tard',
-        'OK',
       );
     });
   });
@@ -555,7 +489,7 @@ describe('SettingsPage', () => {
       await saveSettings();
 
       expect(mockUserSettingsStore.updateSettings).not.toHaveBeenCalled();
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
       expect(fixture.componentInstance.selectedCurrency()).toBe('CHF');
     });
 
@@ -572,11 +506,11 @@ describe('SettingsPage', () => {
         currency: 'CHF',
         showCurrencySelector: true,
       });
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledTimes(1);
+      expect(mockPostHog.captureEvent).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.selectedCurrency()).toBe('CHF');
     });
 
@@ -601,13 +535,7 @@ describe('SettingsPage', () => {
     it('should not capture any event when neither currency nor selector change', async () => {
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
-    });
-
-    it('should not refresh person properties when nothing currency-related changed', async () => {
-      await saveSettings();
-
-      expect(mockAnalytics.setPersonProperties).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
     });
 
     it('should capture currency_changed when currency changes', async () => {
@@ -615,14 +543,10 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_changed',
         { from: 'CHF', to: 'EUR' },
       );
-      expect(mockAnalytics.setPersonProperties).toHaveBeenCalledWith({
-        currency: 'EUR',
-        show_currency_selector: false,
-      });
     });
 
     it('should capture currency_selector_toggled when toggle changes', async () => {
@@ -630,14 +554,10 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.setPersonProperties).toHaveBeenCalledWith({
-        currency: 'CHF',
-        show_currency_selector: true,
-      });
     });
 
     it('should capture both events when both currency and selector change', async () => {
@@ -646,15 +566,15 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_changed',
         { from: 'CHF', to: 'EUR' },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledTimes(2);
+      expect(mockPostHog.captureEvent).toHaveBeenCalledTimes(2);
     });
 
     it('should not capture analytics when updateSettings rejects', async () => {
@@ -665,8 +585,83 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
-      expect(mockAnalytics.setPersonProperties).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
     });
+  });
+});
+
+@Component({ template: '' })
+class DashboardStub {}
+
+describe('SettingsPage left with the browser Back button', () => {
+  // The server has already rotated the key: losing this dialog loses the only copy.
+  it('should keep the PIN change open, then show its new recovery key', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
+        provideRouter(
+          [
+            { path: ROUTES.DASHBOARD, component: DashboardStub },
+            {
+              path: ROUTES.SETTINGS,
+              component: SettingsPage,
+            },
+          ],
+          withAutoCleanupInjectors(),
+        ),
+        {
+          provide: UserSettingsStore,
+          useValue: {
+            payDayOfMonth: signal(null),
+            currency: signal('CHF'),
+            showCurrencySelector: signal(false),
+            locale: signal('fr'),
+            defaultAccountId: signal(null),
+          },
+        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
+        { provide: AssetApi, useValue: {} },
+        { provide: AuthSessionService, useValue: {} },
+        {
+          provide: AuthStore,
+          useValue: { isOAuthOnly: signal(false), isDemo: signal(false) },
+        },
+        { provide: EncryptionApi, useValue: {} },
+        { provide: ClientKeyService, useValue: {} },
+        { provide: OPEN_LOGIN_PAGE, useValue: vi.fn() },
+        { provide: CurrencyConverterService, useValue: {} },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/${ROUTES.DASHBOARD}`);
+    const page = await harness.navigateByUrl(
+      `/${ROUTES.SETTINGS}`,
+      SettingsPage,
+    );
+    const dialog = TestBed.inject(MatDialog);
+    TestBed.inject(Router).setUpLocationChangeListener();
+
+    const pinChange = page.onChangePin();
+    TestBed.inject(Location).back();
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).url).toBe(`/${ROUTES.DASHBOARD}`),
+    );
+    expect(dialog.openDialogs).toHaveLength(1);
+
+    dialog.openDialogs[0].close({ recoveryKey: 'NEW-KEY' });
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[data-testid="recovery-key-display"]')
+          ?.textContent,
+      ).toContain('NEW-KEY'),
+    );
+    expect(dialog.openDialogs[0].disableClose).toBe(true);
+
+    TestBed.inject(Location).forward();
+    TestBed.inject(Location).back();
+    await harness.fixture.whenStable();
+    expect(dialog.openDialogs).toHaveLength(1);
+
+    dialog.closeAll();
+    await pinChange;
   });
 });

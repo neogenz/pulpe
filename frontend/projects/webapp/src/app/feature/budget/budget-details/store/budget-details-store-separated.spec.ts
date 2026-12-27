@@ -1,20 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
@@ -65,7 +62,7 @@ const acompte = createMockTransaction({
   checkedAt: '2026-11-12T09:00:00.000Z',
 });
 
-const response = createMockBudgetDetailsResponse({
+const response = createMockBudgetDetails({
   budget: { id: BUDGET },
   budgetLines: [salaire],
   transactions: [],
@@ -88,10 +85,8 @@ describe('BudgetDetailsStore - separated accounts', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -101,17 +96,14 @@ describe('BudgetDetailsStore - separated accounts', () => {
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             toggleBudgetLineCheck$,
             deleteBudgetLine$,
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
@@ -229,7 +221,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
       accountId: null,
     });
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [],
@@ -260,9 +252,47 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.financialTotals().remaining).toBe(6000);
   });
 
+  it('adds free movements to what is left, and leaves allocated ones to their envelope', async () => {
+    const movement = (
+      id: string,
+      kind: 'income' | 'expense' | 'saving',
+      amount: number,
+      budgetLineId: string | null = null,
+    ) =>
+      createMockTransaction({
+        id,
+        budgetId: BUDGET,
+        budgetLineId,
+        kind,
+        amount,
+      });
+    const courses = createMockBudgetLine({
+      id: 'courses',
+      budgetId: BUDGET,
+      amount: 500,
+      kind: 'expense',
+    });
+
+    await createStore(
+      createMockBudgetDetails({
+        budget: { id: BUDGET },
+        budgetLines: [salaire, courses],
+        transactions: [
+          movement('gift', 'income', 200),
+          movement('snack', 'expense', 50),
+          movement('pot', 'saving', 30),
+          movement('groceries', 'expense', 100, 'courses'),
+        ],
+      }),
+    );
+
+    // 6000 - 500 planned, then +200 - 50 - 30 free; the 100 fits in its envelope.
+    expect(store.financialTotals().remaining).toBe(5620);
+  });
+
   it('counts a Salaire received above its prévision at what was received', async () => {
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [

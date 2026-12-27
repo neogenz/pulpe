@@ -491,21 +491,61 @@ describe("movementEffect with an account « d'en face »", () => {
   const shown = (result: ReturnType<typeof effect>) =>
     result?.accounts.map(({ name, before, after }) => [name, before, after]);
 
-  it('CA4: a Dépense 1 500 « Versée sur » Compte commun lowers the budget and raises the account', () => {
-    const result = effect({
-      accounts: book(),
-      after: prevision('expense', 1500, 'compte-commun'),
-    });
+  it.each([
+    [
+      'CA4: a Dépense 1 500 « Versée sur » Compte commun lowers the budget and raises the account',
+      prevision('expense', 1500, 'compte-commun'),
+      -1500,
+      [
+        ['Compte courant', 5000, 3500],
+        ['Compte commun', 4000, 5500],
+      ],
+    ],
+    [
+      'CA6: an Épargne 2 000 toward Chantier Dupont leaves the budget',
+      prevision('saving', 2000, 'chantier-dupont'),
+      -2000,
+      [
+        ['Compte courant', 5000, 3000],
+        ['Chantier Dupont', 20000, 22000],
+      ],
+    ],
+    [
+      'CA7: a Revenu 3 000 drawn from Chantier Dupont reads origin first',
+      prevision('income', 3000, 'chantier-dupont'),
+      3000,
+      [
+        ['Chantier Dupont', 20000, 17000],
+        ['Compte courant', 5000, 8000],
+      ],
+    ],
+    [
+      'CA11: an Épargne 500 toward Livret',
+      prevision('saving', 500, 'livret'),
+      -500,
+      [
+        ['Compte courant', 5000, 4500],
+        ['Livret', 10000, 10500],
+      ],
+    ],
+    [
+      'CA12: a Dépense 400 repaying Crédit auto',
+      prevision('expense', 400, 'credit-auto'),
+      -400,
+      [
+        ['Compte courant', 5000, 4600],
+        ['Crédit auto', 12000, 11600],
+      ],
+    ],
+  ])('%s', (_, after, delta, accounts) => {
+    const result = effect({ accounts: book(), after });
 
     expect(result?.available).toEqual({
       before: 6000,
-      after: 4500,
-      delta: -1500,
+      after: 6000 + delta,
+      delta,
     });
-    expect(shown(result)).toEqual([
-      ['Compte courant', 5000, 3500],
-      ['Compte commun', 4000, 5500],
-    ]);
+    expect(shown(result)).toEqual(accounts);
   });
 
   it('CA4: a Loyer paid from the account it was versée on leaves the budget alone', () => {
@@ -530,40 +570,6 @@ describe("movementEffect with an account « d'en face »", () => {
     expect(shown(result)).toEqual([['Compte commun', 5500, 3100]]);
   });
 
-  it('CA6: an Épargne 2 000 toward Chantier Dupont leaves the budget', () => {
-    const result = effect({
-      accounts: book(),
-      after: prevision('saving', 2000, 'chantier-dupont'),
-    });
-
-    expect(result?.available).toEqual({
-      before: 6000,
-      after: 4000,
-      delta: -2000,
-    });
-    expect(shown(result)).toEqual([
-      ['Compte courant', 5000, 3000],
-      ['Chantier Dupont', 20000, 22000],
-    ]);
-  });
-
-  it('CA7: a Revenu 3 000 drawn from Chantier Dupont reads origin first', () => {
-    const result = effect({
-      accounts: book(),
-      after: prevision('income', 3000, 'chantier-dupont'),
-    });
-
-    expect(result?.available).toEqual({
-      before: 6000,
-      after: 9000,
-      delta: 3000,
-    });
-    expect(shown(result)).toEqual([
-      ['Chantier Dupont', 20000, 17000],
-      ['Compte courant', 5000, 8000],
-    ]);
-  });
-
   it('CA8: a Dépense that lifts an overdrawn account to 0', () => {
     const result = effect({
       accounts: book({ 'chantier-dupont': { latestValue: -5000 } }),
@@ -578,40 +584,6 @@ describe("movementEffect with an account « d'en face »", () => {
     expect(shown(result)).toEqual([
       ['Compte courant', 5000, 0],
       ['Chantier Dupont', -5000, 0],
-    ]);
-  });
-
-  it('CA11: an Épargne 500 toward Livret', () => {
-    const result = effect({
-      accounts: book(),
-      after: prevision('saving', 500, 'livret'),
-    });
-
-    expect(result?.available).toEqual({
-      before: 6000,
-      after: 5500,
-      delta: -500,
-    });
-    expect(shown(result)).toEqual([
-      ['Compte courant', 5000, 4500],
-      ['Livret', 10000, 10500],
-    ]);
-  });
-
-  it('CA12: a Dépense 400 repaying Crédit auto', () => {
-    const result = effect({
-      accounts: book(),
-      after: prevision('expense', 400, 'credit-auto'),
-    });
-
-    expect(result?.available).toEqual({
-      before: 6000,
-      after: 5600,
-      delta: -400,
-    });
-    expect(shown(result)).toEqual([
-      ['Compte courant', 5000, 4600],
-      ['Crédit auto', 12000, 11600],
     ]);
   });
 

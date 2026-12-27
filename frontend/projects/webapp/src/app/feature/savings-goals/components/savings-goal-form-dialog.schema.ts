@@ -69,12 +69,11 @@ export function buildSavingsGoalCreate(
  * create) — an overdue goal stays editable, and D1's "repousser la date" CTA
  * can move a goal's deadline in either direction. Diffing against `original`
  * is purely a payload-size optimization (skip unchanged fields), not a
- * correctness requirement. When `original` is absent every field is sent
- * (and re-validated).
+ * correctness requirement.
  */
 export function buildSavingsGoalUpdate(
   value: SavingsGoalFormValue,
-  original?: SavingsGoal,
+  original: SavingsGoal,
 ): SavingsGoalUpdate {
   const startDate = value.startDate || null;
   const targetAmount = optionalNumber(value.targetAmount) ?? null;
@@ -89,20 +88,19 @@ export function buildSavingsGoalUpdate(
   }
 
   const patch: Partial<SavingsGoalUpdate> = {};
-  if (!original || value.name !== original.name) patch.name = value.name;
-  if (!original || targetAmount !== (original.targetAmount ?? null)) {
+  if (value.name !== original.name) patch.name = value.name;
+  if (targetAmount !== (original.targetAmount ?? null)) {
     patch.targetAmount = targetAmount;
   }
-  if (!original || initialAmount !== (original.initialAmount ?? 0)) {
+  if (initialAmount !== (original.initialAmount ?? 0)) {
     patch.initialAmount = initialAmount;
   }
-  if (!original || startDate !== (original.startDate ?? null)) {
+  if (startDate !== (original.startDate ?? null)) {
     patch.startDate = startDate;
   }
-  if (!original || targetDate !== (original.targetDate ?? null)) {
+  if (targetDate !== (original.targetDate ?? null)) {
     patch.targetDate = targetDate;
   }
-  if (!original || value.status !== original.status)
-    patch.status = value.status;
+  if (value.status !== original.status) patch.status = value.status;
   return savingsGoalUpdateSchema.parse(patch);
 }

@@ -1175,65 +1175,47 @@ describe('redistributeRemainingEffort', () => {
 });
 
 describe('allocateMonthAmountToLines', () => {
-  it('should split proportionally to the current line amounts', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 300, checkedAt: null },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
-      ],
-      500,
-    );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 375 },
-      { budgetLineId: 'b', amount: 125 },
-    ]);
+  const open = (budgetLineId: string, amount: number) => ({
+    budgetLineId,
+    amount,
+    checkedAt: null,
   });
 
-  it('should preserve the requested month total when checked lines are untouched', () => {
-    const result = allocateMonthAmountToLines(
+  it.each([
+    [
+      'proportionally to the current line amounts',
+      [open('a', 300), open('b', 100)],
+      500,
+      { a: 375, b: 125 },
+    ],
+    [
+      'to what is left once the checked lines are kept',
       [
-        {
-          budgetLineId: 'a',
-          amount: 300,
-          checkedAt: '2026-01-01T00:00:00.000Z',
-        },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
+        { ...open('a', 300), checkedAt: '2026-01-01T00:00:00.000Z' },
+        open('b', 100),
       ],
       500,
-    );
-
-    expect(result).toEqual([{ budgetLineId: 'b', amount: 200 }]);
-  });
-
-  it('should split equally when current amounts sum to zero', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 0, checkedAt: null },
-        { budgetLineId: 'b', amount: 0, checkedAt: null },
-      ],
+      { b: 200 },
+    ],
+    [
+      'equally when the current amounts sum to zero',
+      [open('a', 0), open('b', 0)],
       500,
-    );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 250 },
-      { budgetLineId: 'b', amount: 250 },
-    ]);
-  });
-
-  it('should zero every open line when the month amount is zero', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 300, checkedAt: null },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
-      ],
+      { a: 250, b: 250 },
+    ],
+    [
+      'as zeros when the month amount is zero',
+      [open('a', 300), open('b', 100)],
       0,
+      { a: 0, b: 0 },
+    ],
+  ])('should split %s', (_, lines, amount, expected) => {
+    expect(allocateMonthAmountToLines(lines, amount)).toEqual(
+      Object.entries(expected).map(([budgetLineId, amount]) => ({
+        budgetLineId,
+        amount,
+      })),
     );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 0 },
-      { budgetLineId: 'b', amount: 0 },
-    ]);
   });
 
   it('should preserve the total to the cent under rounding', () => {

@@ -7,7 +7,6 @@ import { AuthOAuthService } from './auth-oauth.service';
 import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { AuthErrorLocalizer } from './auth-error-localizer';
 import { Logger } from '../logging/logger';
 import { AUTH_ERROR_KEYS } from './auth-constants';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -16,7 +15,6 @@ import {
   createMockSupabaseClient,
   type MockSupabaseClient,
 } from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('AuthOAuthService', () => {
   let service: AuthOAuthService;
@@ -24,7 +22,6 @@ describe('AuthOAuthService', () => {
   let mockSession: Partial<AuthSessionService>;
   let mockState: Partial<AuthStore>;
   let mockConfig: Partial<ApplicationConfiguration>;
-  let mockErrorLocalizer: Partial<AuthErrorLocalizer>;
   let mockLogger: Partial<Logger>;
   let mockSupabaseClient: MockSupabaseClient;
 
@@ -43,10 +40,6 @@ describe('AuthOAuthService', () => {
 
     mockConfig = {};
 
-    mockErrorLocalizer = {
-      localizeError: vi.fn().mockReturnValue('Erreur localisée'),
-    };
-
     mockLogger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -56,12 +49,10 @@ describe('AuthOAuthService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         AuthOAuthService,
         { provide: AuthSessionService, useValue: mockSession },
         { provide: AuthStore, useValue: mockState },
         { provide: ApplicationConfiguration, useValue: mockConfig },
-        { provide: AuthErrorLocalizer, useValue: mockErrorLocalizer },
         { provide: Logger, useValue: mockLogger },
       ],
     });
@@ -209,11 +200,8 @@ describe('AuthOAuthService', () => {
 
       expect(result).toEqual({
         success: false,
-        error: 'Erreur localisée',
+        error: transloco.translate(AUTH_ERROR_KEYS.OAUTH_CONNECTION_ERROR),
       });
-      expect(mockErrorLocalizer.localizeError).toHaveBeenCalledWith(
-        'OAuth failed',
-      );
     });
 
     it('should return oauth connection error when exception occurs', async () => {

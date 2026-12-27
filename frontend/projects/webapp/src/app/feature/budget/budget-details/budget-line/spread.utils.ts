@@ -1,0 +1,59 @@
+import { addMonths, type BudgetPeriod, periodIndex } from 'pulpe-shared';
+
+/**
+ * Pure helpers for the "Lisser sur plusieurs mois" (PUL-17) entry flow.
+ *
+ * Interprétation B: the client computes WHICH months are selected in the
+ * picked range; the server replicates the per-month amount across them. These
+ * helpers own the range → months → selection mapping.
+ */
+
+export const MAX_SPREAD_MONTHS = 36;
+
+export function monthKey({ year, month }: BudgetPeriod): string {
+  return `${year}-${month}`;
+}
+
+/**
+ * Inverse of {@link monthKey}. The key always originates from `monthKey` applied
+ * to a `<mat-select>` option, so it is structurally `${year}-${month}` — no
+ * NaN/format guard needed (the value is never user/URL/storage input).
+ */
+export function parseMonthKey(key: string): BudgetPeriod {
+  const [year, month] = key.split('-').map(Number);
+  return { year, month };
+}
+
+/**
+ * Total inclusive month count between two periods (1 when start === end).
+ * Returns a negative/zero value when `end` precedes `start` so callers can
+ * surface a `fin < début` validation error.
+ */
+export function monthSpan(start: BudgetPeriod, end: BudgetPeriod): number {
+  return periodIndex(end) - periodIndex(start) + 1;
+}
+
+/**
+ * Enumerates every month in the inclusive `[start, end]` range, in order.
+ * Returns an empty array when `end` precedes `start`.
+ */
+export function enumerateMonths(
+  start: BudgetPeriod,
+  end: BudgetPeriod,
+): BudgetPeriod[] {
+  return Array.from({ length: Math.max(0, monthSpan(start, end)) }, (_, i) =>
+    addMonths(start, i),
+  );
+}
+
+/**
+ * Default "À" period: the start month plus a small horizon, clamped so the
+ * range never exceeds {@link MAX_SPREAD_MONTHS}. Gives the user a sensible
+ * pre-filled window they can then trim.
+ */
+export function defaultSpreadEnd(
+  start: BudgetPeriod,
+  horizonMonths = 6,
+): BudgetPeriod {
+  return addMonths(start, Math.min(horizonMonths, MAX_SPREAD_MONTHS) - 1);
+}

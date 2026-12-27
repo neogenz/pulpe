@@ -1,8 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { OnboardingProgress } from './onboarding-progress';
 
@@ -10,10 +7,6 @@ describe('OnboardingProgress', () => {
   it('marks the first two stages as completed on the budget stage', async () => {
     await TestBed.configureTestingModule({
       imports: [OnboardingProgress],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(OnboardingProgress);

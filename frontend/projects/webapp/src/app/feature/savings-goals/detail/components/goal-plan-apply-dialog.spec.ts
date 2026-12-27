@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { UserSettingsStore } from '@core/user-settings';
 import {
   GoalPlanApplyDialog,
   type GoalPlanApplyDialogData,
@@ -15,10 +15,13 @@ function configureDialog(data: GoalPlanApplyDialogData) {
   TestBed.configureTestingModule({
     imports: [GoalPlanApplyDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
+      { provide: LOCALE_ID, useValue: 'fr-CH' },
+      {
+        provide: UserSettingsStore,
+        useValue: { currency: signal('CHF'), payDayOfMonth: signal(25) },
+      },
     ],
   });
 
@@ -38,9 +41,6 @@ describe('GoalPlanApplyDialog', () => {
     const { fixture } = configureDialog({
       mode: 'creation',
       changes: [{ month: 8, year: 2026, before: 0, after: 175.35 }],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection après création : 1’375.35 CHF',
     });
 
@@ -58,9 +58,6 @@ describe('GoalPlanApplyDialog', () => {
   it('keeps the verdict readable in adjustment mode', () => {
     const { fixture } = configureDialog({
       changes: [{ month: 8, year: 2026, before: 600, after: 450 }],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Objectif atteint en août 2026',
     });
 
@@ -75,15 +72,12 @@ describe('GoalPlanApplyDialog', () => {
     const { fixture, close } = configureDialog({
       mode: 'creation',
       changes: [{ month: 8, year: 2026, before: 0, after: 175.35 }],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection après création : 1’375.35 CHF',
     });
 
     query(fixture, 'goal-plan-apply-confirm').nativeElement.click();
 
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith([]);
   });
 
   it('defaults a withdrawal to goal-only and explains why budget linking is unavailable', () => {
@@ -97,9 +91,6 @@ describe('GoalPlanApplyDialog', () => {
           hasBudget: false,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -133,9 +124,6 @@ describe('GoalPlanApplyDialog', () => {
           hasBudget: true,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -174,9 +162,6 @@ describe('GoalPlanApplyDialog', () => {
             planWithdrawalDestination: 'linked_income',
           },
         ],
-        currency: 'CHF',
-        locale: 'fr-CH',
-        payDayOfMonth: 25,
         verdict: 'Projection mise à jour',
       });
 
@@ -205,7 +190,7 @@ describe('GoalPlanApplyDialog', () => {
       expect(query(fixture, 'goal-plan-withdrawal-linked-income')).toBeNull();
 
       query(fixture, 'goal-plan-apply-confirm').nativeElement.click();
-      expect(close).toHaveBeenCalledWith(true);
+      expect(close).toHaveBeenCalledWith([]);
     },
   );
 
@@ -239,9 +224,6 @@ describe('GoalPlanApplyDialog', () => {
           hasBudget: false,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -289,9 +271,6 @@ describe('GoalPlanApplyDialog', () => {
           hasBudget: true,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -321,9 +300,6 @@ describe('GoalPlanApplyDialog', () => {
           hasBudget: true,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -346,9 +322,6 @@ describe('GoalPlanApplyDialog', () => {
           planWithdrawalConsumedAmount: 0,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 
@@ -372,9 +345,6 @@ describe('GoalPlanApplyDialog', () => {
           planWithdrawalConsumedAmount: 0,
         },
       ],
-      currency: 'CHF',
-      locale: 'fr-CH',
-      payDayOfMonth: 25,
       verdict: 'Projection mise à jour',
     });
 

@@ -1,57 +1,45 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  signal,
-  inject,
-  computed,
-  effect,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, signal, inject, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import {
+  disabled,
+  form,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { AuthSessionService, AuthStore, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthSessionService, AuthStore } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
-import { BaseLoading } from '@ui/loading';
-import { createFieldsMatchValidator } from '@core/validators';
-import { resetPasswordFormSchema } from './reset-password-form.schema';
+import { SecretField } from '@ui/secret-field';
+import { fieldsMatch } from '@core/validators';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-reset-password',
   imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
+    FormRoot,
     MatButtonModule,
     MatIconModule,
-    BaseLoading,
     RouterLink,
     EntryHeader,
     ErrorAlert,
     LoadingButton,
+    SecretField,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"
       data-testid="reset-password-page"
     >
-      @if (isCheckingSession()) {
-        <pulpe-base-loading
-          [message]="'auth.resetPassword.checkingSession' | transloco"
-          testId="reset-password-loading"
-        />
-      } @else if (!isSessionValid()) {
+      @if (!isSessionValid()) {
         <div class="text-center space-y-6" data-testid="invalid-link-message">
           <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
             >link_off</mat-icon
@@ -67,7 +55,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <a
             [routerLink]="['/', ROUTES.FORGOT_PASSWORD]"
             matButton="filled"
-            color="primary"
             class="w-full"
             data-testid="back-to-forgot-password-button"
           >
@@ -90,7 +77,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <a
             [routerLink]="['/', ROUTES.LOGIN]"
             matButton="filled"
-            color="primary"
             class="w-full"
             data-testid="back-to-login-button"
           >
@@ -109,98 +95,47 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
 
         <pulpe-entry-header
           class="mt-4"
-          [title]="'auth.resetPassword.title' | transloco"
+          [title]="'pageTitle.resetPassword' | transloco"
           [subtitle]="'auth.resetPassword.subtitle' | transloco"
         />
 
         <form
-          [formGroup]="form"
-          (ngSubmit)="onSubmit()"
+          [formRoot]="form"
           class="space-y-4"
           data-testid="reset-password-form"
         >
-          <mat-form-field appearance="outline" class="w-full">
-            <mat-label>{{ 'form.newPasswordLabel' | transloco }}</mat-label>
-            <input
-              matInput
-              [type]="isPasswordHidden() ? 'password' : 'text'"
-              formControlName="newPassword"
-              data-testid="new-password-input"
-              (input)="clearError()"
-              [placeholder]="'form.newPasswordPlaceholder' | transloco"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isPasswordHidden.set(!isPasswordHidden())"
-              [attr.aria-label]="'form.showPassword' | transloco"
-              [attr.aria-pressed]="!isPasswordHidden()"
-            >
-              <mat-icon>{{
-                isPasswordHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            <mat-hint>{{ 'form.passwordMinLengthHint' | transloco }}</mat-hint>
-            @if (
-              form.get('newPassword')?.invalid &&
-              form.get('newPassword')?.touched
-            ) {
-              <mat-error>
-                @if (form.get('newPassword')?.hasError('required')) {
-                  {{ 'form.newPasswordRequired' | transloco }}
-                } @else if (form.get('newPassword')?.hasError('minlength')) {
-                  {{ 'form.passwordMinLength' | transloco }}
-                }
-              </mat-error>
-            }
-          </mat-form-field>
+          <pulpe-secret-field
+            [field]="form.newPassword"
+            [label]="'form.newPasswordLabel' | transloco"
+            [placeholder]="'form.newPasswordPlaceholder' | transloco"
+            [hint]="'form.passwordMinLengthHint' | transloco"
+            [toggleLabel]="'form.showPassword' | transloco"
+            [errors]="{
+              required: 'form.newPasswordRequired' | transloco,
+              minLength: 'form.passwordMinLength' | transloco,
+            }"
+            (input)="clearError()"
+            testId="new-password-input"
+          />
 
-          <mat-form-field appearance="outline" class="w-full">
-            <mat-label>{{ 'form.confirmPasswordLabel' | transloco }}</mat-label>
-            <input
-              matInput
-              [type]="isConfirmPasswordHidden() ? 'password' : 'text'"
-              formControlName="confirmPassword"
-              data-testid="confirm-password-input"
-              (input)="clearError()"
-              [placeholder]="'form.confirmPasswordPlaceholder' | transloco"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isConfirmPasswordHidden.set(!isConfirmPasswordHidden())"
-              [attr.aria-label]="'form.showPassword' | transloco"
-              [attr.aria-pressed]="!isConfirmPasswordHidden()"
-            >
-              <mat-icon>{{
-                isConfirmPasswordHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (
-              form.get('confirmPassword')?.invalid &&
-              form.get('confirmPassword')?.touched
-            ) {
-              <mat-error>
-                @if (form.get('confirmPassword')?.hasError('required')) {
-                  {{ 'form.confirmPasswordRequired' | transloco }}
-                } @else if (
-                  form.get('confirmPassword')?.hasError('passwordsMismatch')
-                ) {
-                  {{ 'form.passwordsMismatch' | transloco }}
-                }
-              </mat-error>
-            }
-          </mat-form-field>
+          <pulpe-secret-field
+            [field]="form.confirmPassword"
+            [label]="'form.confirmPasswordLabel' | transloco"
+            [placeholder]="'form.confirmPasswordPlaceholder' | transloco"
+            [toggleLabel]="'form.showPassword' | transloco"
+            [errors]="{
+              required: 'form.confirmPasswordRequired' | transloco,
+              passwordsMismatch: 'form.passwordsMismatch' | transloco,
+            }"
+            (input)="clearError()"
+            testId="confirm-password-input"
+          />
 
           <pulpe-error-alert [message]="errorMessage()" />
 
           <pulpe-loading-button
-            [loading]="isSubmitting()"
-            [disabled]="!canSubmit()"
+            [loading]="form().submitting()"
+            [disabled]="!form().valid()"
             [loadingText]="'auth.resetPassword.submitting' | transloco"
             icon="lock_reset"
             testId="reset-password-submit-button"
@@ -217,53 +152,31 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
 export default class ResetPassword {
   readonly #authSession = inject(AuthSessionService);
   readonly #authStore = inject(AuthStore);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly isPasswordHidden = signal(true);
-  protected readonly isConfirmPasswordHidden = signal(true);
 
-  protected readonly isCheckingSession = computed(() =>
-    this.#authStore.isLoading(),
-  );
-  protected readonly isSessionValid = computed(
-    () => !this.#authStore.isLoading() && this.#authStore.isAuthenticated(),
-  );
+  protected readonly isSessionValid = this.#authStore.isAuthenticated;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
 
-  protected readonly form = this.#formBuilder.nonNullable.group(
-    {
-      newPassword: [
-        '',
-        [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)],
-      ],
-      confirmPassword: ['', [Validators.required]],
+  protected readonly form = form(
+    signal({ newPassword: '', confirmPassword: '' }),
+    (path) => {
+      required(path.newPassword);
+      minLength(path.newPassword, PASSWORD_MIN_LENGTH);
+      required(path.confirmPassword);
+      fieldsMatch(path.confirmPassword, path.newPassword, 'passwordsMismatch');
+      disabled(path, ({ state }) => state.submitting());
     },
-    {
-      validators: createFieldsMatchValidator(
-        'newPassword',
-        'confirmPassword',
-        'passwordsMismatch',
-      ),
-    },
+    { submission: { action: () => this.#resetPassword() } },
   );
-
-  readonly #formStatus = toSignal(this.form.statusChanges, {
-    initialValue: this.form.status,
-  });
-
-  protected readonly canSubmit = computed(() => {
-    return this.#formStatus() === 'VALID' && !this.isSubmitting();
-  });
 
   constructor() {
     effect(() => {
-      if (!this.#authStore.isLoading() && !this.#authStore.isAuthenticated()) {
+      if (!this.#authStore.isAuthenticated()) {
         this.#logger.warn(
           'Reset password: no valid session after token exchange',
         );
@@ -275,26 +188,10 @@ export default class ResetPassword {
     this.errorMessage.set('');
   }
 
-  protected async onSubmit(): Promise<void> {
-    if (!this.form.valid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const parsed = resetPasswordFormSchema.safeParse(this.form.getRawValue());
-    if (!parsed.success) {
-      this.form.markAllAsTouched();
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.form.disable();
+  async #resetPassword(): Promise<void> {
     this.clearError();
 
-    const { newPassword } = parsed.data;
+    const { newPassword } = this.form().value();
 
     try {
       const passwordResult =
@@ -313,9 +210,6 @@ export default class ResetPassword {
       this.errorMessage.set(
         this.#transloco.translate('common.somethingWentWrong'),
       );
-    } finally {
-      this.form.enable();
-      this.isSubmitting.set(false);
     }
   }
 }

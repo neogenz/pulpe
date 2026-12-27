@@ -88,7 +88,7 @@
       (click)="retryReadSeparated()"
       data-testid="reconcile-separated-retry-button"
     >
-      {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
+      {{ 'common.retry' | transloco }}
     </button>
   </div>
   }
@@ -98,6 +98,7 @@
     [hasOwe]="summary().hasOwe"
     [balanceRows]="balanceRows()"
     [oweTotal]="oweTotal()"
+    [isShowingOthers]="isShowingOthers()"
     [isBusy]="isBusy()"
     (check)="check($event)"
     (uncheck)="uncheck($event)"
@@ -124,18 +125,15 @@
     <div class="flex flex-col">
       <span>{{ 'currentMonth.reconcile.accounts.sum' | transloco }}</span>
       @if (summary().hasOwe && summary().totalCents !== null) {
-      <!-- Both amounts masked, the words kept: « own » comes first in every language. -->
-      @let breakdown = ('currentMonth.reconcile.accounts.breakdown' | transloco:
-      { own: AMOUNT_SLOT, owe: AMOUNT_SLOT }).split(AMOUNT_SLOT);
-      <span
+      <pulpe-masked-text
         class="tabular-nums text-balance text-xs text-on-surface-variant"
+        key="currentMonth.reconcile.accounts.breakdown"
+        [values]="{
+          own: money(summary().haveCents / 100),
+          owe: money(summary().oweCents / 100),
+        }"
         data-testid="reconcile-total-breakdown"
-        >{{ breakdown[0] }}<span class="ph-no-capture"
-          >{{ money(summary().ownCents / 100) }}</span
-        >{{ breakdown[1] }}<span class="ph-no-capture"
-          >{{ money(summary().oweCents / 100) }}</span
-        >{{ breakdown[2] }}</span
-      >
+      />
       }
     </div>
     <!-- The true minus of money(), which pulpe-amount's number would print as a hyphen. -->
@@ -297,30 +295,17 @@
         [loadingText]="'currentMonth.reconcile.compare.recording' | transloco"
         (click)="record()"
       >
-        <!-- Masked: the amount only, so « Masquer les montants » keeps the action
-             readable. One inline run: the button lays its children out in flex,
-             which would drop the space before the amount. -->
-        @let label = ('currentMonth.reconcile.compare.' + (isSmall ? 'note' :
-        'yesNote') + (view.gap < 0 ? 'Expense' : 'Income') | transloco: {
-        amount: AMOUNT_SLOT }).split(AMOUNT_SLOT);
-        <span
-          >{{ label[0] }}<span class="ph-no-capture"
-            >{{ money(abs(view.gap)) }}</span
-          >{{ label[1] }}</span
-        >
+        <pulpe-masked-text
+          [key]="'currentMonth.reconcile.compare.' + (isSmall ? 'note' : 'yesNote') + (view.gap < 0 ? 'Expense' : 'Income')"
+          [values]="{ amount: money(abs(view.gap)) }"
+        />
       </pulpe-loading-button>
-      <!-- Both amounts masked, the words kept: « before » comes first in every language. -->
-      @let note = ('currentMonth.reconcile.compare.availableNote' | transloco: {
-      before: AMOUNT_SLOT, after: AMOUNT_SLOT }).split(AMOUNT_SLOT);
-      <span
+      <pulpe-masked-text
         class="text-center text-xs text-on-surface-variant tabular-nums"
+        key="currentMonth.reconcile.compare.availableNote"
+        [values]="{ before: money(view.note.before), after: money(view.note.after) }"
         data-testid="reconcile-available-note"
-        >{{ note[0] }}<span class="ph-no-capture"
-          >{{ money(view.note.before) }}</span
-        >{{ note[1] }}<span class="ph-no-capture"
-          >{{ money(view.note.after) }}</span
-        >{{ note[2] }}</span
-      >
+      />
     </div>
     } } }
   </mat-dialog-actions>

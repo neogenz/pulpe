@@ -1,7 +1,6 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { delay, of, switchMap, throwError } from 'rxjs';
 import type {
@@ -10,9 +9,9 @@ import type {
 } from 'pulpe-shared';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import SearchTransactionsDialogComponent from './search-transactions-dialog';
 
@@ -143,9 +142,6 @@ describe('SearchTransactionsDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SearchTransactionsDialogComponent],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: TransactionApi, useValue: mockTransactionApi },
         { provide: BudgetApi, useValue: mockBudgetApi },
@@ -160,10 +156,6 @@ describe('SearchTransactionsDialogComponent', () => {
   });
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should have a search input', () => {
       const input = fixture.nativeElement.querySelector(
         '[data-testid="search-input"]',
@@ -224,6 +216,8 @@ describe('SearchTransactionsDialogComponent', () => {
         ),
       );
 
+      TestBed.inject(MoneyCache).clear();
+
       const newFixture = TestBed.createComponent(
         SearchTransactionsDialogComponent,
       );
@@ -234,7 +228,6 @@ describe('SearchTransactionsDialogComponent', () => {
         const hint = newFixture.nativeElement.querySelector('mat-hint');
         expect(hint?.textContent).toContain('Erreur de chargement');
       });
-      expect(mockLogger.error).toHaveBeenCalled();
     });
   });
 

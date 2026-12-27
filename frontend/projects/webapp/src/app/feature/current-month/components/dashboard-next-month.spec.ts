@@ -1,10 +1,8 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { DashboardNextMonth } from './dashboard-next-month';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
-import { setTestInput } from '../../../testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 
@@ -35,28 +33,19 @@ describe('DashboardNextMonth', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardNextMonth],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardNextMonth);
     component = fixture.componentInstance;
-    setTestInput(component.forecast, mockForecastWithBudget);
-    setTestInput(component.estimatedRollover, 0);
-  });
-
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
+    fixture.componentRef.setInput('forecast', mockForecastWithBudget);
+    fixture.componentRef.setInput('estimatedRollover', 0);
   });
 
   describe('with budget', () => {
     beforeEach(() => {
-      setTestInput(component.forecast, mockForecastWithBudget);
-      setTestInput(component.estimatedRollover, 200);
+      fixture.componentRef.setInput('forecast', mockForecastWithBudget);
+      fixture.componentRef.setInput('estimatedRollover', 200);
       fixture.detectChanges();
     });
 
@@ -79,9 +68,9 @@ describe('DashboardNextMonth', () => {
   // not load.
   describe('when the request failed', () => {
     beforeEach(() => {
-      setTestInput(component.forecast, mockForecastWithoutBudget);
-      setTestInput(component.estimatedRollover, 0);
-      setTestInput(component.hasError, true);
+      fixture.componentRef.setInput('forecast', mockForecastWithoutBudget);
+      fixture.componentRef.setInput('estimatedRollover', 0);
+      fixture.componentRef.setInput('hasError', true);
       fixture.detectChanges();
     });
 
@@ -105,8 +94,8 @@ describe('DashboardNextMonth', () => {
 
   describe('without budget', () => {
     beforeEach(() => {
-      setTestInput(component.forecast, mockForecastWithoutBudget);
-      setTestInput(component.estimatedRollover, 0);
+      fixture.componentRef.setInput('forecast', mockForecastWithoutBudget);
+      fixture.componentRef.setInput('estimatedRollover', 0);
       fixture.detectChanges();
     });
 

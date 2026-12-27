@@ -53,14 +53,14 @@ export function handleNavigationError(navigationError: NavigationError): void {
   const reload = inject(PAGE_RELOAD);
   const logger = inject(Logger);
 
-  if (storage.getString(STORAGE_KEYS.CHUNK_RELOAD_GUARD, 'session')) {
+  if (storage.get(STORAGE_KEYS.CHUNK_RELOAD_GUARD)) {
     logger.warn(
       '[NavigationError] Chunk load failed again after reload attempt — letting the error propagate',
     );
     return;
   }
 
-  storage.setString(STORAGE_KEYS.CHUNK_RELOAD_GUARD, '1', 'session');
+  storage.set(STORAGE_KEYS.CHUNK_RELOAD_GUARD, '1');
   logger.warn(
     '[NavigationError] Stale chunk detected during navigation, reloading to fetch fresh index.html',
     { url: navigationError.url },

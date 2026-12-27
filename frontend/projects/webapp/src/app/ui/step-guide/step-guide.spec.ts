@@ -1,11 +1,6 @@
-import {
-  Component,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { StepGuide } from './step-guide';
 
 @Component({
@@ -14,7 +9,7 @@ import { StepGuide } from './step-guide';
     <pulpe-step-guide
       [(step)]="step"
       [count]="3"
-      primaryLabel="Suivant"
+      doneLabel="Compris"
       [skipLabel]="skipLabel()"
       testIdPrefix="guide"
       (completed)="completed = completed + 1"
@@ -75,10 +70,6 @@ describe('StepGuide', () => {
     });
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     });
     fixture = TestBed.createComponent(Host);
     host = fixture.nativeElement;
@@ -92,10 +83,14 @@ describe('StepGuide', () => {
   });
 
   it('should advance with the main button and emit completed on the last step', async () => {
+    const label = () => byTestId('primary')?.textContent?.trim();
     expect(host.querySelector('h2')?.textContent).toContain('Titre 0');
+    expect(label()).toBe('Suivant');
 
     await press('primary');
+    expect(label()).toBe('Suivant');
     await press('primary');
+    expect(label()).toBe('Compris');
     expect(fixture.componentInstance.step()).toBe(2);
     expect(fixture.componentInstance.completed).toBe(0);
     expect(host.querySelector('p.sentence')?.textContent).toContain('Texte 2');

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
@@ -14,14 +14,10 @@ import { TransactionImportApi } from '../transaction-import/transaction-import-a
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockBudgetDetailsResponse } from '../../../../testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
+import { createMockBudgetDetails } from '../../../../testing/mock-factories';
 
 /**
  * Integration: the réalisé tracker exposed by the store, the single source every
@@ -32,7 +28,7 @@ import { createMockDataCache } from '@core/testing';
  */
 const mockBudgetId = 'budget-spread-test';
 
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId, month: 6, year: 2026 },
   budgetLines: [],
   transactions: [],
@@ -127,10 +123,8 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -138,7 +132,7 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             getSpreadOccurrences$: vi
               .fn()
@@ -146,17 +140,14 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
             createBudgetLineSpread$: vi
               .fn()
               .mockReturnValue(throwError(() => recalcError)),
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
@@ -210,17 +201,10 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
   });
 
   describe('spread mutation error mapping', () => {
-    it('routes a typed ApiError through the localizer instead of a blanket message', async () => {
-      // Arrange
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      const localizeSpy = vi.spyOn(localizer, 'localizeApiError');
-
-      // Act
-      const outcome = await store.createBudgetLineSpread(SPREAD_INPUT);
-
-      // Assert
-      expect(localizeSpy).toHaveBeenCalledWith(recalcError);
-      expect(outcome.error).toBe(localizer.localizeApiError(recalcError));
+    it('hands the refusal back and leaves the page up', async () => {
+      await expect(store.createBudgetLineSpread(SPREAD_INPUT)).rejects.toBe(
+        recalcError,
+      );
       expect(store.error()).toBeUndefined();
     });
   });

@@ -1,20 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
+  formatAmount,
   parseIsoDateLocal,
   type SupportedCurrency,
 } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
 
 /**
  * Live status of the preview — duplicated from `@core/currency`'s
@@ -117,7 +109,6 @@ function getRateFormatter(locale: string): Intl.NumberFormat {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConversionPreviewLine {
   readonly #locale = inject(LOCALE_ID);

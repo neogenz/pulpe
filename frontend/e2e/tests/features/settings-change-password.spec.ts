@@ -39,7 +39,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 
@@ -75,7 +74,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 
@@ -86,8 +84,9 @@ test.describe('Settings Change Password', () => {
         status: 400,
         contentType: 'application/json',
         body: JSON.stringify({
-          error: 'Invalid login credentials',
-          error_description: 'Invalid login credentials',
+          code: 400,
+          error_code: 'invalid_credentials',
+          msg: 'Invalid login credentials',
         }),
       });
     });
@@ -117,7 +116,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

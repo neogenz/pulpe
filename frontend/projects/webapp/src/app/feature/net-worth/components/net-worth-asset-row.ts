@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -13,17 +12,20 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { differenceInCalendarDays } from 'date-fns';
 import {
+  daysBetween,
+  formatAmount,
   isAccountOffered,
+  isOverdrawn,
+  movedSinceEntry,
   offersTransfer,
   type Asset,
-  type SupportedCurrency,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { injectAssetHistoryPrefetch } from '@core/asset/asset-history';
+import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
 import { formatEntryDate } from '@core/date/entry-date';
+import { NetWorthStore } from '../services/net-worth-store';
 
 export type AssetRowAction =
   | 'open'
@@ -59,8 +61,6 @@ const DAYS_PER_YEAR = 365;
     TranslocoPipe,
     Amount,
   ],
-  providers: [AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- The open button, the « Par défaut » badge and the menu are siblings: a button never holds a button. -->
     <div class="summary">
@@ -78,7 +78,7 @@ const DAYS_PER_YEAR = 365;
             type="button"
             #open
             class="open min-w-[8ch]"
-            [disabled]="busy()"
+            [disabled]="store.isSaving()"
             (click)="emit('open')"
             (pointerenter)="prefetchDetail()"
             (focus)="prefetchDetail()"
@@ -100,7 +100,7 @@ const DAYS_PER_YEAR = 365;
           <button
             type="button"
             class="chip chip-default chip-action"
-            [disabled]="busy()"
+            [disabled]="store.isSaving()"
             [attr.aria-label]="
               'netWorth.account.defaultBadgeAction' | transloco
             "
@@ -133,7 +133,7 @@ const DAYS_PER_YEAR = 365;
             [currency]="asset().currency"
           />
         </span>
-        @if (asset().currency !== baseCurrency()) {
+        @if (convertedCurrency(); as currency) {
           <span
             class="ph-no-capture block text-body-small text-on-surface-variant tabular-nums"
             data-testid="asset-row-converted"
@@ -142,7 +142,7 @@ const DAYS_PER_YEAR = 365;
               ≈
               <pulpe-amount
                 [value]="asset().convertedValue"
-                [currency]="baseCurrency()"
+                [currency]="currency"
               />
             } @else if (!asset().archivedAt) {
               {{ 'netWorth.excluded' | transloco }}
@@ -185,7 +185,7 @@ const DAYS_PER_YEAR = 365;
     <button
       matIconButton
       [matMenuTriggerFor]="menu"
-      [disabled]="busy()"
+      [disabled]="store.isSaving()"
       [attr.aria-label]="
         'netWorth.menu.actions' | transloco: { name: asset().name }
       "
@@ -257,7 +257,7 @@ const DAYS_PER_YEAR = 365;
       >
         <mat-icon>delete</mat-icon>
         <span class="menu-label">
-          {{ 'netWorth.menu.delete' | transloco }}
+          {{ 'common.delete' | transloco }}
           <span class="menu-hint" data-testid="asset-delete-hint">{{
             'netWorth.menu.deleteHint' | transloco
           }}</span>
@@ -351,26 +351,37 @@ const DAYS_PER_YEAR = 365;
   `,
 })
 export class NetWorthAssetRow {
+  protected readonly store = inject(NetWorthStore);
+  readonly #defaultAccountId = inject(UserSettingsStore).defaultAccountId;
   readonly #locale = inject(LOCALE_ID);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #prefetchHistory = injectAssetHistoryPrefetch();
   readonly #relativeTime = new Intl.RelativeTimeFormat(this.#locale, {
     numeric: 'auto',
   });
 
   readonly asset = input.required<Asset>();
-  readonly baseCurrency = input.required<SupportedCurrency>();
-  /** Set on rows of the debts section, which name the category in their meta line. */
-  readonly categoryName = input<string | null>(null);
-  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
-  readonly isDefault = input(false);
-  /** Every account of « Mon patrimoine »: « Noter un virement » needs another one in the same currency. */
-  readonly accounts = input<readonly Asset[]>([]);
-  readonly busy = input(false);
+  /** The meta line names the Type, for the lists that mix several. */
+  readonly showCategory = input(false);
   readonly action = output<AssetRowEvent>();
 
+  /** What the server converted to, `null` when it is the account's own currency. */
+  protected readonly convertedCurrency = computed(() => {
+    const base = this.store.totals()?.baseCurrency;
+    return base === this.asset().currency ? null : base;
+  });
+  protected readonly categoryName = computed(() =>
+    this.showCategory()
+      ? this.store.categories().find(({ id }) => id === this.asset().categoryId)
+          ?.name
+      : null,
+  );
+  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
+  protected readonly isDefault = computed(
+    () => this.asset().id === this.#defaultAccountId(),
+  );
+
   protected readonly offersTransfer = computed(() =>
-    offersTransfer(this.accounts(), this.asset().id),
+    offersTransfer(this.store.assets(), this.asset().id),
   );
 
   protected readonly canBeDefault = computed(() =>
@@ -382,32 +393,25 @@ export class NetWorthAssetRow {
   );
 
   // An overdrawn `own` account is counted on the debts side by the API.
-  protected readonly isOverdraft = computed(
-    () => this.asset().direction === 'own' && this.asset().latestValue < 0,
-  );
+  protected readonly isOverdraft = computed(() => isOverdrawn(this.asset()));
   protected readonly isDebt = computed(
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
   /** What was checked since my last entry, e.g. « +500 CHF depuis ta saisie du 3 novembre ». */
   protected readonly sinceEntry = computed(() => {
-    const { latestValue, recordedValue, latestRecordedAt, currency } =
-      this.asset();
-    const deltaCents =
-      Math.round(latestValue * 100) - Math.round(recordedValue * 100);
-    if (deltaCents === 0) return null;
-    const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
-      Math.abs(deltaCents) / 100,
-      currency,
-    )}`;
+    const { latestRecordedAt, currency } = this.asset();
+    const moved = movedSinceEntry(this.asset());
+    if (moved === null) return null;
+    const amount = `${moved < 0 ? '−' : '+'}${formatAmount(Math.abs(moved), currency)}`;
     const date = formatEntryDate(latestRecordedAt, this.#locale);
     return { amount, date };
   });
 
   protected readonly updatedWhen = computed(() => {
-    const days = differenceInCalendarDays(
-      new Date(),
+    const days = daysBetween(
       new Date(this.asset().latestRecordedAt),
+      new Date(),
     );
     if (days >= DAYS_PER_YEAR) {
       return this.#relativeTime.format(

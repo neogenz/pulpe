@@ -1,8 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { StepProgress, type ProgressStep } from './step-progress';
 
@@ -15,7 +12,6 @@ const STEPS = [
 async function render(currentStep: number, steps: ProgressStep[] = STEPS) {
   await TestBed.configureTestingModule({
     imports: [StepProgress],
-    providers: [provideZonelessChangeDetection(), ...provideTranslocoForTest()],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(StepProgress);

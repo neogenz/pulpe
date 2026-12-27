@@ -1,17 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { parseIsoDateLocal, type SupportedCurrency } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
+import {
+  formatAmount,
+  parseIsoDateLocal,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-currency-conversion-badge',
@@ -20,9 +15,7 @@ import { formatAmount } from '@ui/amount/amount';
     @if (isFallbackMode()) {
       <span
         class="badge badge-fallback"
-        [matTooltip]="
-          fallbackTooltipText() || ('currency.fallbackTooltip' | transloco)
-        "
+        [matTooltip]="'currency.fallbackTooltip' | transloco"
         matTooltipClass="whitespace-pre-line"
         matTooltipTouchGestures="on"
         [attr.aria-label]="
@@ -89,7 +82,6 @@ import { formatAmount } from '@ui/amount/amount';
       color: var(--pulpe-amber-on-container);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CurrencyConversionBadge {
   // Le libellé autour de la date vient du catalogue, la date elle-même suit la
@@ -104,7 +96,6 @@ export class CurrencyConversionBadge {
 
   readonly originalAmount = input<number | null | undefined>(null);
   readonly originalCurrency = input<string | null | undefined>(null);
-  readonly exchangeRate = input<number | null | undefined>(null);
   readonly tooltipText = input<string>('');
 
   /**
@@ -114,7 +105,6 @@ export class CurrencyConversionBadge {
    * interface language.
    */
   readonly fallbackDate = input<string | null | undefined>(null);
-  readonly fallbackTooltipText = input<string>('');
 
   protected readonly isFallbackMode = computed(() => {
     const date = this.fallbackDate();

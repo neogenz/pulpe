@@ -1,26 +1,20 @@
-import {
-  Component,
-  computed,
-  input,
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, computed, input, LOCALE_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import type { Asset, NetWorth } from 'pulpe-shared';
-import { BehaviorSubject, map, of, Subject } from 'rxjs';
+import { BehaviorSubject, map, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { TitleDisplay } from '@core/routing';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
+import { ApiError } from '@core/api/api-error';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
+import { NameDialog } from '@ui/dialogs/name-dialog';
 import { NetWorthFxNotes } from './components/net-worth-fx-notes';
-import { RenameTypeDialog } from './components/rename-type-dialog';
 import { NetWorthSankey } from './components/net-worth-sankey';
 import NetWorthPage from './net-worth-page';
 import { NetWorthDialogService } from './services/net-worth-dialog.service';
@@ -29,23 +23,16 @@ import { NetWorthStore } from './services/net-worth-store';
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const LOANS = '22222222-2222-4222-8222-222222222222';
 
-function makeAsset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) {
-  return {
+const makeAsset = (overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) =>
+  buildAsset({
     categoryId: CHECKING,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
     latestValue: 0,
     latestRecordedAt: new Date().toISOString(),
     convertedValue: 0,
-    suggestion: null,
     ...overrides,
     // Nothing checked since the last entry unless a test says so.
     recordedValue: overrides.recordedValue ?? overrides.latestValue ?? 0,
-  } satisfies Asset;
-}
+  });
 
 const populated: NetWorth = {
   totals: {
@@ -65,14 +52,12 @@ const populated: NetWorth = {
       name: 'UBS',
       latestValue: 10_000,
       convertedValue: 10_000,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a2',
       name: 'Compte à découvert',
       latestValue: -300,
       convertedValue: -300,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a3',
@@ -81,14 +66,12 @@ const populated: NetWorth = {
       direction: 'owe',
       latestValue: 3000,
       convertedValue: 3000,
-      suggestion: null,
     }),
     makeAsset({
       id: 'a4',
       name: 'Ancien compte',
       latestValue: 50,
       convertedValue: 50,
-      suggestion: null,
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
@@ -104,6 +87,7 @@ class SankeyStub {
 class FxNotesStub {
   readonly assets = input.required<readonly Asset[]>();
   readonly baseCurrency = input.required<string>();
+  readonly rates = input.required<NetWorth['rates']>();
 }
 
 describe('NetWorthPage', () => {
@@ -132,15 +116,12 @@ describe('NetWorthPage', () => {
     ),
     isEmpty: computed(() => (value()?.assets ?? []).length === 0),
     setArchived: vi.fn(),
-    saveAsset: vi.fn(),
     deleteAsset: vi.fn(),
     renameCategory: vi.fn(),
-    saveTransfer: vi.fn(),
   };
   const defaultAccountId = signal<string | null>(null);
   const settings = {
     defaultAccountId,
-    reload: vi.fn(),
     setDefaultAccount: vi.fn(),
   };
   const dialogs = {
@@ -190,9 +171,7 @@ describe('NetWorthPage', () => {
     dialogs.confirmDefaultAccount.mockResolvedValue(true);
     undoClicks = new Subject<void>();
     snackBar.open.mockReturnValue({ onAction: () => undoClicks });
-    store.saveAsset.mockResolvedValue(undefined);
     store.deleteAsset.mockResolvedValue(undefined);
-    store.saveTransfer.mockResolvedValue(undefined);
     dialogs.confirmDelete.mockResolvedValue('delete');
     defaultAccountId.set(null);
     // The server answers with the account it now holds: both screens read it.
@@ -203,9 +182,7 @@ describe('NetWorthPage', () => {
     await TestBed.configureTestingModule({
       imports: [NetWorthPage],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: NetWorthStore, useValue: store },
         { provide: UserSettingsStore, useValue: settings },
@@ -218,10 +195,6 @@ describe('NetWorthPage', () => {
           },
         },
         { provide: MatSnackBar, useValue: snackBar },
-        {
-          provide: TitleDisplay,
-          useValue: { currentTitle: signal('Patrimoine') },
-        },
       ],
     })
       .overrideComponent(NetWorthPage, {
@@ -247,7 +220,7 @@ describe('NetWorthPage', () => {
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['a1'], expect.anything());
-    expect(store.saveAsset).not.toHaveBeenCalled();
+    expect(dialogs.openEdit).not.toHaveBeenCalled();
   });
 
   it('moves the add action from the header to a floating button on a phone', () => {
@@ -269,11 +242,7 @@ describe('NetWorthPage', () => {
     (
       byTestId('net-worth-empty')!.querySelector('button') as HTMLButtonElement
     ).click();
-    expect(dialogs.openCreate).toHaveBeenCalledWith(
-      [],
-      [],
-      expect.any(Function),
-    );
+    expect(dialogs.openCreate).toHaveBeenCalledOnce();
   });
 
   it('shows the API totals, with overdrawn and owe assets on the debts side only', () => {
@@ -393,8 +362,6 @@ describe('NetWorthPage', () => {
   });
 
   it('renames a Type, own or debt, from its header menu', async () => {
-    matDialog.open.mockReturnValue({ afterClosed: () => of('Crédits') });
-    store.renameCategory.mockResolvedValue(undefined);
     render(populated);
 
     const buttons = fixture.nativeElement.querySelectorAll(
@@ -409,13 +376,18 @@ describe('NetWorthPage', () => {
         '[data-testid="net-worth-type-rename-action"]',
       )!
       .click();
-    await fixture.whenStable();
 
-    expect(matDialog.open).toHaveBeenCalledWith(
-      RenameTypeDialog,
-      expect.objectContaining({ data: { name: 'Prêts' } }),
-    );
+    const [component, { data }] = matDialog.open.mock.calls[0];
+    expect(component).toBe(NameDialog);
+    expect(data.name).toBe('Prêts');
+
+    expect(await data.save('Crédits')).toBeNull();
     expect(store.renameCategory).toHaveBeenCalledWith(LOANS, 'Crédits');
+
+    store.renameCategory.mockRejectedValueOnce(
+      new ApiError('Conflict', 'ERR_ASSET_CATEGORY_DUPLICATE', 409, undefined),
+    );
+    expect(await data.save('Comptes')).toBe('Un type porte déjà ce nom');
   });
 
   it('keeps archived assets out until asked, and out of the category sections', () => {
@@ -486,6 +458,14 @@ describe('NetWorthPage', () => {
     const notice = text('net-worth-incomplete');
     expect(notice).toContain('EUR');
     expect(notice).toContain('Livret EUR');
+  });
+
+  it('gives the rate note the rates of the totals on screen', () => {
+    const rates = { EUR: 0.9421 } as NetWorth['rates'];
+    render({ ...populated, rates });
+
+    const note = fixture.debugElement.query(By.directive(FxNotesStub));
+    expect(note.componentInstance.rates()).toEqual(rates);
   });
 
   it('hides the incomplete notice when every asset is converted', () => {
@@ -633,7 +613,9 @@ describe('NetWorthPage', () => {
       defaultAccountId.set('a1');
       render(populated);
       // The server drops the role with the archiving.
-      settings.reload.mockImplementation(() => defaultAccountId.set(null));
+      store.setArchived.mockImplementationOnce(async () =>
+        defaultAccountId.set(null),
+      );
 
       await fixture.componentInstance['onAction']({
         asset: populated.assets[0],
@@ -676,22 +658,15 @@ describe('NetWorthPage', () => {
       expect(settings.setDefaultAccount).not.toHaveBeenCalled();
     });
 
-    it('CA35: archiving or deleting reloads the setting the server may have cleared', async () => {
-      defaultAccountId.set('a1');
+    it('CA35: « Supprimer » deletes once confirmed', async () => {
       render(populated);
-
-      await fixture.componentInstance['onAction']({
-        asset: populated.assets[0],
-        action: 'archive',
-      });
-      expect(settings.reload).toHaveBeenCalledTimes(1);
 
       await fixture.componentInstance['onAction']({
         asset: populated.assets[0],
         action: 'delete',
       });
+
       expect(store.deleteAsset).toHaveBeenCalledWith('a1');
-      expect(settings.reload).toHaveBeenCalledTimes(2);
     });
 
     it('CA10: « Archiver plutôt » archives the account and deletes nothing', async () => {
@@ -705,7 +680,6 @@ describe('NetWorthPage', () => {
 
       expect(store.setArchived).toHaveBeenCalledWith('a1', true);
       expect(store.deleteAsset).not.toHaveBeenCalled();
-      expect(settings.reload).toHaveBeenCalledTimes(1);
     });
 
     it('CA10: leaving the confirmation changes nothing', async () => {
@@ -719,7 +693,6 @@ describe('NetWorthPage', () => {
 
       expect(store.deleteAsset).not.toHaveBeenCalled();
       expect(store.setArchived).not.toHaveBeenCalled();
-      expect(settings.reload).not.toHaveBeenCalled();
     });
 
     it('CA10: a failed dry run shows the error and deletes nothing', async () => {
@@ -735,28 +708,15 @@ describe('NetWorthPage', () => {
       expect(store.deleteAsset).not.toHaveBeenCalled();
     });
 
-    it('CA6: setting the default account apart reloads the setting, which reads « Aucun »', async () => {
-      defaultAccountId.set('a1');
+    it('« Modifier » opens the sheet of the account', async () => {
       render(populated);
-      dialogs.openEdit.mockImplementation(async (...args) => {
-        await args.at(-1)({
-          updates: { separatedFromBudget: true },
-        });
-      });
-      // The server clears the default; the reload brings that back.
-      settings.reload.mockImplementation(() => defaultAccountId.set(null));
 
       await fixture.componentInstance['onAction']({
         asset: populated.assets[0],
         action: 'edit',
       });
-      fixture.detectChanges();
 
-      expect(store.saveAsset).toHaveBeenCalledWith('a1', {
-        updates: { separatedFromBudget: true },
-      });
-      expect(settings.reload).toHaveBeenCalledTimes(1);
-      expect(badgeNames()).toEqual([]);
+      expect(dialogs.openEdit).toHaveBeenCalledWith(populated.assets[0]);
     });
 
     it('says so when the setting cannot be written', async () => {
@@ -783,47 +743,14 @@ describe('NetWorthPage', () => {
         '[data-testid="asset-transfer-action"]',
       );
 
-    const write = {
-      kind: 'create',
-      transfer: { fromAssetId: 'a1', toAssetId: 'a2', amount: 600 },
-    };
-    let isSaved: boolean | undefined;
-    const confirmTransfer = () => {
-      isSaved = undefined;
-      dialogs.openTransfer.mockImplementation(async (_data, save) => {
-        isSaved = await save(write);
-      });
-    };
-
-    it('CA1: opens the transfer dialog on the account and writes what it confirms', async () => {
-      confirmTransfer();
+    it('CA1: opens the transfer dialog on the account', async () => {
       render(populated);
 
       openMenuOf('UBS');
       entry()!.click();
       await fixture.whenStable();
 
-      expect(dialogs.openTransfer).toHaveBeenCalledWith(
-        { fromId: 'a1' },
-        expect.any(Function),
-      );
-      expect(store.saveTransfer).toHaveBeenCalledWith(write);
-      expect(isSaved).toBe(true);
-    });
-
-    it('tells the sheet a refused transfer did not go through, in a snackbar', async () => {
-      store.saveTransfer.mockRejectedValue(
-        new Error('Another write is in flight'),
-      );
-      confirmTransfer();
-      render(populated);
-
-      openMenuOf('UBS');
-      entry()!.click();
-      await fixture.whenStable();
-
-      expect(isSaved).toBe(false);
-      expect(snackBar.open).toHaveBeenCalledOnce();
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({ fromId: 'a1' });
     });
 
     it('CA1: a debt has no such entry', () => {
@@ -850,9 +777,7 @@ describe('NetWorthPage', () => {
         isEmpty: false,
       });
       expect(
-        TestBed.inject(StorageService).get<boolean>(
-          STORAGE_KEYS.NET_WORTH_INTRO_SEEN,
-        ),
+        TestBed.inject(StorageService).get(STORAGE_KEYS.NET_WORTH_INTRO_SEEN),
       ).toBe(true);
 
       render({ ...populated });
@@ -892,11 +817,7 @@ describe('NetWorthPage', () => {
         source: 'help',
         isEmpty: true,
       });
-      expect(dialogs.openCreate).toHaveBeenCalledWith(
-        [],
-        [],
-        expect.any(Function),
-      );
+      expect(dialogs.openCreate).toHaveBeenCalledOnce();
     });
   });
 });

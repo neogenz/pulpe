@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -13,18 +9,19 @@ import {
   type Asset,
   type EarlierSeparatedMonth,
 } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
 
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi } from '@core/budget/budget-api';
+import { BudgetApi, type CheckOutcome, type CheckTarget } from '@core/budget';
+import { MoneyCache } from '@core/cache/money-cache';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { STORAGE_KEYS } from '@core/storage';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   ReconcileAccountsDialog,
@@ -35,7 +32,7 @@ import {
 import { money } from './reconcile-compare-step';
 import { ReconcileReasonsSheet } from './reconcile-reasons-sheet';
 import type { AddAccountSheetData } from './reconcile-add-account-sheet';
-import { ReconcileSheet } from './reconcile-sheet';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 
 const REALIZED: RealizedPosition = { balance: 1499.99, available: 900 };
 const ASSURANCE = createMockBudgetLine({
@@ -51,6 +48,7 @@ const ESSENCE = createMockTransaction({
 });
 const BUDGET_ID = '99999999-9999-4999-8999-999999999999';
 const PRIVATE_ACCOUNT_NAME = 'Compte Zébulon';
+const CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 const UBS_ID = '11111111-1111-4111-8111-111111111111';
 const POSTFINANCE_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -60,26 +58,19 @@ function daysAgo(days: number): string {
   return date.toISOString();
 }
 
-function linkedAsset(overrides: Partial<Asset>): Asset {
-  return {
+const linkedAsset = (overrides: Partial<Asset>) =>
+  buildAsset({
     id: UBS_ID,
-    categoryId: '33333333-3333-4333-8333-333333333333',
+    categoryId: CATEGORY_ID,
     name: 'Compte UBS',
-    currency: 'CHF',
-    direction: 'own',
     inPulpe: true,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 12000,
     latestValue: 12000,
     latestRecordedAt: daysAgo(3),
     convertedValue: 12000,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
-const CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 const REVOLUT_ID = '44444444-4444-4444-8444-444444444444';
 const UBS = linkedAsset({});
 const POSTFINANCE = linkedAsset({
@@ -103,6 +94,11 @@ const withSeparated = (ledger: SpecLedger): ReconcileLedger => ({
   ...ledger,
 });
 
+const netWorthResponse = (assets: Asset[]) => ({
+  success: true as const,
+  data: buildNetWorth(assets),
+});
+
 async function setup(
   options: {
     realized?: RealizedPosition;
@@ -111,8 +107,11 @@ async function setup(
     separated?: Asset[];
     /** What the server answers after a pointing, for the next read of the accounts. */
     reread?: () => Asset[];
-    checkItem?: ReconcileAccountsDialogData['checkItem'];
-    uncheckItem?: ReconcileAccountsDialogData['uncheckItem'];
+    /** What the page does on a check; nothing returned means it went through. */
+    setChecked?: (
+      target: CheckTarget,
+      isChecked: boolean,
+    ) => Promise<CheckOutcome | void>;
     /** What the server says about past comparisons; `'error'` refuses it. */
     recordAdjustment?: ReconcileAccountsDialogData['recordAdjustment'];
     /** My accounts in « Mon patrimoine »; left out, the feature is off. */
@@ -152,18 +151,25 @@ async function setup(
     backdropClick: () => backdropClick,
     keydownEvents: () => keydownEvents,
   };
-  const postHog = { captureEvent: vi.fn() };
+  const postHog = { captureEvent: vi.fn(), isFeatureEnabled: () => true };
   const realized = signal<RealizedPosition | null>(
     options.realized ?? REALIZED,
   );
   const ledger = signal<ReconcileLedger | null>(
     withSeparated(options.ledger ?? { budgetLines: [], transactions: [] }),
   );
+  const setChecked = vi.fn(
+    async (target: CheckTarget, isChecked: boolean): Promise<CheckOutcome> => {
+      const outcome = await options.setChecked?.(target, isChecked);
+      // The page ages the accounts once its check is in.
+      TestBed.inject(MoneyCache).checked();
+      return outcome ?? { status: 'applied' };
+    },
+  );
   const data: ReconcileAccountsDialogData = {
     realized,
     ledger,
-    checkItem: options.checkItem ?? vi.fn().mockResolvedValue(undefined),
-    uncheckItem: options.uncheckItem ?? vi.fn().mockResolvedValue(undefined),
+    setChecked,
     currency: signal('CHF'),
     budgetId: BUDGET_ID,
     period: { month: 11, year: 2026 },
@@ -179,27 +185,11 @@ async function setup(
     showGuide: options.showGuide ?? false,
   };
   const assetApi = {
-    cache: createMockDataCache(),
-    syncWithBudget: vi.fn(),
     update$: vi.fn(() => of({ success: true as const, data: UBS })),
     create$: vi.fn(() => of({ success: true as const, data: UBS })),
     createCategory$: vi.fn(),
     getNetWorth$: vi.fn(() =>
-      of({
-        success: true as const,
-        data: {
-          totals: {
-            baseCurrency: 'CHF' as const,
-            gross: 0,
-            debts: 0,
-            net: 0,
-            incomplete: false,
-          },
-          categories: [],
-          assets: options.reread?.() ?? options.separated ?? [],
-          rates: {},
-        },
-      }),
+      of(netWorthResponse(options.reread?.() ?? options.separated ?? [])),
     ),
     recordSnapshots$: vi.fn(
       options.recordSnapshots ??
@@ -211,14 +201,15 @@ async function setup(
     ),
   };
   const budgetApi = {
-    cache: createMockDataCache(),
     earlierSeparatedMovements$: vi.fn(() => {
       const { earlier } = options;
       if (earlier === 'error') return throwError(() => new Error('refused'));
       return of(typeof earlier === 'function' ? earlier() : (earlier ?? []));
     }),
     toggleBudgetLineCheck$: vi.fn(() => of({ success: true as const })),
-    toggleTransactionCheck$: vi.fn(() => of({ success: true as const })),
+  };
+  const transactionApi = {
+    toggleCheck$: vi.fn(() => of({ success: true as const })),
   };
   const sheet = {
     open: vi.fn(() =>
@@ -234,16 +225,15 @@ async function setup(
   TestBed.configureTestingModule({
     imports: [ReconcileAccountsDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: LOCALE_ID, useValue: 'fr-CH' },
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: PostHogService, useValue: postHog },
       { provide: AssetApi, useValue: assetApi },
       { provide: BudgetApi, useValue: budgetApi },
+      { provide: TransactionApi, useValue: transactionApi },
       { provide: MatSnackBar, useValue: snackBar },
-      { provide: ReconcileSheet, useValue: sheet },
+      { provide: ResponsiveSheet, useValue: sheet },
       {
         provide: UserSettingsStore,
         useValue: {
@@ -254,16 +244,22 @@ async function setup(
       },
     ],
   });
+  // What the opening read leaves behind.
+  TestBed.inject(MoneyCache).set(
+    ['assets', 'net-worth'],
+    netWorthResponse(options.separated ?? []).data,
+  );
   const fixture = TestBed.createComponent(ReconcileAccountsDialog);
   fixture.detectChanges();
   await fixture.whenStable();
   const host = fixture.nativeElement as HTMLElement;
 
-  // A macrotask first, so a settled write has run its continuation.
+  // Macrotasks and not whenStable(), which waits for a read a test holds back.
   const render = async () => {
     await new Promise((settle) => setTimeout(settle));
     fixture.detectChanges();
-    await fixture.whenStable();
+    await new Promise((settle) => setTimeout(settle));
+    fixture.detectChanges();
   };
   const byTestId = <T extends HTMLElement = HTMLElement>(id: string) =>
     host.querySelector<T>(`[data-testid="${id}"]`);
@@ -284,6 +280,7 @@ async function setup(
   };
 
   return {
+    setChecked,
     fixture,
     host,
     dialogRef,
@@ -295,6 +292,7 @@ async function setup(
     postHog,
     assetApi,
     budgetApi,
+    transactionApi,
     snackBar,
     sheet,
     backdropClick,
@@ -735,8 +733,9 @@ describe('ReconcileAccountsDialog', () => {
       ]);
 
       await view.click(view.allByTestId('reconcile-suggestion')[1]);
-      expect(view.data.checkItem).toHaveBeenCalledWith(
+      expect(view.setChecked).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'transaction', id: 'tx-essence' }),
+        true,
       );
       // The page applies the check: its figures move.
       view.realized.set({ ...REALIZED, balance: 990 });
@@ -762,14 +761,14 @@ describe('ReconcileAccountsDialog', () => {
       const view = await setup({
         realized: { ...REALIZED, balance: 1050 },
         ledger: { budgetLines: [ASSURANCE], transactions: [ESSENCE] },
-        checkItem: vi.fn(() => new Promise<void>(() => undefined)),
+        setChecked: vi.fn(() => new Promise<void>(() => undefined)),
       });
       await compare(view, '950');
 
       await view.click(view.allByTestId('reconcile-suggestion')[1]);
       await view.click(view.allByTestId('reconcile-suggestion')[1]);
 
-      expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+      expect(view.setChecked).toHaveBeenCalledTimes(1);
     });
 
     // Pulpe 1 050, the accounts 900: two checks of 60 and 40
@@ -814,7 +813,7 @@ describe('ReconcileAccountsDialog', () => {
       });
       await view.render();
 
-      expect(view.data.checkItem).toHaveBeenCalledTimes(2);
+      expect(view.setChecked).toHaveBeenCalledTimes(2);
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
         `${money(50, 'CHF')} de moins`,
       );
@@ -866,9 +865,11 @@ describe('ReconcileAccountsDialog', () => {
           balance: 1050,
         };
         const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
-        const toggle = (isChecked: boolean) =>
-          vi.fn(async ({ id }: { id: string }) => {
-            if (options.refuse) return;
+        const view = await setup({
+          realized: { ...REALIZED, balance: state.balance },
+          ledger: { budgetLines: [], transactions: state.transactions },
+          setChecked: async ({ id }, isChecked) => {
+            if (options.refuse) return { status: 'failed', reason: 'Refusé' };
             const item = state.transactions.find((t) => t.id === id)!;
             state.transactions = state.transactions.map((t) =>
               t.id === id
@@ -881,12 +882,8 @@ describe('ReconcileAccountsDialog', () => {
               budgetLines: [],
               transactions: state.transactions,
             });
-          });
-        const view = await setup({
-          realized: { ...REALIZED, balance: state.balance },
-          ledger: { budgetLines: [], transactions: state.transactions },
-          checkItem: toggle(true),
-          uncheckItem: toggle(false),
+            return { status: 'applied' };
+          },
           payDayOfMonth: options.payDayOfMonth,
         });
         holder.view = view;
@@ -913,7 +910,7 @@ describe('ReconcileAccountsDialog', () => {
 
         await tap(view, 'Essence');
 
-        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(view.setChecked).toHaveBeenCalledTimes(1);
         expect(rows(view)[place]).toEqual({ name: 'Essence', checked: 'true' });
         expect(view.byTestId('reconcile-found')?.textContent).toContain(
           `${money(60, 'CHF')} trouvés`,
@@ -926,8 +923,9 @@ describe('ReconcileAccountsDialog', () => {
 
         await tap(view, 'Essence');
 
-        expect(view.data.uncheckItem).toHaveBeenCalledTimes(1);
-        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(
+          view.setChecked.mock.calls.map(([, isChecked]) => isChecked),
+        ).toEqual([true, false]);
         expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
           'false',
         );
@@ -943,7 +941,7 @@ describe('ReconcileAccountsDialog', () => {
         });
 
         expect(view.host.textContent).not.toContain('Loyer');
-        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+        expect(view.setChecked).not.toHaveBeenCalled();
       });
 
       it('should stay on the list at a gap of 0, then end matched on the explicit button (CA8, CA9)', async () => {
@@ -1036,7 +1034,7 @@ describe('ReconcileAccountsDialog', () => {
 
         await tap(view, 'Essence');
 
-        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(view.setChecked).toHaveBeenCalledTimes(1);
         expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
           'false',
         );
@@ -1054,7 +1052,7 @@ describe('ReconcileAccountsDialog', () => {
 
         view.byTestId('reconcile-close-button')?.click();
 
-        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+        expect(view.setChecked).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -1485,10 +1483,13 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.sheet.open).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          accounts: [CHANTIER, COMMUN],
-          chosenIds: [],
+          ariaLabel: 'Comptes séparés',
+          data: {
+            accounts: [CHANTIER, COMMUN],
+            chosenIds: [],
+            currency: 'CHF',
+          },
         }),
-        'Comptes séparés',
         expect.anything(),
       );
       expect(view.byTestId('reconcile-at-bank')?.textContent).toContain(
@@ -1536,7 +1537,7 @@ describe('ReconcileAccountsDialog', () => {
           transactions: [],
           separatedAccounts: sections(),
         },
-        checkItem: vi.fn(() => firstValueFrom(pointing)),
+        setChecked: vi.fn(() => firstValueFrom(pointing)),
       });
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '22000');
@@ -1570,7 +1571,7 @@ describe('ReconcileAccountsDialog', () => {
             latestValue: pointing.done ? 17_000 : 20_000,
           },
         ],
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           pointing.done = true;
           holder.view?.ledger.set({
             budgetLines: [],
@@ -1591,8 +1592,9 @@ describe('ReconcileAccountsDialog', () => {
 
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-      expect(view.data.checkItem).toHaveBeenCalledWith(
+      expect(view.setChecked).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'transaction', id: 'tx-carreleur' }),
+        true,
       );
       expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
@@ -1632,7 +1634,7 @@ describe('ReconcileAccountsDialog', () => {
         sheetAnswer: [CHANTIER.id],
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           holder.view?.ledger.set({
             budgetLines: [],
             transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
@@ -1675,7 +1677,7 @@ describe('ReconcileAccountsDialog', () => {
         sheetAnswers: [[CHANTIER.id], [CHANTIER.id]],
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           holder.view?.ledger.set({
             budgetLines: [],
             transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
@@ -1712,7 +1714,7 @@ describe('ReconcileAccountsDialog', () => {
         sheetAnswers: [[CHANTIER.id], [CHANTIER.id]],
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           holder.view?.ledger.set({
             budgetLines: [],
             transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
@@ -1773,7 +1775,7 @@ describe('ReconcileAccountsDialog', () => {
         sheetAnswers: [[CHANTIER.id], [], [CHANTIER.id]],
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           holder.view?.ledger.set({
             budgetLines: [],
             transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
@@ -1823,7 +1825,7 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         reread: () => (read.dropped ? [] : [CHANTIER]),
-        checkItem: vi.fn(async () => {
+        setChecked: vi.fn(async () => {
           read.dropped = true;
         }),
       });
@@ -1935,20 +1937,22 @@ describe('ReconcileAccountsDialog', () => {
       ).toBe('Voir les autres raisons');
       expect(view.sheet.open).toHaveBeenCalledExactlyOnceWith(
         ReconcileReasonsSheet,
-        {
-          gap: 3100,
-          currency: 'CHF',
-          hasOwe: false,
-          partlySpent: {
-            id: GROCERIES.id,
-            name: 'Courses',
-            amount: 600,
-            spent: 200,
-            left: 400,
+        expect.objectContaining({
+          ariaLabel: 'Autres raisons',
+          data: {
+            gap: 3100,
+            currency: 'CHF',
+            hasOwe: false,
+            partlySpent: {
+              id: GROCERIES.id,
+              name: 'Courses',
+              amount: 600,
+              spent: 200,
+              left: 400,
+            },
+            note: { before: 900, after: 4000 },
           },
-          note: { before: 900, after: 4000 },
-        },
-        'Autres raisons',
+        }),
         expect.anything(),
       );
     });
@@ -2328,12 +2332,12 @@ describe('ReconcileAccountsDialog', () => {
         await view.click(view.byTestId('reconcile-add-account-button'));
 
         // The add sheet is a double here: what it is handed is what it lists.
-        const [, sheetData] = view.sheet.open.mock.calls.at(-1) as unknown as [
+        const [, { data }] = view.sheet.open.mock.calls.at(-1) as unknown as [
           unknown,
-          AddAccountSheetData,
+          { data: AddAccountSheetData },
         ];
         expect(
-          sheetData.groups.flatMap((group) =>
+          data.groups.flatMap((group) =>
             group.items.map((asset) => asset.name),
           ),
         ).toEqual(offered);
@@ -2371,6 +2375,7 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.snackBar.open).toHaveBeenCalledWith(
         "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
         'Fermer',
+        {},
       );
       expect(view.postHog.captureEvent).toHaveBeenCalledWith(
         'account_reconciliation_completed',
@@ -2497,57 +2502,35 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       });
 
-      it('should keep the values of the last read when an earlier one answers after it', async () => {
-        const HELD_COMMUN = { ...COMMUN, holdingAccountId: POSTFINANCE.id };
+      it('should serve a second balance from the read already out', async () => {
         const view = await setup({
           accounts: [PRO, POSTFINANCE],
-          separated: [CHANTIER, HELD_COMMUN],
+          separated: [
+            CHANTIER,
+            { ...COMMUN, holdingAccountId: POSTFINANCE.id },
+          ],
           realized: pointed,
         });
-        const answer = (assets: Asset[]) => ({
-          success: true as const,
-          data: {
-            totals: {
-              baseCurrency: 'CHF' as const,
-              gross: 0,
-              debts: 0,
-              net: 0,
-              incomplete: false,
-            },
-            categories: [],
-            assets,
-            rates: {},
-          },
-        });
-        const first = new Subject<ReturnType<typeof answer>>();
-        const second = new Subject<ReturnType<typeof answer>>();
-        view.assetApi.getNetWorth$
-          .mockImplementationOnce(
-            () =>
-              first as unknown as ReturnType<typeof view.assetApi.getNetWorth$>,
-          )
-          .mockImplementationOnce(
-            () =>
-              second as unknown as ReturnType<
-                typeof view.assetApi.getNetWorth$
-              >,
-          );
+        const read = new Subject<ReturnType<typeof netWorthResponse>>();
+        view.assetApi.getNetWorth$.mockReturnValueOnce(read);
 
         await view.type(view.allByTestId('reconcile-amount-input')[0], '25000');
         await view.type(view.allByTestId('reconcile-amount-input')[1], '3000');
-        second.next(
-          answer([
+        read.next(
+          netWorthResponse([
             { ...CHANTIER, latestValue: 17_000 },
-            { ...HELD_COMMUN, latestValue: 2_000 },
+            {
+              ...COMMUN,
+              holdingAccountId: POSTFINANCE.id,
+              latestValue: 2_000,
+            },
           ]),
         );
-        second.complete();
-        await view.fixture.whenStable();
-        first.next(answer([{ ...CHANTIER, latestValue: 20_000 }, HELD_COMMUN]));
-        first.complete();
-        await view.fixture.whenStable();
+        read.complete();
+        await view.render();
         await view.click(view.byTestId('reconcile-next-button'));
 
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
         expect(text(view, 'reconcile-deduction')).toContain('17’000');
       });
 
@@ -2673,8 +2656,9 @@ describe('ReconcileAccountsDialog', () => {
 
         expect(view.sheet.open).toHaveBeenCalledWith(
           expect.anything(),
-          expect.objectContaining({ chosenIds: [CHANTIER.id] }),
-          expect.anything(),
+          expect.objectContaining({
+            data: expect.objectContaining({ chosenIds: [CHANTIER.id] }),
+          }),
           expect.anything(),
         );
         expect(chosen(view)).toBeUndefined();
@@ -2868,22 +2852,20 @@ describe('ReconcileAccountsDialog', () => {
           ],
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+        view.transactionApi.toggleCheck$.mockImplementation(() => {
           pointing.done = true;
           return of({ success: true as const });
         });
         await compare(view, '22000');
+        const checked = vi.spyOn(TestBed.inject(MoneyCache), 'checked');
 
         await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
+        expect(view.transactionApi.toggleCheck$).toHaveBeenCalledWith(
           'tx-carreleur',
         );
-        expect(view.data.checkItem).not.toHaveBeenCalled();
-        expect(view.budgetApi.cache.invalidate).toHaveBeenCalledWith([
-          'budget',
-          'details',
-        ]);
+        expect(view.setChecked).not.toHaveBeenCalled();
+        expect(checked).toHaveBeenCalledOnce();
         expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
           2,
         );
@@ -2900,7 +2882,7 @@ describe('ReconcileAccountsDialog', () => {
           earlier: withCarreleur,
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockReturnValue(
+        view.transactionApi.toggleCheck$.mockReturnValue(
           throwError(() => new ApiError('refused', undefined, 429, undefined)),
         );
         await compare(view, '22000');
@@ -2933,7 +2915,7 @@ describe('ReconcileAccountsDialog', () => {
           ],
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+        view.transactionApi.toggleCheck$.mockImplementation(() => {
           state.checked = !state.checked;
           return of({ success: true as const });
         });
@@ -2952,7 +2934,7 @@ describe('ReconcileAccountsDialog', () => {
 
         await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledTimes(2);
+        expect(view.transactionApi.toggleCheck$).toHaveBeenCalledTimes(2);
         expect(
           view
             .allByTestId('reconcile-suggestion')[0]
@@ -2975,7 +2957,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledWith(
           'line-peinture',
         );
-        expect(view.budgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+        expect(view.transactionApi.toggleCheck$).not.toHaveBeenCalled();
       });
 
       it('should show no earlier row, and block nothing, when the read fails', async () => {

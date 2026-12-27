@@ -1,19 +1,15 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { EditTransactionForm } from './edit-transaction-form';
 import { type TransactionUpdate } from 'pulpe-shared';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { createMockTransaction } from '@app/testing/mock-factories';
 import { provideLocale } from '@core/locale';
 import { StorageService } from '@core/storage/storage.service';
-import { Logger } from '@core/logging/logger';
 import { CurrencyConverterService } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   CHANTIER_DUPONT,
@@ -33,22 +29,14 @@ import type {
   Transaction,
 } from 'pulpe-shared';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { endOfMonth, startOfMonth } from 'date-fns';
 
 const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
 
 const mockStorageService: Partial<StorageService> = {
   get: () => null,
-  getString: () => null,
   set: vi.fn(),
-  setString: vi.fn(),
   remove: vi.fn(),
-};
-
-const mockLogger = {
-  info: vi.fn(),
-  debug: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
 };
 
 describe('EditTransactionForm', () => {
@@ -66,49 +54,21 @@ describe('EditTransactionForm', () => {
     await TestBed.configureTestingModule({
       imports: [EditTransactionForm],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideLocale(),
         { provide: StorageService, useValue: mockStorageService },
-        { provide: Logger, useValue: mockLogger },
         { provide: CurrencyConverterService, useValue: converter },
         { provide: TagStore, useValue: createMockTagStore() },
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(EditTransactionForm);
+    fixture = createForm();
     component = fixture.componentInstance;
-    setTestInput(component.transaction, makeTransaction());
+    fixture.componentRef.setInput('transaction', makeTransaction());
     fixture.detectChanges();
   });
 
-  describe('Component Structure', () => {
-    it('should have required properties defined', () => {
-      expect(component.transaction).toBeDefined();
-      expect(typeof component.transaction).toBe('function');
-
-      expect(component.updateTransaction).toBeDefined();
-      expect(typeof component.updateTransaction.emit).toBe('function');
-      expect(component.cancelEdit).toBeDefined();
-      expect(typeof component.cancelEdit.emit).toBe('function');
-
-      expect(component.isUpdating).toBeDefined();
-      expect(typeof component.isUpdating).toBe('function');
-      expect(component.isUpdating()).toBe(false);
-    });
-
-    it('should expose transactionForm signal-form', () => {
-      const tf = component['transactionForm'];
-      expect(tf).toBeDefined();
-      expect(tf.name).toBeDefined();
-      expect(tf.money).toBeDefined();
-      expect(tf.kind).toBeDefined();
-      expect(tf.transactionDate).toBeDefined();
-      expect(tf.tagIds).toBeDefined();
-    });
-
+  describe('Field Validators', () => {
     it('should have proper field validators', () => {
       component['model'].update((m) => ({ ...m, name: '' }));
       expect(
@@ -177,7 +137,7 @@ describe('EditTransactionForm', () => {
         kind: 'expense',
         tagIds: [TAG_ID],
       });
-      setTestInput(component.transaction, tx);
+      fixture.componentRef.setInput('transaction', tx);
       fixture.detectChanges();
 
       expect(component['model']().name).toBe('Loyer');
@@ -191,8 +151,8 @@ describe('EditTransactionForm', () => {
     const GOAL_ID = '00000000-0000-4000-8000-0000000000a1';
 
     it('should link an active source to its goal without offering to change it', () => {
-      setTestInput(
-        component.transaction,
+      fixture.componentRef.setInput(
+        'transaction',
         makeTransaction({
           kind: 'income',
           sourceSavingsGoalId: GOAL_ID,
@@ -216,8 +176,8 @@ describe('EditTransactionForm', () => {
     });
 
     it('should keep a broken source static and free of any link', () => {
-      setTestInput(
-        component.transaction,
+      fixture.componentRef.setInput(
+        'transaction',
         makeTransaction({
           kind: 'income',
           sourceSavingsGoalId: null,
@@ -237,7 +197,10 @@ describe('EditTransactionForm', () => {
 
   describe('Form Submission', () => {
     beforeEach(() => {
-      setTestInput(component.transaction, makeTransaction({ amount: 10 }));
+      fixture.componentRef.setInput(
+        'transaction',
+        makeTransaction({ amount: 10 }),
+      );
       fixture.detectChanges();
     });
 
@@ -275,17 +238,54 @@ describe('EditTransactionForm', () => {
       expect(component.isUpdating()).toBe(false);
     });
 
-    it('should not submit when form is invalid', async () => {
+    it('should send the whole edited transaction', async () => {
+      const converter = TestBed.inject(CurrencyConverterService) as unknown as {
+        convertWithMetadata: ReturnType<typeof vi.fn>;
+      };
+      converter.convertWithMetadata.mockResolvedValue({
+        convertedAmount: 100,
+        metadata: null,
+      });
+      fixture.componentRef.setInput('minDate', new Date(2024, 0, 1));
+      fixture.componentRef.setInput('maxDate', new Date(2024, 0, 31));
+      fixture.detectChanges();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: '  Consultation  ',
+        money: { ...m.money, amount: 100 },
+        kind: 'income',
+        transactionDate: new Date(2024, 0, 15),
+        tagIds: [TAG_ID],
       }));
+      const sent = vi.fn<(update: TransactionUpdate) => void>();
+      component.updateTransaction.subscribe(sent);
 
-      const initialLoadingState = component.isUpdating();
       await component.onSubmit();
 
-      expect(component.isUpdating()).toBe(initialLoadingState);
+      expect(sent.mock.calls).toEqual([
+        [
+          {
+            name: 'Consultation',
+            amount: 100,
+            kind: 'income',
+            transactionDate: expect.stringMatching(/^2024-01-15T00:00:00/),
+            tagIds: [TAG_ID],
+          },
+        ],
+      ]);
+    });
+
+    it.each([
+      ['blank', '   '],
+      ['too long', 'a'.repeat(101)],
+    ])('should send nothing for a %s name', async (_case, name) => {
+      component['model'].update((m) => ({ ...m, name }));
+      const sent = vi.fn<(update: TransactionUpdate) => void>();
+      component.updateTransaction.subscribe(sent);
+
+      await component.onSubmit();
+
+      expect(sent).not.toHaveBeenCalled();
     });
 
     it('should not submit when already updating', async () => {
@@ -324,40 +324,16 @@ describe('EditTransactionForm', () => {
 
   describe('Date Constraints', () => {
     beforeEach(() => {
-      setTestInput(component.transaction, makeTransaction());
+      fixture.componentRef.setInput('transaction', makeTransaction());
       fixture.detectChanges();
-    });
-
-    it('should default to current month bounds', () => {
-      const now = new Date();
-      component['model'].update((m) => ({ ...m, transactionDate: now }));
-
-      expect(
-        component['transactionForm']
-          .transactionDate()
-          .errors()
-          .some((e) => e.kind === 'dateOutOfRange'),
-      ).toBe(false);
-    });
-
-    it('should reject dates outside current month when no custom bounds', () => {
-      const lastYear = new Date(new Date().getFullYear() - 1, 0, 15);
-      component['model'].update((m) => ({ ...m, transactionDate: lastYear }));
-
-      expect(
-        component['transactionForm']
-          .transactionDate()
-          .errors()
-          .some((e) => e.kind === 'dateOutOfRange'),
-      ).toBe(true);
     });
 
     it('should validate against custom min/max when signal inputs are provided', () => {
       const customMin = new Date(2024, 0, 1);
       const customMax = new Date(2024, 0, 31);
 
-      setTestInput(component.minDateInput, customMin);
-      setTestInput(component.maxDateInput, customMax);
+      fixture.componentRef.setInput('minDate', customMin);
+      fixture.componentRef.setInput('maxDate', customMax);
 
       component['model'].update((m) => ({
         ...m,
@@ -383,8 +359,8 @@ describe('EditTransactionForm', () => {
     });
 
     it('should re-validate when bounds change (signal-forms tracks signals natively)', () => {
-      setTestInput(component.minDateInput, new Date(2024, 0, 1));
-      setTestInput(component.maxDateInput, new Date(2024, 0, 31));
+      fixture.componentRef.setInput('minDate', new Date(2024, 0, 1));
+      fixture.componentRef.setInput('maxDate', new Date(2024, 0, 31));
 
       component['model'].update((m) => ({
         ...m,
@@ -397,8 +373,8 @@ describe('EditTransactionForm', () => {
           .some((e) => e.kind === 'dateOutOfRange'),
       ).toBe(false);
 
-      setTestInput(component.minDateInput, new Date(2024, 1, 1));
-      setTestInput(component.maxDateInput, new Date(2024, 1, 29));
+      fixture.componentRef.setInput('minDate', new Date(2024, 1, 1));
+      fixture.componentRef.setInput('maxDate', new Date(2024, 1, 29));
 
       expect(
         component['transactionForm']
@@ -406,47 +382,6 @@ describe('EditTransactionForm', () => {
           .errors()
           .some((e) => e.kind === 'dateOutOfRange'),
       ).toBe(true);
-    });
-  });
-
-  describe('hiddenFields', () => {
-    it('should default to empty array (no hidden fields)', () => {
-      expect(component.hiddenFields()).toEqual([]);
-      expect(component['isFieldHidden']('kind')).toBe(false);
-      expect(component['isFieldHidden']('tags')).toBe(false);
-    });
-
-    it('should still emit original values for hidden fields on submit', async () => {
-      const converter = TestBed.inject(CurrencyConverterService) as unknown as {
-        convertWithMetadata: ReturnType<typeof vi.fn>;
-      };
-      converter.convertWithMetadata.mockResolvedValue({
-        convertedAmount: 100,
-        metadata: null,
-      });
-
-      setTestInput(component.transaction, makeTransaction({ amount: 10 }));
-      fixture.detectChanges();
-
-      component['model'].update((m) => ({
-        ...m,
-        name: 'Test',
-        money: { ...m.money, amount: 100 },
-        kind: 'expense',
-        transactionDate: new Date(),
-        tagIds: [TAG_ID],
-      }));
-
-      let emittedData: TransactionUpdate | undefined;
-      component.updateTransaction.subscribe((data) => {
-        emittedData = data;
-      });
-
-      await component.onSubmit();
-
-      expect(emittedData).toBeDefined();
-      expect(emittedData!.kind).toBe('expense');
-      expect(emittedData!.tagIds).toEqual([TAG_ID]);
     });
   });
 });
@@ -460,22 +395,22 @@ interface ConverterMock {
   convertWithMetadata: ReturnType<typeof vi.fn>;
 }
 
-function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
-    id: 'tx-1',
-    budgetId: 'b-1',
-    budgetLineId: null,
+/** The dialog always gives the budget period; the current month stands for it here. */
+function createForm() {
+  const fixture = TestBed.createComponent(EditTransactionForm);
+  const now = new Date();
+  fixture.componentRef.setInput('minDate', startOfMonth(now));
+  fixture.componentRef.setInput('maxDate', endOfMonth(now));
+  return fixture;
+}
+
+const makeTransaction = (overrides: Partial<Transaction> = {}) =>
+  createMockTransaction({
     name: 'Loyer',
     amount: 1200,
-    kind: 'expense',
     transactionDate: new Date().toISOString(),
-    tagIds: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    checkedAt: null,
     ...overrides,
-  } as Transaction;
-}
+  });
 
 function configureForm({ userCurrency }: { userCurrency: SupportedCurrency }) {
   const settings: SettingsMock = {
@@ -493,18 +428,14 @@ function configureForm({ userCurrency }: { userCurrency: SupportedCurrency }) {
   TestBed.configureTestingModule({
     imports: [EditTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
-      provideAnimationsAsync(),
       ...provideLocale(),
       { provide: StorageService, useValue: mockStorageService },
-      { provide: Logger, useValue: mockLogger },
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
     ],
   });
 
-  const fixture = TestBed.createComponent(EditTransactionForm);
+  const fixture = createForm();
   const component = fixture.componentInstance;
   return { fixture, component, converter, settings };
 }
@@ -517,8 +448,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         originalAmount: 100,
         originalCurrency: 'EUR',
@@ -536,7 +467,10 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(component.transaction, makeTransaction({ amount: 200 }));
+    fixture.componentRef.setInput(
+      'transaction',
+      makeTransaction({ amount: 200 }),
+    );
     fixture.detectChanges();
 
     expect(component['showCurrencySelector']()).toBe(false);
@@ -547,8 +481,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         originalAmount: 200,
         originalCurrency: 'CHF',
@@ -566,8 +500,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         amount: 120,
         originalAmount: 100,
@@ -586,8 +520,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         amount: 120,
         originalAmount: 100,
@@ -638,8 +572,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({ amount: 200, name: 'Loyer' }),
     );
     fixture.detectChanges();
@@ -679,8 +613,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         amount: 120,
         originalAmount: 100,
@@ -713,8 +647,8 @@ describe('EditTransactionForm — currency edit rules', () => {
       userCurrency: 'CHF',
     });
 
-    setTestInput(
-      component.transaction,
+    fixture.componentRef.setInput(
+      'transaction',
       makeTransaction({
         name: 'Original Name',
         amount: 100,
@@ -755,13 +689,9 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     await TestBed.configureTestingModule({
       imports: [EditTransactionForm],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        provideAnimationsAsync(),
         provideRouter([]),
         ...provideLocale(),
         { provide: StorageService, useValue: mockStorageService },
-        { provide: Logger, useValue: mockLogger },
         {
           provide: CurrencyConverterService,
           useValue: {
@@ -775,7 +705,6 @@ describe('EditTransactionForm account field (PUL-378)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -785,8 +714,8 @@ describe('EditTransactionForm account field (PUL-378)', () => {
         },
       ],
     }).compileComponents();
-    const fixture = TestBed.createComponent(EditTransactionForm);
-    setTestInput(fixture.componentInstance.transaction, transaction);
+    const fixture = createForm();
+    fixture.componentRef.setInput('transaction', transaction);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();

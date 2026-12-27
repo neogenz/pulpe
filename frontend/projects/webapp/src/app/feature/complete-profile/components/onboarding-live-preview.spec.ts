@@ -1,11 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 
 import { OnboardingLivePreview } from './onboarding-live-preview';
 
@@ -15,11 +10,6 @@ describe('OnboardingLivePreview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OnboardingLivePreview],
-      providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
   });
 
@@ -36,14 +26,13 @@ describe('OnboardingLivePreview', () => {
     );
 
     fixture = TestBed.createComponent(OnboardingLivePreview);
-    const component = fixture.componentInstance;
-    setTestInput(component.firstName, 'Maxime');
-    setTestInput(component.monthlyIncome, 5000);
-    setTestInput(component.payDayOfMonth, 3);
-    setTestInput(component.currencyCode, 'CHF');
-    setTestInput(component.currencyFlag, '🇨🇭');
-    setTestInput(component.monthLabel, 'août');
-    setTestInput(component.isReady, true);
+    fixture.componentRef.setInput('firstName', 'Maxime');
+    fixture.componentRef.setInput('monthlyIncome', 5000);
+    fixture.componentRef.setInput('payDayOfMonth', 3);
+    fixture.componentRef.setInput('currencyCode', 'CHF');
+    fixture.componentRef.setInput('currencyFlag', '🇨🇭');
+    fixture.componentRef.setInput('monthLabel', 'août');
+    fixture.componentRef.setInput('isReady', true);
     fixture.detectChanges();
   }
 

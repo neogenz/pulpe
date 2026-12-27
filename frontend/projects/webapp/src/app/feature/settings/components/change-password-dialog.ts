@@ -1,38 +1,27 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, inject, signal } from '@angular/core';
+import { form, FormRoot, minLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { AuthSessionService, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthSessionService } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { MatDivider } from '@angular/material/divider';
 import { ErrorAlert } from '@ui/error-alert';
-import { changePasswordFormSchema } from './change-password-dialog.schema';
+import { SecretField } from '@ui/secret-field';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-change-password-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
     LoadingButton,
     MatDivider,
     ErrorAlert,
+    SecretField,
     TranslocoPipe,
   ],
   template: `
@@ -50,45 +39,21 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
         data-testid="change-password-error"
       />
 
-      <form
-        id="change-password-form"
-        [formGroup]="passwordForm"
-        (ngSubmit)="onSubmit()"
-      >
+      <form id="change-password-form" [formRoot]="passwordForm">
         <!-- Section: Ancien mot de passe -->
-        <mat-form-field
-          appearance="outline"
-          class="w-full mb-4"
+        <pulpe-secret-field
+          class="mb-4"
+          [field]="passwordForm.currentPassword"
+          [label]="'settings.currentPassword' | transloco"
+          [toggleLabel]="'settings.showPassword' | transloco"
+          [errors]="{
+            required: 'settings.currentPasswordRequired' | transloco,
+          }"
+          (input)="clearError()"
+          autocomplete="current-password"
           subscriptSizing="dynamic"
-        >
-          <mat-label>{{ 'settings.currentPassword' | transloco }}</mat-label>
-          <input
-            matInput
-            [type]="isCurrentPasswordHidden() ? 'password' : 'text'"
-            formControlName="currentPassword"
-            autocomplete="current-password"
-            data-testid="current-password-input"
-            (input)="clearError()"
-          />
-          <mat-icon matPrefix>lock</mat-icon>
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="isCurrentPasswordHidden.set(!isCurrentPasswordHidden())"
-            [attr.aria-label]="showPasswordLabel"
-            [attr.aria-pressed]="!isCurrentPasswordHidden()"
-          >
-            <mat-icon>{{
-              isCurrentPasswordHidden() ? 'visibility_off' : 'visibility'
-            }}</mat-icon>
-          </button>
-          @if (passwordForm.get('currentPassword')?.hasError('required')) {
-            <mat-error>{{
-              'settings.currentPasswordRequired' | transloco
-            }}</mat-error>
-          }
-        </mat-form-field>
+          testId="current-password-input"
+        />
 
         <h3 class="text-title-medium pt-2!">
           {{ 'settings.newPasswordSection' | transloco }}
@@ -97,52 +62,25 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
 
         <!-- Section: Nouveau mot de passe -->
         <div class="space-y-4">
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
-            subscriptSizing="dynamic"
-          >
-            <mat-label>{{ 'settings.newPassword' | transloco }}</mat-label>
-            <input
-              matInput
-              [type]="isNewPasswordHidden() ? 'password' : 'text'"
-              formControlName="newPassword"
-              autocomplete="new-password"
-              data-testid="new-password-input"
-              (input)="clearError()"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isNewPasswordHidden.set(!isNewPasswordHidden())"
-              [attr.aria-label]="showPasswordLabel"
-              [attr.aria-pressed]="!isNewPasswordHidden()"
-            >
-              <mat-icon>{{
-                isNewPasswordHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            <mat-hint>{{
+          <pulpe-secret-field
+            [field]="passwordForm.newPassword"
+            [label]="'settings.newPassword' | transloco"
+            [hint]="
               'settings.passwordMinHint'
                 | transloco: { min: PASSWORD_MIN_LENGTH }
-            }}</mat-hint>
-            @if (passwordForm.get('newPassword')?.hasError('required')) {
-              <mat-error>{{
-                'settings.newPasswordRequired' | transloco
-              }}</mat-error>
-            } @else if (
-              passwordForm.get('newPassword')?.hasError('minlength')
-            ) {
-              <mat-error>
-                {{
-                  'settings.passwordMinLengthError'
-                    | transloco: { min: PASSWORD_MIN_LENGTH }
-                }}
-              </mat-error>
-            }
-          </mat-form-field>
+            "
+            [toggleLabel]="'settings.showPassword' | transloco"
+            [errors]="{
+              required: 'settings.newPasswordRequired' | transloco,
+              minLength:
+                'settings.passwordMinLengthError'
+                | transloco: { min: PASSWORD_MIN_LENGTH },
+            }"
+            (input)="clearError()"
+            autocomplete="new-password"
+            subscriptSizing="dynamic"
+            testId="new-password-input"
+          />
         </div>
       </form>
     </mat-dialog-content>
@@ -155,15 +93,14 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
         [fullWidth]="false"
         testId="submit-password-button"
         form="change-password-form"
-        [loading]="isSubmitting()"
-        [disabled]="!isFormValid()"
+        [loading]="passwordForm().submitting()"
+        [disabled]="!passwordForm().valid()"
         [loadingText]="'common.loading' | transloco"
       >
         {{ 'common.confirm' | transloco }}
       </pulpe-loading-button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChangePasswordDialog {
   protected readonly PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
@@ -172,48 +109,26 @@ export class ChangePasswordDialog {
   readonly #dialogRef = inject(MatDialogRef<ChangePasswordDialog>);
   readonly #authSession = inject(AuthSessionService);
   readonly #transloco = inject(TranslocoService);
-  readonly #formBuilder = inject(FormBuilder);
 
-  protected readonly showPasswordLabel = this.#transloco.translate(
-    'settings.showPassword',
-  );
-
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly isCurrentPasswordHidden = signal(true);
-  protected readonly isNewPasswordHidden = signal(true);
 
-  protected readonly passwordForm = this.#formBuilder.nonNullable.group({
-    currentPassword: ['', [Validators.required]],
-    newPassword: [
-      '',
-      [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)],
-    ],
-  });
-
-  readonly #formStatus = toSignal(this.passwordForm.statusChanges, {
-    initialValue: this.passwordForm.status,
-  });
-
-  protected readonly isFormValid = computed(
-    () => this.#formStatus() === 'VALID' && !this.isSubmitting(),
+  protected readonly passwordForm = form(
+    signal({ currentPassword: '', newPassword: '' }),
+    (path) => {
+      required(path.currentPassword);
+      required(path.newPassword);
+      minLength(path.newPassword, PASSWORD_MIN_LENGTH);
+    },
+    { submission: { action: () => this.#changePassword() } },
   );
 
   protected clearError(): void {
     this.errorMessage.set('');
   }
 
-  protected async onSubmit(): Promise<void> {
-    if (!this.isFormValid()) return;
-
-    const parsed = changePasswordFormSchema.safeParse(
-      this.passwordForm.getRawValue(),
-    );
-    if (!parsed.success) return;
-    const { currentPassword, newPassword } = parsed.data;
-
-    this.isSubmitting.set(true);
-    this.errorMessage.set('');
+  async #changePassword(): Promise<void> {
+    const { currentPassword, newPassword } = this.passwordForm().value();
+    this.clearError();
 
     try {
       const verifyResult =
@@ -243,8 +158,6 @@ export class ChangePasswordDialog {
       this.errorMessage.set(
         this.#transloco.translate('settings.changePasswordError'),
       );
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 }

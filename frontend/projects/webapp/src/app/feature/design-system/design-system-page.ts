@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -31,7 +26,6 @@ import { StateCard } from '@ui/state-card/state-card';
     LoadingButton,
     StateCard,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="py-6 space-y-12">
       <!-- Page Header -->

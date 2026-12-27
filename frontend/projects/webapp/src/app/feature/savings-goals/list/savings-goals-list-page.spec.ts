@@ -1,10 +1,7 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiError } from '@core/api/api-error';
-import { TitleDisplay } from '@core/routing';
 import SavingsGoalsListPage from './savings-goals-list-page';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -13,7 +10,6 @@ describe('SavingsGoalsListPage', () => {
   let fixture: ComponentFixture<SavingsGoalsListPage>;
   let component: SavingsGoalsListPage;
   let store: {
-    refresh: ReturnType<typeof vi.fn>;
     addGoal: ReturnType<typeof vi.fn>;
   };
   let dialogs: { openCreate: ReturnType<typeof vi.fn> };
@@ -21,7 +17,6 @@ describe('SavingsGoalsListPage', () => {
 
   beforeEach(async () => {
     store = {
-      refresh: vi.fn(),
       addGoal: vi.fn().mockResolvedValue(undefined),
     };
     dialogs = {
@@ -38,12 +33,9 @@ describe('SavingsGoalsListPage', () => {
     await TestBed.configureTestingModule({
       imports: [SavingsGoalsListPage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: SavingsGoalStore, useValue: store },
         { provide: SavingsGoalsDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: snackBar },
-        { provide: TitleDisplay, useValue: { currentTitle: signal('') } },
       ],
     }).compileComponents();
 

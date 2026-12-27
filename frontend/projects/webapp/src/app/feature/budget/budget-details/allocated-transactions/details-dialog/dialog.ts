@@ -1,9 +1,4 @@
-import {
-  Component,
-  inject,
-  computed,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, computed } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
@@ -15,24 +10,19 @@ import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 import { ROUTES } from '@core/routing';
 import { type BudgetLine, type Transaction } from 'pulpe-shared';
-import {
-  AppCurrencyPipe,
-  CURRENCY_CONFIG,
-  FormatConversionPipe,
-} from '@core/currency';
+import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { TagIndicator } from '@ui/tag-indicator';
 import type { BudgetLineConsumption } from '@core/budget';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
+import { SpreadOccurrencesSection } from '../../spread-occurrences/spread-occurrences-section';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
 import { Amount } from '@ui/amount/amount';
@@ -57,13 +47,12 @@ export interface AllocatedTransactionsDialogResult {
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatTooltipModule,
     MatProgressBarModule,
     AppCurrencyPipe,
     FormatConversionPipe,
     CurrencyConversionBadge,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
     TagIndicator,
     DatePipe,
     DecimalPipe,
@@ -114,7 +103,6 @@ export interface AllocatedTransactionsDialogResult {
               <pulpe-currency-conversion-badge
                 [originalAmount]="data.budgetLine.originalAmount"
                 [originalCurrency]="data.budgetLine.originalCurrency"
-                [exchangeRate]="data.budgetLine.exchangeRate"
                 [tooltipText]="data.budgetLine | formatConversion"
               />
             </div>
@@ -218,7 +206,6 @@ export interface AllocatedTransactionsDialogResult {
                   <pulpe-currency-conversion-badge
                     [originalAmount]="tx.originalAmount"
                     [originalCurrency]="tx.originalCurrency"
-                    [exchangeRate]="tx.exchangeRate"
                     [tooltipText]="tx | formatConversion"
                   />
                 </span>
@@ -278,24 +265,7 @@ export interface AllocatedTransactionsDialogResult {
               }}
             </h3>
           </div>
-          @if (store.isSpreadOccurrencesLoading()) {
-            <div class="flex justify-center py-4">
-              <mat-spinner diameter="28" />
-            </div>
-          } @else if (store.spreadOccurrencesError()) {
-            <p class="text-body-small text-on-surface-variant">
-              {{ 'budgetLine.spread.loadError' | transloco }}
-            </p>
-          } @else {
-            <pulpe-spread-occurrences-list
-              [occurrences]="spreadOccurrences()"
-              [tracker]="spreadTracker()"
-              [currency]="currency()"
-              [locale]="locale()"
-              [isCurrentPeriod]="isCurrentPeriod()"
-              density="compact"
-            />
-          }
+          <pulpe-spread-occurrences-section />
         }
       </div>
     </mat-dialog-content>
@@ -323,7 +293,6 @@ export interface AllocatedTransactionsDialogResult {
       --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllocatedTransactionsDialog {
   readonly #userSettings = inject(UserSettingsStore);
@@ -331,11 +300,6 @@ export class AllocatedTransactionsDialog {
   readonly #router = inject(Router);
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for spread month names — NOT numberLocale
-  // (de-CH), which would render the months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
-  );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
@@ -379,13 +343,6 @@ export class AllocatedTransactionsDialog {
       return name ? { id, name } : null;
     },
   );
-
-  // PUL-17 — spread occurrences/tracker derived once in the store (single source
-  // for every detail surface); thin aliases for the template. The caller
-  // (budget-items-container) sets the spreadGroupId on open so the resource loads.
-  protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
-  protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   close(): void {
     this.#dialogRef.close();

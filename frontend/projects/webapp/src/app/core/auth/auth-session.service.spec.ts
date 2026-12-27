@@ -8,7 +8,7 @@ import {
   type Mock,
 } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import {
   AuthRetryableFetchError,
   type AuthChangeEvent,
@@ -17,22 +17,21 @@ import {
 } from '@supabase/supabase-js';
 import { Router } from '@angular/router';
 import { AuthSessionService } from './auth-session.service';
-import { AuthStore } from './auth-store';
+import { AuthStore, type AuthSessionState } from './auth-store';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { Logger } from '../logging/logger';
 import { AuthErrorLocalizer } from './auth-error-localizer';
-import { SCHEDULED_DELETION_PARAMS } from './auth-constants';
 import { type E2EWindow } from './e2e-window';
-import { AuthCleanupService } from './auth-cleanup.service';
+import { OPEN_LOGIN_PAGE } from './open-login-page';
 import { SUPABASE_CLIENT_FACTORY } from './supabase-client-factory';
 import { PostHogService } from '../analytics/posthog';
+import { ClientKeyService } from '../encryption/client-key.service';
+import { StorageService } from '../storage/storage.service';
 import { ROUTES } from '@core/routing/routes-constants';
-import { DemoModeService } from '../demo/demo-mode.service';
 import {
   createMockSupabaseClient,
   type MockSupabaseClient,
 } from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 const buildJwt = (payload: Record<string, unknown>): string => {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -45,6 +44,7 @@ describe('AuthSessionService', () => {
   let mockAuthStore: {
     set: Mock;
     user: () => User | null;
+    isAuthenticated: () => boolean;
   };
   let mockConfig: Partial<ApplicationConfiguration>;
   let supabaseUrlSignal: ReturnType<typeof signal<string>>;
@@ -55,17 +55,13 @@ describe('AuthSessionService', () => {
     debug: Mock;
   };
   let mockErrorLocalizer: {
-    localizeError: Mock;
     localizeAuthError: Mock;
   };
   let mockSupabaseClient: MockSupabaseClient;
-  let mockCleanup: { performCleanup: Mock };
-  let mockPostHog: { captureEvent: Mock };
-  let mockDemoMode: {
-    isDemoMode: Mock;
-    demoUserEmail: Mock;
-    deactivateDemoMode: Mock;
-  };
+  let mockClientKey: { clearPreservingDeviceTrust: Mock };
+  let mockStorage: { clearAllUserData: Mock };
+  let openLoginPage: Mock;
+  let mockPostHog: { captureEvent: Mock; reset: Mock };
   let mockRouter: { navigate: Mock };
   let mockUserSignal: ReturnType<typeof signal<User | null>>;
 
@@ -99,9 +95,13 @@ describe('AuthSessionService', () => {
 
     mockUserSignal = signal<User | null>(null);
 
+    let phase = 'booting';
     mockAuthStore = {
-      set: vi.fn(),
+      set: vi.fn((state: AuthSessionState) => {
+        phase = state.phase;
+      }),
       user: mockUserSignal.asReadonly(),
+      isAuthenticated: () => phase === 'authenticated',
     };
 
     supabaseUrlSignal = signal('https://test.supabase.co');
@@ -118,36 +118,31 @@ describe('AuthSessionService', () => {
     };
 
     mockErrorLocalizer = {
-      localizeError: vi.fn().mockReturnValue('Erreur localisée'),
       localizeAuthError: vi.fn().mockReturnValue('Erreur localisée'),
     };
 
-    mockCleanup = { performCleanup: vi.fn() };
-    mockPostHog = { captureEvent: vi.fn() };
-    mockDemoMode = {
-      isDemoMode: vi.fn().mockReturnValue(false),
-      demoUserEmail: vi.fn().mockReturnValue(null),
-      deactivateDemoMode: vi.fn(),
-    };
+    mockClientKey = { clearPreservingDeviceTrust: vi.fn() };
+    mockStorage = { clearAllUserData: vi.fn() };
+    openLoginPage = vi.fn();
+    mockPostHog = { captureEvent: vi.fn(), reset: vi.fn() };
     mockRouter = { navigate: vi.fn() };
     mockSupabaseClient = createMockSupabaseClient();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         AuthSessionService,
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: ApplicationConfiguration, useValue: mockConfig },
         { provide: Logger, useValue: mockLogger },
         { provide: AuthErrorLocalizer, useValue: mockErrorLocalizer },
-        { provide: AuthCleanupService, useValue: mockCleanup },
+        { provide: ClientKeyService, useValue: mockClientKey },
+        { provide: StorageService, useValue: mockStorage },
+        { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
         { provide: PostHogService, useValue: mockPostHog },
-        { provide: DemoModeService, useValue: mockDemoMode },
         { provide: Router, useValue: mockRouter },
         {
           provide: SUPABASE_CLIENT_FACTORY,
-          useValue: () => Promise.resolve(mockSupabaseClient),
+          useValue: () => mockSupabaseClient,
         },
       ],
     });
@@ -160,6 +155,14 @@ describe('AuthSessionService', () => {
     delete (window as E2EWindow).__E2E_MOCK_AUTH_STATE__;
     vi.clearAllMocks();
   });
+
+  const expectAccountDataCleared = (times = 1) => {
+    expect(mockClientKey.clearPreservingDeviceTrust).toHaveBeenCalledTimes(
+      times,
+    );
+    expect(mockPostHog.reset).toHaveBeenCalledTimes(times);
+    expect(mockStorage.clearAllUserData).toHaveBeenCalledTimes(times);
+  };
 
   const captureAuthStateChangeCallback = (
     client: MockSupabaseClient,
@@ -201,41 +204,7 @@ describe('AuthSessionService', () => {
     expect(mockSupabaseClient.auth.onAuthStateChange).toHaveBeenCalled();
   });
 
-  it('should clear stale demo mode when restoring a real session', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue('demo@pulpe.app');
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalledOnce();
-  });
-
-  it('should keep demo mode when restoring its matching session', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue(mockSession.user.email);
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    expect(mockDemoMode.deactivateDemoMode).not.toHaveBeenCalled();
-  });
-
-  it('should clear demo mode when no session is restored', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue('demo@pulpe.app');
+  it('should start signed out when no session is restored', async () => {
     mockSupabaseClient.auth.getSession.mockResolvedValue({
       data: { session: null },
       error: null,
@@ -246,7 +215,6 @@ describe('AuthSessionService', () => {
 
     await service.initializeAuthState();
 
-    expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalledOnce();
     expect(mockAuthStore.set).toHaveBeenCalledWith({
       phase: 'unauthenticated',
     });
@@ -276,42 +244,52 @@ describe('AuthSessionService', () => {
     expect(mockSupabaseClient.auth.onAuthStateChange).not.toHaveBeenCalled();
   });
 
-  it('should sign out and navigate to login with scheduled-deletion params on SIGNED_IN with scheduledDeletionAt', async () => {
-    const deletionDate = '2026-02-26T00:00:00Z';
-    const sessionWithDeletion: Session = {
-      ...mockSession,
-      user: {
-        ...mockSession.user,
-        app_metadata: { scheduledDeletionAt: deletionDate },
-      },
-    };
+  it.each([
+    ['open the login page with the reason and date', true],
+    ['stay on the login page, which shows the message itself,', false],
+  ])(
+    'should %s when the account is scheduled for deletion',
+    async (_what, signedIn) => {
+      const deletionDate = '2026-02-26T00:00:00Z';
+      const sessionWithDeletion: Session = {
+        ...mockSession,
+        user: {
+          ...mockSession.user,
+          app_metadata: { scheduledDeletionAt: deletionDate },
+        },
+      };
 
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.signOut.mockResolvedValue({ error: null });
+      mockSupabaseClient.auth.getSession.mockResolvedValue({
+        data: { session: signedIn ? mockSession : null },
+        error: null,
+      });
+      mockSupabaseClient.auth.signOut.mockResolvedValue({ error: null });
 
-    const callback = captureAuthStateChangeCallback(mockSupabaseClient);
+      const callback = captureAuthStateChangeCallback(mockSupabaseClient);
 
-    await service.initializeAuthState();
+      await service.initializeAuthState();
 
-    callback('SIGNED_IN', sessionWithDeletion);
+      callback('SIGNED_IN', sessionWithDeletion);
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(mockLogger.warn).toHaveBeenCalledWith(
-      'User account scheduled for deletion detected, signing out',
-      { userId: sessionWithDeletion.user.id },
-    );
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/', ROUTES.LOGIN], {
-      queryParams: {
-        [SCHEDULED_DELETION_PARAMS.REASON]:
-          SCHEDULED_DELETION_PARAMS.REASON_VALUE,
-        [SCHEDULED_DELETION_PARAMS.DATE]: deletionDate,
-      },
-    });
-  });
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        'User account scheduled for deletion detected, signing out',
+        { userId: sessionWithDeletion.user.id },
+      );
+      const queryParams = { reason: 'scheduled-deletion', date: deletionDate };
+      if (signedIn) {
+        expect(openLoginPage).toHaveBeenCalledExactlyOnceWith(queryParams);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+      } else {
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith(
+          ['/', ROUTES.LOGIN],
+          { queryParams },
+        );
+        expect(openLoginPage).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('should ignore user_metadata scheduledDeletionAt on SIGNED_IN', async () => {
     const clientOwnedDeletion: Session = {
@@ -383,24 +361,72 @@ describe('AuthSessionService', () => {
     });
   });
 
-  it('should update auth state and cleanup on SIGNED_OUT event', async () => {
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
+  describe('when the session ends without this tab signing out', () => {
+    let callback: (event: AuthChangeEvent, session: Session | null) => void;
+
+    async function startWith(session: Session | null) {
+      mockSupabaseClient.auth.getSession.mockResolvedValue({
+        data: { session },
+        error: null,
+      });
+      callback = captureAuthStateChangeCallback(mockSupabaseClient);
+      await service.initializeAuthState();
+      mockAuthStore.set.mockClear();
+    }
+
+    it('should clear the account and open the login page', async () => {
+      await startWith(mockSession);
+
+      callback('SIGNED_OUT', null);
+
+      expect(mockAuthStore.set).toHaveBeenCalledExactlyOnceWith({
+        phase: 'unauthenticated',
+      });
+      expectAccountDataCleared();
+      expect(openLoginPage).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(
+        mockStorage.clearAllUserData.mock.invocationCallOrder[0],
+      ).toBeLessThan(openLoginPage.mock.invocationCallOrder[0]);
     });
-    mockUserSignal.set(mockSession.user);
-    const callback = captureAuthStateChangeCallback(mockSupabaseClient);
 
-    await service.initializeAuthState();
-    mockAuthStore.set.mockClear();
-    vi.mocked(mockLogger.debug)!.mockClear();
+    it('should say the session expired when its refresh was refused', async () => {
+      await startWith(mockSession);
+      mockSupabaseClient.auth.refreshSession.mockImplementation(async () => {
+        await Promise.resolve();
+        callback('SIGNED_OUT', null);
+        return { data: { session: null }, error: new Error('refused') };
+      });
 
-    callback('SIGNED_OUT', null);
+      expect(await service.refreshSession()).toBe(false);
 
-    expect(mockAuthStore.set).toHaveBeenCalledWith({
-      phase: 'unauthenticated',
+      expectAccountDataCleared();
+      expect(openLoginPage).toHaveBeenCalledExactlyOnceWith({
+        reason: 'session_expired',
+      });
     });
-    expect(mockCleanup.performCleanup).toHaveBeenCalled();
+
+    it('should leave a signed-out tab alone', async () => {
+      await startWith(null);
+
+      callback('SIGNED_OUT', null);
+
+      expectAccountDataCleared(0);
+      expect(openLoginPage).not.toHaveBeenCalled();
+    });
+
+    it('should leave the navigation to the caller of signOut', async () => {
+      await startWith(mockSession);
+      mockSupabaseClient.auth.signOut.mockImplementation(async () => {
+        await Promise.resolve();
+        callback('SIGNED_OUT', null);
+        return { error: null };
+      });
+
+      await service.signOut('user_initiated');
+
+      expectAccountDataCleared();
+      expect(openLoginPage).not.toHaveBeenCalled();
+    });
   });
 
   it('should update auth state on USER_UPDATED event', async () => {
@@ -697,7 +723,6 @@ describe('AuthSessionService', () => {
 
     await service.initializeAuthState();
     mockAuthStore.set.mockClear();
-    mockCleanup.performCleanup.mockClear();
 
     await service.signOut('user_initiated');
 
@@ -711,12 +736,12 @@ describe('AuthSessionService', () => {
       mockSupabaseClient.auth.signOut.mock.invocationCallOrder[0],
     );
     expect(mockPostHog.captureEvent.mock.invocationCallOrder[0]).toBeLessThan(
-      mockCleanup.performCleanup.mock.invocationCallOrder[0],
+      mockPostHog.reset.mock.invocationCallOrder[0],
     );
     expect(mockAuthStore.set).toHaveBeenCalledWith({
       phase: 'unauthenticated',
     });
-    expect(mockCleanup.performCleanup).toHaveBeenCalled();
+    expectAccountDataCleared();
   });
 
   it('should sign out and clear local auth state when logout tracking throws', async () => {
@@ -747,14 +772,14 @@ describe('AuthSessionService', () => {
     expect(mockAuthStore.set).toHaveBeenCalledWith({
       phase: 'unauthenticated',
     });
-    expect(mockCleanup.performCleanup).toHaveBeenCalled();
+    expectAccountDataCleared();
   });
 
   it('should not track logout without an initialized Supabase client', async () => {
     await service.signOut('user_initiated');
 
     expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
-    expect(mockCleanup.performCleanup).toHaveBeenCalled();
+    expectAccountDataCleared();
   });
 
   it('should sign out in E2E mode and apply unauthenticated state', async () => {
@@ -776,7 +801,6 @@ describe('AuthSessionService', () => {
     await service.initializeAuthState();
     mockUserSignal.set(mockSession.user);
     mockAuthStore.set.mockClear();
-    mockCleanup.performCleanup.mockClear();
     mockLogger.info.mockClear();
 
     await service.signOut('user_initiated');
@@ -789,7 +813,7 @@ describe('AuthSessionService', () => {
     });
     expect(mockSupabaseClient.auth.signOut).not.toHaveBeenCalled();
     expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
-    expect(mockCleanup.performCleanup).toHaveBeenCalled();
+    expectAccountDataCleared();
   });
 
   it('should cleanup auth subscription via DestroyRef on destruction', async () => {
@@ -859,7 +883,6 @@ describe('AuthSessionService', () => {
         data: { subscription: { unsubscribe: vi.fn() } },
       });
       await service.initializeAuthState();
-      mockCleanup.performCleanup.mockClear();
     });
 
     it('should deduplicate concurrent signOut calls', async () => {
@@ -880,7 +903,7 @@ describe('AuthSessionService', () => {
       await pendingSignOuts;
 
       expect(mockSupabaseClient.auth.signOut).toHaveBeenCalledTimes(1);
-      expect(mockCleanup.performCleanup).toHaveBeenCalledTimes(1);
+      expectAccountDataCleared();
     });
 
     it('should allow a new signOut after the previous one completed', async () => {

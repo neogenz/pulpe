@@ -1,12 +1,10 @@
 import {
   Service,
-  PLATFORM_ID,
   inject,
   signal,
   computed,
   type OnDestroy,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
 import { NavigationEnd, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import type {
@@ -57,7 +55,6 @@ function expireLegacySharedCookie(apiKey: string): void {
 export class PostHogService implements OnDestroy {
   readonly #applicationConfiguration = inject(ApplicationConfiguration);
   readonly #logger = inject(Logger);
-  readonly #platformId = inject(PLATFORM_ID);
   readonly #storageService = inject(StorageService);
   readonly #router = inject(Router);
 
@@ -88,9 +85,8 @@ export class PostHogService implements OnDestroy {
   });
 
   /**
-   * Signal bumped every time PostHog resolves or refreshes feature flags.
-   * Used as a reactive dependency by `isFeatureEnabled()` consumers so that
-   * `computed()` re-evaluates when the flag payload changes.
+   * Bumped every time PostHog resolves or refreshes feature flags: 0 means the
+   * flags are not known yet.
    */
   readonly flagsVersion = this.#flagsVersion.asReadonly();
 
@@ -99,11 +95,6 @@ export class PostHogService implements OnDestroy {
    * Leverages PostHog's built-in privacy defaults.
    */
   async initialize(): Promise<void> {
-    if (!isPlatformBrowser(this.#platformId)) {
-      this.#logger.debug('PostHog initialization skipped - not in browser');
-      return;
-    }
-
     const config = this.#applicationConfiguration.postHogConfig();
 
     if (!config?.enabled || !config.apiKey) {
@@ -208,13 +199,15 @@ export class PostHogService implements OnDestroy {
   /**
    * Returns true when the given feature flag is enabled for the current user.
    * Safe default: returns false before PostHog initializes or if the flag is
-   * missing. Pair with `flagsVersion` signal in computeds for reactive gating.
+   * missing. A `computed()` that calls it follows the flags. The effect that
+   * identifies the user must not: `identify` refreshes the flags.
    *
    * Flags still evaluate with diagnostics off, so a feature rolled out to
    * everyone reaches every user. The person is then anonymous: a condition on a
    * person property cannot match them.
    */
   isFeatureEnabled(key: string): boolean {
+    this.#flagsVersion();
     const overrides = this.#readFlagOverrides();
     if (overrides && key in overrides) return overrides[key] === true;
     if (!this.#isInitialized()) {
@@ -225,7 +218,6 @@ export class PostHogService implements OnDestroy {
 
   setDiagnosticSharingEnabled(enabled: boolean): void {
     if (
-      !isPlatformBrowser(this.#platformId) ||
       !this.#isInitialized() ||
       !this.isEnabled() ||
       enabled === this.#diagnosticSharingEnabled()
@@ -288,9 +280,7 @@ export class PostHogService implements OnDestroy {
       globalThis as { __E2E_POSTHOG_FLAGS__?: Record<string, boolean> }
     ).__E2E_POSTHOG_FLAGS__;
     const devOverride =
-      this.#storageService.get<Record<string, boolean>>(
-        STORAGE_KEYS.DEV_FEATURE_FLAGS,
-      ) ?? undefined;
+      this.#storageService.get(STORAGE_KEYS.DEV_FEATURE_FLAGS) ?? undefined;
     if (!e2eOverride && !devOverride) {
       return undefined;
     }
@@ -535,18 +525,14 @@ export class PostHogService implements OnDestroy {
    * Store the pending OAuth signup method for cross-redirect tracking.
    */
   setPendingSignupMethod(method: string): void {
-    this.#storageService.setString(
-      STORAGE_KEYS.PENDING_SIGNUP_METHOD,
-      method,
-      'session',
-    );
+    this.#storageService.set(STORAGE_KEYS.PENDING_SIGNUP_METHOD, method);
   }
 
   /**
    * Clear the pending OAuth signup method (cancelled/failed flow or email signup).
    */
   clearPendingSignupMethod(): void {
-    this.#storageService.remove(STORAGE_KEYS.PENDING_SIGNUP_METHOD, 'session');
+    this.#storageService.remove(STORAGE_KEYS.PENDING_SIGNUP_METHOD);
   }
 
   /**
@@ -556,10 +542,7 @@ export class PostHogService implements OnDestroy {
   capturePendingSignupCompleted(): void {
     if (!this.#canCapture()) return;
 
-    const method = this.#storageService.getString(
-      STORAGE_KEYS.PENDING_SIGNUP_METHOD,
-      'session',
-    );
+    const method = this.#storageService.get(STORAGE_KEYS.PENDING_SIGNUP_METHOD);
     if (!method) return;
 
     this.clearPendingSignupMethod();
@@ -593,7 +576,6 @@ export class PostHogService implements OnDestroy {
 
   #canCapture(): boolean {
     return (
-      isPlatformBrowser(this.#platformId) &&
       this.#isInitialized() &&
       this.isEnabled() &&
       this.#diagnosticSharingEnabled()

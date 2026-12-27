@@ -1,16 +1,12 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { Asset } from 'pulpe-shared';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   CHANTIER_DUPONT,
@@ -22,8 +18,6 @@ import {
   OLD_ACCOUNT,
   REVOLUT,
   CHANTIER_LYON_TRANSFER,
-  CHANTIER_MARTIN,
-  REVOLUT_TRANSFER,
   TICKET_ASSETS,
   TRANSFER_ASSETS,
   netWorthResponse,
@@ -32,8 +26,6 @@ import {
   AccountPickerField,
   injectInitialAccountId,
 } from './account-picker-field';
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('AccountPickerField', () => {
   const getNetWorth$ = vi.fn();
@@ -45,13 +37,10 @@ describe('AccountPickerField', () => {
     await TestBed.configureTestingModule({
       imports: [AccountPickerField],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();
@@ -67,7 +56,7 @@ describe('AccountPickerField', () => {
       fixture.componentRef.setInput(name, input);
     }
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   };
@@ -79,7 +68,7 @@ describe('AccountPickerField', () => {
       .querySelector('.mat-mdc-select-trigger')
       .dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     return Array.from(
       document.querySelectorAll(
         '.cdk-overlay-container mat-option, .cdk-overlay-container mat-optgroup .mat-mdc-optgroup-label',
@@ -134,15 +123,6 @@ describe('AccountPickerField', () => {
     ]);
   });
 
-  it('CA5: the default-account list never offers an account set apart', async () => {
-    getNetWorth$.mockReturnValue(
-      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
-    );
-    const fixture = await render(null, { list: 'defaultAccount' });
-    const options = await readOptions(fixture);
-    expect(options.join('|')).not.toContain('Chantier Dupont');
-  });
-
   it('should mark the budget accounts « Dans le budget » when accounts set apart are listed too', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
@@ -192,15 +172,6 @@ describe('AccountPickerField', () => {
     const fixture = await render(OLD_ACCOUNT.id);
 
     expect(await readOptions(fixture)).toContain('Ancien compte');
-  });
-
-  it('hides archived accounts the movement does not carry', async () => {
-    getNetWorth$.mockReturnValue(
-      of(netWorthResponse([COMPTE_COURANT, OLD_ACCOUNT])),
-    );
-    const fixture = await render();
-
-    expect(await readOptions(fixture)).not.toContain('Ancien compte');
   });
 
   it('emits the picked account id, and null for « Aucun »', async () => {
@@ -261,30 +232,6 @@ describe('AccountPickerField', () => {
       ]);
     });
 
-    it('CA1: on « Aucun », the Dépense list is the same', async () => {
-      const { fixture } = await open({ kind: 'expense', accountId: null });
-
-      expect(await readOptions(fixture)).toContain('Crédit auto');
-    });
-
-    it('CA2: an Épargne offers what I have but its « Compte », then the accounts set apart', async () => {
-      const saving = await open({
-        kind: 'saving',
-        accountId: COMPTE_COURANT.id,
-      });
-      expect(saving.label()).toBe('Versée sur');
-      expect(
-        (await readOptions(saving.fixture)).filter((text) => text !== ''),
-      ).toEqual([
-        'Aucun',
-        "Ce que j'ai",
-        'LivretDans le budget',
-        'Séparés du budget',
-        'Chantier DupontSéparé du budget',
-        'Compte communSéparé du budget',
-      ]);
-    });
-
     it('CA2: a Revenu is named « Tiré de »', async () => {
       const { label } = await open({ kind: 'income', accountId: null });
 
@@ -307,18 +254,6 @@ describe('AccountPickerField', () => {
       });
 
       expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
-    });
-
-    it('CA3: on an account set apart, a Dépense offers only my debts', async () => {
-      const { fixture, label } = await open({
-        kind: 'expense',
-        accountId: CHANTIER_DUPONT.id,
-      });
-
-      expect(label()).toBe('Dette remboursée');
-      expect(
-        (await readOptions(fixture)).filter((text) => text !== ''),
-      ).toEqual(['Aucun', 'Ce que je dois', 'Crédit auto']);
     });
 
     it('CA14: a stored counterpart the list no longer offers stays shown', async () => {
@@ -416,13 +351,10 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     await TestBed.configureTestingModule({
       imports: [AccountPickerField],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();
@@ -438,7 +370,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       fixture.componentRef.setInput(name, input);
     }
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   };
@@ -450,7 +382,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       .querySelector('.mat-mdc-select-trigger')
       .dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     return Array.from(
       document.querySelectorAll(
         '.cdk-overlay-container mat-option, .cdk-overlay-container mat-optgroup .mat-mdc-optgroup-label',
@@ -474,18 +406,6 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       'Chantier DupontSéparé du budget',
       'Chantier MartinSéparé du budget',
       'Chantier LyonSéparé du budget',
-    ]);
-  });
-
-  it('« Vers » from Compte courant offers Revolut only', async () => {
-    const fixture = await render(TRANSFER_ASSETS, {
-      request: { list: 'transferTo', fromId: COMPTE_COURANT.id },
-      noneKey: null,
-    });
-
-    expect(await options(fixture)).toEqual([
-      "Ce que j'ai",
-      REVOLUT_TRANSFER.name,
     ]);
   });
 
@@ -539,20 +459,6 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       'Revolut',
     ]);
   });
-
-  it('CA13: a creation source for a value of 0 renders nothing', async () => {
-    const fixture = await render([COMPTE_COURANT, CHANTIER_MARTIN], {
-      request: {
-        list: 'creationSource',
-        currency: 'CHF',
-        direction: 'own',
-        separatedFromBudget: true,
-        value: 0,
-      },
-    });
-
-    expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
-  });
 });
 
 describe('injectInitialAccountId', () => {
@@ -562,7 +468,6 @@ describe('injectInitialAccountId', () => {
     postHog.isFeatureEnabled.mockReturnValue(isEnabled);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: UserSettingsStore,

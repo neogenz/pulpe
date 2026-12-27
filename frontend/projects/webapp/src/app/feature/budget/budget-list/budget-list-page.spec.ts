@@ -1,23 +1,21 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router, Scroll } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { of, type Subject } from 'rxjs';
+import { NEVER, of, throwError, type Subject } from 'rxjs';
 import {
   type BudgetExportResponse,
   type BudgetGenerateResponse,
 } from 'pulpe-shared';
 
+import { BudgetApi } from '@core/budget/budget-api';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { FileDownloadService } from '@core/file-download';
-import { Logger } from '@core/logging/logger';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { TitleDisplay } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import BudgetListPage from './budget-list-page';
 import { BudgetListStore } from './budget-list-store';
@@ -31,7 +29,11 @@ describe('BudgetListPage', () => {
   const snackBarOpen = vi.fn();
   let isHandset = false;
   let mockStore: {
-    budgets: { status: ReturnType<typeof signal<string>> };
+    budgets: {
+      status: ReturnType<typeof signal<string>>;
+      isLoading: ReturnType<typeof signal<boolean>>;
+      isInitialLoading: ReturnType<typeof signal<boolean>>;
+    };
     currentDate: ReturnType<typeof signal<{ month: number; year: number }>>;
     refreshData: ReturnType<typeof vi.fn>;
     exportAllBudgets: ReturnType<typeof vi.fn>;
@@ -42,7 +44,11 @@ describe('BudgetListPage', () => {
     vi.stubEnv('TZ', 'Europe/Zurich');
 
     mockStore = {
-      budgets: { status: signal('resolved') },
+      budgets: {
+        status: signal('resolved'),
+        isLoading: signal(false),
+        isInitialLoading: signal(false),
+      },
       currentDate: signal({ month: 9, year: 2026 }),
       refreshData: vi.fn(),
       setSelectedYear: vi.fn(),
@@ -59,18 +65,14 @@ describe('BudgetListPage', () => {
       imports: [BudgetListPage],
       providers: [
         { provide: FileDownloadService, useValue: fileDownload },
-        provideZonelessChangeDetection(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: BudgetListStore, useValue: mockStore },
-        { provide: TitleDisplay, useValue: { currentTitle: signal('') } },
         { provide: MatDialog, useValue: { open: dialogOpen } },
         {
           provide: BreakpointObserver,
           useValue: { observe: () => of({ matches: isHandset }) },
         },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
-        { provide: Logger, useValue: { error: vi.fn() } },
         { provide: LoadingIndicator, useValue: { setLoading: vi.fn() } },
         {
           provide: ExcelExportService,
@@ -150,10 +152,7 @@ describe('BudgetListPage', () => {
         calendarYears: signal([]),
         selectedYearIndex: signal(0),
       });
-      Object.assign(mockStore.budgets, {
-        isInitialLoading: () => false,
-        error: () => undefined,
-      });
+      Object.assign(mockStore.budgets, { error: () => undefined });
       fixture = TestBed.createComponent(BudgetListPage);
     });
 
@@ -259,5 +258,38 @@ describe('BudgetListPage', () => {
         );
       },
     );
+  });
+});
+
+describe('BudgetListPage over its real store', () => {
+  it('should light the top bar while months that never loaded are asked for again', async () => {
+    const getAllBudgets$ = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('down')))
+      .mockReturnValue(NEVER);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        BudgetListStore,
+        { provide: BudgetApi, useValue: { getAllBudgets$ } },
+        { provide: ExcelExportService, useValue: {} },
+        {
+          provide: UserSettingsStore,
+          useValue: { currency: signal('CHF'), payDayOfMonth: signal(null) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(BudgetListPage);
+    await fixture.whenStable();
+    const { isLoading } = TestBed.inject(LoadingIndicator);
+    expect(isLoading()).toBe(false);
+
+    fixture.nativeElement
+      .querySelector('[data-testid="months-error-card"] button')
+      .click();
+    TestBed.tick();
+
+    expect(getAllBudgets$).toHaveBeenCalledTimes(2);
+    expect(isLoading()).toBe(true);
   });
 });

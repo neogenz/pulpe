@@ -1,11 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { FormField, form } from '@angular/forms/signals';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { FormField, form, maxLength } from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -16,29 +10,27 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { formatDate } from 'date-fns';
 import {
+  addMonths,
   type BudgetLineSavingsWithdrawalCreate,
+  type BudgetPeriod,
+  formatAmount,
+  formatMonth,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
 } from 'pulpe-shared';
 
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
-  formatAppCurrency,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
-import { Logger } from '@core/logging/logger';
-import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
-import { offsetMonth } from '../create/spread.utils';
-import { budgetLineSavingsWithdrawalFromFormSchema } from './dialog.schema';
-import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
 
 export interface SavingsWithdrawalDialogData {
   budgetId: string;
@@ -80,6 +72,7 @@ interface SavingsWithdrawalModel {
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
+    MaskedText,
     FormField,
     AmountInput,
   ],
@@ -109,17 +102,10 @@ interface SavingsWithdrawalModel {
               data-testid="withdrawal-deficit-chip"
             >
               <mat-icon>savings</mat-icon>
-              @let chipText =
-                (
-                  'budget.savingsWithdrawal.deficitChip'
-                  | transloco: { amount: AMOUNT_SLOT }
-                ).split(AMOUNT_SLOT);
-              <!-- One flex item: the button would drop the space before the amount. -->
-              <span
-                >{{ chipText[0]
-                }}<span class="ph-no-capture">{{ deficitChipDisplay() }}</span
-                >{{ chipText[1] }}</span
-              >
+              <pulpe-masked-text
+                key="budget.savingsWithdrawal.deficitChip"
+                [values]="{ amount: deficitChipDisplay() }"
+              />
             </button>
           }
 
@@ -156,7 +142,7 @@ interface SavingsWithdrawalModel {
             <span class="text-label-medium text-on-surface-variant capitalize">
               {{
                 'budget.savingsWithdrawal.monthChosen'
-                  | transloco: { month: monthName() }
+                  | transloco: { month: monthName }
               }}
             </span>
             <span class="text-label-large font-medium text-financial-income">
@@ -190,7 +176,7 @@ interface SavingsWithdrawalModel {
             <span class="text-label-medium text-on-surface-variant capitalize">
               {{
                 'budget.savingsWithdrawal.monthNext'
-                  | transloco: { month: nextMonthName() }
+                  | transloco: { month: nextMonthName }
               }}
             </span>
             <span class="text-label-large font-medium text-primary">
@@ -212,7 +198,7 @@ interface SavingsWithdrawalModel {
           <p class="text-body-medium text-on-surface-variant">
             {{
               'budget.savingsWithdrawal.summary'
-                | transloco: { month: monthName(), nextMonth: nextMonthName() }
+                | transloco: { month: monthName, nextMonth: nextMonthName }
             }}
           </p>
         </div>
@@ -236,7 +222,7 @@ interface SavingsWithdrawalModel {
           [disabled]="!canContinue()"
           data-testid="withdrawal-continue"
         >
-          {{ 'budget.savingsWithdrawal.continue' | transloco }}
+          {{ 'common.continue' | transloco }}
         </button>
       } @else {
         <button
@@ -249,7 +235,7 @@ interface SavingsWithdrawalModel {
         <button
           matButton="filled"
           (click)="confirm()"
-          [disabled]="isSubmitting()"
+          [disabled]="withdrawalForm().submitting()"
           data-testid="withdrawal-confirm"
         >
           {{ 'budget.savingsWithdrawal.confirm' | transloco }}
@@ -257,7 +243,6 @@ interface SavingsWithdrawalModel {
       }
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsWithdrawalDialog {
   readonly #dialogRef =
@@ -266,10 +251,8 @@ export class SavingsWithdrawalDialog {
     >(MatDialogRef);
   readonly #data = inject<SavingsWithdrawalDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
 
   // Idempotency key for THIS intent — minted once, replayed on retry so a
   // double-tap replays the couple server-side instead of duplicating it.
@@ -288,6 +271,7 @@ export class SavingsWithdrawalDialog {
 
   protected readonly withdrawalForm = form(this.model, (path) => {
     applyAmountValidators(path.money);
+    maxLength(path.source, NAME_MAX_LENGTH);
   });
 
   protected readonly step = signal<Step>(
@@ -295,31 +279,30 @@ export class SavingsWithdrawalDialog {
   );
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
 
-  readonly #dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
+  readonly #locale = inject(LOCALE_ID);
+  readonly #budgetPeriod: BudgetPeriod = {
+    month: this.#data.budgetMonth,
+    year: this.#data.budgetYear,
+  };
+
+  protected readonly monthName = formatMonth(
+    this.#budgetPeriod,
+    this.#locale,
+    'long',
   );
-
-  protected readonly monthName = computed(() =>
-    this.#formatMonth(this.#data.budgetMonth, this.#data.budgetYear),
+  protected readonly nextMonthName = formatMonth(
+    addMonths(this.#budgetPeriod, 1),
+    this.#locale,
+    'long',
   );
-
-  protected readonly nextMonthName = computed(() => {
-    const next = offsetMonth(
-      { year: this.#data.budgetYear, month: this.#data.budgetMonth },
-      1,
-    );
-    return this.#formatMonth(next.month, next.year);
-  });
 
   protected readonly deficitChipAmount = computed(() =>
     Math.max(0, this.#data.deficitAmount),
   );
 
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
   protected readonly deficitChipDisplay = computed(() =>
-    formatAppCurrency(this.deficitChipAmount(), this.currency()),
+    formatAmount(this.deficitChipAmount(), this.currency()),
   );
 
   protected readonly previewAmount = computed(
@@ -350,50 +333,28 @@ export class SavingsWithdrawalDialog {
   }
 
   protected async confirm(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.withdrawalForm,
-      isSubmitting: this.isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const source = m.source.trim();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineSavingsWithdrawalFromFormSchema.parse({
-              budgetId: this.#data.budgetId,
-              amount,
-              incomeName:
-                source.length > 0
-                  ? source
-                  : this.#transloco.translate(
-                      'budget.savingsWithdrawal.defaultSource',
-                    ),
-              savingName: this.#transloco.translate(
-                'budget.savingsWithdrawal.savingLineName',
-              ),
-              groupId: this.#groupId,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close(value);
-      },
+      build: (amount, fx): BudgetLineSavingsWithdrawalCreate => ({
+        budgetId: this.#data.budgetId,
+        amount,
+        incomeName:
+          m.source.trim() ||
+          this.#transloco.translate('budget.savingsWithdrawal.defaultSource'),
+        savingName: this.#transloco.translate(
+          'budget.savingsWithdrawal.savingLineName',
+        ),
+        groupId: this.#groupId,
+        ...fx,
+      }),
+      onSuccess: (value) => this.#dialogRef.close(value),
     });
   }
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #formatMonth(month: number, year: number): string {
-    return formatDate(new Date(year, month - 1, 1), 'MMMM', {
-      locale: this.#dateFnsLocale(),
-    });
   }
 }

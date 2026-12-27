@@ -188,7 +188,7 @@ Le mouvement est un jeton, pas une valeur locale. Les durées sont `--pulpe-moti
 
 - **Listes :** une ligne qui apparaît ou disparaît sur place utilise `animate.enter` / `animate.leave` avec `pulpe-item-enter` et `pulpe-item-leave`. `pulpe-item-collapse` (carte qui replie sa hauteur à la sortie) et `pulpe-item-expand` (entrée) font glisser les voisines ; `pulpe-list-settling` coupe ces animations pendant le premier rendu d'une liste.
 - **Pages :** le changement de route est un fondu enchaîné par View Transition, limité au contenu : `pulpe-page` pour `main[data-testid="page-content"]` et `pulpe-entry` pour la carte d'entrée. L'ancienne page sort avant que la nouvelle ne monte, sans superposition ; la toolbar et la navigation restent immobiles.
-- **Snackbar d'erreur :** `pulpe-snackbar-error` colore le snackbar avec les jetons `error-container` via `mat.snack-bar-overrides`.
+- **Snackbar d'erreur :** `Toasts.error()` pose `pulpe-snackbar-error`, qui colore le snackbar avec les jetons `error-container` via `mat.snack-bar-overrides`.
 
 ### Named Rules
 
@@ -240,8 +240,8 @@ Les bordures sont fines, continues et sémantiques. Les bandes latérales décor
 
 - `FinancialLineCard` est la carte canonique d'une prévision : type, libellé, montant, métadonnées et actions dans cet ordre.
 - `pulpe-link-card` (liste de modèles et d'objectifs) et `pulpe-content-card` posent la surface ; au survol, `pulpe-link-card` assombrit sa propre teinte au lieu de la remplacer.
-- `pulpe-section-header` (icône, titre, action) et `pulpe-entry-header` ouvrent respectivement une section de page et une étape d'entrée ; `pulpeStableHeight` garde la hauteur maximale d'un bloc dont le contenu change, pour que ce qui l'entoure ne bouge pas.
-- `StateCard` réunit les états vide, chargement et erreur avec un titre, une explication et au plus une action.
+- `pulpe-section-header` (icône, titre, action) et `pulpe-entry-header` ouvrent respectivement une section de page et une étape d'entrée.
+- `StateCard` réunit les états vide et erreur avec un titre, une explication et au plus une action.
 - Les cartes de contenu restent outlined ou tonales ; `mat-card` n'est utilisé que lorsque sa sémantique ou ses états sont utiles.
 
 ### Navigation

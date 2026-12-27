@@ -1,8 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import { AnalyticsService } from '../analytics/analytics';
+import { PostHogService } from '../analytics/posthog';
 import { AuthStore } from '../auth/auth-store';
 import { Logger } from '../logging/logger';
 import { PAGE_RELOAD } from '../page-reload';
@@ -17,7 +17,7 @@ describe('LanguageService', () => {
   const analytics = { captureEvent: vi.fn(), setLocale: vi.fn() };
   const logger = { error: vi.fn() };
   const reload = vi.fn();
-  const storage = { setString: vi.fn() };
+  const storage = { set: vi.fn() };
   const userSettings = {
     locale: locale.asReadonly(),
     updateSettings: vi.fn(),
@@ -32,9 +32,8 @@ describe('LanguageService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         LanguageService,
-        { provide: AnalyticsService, useValue: analytics },
+        { provide: PostHogService, useValue: analytics },
         { provide: AuthStore, useValue: { isAuthenticated } },
         { provide: Logger, useValue: logger },
         { provide: PAGE_RELOAD, useValue: reload },
@@ -49,7 +48,7 @@ describe('LanguageService', () => {
   it('does nothing when the locale is unchanged', async () => {
     await service.change('fr', 'settings');
 
-    expect(storage.setString).not.toHaveBeenCalled();
+    expect(storage.set).not.toHaveBeenCalled();
     expect(analytics.captureEvent).not.toHaveBeenCalled();
     expect(userSettings.updateSettings).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
@@ -58,7 +57,7 @@ describe('LanguageService', () => {
   it('stores and tracks an anonymous language change before reloading', async () => {
     await service.change('de', 'welcome');
 
-    expect(storage.setString).toHaveBeenCalledWith(
+    expect(storage.set).toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       'de',
     );
@@ -99,7 +98,7 @@ describe('LanguageService', () => {
 
     await service.change('it', 'settings');
 
-    expect(storage.setString).toHaveBeenCalledWith(
+    expect(storage.set).toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       'it',
     );

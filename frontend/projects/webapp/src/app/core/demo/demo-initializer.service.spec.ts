@@ -1,26 +1,21 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DemoInitializerService } from './demo-initializer.service';
-import { DemoModeService } from './demo-mode.service';
+import { ClientKeyService } from '../encryption/client-key.service';
+import { DEMO_CLIENT_KEY } from '../encryption/crypto.utils';
 import { AuthSessionService } from '../auth/auth-session.service';
 import { ApiClient } from '../api/api-client';
 import { ApiError } from '../api/api-error';
 import { ROUTES } from '../routing/routes-constants';
-import { Logger } from '../logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('DemoInitializerService', () => {
   let service: DemoInitializerService;
   let mockApi: { post$: Mock };
   let mockRouter: { navigate: Mock };
   let mockAuthSessionService: { setSession: Mock; signOut: Mock };
-  let mockDemoModeService: {
-    activateDemoMode: Mock;
-    deactivateDemoMode: Mock;
-  };
+  let mockClientKeyService: { setDirectKey: Mock; clear: Mock };
 
   const TEST_TURNSTILE_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 
@@ -57,27 +52,15 @@ describe('DemoInitializerService', () => {
       signOut: vi.fn().mockResolvedValue(undefined),
     };
 
-    mockDemoModeService = {
-      activateDemoMode: vi.fn(),
-      deactivateDemoMode: vi.fn(),
-    };
-
-    const mockLogger = {
-      info: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockClientKeyService = { setDirectKey: vi.fn(), clear: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         DemoInitializerService,
         { provide: ApiClient, useValue: mockApi },
         { provide: Router, useValue: mockRouter },
         { provide: AuthSessionService, useValue: mockAuthSessionService },
-        { provide: DemoModeService, useValue: mockDemoModeService },
-        { provide: Logger, useValue: mockLogger },
+        { provide: ClientKeyService, useValue: mockClientKeyService },
       ],
     });
 
@@ -95,9 +78,14 @@ describe('DemoInitializerService', () => {
         refresh_token: 'demo-refresh-token',
       });
 
-      expect(mockDemoModeService.activateDemoMode).toHaveBeenCalledWith(
-        'demo-abc123@pulpe.app',
+      // Preload and settings start with the session and need the key.
+      expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
+        DEMO_CLIENT_KEY,
       );
+      expect(mockClientKeyService.setDirectKey).toHaveBeenCalledBefore(
+        mockAuthSessionService.setSession,
+      );
+      expect(mockClientKeyService.clear).not.toHaveBeenCalled();
 
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/', ROUTES.DASHBOARD]);
     });
@@ -139,7 +127,7 @@ describe('DemoInitializerService', () => {
       );
 
       expect(mockAuthSessionService.setSession).not.toHaveBeenCalled();
-      expect(mockDemoModeService.activateDemoMode).not.toHaveBeenCalled();
+      expect(mockClientKeyService.setDirectKey).not.toHaveBeenCalled();
       expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
@@ -193,7 +181,7 @@ describe('DemoInitializerService', () => {
         service.startDemoSession(TEST_TURNSTILE_TOKEN),
       ).rejects.toThrow('Session expired');
 
-      expect(mockDemoModeService.activateDemoMode).not.toHaveBeenCalled();
+      expect(mockClientKeyService.clear).toHaveBeenCalledOnce();
       expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
@@ -253,50 +241,6 @@ describe('DemoInitializerService', () => {
       await service.startDemoSession(TEST_TURNSTILE_TOKEN);
 
       expect(mockApi.post$).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('User exits demo mode', () => {
-    it('should deactivate demo mode and sign out user', async () => {
-      await service.exitDemoMode();
-
-      expect(mockDemoModeService.deactivateDemoMode).toHaveBeenCalled();
-      expect(mockAuthSessionService.signOut).toHaveBeenCalled();
-    });
-
-    it('should handle sign out errors gracefully', async () => {
-      mockAuthSessionService.signOut.mockRejectedValue(
-        new Error('Sign out failed'),
-      );
-
-      await expect(service.exitDemoMode()).rejects.toThrow('Sign out failed');
-
-      expect(mockDemoModeService.deactivateDemoMode).toHaveBeenCalled();
-    });
-  });
-
-  describe('User email is correctly stored', () => {
-    it('should activate demo mode with the email from backend session', async () => {
-      const customSession = {
-        ...mockDemoSession,
-        data: {
-          session: {
-            ...mockDemoSession.data.session,
-            user: {
-              ...mockDemoSession.data.session.user,
-              email: 'custom-demo@pulpe.app',
-            },
-          },
-        },
-      };
-      mockApi.post$.mockReturnValue(of(customSession));
-
-      await service.startDemoSession(TEST_TURNSTILE_TOKEN);
-
-      expect(mockDemoModeService.activateDemoMode).toHaveBeenCalledWith(
-        'custom-demo@pulpe.app',
-      );
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', ROUTES.DASHBOARD]);
     });
   });
 });

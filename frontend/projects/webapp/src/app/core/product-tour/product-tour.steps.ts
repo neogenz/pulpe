@@ -1,5 +1,5 @@
 import { type TranslocoService } from '@jsverse/transloco';
-import { type DriveStep } from 'driver.js';
+import { type Alignment, type DriveStep, type Side } from 'driver.js';
 
 export type TourPageId =
   | 'dashboard'
@@ -8,44 +8,33 @@ export type TourPageId =
   | 'templates-list'
   | 'savings-goals';
 
-export type TourId = 'intro' | TourPageId;
-
 export function createProductTourSteps(
   transloco: TranslocoService,
-): Record<TourId, DriveStep[]> {
-  const text = (key: string) => transloco.translate(key);
-  const intro: DriveStep[] = [
-    {
-      element: '[data-tour="dashboard-hero"]',
-      popover: {
-        title: text('productTour.intro.hero.title'),
-        description: text('productTour.intro.hero.description'),
-        side: 'bottom',
-        align: 'center',
-      },
+): Record<'intro' | TourPageId, DriveStep[]> {
+  const step = (
+    target: string,
+    key: string,
+    side: Side,
+    align: Alignment,
+  ): DriveStep => ({
+    element: `[data-tour="${target}"]`,
+    popover: {
+      title: transloco.translate(`productTour.${key}.title`),
+      description: transloco.translate(`productTour.${key}.description`),
+      side,
+      align,
     },
-    {
-      element: '[data-tour="dashboard-lists"]',
-      popover: {
-        title: text('productTour.intro.tracking.title'),
-        description: text('productTour.intro.tracking.description'),
-        side: 'top',
-        align: 'start',
-      },
-    },
-    {
-      element: '[data-tour="navigation"]',
-      popover: {
-        title: text('productTour.intro.navigation.title'),
-        description: text('productTour.intro.navigation.description'),
-        side: 'right',
-        align: 'start',
-      },
-    },
-  ];
+  });
+
+  const hero = step('dashboard-hero', 'intro.hero', 'bottom', 'center');
+  const tracking = step('dashboard-lists', 'intro.tracking', 'top', 'start');
 
   return {
-    intro,
+    intro: [
+      hero,
+      tracking,
+      step('navigation', 'intro.navigation', 'right', 'start'),
+    ],
     // The dashboard's own help used to replay `intro` verbatim, so the page's
     // help ended by pointing at the navigation rail — an answer to "where is
     // everything else", asked from the one screen that is not everything else.
@@ -53,106 +42,26 @@ export function createProductTourSteps(
     // the only control on it that writes anything. The two steps about this
     // page are kept; the third now names the button.
     dashboard: [
-      intro[0],
-      intro[1],
-      {
-        element: '[data-tour="add-transaction-fab"]',
-        popover: {
-          title: text('productTour.dashboard.addTransaction.title'),
-          description: text('productTour.dashboard.addTransaction.description'),
-          side: 'left',
-          align: 'end',
-        },
-      },
+      hero,
+      tracking,
+      step('add-transaction-fab', 'dashboard.addTransaction', 'left', 'end'),
     ],
     'budget-list': [
-      {
-        element: '[data-tour="calendar-grid"]',
-        popover: {
-          title: text('productTour.budgetList.calendar.title'),
-          description: text('productTour.budgetList.calendar.description'),
-          side: 'top',
-          align: 'center',
-        },
-      },
-      {
-        element: '[data-tour="create-budget"]',
-        popover: {
-          title: text('productTour.budgetList.create.title'),
-          description: text('productTour.budgetList.create.description'),
-          side: 'left',
-          align: 'start',
-        },
-      },
+      step('calendar-grid', 'budgetList.calendar', 'top', 'center'),
+      step('create-budget', 'budgetList.create', 'left', 'start'),
     ],
     'budget-details': [
-      {
-        element: '[data-tour="financial-overview"]',
-        popover: {
-          title: text('productTour.budgetDetails.overview.title'),
-          description: text('productTour.budgetDetails.overview.description'),
-          side: 'bottom',
-          align: 'center',
-        },
-      },
-      {
-        element: '[data-tour="budget-table"]',
-        popover: {
-          title: text('productTour.budgetDetails.tracking.title'),
-          description: text('productTour.budgetDetails.tracking.description'),
-          side: 'top',
-          align: 'center',
-        },
-      },
-      {
-        element: '[data-testid="add-budget-line-fab"]',
-        popover: {
-          title: text('productTour.budgetDetails.create.title'),
-          description: text('productTour.budgetDetails.create.description'),
-          side: 'left',
-          align: 'start',
-        },
-      },
+      step('financial-overview', 'budgetDetails.overview', 'bottom', 'center'),
+      step('budget-table', 'budgetDetails.tracking', 'top', 'center'),
+      step('add-budget-line-fab', 'budgetDetails.create', 'left', 'start'),
     ],
     'templates-list': [
-      {
-        element: '[data-tour="templates-list"]',
-        popover: {
-          title: text('productTour.templatesList.list.title'),
-          description: text('productTour.templatesList.list.description'),
-          side: 'top',
-          align: 'start',
-        },
-      },
-      {
-        element: '[data-tour="create-template"]',
-        popover: {
-          title: text('productTour.templatesList.create.title'),
-          description: text('productTour.templatesList.create.description'),
-          side: 'left',
-          align: 'start',
-        },
-      },
+      step('templates-list', 'templatesList.list', 'top', 'start'),
+      step('create-template', 'templatesList.create', 'left', 'start'),
     ],
     'savings-goals': [
-      {
-        element: '[data-tour="savings-goals-list"]',
-        popover: {
-          title: text('productTour.savingsGoals.list.title'),
-          description: text('productTour.savingsGoals.list.description'),
-          side: 'bottom',
-          align: 'center',
-        },
-      },
-      {
-        element: '[data-tour="create-goal"]',
-        popover: {
-          title: text('productTour.savingsGoals.create.title'),
-          description: text('productTour.savingsGoals.create.description'),
-          side: 'bottom',
-          align: 'end',
-        },
-      },
+      step('savings-goals-list', 'savingsGoals.list', 'bottom', 'center'),
+      step('create-goal', 'savingsGoals.create', 'bottom', 'end'),
     ],
   };
 }

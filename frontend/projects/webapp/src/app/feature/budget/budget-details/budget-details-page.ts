@@ -1,31 +1,25 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   inject,
   input,
   computed,
   effect,
-  isDevMode,
+  LOCALE_ID,
 } from '@angular/core';
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
-import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { DatePipe } from '@angular/common';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { ROUTES } from '@core/routing/routes-constants';
-import { formatDate } from 'date-fns';
-import { dateFnsLocaleFor } from '@core/locale';
 import { StateCard } from '@ui/state-card/state-card';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
@@ -34,28 +28,19 @@ import { BudgetItemsContainer } from './components/budget-items-container';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { TransactionImportApi } from './transaction-import/transaction-import-api';
 import {
-  openMutationErrorSnackbar,
-  spreadCreateEcho,
-  submitSavingsWithdrawalWithRetry,
-  submitSpreadWithRetry,
-} from './utils/budget-details-snackbar.utils';
-import {
   type BudgetDeletionImpact,
   formatBudgetPeriod,
+  formatMonth,
   transactionCreateSchema,
-  type SupportedCurrency,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { CURRENCY_CONFIG } from '@core/currency';
 
 @Component({
   selector: 'pulpe-budget-details-page',
   imports: [
-    MatCardModule,
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
-    DatePipe,
     TranslocoPipe,
     BudgetItemsContainer,
     BudgetFinancialOverview,
@@ -75,41 +60,28 @@ import { CURRENCY_CONFIG } from '@core/currency';
       padding-bottom: 100px;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class BudgetDetailsPage {
-  protected readonly isDevMode = isDevMode();
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly userSettingsStore = inject(UserSettingsStore);
   readonly #router = inject(Router);
   readonly #breadcrumbState = inject(BreadcrumbState);
-  readonly #loadingIndicator = inject(LoadingIndicator);
   readonly #destroyRef = inject(DestroyRef);
   readonly #dialogService = inject(BudgetDetailsDialogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
-  readonly #breakpoints = inject(BreakpointObserver);
   #isDeletingMonth = false;
 
-  protected readonly dateLocale = computed(
-    () => CURRENCY_CONFIG[this.userSettingsStore.currency()].locale,
-  );
-  protected readonly dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(
-      this.userSettingsStore.locale(),
-      this.userSettingsStore.currency(),
-    ),
-  );
+  readonly #locale = inject(LOCALE_ID);
   protected readonly financialTotals = this.store.financialTotals;
 
   readonly id = input.required<string>();
 
   protected readonly displayName = computed(() => {
     const budget = this.store.budgetDetails();
-    if (!budget) return '';
-    const date = new Date(budget.year, budget.month - 1, 1);
-    return formatDate(date, 'MMMM yyyy', { locale: this.dateFnsLocale() });
+    return budget ? formatMonth(budget, this.#locale) : '';
   });
 
   protected readonly periodDisplay = computed(() => {
@@ -129,24 +101,12 @@ export default class BudgetDetailsPage {
       this.store.setBudgetId(this.id());
     });
 
-    effect(() => {
-      const isStale = this.store.isStale();
-      this.#loadingIndicator.setLoading(isStale);
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    trackLoading(this.store.isStale);
 
     effect((onCleanup) => {
       const details = this.store.budgetDetails();
       if (details) {
-        const label = formatDate(
-          new Date(details.year, details.month - 1, 1),
-          'MMMM yyyy',
-          { locale: this.dateFnsLocale() },
-        );
-        this.#breadcrumbState.setDynamicBreadcrumb(label);
+        this.#breadcrumbState.setDynamicBreadcrumb(this.displayName());
 
         onCleanup(() => {
           this.#breadcrumbState.clearDynamicBreadcrumb();
@@ -163,49 +123,33 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
-    const toggleItem = async ({ source, id }: CheckTarget) => {
-      const outcome = await (source === 'transaction'
-        ? this.store.toggleTransactionCheck(id)
-        : this.store.toggleCheck(id));
-      if (outcome.status === 'failed') {
-        openMutationErrorSnackbar(
-          outcome.reason,
-          this.#snackBar,
-          this.#transloco,
-        );
-      }
-    };
-    void this.#reconcileAccountsDialog.open(
-      {
-        realized: computed(() =>
-          matches()
-            ? {
-                balance: this.store.realizedBalance(),
-                available: this.store.financialTotals().remaining,
-              }
-            : null,
-        ),
-        ledger: computed(() => {
-          const details = this.store.budgetDetails();
-          return matches() && details
-            ? {
-                budgetLines: details.budgetLines,
-                transactions: details.transactions,
-                separatedAccounts: details.separatedAccounts,
-              }
-            : null;
-        }),
-        // The store's toggle: on a suggestion it checks, on a row checked
-        // during this comparison it unchecks.
-        checkItem: toggleItem,
-        uncheckItem: toggleItem,
-        currency: this.userSettingsStore.currency,
-        budgetId: budget.id,
-        period: { month: budget.month, year: budget.year },
-        recordAdjustment: async (adjustment) => {
-          if (!matches()) return false;
-          const now = new Date();
-          const error = await this.store.createAllocatedTransaction(
+    void this.#reconcileAccountsDialog.open({
+      realized: computed(() =>
+        matches()
+          ? {
+              balance: this.store.realizedBalance(),
+              available: this.store.financialTotals().remaining,
+            }
+          : null,
+      ),
+      ledger: computed(() => (matches() ? this.store.budgetDetails() : null)),
+      // The store's toggle: on a suggestion it checks, on a row checked
+      // during this comparison it unchecks.
+      setChecked: async ({ source, id }) => {
+        const outcome = await (source === 'transaction'
+          ? this.store.toggleTransactionCheck(id)
+          : this.store.toggleCheck(id));
+        if (outcome.status === 'failed') this.#toasts.error(outcome.reason);
+        return outcome;
+      },
+      currency: this.userSettingsStore.currency,
+      budgetId: budget.id,
+      period: { month: budget.month, year: budget.year },
+      recordAdjustment: async (adjustment) => {
+        if (!matches()) return false;
+        const now = new Date();
+        try {
+          await this.store.createAllocatedTransaction(
             transactionCreateSchema.parse({
               ...adjustment,
               id: adjustmentId,
@@ -214,16 +158,20 @@ export default class BudgetDetailsPage {
               checkedAt: now.toISOString(),
             }),
           );
-          this.#snackBar.open(
-            error ?? this.#transloco.translate('budget.transactionAdded'),
-            this.#transloco.translate('common.close'),
-            { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
+        } catch (error) {
+          this.#toasts.show(
+            this.#errorLocalizer.localizeApiError(error),
+            TOP_TOAST,
           );
-          return error === null;
-        },
+          return false;
+        }
+        this.#toasts.show(
+          this.#transloco.translate('budget.transactionAdded'),
+          TOP_TOAST,
+        );
+        return true;
       },
-      this.#breakpoints.isMatched(Breakpoints.Handset),
-    );
+    });
   }
 
   navigateToPrevious(): void {
@@ -271,11 +219,9 @@ export default class BudgetDetailsPage {
         this.#notifyMonthDeleteError();
         return;
       }
-      this.#snackBar.open(
-        this.#transloco.translate('budget.monthDeleted'),
-        this.#transloco.translate('common.close'),
-        { duration: 3000 },
-      );
+      this.#toasts.show(this.#transloco.translate('budget.monthDeleted'), {
+        duration: 3000,
+      });
     } finally {
       this.#isDeletingMonth = false;
     }
@@ -304,74 +250,6 @@ export default class BudgetDetailsPage {
   }
 
   #notifyMonthDeleteError(): void {
-    openMutationErrorSnackbar(
-      this.#transloco.translate('budget.monthDeleteError'),
-      this.#snackBar,
-      this.#transloco,
-    );
-  }
-
-  protected async openAddBudgetLineDialog(): Promise<void> {
-    const budget = this.store.budgetDetails();
-    if (!budget) return;
-
-    const result = await this.#dialogService.openAddBudgetLineDialog({
-      id: budget.id,
-      month: budget.month,
-      year: budget.year,
-    });
-    if (!result) return;
-    if (result.mode === 'spread') {
-      await submitSpreadWithRetry(
-        result.value,
-        (value) =>
-          this.#dialogService.runSpreadProcessing(
-            () => this.store.createBudgetLineSpread(value),
-            {
-              ...spreadCreateEcho(value),
-              currency: this.userSettingsStore.currency(),
-            },
-          ),
-        this.#snackBar,
-        this.#transloco,
-      );
-    } else if (result.mode === 'savingsWithdrawal') {
-      await this.#openSavingsWithdrawalFlow(budget, result.prefill);
-    } else {
-      const error = await this.store.createBudgetLine(result.value);
-      if (error) {
-        openMutationErrorSnackbar(error, this.#snackBar, this.#transloco);
-      }
-    }
-  }
-
-  protected async openSavingsWithdrawalFromCard(): Promise<void> {
-    const budget = this.store.budgetDetails();
-    if (!budget) return;
-    await this.#openSavingsWithdrawalFlow(budget);
-  }
-
-  async #openSavingsWithdrawalFlow(
-    budget: { id: string; month: number; year: number },
-    prefill?: {
-      amount: number;
-      source: string;
-      inputCurrency: SupportedCurrency;
-    },
-  ): Promise<void> {
-    const dto = await this.#dialogService.openSavingsWithdrawalDialog({
-      budgetId: budget.id,
-      budgetMonth: budget.month,
-      budgetYear: budget.year,
-      deficitAmount: this.store.savingsWithdrawalDeficit(),
-      prefill,
-    });
-    if (!dto) return;
-    await submitSavingsWithdrawalWithRetry(
-      dto,
-      (value) => this.store.createSavingsWithdrawal(value),
-      this.#snackBar,
-      this.#transloco,
-    );
+    this.#toasts.error(this.#transloco.translate('budget.monthDeleteError'));
   }
 }

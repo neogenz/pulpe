@@ -28,9 +28,6 @@ export class FirstTransactionTracker {
   // established account cannot see it flash in while the request is out.
   readonly #hasTransaction = signal<boolean | undefined>(undefined);
   #pendingLoad: Promise<void> | null = null;
-  // Bumped by `reset()`, so an answer still in flight for the previous account
-  // cannot land on the next one.
-  #generation = 0;
 
   readonly isAwaitingFirstTransaction = computed(
     () => this.#hasTransaction() === false,
@@ -39,26 +36,22 @@ export class FirstTransactionTracker {
   /** Asks once per session; an entry recorded from this browser already answers. */
   load(): Promise<void> {
     if (this.#hasTransaction() !== undefined) return Promise.resolve();
-    if (this.#storage.get<boolean>(STORAGE_KEYS.FIRST_TRANSACTION_RECORDED)) {
+    if (this.#storage.get(STORAGE_KEYS.FIRST_TRANSACTION_RECORDED)) {
       this.#hasTransaction.set(true);
       return Promise.resolve();
     }
-    const generation = this.#generation;
     this.#pendingLoad ??= firstValueFrom(this.#transactionApi.hasTransaction$())
       .then(
         // An entry recorded while the request was out already answered.
         (hasTransaction) => {
-          if (
-            generation === this.#generation &&
-            this.#hasTransaction() === undefined
-          )
+          if (this.#hasTransaction() === undefined)
             this.#hasTransaction.set(hasTransaction);
         },
         // Left unknown: the invitation stays hidden rather than guessing.
         () => undefined,
       )
       .finally(() => {
-        if (generation === this.#generation) this.#pendingLoad = null;
+        this.#pendingLoad = null;
       });
     return this.#pendingLoad;
   }
@@ -73,12 +66,5 @@ export class FirstTransactionTracker {
     }
     this.#hasTransaction.set(true);
     this.#storage.set(STORAGE_KEYS.FIRST_TRANSACTION_RECORDED, true);
-  }
-
-  /** Identity boundary: the next account starts from its own answer. */
-  reset(): void {
-    this.#generation += 1;
-    this.#hasTransaction.set(undefined);
-    this.#pendingLoad = null;
   }
 }

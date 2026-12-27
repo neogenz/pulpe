@@ -1,13 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { EntryHeader } from './entry-header';
 
 describe('EntryHeader', () => {
   function render(inputs: Record<string, string>) {
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
     const fixture = TestBed.createComponent(EntryHeader);
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);

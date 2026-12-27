@@ -14,8 +14,8 @@ paths:
 
 - Features are **completely isolated** from each other
 - Feature **CANNOT import another feature** (EVER)
-- MUST be lazy-loaded via `loadChildren()` (NOT `loadComponent()`)
-- Each feature has its own route file (`.routes.ts`)
+- MUST be lazy-loaded: `loadComponent()` in `app.routes.ts` for a single page, `loadChildren()` for several
+- A feature with several routes has its own route file (`.routes.ts`)
 - Shared code goes in `pattern/`, `ui/`, or `core/`
 
 ## Dependency Rules

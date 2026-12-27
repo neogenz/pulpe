@@ -1,14 +1,15 @@
 import { inject, LOCALE_ID, Service } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Cell, Row } from 'write-excel-file/browser';
-import type {
-  SupportedCurrency,
-  BudgetExportResponse,
-  BudgetLine,
-  BudgetWithDetails,
-  Transaction,
-  TransactionKind,
-  TransactionRecurrence,
+import {
+  type BudgetExportResponse,
+  type BudgetLine,
+  type BudgetWithDetails,
+  formatMonth,
+  type SupportedCurrency,
+  type Transaction,
+  type TransactionKind,
+  type TransactionRecurrence,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
@@ -49,17 +50,6 @@ export class ExcelExportService {
     return CURRENCY_EXCEL_FORMATS[this.#userSettings.currency()];
   }
 
-  // The month name comes from CLDR rather than from the catalog: the twelve
-  // names exist in every locale Angular already registers, and a downloaded
-  // file that says "Janvier" inside a German app is the most visible leak
-  // this service could ship.
-  #monthName(month: number): string {
-    const name = new Intl.DateTimeFormat(this.#localeId, {
-      month: 'long',
-    }).format(new Date(2000, month - 1, 1));
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  }
-
   async buildSheets(response: BudgetExportResponse): Promise<ExcelSheet[]> {
     await this.#tagStore.ensureLoaded();
     const budgets = response.data?.budgets ?? [];
@@ -81,10 +71,8 @@ export class ExcelExportService {
 
     const t = (key: string) => this.#transloco.translate(`export.${key}`);
 
-    const monthName = this.#monthName(budget.month);
-    rows.push([
-      `${t('budgetTitle')} ${monthName.toUpperCase()} ${budget.year}`,
-    ]);
+    const month = formatMonth(budget, this.#localeId).toUpperCase();
+    rows.push([`${t('budgetTitle')} ${month}`]);
     rows.push([]);
     rows.push([t('rollover'), this.#currencyCell(budget.rollover)]);
     rows.push([t('remaining'), this.#currencyCell(budget.remaining)]);
@@ -170,27 +158,18 @@ export class ExcelExportService {
       this.#escapeFormulaInjection(transaction.name ?? ''),
       this.#currencyCell(transaction.amount),
       this.#kindLabel(transaction.kind),
-      this.#escapeFormulaInjection(this.#formatTags(transaction.tagIds)),
+      this.#escapeFormulaInjection(
+        this.#tagStore.resolveNames(transaction.tagIds).join(', '),
+      ),
     ];
   }
 
   #kindLabel(kind: TransactionKind): string {
-    const key = KIND_KEYS[kind];
-    return key ? this.#transloco.translate(key) : kind;
+    return this.#transloco.translate(KIND_KEYS[kind]);
   }
 
   #recurrenceLabel(recurrence: TransactionRecurrence): string {
-    const key = RECURRENCE_KEYS[recurrence];
-    return key ? this.#transloco.translate(key) : recurrence;
-  }
-
-  #formatTags(tagIds: readonly string[] | undefined): string {
-    if (!tagIds?.length) return '';
-    const tagNameById = this.#tagStore.tagNameById();
-    return tagIds
-      .map((id) => tagNameById.get(id))
-      .filter((name): name is string => !!name)
-      .join(', ');
+    return this.#transloco.translate(RECURRENCE_KEYS[recurrence]);
   }
 
   #currencyCell(amount: number): Cell {

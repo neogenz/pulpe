@@ -1,7 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiError } from '@core/api/api-error';
 import {
   TRANSACTION_IMPORT_MAX_FILE_BYTES,
@@ -116,8 +114,6 @@ describe('TransactionImportDialog', () => {
     TestBed.configureTestingModule({
       imports: [TransactionImportDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
@@ -214,7 +210,7 @@ describe('TransactionImportDialog', () => {
   it('should close with the warning when the Réels exist but balances lag', async () => {
     const outcome: TransactionImportOutcome = {
       status: 'importedWithWarning',
-      message: 'recharge la page',
+      warning: 'recharge la page',
     };
     importTransactions.mockResolvedValue(outcome);
     await component.selectFile(statementFile());

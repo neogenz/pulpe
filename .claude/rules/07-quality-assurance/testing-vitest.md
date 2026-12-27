@@ -30,6 +30,21 @@ now gets reached: `test-setup.ts` stubs the 2D canvas and `IntersectionObserver`
 reason. Expect the same for the next browser API a component touches from
 `afterNextRender`.
 
+## What every spec already has
+
+`src/test-providers.ts` (the `providersFile` of the `test` target) gives every TestBed the French
+catalogue and a silent `Logger`. Do not declare them again, nor `provideZonelessChangeDetection()`,
+which TestBed adds itself. A spec declares its own only for another language
+(`provideTranslocoForTest({ de })`) or to assert on the logger; its provider wins.
+
+Never sleep for a store to load. `await fixture.whenStable()`, or `await settled()`
+(`@app/testing/settled.ts`) without a fixture, returns once resources and effects are done. Neither
+returns while a mocked request stays open: wait for the loading state with `vi.waitFor` there.
+
+An `*-api.spec.ts` gives its routes to `testRoutes` (`@app/testing/api-testing.ts`): verb, path,
+body and a valid answer, through the real client. Data comes from `@app/testing/mock-factories.ts`
+and `net-worth-fixtures.ts`; a spec that needs its own defaults wraps a factory in one line.
+
 ## Mock through DI, never through the module
 
 The builder bundles first-party code with esbuild, so a call site is resolved to a direct
@@ -74,9 +89,6 @@ operations, the seam is a service — `FileDownloadService` (`core/file-download
 `asJson` and `asExcel` for exactly that reason. A token holding an object with methods is a
 service written the long way round.
 
-`setTestInput()` in `@app/testing/signal-test-utils.ts` predates the AOT runner and still
-works; new specs do not need it.
-
 ## Resolve from the component injector, not TestBed root
 
 A component with its own `providers` (a locale adapter, a scoped store, a dialog service)
@@ -94,9 +106,9 @@ const adapter = TestBed.inject(DateAdapter);
 
 ## Never hand-roll a DataCache double
 
-`createMockDataCache()` in `core/testing/test-utils.ts` tracks the `ngx-ziflux` `DataCache`
-surface. A hand-rolled object compiles today and drifts on the next upgrade, so the spec goes
-green while the real cache has moved.
+Use the real cache (`TestBed.inject(MoneyCache)`) over a fake API that returns `of(...)`: a double
+never expires and never goes stale, so it hides exactly the bugs a cache brings. Assert what the
+user gets ("a second read asks the server again"), not that `invalidate` was called.
 
 ## Specs read `shared/` as built, not as source
 
@@ -113,7 +125,7 @@ green while the real cache has moved.
 | Share mutable state between tests | Reset in `beforeEach` |
 | `vi.mock()` / `vi.spyOn()` on a `@core` module | An `InjectionToken` seam, provided in TestBed |
 | `TestBed.inject()` for a component-scoped provider | `fixture.debugElement.injector.get()` |
-| A hand-written `DataCache` mock | `createMockDataCache()` |
+| A `DataCache` double | The real `MoneyCache` over a fake API |
 | Magic strings/numbers | Constants or factory functions |
 | Comments explaining a test | A self-explanatory test name |
 | `any` in test code | Proper types |

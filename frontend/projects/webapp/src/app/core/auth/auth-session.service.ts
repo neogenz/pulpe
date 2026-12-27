@@ -5,6 +5,7 @@ import {
   isAuthRetryableFetchError,
   type Session,
   type SupabaseClient,
+  type AuthError,
 } from '@supabase/supabase-js';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { ApplicationConfiguration } from '../config/application-configuration';
@@ -12,12 +13,13 @@ import { Logger } from '../logging/logger';
 import { AuthStore, type AuthSessionState } from './auth-store';
 import { AuthErrorLocalizer } from './auth-error-localizer';
 import { AUTH_ERROR_KEYS, SCHEDULED_DELETION_PARAMS } from './auth-constants';
-import { AuthCleanupService } from './auth-cleanup.service';
 import { isE2EMode, type E2EWindow } from './e2e-window';
+import { OPEN_LOGIN_PAGE } from './open-login-page';
 import { SUPABASE_CLIENT_FACTORY } from './supabase-client-factory';
 import { ROUTES } from '@core/routing/routes-constants';
 import { PostHogService } from '../analytics/posthog';
-import { DemoModeService } from '../demo/demo-mode.service';
+import { ClientKeyService } from '../encryption/client-key.service';
+import { StorageService } from '../storage/storage.service';
 
 export type SignOutSource =
   | 'user_initiated'
@@ -33,6 +35,11 @@ interface DecodedJwt {
   readonly exp: number;
 }
 
+export interface AuthResult {
+  success: boolean;
+  error?: string;
+}
+
 @Service()
 export class AuthSessionService {
   readonly #authStore = inject(AuthStore);
@@ -41,9 +48,10 @@ export class AuthSessionService {
   readonly #errorLocalizer = inject(AuthErrorLocalizer);
   readonly #logger = inject(Logger);
   readonly #createSupabaseClient = inject(SUPABASE_CLIENT_FACTORY);
-  readonly #cleanup = inject(AuthCleanupService);
+  readonly #clientKey = inject(ClientKeyService);
   readonly #postHog = inject(PostHogService);
-  readonly #demoMode = inject(DemoModeService);
+  readonly #storage = inject(StorageService);
+  readonly #openLoginPage = inject(OPEN_LOGIN_PAGE);
   readonly #transloco = inject(TranslocoService);
   readonly #destroyRef = inject(DestroyRef);
 
@@ -74,7 +82,7 @@ export class AuthSessionService {
   async setSession(session: {
     access_token: string;
     refresh_token: string;
-  }): Promise<{ success: boolean; error?: string }> {
+  }): Promise<AuthResult> {
     const decoded = this.#decodeJwt(session.access_token);
     if (!decoded) {
       this.#logger.warn('setSession rejected: malformed access token');
@@ -128,45 +136,21 @@ export class AuthSessionService {
     }
   }
 
-  async verifyPassword(
-    password: string,
-  ): Promise<{ success: boolean; error?: string }> {
-    try {
-      const email = this.#authStore.user()?.email;
-      if (!email) {
-        return {
-          success: false,
-          error: this.#transloco.translate(AUTH_ERROR_KEYS.USER_NOT_CONNECTED),
-        };
-      }
-
-      const { error } = await this.getClient().auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
-    } catch (error) {
-      this.#logger.error('Error verifying password:', error);
+  async verifyPassword(password: string): Promise<AuthResult> {
+    const email = this.#authStore.user()?.email;
+    if (!email) {
       return {
         success: false,
-        error: this.#transloco.translate(
-          AUTH_ERROR_KEYS.UNEXPECTED_SESSION_ERROR,
-        ),
+        error: this.#transloco.translate(AUTH_ERROR_KEYS.USER_NOT_CONNECTED),
       };
     }
+
+    return this.#run('Error verifying password:', (auth) =>
+      auth.signInWithPassword({ email, password }),
+    );
   }
 
-  async updatePassword(
-    newPassword: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  async updatePassword(newPassword: string): Promise<AuthResult> {
     if (isE2EMode()) {
       this.#logger.info(
         '🎭 Mode test E2E: Simulation du changement de mot de passe',
@@ -174,28 +158,9 @@ export class AuthSessionService {
       return { success: true };
     }
 
-    try {
-      const { error } = await this.getClient().auth.updateUser({
-        password: newPassword,
-      });
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
-    } catch (error) {
-      this.#logger.error('Error updating password:', error);
-      return {
-        success: false,
-        error: this.#transloco.translate(
-          AUTH_ERROR_KEYS.UNEXPECTED_SESSION_ERROR,
-        ),
-      };
-    }
+    return this.#run('Error updating password:', (auth) =>
+      auth.updateUser({ password: newPassword }),
+    );
   }
 
   signOut(source: SignOutSource): Promise<void> {
@@ -233,36 +198,41 @@ export class AuthSessionService {
       const { error } = await this.#supabaseClient.auth.signOut({
         scope: 'local',
       });
-      if (error) {
-        this.#logger.error('Erreur lors de la déconnexion locale:', error);
-      }
+      if (error) throw error;
     } catch (error) {
-      this.#logger.error('Erreur inattendue lors de la déconnexion:', error);
+      this.#logger.error('Erreur lors de la déconnexion:', error);
+      // auth-js keeps the stored session when its server does not answer, and
+      // the login page would then open the account again.
+      await this.#supabaseClient?.auth['_removeSession']();
     } finally {
       this.#clearLocalAuthStateAndUserData();
     }
   }
 
-  async resetPasswordForEmail(
-    email: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  resetPasswordForEmail(email: string): Promise<AuthResult> {
+    return this.#run('Error sending password reset email:', (auth) =>
+      auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      }),
+    );
+  }
+
+  async #run(
+    errorLog: string,
+    call: (
+      auth: SupabaseClient['auth'],
+    ) => Promise<{ error: AuthError | null }>,
+  ): Promise<AuthResult> {
     try {
-      const redirectTo = `${window.location.origin}/reset-password`;
-      const { error } = await this.getClient().auth.resetPasswordForEmail(
-        email,
-        { redirectTo },
-      );
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
+      const { error } = await call(this.getClient().auth);
+      return error
+        ? {
+            success: false,
+            error: this.#errorLocalizer.localizeAuthError(error),
+          }
+        : { success: true };
     } catch (error) {
-      this.#logger.error('Error sending password reset email:', error);
+      this.#logger.error(errorLog, error);
       return {
         success: false,
         error: this.#transloco.translate(
@@ -287,7 +257,7 @@ export class AuthSessionService {
       throw new Error('Configuration Supabase manquante après initialisation');
     }
 
-    this.#supabaseClient = await this.#createSupabaseClient(url, key);
+    this.#supabaseClient = this.#createSupabaseClient(url, key);
 
     if (isE2EMode()) {
       const mockState = this.#getE2EMockState();
@@ -366,14 +336,16 @@ export class AuthSessionService {
         'User account scheduled for deletion detected, signing out',
         { userId: session.user.id },
       );
+      const queryParams = {
+        [SCHEDULED_DELETION_PARAMS.REASON]:
+          SCHEDULED_DELETION_PARAMS.REASON_VALUE,
+        [SCHEDULED_DELETION_PARAMS.DATE]: String(deletionDate),
+      };
+      const wasSignedIn = this.#authStore.isAuthenticated();
       this.signOut('scheduled_deletion').finally(() => {
-        this.#router.navigate(['/', ROUTES.LOGIN], {
-          queryParams: {
-            [SCHEDULED_DELETION_PARAMS.REASON]:
-              SCHEDULED_DELETION_PARAMS.REASON_VALUE,
-            [SCHEDULED_DELETION_PARAMS.DATE]: String(deletionDate),
-          },
-        });
+        // Not signed in yet: the login page itself is showing the message.
+        if (wasSignedIn) this.#openLoginPage(queryParams);
+        else this.#router.navigate(['/', ROUTES.LOGIN], { queryParams });
       });
       return;
     }
@@ -386,24 +358,37 @@ export class AuthSessionService {
         this.#updateAuthStateFromSession(session);
         break;
       case 'SIGNED_OUT':
-        this.#clearLocalAuthStateAndUserData();
+        this.#leaveEndedSession();
         break;
     }
   }
 
+  /** The session ended without `signOut`: in another tab, or refused by the server. */
+  #leaveEndedSession(): void {
+    if (this.#signOutPromise || !this.#authStore.isAuthenticated()) return;
+
+    this.#clearLocalAuthStateAndUserData();
+    this.#openLoginPage(
+      this.#refreshPromise ? { reason: 'session_expired' } : undefined,
+    );
+  }
+
   #clearLocalAuthStateAndUserData(): void {
     this.#updateAuthStateFromSession(null);
-    this.#cleanup.performCleanup();
+    for (const clear of [
+      () => this.#clientKey.clearPreservingDeviceTrust(),
+      () => this.#postHog.reset(),
+      () => this.#storage.clearAllUserData(),
+    ]) {
+      try {
+        clear();
+      } catch (error) {
+        this.#logger.error('Sign-out left some account data behind:', error);
+      }
+    }
   }
 
   #updateAuthStateFromSession(session: Session | null): void {
-    if (
-      this.#demoMode.isDemoMode() &&
-      session?.user.email !== this.#demoMode.demoUserEmail()
-    ) {
-      this.#demoMode.deactivateDemoMode();
-    }
-
     this.#authStore.set(
       session
         ? { phase: 'authenticated', session }
@@ -421,7 +406,6 @@ export class AuthSessionService {
   }
 
   #getE2EMockState() {
-    if (typeof window === 'undefined') return undefined;
     return (window as E2EWindow).__E2E_MOCK_AUTH_STATE__;
   }
 

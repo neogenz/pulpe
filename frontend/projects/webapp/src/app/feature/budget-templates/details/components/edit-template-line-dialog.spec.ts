@@ -1,9 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
   CHANTIER_DUPONT,
@@ -17,12 +13,11 @@ import {
 } from '@app/testing/net-worth-fixtures';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
 import { TemplateDetailsStore } from '../services/template-details-store';
@@ -30,7 +25,7 @@ import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './edit-template-line-dialog';
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineDraft } from '../services/template-details-store';
 
 const DIRECTIONAL_LABELS = {
   expense: 'Payé depuis',
@@ -44,20 +39,16 @@ const accountLabel = (root: HTMLElement) =>
     )?.textContent ?? ''
   ).trim();
 
-const baseLine: TemplateLine = {
+const baseLine = createMockTemplateLine({
   id: 'line-1',
-  templateId: 'template-1',
-  savingsGoalId: null,
-  assetId: null,
   name: 'Loyer',
   amount: 1500,
   kind: 'expense',
   recurrence: 'fixed',
   description: '',
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-};
+});
 
+const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 
 interface SetupOptions {
@@ -96,8 +87,6 @@ function setup(options: SetupOptions = {}): {
   TestBed.configureTestingModule({
     imports: [EditTemplateLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: UserSettingsStore, useValue: mockUserSettings },
@@ -121,10 +110,6 @@ describe('EditTemplateLineDialog', () => {
 
     beforeEach(() => {
       ({ component } = setup({ templateName: 'Mon modèle' }));
-    });
-
-    it('should create the component', () => {
-      expect(component).toBeTruthy();
     });
 
     it('should not be in edit mode', () => {
@@ -192,8 +177,10 @@ describe('EditTemplateLineDialog', () => {
   });
 
   describe('Submit', () => {
-    it('should close with form values when valid', async () => {
-      const { component, dialogRef, converter } = setup({ line: baseLine });
+    it('should send the whole edited line', async () => {
+      const { component, dialogRef, converter } = setup({
+        line: { ...baseLine, kind: 'saving', savingsGoalId: SAVINGS_GOAL_ID },
+      });
       converter.convertWithMetadata.mockResolvedValue({
         convertedAmount: 1600,
         metadata: null,
@@ -206,21 +193,25 @@ describe('EditTemplateLineDialog', () => {
 
       await component.handleSubmit();
 
-      expect(dialogRef.close).toHaveBeenCalledOnce();
-      const closeArg = dialogRef.close.mock
-        .calls[0][0] as TemplateLineFormInput;
-      expect(closeArg.name).toBe('Loyer Updated');
-      expect(closeArg.amount).toBe(1600);
-      expect(closeArg.kind).toBe('expense');
+      expect(dialogRef.close.mock.calls).toEqual([
+        [
+          {
+            name: 'Loyer Updated',
+            amount: 1600,
+            kind: 'saving',
+            tagIds: [],
+            savingsGoalId: SAVINGS_GOAL_ID,
+          },
+        ],
+      ]);
     });
 
-    it('should NOT close when form is invalid', async () => {
-      const { component, dialogRef } = setup();
-      component['model'].update((m) => ({
-        ...m,
-        name: '',
-        money: { ...m.money, amount: 0 },
-      }));
+    it.each([
+      ['blank', '   '],
+      ['too long', 'a'.repeat(101)],
+    ])('should not close on a %s name', async (_case, name) => {
+      const { component, dialogRef } = setup({ line: baseLine });
+      component['model'].update((m) => ({ ...m, name }));
 
       await component.handleSubmit();
 
@@ -271,8 +262,6 @@ function setupWithCurrency(options: CurrencySetupOptions): {
   TestBed.configureTestingModule({
     imports: [EditTemplateLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: UserSettingsStore, useValue: settings },
@@ -527,7 +516,6 @@ describe('EditTemplateLineDialog — asset link', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => new Subject(),
         },
       },
@@ -591,7 +579,6 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
         },
       },
@@ -613,7 +600,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
   };
   const fillAndSubmit = async (
     context: Awaited<ReturnType<typeof open>>,
-  ): Promise<TemplateLineFormInput> => {
+  ): Promise<TemplateLineDraft> => {
     context.component['model'].update((m) => ({
       ...m,
       name: 'Loyer',
@@ -697,7 +684,6 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -802,9 +788,9 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
 describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  const open = async (options: SetupOptions) => {
+  const open = async (options: SetupOptions, isFlagOn = true) => {
     const postHog = createMockPostHogService();
-    postHog.isFeatureEnabled.mockReturnValue(true);
+    postHog.isFeatureEnabled.mockReturnValue(isFlagOn);
     const context = setup({
       ...options,
       providers: [
@@ -812,7 +798,6 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
           },
@@ -856,6 +841,18 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
       'Le disponible de départ du modèle ne bouge pas',
     ]);
     expect(lines(context, 'movement-effect-account')).toEqual([]);
+  });
+
+  it('announces nothing while the net worth flag is off', async () => {
+    const context = await open({ line: baseLine }, false);
+
+    context.component['model'].update((m) => ({
+      ...m,
+      money: { amount: 200, inputCurrency: 'CHF' },
+    }));
+    context.fixture.detectChanges();
+
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
   });
 
   it('CA27: editing shows nothing until the account changes, then only that change', async () => {

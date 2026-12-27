@@ -1,25 +1,15 @@
-/**
- * Content of the « Comparer avec mes comptes » guide, kept apart from the page
- * so every figure and button is tested without rendering. Web and iOS tell the
- * same story with the same numbers: the total goes 1'000, then 900, then 800.
- */
-export const GUIDE_SCENES = ["same", "gap", "card"] as const;
+import {
+  RECONCILE_GUIDE_SAMPLE as GUIDE_SAMPLE,
+  RECONCILE_GUIDE_SCENES as GUIDE_SCENES,
+  reconcileGuideFigures as guideAmounts,
+} from "pulpe-shared";
+
+export { GUIDE_SAMPLE, GUIDE_SCENES, guideAmounts };
+export type {
+  GuideSource,
+  ReconcileGuideOutcome as GuideOutcome,
+} from "pulpe-shared";
 export type GuideScene = (typeof GUIDE_SCENES)[number];
-
-export type GuideSource = "auto" | "help";
-export type GuideOutcome = "completed" | "skipped";
-
-export const GUIDE_SAMPLE = {
-  start: 1000,
-  essence: 100,
-  restaurant: 100,
-} as const;
-
-/** The figures after each step are computed, so no scene contradicts another. */
-export function guideAmounts(sample: typeof GUIDE_SAMPLE) {
-  const afterEssence = sample.start - sample.essence;
-  return { afterEssence, afterRestaurant: afterEssence - sample.restaurant };
-}
 
 /** The two totals a scene draws; `isSettled` is its end, which reduced motion shows at once. */
 export function guideFigures(

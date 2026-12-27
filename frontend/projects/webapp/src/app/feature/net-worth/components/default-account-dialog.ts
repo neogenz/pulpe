@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -19,9 +19,11 @@ export type DefaultAccountDialogResult = true | undefined;
 /** Shows what the default account does to « Ajouter une dépense » before it is chosen or removed. */
 @Component({
   selector: 'pulpe-default-account-dialog',
-  host: { 'data-testid': 'default-account-dialog' },
+  host: {
+    class: 'dialog-fills-phone',
+    'data-testid': 'default-account-dialog',
+  },
   imports: [MatDialogModule, MatButtonModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ 'netWorth.account.defaultLabel' | transloco }}</h2>
 
@@ -81,15 +83,6 @@ export type DefaultAccountDialogResult = true | undefined;
     :host {
       display: block;
       --beat: var(--pulpe-motion-slow);
-    }
-    :host-context(.full-screen-dialog) {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-    }
-    :host-context(.full-screen-dialog) mat-dialog-content {
-      flex: 1;
-      max-height: none;
     }
     .window {
       display: flex;

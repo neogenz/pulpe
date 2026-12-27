@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -13,14 +8,11 @@ export interface PasswordCriterion {
 }
 
 // Source unique des règles de mot de passe côté web (parité iOS
-// `PasswordValidator`). `signup-form.schema.ts` les importe d'ici — ui/ ne
-// peut pas importer feature/, donc la règle vit dans la couche la plus basse.
+// `PasswordValidator`). `signup.ts` les importe d'ici — ui/ ne peut pas
+// importer feature/, donc la règle vit dans la couche la plus basse.
 export const PASSWORD_HAS_NUMBER = /\p{N}/u;
 export const PASSWORD_HAS_LETTER = /\p{L}/u;
 
-/// Pure et exportée : la checklist visuelle et ses tests partagent ce calcul —
-/// l'env vitest JIT ne liant pas les inputs après la première instanciation,
-/// la logique doit rester testable hors TestBed.
 export function passwordCriteria(
   value: string,
   minLength: number,
@@ -43,13 +35,12 @@ export function passwordCriteria(
 
 /**
  * Live password criteria checklist — web analog of the iOS `PasswordCriteriaList`.
- * Same three rules as `signupFormSchema` / iOS `PasswordValidator`.
+ * Same three rules as the signup form / iOS `PasswordValidator`.
  */
 @Component({
   selector: 'pulpe-password-criteria',
   host: { class: 'block' },
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Zone live séparée : un lecteur d'écran entend l'évolution globale
          pendant la saisie, sans annonce par critère (verbosité). -->

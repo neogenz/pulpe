@@ -95,8 +95,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
-  font-size: var(--mat-sys-typescale-body-medium-size);
-  line-height: var(--mat-sys-typescale-body-medium-line-height);
 }
 
 // Pulpe design tokens + pre-auth ambient background
@@ -114,7 +112,6 @@ body {
   --pulpe-surface-radius-card: 24px;
   --pulpe-surface-radius-panel: 16px;
   --pulpe-surface-border-subtle: 1px solid var(--mat-sys-outline-variant);
-  --pulpe-neutral-warm: #f7f6f3; /* DA §3.1 canonical warm neutral */
 
   /* Motion */
   --pulpe-motion-fast: 150ms;
@@ -677,18 +674,6 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
   ):focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
-}
-
-// Budget section group - Material expansion panel overrides
-// Scoped via host class to avoid ViewEncapsulation issues
-.pulpe-budget-section-group {
-  .mat-expansion-panel-body {
-    padding: 0 !important;
-  }
-
-  .mat-expansion-panel-header {
-    padding: 0 16px !important;
-  }
 }
 
 // Side sheet dialog panel - slides from right edge

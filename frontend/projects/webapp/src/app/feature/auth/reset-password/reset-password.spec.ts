@@ -1,14 +1,11 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { AuthSessionService, AuthStore, PASSWORD_MIN_LENGTH } from '@core/auth';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { AuthSessionService, AuthStore } from '@core/auth';
 
 import ResetPassword from './reset-password';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 describe('ResetPassword', () => {
   let fixture: ComponentFixture<ResetPassword>;
@@ -17,12 +14,7 @@ describe('ResetPassword', () => {
   let mockAuthStore: {
     isLoading: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
-    authState: ReturnType<typeof vi.fn>;
     isOAuthOnly: ReturnType<typeof vi.fn>;
-  };
-  let mockLogger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
   };
   let navigateSpy: ReturnType<typeof vi.fn>;
 
@@ -34,30 +26,15 @@ describe('ResetPassword', () => {
     mockAuthStore = {
       isLoading: vi.fn().mockReturnValue(false),
       isAuthenticated: vi.fn().mockReturnValue(true),
-      authState: vi.fn().mockReturnValue({
-        user: { user_metadata: {} },
-        session: {},
-        isLoading: false,
-        isAuthenticated: true,
-      }),
       isOAuthOnly: vi.fn().mockReturnValue(false),
-    };
-
-    mockLogger = {
-      error: vi.fn(),
-      warn: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
       imports: [ResetPassword],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: AuthSessionService, useValue: mockAuthSessionService },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: Logger, useValue: mockLogger },
       ],
     }).compileComponents();
 
@@ -98,18 +75,17 @@ describe('ResetPassword', () => {
   }
 
   async function submitFormViaDom(): Promise<void> {
-    const formDE = fixture.debugElement.query(
-      (el) =>
-        el.nativeElement.getAttribute?.('data-testid') ===
-        'reset-password-form',
-    );
-    formDE.triggerEventHandler('ngSubmit');
+    fixture.nativeElement
+      .querySelector('[data-testid="reset-password-form"]')
+      .dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
   }
 
   function isSubmitDisabled(): boolean {
-    return !component['canSubmit']();
+    return fixture.nativeElement.querySelector(
+      '[data-testid="reset-password-submit-button"]',
+    ).disabled;
   }
 
   function getPasswordInputType(): string {
@@ -127,10 +103,6 @@ describe('ResetPassword', () => {
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render the reset password page', () => {
       expect(
         fixture.nativeElement.querySelector(
@@ -173,14 +145,6 @@ describe('ResetPassword', () => {
   });
 
   describe('Session Check', () => {
-    it('should show the reset password form when authenticated', () => {
-      expect(
-        fixture.nativeElement.querySelector(
-          '[data-testid="reset-password-form"]',
-        ),
-      ).toBeTruthy();
-    });
-
     it('should set isSessionValid to false when not authenticated', () => {
       mockAuthStore.isAuthenticated.mockReturnValue(false);
 
@@ -244,18 +208,6 @@ describe('ResetPassword', () => {
         'pulpe-error-alert span',
       );
       expect(alert?.textContent?.trim() ?? '').toBe('');
-    });
-
-    it('should not show spinner after init', () => {
-      expect(fixture.nativeElement.querySelector('mat-spinner')).toBeFalsy();
-    });
-
-    it('should show the reset password form by default (authenticated)', () => {
-      expect(
-        fixture.nativeElement.querySelector(
-          '[data-testid="reset-password-form"]',
-        ),
-      ).toBeTruthy();
     });
   });
 
@@ -339,7 +291,7 @@ describe('ResetPassword', () => {
       const passwordInput = fixture.nativeElement.querySelector(
         '[data-testid="new-password-input"]',
       ) as HTMLInputElement;
-      passwordInput.dispatchEvent(new Event('input'));
+      passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
 
       expect(component['errorMessage']()).toBe('');
     });
@@ -375,6 +327,18 @@ describe('ResetPassword', () => {
       await vi.waitFor(() => expect(isSubmitDisabled()).toBe(false));
     });
 
+    it('should lock the fields while the request runs', async () => {
+      mockAuthSessionService.updatePassword.mockReturnValue(
+        new Promise(() => undefined),
+      );
+      await submitFormViaDom();
+      await fixture.whenStable();
+
+      expect(
+        fixture.nativeElement.querySelectorAll('input:disabled'),
+      ).toHaveLength(2);
+    });
+
     it('should clear error message before submitting', async () => {
       component['errorMessage'].set('Previous error');
 
@@ -400,12 +364,6 @@ describe('ResetPassword', () => {
         expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
       );
     });
-
-    it('should re-enable submit button after onSubmit completes', async () => {
-      await submitFormViaDom();
-
-      await vi.waitFor(() => expect(isSubmitDisabled()).toBe(false));
-    });
   });
 
   describe('onSubmit - updatePassword failure', () => {
@@ -420,7 +378,9 @@ describe('ResetPassword', () => {
     it('should show error message for password update failure', async () => {
       await submitFormViaDom();
 
-      await vi.waitFor(() => expect(component['errorMessage']()).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(component['errorMessage']()).toBe('Password update failed'),
+      );
     });
 
     it('should re-enable submit button on password update failure', async () => {

@@ -1,19 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
-  provideZonelessChangeDetection,
+  ANIMATION_MODULE_TYPE,
   PendingTasks,
-  ApplicationRef,
   signal,
   type Signal,
   type WritableSignal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ScrollDispatcher } from '@angular/cdk/scrolling';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Component, input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -27,18 +24,13 @@ import { RouterModule } from '@angular/router';
 import { Subject, EMPTY } from 'rxjs';
 import { FEATURE_FLAGS } from 'pulpe-shared';
 import { HttpClient } from '@angular/common/http';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '../core/analytics/posthog';
 import MainLayout from './main-layout';
 import { AuthStore } from '../core/auth/auth-store';
-import { AuthSessionService } from '../core/auth/auth-session.service';
-import { ApplicationConfiguration } from '../core/config/application-configuration';
-import { DemoModeService } from '../core/demo/demo-mode.service';
-import { DemoInitializerService } from '../core/demo/demo-initializer.service';
 import { LoadingIndicator } from '../core/loading/loading-indicator';
-import { Logger } from '../core/logging/logger';
 import { ProductTourService } from '../core/product-tour/product-tour.service';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import {
   FeedbackPrompt,
   WHATS_NEW_ANNOUNCING,
@@ -46,51 +38,7 @@ import {
 import { FeedbackDialog } from './feedback-dialog';
 import { BreadcrumbState } from '../core/shell/breadcrumb-state';
 import { ROUTES } from '../core/routing/routes-constants';
-
-/**
- * Helper to mock window.location for testing navigation redirects.
- * Returns a spy for href assignments and a restore function.
- */
-function mockWindowLocation(): {
-  locationHrefSpy: ReturnType<typeof vi.fn>;
-  restore: () => void;
-} {
-  const locationHrefSpy = vi.fn();
-  const originalDescriptor = Object.getOwnPropertyDescriptor(
-    window,
-    'location',
-  );
-
-  Object.defineProperty(window, 'location', {
-    value: {
-      href: '',
-      assign: vi.fn(),
-      replace: vi.fn(),
-      reload: vi.fn(),
-      origin: 'http://localhost',
-      pathname: '/',
-      search: '',
-      hash: '',
-    },
-    writable: true,
-    configurable: true,
-  });
-
-  Object.defineProperty(window.location, 'href', {
-    set: locationHrefSpy as (v: string) => void,
-    get: () => '',
-    configurable: true,
-  });
-
-  return {
-    locationHrefSpy,
-    restore: () => {
-      if (originalDescriptor) {
-        Object.defineProperty(window, 'location', originalDescriptor);
-      }
-    },
-  };
-}
+import { settled } from '@app/testing/settled';
 
 // Type for testing protected members (using unknown cast)
 type MainLayoutWithPrivates = MainLayout & {
@@ -103,7 +51,6 @@ type MainLayoutWithPrivates = MainLayout & {
 // Mock PulpeBreadcrumb component
 @Component({
   selector: 'pulpe-breadcrumb',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<div>Mock Breadcrumb</div>',
 })
 class MockPulpeBreadcrumbComponent {
@@ -112,21 +59,22 @@ class MockPulpeBreadcrumbComponent {
 
 interface MockAuthStore {
   signOut: ReturnType<typeof vi.fn>;
-  authState: ReturnType<typeof vi.fn>;
   user: WritableSignal<unknown>;
   session: Signal<null>;
   isLoading: Signal<boolean>;
   isAuthenticated: Signal<boolean>;
   isEarlyAdopter: Signal<boolean>;
   isOAuthOnly: Signal<boolean>;
+  isDemo: WritableSignal<boolean>;
 }
 
 describe('MainLayout', () => {
   let component: MainLayout;
   let fixture: ComponentFixture<MainLayout>;
   let mockAuthStore: MockAuthStore;
-  let mockAuthSessionService: {
-    signOut: ReturnType<typeof vi.fn>;
+  let logoutFlow: {
+    run: ReturnType<typeof vi.fn>;
+    isRunning: WritableSignal<boolean>;
   };
   let mockRouter: {
     navigate: ReturnType<typeof vi.fn>;
@@ -183,22 +131,15 @@ describe('MainLayout', () => {
     // Create mocks
     mockAuthStore = {
       signOut: vi.fn().mockResolvedValue(undefined),
-      authState: vi.fn().mockReturnValue({
-        user: { email: 'test@example.com' },
-        session: null,
-        isLoading: false,
-        isAuthenticated: true,
-      }),
       user: signal({ email: 'test@example.com' } as unknown),
       session: signal(null),
       isLoading: signal(false),
       isAuthenticated: signal(true),
       isEarlyAdopter: signal(false),
       isOAuthOnly: signal(false),
+      isDemo: signal(false),
     };
-    mockAuthSessionService = {
-      signOut: vi.fn().mockResolvedValue(undefined),
-    };
+    logoutFlow = { run: vi.fn(), isRunning: signal(false) };
     mockRouter = {
       navigate: vi.fn().mockResolvedValue(true),
       events: new Subject<NavigationEnd>(),
@@ -242,7 +183,6 @@ describe('MainLayout', () => {
     TestBed.configureTestingModule({
       imports: [
         MainLayout,
-        NoopAnimationsModule,
         MatSidenavModule,
         MatToolbarModule,
         MatButtonModule,
@@ -254,10 +194,9 @@ describe('MainLayout', () => {
         MockPulpeBreadcrumbComponent,
       ],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: AuthSessionService, useValue: mockAuthSessionService },
+        { provide: LogoutFlow, useValue: logoutFlow },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: {} },
         { provide: BreakpointObserver, useValue: mockBreakpointObserver },
@@ -265,27 +204,6 @@ describe('MainLayout', () => {
         { provide: ScrollDispatcher, useValue: mockScrollDispatcher },
         { provide: HttpClient, useValue: mockHttpClient },
         { provide: MatDialog, useValue: mockDialog },
-        {
-          provide: ApplicationConfiguration,
-          useValue: { isProduction: vi.fn().mockReturnValue(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
-        },
-        {
-          provide: DemoInitializerService,
-          useValue: { exitDemoMode: vi.fn().mockResolvedValue(undefined) },
-        },
-        {
-          provide: Logger,
-          useValue: {
-            info: vi.fn(),
-            warn: vi.fn(),
-            error: vi.fn(),
-            debug: vi.fn(),
-          },
-        },
         {
           provide: ProductTourService,
           useValue: mockProductTourService,
@@ -327,20 +245,10 @@ describe('MainLayout', () => {
   });
 
   describe('Component Initialization', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should initialize with correct default states', () => {
-      expect(component.isLoggingOut()).toBe(false);
       expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
         false,
       ); // Default for desktop
-    });
-
-    it('should observe breakpoints on initialization', () => {
-      fixture.detectChanges();
-      expect(mockBreakpointObserver.observe).toHaveBeenCalled();
     });
   });
 
@@ -363,11 +271,6 @@ describe('MainLayout', () => {
       expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
         false,
       );
-    });
-
-    it('should observe breakpoint changes', () => {
-      fixture.detectChanges();
-      expect(mockBreakpointObserver.observe).toHaveBeenCalled();
     });
 
     it('constrains the mobile breadcrumb while its contents remain scrollable', () => {
@@ -450,9 +353,10 @@ describe('MainLayout', () => {
     });
 
     it('shows the entry once PostHog resolves the flag', () => {
+      const isResolved = signal(false);
+      mockPostHog.isFeatureEnabled.mockImplementation(() => isResolved());
       fixture.detectChanges();
-      mockPostHog.isFeatureEnabled.mockReturnValue(true);
-      mockPostHog.flagsVersion.update((version) => version + 1);
+      isResolved.set(true);
       fixture.detectChanges();
 
       expect(
@@ -483,7 +387,6 @@ describe('MainLayout', () => {
               maxWidth: '100dvw',
               height: 'min(840px, calc(100dvh - 48px))',
               maxHeight: '100dvh',
-              panelClass: '',
             },
           );
         });
@@ -558,7 +461,7 @@ describe('MainLayout', () => {
       fixture.detectChanges();
       fixture.destroy();
       finishLoading();
-      await TestBed.inject(ApplicationRef).whenStable();
+      await settled();
       expect(mockDialog.open).not.toHaveBeenCalled();
     });
   });
@@ -598,13 +501,6 @@ describe('MainLayout', () => {
   });
 
   describe('Navigation Interaction', () => {
-    it('should have closeDrawerOnMobile method', () => {
-      expect(
-        typeof (component as unknown as MainLayoutWithPrivates)
-          .closeDrawerOnMobile,
-      ).toBe('function');
-    });
-
     it('should close drawer on mobile when isHandset is true', () => {
       // Set mobile mode
       breakpointSubject.next({ matches: true });
@@ -632,63 +528,49 @@ describe('MainLayout', () => {
     });
   });
 
-  describe('Logout Functionality', () => {
-    let locationHrefSpy: ReturnType<typeof vi.fn>;
-    let restoreLocation: () => void;
+  describe('Leaving the account', () => {
+    const testid = (id: string) =>
+      document.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
 
-    beforeEach(() => {
+    it('should sign out from the user menu', async () => {
+      fixture.detectChanges();
+      testid('user-menu-trigger').click();
+      await fixture.whenStable();
+
+      testid('logout-button').click();
+
+      expect(logoutFlow.run).toHaveBeenCalledExactlyOnceWith('user_initiated');
+    });
+
+    it('should sign out as a demo exit from the demo banner', () => {
+      mockAuthStore.isDemo.set(true);
       fixture.detectChanges();
 
-      const locationMock = mockWindowLocation();
-      locationHrefSpy = locationMock.locationHrefSpy;
-      restoreLocation = locationMock.restore;
+      const exit = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ].find((button) => button.textContent?.includes('Quitter'));
+      exit!.click();
+
+      expect(logoutFlow.run).toHaveBeenCalledExactlyOnceWith('demo_exit');
     });
 
-    afterEach(() => {
-      restoreLocation?.();
-    });
+    it('should say so while it runs, and lock the menu', () => {
+      const announced = () =>
+        fixture.nativeElement
+          .querySelector('.sr-only[aria-live="polite"][aria-atomic="true"]')
+          .textContent.trim();
+      fixture.detectChanges();
+      const menu = testid('user-menu-trigger');
+      expect(menu.disabled).toBe(false);
+      expect(menu.getAttribute('aria-label')).toBe('Menu utilisateur');
+      expect(announced()).toBe('');
 
-    it('should not allow multiple logout attempts', async () => {
-      // Start first logout attempt
-      const firstLogout = component['onLogout']();
+      logoutFlow.isRunning.set(true);
+      fixture.detectChanges();
 
-      // Try to start another logout while first is in progress
-      await component['onLogout']();
-
-      // Wait for first logout to complete
-      await firstLogout;
-
-      // Should only be called once from the first logout
-      expect(mockAuthSessionService.signOut).toHaveBeenCalledTimes(1);
-      expect(locationHrefSpy).toHaveBeenCalledTimes(1);
-    });
-
-    it('should successfully logout and redirect via full page reload', async () => {
-      mockAuthSessionService.signOut.mockResolvedValue(undefined);
-
-      const logoutPromise = component['onLogout']();
-
-      // Check loading state is set
-      expect(component.isLoggingOut()).toBe(true);
-
-      await logoutPromise;
-
-      expect(mockAuthSessionService.signOut).toHaveBeenCalledOnce();
-      // Verify full page reload to login (clears all in-memory state)
-      expect(locationHrefSpy).toHaveBeenCalledWith('/' + ROUTES.LOGIN);
-    });
-
-    it('should handle auth service errors gracefully and still redirect', async () => {
-      const authError = new Error('Auth service error');
-      mockAuthSessionService.signOut.mockRejectedValue(authError);
-
-      // Test the business behavior: error handling should not crash the app
-      await component['onLogout']();
-
-      // Verify business requirements
-      expect(mockAuthSessionService.signOut).toHaveBeenCalledOnce();
-      // Even on error, should redirect to clear state
-      expect(locationHrefSpy).toHaveBeenCalledWith('/' + ROUTES.LOGIN);
+      expect(menu.disabled).toBe(true);
+      expect(menu.getAttribute('aria-label')).toBe('Déconnexion en cours...');
+      expect(announced()).toBe('Déconnexion en cours, un instant...');
     });
   });
 
@@ -734,164 +616,6 @@ describe('MainLayout', () => {
       ) as HTMLElement;
 
       expect(fallback.textContent?.trim()).toBe('T');
-    });
-
-    it('should render logout button in menu', async () => {
-      // Open the menu first
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      expect(userMenuButton).toBeTruthy();
-
-      userMenuButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      // Wait a bit more for Angular Material menu animation
-      await new Promise<void>((resolve) => {
-        setTimeout(() => resolve(), 100);
-      });
-      fixture.detectChanges();
-
-      const logoutButton =
-        fixture.nativeElement.querySelector('[data-testid="logout-button"]') ||
-        document.querySelector('[data-testid="logout-button"]');
-
-      // If still not found, check if menu is in overlay
-      if (!logoutButton) {
-        const overlayContainer = document.querySelector(
-          '.cdk-overlay-container',
-        );
-        const menuButton = overlayContainer?.querySelector(
-          '[data-testid="logout-button"]',
-        );
-        expect(menuButton).toBeTruthy();
-      } else {
-        expect(logoutButton).toBeTruthy();
-      }
-    });
-
-    it('should show loading state when isLoggingOut is true', () => {
-      expect(component.isLoggingOut()).toBe(false);
-
-      // Test the loading state through the public readonly signal
-      // We can't directly set the private field, but we can test the public interface
-      const isLoading = component.isLoggingOut();
-      expect(typeof isLoading).toBe('boolean');
-    });
-
-    it('should have proper loading states reflected in template', () => {
-      // This tests that the template properly uses the isLoggingOut signal
-      // Even if we can't directly set the private field
-      expect(component.isLoggingOut()).toBe(false);
-    });
-  });
-
-  describe('Accessibility', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
-
-    it('should have proper aria-labels for user menu trigger', () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      expect(userMenuButton.getAttribute('aria-label')).toBe(
-        'Menu utilisateur',
-      );
-    });
-
-    it('should have dynamic aria-label based on logout state', () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-
-      // Test that aria-label exists and changes based on loading state
-      const ariaLabel = userMenuButton.getAttribute('aria-label');
-      expect(ariaLabel).toBeTruthy();
-      expect(['Menu utilisateur', 'Déconnexion en cours...']).toContain(
-        ariaLabel,
-      );
-    });
-
-    it('should have proper aria-labels for logout button when menu is open', async () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      userMenuButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const logoutButton = fixture.nativeElement.querySelector(
-        '[data-testid="logout-button"]',
-      );
-      if (logoutButton) {
-        const ariaLabel = logoutButton.getAttribute('aria-label');
-        expect(ariaLabel).toBeTruthy();
-        expect([
-          'Se déconnecter',
-          'Déconnexion en cours, veuillez patienter',
-        ]).toContain(ariaLabel);
-      }
-    });
-
-    it('should have aria-hidden on decorative icons when menu is open', async () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      userMenuButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const icon = fixture.nativeElement.querySelector(
-        'mat-icon[matMenuItemIcon]',
-      );
-      if (icon) {
-        expect(icon.getAttribute('aria-hidden')).toBe('true');
-      }
-    });
-
-    it('should have screen reader feedback for logout state', () => {
-      const srOnlyDiv = fixture.nativeElement.querySelector(
-        '.sr-only[aria-live="polite"]',
-      );
-      expect(srOnlyDiv).toBeTruthy();
-      expect(srOnlyDiv.getAttribute('aria-atomic')).toBe('true');
-    });
-
-    it('should properly handle screen reader announcements', () => {
-      const srOnlyDiv = fixture.nativeElement.querySelector(
-        '.sr-only[aria-live="polite"]',
-      );
-      expect(srOnlyDiv).toBeTruthy();
-
-      // The content should be empty initially when not logging out
-      expect(srOnlyDiv.textContent.trim()).toBe('');
-    });
-  });
-
-  describe('Visual States', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
-
-    it('should have correct initial state for user menu button', () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      expect(userMenuButton).toBeTruthy();
-
-      // Initially should not be disabled when not logging out
-      expect(userMenuButton.disabled).toBe(false);
-    });
-
-    it('should handle visual state changes properly', () => {
-      // Test that the component can handle state changes
-      // We test the public interface rather than private implementation
-      expect(component.isLoggingOut()).toBe(false);
-      expect(
-        (component as unknown as MainLayoutWithPrivates).isHandset(),
-      ).toBeDefined();
     });
   });
 });

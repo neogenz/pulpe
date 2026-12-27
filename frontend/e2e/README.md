@@ -22,5 +22,5 @@ fixture.
 
 ## CI
 
-La CI lance les projets `Critical User Journeys (Mocked)` (`tests/critical-path/`, session
-préparée par `auth.setup.ts`) et `Feature Tests (Mocked)` (`tests/features/`).
+La CI lance les projets `Critical User Journeys (Mocked)` (`tests/critical-path/`, chaque
+test simule sa session) et `Feature Tests (Mocked)` (`tests/features/`).

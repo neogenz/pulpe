@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -17,12 +16,14 @@ import {
   type MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
-import { normalizeText } from '@core/normalize-text';
+import {
+  foldForSearch,
+  MAX_TAGS_PER_TRANSACTION,
+  type Tag,
+} from 'pulpe-shared';
 import { TagStore } from '@core/tag';
-import { safeFieldTreeRead } from '@core/validators';
 
 type TagSuggestion =
   | { readonly type: 'existing'; readonly id: string; readonly name: string }
@@ -30,7 +31,6 @@ type TagSuggestion =
 
 @Component({
   selector: 'pulpe-tag-picker',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatFormFieldModule,
     MatChipsModule,
@@ -107,7 +107,7 @@ export class TagPicker {
   readonly control = input.required<FieldTree<string[]>>();
 
   readonly #tagStore = inject(TagStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #destroyRef = inject(DestroyRef);
 
@@ -116,13 +116,7 @@ export class TagPicker {
 
   readonly #query = signal('');
 
-  readonly #safeControl = computed(() =>
-    safeFieldTreeRead(() => this.control()),
-  );
-
-  protected readonly selectedIds = computed(
-    () => this.#safeControl()?.().value() ?? [],
-  );
+  protected readonly selectedIds = computed(() => this.control()().value());
 
   protected readonly isAtMax = computed(
     () => this.selectedIds().length >= MAX_TAGS_PER_TRANSACTION,
@@ -131,14 +125,14 @@ export class TagPicker {
   protected readonly suggestions = computed<TagSuggestion[]>(() => {
     const query = this.#query().trim();
     const lowerQuery = query.toLocaleLowerCase();
-    const search = normalizeText(query);
+    const search = foldForSearch(query);
     const selected = new Set(this.selectedIds());
     const allTags = this.#tagStore.tags.value() ?? [];
 
     const existing: TagSuggestion[] = allTags
       .filter(
         (tag) =>
-          !selected.has(tag.id) && normalizeText(tag.name).includes(search),
+          !selected.has(tag.id) && foldForSearch(tag.name).includes(search),
       )
       .map((tag) => ({ type: 'existing', id: tag.id, name: tag.name }));
 
@@ -172,21 +166,21 @@ export class TagPicker {
       return;
     }
 
-    const { tag: created } = await this.#tagStore.addTag(suggestion.name);
-    if (created) {
-      this.#attach(created.id);
-    } else {
-      this.#snackBar.open(
-        this.#transloco.translate('tagPicker.createError'),
-        this.#transloco.translate('common.close'),
-        { duration: 4000 },
-      );
+    let created: Tag;
+    try {
+      created = await this.#tagStore.addTag(suggestion.name);
+    } catch {
+      this.#toasts.show(this.#transloco.translate('tagPicker.createError'), {
+        duration: 4000,
+      });
+      return;
     }
+    this.#attach(created.id);
   }
 
   protected removeTag(id: string): void {
     if (this.#destroyRef.destroyed) return;
-    this.#safeControl()?.().value.set(
+    this.control()().value.set(
       this.selectedIds().filter((tagId) => tagId !== id),
     );
   }
@@ -197,7 +191,7 @@ export class TagPicker {
     if (current.includes(id) || current.length >= MAX_TAGS_PER_TRANSACTION) {
       return;
     }
-    this.#safeControl()?.().value.set([...current, id]);
+    this.control()().value.set([...current, id]);
   }
 
   #resetInput(): void {

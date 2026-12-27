@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { ThemeService } from './theme.service';
 
 describe('ThemeService', () => {
@@ -25,7 +24,7 @@ describe('ThemeService', () => {
     document.documentElement.classList.remove('dark-theme');
 
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection(), ThemeService],
+      providers: [ThemeService],
     });
 
     service = TestBed.inject(ThemeService);
@@ -46,7 +45,7 @@ describe('ThemeService', () => {
     mockMql.matches = true;
 
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection(), ThemeService],
+      providers: [ThemeService],
     });
 
     const darkService = TestBed.inject(ThemeService);

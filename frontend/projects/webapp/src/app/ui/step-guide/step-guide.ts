@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -26,7 +25,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 @Component({
   selector: 'pulpe-step-guide',
   imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Rejouer sits above the drawing, not on it: on a short phone the drawing fills its frame, so a corner button would cover it. -->
     <div class="top">
@@ -154,7 +152,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
         (click)="onPrimary()"
         [attr.data-testid]="testIdPrefix() + '-primary'"
       >
-        {{ primaryLabel() }}
+        {{ isLast() ? doneLabel() : ('common.next' | transloco) }}
       </button>
     </div>
   `,
@@ -317,7 +315,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 export class StepGuide {
   readonly step = model.required<number>();
   readonly count = input.required<number>();
-  readonly primaryLabel = input.required<string>();
+  /** Main button of the last step; « Suivant » before it. */
+  readonly doneLabel = input.required<string>();
   readonly skipLabel = input<string | null>(null);
   /** Screen-reader sentence for the current drawing, which is hidden from them. */
   readonly description = input<string | null>(null);
@@ -345,6 +344,7 @@ export class StepGuide {
   protected readonly indexes = computed(() =>
     Array.from({ length: this.count() }, (_, index) => index),
   );
+  protected readonly isLast = computed(() => this.step() === this.count() - 1);
   protected readonly sceneKey = computed(() => `${this.step()}-${this.#run()}`);
   protected readonly replayShown = signal(false);
 
@@ -386,10 +386,7 @@ export class StepGuide {
   }
 
   protected onPrimary(): void {
-    if (this.step() < this.count() - 1) {
-      this.step.update((step) => step + 1);
-      return;
-    }
-    this.completed.emit();
+    if (this.isLast()) this.completed.emit();
+    else this.step.update((step) => step + 1);
   }
 }

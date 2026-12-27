@@ -1,21 +1,16 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  effect,
-  inject,
-} from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
-import { TemplateList } from '../components/template-list';
+import { TemplateCard } from '../components/template-card';
+import { ListSettleDirective } from '@ui/list-settle';
 import { BaseLoading } from '@ui/loading';
+import { StateCard } from '@ui/state-card/state-card';
 import { TemplatesError } from '../components/templates-error';
-import { TitleDisplay } from '@core/routing';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 
 @Component({
   selector: 'pulpe-template-list-page',
@@ -26,7 +21,9 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
     MatIconModule,
     MatTooltipModule,
     TranslocoPipe,
-    TemplateList,
+    TemplateCard,
+    ListSettleDirective,
+    StateCard,
     BaseLoading,
     TemplatesError,
   ],
@@ -41,13 +38,12 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
             class="page-title truncate min-w-0 flex-shrink"
             data-testid="page-title"
           >
-            {{ title.currentTitle() }}
+            {{ 'pageTitle.budgetTemplatesList' | transloco }}
           </h1>
           @if (store.templateCount() > 0) {
             <p
               class="text-body-medium text-on-surface-variant mt-1"
               data-testid="template-counter"
-              data-tour="template-counter"
             >
               {{
                 'template.counter'
@@ -83,7 +79,7 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
             data-tour="create-template"
           >
             <mat-icon class="md:inline hidden">add_circle</mat-icon>
-            <span class="md:hidden">{{ 'template.add' | transloco }}</span>
+            <span class="md:hidden">{{ 'common.add' | transloco }}</span>
             <span class="hidden md:inline">{{
               'template.addTemplate' | transloco
             }}</span>
@@ -91,28 +87,50 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
         </div>
       </header>
 
-      @switch (store.budgetTemplates.status()) {
-        @case ('loading') {
-          <pulpe-base-loading
-            [message]="'template.loadingList' | transloco"
-            size="large"
-            testId="templates-loading"
-          />
-        }
-        @case ('error') {
-          <pulpe-templates-error
-            [error]="store.budgetTemplates.error()"
-            (reload)="store.refreshData()"
-            data-testid="templates-error"
-          />
-        }
-        @default {
-          <pulpe-template-list
-            [templates]="store.budgetTemplates.value() ?? []"
-            data-testid="templates-list"
-            data-tour="templates-list"
-          />
-        }
+      @if (store.budgetTemplates.isInitialLoading()) {
+        <pulpe-base-loading
+          [message]="'template.loadingList' | transloco"
+          size="large"
+          testId="templates-loading"
+        />
+      } @else if (store.budgetTemplates.error()) {
+        <pulpe-templates-error
+          [error]="store.budgetTemplates.error()"
+          (reload)="store.refreshData()"
+          data-testid="templates-error"
+        />
+      } @else {
+        <div
+          pulpeListSettle
+          data-testid="templates-list"
+          data-tour="templates-list"
+        >
+          @if (store.templateCount() === 0) {
+            <pulpe-state-card
+              testId="empty-state"
+              variant="empty"
+              [title]="'template.emptyTitle' | transloco"
+              [message]="'template.emptyMessage' | transloco"
+            />
+          } @else {
+            <div
+              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+              data-testid="templates-grid"
+            >
+              @for (
+                template of store.budgetTemplates.value();
+                track template.id
+              ) {
+                <pulpe-template-card
+                  [template]="template"
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
+                  data-testid="template-card"
+                />
+              }
+            </div>
+          }
+        </div>
       }
     </div>
   `,
@@ -123,24 +141,12 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
       position: relative;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
-  protected readonly title = inject(TitleDisplay);
-  readonly #destroyRef = inject(DestroyRef);
-  readonly #loadingIndicator = inject(LoadingIndicator);
 
   constructor() {
-    this.store.refreshData();
-
-    effect(() => {
-      const status = this.store.budgetTemplates.status();
-      this.#loadingIndicator.setLoading(status === 'reloading');
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    const { isLoading, isInitialLoading } = this.store.budgetTemplates;
+    trackLoading(() => isLoading() && !isInitialLoading());
   }
 }

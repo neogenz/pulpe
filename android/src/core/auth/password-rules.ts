@@ -1,4 +1,6 @@
-export const PASSWORD_MIN_LENGTH = 8;
+import { PASSWORD_MIN_LENGTH } from "pulpe-shared";
+
+export { PASSWORD_MIN_LENGTH };
 
 /** The three rules, in the order the screens list them. */
 export const PASSWORD_CRITERIA: readonly {

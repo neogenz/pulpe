@@ -1,6 +1,7 @@
 import {
   getBudgetPeriodForDate,
   isContributivePlanMonth,
+  periodIndex,
   type SavingsGoalContribution,
   type SavingsGoalPlanMonth,
   type SavingsGoalPlannedWithdrawal,
@@ -111,8 +112,14 @@ export interface GoalMonthTimeline {
 
 export const WINDOW_OPEN_ROWS = 3;
 
-const periodKeyOf = (p: { month: number; year: number }): number =>
-  p.year * 12 + p.month;
+/**
+ * A budget exists for this month, but no savings line for the goal: the calculator
+ * only sets isProvisionable when the month is empty, open and eligible.
+ * Same rule on iOS: SavingsGoalPlanMonth.isRepairable.
+ */
+export function isRepairableMonth(month: SavingsGoalPlanMonth): boolean {
+  return month.hasBudget === true && month.isProvisionable === true;
+}
 
 function monthStatus(
   month: SavingsGoalPlanMonth,
@@ -143,7 +150,7 @@ export function buildGoalMonthTimeline(
   const simulated = input.simulatedMonths;
   const source: readonly SavingsGoalPlanMonth[] = simulated ?? input.months;
   const currentKey = source.find((m) => m.state === 'current');
-  const currentPeriodKey = currentKey ? periodKeyOf(currentKey) : null;
+  const currentPeriodKey = currentKey ? periodIndex(currentKey) : null;
   const isPastKey = (key: number) =>
     currentPeriodKey !== null && key < currentPeriodKey;
 
@@ -153,7 +160,7 @@ export function buildGoalMonthTimeline(
   // amount — the same layer as the goal's confirmed amount.
   const realByPeriod = new Map<number, number>();
   for (const c of input.contributions) {
-    const key = c.budgetYear * 12 + c.budgetMonth;
+    const key = periodIndex({ month: c.budgetMonth, year: c.budgetYear });
     transactionsByPeriod.set(key, [
       ...(transactionsByPeriod.get(key) ?? []),
       ...c.transactions,
@@ -182,7 +189,7 @@ export function buildGoalMonthTimeline(
         kind: 'withdrawal',
         key: `linked-${w.budgetLineId}`,
         source: 'linked',
-        periodKey: periodKeyOf(w),
+        periodKey: periodIndex(w),
         month: w.month,
         year: w.year,
         date: null,
@@ -201,7 +208,7 @@ export function buildGoalMonthTimeline(
         kind: 'withdrawal',
         key: `plan-only-${w.planWithdrawalId}`,
         source: 'planOnly',
-        periodKey: periodKeyOf(w),
+        periodKey: periodIndex(w),
         month: w.month,
         year: w.year,
         date: null,
@@ -232,7 +239,7 @@ export function buildGoalMonthTimeline(
         kind: 'withdrawal',
         key: `realized-${w.transactionId}`,
         source: 'realized',
-        periodKey: periodKeyOf(period),
+        periodKey: periodIndex(period),
         month: period.month,
         year: period.year,
         date: w.transactionDate,
@@ -247,7 +254,7 @@ export function buildGoalMonthTimeline(
     }
   }
 
-  const monthsByKey = new Map(source.map((m) => [periodKeyOf(m), m]));
+  const monthsByKey = new Map(source.map((m) => [periodIndex(m), m]));
   const keys = [
     ...new Set([...monthsByKey.keys(), ...withdrawalsByPeriod.keys()]),
   ].sort((a, b) => a - b);
@@ -296,14 +303,8 @@ export function buildGoalMonthTimeline(
       const blockedByRealization =
         (month.planWithdrawalConsumedAmount ?? 0) > 0 &&
         !isContributivePlanMonth(month);
-      // Mirrors the page's repairableMonths() and iOS
-      // SavingsGoalPlanMonth.isRepairable: the calculator only sets
-      // isProvisionable when the month is empty, open and eligible; canRepair
-      // carries the plan-level half (active goal, required amount above zero).
-      const isRepairable =
-        input.canRepair &&
-        month.hasBudget === true &&
-        month.isProvisionable === true;
+      // canRepair carries the plan-level half (active goal, required amount above zero).
+      const isRepairable = input.canRepair && isRepairableMonth(month);
       const status = monthStatus(
         month,
         isChecked,

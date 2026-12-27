@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
   afterNextRender,
   computed,
@@ -20,7 +19,6 @@ const COUNTER_DURATION_MS = 600;
 @Component({
   selector: 'pulpe-onboarding-live-preview',
   imports: [MatIconModule, TranslocoPipe, Amount],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="onboarding-live-preview relative overflow-hidden p-8 rounded-3xl bg-surface-container border border-outline-variant/40"
@@ -178,7 +176,8 @@ export class OnboardingLivePreview {
 
   readonly #destroyRef = inject(DestroyRef);
   readonly #displayedAmount = signal(0);
-  readonly #isBrowser = signal(false);
+  // An amount restored from the draft is there before the first render: it must not count up.
+  readonly #hasRendered = signal(false);
 
   protected readonly displayedAmount = this.#displayedAmount.asReadonly();
   protected readonly prefersReducedMotion = signal(false);
@@ -196,7 +195,7 @@ export class OnboardingLivePreview {
 
   constructor() {
     afterNextRender(() => {
-      this.#isBrowser.set(true);
+      this.#hasRendered.set(true);
       const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.prefersReducedMotion.set(mq.matches);
       const listener = (event: MediaQueryListEvent): void =>
@@ -215,7 +214,7 @@ export class OnboardingLivePreview {
         return;
       }
 
-      if (!this.#isBrowser() || this.prefersReducedMotion()) {
+      if (!this.#hasRendered() || this.prefersReducedMotion()) {
         this.#displayedAmount.set(target);
         return;
       }

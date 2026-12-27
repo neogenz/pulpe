@@ -1,15 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TurnstileService } from './turnstile.service';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 describe('TurnstileService', () => {
   let service: TurnstileService;
   let mockConfig: {
-    turnstile: ReturnType<typeof vi.fn>;
+    turnstileSiteKey: ReturnType<typeof vi.fn>;
     isLocal: ReturnType<typeof vi.fn>;
   };
   let mockLogger: {
@@ -23,7 +21,7 @@ describe('TurnstileService', () => {
     vi.useFakeTimers();
 
     mockConfig = {
-      turnstile: vi.fn().mockReturnValue({ siteKey: 'test-site-key' }),
+      turnstileSiteKey: vi.fn().mockReturnValue('test-site-key'),
       isLocal: vi.fn().mockReturnValue(false),
     };
 
@@ -36,8 +34,6 @@ describe('TurnstileService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         TurnstileService,
         { provide: ApplicationConfiguration, useValue: mockConfig },
         { provide: Logger, useValue: mockLogger },
@@ -213,12 +209,6 @@ describe('TurnstileService', () => {
 
       expect(service.isProcessing()).toBe(false);
       expect(service.shouldRender()).toBe(false);
-    });
-  });
-
-  describe('isSafariIOS', () => {
-    it('should return false in non-browser environment', () => {
-      expect(service.isSafariIOS()).toBe(false);
     });
   });
 });

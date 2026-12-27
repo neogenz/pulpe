@@ -1,7 +1,13 @@
 import {
   type Asset,
+  type AssetCategory,
+  type AssetGroup,
   daysBetween,
+  debtGroups as owedGroups,
+  isOverdrawn,
+  movedSinceEntry,
   type NetWorth,
+  ownGroups,
   type SupportedCurrency,
 } from "pulpe-shared";
 
@@ -39,17 +45,12 @@ export interface NetWorthSections {
 export const OVERDRAFTS_GROUP_ID = "overdrafts";
 
 const isActive = (asset: Asset) => asset.archivedAt === null;
-const isOverdrawn = (asset: Asset) =>
-  asset.direction === "own" && asset.latestValue < 0;
 
-/** The API gives no subtotal per debt Type: sum the values it already converted. */
-function convertedMagnitude(assets: Asset[]): number {
-  const cents = assets.reduce(
-    (sum, asset) =>
-      sum + Math.abs(Math.round((asset.convertedValue ?? 0) * 100)),
-    0,
-  );
-  return cents / 100;
+function typeGroup(
+  { id, name }: AssetCategory,
+  { total, assets }: AssetGroup,
+): NetWorthGroup {
+  return { id, name, total, assets, isType: true };
 }
 
 /** Mirrors `NetWorthSections` on iOS: grouping and order only, no conversion. */
@@ -60,56 +61,20 @@ export function buildNetWorthSections(
   const active = netWorth.assets.filter(isActive);
   const { baseCurrency, net, gross, debts, incomplete } = netWorth.totals;
 
-  const categories = netWorth.categories.flatMap((category) => {
-    const assets = active.filter(
-      (asset) =>
-        asset.categoryId === category.id &&
-        asset.direction === "own" &&
-        asset.latestValue >= 0,
-    );
-    return assets.length === 0
-      ? []
-      : [
-          {
-            id: category.id,
-            name: category.name,
-            total: category.total,
-            assets,
-            isType: true,
-          },
-        ];
-  });
-
-  const owed = netWorth.categories.flatMap((category) => {
-    const assets = active.filter(
-      (asset) => asset.categoryId === category.id && asset.direction === "owe",
-    );
-    return assets.length === 0
-      ? []
-      : [
-          {
-            id: category.id,
-            name: category.name,
-            total: convertedMagnitude(assets),
-            assets,
-            isType: true,
-          },
-        ];
-  });
-  const overdrawn = active.filter(isOverdrawn);
-  const debtGroups: NetWorthGroup[] =
-    overdrawn.length === 0
-      ? owed
-      : [
-          ...owed,
-          {
-            id: OVERDRAFTS_GROUP_ID,
-            name: overdraftsName,
-            total: convertedMagnitude(overdrawn),
-            assets: overdrawn,
-            isType: false,
-          },
-        ];
+  const categories = ownGroups(netWorth.categories, active).map((group) =>
+    typeGroup(group.category, group),
+  );
+  const debtGroups = owedGroups(netWorth.categories, active).map((group) =>
+    group.category === null
+      ? {
+          id: OVERDRAFTS_GROUP_ID,
+          name: overdraftsName,
+          total: group.total,
+          assets: group.assets,
+          isType: false,
+        }
+      : typeGroup(group.category, group),
+  );
 
   const archived = netWorth.assets.filter((asset) => !isActive(asset));
   const counted = [
@@ -201,13 +166,6 @@ export function signedAmount(
   const amount = formatCurrency(Math.abs(value), currency);
   if (value < 0) return `\u2212${amount}`;
   return showsPlus && value > 0 ? `+${amount}` : amount;
-}
-
-/** What the checked lines moved since my last entry, `null` when nothing did. */
-export function movedSinceEntry(asset: Asset): number | null {
-  const cents =
-    Math.round(asset.latestValue * 100) - Math.round(asset.recordedValue * 100);
-  return cents === 0 ? null : cents / 100;
 }
 
 export function entryCaption(

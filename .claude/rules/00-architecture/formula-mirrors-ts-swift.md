@@ -5,6 +5,7 @@ paths:
   - "ios/Pulpe/Domain/Formulas/**/*.swift"
   - "ios/PulpeTests/Domain/Formulas/**/*.swift"
   - "ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift"
+  - "ios/Pulpe/Features/CurrentMonth/Reconciliation/ReconcileAccountsFlow+Comparison.swift"
   - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift"
   - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationSeparatedTests.swift"
 ---
@@ -15,23 +16,24 @@ paths:
 
 `shared/src/calculators/` is the source of truth for every business formula.
 Eight of its files have a hand-written Swift twin in `ios/Pulpe/Domain/Formulas/`.
-The account reconciliation calculator has a feature-local twin beside its flow.
+The account reconciliation and comparison calculators have a feature-local twin in their flow.
 
 **Changing a formula on one side is a change on BOTH sides, plus both test suites, in the same commit.** A silent divergence does not fail any build: web and iOS simply display two different amounts for the same account, and nobody finds out until a user does.
 
 ## The mirrored pairs
 
-| TypeScript (source of truth)                       | Swift twin                                                                        |
-| -------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `shared/src/calculators/budget-formulas.ts`        | `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`                                  |
-| `shared/src/calculators/budget-period.ts`          | `ios/Pulpe/Domain/Formulas/BudgetPeriodCalculator.swift`                          |
-| `shared/src/calculators/spread-split.ts`           | `ios/Pulpe/Domain/Formulas/SpreadSplit.swift`                                     |
-| `shared/src/calculators/savings-goal-plan.ts`      | `ios/Pulpe/Domain/Formulas/SavingsPlanCalculator.swift`                           |
-| `shared/src/calculators/balance-trajectory.ts`     | `ios/Pulpe/Domain/Formulas/BalanceTrajectory.swift`                               |
-| `shared/src/calculators/spread-progress.ts`        | `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`                                  |
-| `shared/src/calculators/account-sides.ts`          | `ios/Pulpe/Domain/Formulas/AccountSides.swift`, `AccountSides+Transfer.swift`     |
-| `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`, `MovementEffect+Transfer.swift` |
-| `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift`      |
+| TypeScript (source of truth)                       | Swift twin                                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `shared/src/calculators/budget-formulas.ts`        | `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`                                        |
+| `shared/src/calculators/budget-period.ts`          | `ios/Pulpe/Domain/Formulas/BudgetPeriodCalculator.swift`                                |
+| `shared/src/calculators/spread-split.ts`           | `ios/Pulpe/Domain/Formulas/SpreadSplit.swift`                                           |
+| `shared/src/calculators/savings-goal-plan.ts`      | `ios/Pulpe/Domain/Formulas/SavingsPlanCalculator.swift`                                 |
+| `shared/src/calculators/balance-trajectory.ts`     | `ios/Pulpe/Domain/Formulas/BalanceTrajectory.swift`                                     |
+| `shared/src/calculators/spread-progress.ts`        | `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`                                        |
+| `shared/src/calculators/account-sides.ts`          | `ios/Pulpe/Domain/Formulas/AccountSides.swift`, `AccountSides+Transfer.swift`           |
+| `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`, `MovementEffect+Transfer.swift`       |
+| `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift`            |
+| `shared/src/calculators/account-comparison.ts`     | `ios/Pulpe/Features/CurrentMonth/Reconciliation/ReconcileAccountsFlow+Comparison.swift` |
 
 The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Likewise the value rules of `account-value.ts` that `movement-effect.ts` reads are private helpers of `MovementEffect.swift` (the transfer rules, `transferSign`, `transferCounts` and `transferredSince`, of `MovementEffect+Transfer.swift`). The transfer specs `account-sides-transfer.spec.ts` and `movement-effect-transfer.spec.ts` have the twins `AccountSidesTransferTests` and `MovementEffectTransferTests`. The French « d' » before an account name, `nameStartsWithVowel` (`account-sides.ts`), is `AccountSides.nameStartsWithVowel(_:)` in `AccountSides+Transfer.swift`; the server's transfer label reads the TS one. Grep the function name across both trees before assuming it has no twin.
 

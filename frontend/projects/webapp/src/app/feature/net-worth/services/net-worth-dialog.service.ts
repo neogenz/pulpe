@@ -1,22 +1,17 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { inject, LOCALE_ID, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import type { Asset, AssetCategory, AssetHistoryTransfer } from 'pulpe-shared';
+import type { Asset, AssetHistoryTransfer } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
-import { CURRENCY_CONFIG } from '@core/currency';
-import { UserSettingsStore } from '@core/user-settings';
 import {
+  confirm,
   ConfirmationDialog,
   type ConfirmationDialogData,
 } from '@ui/dialogs/confirmation-dialog';
-import {
-  AccountDeletionDialog,
-  type AccountDeletionChoice,
-  type AccountDeletionDialogData,
-} from '../components/account-deletion-dialog';
-import { budgetImpactMessage } from '../components/budget-impact-message';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
+import { injectBudgetImpactMessage } from '../components/budget-impact-message';
 import {
   AssetFormDialog,
   type AssetFormDialogData,
@@ -34,11 +29,6 @@ import {
   TransferFormDialog,
   type TransferFormDialogData,
 } from '../components/transfer-form-dialog';
-import type {
-  AssetCreateRequest,
-  AssetEditRequest,
-  TransferWrite,
-} from './net-worth-store';
 
 export type DeletionChoice = 'delete' | 'archive';
 
@@ -48,48 +38,27 @@ export class NetWorthDialogService {
   readonly #transloco = inject(TranslocoService);
   readonly #breakpoints = inject(BreakpointObserver);
   readonly #assetApi = inject(AssetApi);
-  readonly #settings = inject(UserSettingsStore);
-  readonly #locale = inject(LOCALE_ID);
+  readonly #budgetImpactMessage = injectBudgetImpactMessage();
+  /** The route's injector: a form writes through its `NetWorthStore`. */
+  readonly #injector = inject(Injector);
 
-  /** The form stays open until `save` answers `true`. */
-  async openCreate(
-    categories: AssetCategory[],
-    assets: Asset[],
-    save: (request: AssetCreateRequest) => Promise<boolean>,
-  ): Promise<void> {
-    await this.#openForm({
-      categories,
-      assets,
-      save: (request) => save(request as AssetCreateRequest),
-    });
+  async openCreate(): Promise<void> {
+    await this.#openForm();
   }
 
-  /** The form stays open until `save` answers `true`; an untouched sheet never calls it. */
-  async openEdit(
-    asset: Asset,
-    categories: AssetCategory[],
-    assets: Asset[],
-    save: (request: AssetEditRequest) => Promise<boolean>,
-  ): Promise<void> {
-    await this.#openForm({
-      categories,
-      assets,
-      asset,
-      save: (request) => save(request as AssetEditRequest),
-    });
+  async openEdit(asset: Asset): Promise<void> {
+    await this.#openForm(asset);
   }
 
-  /** The sheet stays open until `save` answers `true`; a left or untouched sheet never calls it. */
   async openTransfer(
     data: { fromId: string } | { transfer: AssetHistoryTransfer },
-    save: (write: TransferWrite) => Promise<boolean>,
   ): Promise<void> {
     const dialogRef = this.#dialog.open(TransferFormDialog, {
       data: {
         ...data,
-        save,
         isFullScreen: this.#breakpoints.isMatched(Breakpoints.Handset),
       } satisfies TransferFormDialogData,
+      injector: this.#injector,
       ...this.#size(),
     });
     await firstValueFrom(dialogRef.afterClosed());
@@ -120,26 +89,23 @@ export class NetWorthDialogService {
     return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
 
-  // Full screen on a phone: the fields would not fit a centred card above a keyboard.
-  #openForm(data: Omit<AssetFormDialogData, 'isFullScreen'>): Promise<unknown> {
-    const isFullScreen = this.#breakpoints.isMatched(Breakpoints.Handset);
+  #openForm(asset?: Asset): Promise<unknown> {
     const dialogRef = this.#dialog.open(AssetFormDialog, {
-      data: { ...data, isFullScreen } satisfies AssetFormDialogData,
+      data: {
+        asset,
+        isFullScreen: this.#breakpoints.isMatched(Breakpoints.Handset),
+      } satisfies AssetFormDialogData,
+      injector: this.#injector,
       ...this.#size(),
     });
     return firstValueFrom(dialogRef.afterClosed());
   }
 
   #size() {
-    return this.#breakpoints.isMatched(Breakpoints.Handset)
-      ? {
-          panelClass: 'full-screen-dialog',
-          width: '100dvw',
-          maxWidth: '100dvw',
-          height: '100dvh',
-          maxHeight: '100dvh',
-        }
-      : { width: '560px', maxWidth: 'calc(100vw - 48px)' };
+    return dialogFrame(this.#breakpoints.isMatched(Breakpoints.Handset), {
+      width: '560px',
+      maxWidth: 'calc(100vw - 48px)',
+    });
   }
 
   /**
@@ -148,47 +114,40 @@ export class NetWorthDialogService {
    * archive instead (which keeps them separated).
    */
   async confirmDelete(asset: Asset): Promise<DeletionChoice | null> {
-    const title = this.#transloco.translate('netWorth.deleteTitle', {
-      name: asset.name,
-    });
-    const message = this.#transloco.translate('netWorth.deleteMessage');
+    const deletion = {
+      title: this.#transloco.translate('netWorth.deleteTitle', {
+        name: asset.name,
+      }),
+      message: this.#transloco.translate('netWorth.deleteMessage'),
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
+    } satisfies ConfirmationDialogData;
     if (asset.separatedFromBudget) {
       const { data: impact } = await firstValueFrom(
         this.#assetApi.budgetImpact$(asset.id, false),
       );
       if (impact.movementCount > 0) {
-        const announcement = budgetImpactMessage(impact, {
+        const announcement = this.#budgetImpactMessage(impact, {
           leaving: false,
-          translate: (key, params) => this.#transloco.translate(key, params),
-          locale: this.#locale,
-          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
         });
-        const dialogRef = this.#dialog.open(AccountDeletionDialog, {
+        const dialogRef = this.#dialog.open(ConfirmationDialog, {
           data: {
-            title,
-            message: `${announcement}\n\n${message}`,
-            canArchive: asset.archivedAt === null,
-          } satisfies AccountDeletionDialogData,
+            ...deletion,
+            message: `${announcement}\n\n${deletion.message}`,
+            // An archived account cannot be archived again.
+            alternativeText: asset.archivedAt
+              ? undefined
+              : this.#transloco.translate('netWorth.archiveInstead'),
+          } satisfies ConfirmationDialogData,
           width: '440px',
           maxWidth: '90vw',
         });
-        const choice: AccountDeletionChoice = await firstValueFrom(
-          dialogRef.afterClosed(),
-        );
-        return choice ?? null;
+        const choice = await firstValueFrom(dialogRef.afterClosed());
+        if (choice === 'alternative') return 'archive';
+        return choice ? 'delete' : null;
       }
     }
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title,
-        message,
-        confirmText: this.#transloco.translate('common.delete'),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
-      maxWidth: '90vw',
-    });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true
+    return (await confirm(this.#dialog, deletion, { maxWidth: '90vw' }))
       ? 'delete'
       : null;
   }

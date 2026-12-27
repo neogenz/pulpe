@@ -16,7 +16,6 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { CURRENT_APP_VERSION } from '@core/app-version/current-app-version';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { StorageService } from '@core/storage/storage.service';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import type { FeedbackPromptState } from '@core/storage/storage-schemas';
@@ -39,8 +38,6 @@ const NEW_STATE: FeedbackPromptState = {
   promptCount: 0,
   hasSubmitted: false,
 };
-
-type FeedbackPromptStates = Record<string, FeedbackPromptState>;
 
 /**
  * Mirror of iOS `FeedbackPromptPreferences.isEligible`: first invitation on the
@@ -76,7 +73,6 @@ export const WHATS_NEW_ANNOUNCING = new InjectionToken<WritableSignal<boolean>>(
 export class FeedbackPrompt {
   readonly #api = inject(ApiClient);
   readonly #authStore = inject(AuthStore);
-  readonly #demoMode = inject(DemoModeService);
   readonly #storage = inject(StorageService);
   readonly #appVersion = inject(CURRENT_APP_VERSION);
 
@@ -115,7 +111,7 @@ export class FeedbackPrompt {
     if (
       !userId ||
       this.#claimed ||
-      this.#demoMode.isDemoMode() ||
+      this.#authStore.isDemo() ||
       !isFeedbackPromptDue(this.#read(userId)) ||
       !canOpen()
     ) {
@@ -172,9 +168,7 @@ export class FeedbackPrompt {
 
   #read(userId: string): FeedbackPromptState {
     return (
-      this.#storage.get<FeedbackPromptStates>(STORAGE_KEYS.FEEDBACK_PROMPT)?.[
-        userId
-      ] ?? NEW_STATE
+      this.#storage.get(STORAGE_KEYS.FEEDBACK_PROMPT)?.[userId] ?? NEW_STATE
     );
   }
 
@@ -182,9 +176,7 @@ export class FeedbackPrompt {
     userId: string,
     change: (state: FeedbackPromptState) => FeedbackPromptState,
   ): void {
-    const states =
-      this.#storage.get<FeedbackPromptStates>(STORAGE_KEYS.FEEDBACK_PROMPT) ??
-      {};
+    const states = this.#storage.get(STORAGE_KEYS.FEEDBACK_PROMPT) ?? {};
     this.#storage.set(STORAGE_KEYS.FEEDBACK_PROMPT, {
       ...states,
       [userId]: change(states[userId] ?? NEW_STATE),

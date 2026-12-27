@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,15 +6,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { BudgetLineTableItem } from '../view-models/table-items.view-model';
-import {
-  isPostponeUnavailableForRecurringLine,
-  isSpreadUnavailableForRecurringLine,
-} from './budget-line-action-list';
 
-/**
- * Contextual action menu for budget line cards.
- * Provides edit, add transaction, reset, and delete actions.
- */
 @Component({
   selector: 'pulpe-budget-action-menu',
   imports: [
@@ -36,7 +22,8 @@ import {
       matIconButton
       [matMenuTriggerFor]="actionMenu"
       (click)="$event.stopPropagation()"
-      [attr.data-testid]="'card-menu-' + item().data.id"
+      [attr.data-testid]="triggerTestIdPrefix() + item().data.id"
+      [attr.aria-label]="'budget.rowActions' | transloco"
       class="shrink-0"
       [class]="buttonClass()"
     >
@@ -67,7 +54,7 @@ import {
         [attr.data-testid]="'edit-' + item().data.id"
       >
         <mat-icon matMenuItemIcon>edit</mat-icon>
-        <span>{{ 'budget.modify' | transloco }}</span>
+        <span>{{ 'common.edit' | transloco }}</span>
       </button>
       @if (item().metadata.canSpread) {
         <button
@@ -78,7 +65,8 @@ import {
           <mat-icon matMenuItemIcon>calendar_month</mat-icon>
           <span>{{ 'budgetLine.spread.spreadAction' | transloco }}</span>
         </button>
-      } @else if (showSpreadUnavailable()) {
+      } @else if (item().metadata.isRecurringOutflow) {
+        <!-- A disabled button emits no pointer event: its wrapper carries the tooltip. -->
         <span
           class="block"
           [matTooltip]="
@@ -126,7 +114,7 @@ import {
             <span>{{ 'budget.postpone' | transloco }}</span>
           </button>
         </span>
-      } @else if (showPostponeUnavailable()) {
+      } @else if (item().metadata.isRecurringOutflow) {
         <span
           class="block w-full"
           [matTooltip]="'budget.postponeUnavailableRecurrent' | transloco"
@@ -158,12 +146,12 @@ import {
       display: inline-block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetActionMenu {
   readonly item = input.required<BudgetLineTableItem>();
-  readonly menuIcon = input<string>('more_vert');
-  readonly buttonClass = input<string>('');
+  readonly triggerTestIdPrefix = input('card-menu-');
+  readonly menuIcon = input('more_vert');
+  readonly buttonClass = input('');
 
   readonly edit = output<BudgetLineTableItem>();
   readonly delete = output<string>();
@@ -171,12 +159,4 @@ export class BudgetActionMenu {
   readonly spread = output<BudgetLineTableItem>();
   readonly resetFromTemplate = output<BudgetLineTableItem>();
   readonly postpone = output<string>();
-
-  protected readonly showSpreadUnavailable = computed(() =>
-    isSpreadUnavailableForRecurringLine(this.item()),
-  );
-
-  protected readonly showPostponeUnavailable = computed(() =>
-    isPostponeUnavailableForRecurringLine(this.item()),
-  );
 }

@@ -1,8 +1,7 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AppVersionStore } from '@core/app-version';
 import { PAGE_RELOAD } from '@core/page-reload';
 
@@ -20,8 +19,6 @@ describe('ForceUpdateGate', () => {
     await TestBed.configureTestingModule({
       imports: [ForceUpdateGate],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: AppVersionStore,
           useValue: { isUpdateRequired: isUpdateRequiredSignal.asReadonly() },

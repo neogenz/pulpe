@@ -5,7 +5,7 @@ import { catchError, map, retry } from 'rxjs/operators';
 import { type ZodType } from 'zod';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { Logger } from '../logging/logger';
-import { normalizeApiError } from './api-error';
+import { isTransientStatus, normalizeApiError } from './api-error';
 
 /** Base backoff for transient GET retries — tests collapse it to 0. */
 export const API_RETRY_BASE_DELAY_MS = new InjectionToken<number>(
@@ -14,17 +14,6 @@ export const API_RETRY_BASE_DELAY_MS = new InjectionToken<number>(
 );
 
 const TRANSIENT_RETRY_COUNT = 2;
-
-/** Self-healing failures: network blip, 5xx, timeout, rate-limit. */
-function isTransientError(error: unknown): boolean {
-  return (
-    error instanceof HttpErrorResponse &&
-    (error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 408 ||
-      error.status === 429)
-  );
-}
 
 @Service()
 export class ApiClient {
@@ -54,7 +43,9 @@ export class ApiClient {
     return retry<T>({
       count: TRANSIENT_RETRY_COUNT,
       delay: (error, retryCount) => {
-        if (!isTransientError(error)) return throwError(() => error);
+        const isWorthRetrying =
+          error instanceof HttpErrorResponse && isTransientStatus(error.status);
+        if (!isWorthRetrying) return throwError(() => error);
         return timer(this.#retryBaseDelayMs * 3 ** (retryCount - 1));
       },
     });
@@ -71,31 +62,30 @@ export class ApiClient {
     requestSchema?: ZodType<TReq>,
     headers?: Record<string, string>,
   ): Observable<TRes> {
-    return defer(() => {
-      const payload = requestSchema ? requestSchema.parse(body) : body;
-      return this.#http.post<unknown>(`${this.#baseUrl}${path}`, payload, {
-        headers,
-      });
-    }).pipe(
-      map((res) => responseSchema.parse(res)),
-      catchError((error) => this.#handleError(error)),
+    return this.#mutate(
+      'POST',
+      path,
+      () => (requestSchema ? requestSchema.parse(body) : body),
+      (res) => responseSchema.parse(res),
+      headers,
     );
   }
 
   /**
    * POST a multipart body (file upload). No `Content-Type` is set: the browser
    * writes `multipart/form-data` with its boundary, and a hand-set header would
-   * drop the boundary and break the body. Same interceptors, error mapping and
-   * response validation as `post$`; never replayed, like every mutation.
+   * drop the boundary and break the body.
    */
   postFormData$<TRes>(
     path: string,
     body: FormData,
     responseSchema: ZodType<TRes>,
   ): Observable<TRes> {
-    return this.#http.post<unknown>(`${this.#baseUrl}${path}`, body).pipe(
-      map((res) => responseSchema.parse(res)),
-      catchError((error) => this.#handleError(error)),
+    return this.#mutate(
+      'POST',
+      path,
+      () => body,
+      (res) => responseSchema.parse(res),
     );
   }
 
@@ -105,12 +95,11 @@ export class ApiClient {
     responseSchema: ZodType<TRes>,
     requestSchema?: ZodType<TReq>,
   ): Observable<TRes> {
-    return defer(() => {
-      const payload = requestSchema ? requestSchema.parse(body) : body;
-      return this.#http.patch<unknown>(`${this.#baseUrl}${path}`, payload);
-    }).pipe(
-      map((res) => responseSchema.parse(res)),
-      catchError((error) => this.#handleError(error)),
+    return this.#mutate(
+      'PATCH',
+      path,
+      () => (requestSchema ? requestSchema.parse(body) : body),
+      (res) => responseSchema.parse(res),
     );
   }
 
@@ -120,19 +109,20 @@ export class ApiClient {
     responseSchema: ZodType<TRes>,
     requestSchema?: ZodType<TReq>,
   ): Observable<TRes> {
-    return defer(() => {
-      const payload = requestSchema ? requestSchema.parse(body) : body;
-      return this.#http.put<unknown>(`${this.#baseUrl}${path}`, payload);
-    }).pipe(
-      map((res) => responseSchema.parse(res)),
-      catchError((error) => this.#handleError(error)),
+    return this.#mutate(
+      'PUT',
+      path,
+      () => (requestSchema ? requestSchema.parse(body) : body),
+      (res) => responseSchema.parse(res),
     );
   }
 
   delete$<T>(path: string, schema: ZodType<T>): Observable<T> {
-    return this.#http.delete<unknown>(`${this.#baseUrl}${path}`).pipe(
-      map((res) => schema.parse(res)),
-      catchError((error) => this.#handleError(error)),
+    return this.#mutate(
+      'DELETE',
+      path,
+      () => null,
+      (res) => schema.parse(res),
     );
   }
 
@@ -140,9 +130,12 @@ export class ApiClient {
    * DELETE for endpoints returning 204 with no body (AC-1.3)
    */
   deleteVoid$(path: string): Observable<void> {
-    return this.#http
-      .delete<void>(`${this.#baseUrl}${path}`)
-      .pipe(catchError((error) => this.#handleError(error)));
+    return this.#mutate(
+      'DELETE',
+      path,
+      () => null,
+      (res) => res as void,
+    );
   }
 
   /**
@@ -154,10 +147,32 @@ export class ApiClient {
     body: TReq = {} as TReq,
     requestSchema?: ZodType<TReq>,
   ): Observable<void> {
-    return defer(() => {
-      const payload = requestSchema ? requestSchema.parse(body) : body;
-      return this.#http.post<void>(`${this.#baseUrl}${path}`, payload);
-    }).pipe(catchError((error) => this.#handleError(error)));
+    return this.#mutate(
+      'POST',
+      path,
+      () => (requestSchema ? requestSchema.parse(body) : body),
+      (res) => res as void,
+    );
+  }
+
+  /** Every write goes through here: never replayed, unlike reads. */
+  #mutate<T>(
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+    path: string,
+    payload: () => unknown,
+    parse: (response: unknown) => T,
+    headers?: Record<string, string>,
+  ): Observable<T> {
+    // `defer` so a payload rejected by its schema is mapped like any failure.
+    return defer(() =>
+      this.#http.request<unknown>(method, `${this.#baseUrl}${path}`, {
+        body: payload(),
+        headers,
+      }),
+    ).pipe(
+      map(parse),
+      catchError((error) => this.#handleError(error)),
+    );
   }
 
   #handleError(error: unknown): Observable<never> {

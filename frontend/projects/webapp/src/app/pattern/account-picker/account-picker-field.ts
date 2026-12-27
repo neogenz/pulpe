@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -36,7 +29,6 @@ import { UserSettingsStore } from '@core/user-settings';
  */
 @Component({
   selector: 'pulpe-account-picker-field',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // Rendering nothing, the host must not take a slot in the form's gap.
   host: { class: 'block empty:hidden' },
   imports: [MatFormFieldModule, MatSelectModule, TranslocoPipe],
@@ -153,21 +145,16 @@ export class AccountPickerField {
   readonly hintKey = input<string | null>(null);
   readonly valueChanged = output<string | null>();
 
-  // The resource is only created with the flag on: nothing to fetch otherwise.
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   protected readonly selectedName = computed(
     () =>
-      this.#netWorth?.value()?.assets.find((asset) => asset.id === this.value())
+      this.#netWorth.value()?.assets.find((asset) => asset.id === this.value())
         ?.name ?? '',
   );
 
   readonly #choices = computed(() => {
-    const assets = this.#netWorth?.value()?.assets ?? [];
+    const assets = this.#netWorth.value()?.assets ?? [];
     const request = this.request();
     if (request !== null) return accountChoices(assets, request);
     const kind = this.kind();
@@ -201,11 +188,11 @@ export class AccountPickerField {
     // Every account separated: the default setting still reads « Aucun ».
     const onlySeparated =
       this.list() === 'defaultAccount' &&
-      (this.#netWorth?.value()?.assets ?? []).some(
+      (this.#netWorth.value()?.assets ?? []).some(
         (asset) => asset.archivedAt === null,
       );
     if (total === 0 && this.emptyKey() !== null) {
-      return this.#netWorth?.value() ? choices : null;
+      return this.#netWorth.value() ? choices : null;
     }
     return total === 0 && !onlySeparated ? null : choices;
   });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { StepProgress } from '@ui/step-progress';
 
@@ -7,7 +7,6 @@ type OnboardingStep = 1 | 2 | 3;
 @Component({
   selector: 'pulpe-onboarding-progress',
   imports: [StepProgress, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
       display: block;

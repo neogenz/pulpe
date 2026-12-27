@@ -2,10 +2,6 @@ import { inject, Service } from '@angular/core';
 import {
   type BudgetTemplateCreate,
   budgetTemplateCreateSchema,
-  type BudgetTemplateCreateFromOnboarding,
-  budgetTemplateCreateFromOnboardingSchema,
-  type BudgetTemplateUpdate,
-  budgetTemplateUpdateSchema,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsSchema,
   budgetTemplateListResponseSchema,
@@ -17,20 +13,10 @@ import {
   deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
-import { DataCache } from 'ngx-ziflux';
 
 @Service()
 export class BudgetTemplatesApi {
   readonly #api = inject(ApiClient);
-  readonly cache = new DataCache({
-    name: 'templates',
-    staleTime: 30_000,
-    expireTime: 300_000,
-  });
-
-  clearCache(): void {
-    this.cache.clear();
-  }
 
   getAll$() {
     return this.#api.get$(
@@ -52,24 +38,6 @@ export class BudgetTemplatesApi {
       template,
       budgetTemplateCreateResponseSchema,
       budgetTemplateCreateSchema,
-    );
-  }
-
-  createFromOnboarding$(onboardingData: BudgetTemplateCreateFromOnboarding) {
-    return this.#api.post$(
-      '/budget-templates/from-onboarding',
-      onboardingData,
-      budgetTemplateCreateResponseSchema,
-      budgetTemplateCreateFromOnboardingSchema,
-    );
-  }
-
-  update$(id: string, updates: BudgetTemplateUpdate) {
-    return this.#api.patch$(
-      `/budget-templates/${id}`,
-      updates,
-      budgetTemplateResponseSchema,
-      budgetTemplateUpdateSchema,
     );
   }
 

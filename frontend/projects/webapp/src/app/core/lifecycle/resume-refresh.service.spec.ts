@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   afterEach,
@@ -12,11 +12,9 @@ import {
 } from 'vitest';
 import { ResumeRefreshService } from './resume-refresh.service';
 import { PAGE_RELOAD } from '@core/page-reload';
-import { Logger } from '@core/logging/logger';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { UserSettingsStore } from '@core/user-settings';
 
 function dispatchPageShow(persisted: boolean): void {
@@ -42,20 +40,9 @@ describe('ResumeRefreshService', () => {
   const mockAuthSession = {
     refreshSession: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
   };
-  const mockBudgetApi = {
-    cache: { invalidate: vi.fn() },
-  };
-  const mockBudgetTemplatesApi = {
-    cache: { invalidate: vi.fn() },
-  };
+  const mockMoneyCache = { written: vi.fn() };
   const mockUserSettingsStore = {
     reload: vi.fn(),
-  };
-  const mockLogger = {
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    error: vi.fn(),
   };
 
   let service: ResumeRefreshService;
@@ -74,12 +61,8 @@ describe('ResumeRefreshService', () => {
     isAuthenticatedSignal.set(true);
     mockAuthSession.refreshSession.mockReset();
     mockAuthSession.refreshSession.mockResolvedValue(true);
-    mockBudgetApi.cache.invalidate.mockReset();
-    mockBudgetTemplatesApi.cache.invalidate.mockReset();
+    mockMoneyCache.written.mockReset();
     mockUserSettingsStore.reload.mockReset();
-    mockLogger.warn.mockReset();
-    mockLogger.info.mockReset();
-    mockLogger.debug.mockReset();
     mockRouter.url = '/dashboard';
     sessionStorage.clear();
     Object.defineProperty(document, 'wasDiscarded', {
@@ -89,16 +72,13 @@ describe('ResumeRefreshService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         ResumeRefreshService,
         { provide: PAGE_RELOAD, useValue: reloadSpy },
         { provide: Router, useValue: mockRouter },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: AuthSessionService, useValue: mockAuthSession },
-        { provide: BudgetApi, useValue: mockBudgetApi },
-        { provide: BudgetTemplatesApi, useValue: mockBudgetTemplatesApi },
+        { provide: MoneyCache, useValue: mockMoneyCache },
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
-        { provide: Logger, useValue: mockLogger },
       ],
     });
 
@@ -122,7 +102,7 @@ describe('ResumeRefreshService', () => {
     await vi.waitFor(() => {
       expect(mockAuthSession.refreshSession).toHaveBeenCalledOnce();
     });
-    expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledOnce();
+    expect(mockMoneyCache.written).toHaveBeenCalledOnce();
     expect(mockUserSettingsStore.reload).toHaveBeenCalledOnce();
     expect(reloadSpy).not.toHaveBeenCalled();
   });
@@ -137,7 +117,7 @@ describe('ResumeRefreshService', () => {
     await vi.waitFor(() => {
       expect(mockAuthSession.refreshSession).toHaveBeenCalledOnce();
     });
-    expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledOnce();
+    expect(mockMoneyCache.written).toHaveBeenCalledOnce();
     expect(mockUserSettingsStore.reload).toHaveBeenCalledOnce();
     expect(reloadSpy).not.toHaveBeenCalled();
   });
@@ -150,7 +130,7 @@ describe('ResumeRefreshService', () => {
     await vi.waitFor(() => {
       expect(reloadSpy).toHaveBeenCalledOnce();
     });
-    expect(mockBudgetApi.cache.invalidate).not.toHaveBeenCalled();
+    expect(mockMoneyCache.written).not.toHaveBeenCalled();
     expect(mockUserSettingsStore.reload).not.toHaveBeenCalled();
   });
 
@@ -225,7 +205,7 @@ describe('ResumeRefreshService', () => {
     await vi.waitFor(() => {
       expect(mockAuthSession.refreshSession).toHaveBeenCalledOnce();
     });
-    expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledOnce();
+    expect(mockMoneyCache.written).toHaveBeenCalledOnce();
     expect(mockUserSettingsStore.reload).toHaveBeenCalledOnce();
     expect(reloadSpy).not.toHaveBeenCalled();
   });
@@ -280,7 +260,7 @@ describe('ResumeRefreshService', () => {
 
     resolveRefresh(true);
     await vi.waitFor(() => {
-      expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledOnce();
+      expect(mockMoneyCache.written).toHaveBeenCalledOnce();
     });
   });
 });

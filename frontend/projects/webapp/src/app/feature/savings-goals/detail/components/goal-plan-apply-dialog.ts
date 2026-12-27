@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -14,7 +8,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { formatBudgetPeriod, type SupportedCurrency } from 'pulpe-shared';
+import { formatBudgetPeriod, periodIndex } from 'pulpe-shared';
+import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
 import type {
   GoalPlanWithdrawalDecision,
@@ -33,14 +28,12 @@ export interface GoalPlanApplyChange {
   planWithdrawalConsumedAmount?: number;
 }
 
-export type GoalPlanApplyDialogResult = GoalPlanWithdrawalDecision[] | true;
+/** Where each planned withdrawal goes; empty when the plan has none. */
+export type GoalPlanApplyDialogResult = GoalPlanWithdrawalDecision[];
 
 export interface GoalPlanApplyDialogData {
   mode?: 'adjustment' | 'creation';
   changes: GoalPlanApplyChange[];
-  currency: SupportedCurrency;
-  locale: string;
-  payDayOfMonth: number | null;
   verdict: string;
 }
 
@@ -79,11 +72,11 @@ const MAX_DIFF_ROWS = 5;
           data-testid="goal-plan-apply-uniform"
         >
           <span class="text-on-surface-variant"
-            ><pulpe-amount [value]="u.before" [currency]="data.currency" />
+            ><pulpe-amount [value]="u.before" [currency]="currency()" />
             &rarr;
           </span>
           <span class="font-semibold"
-            ><pulpe-amount [value]="u.after" [currency]="data.currency"
+            ><pulpe-amount [value]="u.after" [currency]="currency()"
           /></span>
           <span class="text-on-surface-variant">
             {{
@@ -94,7 +87,7 @@ const MAX_DIFF_ROWS = 5;
         </p>
       } @else {
         <ul class="flex flex-col gap-2" data-testid="goal-plan-apply-diff">
-          @for (row of visibleChanges(); track row.year * 12 + row.month) {
+          @for (row of visibleChanges(); track periodKey(row)) {
             @if (row.before < 0 || row.after < 0) {
               <li
                 class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3 text-body-medium"
@@ -118,7 +111,7 @@ const MAX_DIFF_ROWS = 5;
                       <span class="text-on-surface-variant"
                         >+<pulpe-amount
                           [value]="contributionBefore(row)"
-                          [currency]="data.currency"
+                          [currency]="currency()"
                         />
                         &rarr;
                       </span>
@@ -129,7 +122,7 @@ const MAX_DIFF_ROWS = 5;
                     <span
                       ><pulpe-amount
                         [value]="contributionAfter(row)"
-                        [currency]="data.currency"
+                        [currency]="currency()"
                     /></span>
                   </span>
                 </div>
@@ -144,14 +137,14 @@ const MAX_DIFF_ROWS = 5;
                     <span class="text-on-surface-variant"
                       ><pulpe-amount
                         [value]="withdrawalBefore(row)"
-                        [currency]="data.currency"
+                        [currency]="currency()"
                       />
                       &rarr;
                     </span>
                     <span class="font-semibold text-on-surface"
                       ><pulpe-amount
                         [value]="row.after < 0 ? row.after : 0"
-                        [currency]="data.currency"
+                        [currency]="currency()"
                     /></span>
                   </span>
                 </div>
@@ -169,9 +162,7 @@ const MAX_DIFF_ROWS = 5;
                       <span>+</span>
                     }
                     <span
-                      ><pulpe-amount
-                        [value]="net(row)"
-                        [currency]="data.currency"
+                      ><pulpe-amount [value]="net(row)" [currency]="currency()"
                     /></span>
                   </span>
                 </div>
@@ -203,15 +194,13 @@ const MAX_DIFF_ROWS = 5;
                     <span class="text-on-surface-variant"
                       ><pulpe-amount
                         [value]="row.before"
-                        [currency]="data.currency"
+                        [currency]="currency()"
                       />
                       &rarr;
                     </span>
                   }
                   <span class="font-semibold text-on-surface"
-                    ><pulpe-amount
-                      [value]="row.after"
-                      [currency]="data.currency"
+                    ><pulpe-amount [value]="row.after" [currency]="currency()"
                   /></span>
                 </span>
               </li>
@@ -346,7 +335,6 @@ const MAX_DIFF_ROWS = 5;
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalPlanApplyDialog {
   readonly #dialogRef =
@@ -354,6 +342,9 @@ export class GoalPlanApplyDialog {
       MatDialogRef,
     );
   protected readonly data = inject<GoalPlanApplyDialogData>(MAT_DIALOG_DATA);
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly currency = this.#settings.currency;
+  readonly #locale = inject(LOCALE_ID);
   protected readonly isCreation = computed(() => this.data.mode === 'creation');
   readonly #withdrawalDestinations = signal(
     new Map(
@@ -436,7 +427,7 @@ export class GoalPlanApplyDialog {
   );
 
   protected periodKey(change: GoalPlanApplyChange): number {
-    return change.year * 12 + change.month;
+    return periodIndex(change);
   }
 
   protected contributionBefore(change: GoalPlanApplyChange): number {
@@ -493,20 +484,18 @@ export class GoalPlanApplyDialog {
     return formatBudgetPeriod(
       change.month,
       change.year,
-      this.data.payDayOfMonth,
-      this.data.locale,
+      this.#settings.payDayOfMonth(),
+      this.#locale,
     );
   }
 
   protected confirm(): void {
     this.#dialogRef.close(
-      this.hasWithdrawal()
-        ? this.withdrawalChanges().map((change) => ({
-            month: change.month,
-            year: change.year,
-            destination: this.withdrawalDestination(change),
-          }))
-        : true,
+      this.withdrawalChanges().map((change) => ({
+        month: change.month,
+        year: change.year,
+        destination: this.withdrawalDestination(change),
+      })),
     );
   }
 }

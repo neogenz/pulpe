@@ -60,35 +60,87 @@ export function parseAccountAmount(text: string): AccountAmount {
   return { status: 'valid', cents: sign === '-' ? -magnitude : magnitude };
 }
 
-export interface AccountsSummary {
-  /** `null` until every typed amount reads, so no total is ever partial. */
+/** One of my items of « Mon patrimoine », or a free line typed for this time. */
+export type RowAccount =
+  | { readonly kind: 'asset'; readonly id: string }
+  | { readonly kind: 'free' };
+
+/** One balance typed on the first step, on the « J'ai » or the « Je dois » side. */
+export interface AccountRow {
+  readonly id: number;
+  readonly label: string;
+  readonly amountText: string;
+  readonly side: Asset['direction'];
+  readonly account: RowAccount;
+}
+
+export interface RowsSummary {
+  /** What I have minus what I owe; `null` until every typed amount reads, so no total is ever partial. */
   readonly totalCents: number | null;
-  readonly canContinue: boolean;
+  readonly haveCents: number;
+  /** A positive figure: what the « Je dois » rows add up to. */
+  readonly oweCents: number;
+  readonly hasOwe: boolean;
 }
 
 /**
  * Blank rows are skipped — an account added and left empty says nothing — but
  * one unreadable amount withholds the whole total: summing around it would
- * reconcile against a figure the user never typed.
+ * reconcile against a figure the user never typed. A phone's decimal pad has no
+ * minus key, so a « Je dois » row counts against me whatever sign was typed; a
+ * « J'ai » row keeps its own (an overdraft).
  */
-export function summarizeAccounts(
-  amountTexts: readonly string[],
-): AccountsSummary {
-  let totalCents = 0;
-  let validCount = 0;
-  for (const text of amountTexts) {
-    const amount = parseAccountAmount(text);
-    if (amount.status === 'invalid') {
-      return { totalCents: null, canContinue: false };
-    }
-    if (amount.status === 'valid') {
-      totalCents += amount.cents;
-      validCount += 1;
-    }
+export function summarizeRows(
+  rows: readonly Pick<AccountRow, 'amountText' | 'side'>[],
+): RowsSummary {
+  let haveCents = 0;
+  let oweCents = 0;
+  let hasAmount = false;
+  let isReadable = true;
+  for (const { amountText, side } of rows) {
+    const amount = parseAccountAmount(amountText);
+    if (amount.status === 'invalid') isReadable = false;
+    if (amount.status !== 'valid') continue;
+    hasAmount = true;
+    if (side === 'owe') oweCents += Math.abs(amount.cents);
+    else haveCents += amount.cents;
   }
-  return validCount === 0
-    ? { totalCents: null, canContinue: false }
-    : { totalCents, canContinue: true };
+  return {
+    totalCents: hasAmount && isReadable ? haveCents - oweCents : null,
+    haveCents,
+    oweCents,
+    hasOwe: rows.some((row) => row.side === 'owe'),
+  };
+}
+
+export interface AccountLinkPlan {
+  /** Accounts picked here that were not followed yet. */
+  readonly links: string[];
+  /** Followed accounts that no row holds any more. */
+  readonly unlinks: string[];
+}
+
+/**
+ * What finishing a reconciliation writes to « Mon patrimoine »: the accounts I
+ * finish with are the ones followed, with no balance. A free row never reaches it.
+ */
+export function planAccountLinks(
+  rows: readonly Pick<AccountRow, 'account'>[],
+  followedIds: readonly string[],
+): AccountLinkPlan {
+  const picked = new Set(
+    rows.flatMap(({ account }) =>
+      account.kind === 'asset' ? [account.id] : [],
+    ),
+  );
+  return {
+    links: [...picked].filter((id) => !followedIds.includes(id)),
+    unlinks: followedIds.filter((id) => !picked.has(id)),
+  };
+}
+
+export function isEmptyPlan(plan: AccountLinkPlan): boolean {
+  return plan.links.length + plan.unlinks.length === 0;
 }
 
 /**

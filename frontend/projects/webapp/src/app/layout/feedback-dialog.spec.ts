@@ -1,15 +1,12 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { FeedbackPrompt } from '@core/feedback/feedback-prompt';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { FeedbackDialog } from './feedback-dialog';
 
 async function setup(submit: () => Promise<void>) {
@@ -22,13 +19,10 @@ async function setup(submit: () => Promise<void>) {
   TestBed.configureTestingModule({
     imports: [FeedbackDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: { promptNumber: 2 } },
       { provide: FeedbackPrompt, useValue: { submit: vi.fn(submit) } },
-      { provide: AnalyticsService, useValue: analytics },
+      { provide: PostHogService, useValue: analytics },
       { provide: MatSnackBar, useValue: { open: vi.fn() } },
     ],
   });

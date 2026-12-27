@@ -1,20 +1,10 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
+import { formatAmountNumber, type TransactionKind } from 'pulpe-shared';
 
-import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 /**
  * Under the counterpart field: an Épargne with no goal paid into an account set
@@ -23,7 +13,6 @@ import { formatAmountNumber } from '@ui/amount/amount';
  */
 @Component({
   selector: 'pulpe-expense-suggestion',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, TranslocoPipe],
   template: `
     @if (isShown()) {
@@ -58,11 +47,7 @@ export class ExpenseSuggestion {
   readonly convert = output();
 
   readonly #baseCurrency = inject(UserSettingsStore).currency;
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   protected readonly isShown = computed(() => {
     const amount = this.amount();
@@ -73,17 +58,13 @@ export class ExpenseSuggestion {
       amount !== null &&
       amount > 0 &&
       counterpartId !== null &&
-      (this.#netWorth?.value()?.assets ?? []).some(
+      (this.#netWorth.value()?.assets ?? []).some(
         (asset) => asset.id === counterpartId && asset.separatedFromBudget,
       )
     );
   });
 
-  protected readonly formattedAmount = computed(() => {
-    const amount = this.amount() ?? 0;
-    return formatAmountNumber(
-      amount,
-      CURRENCY_CONFIG[this.#baseCurrency()].numberLocale,
-    );
-  });
+  protected readonly formattedAmount = computed(() =>
+    formatAmountNumber(this.amount() ?? 0, this.#baseCurrency()),
+  );
 }

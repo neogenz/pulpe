@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type {
-  TransactionSearchResult,
-  TransactionSearchQuery,
+import {
+  periodIndex,
+  type TransactionSearchResult,
+  type TransactionSearchQuery,
 } from 'pulpe-shared';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import type { TransactionSearchRow } from '../domain/transaction.entity';
@@ -66,7 +67,7 @@ export class SearchTransactionsUseCase {
     const allResults = [
       ...transactions.map((row) => this.toHit(row, 'transaction')),
       ...budgetLines.map((row) => this.toHit(row, 'budget_line')),
-    ].sort((a, b) => b.year - a.year || b.month - a.month);
+    ].sort((a, b) => periodIndex(b) - periodIndex(a));
 
     this.logger.info(
       {

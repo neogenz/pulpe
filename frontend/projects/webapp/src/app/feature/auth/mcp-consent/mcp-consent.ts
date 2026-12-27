@@ -1,27 +1,20 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form, FormRoot } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { API_ERROR_CODES } from 'pulpe-shared';
-import { isApiError } from '@core/api/api-error';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { vaultCodeRules } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { BaseLoading } from '@ui/loading';
+import { SecretField } from '@ui/secret-field';
 import { McpConsentStore } from './mcp-consent-store';
 
 /**
@@ -33,21 +26,19 @@ import { McpConsentStore } from './mcp-consent-store';
 @Component({
   selector: 'pulpe-mcp-consent',
   imports: [
-    ReactiveFormsModule,
+    FormRoot,
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatRadioModule,
     SpinnerComponent,
     BaseLoading,
     RouterLink,
     EntryHeader,
     ErrorAlert,
+    SecretField,
     TranslocoPipe,
   ],
   providers: [McpConsentStore],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"
@@ -85,7 +76,7 @@ import { McpConsentStore } from './mcp-consent-store';
           }
         </div>
 
-        <form [formGroup]="form" (ngSubmit)="onApprove()" class="space-y-6">
+        <form [formRoot]="form" class="space-y-6">
           <mat-radio-group
             class="flex flex-col gap-2"
             [value]="store.mode()"
@@ -136,27 +127,16 @@ import { McpConsentStore } from './mcp-consent-store';
             </ul>
           </section>
 
-          <mat-form-field
-            appearance="outline"
+          <pulpe-secret-field
+            [field]="form.vaultCode"
+            [label]="'auth.mcpConsent.pinLabel' | transloco"
+            [hint]="'auth.mcpConsent.pinHint' | transloco: { client }"
+            (input)="errorMessage.set('')"
+            autocomplete="off"
             subscriptSizing="dynamic"
-            class="w-full"
-          >
-            <mat-label>{{ 'auth.mcpConsent.pinLabel' | transloco }}</mat-label>
-            <input
-              matInput
-              type="password"
-              inputmode="numeric"
-              autocomplete="off"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="vaultCode"
-              data-testid="mcp-consent-pin"
-              (input)="errorMessage.set('')"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <mat-hint>{{
-              'auth.mcpConsent.pinHint' | transloco: { client }
-            }}</mat-hint>
-          </mat-form-field>
+            testId="mcp-consent-pin"
+            numeric
+          />
 
           <pulpe-error-alert [message]="errorMessage()" />
 
@@ -173,7 +153,7 @@ import { McpConsentStore } from './mcp-consent-store';
             <button
               matButton="filled"
               type="submit"
-              [disabled]="isSubmitting() || form.invalid"
+              [disabled]="isSubmitting() || form().invalid()"
               data-testid="mcp-consent-approve"
             >
               @if (isSubmitting()) {
@@ -210,12 +190,11 @@ import { McpConsentStore } from './mcp-consent-store';
 export default class McpConsent {
   protected readonly store = inject(McpConsentStore);
   readonly #route = inject(ActivatedRoute);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #logger = inject(Logger);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
   protected readonly warnings = [
     {
       icon: 'swap_horiz',
@@ -243,25 +222,27 @@ export default class McpConsent {
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
 
-  protected readonly form = this.#formBuilder.nonNullable.group({
-    vaultCode: ['', VAULT_CODE_VALIDATORS],
-  });
+  protected readonly form = form(
+    signal({ vaultCode: '' }),
+    (path) => vaultCodeRules(path.vaultCode),
+    { submission: { action: () => this.#approve() } },
+  );
 
   constructor() {
     const authorizationId =
       this.#route.snapshot.queryParamMap.get('authorization_id');
     if (!authorizationId) {
-      this.errorMessage.set(this.#t('auth.mcpConsent.missingRequest'));
+      this.errorMessage.set(
+        this.#transloco.translate('auth.mcpConsent.missingRequest'),
+      );
       return;
     }
     this.store.load(authorizationId).catch((error) => this.#fail(error));
   }
 
-  protected async onApprove(): Promise<void> {
-    if (this.isSubmitting() || this.form.invalid) return;
-    await this.#decide(() =>
-      this.store.approve(this.form.getRawValue().vaultCode),
-    );
+  async #approve(): Promise<void> {
+    if (this.isSubmitting()) return;
+    await this.#decide(() => this.store.approve(this.form.vaultCode().value()));
   }
 
   protected async onDeny(): Promise<void> {
@@ -278,27 +259,22 @@ export default class McpConsent {
       window.location.assign(await decision());
     } catch (error) {
       this.#fail(error);
-      this.form.controls.vaultCode.setValue('');
+      this.form.vaultCode().value.set('');
       this.isSubmitting.set(false);
     }
   }
 
   #fail(error: unknown): void {
     this.#logger.error('MCP consent failed:', error);
-    const code = isApiError(error) ? error.code : undefined;
-    const status = isApiError(error) ? error.status : undefined;
-    if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-      this.errorMessage.set(this.#t('auth.vaultCode.incorrectPin'));
-    } else if (code === API_ERROR_CODES.MCP_AUTHORIZATION_UNPROCESSABLE) {
-      this.errorMessage.set(this.#t('auth.mcpConsent.invalidRequest'));
-    } else if (status === 429) {
-      this.errorMessage.set(this.#t('auth.vaultCode.rateLimited'));
-    } else {
-      this.errorMessage.set(this.#t('common.somethingWentWrong'));
-    }
-  }
-
-  #t(key: string): string {
-    return this.#transloco.translate(key);
+    this.errorMessage.set(
+      this.#errorLocalizer.localizeApiError(error, {
+        [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+          'auth.vaultCode.incorrectPin',
+        [API_ERROR_CODES.MCP_AUTHORIZATION_UNPROCESSABLE]:
+          'auth.mcpConsent.invalidRequest',
+        429: 'auth.vaultCode.rateLimited',
+        other: 'common.somethingWentWrong',
+      }),
+    );
   }
 }

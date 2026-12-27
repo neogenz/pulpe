@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   type ActivatedRouteSnapshot,
@@ -12,7 +11,6 @@ import { encryptionSetupGuard } from './encryption-setup.guard';
 import { ClientKeyService } from './client-key.service';
 import { EncryptionApi } from './encryption-api';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { ApiError } from '@core/api/api-error';
 import { ROUTES } from '@core/routing/routes-constants';
 
@@ -28,28 +26,13 @@ describe('encryptionSetupGuard', () => {
     clear: ReturnType<typeof vi.fn>;
   };
   let mockAuthStore: {
-    authState: ReturnType<typeof vi.fn>;
-  };
-  let mockDemoModeService: {
-    isDemoMode: ReturnType<typeof vi.fn>;
+    user: ReturnType<typeof vi.fn>;
+    isDemo: ReturnType<typeof vi.fn>;
   };
   let mockEncryptionApi: {
     validateKey$: ReturnType<typeof vi.fn>;
   };
-  let authStateSignal: ReturnType<typeof signal>;
   let mockRouter: { createUrlTree: ReturnType<typeof vi.fn> };
-
-  function createAuthState(
-    user: Record<string, unknown> | null,
-    isLoading = false,
-  ) {
-    return {
-      user,
-      session: user ? {} : null,
-      isLoading,
-      isAuthenticated: !!user && !isLoading,
-    };
-  }
 
   function createUrlTreeStub(path: string): UrlTree {
     return { toString: () => path } as unknown as UrlTree;
@@ -65,11 +48,8 @@ describe('encryptionSetupGuard', () => {
     };
 
     mockAuthStore = {
-      authState: vi.fn(),
-    };
-
-    mockDemoModeService = {
-      isDemoMode: vi.fn().mockReturnValue(false),
+      user: vi.fn(),
+      isDemo: vi.fn().mockReturnValue(false),
     };
 
     mockEncryptionApi = {
@@ -88,7 +68,6 @@ describe('encryptionSetupGuard', () => {
       providers: [
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: DemoModeService, useValue: mockDemoModeService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: Router, useValue: mockRouter },
       ],
@@ -111,11 +90,9 @@ describe('encryptionSetupGuard', () => {
 
   describe('demo mode', () => {
     it('should allow navigation without any checks', async () => {
-      mockDemoModeService.isDemoMode.mockReturnValue(true);
+      mockAuthStore.isDemo.mockReturnValue(true);
       mockClientKeyService.hasClientKey.mockReturnValue(false);
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: {} }),
-      );
+      mockAuthStore.user.mockReturnValue({ user_metadata: {} });
 
       const result = runGuard();
 
@@ -128,9 +105,9 @@ describe('encryptionSetupGuard', () => {
     it('should allow when clientKey exists, vaultCodeConfigured, and no validation needed', async () => {
       mockClientKeyService.hasClientKey.mockReturnValue(true);
       mockClientKeyService.needsServerValidation.mockReturnValue(false);
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
+      mockAuthStore.user.mockReturnValue({
+        user_metadata: { vaultCodeConfigured: true },
+      });
 
       const result = await resolveGuard();
 
@@ -140,9 +117,9 @@ describe('encryptionSetupGuard', () => {
 
     it('should redirect to ENTER_VAULT_CODE for user with vaultCodeConfigured but no key', async () => {
       mockClientKeyService.hasClientKey.mockReturnValue(false);
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
+      mockAuthStore.user.mockReturnValue({
+        user_metadata: { vaultCodeConfigured: true },
+      });
 
       await resolveGuard();
 
@@ -154,9 +131,7 @@ describe('encryptionSetupGuard', () => {
 
     it('should redirect to SETUP_VAULT_CODE for user without vaultCodeConfigured', async () => {
       mockClientKeyService.hasClientKey.mockReturnValue(false);
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: {} }),
-      );
+      mockAuthStore.user.mockReturnValue({ user_metadata: {} });
 
       await resolveGuard();
 
@@ -168,7 +143,7 @@ describe('encryptionSetupGuard', () => {
 
     it('should redirect to SETUP_VAULT_CODE when user is null', async () => {
       mockClientKeyService.hasClientKey.mockReturnValue(false);
-      mockAuthStore.authState.mockReturnValue(createAuthState(null));
+      mockAuthStore.user.mockReturnValue(null);
 
       await resolveGuard();
 
@@ -180,9 +155,7 @@ describe('encryptionSetupGuard', () => {
 
     it('should clear stale key for user without vaultCodeConfigured', async () => {
       mockClientKeyService.hasClientKey.mockReturnValue(true);
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: {} }),
-      );
+      mockAuthStore.user.mockReturnValue({ user_metadata: {} });
 
       await resolveGuard();
 
@@ -199,9 +172,9 @@ describe('encryptionSetupGuard', () => {
       mockClientKeyService.hasClientKey.mockReturnValue(true);
       mockClientKeyService.needsServerValidation.mockReturnValue(true);
       mockClientKeyService.clientKeyHex.mockReturnValue('abcdef1234567890');
-      mockAuthStore.authState.mockReturnValue(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
+      mockAuthStore.user.mockReturnValue({
+        user_metadata: { vaultCodeConfigured: true },
+      });
     });
 
     it('should validate key against server when needsServerValidation is true', async () => {
@@ -286,106 +259,6 @@ describe('encryptionSetupGuard', () => {
 
       expect(result).toBe(true);
       expect(mockEncryptionApi.validateKey$).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('async auth state (isLoading=true)', () => {
-    beforeEach(() => {
-      authStateSignal = signal(createAuthState(null, true));
-      Object.assign(mockAuthStore, { authState: authStateSignal });
-    });
-
-    it('should wait and allow when auth resolves with key + vaultCodeConfigured', async () => {
-      mockClientKeyService.hasClientKey.mockReturnValue(true);
-      mockClientKeyService.needsServerValidation.mockReturnValue(false);
-
-      const result$ = runGuard() as Observable<boolean | UrlTree>;
-      const promise = firstValueFrom(result$);
-
-      authStateSignal.set(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
-
-      expect(await promise).toBe(true);
-    });
-
-    it('should wait and redirect to ENTER_VAULT_CODE when no key', async () => {
-      mockClientKeyService.hasClientKey.mockReturnValue(false);
-
-      const result$ = runGuard() as Observable<boolean | UrlTree>;
-      const promise = firstValueFrom(result$);
-
-      authStateSignal.set(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
-
-      await promise;
-
-      expect(mockRouter.createUrlTree).toHaveBeenCalledWith([
-        '/',
-        ROUTES.ENTER_VAULT_CODE,
-      ]);
-    });
-
-    it('should clear stale key when async state resolves without vaultCodeConfigured', async () => {
-      mockClientKeyService.hasClientKey.mockReturnValue(true);
-
-      const result$ = runGuard() as Observable<boolean | UrlTree>;
-      const promise = firstValueFrom(result$);
-
-      authStateSignal.set(createAuthState({ user_metadata: {} }));
-
-      await promise;
-
-      expect(mockClientKeyService.clear).toHaveBeenCalled();
-      expect(mockRouter.createUrlTree).toHaveBeenCalledWith([
-        '/',
-        ROUTES.SETUP_VAULT_CODE,
-      ]);
-    });
-
-    it('should validate stale key after async auth resolves', async () => {
-      mockClientKeyService.hasClientKey.mockReturnValue(true);
-      mockClientKeyService.needsServerValidation.mockReturnValue(true);
-      mockClientKeyService.clientKeyHex.mockReturnValue('stale-key-hex');
-      mockEncryptionApi.validateKey$.mockReturnValue(of(undefined));
-
-      const result$ = runGuard() as Observable<boolean | UrlTree>;
-      const promise = firstValueFrom(result$);
-
-      authStateSignal.set(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
-
-      expect(await promise).toBe(true);
-      expect(mockEncryptionApi.validateKey$).toHaveBeenCalledWith(
-        'stale-key-hex',
-      );
-      expect(mockClientKeyService.markValidated).toHaveBeenCalled();
-    });
-
-    it('should clear key and redirect when async validation fails', async () => {
-      mockClientKeyService.hasClientKey.mockReturnValue(true);
-      mockClientKeyService.needsServerValidation.mockReturnValue(true);
-      mockClientKeyService.clientKeyHex.mockReturnValue('wrong-key');
-      mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(() => ({ status: 400 })),
-      );
-
-      const result$ = runGuard() as Observable<boolean | UrlTree>;
-      const promise = firstValueFrom(result$);
-
-      authStateSignal.set(
-        createAuthState({ user_metadata: { vaultCodeConfigured: true } }),
-      );
-
-      await promise;
-
-      expect(mockClientKeyService.clear).toHaveBeenCalled();
-      expect(mockRouter.createUrlTree).toHaveBeenCalledWith([
-        '/',
-        ROUTES.ENTER_VAULT_CODE,
-      ]);
     });
   });
 });

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -85,14 +84,14 @@ const LONG_PRESS_DURATION_MS = 10_000;
               [routerLink]="['/', ROUTES.LEGAL, ROUTES.LEGAL_TERMS]"
               (click)="close()"
             >
-              {{ 'about.termsOfService' | transloco }}
+              {{ 'pageTitle.legalTerms' | transloco }}
             </a>
             <a
               class="text-body-medium text-primary py-1 hover:underline"
               [routerLink]="['/', ROUTES.LEGAL, ROUTES.LEGAL_PRIVACY]"
               (click)="close()"
             >
-              {{ 'about.privacyPolicy' | transloco }}
+              {{ 'pageTitle.legalPrivacy' | transloco }}
             </a>
           </div>
         </div>
@@ -105,7 +104,7 @@ const LONG_PRESS_DURATION_MS = 10_000;
         (click)="close()"
         data-testid="about-close-button"
       >
-        {{ 'about.close' | transloco }}
+        {{ 'common.close' | transloco }}
       </button>
     </mat-dialog-actions>
   `,
@@ -125,7 +124,6 @@ const LONG_PRESS_DURATION_MS = 10_000;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AboutDialog {
   readonly #dialogRef = inject(MatDialogRef<AboutDialog>);
@@ -224,13 +222,13 @@ export class AboutDialog {
         items: [
           {
             label: this.#transloco.translate('about.postHog'),
-            value: config.postHog().enabled
+            value: config.postHogConfig()?.enabled
               ? this.#transloco.translate('about.active')
               : this.#transloco.translate('about.inactive'),
           },
           {
             label: this.#transloco.translate('about.host'),
-            value: this.#truncateUrl(config.postHog().host),
+            value: this.#truncateUrl(config.postHogConfig()?.host ?? ''),
           },
         ],
       },

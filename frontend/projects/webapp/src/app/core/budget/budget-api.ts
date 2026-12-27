@@ -5,7 +5,6 @@ import {
   budgetCreateSchema,
   type BudgetDeletionImpact,
   budgetDeletionImpactResponseSchema,
-  type BudgetDetailsResponse,
   type EarlierSeparatedMonth,
   earlierSeparatedMovementsResponseSchema,
   budgetDetailsResponseSchema,
@@ -36,70 +35,35 @@ import {
   budgetLineSpreadFromLineCreateSchema,
   type TransactionSpreadFromTxnCreate,
   transactionSpreadFromTxnCreateSchema,
+  periodIndex,
   type SpreadFromExistingPeriod,
   type SpreadOccurrence,
   spreadOccurrencesResponseSchema,
   type Transaction,
-  type TransactionCreate,
-  type TransactionUpdate,
   transactionListResponseSchema,
   deleteResponseSchema,
 } from 'pulpe-shared';
-import { type Observable, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { type Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ApiClient } from '../api/api-client';
-import { DataCache } from 'ngx-ziflux';
-import { TransactionApi } from '../transaction/transaction-api';
-
-export interface CreateBudgetApiResponse {
-  readonly budget: Budget;
-}
 
 /** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
 export type BudgetDetailsViewModel = {
   transactions: Transaction[];
   budgetLines: BudgetLine[];
   separatedAccounts: SeparatedAccountMovements[];
+  /** Day each monthly forecast is usually checked, by line id; absent on older servers. */
+  checkingDays?: Record<string, number>;
 } & Budget;
-
-/** The only shape cached under `['budget', 'details', id]`: every loader of that key maps through here. */
-export function toBudgetDetailsViewModel({
-  data,
-}: BudgetDetailsResponse): BudgetDetailsViewModel {
-  return {
-    ...data.budget,
-    budgetLines: data.budgetLines,
-    transactions: data.transactions,
-    separatedAccounts: data.separatedAccounts,
-  };
-}
 
 @Service()
 export class BudgetApi {
   readonly #api = inject(ApiClient);
-  readonly #transactionApi = inject(TransactionApi);
-  readonly cache = new DataCache({
-    staleTime: 30_000,
-    expireTime: 600_000,
-    name: 'budgets',
-  });
 
-  getCachedBudgetExists(): { data: boolean; fresh: boolean } | null {
-    const listCache = this.cache.get<Budget[]>(['budget', 'list']);
-    if (!listCache) return null;
-    return { data: listCache.data.length > 0, fresh: listCache.fresh };
-  }
-
-  clearCache(): void {
-    this.cache.clear();
-  }
-
-  createBudget$(
-    templateData: BudgetCreate,
-  ): Observable<CreateBudgetApiResponse> {
+  createBudget$(templateData: BudgetCreate): Observable<Budget> {
     return this.#api
       .post$('/budgets', templateData, budgetResponseSchema, budgetCreateSchema)
-      .pipe(map((response) => ({ budget: response.data })));
+      .pipe(map((response) => response.data));
   }
 
   generateBudgets$(data: BudgetGenerate) {
@@ -115,10 +79,7 @@ export class BudgetApi {
     return this.#api.get$('/budgets', budgetListResponseSchema).pipe(
       map((response) => response.data),
       map((budgets) =>
-        budgets.toSorted((a, b) => {
-          if (a.year !== b.year) return a.year - b.year;
-          return a.month - b.month;
-        }),
+        budgets.toSorted((a, b) => periodIndex(a) - periodIndex(b)),
       ),
     );
   }
@@ -129,11 +90,18 @@ export class BudgetApi {
       .pipe(map((response) => response.hasBudget));
   }
 
-  getBudgetWithDetails$(budgetId: string) {
-    return this.#api.get$(
-      `/budgets/${budgetId}/details`,
-      budgetDetailsResponseSchema,
-    );
+  getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsViewModel> {
+    return this.#api
+      .get$(`/budgets/${budgetId}/details`, budgetDetailsResponseSchema)
+      .pipe(
+        map(({ data }) => ({
+          ...data.budget,
+          budgetLines: data.budgetLines,
+          transactions: data.transactions,
+          separatedAccounts: data.separatedAccounts,
+          checkingDays: data.checkingDays,
+        })),
+      );
   }
 
   /** What is left to point on the separated accounts in the months before this one. */
@@ -166,58 +134,6 @@ export class BudgetApi {
     return this.#api.delete$(
       `/budgets/${budgetId}?confirmLinks=${confirmLinks}`,
       deleteResponseSchema,
-    );
-  }
-
-  getBudgetForMonth$(month: string, year: string): Observable<Budget | null> {
-    const monthNumber = parseInt(month, 10);
-    const yearNumber = parseInt(year, 10);
-
-    if (Number.isNaN(monthNumber) || Number.isNaN(yearNumber)) {
-      return of(null);
-    }
-
-    return this.getAllBudgets$().pipe(
-      map(
-        (budgets) =>
-          budgets.find(
-            (budget) =>
-              budget.month === monthNumber && budget.year === yearNumber,
-          ) ?? null,
-      ),
-    );
-  }
-
-  getDashboardData$(
-    month: string,
-    year: string,
-  ): Observable<{
-    budget: Budget | null;
-    transactions: Transaction[];
-    budgetLines: BudgetLine[];
-    separatedAccounts?: SeparatedAccountMovements[];
-    checkingDays?: Record<string, number>;
-  }> {
-    return this.getBudgetForMonth$(month, year).pipe(
-      switchMap((budget) => {
-        if (!budget) {
-          return of({
-            budget: null,
-            transactions: [] as Transaction[],
-            budgetLines: [] as BudgetLine[],
-          });
-        }
-
-        return this.getBudgetWithDetails$(budget.id).pipe(
-          map((response) => ({
-            budget: response.data.budget,
-            transactions: response.data.transactions,
-            budgetLines: response.data.budgetLines,
-            separatedAccounts: response.data.separatedAccounts,
-            checkingDays: response.data.checkingDays,
-          })),
-        );
-      }),
     );
   }
 
@@ -388,25 +304,5 @@ export class BudgetApi {
       {},
       transactionListResponseSchema,
     );
-  }
-
-  createTransaction$(data: TransactionCreate) {
-    return this.#transactionApi.create$(data);
-  }
-
-  updateTransaction$(id: string, data: TransactionUpdate) {
-    return this.#transactionApi.update$(id, data);
-  }
-
-  deleteTransaction$(id: string): Observable<void> {
-    return this.#transactionApi.remove$(id);
-  }
-
-  toggleTransactionCheck$(id: string) {
-    return this.#transactionApi.toggleCheck$(id);
-  }
-
-  postponeTransaction$(id: string) {
-    return this.#transactionApi.postpone$(id);
   }
 }

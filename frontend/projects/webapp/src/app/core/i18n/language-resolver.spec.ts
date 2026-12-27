@@ -4,12 +4,12 @@ import type { StorageService } from '../storage/storage.service';
 import { resolveStartupLanguage } from './language-resolver';
 
 function storageReturning(value: unknown): StorageService & {
-  setString: ReturnType<typeof vi.fn>;
+  set: ReturnType<typeof vi.fn>;
 } {
   return {
     get: () => value,
-    setString: vi.fn(),
-  } as unknown as StorageService & { setString: ReturnType<typeof vi.fn> };
+    set: vi.fn(),
+  } as unknown as StorageService & { set: ReturnType<typeof vi.fn> };
 }
 
 describe('resolveStartupLanguage', () => {
@@ -33,7 +33,7 @@ describe('resolveStartupLanguage', () => {
       expect(
         resolveStartupLanguage(storage, `?utm_source=landing&lang=${locale}`),
       ).toBe(locale);
-      expect(storage.setString).toHaveBeenCalledWith(
+      expect(storage.set).toHaveBeenCalledWith(
         'pulpe-settings-language',
         locale,
       );
@@ -45,7 +45,7 @@ describe('resolveStartupLanguage', () => {
     const storage = storageReturning(null);
 
     expect(resolveStartupLanguage(storage, '?lang=es')).toBe('de');
-    expect(storage.setString).not.toHaveBeenCalled();
+    expect(storage.set).not.toHaveBeenCalled();
   });
 
   it('collapses a regional browser language to its short code', () => {

@@ -1,9 +1,9 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  LOCALE_ID,
   output,
   signal,
 } from '@angular/core';
@@ -15,8 +15,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, map } from 'rxjs';
 import { cachedResource } from 'ngx-ziflux';
-import { formatDate } from 'date-fns';
 import {
+  formatMonth,
   getBudgetPeriodForDate,
   moneyDifference,
   parseIsoDateLocal,
@@ -24,12 +24,14 @@ import {
   type BudgetPeriod,
 } from 'pulpe-shared';
 
-import type { SavingsGoalProgress } from 'pulpe-shared';
-
+import { MoneyCache } from '@core/cache/money-cache';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import {
+  injectSavingsGoalListResource,
+  injectSavingsGoalProgressResource,
+} from '@core/savings-goal/savings-goal-resources';
 import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
 
 /**
  * Reusable "Objectif" picker.
@@ -60,7 +62,6 @@ import { dateFnsLocaleFor } from '@core/locale';
  */
 @Component({
   selector: 'pulpe-savings-goal-picker-field',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   imports: [
     MatFormFieldModule,
@@ -318,41 +319,23 @@ export class SavingsGoalPickerField {
 
   readonly #api = inject(SavingsGoalApi);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly currency = this.#settings.currency;
 
-  // Shares the SavingsGoalApi DataCache (key ['savings-goals','list']) with
-  // SavingsGoalStore: dedups the fetch across pickers/list and picks up store
-  // invalidations.
-  readonly #goalsResource = cachedResource({
-    cache: this.#api.cache,
-    cacheKey: ['savings-goals', 'list'],
-    params: () => (this.mode() === 'withdrawal' ? undefined : {}),
-    loader: () => this.#api.getAll$().pipe(map((r) => r.data ?? [])),
-  });
+  readonly #goalsResource = injectSavingsGoalListResource(
+    () => this.mode() !== 'withdrawal',
+  );
 
-  // Planned mode only: the projection of the picked goal, shared with the
-  // savings-goals feature under the same cache key so a mutation there
-  // refreshes this preview too.
-  readonly #plannedProgressResource = cachedResource<
-    SavingsGoalProgress,
-    { goalId: string }
-  >({
-    cache: this.#api.cache,
-    cacheKey: (params) => ['savings-goals', 'progress', params.goalId],
-    params: () => {
-      const goalId = this.value();
-      if (this.mode() !== 'plannedWithdrawal' || !goalId) return undefined;
-      return { goalId };
-    },
-    loader: ({ params }) =>
-      this.#api.getProgress$(params.goalId).pipe(map((r) => r.data)),
-  });
+  // Planned mode only: the projection of the picked goal.
+  readonly #plannedProgressResource = injectSavingsGoalProgressResource(() =>
+    this.mode() === 'plannedWithdrawal' ? this.value() : null,
+  );
 
   // Server-filtered: only goals with a positive confirmed balance, whatever
   // their status. The client never rebuilds that eligibility.
   readonly #withdrawalOptionsResource = cachedResource({
-    cache: this.#api.cache,
+    cache: inject(MoneyCache),
     cacheKey: ['savings-goals', 'withdrawal-options'],
     params: () => (this.mode() === 'withdrawal' ? {} : undefined),
     loader: () => this.#api.getWithdrawalOptions$().pipe(map((r) => r.data)),
@@ -465,10 +448,6 @@ export class SavingsGoalPickerField {
   protected readonly goalOptions = computed(() => {
     const period = this.budgetPeriod();
     const payDay = this.#settings.payDayOfMonth();
-    const locale = dateFnsLocaleFor(
-      this.#settings.locale(),
-      this.#settings.currency(),
-    );
 
     return this.goals().map((goal) => {
       if (!period || !goal.targetDate) {
@@ -483,11 +462,7 @@ export class SavingsGoalPickerField {
         id: goal.id,
         name: goal.name,
         deadlineLabel: isOutsideHorizon
-          ? formatDate(
-              new Date(deadline.year, deadline.month - 1, 1),
-              'MMMM yyyy',
-              { locale },
-            )
+          ? formatMonth(deadline, this.#locale)
           : null,
       };
     });

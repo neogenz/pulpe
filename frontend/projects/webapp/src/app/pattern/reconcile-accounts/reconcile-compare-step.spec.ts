@@ -1,21 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import type { Asset, SeparatedAccountMovements } from 'pulpe-shared';
+import {
+  buildComparison,
+  type ComparisonInput,
+  type SeparatedAccountMovements,
+} from 'pulpe-shared';
 
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import {
-  buildComparison,
-  money,
-  ReconcileCompareStep,
-  suggestionList,
-  type ComparisonInput,
-} from './reconcile-compare-step';
+import { buildAsset } from '@app/testing/net-worth-fixtures';
+import { money, ReconcileCompareStep } from './reconcile-compare-step';
 
 const ASSURANCE = createMockBudgetLine({
   id: 'line-assurance',
@@ -28,13 +26,6 @@ const ESSENCE = createMockTransaction({
   amount: 60,
   transactionDate: '2026-11-18T10:00:00+01:00',
 });
-// Left aside by the default input: a second check of the month closes what Essence leaves.
-const PHARMACIE = createMockTransaction({
-  id: 'tx-pharmacie',
-  name: 'Pharmacie',
-  amount: 40,
-  transactionDate: '2026-11-19T10:00:00+01:00',
-});
 
 // Pulpe holds 1 050 checked, the accounts 950: 100 to find.
 function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
@@ -43,8 +34,6 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
     chosen: [],
     offered: [],
     separatedAccounts: [],
-    earlier: [],
-    period: { month: 11, year: 2026 },
     currency: 'CHF',
     realizedBalance: 1050,
     available: 900,
@@ -53,9 +42,6 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
     comparedBefore: null,
     realizedBefore: null,
     isDismissed: false,
-    isOnList: false,
-    touched: [],
-    isShowingOthers: false,
     payDayOfMonth: null,
     today: new Date(2026, 10, 23),
     ...overrides,
@@ -64,40 +50,28 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
 
 // PUL-391: the bank holds 25 000, Pulpe has 5 000 checked, and Chantier
 // Dupont (20 000) sits on the same bank account.
-const CHANTIER = {
+const CHANTIER = buildAsset({
   id: 'chantier',
   name: 'Chantier Dupont',
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: false,
   separatedFromBudget: true,
-  archivedAt: null,
   latestValue: 20_000,
   recordedValue: 20_000,
-  latestRecordedAt: '2026-11-01T08:00:00.000Z',
-} as Asset;
-const COMMUN = {
-  ...CHANTIER,
+  convertedValue: 20_000,
+});
+const COMMUN = buildAsset({
   id: 'commun',
   name: 'Compte commun',
+  separatedFromBudget: true,
   latestValue: 3_000,
   recordedValue: 3_000,
-} as Asset;
+  convertedValue: 3_000,
+});
 const CARRELEUR = createMockTransaction({
   id: 'tx-carreleur',
   name: 'Carreleur',
   amount: 3_000,
   kind: 'expense',
   accountId: 'chantier',
-  checkedAt: null,
-  transactionDate: '2026-11-20T10:00:00+01:00',
-});
-const COMMUN_COURSES = createMockTransaction({
-  id: 'tx-courses',
-  name: 'Courses',
-  amount: 3_000,
-  kind: 'expense',
-  accountId: 'commun',
   checkedAt: null,
   transactionDate: '2026-11-20T10:00:00+01:00',
 });
@@ -118,453 +92,10 @@ const SEPARATED = {
 // Accounts 6 000 above Pulpe: no expense of the month can explain money that came in.
 const SIX_THOUSAND_MORE = { onAccountsCents: 705_000 };
 
-describe('suggestionList', () => {
-  const row = (id: string, checked = false) => ({
-    id,
-    source: 'transaction' as const,
-    kind: 'expense' as const,
-    name: id,
-    amount: 10,
-    date: null,
-    settles: false,
-    month: null,
-    checked,
-  });
-  const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id);
-
-  it('should keep a touched row at its place and fill the others in order', () => {
-    const list = suggestionList(
-      [row('a'), row('c'), row('d')],
-      [{ row: row('b', true), index: 1 }],
-    );
-
-    expect(ids(list)).toEqual(['a', 'b', 'c', 'd']);
-    expect(list[1].checked).toBe(true);
-  });
-
-  it('should list a touched row once even when it is ranked again unchecked', () => {
-    const list = suggestionList(
-      [row('a'), row('b'), row('c')],
-      [{ row: row('b'), index: 2 }],
-    );
-
-    expect(ids(list)).toEqual(['a', 'c', 'b']);
-  });
-
-  it('should keep an unchecked touched row when nothing else is ranked', () => {
-    expect(ids(suggestionList([], [{ row: row('a'), index: 3 }]))).toEqual([
-      'a',
-    ]);
-  });
-});
-
-describe('buildComparison', () => {
-  it('should never list an item checked before the comparison opened', () => {
-    const view = buildComparison(
-      input({
-        transactions: [{ ...ESSENCE, checkedAt: '2026-11-19T10:00:00Z' }],
-      }),
-    );
-
-    expect(view.suggestions.map(({ name }) => name)).toEqual(['Assurance']);
-  });
-
-  it('should stay on the list while on it, whatever the gap', () => {
-    const touched = [
-      {
-        row: buildComparison(input()).suggestions[1],
-        index: 1,
-      },
-    ];
-    const view = buildComparison(
-      input({
-        onAccountsCents: 105_000,
-        transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
-        isOnList: true,
-        touched,
-      }),
-    );
-
-    expect(view.gap).toBe(0);
-    expect(view.screen).toBe('suggestions');
-    expect(view.suggestions.find((r) => r.id === 'tx-essence')?.checked).toBe(
-      true,
-    );
-  });
-
-  it('should rank the month items that close a gap of 100', () => {
-    const view = buildComparison(input());
-
-    expect(view.gap).toBe(-100);
-    expect(view.screen).toBe('suggestions');
-    expect(
-      view.suggestions.map(({ name, source, settles }) => ({
-        name,
-        source,
-        settles,
-      })),
-    ).toEqual([
-      { name: 'Assurance', source: 'budgetLine', settles: true },
-      { name: 'Essence', source: 'transaction', settles: false },
-    ]);
-    expect(view.othersCount).toBe(0);
-  });
-
-  // The link opens the budget on « À pointer », which hides a checked prévision
-  // with its movements, and a goal withdrawal once realized: it counts only what shows there.
-  it('should count only the items the budget shows under « À pointer »', () => {
-    const loyer = createMockBudgetLine({
-      id: 'line-loyer',
-      name: 'Loyer',
-      amount: 100,
-      checkedAt: '2026-11-02T10:00:00Z',
-    });
-    const withdrawal = createMockBudgetLine({
-      id: 'line-withdrawal',
-      name: 'Retrait voyage',
-      amount: 500,
-      kind: 'income',
-      sourceSavingsGoalId: 'goal-1',
-    });
-    const view = buildComparison(
-      input({
-        // Accounts above Pulpe: no expense is suggested, every item is an « other ».
-        onAccountsCents: 120_000,
-        budgetLines: [ASSURANCE, loyer, withdrawal],
-        transactions: [
-          ESSENCE,
-          createMockTransaction({
-            id: 'tx-loyer',
-            budgetLineId: loyer.id,
-            name: 'Loyer',
-            amount: 120,
-          }),
-          createMockTransaction({
-            id: 'tx-withdrawal',
-            budgetLineId: withdrawal.id,
-            name: 'Retrait voyage',
-            amount: 500,
-            kind: 'income',
-            checkedAt: '2026-11-03T10:00:00Z',
-          }),
-        ],
-      }),
-    );
-
-    expect(view.suggestions).toEqual([]);
-    // Assurance and Essence: the 120 on the checked Loyer and the realized withdrawal stay hidden.
-    expect(view.othersCount).toBe(2);
-  });
-
-  it('should list the other items to check after the suggestions once « Voir les autres » is pressed', () => {
-    const view = buildComparison(
-      input({ onAccountsCents: 120_000, isShowingOthers: true }),
-    );
-
-    expect(view.suggestions.map((row) => row.id).sort()).toEqual(
-      [ASSURANCE.id, ESSENCE.id].sort(),
-    );
-    expect(view.suggestions.every((row) => !row.checked && !row.settles)).toBe(
-      true,
-    );
-    expect(view.othersCount).toBe(0);
-    expect(view.screen).toBe(
-      buildComparison(input({ onAccountsCents: 120_000 })).screen,
-    );
-  });
-
-  it('should keep the figure before the first check and rank what is left', () => {
-    const view = buildComparison(
-      input({
-        realizedBalance: 990,
-        transactions: [
-          { ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' },
-          PHARMACIE,
-        ],
-        comparedBefore: 1050,
-      }),
-    );
-
-    expect(view.gap).toBe(-40);
-    expect(view.compared).toBe(990);
-    expect(view.comparedBefore).toBe(1050);
-    expect(
-      view.suggestions.map(({ name, settles }) => [name, settles]),
-    ).toEqual([['Pharmacie', true]]);
-  });
-
-  // Same rule as iOS `found(gap:totalCents:)`: accounts 1 000, Pulpe 950 before the checks.
-  it.each([
-    { compared: 1100, found: 0 }, // the gap grew from 50 to 100
-    { compared: 980, found: 30 }, // the gap shrank from 50 to 20
-  ])(
-    'should count as found only what brought the gap nearer zero ($compared => $found)',
-    ({ compared, found }) => {
-      const view = buildComparison(
-        input({
-          onAccountsCents: 100_000,
-          realizedBalance: compared,
-          comparedBefore: 950,
-        }),
-      );
-
-      expect(view.comparedBefore).toBe(950);
-      expect(view.found).toBe(found);
-    },
-  );
-
-  it('should rank a movement that closes the gap without highlighting an amount other than the gap', () => {
-    const courses = createMockBudgetLine({
-      id: 'line-courses',
-      name: 'Courses',
-      amount: 100,
-      checkedAt: '2026-11-02T10:00:00Z',
-    });
-    const migros = createMockTransaction({
-      id: 'tx-migros',
-      name: 'Migros',
-      amount: 120,
-      budgetLineId: 'line-courses',
-    });
-    const view = buildComparison(
-      input({
-        onAccountsCents: 103_000,
-        budgetLines: [courses],
-        transactions: [migros],
-      }),
-    );
-
-    expect(view.gap).toBe(-20);
-    expect(
-      view.suggestions.map(({ name, settles }) => [name, settles]),
-    ).toEqual([['Migros', false]]);
-  });
-
-  it('should strike the realized balance only once a check moved it', () => {
-    expect(
-      buildComparison(input({ realizedBalance: 990, realizedBefore: 1050 }))
-        .realizedBefore,
-    ).toBe(1050);
-    expect(
-      buildComparison(input({ realizedBefore: 1050 })).realizedBefore,
-    ).toBeNull();
-  });
-
-  it('should tell a saving among the shown suggestions, whatever its source', () => {
-    const epargne = createMockBudgetLine({
-      id: 'line-epargne',
-      name: 'Épargne',
-      amount: 100,
-      kind: 'saving',
-    });
-    const pilier = createMockTransaction({
-      id: 'tx-pilier',
-      name: 'Pilier 3a',
-      amount: 40,
-      kind: 'saving',
-    });
-    const movement = buildComparison(
-      input({ budgetLines: [], transactions: [pilier] }),
-    );
-
-    expect(buildComparison(input()).hasSaving).toBe(false);
-    expect(buildComparison(input({ budgetLines: [epargne] })).hasSaving).toBe(
-      true,
-    );
-    // 300 would cross the 100 gap: not shown, so not spoken of.
-    expect(
-      buildComparison(input({ budgetLines: [{ ...epargne, amount: 300 }] }))
-        .hasSaving,
-    ).toBe(false);
-    expect(movement.hasSaving).toBe(true);
-    expect(movement.suggestions[0]).toMatchObject({
-      source: 'transaction',
-      kind: 'saving',
-    });
-  });
-
-  it('should end on matched with what is still planned and the month to spend', () => {
-    const view = buildComparison(input({ onAccountsCents: 105_000 }));
-
-    expect(view.screen).toBe('matched');
-    expect(view.matched).toEqual({
-      stillPlanned: -150,
-      remaining: 900,
-    });
-  });
-
-  // Pay day 25: the period ends on the 24th, so the 23rd leaves 2 days and the 19th leaves 6.
-  it('should say the salary may be early only within 5 days of a pay day other than 1', () => {
-    const screen = (overrides: Partial<ComparisonInput>) =>
-      buildComparison(input({ ...SIX_THOUSAND_MORE, ...overrides }));
-
-    const early = screen({ payDayOfMonth: 25 });
-    expect(early.screen).toBe('salaryEarly');
-    expect(early.nextPayDay).toBe(25);
-    expect(
-      screen({ payDayOfMonth: 25, today: new Date(2026, 10, 19) }).screen,
-    ).toBe('moreOnAccounts');
-    expect(screen({ payDayOfMonth: null }).screen).toBe('moreOnAccounts');
-    expect(
-      screen({ payDayOfMonth: 1, today: new Date(2026, 10, 28) }).screen,
-    ).toBe('moreOnAccounts');
-  });
-
-  // Pay day 31: March starts on 28 February, which is also where February ends.
-  it('should count to the next period start in February with a pay day of 31', () => {
-    const february = (day: number) =>
-      buildComparison(
-        input({
-          ...SIX_THOUSAND_MORE,
-          payDayOfMonth: 31,
-          today: new Date(2026, 1, day),
-        }),
-      );
-
-    for (const day of [23, 26]) {
-      expect(february(day)).toMatchObject({
-        screen: 'salaryEarly',
-        nextPayDay: 28,
-      });
-    }
-    expect(february(22).screen).toBe('moreOnAccounts');
-    // The 28th is pay day itself: nothing to wait for.
-    expect(february(28).screen).toBe('moreOnAccounts');
-  });
-
-  it('should pick the small or the large gap once the suggestions are dismissed', () => {
-    const small = buildComparison(
-      input({ onAccountsCents: 104_760, isDismissed: true }),
-    );
-    const large = buildComparison(
-      input({ onAccountsCents: 93_000, isDismissed: true }),
-    );
-
-    expect(small.screen).toBe('smallGap');
-    expect(small.note).toEqual({ before: 900, after: 897.6 });
-    expect(large.screen).toBe('largeGap');
-    expect(large.note).toEqual({ before: 900, after: 780 });
-  });
-});
-
-describe('buildComparison with separated accounts', () => {
-  it('should take the chosen account off the bank total and find no gap (CA3)', () => {
-    const view = buildComparison(
-      input({ ...SEPARATED, onAccountsCents: 2_500_000, chosen: [CHANTIER] }),
-    );
-
-    expect(view.onAccounts).toBe(25_000);
-    expect(view.deductions).toEqual([
-      { accountId: 'chantier', name: 'Chantier Dupont', value: 20_000 },
-    ]);
-    expect(view.forBudget).toBe(5_000);
-    expect(view.gap).toBe(0);
-    expect(view.screen).toBe('matched');
-    expect(view.realized).toBe(5_000);
-  });
-
-  it('should move the gap with a second account, then back when it is dropped (CA4)', () => {
-    const base = { ...SEPARATED, onAccountsCents: 2_500_000 };
-    const both = buildComparison(
-      input({ ...base, chosen: [CHANTIER, COMMUN] }),
-    );
-    const dropped = buildComparison(input({ ...base, chosen: [CHANTIER] }));
-
-    expect(both.forBudget).toBe(2_000);
-    expect(both.gap).toBe(-3_000);
-    expect(dropped.forBudget).toBe(5_000);
-    expect(dropped.gap).toBe(0);
-  });
-
-  it('should offer a chosen account movement, never the one of an account not chosen (CA8)', () => {
-    const view = buildComparison(
-      input({
-        ...SEPARATED,
-        onAccountsCents: 2_200_000,
-        chosen: [CHANTIER],
-        separatedAccounts: sections(CARRELEUR, COMMUN_COURSES),
-      }),
-    );
-
-    expect(view.gap).toBe(-3_000);
-    expect(view.suggestions.map(({ name }) => name)).toEqual(['Carreleur']);
-    expect(view.suggestions[0].settles).toBe(true);
-    expect(view.othersCount).toBe(0);
-  });
-
-  it('should settle once the movement is pointed and the value read again (CA5, CA8)', () => {
-    const view = buildComparison(
-      input({
-        ...SEPARATED,
-        onAccountsCents: 2_200_000,
-        chosen: [{ ...CHANTIER, latestValue: 17_000 } as Asset],
-        separatedAccounts: sections({ ...CARRELEUR, checkedAt: '2026-11-21' }),
-      }),
-    );
-
-    expect(view.gap).toBe(0);
-    expect(view.deductions[0].value).toBe(17_000);
-  });
-
-  it('should not list a goal withdrawal already consumed by a pointed income of a chosen account', () => {
-    const withdrawal = createMockBudgetLine({
-      id: 'line-withdrawal',
-      name: 'Retrait voyage',
-      amount: 500,
-      kind: 'income',
-      accountId: CHANTIER.id,
-      sourceSavingsGoalId: 'goal-1',
-    });
-    const view = buildComparison(
-      input({
-        ...SEPARATED,
-        onAccountsCents: 2_500_000,
-        chosen: [CHANTIER],
-        separatedAccounts: [
-          {
-            accountId: CHANTIER.id,
-            accountName: CHANTIER.name,
-            budgetLines: [withdrawal],
-            transactions: [
-              createMockTransaction({
-                id: 'tx-withdrawal',
-                budgetLineId: withdrawal.id,
-                accountId: CHANTIER.id,
-                amount: 500,
-                kind: 'income',
-                checkedAt: '2026-11-03T10:00:00Z',
-              }),
-            ],
-          },
-        ],
-      }),
-    );
-
-    expect(view.othersCount).toBe(0);
-  });
-
-  it("should keep today's comparison with no account chosen", () => {
-    const view = buildComparison(
-      input({ separatedAccounts: sections(CARRELEUR) }),
-    );
-
-    expect(view.deductions).toEqual([]);
-    expect(view.forBudget).toBe(view.onAccounts);
-    expect(view.suggestions.map(({ name }) => name)).toEqual([
-      'Assurance',
-      'Essence',
-    ]);
-  });
-});
-
 describe('ReconcileCompareStep', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     });
   });
 
@@ -682,7 +213,9 @@ describe('ReconcileCompareStep', () => {
     rows()[essenceAt].click();
     expect(checked).toEqual(['tx-essence']);
 
-    const touched = [{ row: first.suggestions[essenceAt], index: essenceAt }];
+    const touched = [
+      { row: first.suggestions[essenceAt], index: essenceAt, isChecked: true },
+    ];
     fixture.componentRef.setInput(
       'comparison',
       buildComparison(
@@ -690,7 +223,7 @@ describe('ReconcileCompareStep', () => {
           realizedBalance: 1110,
           transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
           comparedBefore: 1050,
-          isOnList: true,
+          onList: true,
           touched,
         }),
       ),
@@ -983,7 +516,7 @@ describe('ReconcileCompareStep', () => {
   });
 
   it('should show the same lines in « Pareil des deux côtés », an overdraft added back', async () => {
-    const overdrawn = { ...CHANTIER, latestValue: -500 } as Asset;
+    const overdrawn = { ...CHANTIER, latestValue: -500 };
     const { text } = await render(
       input({
         ...SEPARATED,
@@ -1026,36 +559,10 @@ describe('the gap equals a separated account (PUL-391)', () => {
     offered: [CHANTIER, COMMUN],
   };
 
-  it('should name the unchecked account worth exactly the gap, then nothing once chosen', () => {
-    const open = buildComparison(input(MORE_BY_CHANTIER));
-    const chosen = buildComparison(
-      input({ ...MORE_BY_CHANTIER, chosen: [CHANTIER] }),
-    );
-
-    expect(open.gap).toBe(20_000);
-    expect(open.gapMatches.map(({ name }) => name)).toEqual([
-      'Chantier Dupont',
-    ]);
-    expect(chosen.gap).toBe(0);
-    expect(chosen.gapMatches).toEqual([]);
-  });
-
-  it('should name nothing for another gap', () => {
-    const view = buildComparison(
-      input({ ...MORE_BY_CHANTIER, onAccountsCents: 2_600_000 }),
-    );
-
-    expect(view.gapMatches).toEqual([]);
-  });
-
   describe('on screen', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({
-        providers: [
-          provideZonelessChangeDetection(),
-          ...provideTranslocoForTest(),
-          { provide: LOCALE_ID, useValue: 'fr-CH' },
-        ],
+        providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
       });
     });
 
@@ -1119,82 +626,29 @@ describe('the gap equals a separated account (PUL-391)', () => {
 });
 
 describe('earlier months of a chosen account (PUL-391)', () => {
-  const OCTOBER = (separatedAccounts: SeparatedAccountMovements[]) => [
-    {
-      budgetId: 'budget-october',
-      month: 10,
-      year: 2026,
-      separatedAccounts,
-    },
-  ];
+  const october = (
+    separatedAccounts: SeparatedAccountMovements[],
+    year = 2026,
+  ) => ({
+    months: [
+      { budgetId: 'budget-october', month: 10, year, separatedAccounts },
+    ],
+    period: { month: 11, year: 2026 },
+  });
   const earlierInput = (overrides: Partial<ComparisonInput> = {}) =>
     input({
       ...SEPARATED,
       onAccountsCents: 2_200_000,
       chosen: [CHANTIER],
       offered: [CHANTIER, COMMUN],
-      earlier: OCTOBER(sections(CARRELEUR)),
+      earlier: october(sections(CARRELEUR)),
       ...overrides,
     });
-
-  it('should propose the earlier unchecked movement of a chosen account with its month', () => {
-    const view = buildComparison(earlierInput());
-
-    expect(view.forBudget).toBe(2_000);
-    expect(view.gap).toBe(-3_000);
-    expect(
-      view.suggestions.map(({ name, month }) => ({ name, month })),
-    ).toEqual([{ name: 'Carreleur', month: { month: 10, year: 2026 } }]);
-    expect(view.suggestions[0].settles).toBe(true);
-  });
-
-  it('should count it among the items to point, and keep the compared month without month', () => {
-    const view = buildComparison(
-      earlierInput({
-        separatedAccounts: sections({ ...CARRELEUR, id: 'tx-november' }),
-        earlier: OCTOBER(
-          sections({ ...CARRELEUR, id: 'tx-october', amount: 10 }),
-        ),
-      }),
-    );
-
-    expect(view.suggestions.map(({ id, month }) => [id, month])).toEqual([
-      ['tx-november', null],
-      ['tx-october', { month: 10, year: 2026 }],
-    ]);
-  });
-
-  it('should not count earlier movements among « Voir les autres », which lists the compared month only', () => {
-    const view = buildComparison(
-      earlierInput({
-        earlier: OCTOBER(
-          sections(
-            { ...CARRELEUR, id: 'tx-october-a', amount: 10 },
-            { ...CARRELEUR, id: 'tx-october-b', amount: 20 },
-          ),
-        ),
-      }),
-    );
-
-    expect(view.othersCount).toBe(0);
-  });
-
-  it('should propose nothing of an account that is not chosen', () => {
-    const view = buildComparison(
-      earlierInput({ chosen: [], onAccountsCents: 2_500_000 }),
-    );
-
-    expect(view.suggestions.map(({ name }) => name)).not.toContain('Carreleur');
-  });
 
   describe('on screen', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({
-        providers: [
-          provideZonelessChangeDetection(),
-          ...provideTranslocoForTest(),
-          { provide: LOCALE_ID, useValue: 'fr-CH' },
-        ],
+        providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
       });
     });
 
@@ -1229,7 +683,7 @@ describe('earlier months of a chosen account (PUL-391)', () => {
       expect(
         await rows(
           earlierInput({
-            earlier: [{ ...OCTOBER(sections(CARRELEUR))[0], year: 2025 }],
+            earlier: october(sections(CARRELEUR), 2025),
           }),
         ),
       ).toEqual([{ name: 'Carreleur, octobre 2025', detail: '20 nov.' }]);
@@ -1246,7 +700,7 @@ describe('earlier months of a chosen account (PUL-391)', () => {
       });
       const [row] = await rows(
         earlierInput({
-          earlier: OCTOBER([
+          earlier: october([
             {
               accountId: 'chantier',
               accountName: 'Chantier Dupont',

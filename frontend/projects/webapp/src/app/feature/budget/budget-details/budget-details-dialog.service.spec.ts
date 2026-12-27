@@ -2,11 +2,11 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
+import { calculateBudgetLineConsumption } from '@core/budget';
 import { of } from 'rxjs';
 import type { TransactionUpdate } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,11 +30,10 @@ describe('BudgetDetailsDialogService', () => {
       tagIds: ['33333333-3333-4333-8333-333333333333'],
     };
     const open = vi.fn().mockReturnValue({ afterClosed: () => of(update) });
-    const submit = vi.fn().mockResolvedValue(null);
+    const submit = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         BudgetDetailsDialogService,
         { provide: MatDialog, useValue: { open } },
         { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -58,7 +57,8 @@ describe('BudgetDetailsDialogService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           transaction,
-          hiddenFields: ['kind'],
+          minDate: new Date(2026, 6, 1),
+          maxDate: new Date(2026, 6, 31, 23, 59, 59, 999),
           submit,
         }),
       }),
@@ -70,7 +70,6 @@ describe('BudgetDetailsDialogService', () => {
     const open = vi.fn().mockReturnValue({ afterClosed: () => of(undefined) });
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         BudgetDetailsDialogService,
         { provide: MatDialog, useValue: { open } },
         { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -111,7 +110,6 @@ describe('BudgetDetailsDialogService', () => {
         .mockReturnValue({ afterClosed: () => of(undefined) });
       TestBed.configureTestingModule({
         providers: [
-          ...provideTranslocoForTest(),
           BudgetDetailsDialogService,
           { provide: MatDialog, useValue: { open } },
           { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -122,7 +120,6 @@ describe('BudgetDetailsDialogService', () => {
         BudgetDetailsDialogService,
       ).openCreateAllocatedTransactionDialog(
         createMockBudgetLine(),
-        false,
         { budgetMonth: 10, budgetYear: 2026, payDayOfMonth: 1 },
         vi.fn(),
         realization,
@@ -149,7 +146,6 @@ describe('BudgetDetailsDialogService', () => {
         .mockReturnValue({ afterClosed: () => of(undefined) });
       TestBed.configureTestingModule({
         providers: [
-          ...provideTranslocoForTest(),
           BudgetDetailsDialogService,
           { provide: MatDialog, useValue: { open } },
           { provide: MatBottomSheet, useValue: { open: vi.fn() } },
@@ -173,6 +169,41 @@ describe('BudgetDetailsDialogService', () => {
       expect(addConfig).toEqual(expect.objectContaining(expected));
       expect(editConfig).toEqual(expect.objectContaining(expected));
       expect(open.mock.calls[1][0]).toBe(EditBudgetLineDialog);
+    },
+  );
+
+  it.each([true, false])(
+    'opens the details, the entry and the months of a spread in a sheet only on a phone (handset: %s)',
+    async (handset) => {
+      const dialog = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+      const sheet = vi.fn(() => ({ afterDismissed: () => of(undefined) }));
+      TestBed.configureTestingModule({
+        providers: [
+          BudgetDetailsDialogService,
+          { provide: MatDialog, useValue: { open: dialog } },
+          { provide: MatBottomSheet, useValue: { open: sheet } },
+          {
+            provide: BreakpointObserver,
+            useValue: { isMatched: () => handset },
+          },
+        ],
+      });
+      const service = TestBed.inject(BudgetDetailsDialogService);
+      const budgetLine = createMockBudgetLine();
+
+      await service.openAllocatedTransactionsDialog({
+        budgetLine,
+        consumption: calculateBudgetLineConsumption(budgetLine, []),
+      });
+      await service.openCreateAllocatedTransactionDialog(
+        budgetLine,
+        { budgetMonth: 10, budgetYear: 2026, payDayOfMonth: 1 },
+        vi.fn(),
+      );
+      service.openSpreadOccurrences();
+
+      expect(sheet).toHaveBeenCalledTimes(handset ? 3 : 0);
+      expect(dialog).toHaveBeenCalledTimes(handset ? 0 : 3);
     },
   );
 });

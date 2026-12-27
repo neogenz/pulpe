@@ -1,10 +1,11 @@
-import { effect, inject, Service, signal, untracked } from '@angular/core';
+import { effect, inject, Service, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { type Budget } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
-import { BudgetApi, toBudgetDetailsViewModel } from '../budget/budget-api';
+import { BudgetApi } from '../budget/budget-api';
+import { BUDGET_LIST_KEY, budgetDetailsKey } from '../budget/budget-resources';
+import { MoneyCache } from '../cache/money-cache';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { Logger } from '../logging/logger';
 
 /**
@@ -22,30 +23,25 @@ import { Logger } from '../logging/logger';
 export class PreloadService {
   readonly #authStore = inject(AuthStore);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #logger = inject(Logger);
 
-  readonly #hasPreloaded = signal(false);
-
-  reset(): void {
-    this.#hasPreloaded.set(false);
-  }
+  #hasPreloaded = false;
 
   constructor() {
     effect(() => {
       const isReady =
         this.#authStore.isAuthenticated() &&
-        (this.#clientKeyService.hasClientKey() || this.#demoMode.isDemoMode());
+        this.#clientKeyService.hasClientKey();
 
       if (!isReady) return;
-      if (untracked(this.#hasPreloaded)) {
-        // A read refused with the old key stays in error until its cache is
-        // invalidated. The savings goals and the assets follow the budgets.
-        untracked(() => this.#budgetApi.cache.invalidate(['budget']));
+      if (this.#hasPreloaded) {
+        // A read refused with the old key stays in error until the cache is invalidated.
+        untracked(() => this.#cache.written());
         return;
       }
-      this.#hasPreloaded.set(true);
+      this.#hasPreloaded = true;
       untracked(() => this.#preloadCriticalData());
     });
   }
@@ -53,8 +49,8 @@ export class PreloadService {
   async #preloadCriticalData(): Promise<void> {
     this.#logger.debug('[PreloadService] Preloading critical data');
 
-    await this.#budgetApi.cache
-      .prefetch(['budget', 'list'], () =>
+    await this.#cache
+      .prefetch(BUDGET_LIST_KEY, () =>
         firstValueFrom(this.#budgetApi.getAllBudgets$()),
       )
       .catch((error) => {
@@ -68,7 +64,7 @@ export class PreloadService {
   }
 
   #prefetchCurrentMonthDetails(): void {
-    const cached = this.#budgetApi.cache.get<Budget[]>(['budget', 'list']);
+    const cached = this.#cache.get<Budget[]>(BUDGET_LIST_KEY);
     if (!cached) return;
 
     const budgets = cached.data;
@@ -83,13 +79,9 @@ export class PreloadService {
     if (!currentBudget) return;
 
     // Prefetch current month's details (fire-and-forget, deduped)
-    this.#budgetApi.cache
-      .prefetch(['budget', 'details', currentBudget.id], async () =>
-        toBudgetDetailsViewModel(
-          await firstValueFrom(
-            this.#budgetApi.getBudgetWithDetails$(currentBudget.id),
-          ),
-        ),
+    this.#cache
+      .prefetch(budgetDetailsKey(currentBudget.id), () =>
+        firstValueFrom(this.#budgetApi.getBudgetWithDetails$(currentBudget.id)),
       )
       .catch((error) => {
         this.#logger.warn(

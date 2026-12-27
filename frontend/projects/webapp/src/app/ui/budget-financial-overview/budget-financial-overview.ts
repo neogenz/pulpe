@@ -1,20 +1,15 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  CURRENCY_METADATA,
+  formatAmount,
+  formatAmountNumber,
   moneyDifference,
   type SupportedCurrency,
+  toCents,
 } from 'pulpe-shared';
-import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import { FinancialPills } from '../financial-pills/financial-pills';
 
 export interface FinancialTotals {
@@ -23,6 +18,9 @@ export interface FinancialTotals {
   savings: number;
   remaining: number;
 }
+
+/** Share of the available budget from which spending is flagged. */
+export const BUDGET_WARNING_THRESHOLD_PERCENT = 90;
 
 @Component({
   selector: 'pulpe-budget-financial-overview',
@@ -131,14 +129,12 @@ export interface FinancialTotals {
         color-mix(in srgb, var(--mat-sys-error) 24%, transparent);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetFinancialOverview {
   readonly #transloco = inject(TranslocoService);
 
   readonly totals = input.required<FinancialTotals>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly warningThreshold = input(90);
   readonly rollover = input(0);
   readonly showSavingsAction = input(false);
   readonly coverWithSavings = output<void>();
@@ -153,7 +149,7 @@ export class BudgetFinancialOverview {
     const { remaining, income } = this.totals();
     if (income <= 0) return moneyDifference(remaining, 0) >= 0;
     const consumedPercent = ((income - remaining) / income) * 100;
-    return consumedPercent <= this.warningThreshold();
+    return consumedPercent <= BUDGET_WARNING_THRESHOLD_PERCENT;
   });
 
   readonly budgetState = computed<'comfortable' | 'warning' | 'deficit'>(() => {
@@ -178,7 +174,7 @@ export class BudgetFinancialOverview {
   // Gate on the value at the cent, not `!== 0`: float noise below a cent would
   // otherwise render "+0 €" — a disclosure claiming an amount it then shows as zero.
   protected readonly hasRollover = computed(
-    () => Math.round(this.rollover() * 100) !== 0,
+    () => toCents(this.rollover()) !== 0,
   );
 
   protected readonly isRolloverPositive = computed(() => this.rollover() > 0);
@@ -198,10 +194,7 @@ export class BudgetFinancialOverview {
         ? 'budget.overview.rolloverIncludedSurplusAria'
         : 'budget.overview.rolloverIncludedDeficitAria',
       {
-        amount: formatAmountNumber(
-          this.rolloverAbsolute(),
-          CURRENCY_METADATA[this.currency()].numberLocale,
-        ),
+        amount: formatAmountNumber(this.rolloverAbsolute(), this.currency()),
         currency: this.currency(),
       },
     ),

@@ -43,7 +43,6 @@ test.describe('Multi-tab session', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
     await setRememberedClientKey(page);
@@ -55,7 +54,6 @@ test.describe('Multi-tab session', () => {
     await setupMaintenanceMock(page2);
     await setupAuthBypass(page2, {
       includeApiMocks: true,
-      setLocalStorage: false,
       vaultCodeConfigured: true,
     });
 

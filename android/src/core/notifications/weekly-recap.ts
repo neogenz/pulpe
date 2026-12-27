@@ -1,4 +1,5 @@
 import {
+  addDays,
   type BudgetLine,
   BudgetFormulas,
   daysBetween,
@@ -34,12 +35,6 @@ const HISTORY_WEEKS = 4;
 const RECAP_HOUR = 8;
 const RECAP_MINUTE = 30;
 const MONDAY = 1;
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
 
 /** Next Monday 8:30, today included while 8:30 has not passed. */
 export function nextRecapDate(after: Date): Date {

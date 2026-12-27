@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -9,7 +9,7 @@ import type {
   SavingsGoalDeletionImpact,
 } from 'pulpe-shared';
 import { vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { UserSettingsStore } from '@core/user-settings';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 import {
   GoalDeletionDialog,
@@ -115,19 +115,19 @@ describe('GoalDeletionDialog', () => {
     await TestBed.configureTestingModule({
       imports: [GoalDeletionDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
             goalId: uuid(9),
             goalName: 'Vacances',
-            currency: 'CHF',
-            locale: 'fr-CH',
-            payDayOfMonth: 25,
           } satisfies GoalDeletionDialogData,
         },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
+        {
+          provide: UserSettingsStore,
+          useValue: { currency: signal('CHF'), payDayOfMonth: signal(25) },
+        },
         {
           provide: SavingsGoalStore,
           useValue: { fetchDeletionImpact },

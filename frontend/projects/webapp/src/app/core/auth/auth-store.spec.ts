@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import type { Session } from '@supabase/supabase-js';
 import { AuthStore } from './auth-store';
 
@@ -37,9 +36,6 @@ describe('AuthStore', () => {
     store.set({ phase: 'unauthenticated' });
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
     store = TestBed.inject(AuthStore);
   });
 
@@ -69,6 +65,21 @@ describe('AuthStore', () => {
     expect(store.isLoading()).toBe(false);
   });
 
+  it.each([
+    [{ is_demo: true }, true],
+    [{ is_demo: 'true' }, false],
+    [{}, false],
+  ])('should read the demo flag from the session, %o', (metadata, isDemo) => {
+    applyAuthenticated({
+      ...mockSession,
+      user: { ...mockSession.user, user_metadata: metadata },
+    });
+    expect(store.isDemo()).toBe(isDemo);
+
+    applyUnauthenticated();
+    expect(store.isDemo()).toBe(false);
+  });
+
   it('should compute isAuthenticated false in booting phase', () => {
     expect(store.isAuthenticated()).toBe(false);
   });
@@ -76,31 +87,6 @@ describe('AuthStore', () => {
   it('should compute isAuthenticated false in unauthenticated phase', () => {
     applyUnauthenticated();
     expect(store.isAuthenticated()).toBe(false);
-  });
-
-  it('should aggregate all signals in authState computed', () => {
-    applyAuthenticated();
-
-    expect(store.authState()).toEqual({
-      user: mockSession.user,
-      session: mockSession,
-      isLoading: false,
-      isAuthenticated: true,
-    });
-  });
-
-  it('should update authState reactively when session changes', () => {
-    applyAuthenticated();
-    expect(store.authState().isAuthenticated).toBe(true);
-
-    applyUnauthenticated();
-
-    expect(store.authState()).toEqual({
-      user: null,
-      session: null,
-      isLoading: false,
-      isAuthenticated: false,
-    });
   });
 
   describe('isOAuthOnly', () => {
@@ -237,18 +223,6 @@ describe('AuthStore', () => {
       expect(store.session()).toBeNull();
       expect(store.isAuthenticated()).toBe(false);
       expect(store.isLoading()).toBe(false);
-    });
-
-    it('should atomically update authState aggregator on transitions', () => {
-      applyAuthenticated();
-      expect(store.authState().isAuthenticated).toBe(true);
-
-      applyUnauthenticated();
-      const state = store.authState();
-      expect(state.isAuthenticated).toBe(false);
-      expect(state.isLoading).toBe(false);
-      expect(state.session).toBeNull();
-      expect(state.user).toBeNull();
     });
   });
 });

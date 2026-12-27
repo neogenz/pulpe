@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -126,7 +125,6 @@ describe('PrivacyPolicyComponent', () => {
       TestBed.configureTestingModule({
         imports: [PrivacyPolicyComponent],
         providers: [
-          provideZonelessChangeDetection(),
           provideRouter([]),
           ...provideTranslocoForTest({ en, de, it: italian }),
         ],
@@ -168,6 +166,10 @@ describe('PrivacyPolicyComponent', () => {
       expect(links).toContain('mailto:maxime.desogus@gmail.com');
       expect(links).toContain('https://github.com/neogenz/pulpe');
       expect(links).toContain('/legal/cgu');
+      expect(element.querySelector('section#ai-assistants')).not.toBeNull();
+      expect(
+        [...element.querySelectorAll('li strong')].map((e) => e.textContent),
+      ).toEqual(providers);
     },
   );
 });

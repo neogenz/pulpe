@@ -50,5 +50,5 @@ configuration servie dans `projects/webapp/public/config.json`.
 - [Design web](DESIGN.md)
 - [Configuration frontend](../docs/FRONTEND_CONFIG.md)
 - [Tests E2E](e2e/README.md)
-- [Cache SWR](../.claude/rules/03-frameworks-and-libraries/angular-cache-swr.md)
+- [Stores et cache](../.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md)
 - [Monitoring et sourcemaps PostHog](../docs/MONITORING.md)

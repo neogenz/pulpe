@@ -1,19 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MaintenanceApi } from '@core/maintenance';
+import { MaintenanceStatus } from '@core/maintenance';
 import { EntryHeader } from '@ui/entry-header';
 import { LoadingButton } from '@ui/loading-button';
 
 @Component({
   selector: 'pulpe-maintenance-page',
   imports: [LottieComponent, EntryHeader, LoadingButton, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pulpe-entry-shell pulpe-gradient">
       <div
@@ -42,14 +36,14 @@ import { LoadingButton } from '@ui/loading-button';
           class="mt-4"
           (click)="checkAndReload()"
         >
-          {{ 'maintenance.retry' | transloco }}
+          {{ 'common.retry' | transloco }}
         </pulpe-loading-button>
       </div>
     </div>
   `,
 })
 export default class MaintenancePage {
-  readonly #maintenanceApi = inject(MaintenanceApi);
+  readonly #maintenanceStatus = inject(MaintenanceStatus);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly isChecking = signal(false);
@@ -67,8 +61,7 @@ export default class MaintenancePage {
     this.statusMessage.set('');
 
     try {
-      const data = await this.#maintenanceApi.checkStatus();
-      if (!data.maintenanceMode) {
+      if (!(await this.#maintenanceStatus.ask())) {
         window.location.href = '/';
         return;
       }
