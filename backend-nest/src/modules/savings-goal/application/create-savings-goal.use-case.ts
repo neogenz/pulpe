@@ -149,7 +149,7 @@ export class CreateSavingsGoalUseCase {
     const tranches = await this.budgetedTranches(
       goal,
       monthlyContribution,
-      user.payDayOfMonth ?? null,
+      user.payDayOfMonth,
     );
     if (tranches.length === 0) {
       this.logger.warn(

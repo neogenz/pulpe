@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { DismissAssetSuggestionUseCase } from './dismiss-asset-suggestion.use-case';
@@ -32,7 +31,7 @@ describe('DismissAssetSuggestionUseCase (CA18: installed apps)', () => {
 
   it('answers ASSET_NOT_FOUND for an asset the user does not have', async () => {
     await expect(useCase.execute('other')).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
   });
 });

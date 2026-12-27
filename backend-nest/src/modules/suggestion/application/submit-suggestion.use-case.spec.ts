@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import type { SuggestionCreate } from 'pulpe-shared';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { HttpLinearIssueAdapter } from '../infrastructure/linear/http-linear-issue.adapter';
 import type { SupabaseSuggestionRepository } from '../infrastructure/persistence/supabase-suggestion.repository';
@@ -37,16 +36,6 @@ function setup(linear = new FakeLinearIssue()) {
     now = new Date(iso);
   };
   return { useCase, repository, logger, errorReporter, setNow };
-}
-
-async function statusOf(promise: Promise<unknown>): Promise<number> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof BusinessException) return error.getStatus();
-    throw error;
-  }
-  throw new Error('expected a BusinessException');
 }
 
 describe('SubmitSuggestionUseCase', () => {
@@ -109,14 +98,15 @@ describe('SubmitSuggestionUseCase', () => {
     const linear = new FakeLinearIssue();
     const { useCase, repository } = setup(linear);
 
-    expect(
-      await statusOf(
-        useCase.execute(
-          suggestion,
-          testUser('demo-3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c@pulpe.app'),
-        ),
+    await expect(
+      useCase.execute(
+        suggestion,
+        testUser('demo-3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c@pulpe.app'),
       ),
-    ).toBe(403);
+    ).rejects.toMatchObject({
+      code: 'ERR_SUGGESTION_DEMO_FORBIDDEN',
+      status: 403,
+    });
     expect(repository.rows).toEqual([]);
     expect(linear.inputs).toEqual([]);
   });
@@ -124,17 +114,22 @@ describe('SubmitSuggestionUseCase', () => {
   it('accepts five messages per Zurich day and refuses the sixth with 429', async () => {
     const linear = new FakeLinearIssue();
     const { useCase, repository, setNow } = setup(linear);
+    const sixth = { code: 'ERR_SUGGESTION_DAILY_LIMIT', status: 429 };
 
     for (let index = 0; index < 5; index++) {
       await useCase.execute(suggestion, testUser());
     }
-    expect(await statusOf(useCase.execute(suggestion, testUser()))).toBe(429);
+    await expect(useCase.execute(suggestion, testUser())).rejects.toMatchObject(
+      sixth,
+    );
     expect(repository.rows).toHaveLength(5);
     expect(linear.inputs).toHaveLength(5);
 
     // 23:59 then 00:01 Zurich time (UTC+1 in December).
     setNow('2026-12-12T22:59:00Z');
-    expect(await statusOf(useCase.execute(suggestion, testUser()))).toBe(429);
+    await expect(useCase.execute(suggestion, testUser())).rejects.toMatchObject(
+      sixth,
+    );
     setNow('2026-12-12T23:01:00Z');
     await useCase.execute(suggestion, testUser());
     expect(repository.rows).toHaveLength(6);

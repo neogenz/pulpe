@@ -308,28 +308,25 @@ describe('AdjustOverMonthsUseCase', () => {
         { target: 'movement', id: 'ma', from, count: 1, amount: 1 },
         user,
       ),
-    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
+    ).rejects.toMatchObject({ code: 'ERR_VALIDATION_FAILED' });
     expect(updateMovement).not.toHaveBeenCalled();
   });
 
   it('rejects unknown references', async () => {
     const { useCase } = setup([month([line('a')])]);
 
-    const noForecast = await useCase
-      .execute(
+    await expect(
+      useCase.execute(
         { target: 'forecast', id: 'zzz', from, count: 1, amount: 1 },
         user,
-      )
-      .catch((e) => e);
-    const noMovement = await useCase
-      .execute(
+      ),
+    ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_FOUND' });
+    await expect(
+      useCase.execute(
         { target: 'movement', id: 'zzz', from, count: 1, amount: 1 },
         user,
-      )
-      .catch((e) => e);
-
-    expect(noForecast.code).toBe(ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND.code);
-    expect(noMovement.code).toBe(ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND.code);
+      ),
+    ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_NOT_FOUND' });
   });
 
   it('names the missing month, not the id, when the first month has no budget', async () => {
@@ -339,7 +336,7 @@ describe('AdjustOverMonthsUseCase', () => {
       await expect(
         useCase.execute({ target, id: 'a', from, count: 2, amount: 1 }, user),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code,
+        code: 'ERR_BUDGET_NOT_FOUND',
       });
     }
   });
@@ -350,8 +347,8 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('b1'), line('b2')]),
     ]);
 
-    const error = await useCase
-      .execute(
+    await expect(
+      useCase.execute(
         {
           target: 'forecast',
           id: 'a',
@@ -361,11 +358,11 @@ describe('AdjustOverMonthsUseCase', () => {
           chosenIds: ['b1', 'b2'],
         },
         user,
-      )
-      .catch((e) => e);
-
-    expect(error.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
-    expect(error.message).toContain('4/2027');
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      message: expect.stringContaining('4/2027'),
+    });
     expect(updateLine).not.toHaveBeenCalled();
   });
 

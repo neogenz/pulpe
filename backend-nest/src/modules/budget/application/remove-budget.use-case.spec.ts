@@ -54,18 +54,6 @@ function budgetAt(month: number, year: number): Budget {
   return aBudget({ month, year, description: 'Budget' });
 }
 
-async function businessError(
-  run: () => Promise<unknown>,
-): Promise<BusinessException> {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof BusinessException) return error;
-    throw error;
-  }
-  throw new Error('expected a BusinessException');
-}
-
 function build() {
   const mockRepo = {
     fetchBudgetById: mock().mockResolvedValue(budgetAt(11, 2026)),
@@ -129,14 +117,14 @@ describe('RemoveBudgetUseCase', () => {
         const { mockRepo, useCase } = build();
         mockRepo.fetchDeletionLinkRows.mockResolvedValue(spreadLink);
 
-        const error = await businessError(() =>
-          useCase.execute('budget-1', user, confirmLinks),
-        );
+        const error = await useCase
+          .execute('budget-1', user, confirmLinks)
+          .catch((e) => e);
 
-        expect(error.code).toBe(
-          ERROR_DEFINITIONS.BUDGET_DELETION_LINKS_UNCONFIRMED.code,
-        );
-        expect(error.getStatus()).toBe(409);
+        expect(error).toMatchObject({
+          code: 'ERR_BUDGET_DELETION_LINKS_UNCONFIRMED',
+          status: 409,
+        });
         expect(error.details).toEqual({
           links: {
             spreadForecasts: 1,
@@ -157,12 +145,14 @@ describe('RemoveBudgetUseCase', () => {
       const { mockRepo, useCase } = build();
       mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(month, year));
 
-      const error = await businessError(() =>
-        useCase.execute('budget-1', user, true),
-      );
+      const error = await useCase
+        .execute('budget-1', user, true)
+        .catch((e) => e);
 
-      expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE.code);
-      expect(error.getStatus()).toBe(409);
+      expect(error).toMatchObject({
+        code: 'ERR_BUDGET_NOT_DELETABLE',
+        status: 409,
+      });
       expect(error.loggingContext).toEqual({
         operation: 'budget.remove',
         entityId: 'budget-1',
@@ -187,11 +177,9 @@ describe('RemoveBudgetUseCase', () => {
       setSystemTime(new Date('2026-10-31T23:30:00Z'));
       mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(11, 2026));
 
-      const error = await businessError(() =>
-        useCase.execute('budget-1', user),
-      );
-
-      expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE.code);
+      await expect(useCase.execute('budget-1', user)).rejects.toMatchObject({
+        code: 'ERR_BUDGET_NOT_DELETABLE',
+      });
       expect(mockRepo.deleteBudget).not.toHaveBeenCalled();
     });
 
@@ -206,10 +194,9 @@ describe('RemoveBudgetUseCase', () => {
       it('refuses November, which is live, and allows December', async () => {
         const { mockRepo, useCase } = build();
         mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(11, 2026));
-        const error = await businessError(() =>
+        await expect(
           useCase.execute('budget-1', payDay25),
-        );
-        expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE.code);
+        ).rejects.toMatchObject({ code: 'ERR_BUDGET_NOT_DELETABLE' });
         expect(mockRepo.deleteBudget).not.toHaveBeenCalled();
 
         mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(12, 2026));
@@ -235,12 +222,10 @@ describe('RemoveBudgetUseCase', () => {
         }),
       );
 
-      const error = await businessError(() =>
-        useCase.execute('budget-1', user),
-      );
-
-      expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code);
-      expect(error.getStatus()).toBe(404);
+      await expect(useCase.execute('budget-1', user)).rejects.toMatchObject({
+        code: 'ERR_BUDGET_NOT_FOUND',
+        status: 404,
+      });
       expect(mockRepo.deleteBudget).not.toHaveBeenCalled();
     });
   });

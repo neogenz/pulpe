@@ -79,14 +79,12 @@ describeWithDatabase('POST /api/v1/feedback (local Supabase)', (db) => {
 
   it('never lets the client see that another account answered', async () => {
     const other = await db.user();
-    await ok(
-      db.admin.from('user_feedback').insert({
-        user_id: other.id,
-        overall_rating: 4,
-        app_version: '0.52.0',
-        platform: 'web',
-      }),
-    );
+    await db.insert('user_feedback', {
+      user_id: other.id,
+      overall_rating: 4,
+      app_version: '0.52.0',
+      platform: 'web',
+    });
 
     // Unfiltered on purpose: only the policy may hide the other account.
     const rows = await ok(user.client.from('user_feedback').select('user_id'));

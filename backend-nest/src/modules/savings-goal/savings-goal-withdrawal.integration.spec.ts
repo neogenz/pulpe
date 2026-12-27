@@ -26,11 +26,9 @@ import { randomUUID } from 'node:crypto';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
@@ -119,17 +117,14 @@ describeWithDatabase(
       initialAmount: number,
     ): Promise<string> {
       const goalId = randomUUID();
-      await ok(
-        db.admin.from('savings_goal').insert({
-          id: goalId,
-          user_id: userId,
-          name,
-          target_amount: 'enc:50000',
-          target_date: '2099-12-01',
-          status: 'ACTIVE',
-          initial_amount: `enc:${initialAmount}`,
-        }),
-      );
+      await db.insert('savings_goal', {
+        id: goalId,
+        user_id: userId,
+        name,
+        target_amount: 'enc:50000',
+        target_date: '2099-12-01',
+        initial_amount: `enc:${initialAmount}`,
+      });
       return goalId;
     }
 
@@ -156,19 +151,18 @@ describeWithDatabase(
 
       const templateId = randomUUID();
       budgetId = randomUUID();
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: userId,
         name: 'T',
         is_default: true,
       });
-      await db.admin.from('monthly_budget').insert({
+      await db.insert('monthly_budget', {
         id: budgetId,
         user_id: userId,
         template_id: templateId,
         month: period.month,
         year: period.year,
-        description: '',
       });
 
       suite = buildSuite(user);
@@ -205,13 +199,9 @@ describeWithDatabase(
     it('refuses one cent over the balance, and writes nothing', async () => {
       const goalId = await seedGoal('Limite', 1_000);
 
-      const caught = await withdraw(goalId, 1_000.01).catch(
-        (error: unknown) => error,
-      );
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE.code,
-      );
+      await expect(withdraw(goalId, 1_000.01)).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
+      });
       expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
       expect(await confirmedOf(goalId)).toBe(1_000);
     });
@@ -286,7 +276,7 @@ describeWithDatabase(
           balanceRevision,
         ),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT.code,
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_CONFLICT',
       });
     });
 
@@ -294,11 +284,7 @@ describeWithDatabase(
       const goalId = await seedGoal('Étiquettes', 1_000);
       const income = await withdraw(goalId, 400);
       const tagId = randomUUID();
-      await ok(
-        db.admin
-          .from('tag')
-          .insert({ id: tagId, user_id: userId, name: 'Toit' }),
-      );
+      await db.insert('tag', { id: tagId, user_id: userId, name: 'Toit' });
       const edit = (dto: Parameters<typeof suite.update.execute>[1]) =>
         suite.update.execute(income.id, dto, suite.authUser);
 
@@ -338,12 +324,11 @@ describeWithDatabase(
       expect(edited.amount).toBe(450);
       expect(edited.kind).toBe('income');
 
-      const caught = await suite.update
-        .execute(income.id, { kind: 'expense' }, suite.authUser)
-        .catch((error: unknown) => error);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID.code,
-      );
+      await expect(
+        suite.update.execute(income.id, { kind: 'expense' }, suite.authUser),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
 
       await suite.remove.execute(income.id, suite.authUser);
     });

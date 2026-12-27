@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
+import { requireRow } from '@common/exceptions/require-row';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
@@ -63,32 +64,19 @@ export class SupabaseTagRepository {
   }
 
   async findById(id: string): Promise<Tag> {
-    const supabase = this.supabaseProvider.client;
-    const userId = this.supabaseProvider.user.id;
-    const { data, error } = await supabase
+    const answer = await this.supabaseProvider.client
       .from('tag')
       .select('*')
       .eq('id', id)
-      .eq('user_id', userId)
+      .eq('user_id', this.supabaseProvider.user.id)
       .maybeSingle();
+    const row = requireRow(answer, id, {
+      failed: ERROR_DEFINITIONS.TAG_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.TAG_NOT_FOUND,
+      operation: 'getTag',
+    });
 
-    const loggingContext = { operation: 'getTag', entityId: id };
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.TAG_FETCH_FAILED,
-        error,
-        loggingContext,
-      );
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        { id },
-        loggingContext,
-      );
-    }
-
-    return this.toEntity(data);
+    return this.toEntity(row);
   }
 
   async findHistoryContributions(

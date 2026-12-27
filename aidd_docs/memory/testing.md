@@ -10,7 +10,7 @@
 
 ## Conventions
 
-- Frontend/shared use `*.spec.ts`; backend uses `*.spec.ts` or `*.test.ts`, with `*.integration.spec.ts`/`*.e2e.spec.ts` for integration; landing uses `*.test.*`.
+- Frontend/shared use `*.spec.ts`; backend uses `*.spec.ts`, with `*.integration.spec.ts`/`*.e2e.spec.ts` for integration; landing uses `*.test.*`.
 - iOS tests live in `PulpeTests` and `PulpeUITests`.
 - Assert that something is absent at the moment it would otherwise show, never after a step that removes it anyway: such an assertion stays green whatever the code does. See each new test fail once before trusting it.
 - A Playwright run asserting a non-French UI must pin the `pulpe-settings-language` snapshot; mock `GET /users/settings.locale` only when the scenario tests server-preference precedence. An absent server locale is intentional and must remain `undefined`: `UserSettingsStore` then preserves the startup resolution (snapshot, CTA, browser, French) instead of manufacturing and persisting a French preference.

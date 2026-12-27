@@ -10,11 +10,9 @@ import { beforeAll, expect, it } from 'bun:test';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
 import { createMockPinoLogger } from '@/test/test-mocks';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseTagRepository } from './infrastructure/persistence/supabase-tag.repository';
 import { GetTagHistoryUseCase } from './application/get-tag-history.use-case';
 
@@ -48,129 +46,111 @@ describeWithDatabase('PUL-18 tag history data path', (db) => {
     const januaryTransactionId = crypto.randomUUID();
     const savingTransactionId = crypto.randomUUID();
 
-    await ok(
-      db.admin.from('template').insert({
-        id: templateId,
+    await db.insert('template', {
+      id: templateId,
+      user_id: userA.id,
+      name: 'Historique tags',
+    });
+
+    await db.insert('tag', [
+      { id: tagAId, user_id: userA.id, name: 'Voyage' },
+      { id: secondTagAId, user_id: userA.id, name: 'Long courrier' },
+    ]);
+
+    await db.insert('monthly_budget', [
+      {
+        id: novemberBudgetId,
         user_id: userA.id,
-        name: 'Historique tags',
-        is_default: false,
-      }),
-    );
-
-    await ok(
-      db.admin.from('tag').insert([
-        { id: tagAId, user_id: userA.id, name: 'Voyage' },
-        { id: secondTagAId, user_id: userA.id, name: 'Long courrier' },
-      ]),
-    );
-
-    await ok(
-      db.admin.from('monthly_budget').insert([
-        {
-          id: novemberBudgetId,
-          user_id: userA.id,
-          template_id: templateId,
-          month: 11,
-          year: 2026,
-          description: '',
-        },
-        {
-          id: januaryBudgetId,
-          user_id: userA.id,
-          template_id: templateId,
-          month: 1,
-          year: 2027,
-          description: '',
-        },
-      ]),
-    );
+        template_id: templateId,
+        month: 11,
+        year: 2026,
+      },
+      {
+        id: januaryBudgetId,
+        user_id: userA.id,
+        template_id: templateId,
+        month: 1,
+        year: 2027,
+      },
+    ]);
 
     const baseLine = {
       recurrence: 'one_off' as const,
-      is_manually_adjusted: false,
     };
-    await ok(
-      db.admin.from('budget_line').insert([
-        {
-          ...baseLine,
-          id: novemberLineId,
-          budget_id: novemberBudgetId,
-          name: 'Train',
-          amount: 'enc:100',
-          kind: 'expense',
-        },
-        {
-          ...baseLine,
-          id: incomeLineId,
-          budget_id: novemberBudgetId,
-          name: 'Remboursement',
-          amount: 'enc:999',
-          kind: 'income',
-        },
-        {
-          ...baseLine,
-          id: januaryLineId,
-          budget_id: januaryBudgetId,
-          name: 'Hôtel',
-          amount: 'enc:50',
-          kind: 'expense',
-        },
-        {
-          ...baseLine,
-          id: untaggedLineId,
-          budget_id: januaryBudgetId,
-          name: 'Non tagué',
-          amount: 'enc:888',
-          kind: 'expense',
-        },
-      ]),
-    );
+    await db.insert('budget_line', [
+      {
+        ...baseLine,
+        id: novemberLineId,
+        budget_id: novemberBudgetId,
+        name: 'Train',
+        amount: 'enc:100',
+        kind: 'expense',
+      },
+      {
+        ...baseLine,
+        id: incomeLineId,
+        budget_id: novemberBudgetId,
+        name: 'Remboursement',
+        amount: 'enc:999',
+        kind: 'income',
+      },
+      {
+        ...baseLine,
+        id: januaryLineId,
+        budget_id: januaryBudgetId,
+        name: 'Hôtel',
+        amount: 'enc:50',
+        kind: 'expense',
+      },
+      {
+        ...baseLine,
+        id: untaggedLineId,
+        budget_id: januaryBudgetId,
+        name: 'Non tagué',
+        amount: 'enc:888',
+        kind: 'expense',
+      },
+    ]);
 
-    await ok(
-      db.admin.from('transaction').insert([
-        {
-          id: novemberTransactionId,
-          budget_id: novemberBudgetId,
-          name: 'Billet',
-          amount: 'enc:75',
-          kind: 'expense',
-          transaction_date: '2026-11-10',
-        },
-        {
-          id: januaryTransactionId,
-          budget_id: januaryBudgetId,
-          name: 'Nuit',
-          amount: 'enc:200',
-          kind: 'expense',
-          transaction_date: '2027-01-10',
-        },
-        {
-          id: savingTransactionId,
-          budget_id: januaryBudgetId,
-          name: 'Épargne',
-          amount: 'enc:999',
-          kind: 'saving',
-          transaction_date: '2027-01-11',
-        },
-      ]),
-    );
+    await db.insert('transaction', [
+      {
+        id: novemberTransactionId,
+        budget_id: novemberBudgetId,
+        name: 'Billet',
+        amount: 'enc:75',
+        kind: 'expense',
+        transaction_date: '2026-11-10',
+      },
+      {
+        id: januaryTransactionId,
+        budget_id: januaryBudgetId,
+        name: 'Nuit',
+        amount: 'enc:200',
+        kind: 'expense',
+        transaction_date: '2027-01-10',
+      },
+      {
+        id: savingTransactionId,
+        budget_id: januaryBudgetId,
+        name: 'Épargne',
+        amount: 'enc:999',
+        kind: 'saving',
+        transaction_date: '2027-01-11',
+      },
+    ]);
 
-    await ok(
-      db.admin.from('budget_line_tag').insert([
-        { budget_line_id: novemberLineId, tag_id: tagAId },
-        { budget_line_id: novemberLineId, tag_id: secondTagAId },
-        { budget_line_id: incomeLineId, tag_id: tagAId },
-        { budget_line_id: januaryLineId, tag_id: tagAId },
-      ]),
-    );
+    await db.insert('budget_line_tag', [
+      { budget_line_id: novemberLineId, tag_id: tagAId },
+      { budget_line_id: novemberLineId, tag_id: secondTagAId },
+      { budget_line_id: incomeLineId, tag_id: tagAId },
+      { budget_line_id: januaryLineId, tag_id: tagAId },
+    ]);
 
-    await ok(
-      db.admin.from('transaction_tag').insert([
-        { transaction_id: novemberTransactionId, tag_id: tagAId },
-        { transaction_id: januaryTransactionId, tag_id: tagAId },
-        { transaction_id: savingTransactionId, tag_id: tagAId },
-      ]),
-    );
+    await db.insert('transaction_tag', [
+      { transaction_id: novemberTransactionId, tag_id: tagAId },
+      { transaction_id: januaryTransactionId, tag_id: tagAId },
+      { transaction_id: savingTransactionId, tag_id: tagAId },
+    ]);
   }
 
   beforeAll(async () => {
@@ -221,6 +201,6 @@ describeWithDatabase('PUL-18 tag history data path', (db) => {
         { months: 3, endMonth: 1, endYear: 2027 },
         authUser,
       ),
-    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.TAG_NOT_FOUND.code });
+    ).rejects.toMatchObject({ code: 'ERR_TAG_NOT_FOUND' });
   });
 });

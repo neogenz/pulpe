@@ -9,7 +9,6 @@ import {
 } from 'bun:test';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -94,7 +93,7 @@ describe('CreateAssetUseCase', () => {
         user,
       ),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      code: 'ERR_BUSINESS_RULE_VIOLATION',
     });
     expect(insertAsset).not.toHaveBeenCalled();
   });
@@ -168,7 +167,7 @@ describe('CreateAssetUseCase', () => {
       await expect(
         useCase.execute({ ...chantierMartin, ...overrides }, user),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        code: 'ERR_BUSINESS_RULE_VIOLATION',
       });
       expect(insertAsset).not.toHaveBeenCalled();
     });
@@ -224,7 +223,7 @@ describe('CreateAssetUseCase', () => {
         const { useCase, insertAsset } = setup();
 
         await expect(useCase.execute(dto, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
@@ -235,7 +234,7 @@ describe('CreateAssetUseCase', () => {
         await expect(
           useCase.execute(yes, { ...user, currency: 'EUR' }),
         ).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
@@ -245,7 +244,7 @@ describe('CreateAssetUseCase', () => {
         const { useCase, insertAsset } = setup();
 
         await expect(useCase.execute(yes, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.ASSET_FUNDING_NEEDS_BUDGET.code,
+          code: 'ERR_ASSET_FUNDING_NEEDS_BUDGET',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
@@ -302,7 +301,7 @@ describe('CreateAssetUseCase', () => {
         await expect(
           useCase.execute({ ...chantierMartin, ...overrides }, user),
         ).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });

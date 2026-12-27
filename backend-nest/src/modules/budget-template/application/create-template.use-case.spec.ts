@@ -1,4 +1,3 @@
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, mock } from 'bun:test';
 import { CreateTemplateUseCase } from './create-template.use-case';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
@@ -190,7 +189,7 @@ describe('CreateTemplateUseCase', () => {
     await expect(
       useCase.execute({ ...baseDto, isDefault: true }, mockUser),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
+      code: 'ERR_TEMPLATE_LIMIT_EXCEEDED',
     });
     expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();

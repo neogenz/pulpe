@@ -77,7 +77,7 @@ export class ApplySavingsGoalPlanUseCase {
     let ledger = await this.repo.findLedger(id);
     // Same live `user_metadata` the guard already read for this request
     // (PUL-315) — re-asking GoTrue here would just be a second round trip.
-    const payDayOfMonth = user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = user;
     // The current cycle stays editable while unchecked; everything strictly
     // before it is locked. Same period helper the client simulates with.
     const { first, target } = savingsGoalPeriods(ledger.goal, payDayOfMonth);

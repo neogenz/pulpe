@@ -23,7 +23,7 @@ export function formatBusinessCalendarDate(date: Date = new Date()): string {
 
 /** The budget month that contains today in Zurich, whatever the time zone of the server. */
 export function currentBudgetPeriod(
-  payDayOfMonth: number | null | undefined,
+  payDayOfMonth: number | null,
 ): BudgetPeriod {
   return getBudgetPeriodForDate(
     parseIsoDateLocal(formatBusinessCalendarDate()),

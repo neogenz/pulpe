@@ -9,7 +9,6 @@ import {
 } from 'bun:test';
 import type { AssetTransferUpdate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { UpdateAssetTransferUseCase } from './update-asset-transfer.use-case';
@@ -75,7 +74,7 @@ function setup(stored: AssetTransfer | null, accounts = ACCOUNTS) {
   };
 }
 
-const refused = { code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code };
+const refused = { code: 'ERR_BUSINESS_RULE_VIOLATION' };
 
 describe('UpdateAssetTransferUseCase', () => {
   beforeEach(() => setSystemTime(new Date(NOW)));
@@ -170,7 +169,7 @@ describe('UpdateAssetTransferUseCase', () => {
     const { update, updateTransfer } = setup(null);
 
     await expect(update({ amount: 700 })).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(updateTransfer).not.toHaveBeenCalled();
   });

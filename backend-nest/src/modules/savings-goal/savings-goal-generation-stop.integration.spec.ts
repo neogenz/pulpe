@@ -56,13 +56,12 @@ describeWithDatabase(
 
       const templateId = crypto.randomUUID();
       const goalId = crypto.randomUUID();
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: user.id,
         name: 'Maison',
@@ -72,7 +71,8 @@ describeWithDatabase(
       });
 
       const budgetIdByMonth = new Map<number, string>();
-      await db.admin.from('monthly_budget').insert(
+      await db.insert(
+        'monthly_budget',
         months.map((month) => {
           const id = crypto.randomUUID();
           budgetIdByMonth.set(month, id);
@@ -82,7 +82,6 @@ describeWithDatabase(
             template_id: templateId,
             month,
             year: 2099,
-            description: '',
           };
         }),
       );
@@ -96,7 +95,7 @@ describeWithDatabase(
       options: { checkedAt?: string; isManuallyAdjusted?: boolean } = {},
     ): Promise<string> {
       const id = crypto.randomUUID();
-      await db.admin.from('budget_line').insert({
+      await db.insert('budget_line', {
         id,
         budget_id: seed.budgetIdByMonth.get(month)!,
         name: 'Épargne',
@@ -149,18 +148,15 @@ describeWithDatabase(
         const seed = await seedGoalWithBudgets([6]);
         const lineId = await seedLinkedLine(seed, 6);
         const transactionId = crypto.randomUUID();
-        const { error: transactionSeedError } = await db.admin
-          .from('transaction')
-          .insert({
-            id: transactionId,
-            budget_id: seed.budgetIdByMonth.get(6)!,
-            budget_line_id: lineId,
-            name: 'Virement épargne',
-            amount: 'enc',
-            kind: 'saving',
-            transaction_date: '2099-06-05T00:00:00Z',
-          });
-        expect(transactionSeedError).toBeNull();
+        await db.insert('transaction', {
+          id: transactionId,
+          budget_id: seed.budgetIdByMonth.get(6)!,
+          budget_line_id: lineId,
+          name: 'Virement épargne',
+          amount: 'enc',
+          kind: 'saving',
+          transaction_date: '2099-06-05T00:00:00Z',
+        });
 
         const { data, error } = await seed.user.client.rpc(
           'release_savings_goal_lines',
@@ -328,7 +324,7 @@ describeWithDatabase(
         const seed = await seedGoalWithBudgets([7]);
         const candidate = await seedLinkedLine(seed, 7);
         const transactionId = crypto.randomUUID();
-        await db.admin.from('transaction').insert({
+        await db.insert('transaction', {
           id: transactionId,
           budget_id: seed.budgetIdByMonth.get(7)!,
           budget_line_id: candidate,
@@ -429,7 +425,7 @@ describeWithDatabase(
         );
         await previewWasRead;
         const concurrentLineId = crypto.randomUUID();
-        const linkBeforeRpc = await db.admin.from('budget_line').insert({
+        await db.insert('budget_line', {
           id: concurrentLineId,
           budget_id: linkFirst.budgetIdByMonth.get(7)!,
           name: 'Épargne concurrente',
@@ -438,7 +434,6 @@ describeWithDatabase(
           recurrence: 'fixed',
           savings_goal_id: linkFirst.goalId,
         });
-        expect(linkBeforeRpc.error).toBeNull();
         releasePreview();
         await expect(advanceAfterPreview).rejects.toMatchObject({
           code: 'ERR_SAVINGS_GOAL_RECONCILIATION_CONFLICT',

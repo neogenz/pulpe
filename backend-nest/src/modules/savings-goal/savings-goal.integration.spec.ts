@@ -6,6 +6,7 @@
  */
 import { expect, it } from 'bun:test';
 import {
+  addMonths,
   getBudgetPeriodForDate,
   savingsGoalCreateSchema,
   type SavingsGoalDeletionImpact,
@@ -29,17 +30,6 @@ import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 
 const logger = createMockPinoLogger();
-
-function shiftPeriod(
-  period: { month: number; year: number },
-  delta: number,
-): { month: number; year: number } {
-  const index = period.year * 12 + period.month - 1 + delta;
-  return {
-    year: Math.floor(index / 12),
-    month: (index % 12) + 1,
-  };
-}
 
 interface DeletionSeed {
   user: DatabaseUser;
@@ -124,25 +114,23 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     );
     const transactionId = crypto.randomUUID();
 
-    const inserts = await Promise.all([
-      db.admin.from('savings_goal').insert({
+    await Promise.all([
+      db.insert('savings_goal', {
         id: goalId,
         user_id: user.id,
         name: 'Maison',
         target_amount: 'enc:10000',
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       }),
-      db.admin.from('template').insert({
+      db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'Mois Type',
         is_default: true,
       }),
     ]);
-    for (const result of inserts) expect(result.error).toBeNull();
 
-    const templateLine = await db.admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne maison',
@@ -151,21 +139,19 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
       recurrence: 'fixed',
       savings_goal_id: goalId,
     });
-    expect(templateLine.error).toBeNull();
 
-    const budgets = await db.admin.from('monthly_budget').insert(
+    await db.insert(
+      'monthly_budget',
       budgetIds.map((id, index) => ({
         id,
         user_id: user.id,
         template_id: templateId,
-        month: (index % 12) + 1,
-        year: 2090 + Math.floor(index / 12),
-        description: '',
+        ...addMonths({ month: 1, year: 2090 }, index),
       })),
     );
-    expect(budgets.error).toBeNull();
 
-    const lines = await db.admin.from('budget_line').insert(
+    await db.insert(
+      'budget_line',
       budgetLineIds.map((id, index) => ({
         id,
         budget_id: budgetIds[index],
@@ -174,13 +160,11 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
         amount: 'enc:100',
         kind: 'saving' as const,
         recurrence: 'fixed' as const,
-        is_manually_adjusted: false,
         savings_goal_id: goalId,
       })),
     );
-    expect(lines.error).toBeNull();
 
-    const transaction = await db.admin.from('transaction').insert({
+    await db.insert('transaction', {
       id: transactionId,
       budget_id: budgetIds[0],
       budget_line_id: budgetLineIds[0],
@@ -189,7 +173,6 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
       kind: 'saving',
       transaction_date: '2090-01-05T00:00:00Z',
     });
-    expect(transaction.error).toBeNull();
 
     return {
       user,
@@ -215,43 +198,38 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
 
     const templateId = crypto.randomUUID();
     const currentPeriod = getBudgetPeriodForDate(new Date(), null);
-    const pastPeriod = shiftPeriod(currentPeriod, -1);
-    const futurePeriod = shiftPeriod(currentPeriod, 1);
+    const pastPeriod = addMonths(currentPeriod, -1);
+    const futurePeriod = addMonths(currentPeriod, 1);
     const pastBudgetId = crypto.randomUUID();
     const currentBudgetId = crypto.randomUUID();
     const futureBudgetId = crypto.randomUUID();
 
-    const templateInsert = await db.admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'Mois type',
       is_default: true,
     });
-    expect(templateInsert.error).toBeNull();
-    const budgetsInsert = await db.admin.from('monthly_budget').insert([
+    await db.insert('monthly_budget', [
       {
         id: pastBudgetId,
         user_id: user.id,
         template_id: templateId,
         ...pastPeriod,
-        description: '',
       },
       {
         id: currentBudgetId,
         user_id: user.id,
         template_id: templateId,
         ...currentPeriod,
-        description: '',
       },
       {
         id: futureBudgetId,
         user_id: user.id,
         template_id: templateId,
         ...futurePeriod,
-        description: '',
       },
     ]);
-    expect(budgetsInsert.error).toBeNull();
 
     const harness = createUseCaseFor(user);
     const nameOnly = await harness.useCase.execute(
@@ -347,21 +325,19 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     const budgetId = crypto.randomUUID();
     const budgetLineId = crypto.randomUUID();
 
-    await db.admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: user.id,
       name: 'Maison',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
-    await db.admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'T',
-      is_default: false,
     });
-    await db.admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne',
@@ -370,15 +346,14 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
       recurrence: 'fixed',
       savings_goal_id: goalId,
     });
-    await db.admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       id: budgetId,
       user_id: user.id,
       template_id: templateId,
       month: 1,
       year: 2099,
-      description: '',
     });
-    await db.admin.from('budget_line').insert({
+    await db.insert('budget_line', {
       id: budgetLineId,
       budget_id: budgetId,
       template_line_id: templateLineId,
@@ -386,7 +361,6 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
       amount: 'enc',
       kind: 'saving',
       recurrence: 'fixed',
-      is_manually_adjusted: false,
       savings_goal_id: goalId,
     });
 
@@ -418,13 +392,12 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     const other = await db.user();
 
     const goalId = crypto.randomUUID();
-    await db.admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: owner.id,
       name: 'Privé',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const ownerView = await owner.client
@@ -448,27 +421,24 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     const budgetId = crypto.randomUUID();
     const foreignGoalId = crypto.randomUUID();
 
-    await db.admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: owner.id,
       name: 'Owner template',
-      is_default: false,
     });
-    await db.admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       id: budgetId,
       user_id: owner.id,
       template_id: templateId,
       month: 4,
       year: 2099,
-      description: '',
     });
-    await db.admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: foreignGoalId,
       user_id: other.id,
       name: 'Foreign goal',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const templateLine = await owner.client.from('template_line').insert({
@@ -558,7 +528,7 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
 
   it('PUL-319: the preview counts what each part of the deletion takes', async () => {
     const seed = await seedDeletionImpact();
-    const withdrawal = await db.admin.from('transaction').insert({
+    await db.insert('transaction', {
       budget_id: seed.budgetIds[0],
       source_savings_goal_id: seed.goalId,
       source_savings_goal_name: 'Maison',
@@ -567,7 +537,6 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
       kind: 'income',
       transaction_date: '2090-01-06T00:00:00Z',
     });
-    expect(withdrawal.error).toBeNull();
 
     const impact = await getDeletionImpact(seed);
     expect(impact.summary).toEqual({
@@ -591,11 +560,13 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
     const archived = crypto.randomUUID();
     const inBudget = crypto.randomUUID();
     const categoryId = crypto.randomUUID();
-    const category = await db.admin
-      .from('asset_category')
-      .insert({ id: categoryId, user_id: seed.user.id, name: 'Comptes' });
-    expect(category.error).toBeNull();
-    const accounts = await db.admin.from('asset').insert(
+    await db.insert('asset_category', {
+      id: categoryId,
+      user_id: seed.user.id,
+      name: 'Comptes',
+    });
+    await db.insert(
+      'asset',
       [
         { id: separated, separated_from_budget: true, archived_at: null },
         {
@@ -613,8 +584,8 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
         direction: 'own',
       })),
     );
-    expect(accounts.error).toBeNull();
-    const lines = await db.admin.from('budget_line').insert(
+    await db.insert(
+      'budget_line',
       [
         { name: 'séparé', account_id: separated, asset_id: null },
         { name: 'séparé archivé', account_id: archived, asset_id: null },
@@ -629,7 +600,6 @@ describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
         savings_goal_id: seed.goalId,
       })),
     );
-    expect(lines.error).toBeNull();
 
     const { budgets } = await getDeletionImpact(seed);
 

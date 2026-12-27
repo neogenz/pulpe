@@ -85,7 +85,7 @@ export class UpdateSavingsGoalUseCase {
     lines: SavingsGoalLedger['lines'],
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const payDayOfMonth = user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = user;
     const candidates = selectEligibleSavingsGoalFutureLines(
       lines,
       payDayOfMonth,

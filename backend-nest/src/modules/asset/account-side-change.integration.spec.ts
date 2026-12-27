@@ -8,16 +8,15 @@
  * cases run in order: each one starts from the state the previous left.
  */
 import { afterAll, beforeAll, expect, it, setSystemTime } from 'bun:test';
-import { BudgetFormulas } from 'pulpe-shared';
 import { describeWithDatabase, ok } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
+import { budgetSide, storedEndingBalance } from '@/test/budget-side';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
@@ -66,17 +65,6 @@ describeWithDatabase(
     let update: UpdateAssetUseCase;
     let remove: RemoveAssetUseCase;
 
-    async function endingBalance(budgetId: string): Promise<string | null> {
-      const data = await ok(
-        db.admin
-          .from('monthly_budget')
-          .select('ending_balance')
-          .eq('id', budgetId)
-          .single(),
-      );
-      return data.ending_balance;
-    }
-
     /** The movement rows, as stored: a side change must not rewrite any of them. */
     async function movementRows(): Promise<unknown[]> {
       const read = async (
@@ -97,23 +85,6 @@ describeWithDatabase(
       ];
     }
 
-    /** « Disponible à dépenser » as an installed app sums the month details. */
-    async function installedAppAvailable(budgetId: string) {
-      const data = await budgets.fetchBudgetData(budgetId);
-      const { budgetLines, transactions, separatedAccounts } =
-        separatedSections(data.budgetLines, data.transactions, data.accounts);
-      const { rollover } = BudgetFormulas.calculateRollover(
-        await budgets.fetchBudgets(),
-        budgetId,
-      );
-      const metrics = BudgetFormulas.calculateAllMetrics(
-        budgetLines,
-        transactions,
-        rollover,
-      );
-      return { rollover, remaining: metrics.remaining, separatedAccounts };
-    }
-
     async function history() {
       const useCase = new GetAssetHistoryUseCase(
         assets,
@@ -132,140 +103,123 @@ describeWithDatabase(
         category_id: ids.category,
         currency: 'CHF',
         direction: 'own',
-        in_pulpe: false,
         separated_from_budget: false,
         archived_at: null,
       };
-      await ok(
-        db.admin
-          .from('asset_category')
-          .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
-      );
-      await ok(
-        db.admin.from('asset').insert([
-          { ...base, id: ids.courant, name: 'Compte courant' },
-          { ...base, id: ids.chantier, name: 'Chantier Dupont' },
-          { ...base, id: ids.vide, name: 'Compte vide' },
-          {
-            ...base,
-            id: ids.ancien,
-            name: 'Ancien chantier',
-            separated_from_budget: true,
-            archived_at: '2026-09-01T00:00:00Z',
-          },
-        ]),
-      );
-      await ok(
-        db.admin.from('asset_snapshot').insert(
-          [
-            [ids.courant, 5000],
-            [ids.chantier, 20000],
-          ].map(([assetId, value]) => ({
-            user_id: userId,
-            asset_id: assetId as string,
-            value: `enc:${value}`,
-            recorded_at: '2026-10-01T08:00:00Z',
-          })),
-        ),
-      );
-      await ok(
-        db.admin.from('template').insert({
-          id: ids.template,
+      await db.insert('asset_category', {
+        id: ids.category,
+        user_id: userId,
+        name: 'Comptes',
+      });
+      await db.insert('asset', [
+        { ...base, id: ids.courant, name: 'Compte courant' },
+        { ...base, id: ids.chantier, name: 'Chantier Dupont' },
+        { ...base, id: ids.vide, name: 'Compte vide' },
+        {
+          ...base,
+          id: ids.ancien,
+          name: 'Ancien chantier',
+          separated_from_budget: true,
+          archived_at: '2026-09-01T00:00:00Z',
+        },
+      ]);
+      await db.insert(
+        'asset_snapshot',
+        [
+          [ids.courant, 5000],
+          [ids.chantier, 20000],
+        ].map(([assetId, value]) => ({
           user_id: userId,
-          name: 'Mois',
-          is_default: false,
-        }),
+          asset_id: assetId as string,
+          value: `enc:${value}`,
+          recorded_at: '2026-10-01T08:00:00Z',
+        })),
       );
-      await ok(
-        db.admin.from('template_line').insert({
+      await db.insert('template', {
+        id: ids.template,
+        user_id: userId,
+        name: 'Mois',
+      });
+      await db.insert('template_line', {
+        template_id: ids.template,
+        name: 'Assurance chantier',
+        amount: 'enc:200',
+        kind: 'expense',
+        recurrence: 'fixed',
+        account_id: ids.chantier,
+      });
+      await db.insert(
+        'monthly_budget',
+        [
+          [ids.october, 10],
+          [ids.november, 11],
+        ].map(([id, month]) => ({
+          id: id as string,
+          user_id: userId,
           template_id: ids.template,
-          name: 'Assurance chantier',
-          amount: 'enc:200',
-          kind: 'expense',
-          recurrence: 'fixed',
-          account_id: ids.chantier,
-        }),
-      );
-      await ok(
-        db.admin.from('monthly_budget').insert(
-          [
-            [ids.october, 10],
-            [ids.november, 11],
-          ].map(([id, month]) => ({
-            id: id as string,
-            user_id: userId,
-            template_id: ids.template,
-            month: month as number,
-            year: 2026,
-            description: '',
-          })),
-        ),
+          month: month as number,
+          year: 2026,
+        })),
       );
       const line = {
         recurrence: 'one_off' as const,
-        is_manually_adjusted: false,
       };
-      await ok(
-        db.admin.from('budget_line').insert([
-          {
-            ...line,
-            id: ids.acompte,
-            budget_id: ids.october,
-            name: 'Acompte Dupont',
-            amount: 'enc:10000',
-            kind: 'income',
-            account_id: ids.chantier,
-            checked_at: '2026-10-05T10:00:00Z',
-          },
-          {
-            ...line,
-            id: ids.bois,
-            budget_id: ids.october,
-            name: 'Bois',
-            amount: 'enc:4000',
-            kind: 'expense',
-            account_id: ids.chantier,
-            checked_at: '2026-10-10T10:00:00Z',
-          },
-          {
-            ...line,
-            id: ids.salaire,
-            budget_id: ids.november,
-            name: 'Salaire',
-            amount: 'enc:6000',
-            kind: 'income',
-            account_id: ids.courant,
-          },
-          {
-            ...line,
-            id: ids.carreleur,
-            budget_id: ids.november,
-            name: 'Carreleur',
-            amount: 'enc:1000',
-            kind: 'expense',
-            account_id: ids.chantier,
-          },
-        ]),
-      );
+      await db.insert('budget_line', [
+        {
+          ...line,
+          id: ids.acompte,
+          budget_id: ids.october,
+          name: 'Acompte Dupont',
+          amount: 'enc:10000',
+          kind: 'income',
+          account_id: ids.chantier,
+          checked_at: '2026-10-05T10:00:00Z',
+        },
+        {
+          ...line,
+          id: ids.bois,
+          budget_id: ids.october,
+          name: 'Bois',
+          amount: 'enc:4000',
+          kind: 'expense',
+          account_id: ids.chantier,
+          checked_at: '2026-10-10T10:00:00Z',
+        },
+        {
+          ...line,
+          id: ids.salaire,
+          budget_id: ids.november,
+          name: 'Salaire',
+          amount: 'enc:6000',
+          kind: 'income',
+          account_id: ids.courant,
+        },
+        {
+          ...line,
+          id: ids.carreleur,
+          budget_id: ids.november,
+          name: 'Carreleur',
+          amount: 'enc:1000',
+          kind: 'expense',
+          account_id: ids.chantier,
+        },
+      ]);
       // A real attached to Carreleur follows its prévision, even when it stores
       // the same account: it is not counted.
-      await ok(
-        db.admin.from('transaction').insert({
-          id: ids.reelCarreleur,
-          budget_id: ids.november,
-          budget_line_id: ids.carreleur,
-          account_id: ids.chantier,
-          name: 'Acompte carreleur',
-          amount: 'enc:300',
-          kind: 'expense',
-          transaction_date: '2026-11-11',
-        }),
-      );
-      await ok(
-        db.admin
-          .from('user_default_account')
-          .insert({ user_id: userId, asset_id: ids.courant }),
-      );
+      await db.insert('transaction', {
+        id: ids.reelCarreleur,
+        budget_id: ids.november,
+        budget_line_id: ids.carreleur,
+        account_id: ids.chantier,
+        name: 'Acompte carreleur',
+        amount: 'enc:300',
+        kind: 'expense',
+        transaction_date: '2026-11-11',
+      });
+      await db.insert('user_default_account', {
+        user_id: userId,
+        asset_id: ids.courant,
+      });
 
       assets = new SupabaseAssetRepository(provider, encryption, logger);
       budgets = new SupabaseBudgetRepository(provider, encryption);
@@ -296,10 +250,10 @@ describeWithDatabase(
     afterAll(() => void setSystemTime());
 
     it('starts as the ticket says: October ends on 6 000, November has 11 000 available', async () => {
-      expect(await endingBalance(ids.october)).toBe('enc:6000');
-      expect(await installedAppAvailable(ids.november)).toMatchObject({
+      expect(await storedEndingBalance(db, ids.october)).toBe('enc:6000');
+      expect(await budgetSide(budgets, ids.november)).toMatchObject({
         rollover: 6000,
-        remaining: 11000,
+        available: 11000,
       });
       expect(await history()).toEqual({
         value: 26000,
@@ -320,7 +274,7 @@ describeWithDatabase(
         available: { before: 11000, after: 6000 },
       });
       expect(await movementRows()).toEqual(before);
-      expect(await endingBalance(ids.october)).toBe('enc:6000');
+      expect(await storedEndingBalance(db, ids.october)).toBe('enc:6000');
       expect(recalculated).toEqual([]);
     });
 
@@ -335,17 +289,17 @@ describeWithDatabase(
       );
 
       expect(recalculated.sort()).toEqual([ids.november, ids.october].sort());
-      expect(await endingBalance(ids.october)).toBe('enc:0');
-      const november = await installedAppAvailable(ids.november);
+      expect(await storedEndingBalance(db, ids.october)).toBe('enc:0');
+      const november = await budgetSide(budgets, ids.november);
       expect(november.rollover).toBe(0);
-      expect(november.remaining).toBe(6000);
+      expect(november.available).toBe(6000);
       expect(
         november.separatedAccounts.flatMap((section) => [
           ...section.budgetLines.map((l) => l.name),
           ...section.transactions.map((t) => t.name),
         ]),
       ).toEqual(expect.arrayContaining(['Carreleur']));
-      const october = await installedAppAvailable(ids.october);
+      const october = await budgetSide(budgets, ids.october);
       expect(
         october.separatedAccounts[0].budgetLines.map((l) => l.name).sort(),
       ).toEqual(['Acompte Dupont', 'Bois']);
@@ -383,10 +337,10 @@ describeWithDatabase(
         currentMonth: NOVEMBER,
         available: { before: 6000, after: 11000 },
       });
-      expect(await endingBalance(ids.october)).toBe('enc:6000');
-      expect(await installedAppAvailable(ids.november)).toMatchObject({
+      expect(await storedEndingBalance(db, ids.october)).toBe('enc:6000');
+      expect(await budgetSide(budgets, ids.november)).toMatchObject({
         rollover: 6000,
-        remaining: 11000,
+        available: 11000,
       });
       expect(await history()).toEqual({
         value: 26000,
@@ -443,10 +397,10 @@ describeWithDatabase(
         available: { before: 6000, after: 11000 },
       });
       expect(recalculated.sort()).toEqual([ids.november, ids.october].sort());
-      expect(await endingBalance(ids.october)).toBe('enc:6000');
-      expect(await installedAppAvailable(ids.november)).toMatchObject({
+      expect(await storedEndingBalance(db, ids.october)).toBe('enc:6000');
+      expect(await budgetSide(budgets, ids.november)).toMatchObject({
         rollover: 6000,
-        remaining: 11000,
+        available: 11000,
         separatedAccounts: [],
       });
       const { data } = await db.admin
@@ -473,7 +427,7 @@ describeWithDatabase(
       expect(await users.findDefaultAccountId()).toBeNull();
       expect(recalculated).toEqual([ids.november]);
       // Salaire left the budget: only Carreleur remains in November.
-      expect(await endingBalance(ids.november)).toBe('enc:-1000');
+      expect(await storedEndingBalance(db, ids.november)).toBe('enc:-1000');
     });
   },
 );

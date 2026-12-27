@@ -281,7 +281,8 @@ describe('Sensitive Data Redaction Test', () => {
       }
     });
 
-    it('captures the real Express json-to-send chain once as a sanitized object', async () => {
+    /** An Express app whose answers go through the detailed logger of the preview, and what it logged. */
+    const loggedApp = () => {
       const responseLogs: Array<{
         response: { statusCode: number; body: unknown };
       }> = [];
@@ -303,6 +304,11 @@ describe('Sensitive Data Redaction Test', () => {
       app.use((req: Request, res: Response, next: NextFunction) =>
         middleware.use(req, res, next),
       );
+      return { app, responseLogs };
+    };
+
+    it('captures the real Express json-to-send chain once as a sanitized object', async () => {
+      const { app, responseLogs } = loggedApp();
       app.get('/response', (_req: Request, res: Response) => {
         res.json({
           visible: 'yes',
@@ -329,27 +335,7 @@ describe('Sensitive Data Redaction Test', () => {
     });
 
     it('captures a direct Express send without changing status or payload', async () => {
-      const responseLogs: Array<{
-        response: { statusCode: number; body: unknown };
-      }> = [];
-      const logger = {
-        debug: (entry: (typeof responseLogs)[number]) =>
-          responseLogs.push(entry),
-      };
-      const middleware = new ResponseLoggerMiddleware(
-        {
-          get: (key: string) =>
-            ({
-              NODE_ENV: 'preview',
-              DEBUG_HTTP_FULL: 'true',
-            })[key],
-        } as ConfigService,
-        logger as any,
-      );
-      const app = new ExpressAdapter().getInstance() as Express;
-      app.use((req: Request, res: Response, next: NextFunction) =>
-        middleware.use(req, res, next),
-      );
+      const { app, responseLogs } = loggedApp();
       app.get('/response', (_req: Request, res: Response) => {
         res.status(202).send('diagnostic visible');
       });

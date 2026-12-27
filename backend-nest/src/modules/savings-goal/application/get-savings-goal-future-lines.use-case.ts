@@ -27,7 +27,7 @@ export class GetSavingsGoalFutureLinesUseCase {
     const { lines } = await this.repo.findLedger(id);
     return selectEligibleSavingsGoalFutureLines(
       lines,
-      user.payDayOfMonth ?? null,
+      user.payDayOfMonth,
       targetDate,
     );
   }

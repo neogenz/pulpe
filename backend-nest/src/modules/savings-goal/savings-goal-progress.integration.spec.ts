@@ -15,6 +15,7 @@
  * opaque ciphertext columns and only the data path matters.
  */
 import { beforeAll, expect, it } from 'bun:test';
+import { addMonths, type BudgetPeriod } from 'pulpe-shared';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import {
   describeWithDatabase,
@@ -22,8 +23,6 @@ import {
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalProgressUseCase } from './application/get-savings-goal-progress.use-case';
@@ -32,25 +31,15 @@ import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infra
 
 const logger = createMockPinoLogger();
 
-interface Period {
-  month: number;
-  year: number;
-}
-
 // payDay is unset for these fresh users → calendar-month periods.
-const nowPeriod: Period = (() => {
+const nowPeriod: BudgetPeriod = (() => {
   const now = new Date();
   return { month: now.getMonth() + 1, year: now.getFullYear() };
 })();
 
-function shiftPeriod(period: Period, delta: number): Period {
-  const zeroBased = period.year * 12 + (period.month - 1) + delta;
-  return { year: Math.floor(zeroBased / 12), month: (zeroBased % 12) + 1 };
-}
-
-const pastPeriod = shiftPeriod(nowPeriod, -1);
-const futurePeriod = shiftPeriod(nowPeriod, 1);
-const dateOfPeriod = (period: Period): string =>
+const pastPeriod = addMonths(nowPeriod, -1);
+const futurePeriod = addMonths(nowPeriod, 1);
+const dateOfPeriod = (period: BudgetPeriod): string =>
   `${period.year}-${String(period.month).padStart(2, '0')}-01`;
 
 const goalAId = crypto.randomUUID();
@@ -64,7 +53,7 @@ describeWithDatabase(
     /** Real repository + real use-case running under the user's own JWT (RLS live). */
     function progressUseCaseFor(
       { client, authUser: signedIn }: DatabaseUser,
-      payDayOfMonth?: number,
+      payDayOfMonth: number | null = null,
     ) {
       const authUser = { ...signedIn, payDayOfMonth };
       const provider = {
@@ -106,29 +95,26 @@ describeWithDatabase(
       const futureLineId = crypto.randomUUID();
       const unlinkedLineId = crypto.randomUUID();
 
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalAId,
         user_id: userA.id,
         name: 'Maison',
         target_amount: 'enc:1000',
         target_date: '2099-12-01',
-        status: 'ACTIVE',
         created_at: `${dateOfPeriod(pastPeriod)}T00:00:00.000Z`,
       });
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateAId,
         user_id: userA.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('monthly_budget').insert([
+      await db.insert('monthly_budget', [
         {
           id: pastBudgetId,
           user_id: userA.id,
           template_id: templateAId,
           month: pastPeriod.month,
           year: pastPeriod.year,
-          description: '',
         },
         {
           id: currentBudgetId,
@@ -136,7 +122,6 @@ describeWithDatabase(
           template_id: templateAId,
           month: nowPeriod.month,
           year: nowPeriod.year,
-          description: '',
         },
         {
           id: futureBudgetId,
@@ -144,10 +129,9 @@ describeWithDatabase(
           template_id: templateAId,
           month: futurePeriod.month,
           year: futurePeriod.year,
-          description: '',
         },
       ]);
-      await db.admin.from('budget_line').insert([
+      await db.insert('budget_line', [
         // Past, linked, checked → counts in plannedCumulative + confirmed envelope.
         {
           id: pastLineId,
@@ -156,7 +140,6 @@ describeWithDatabase(
           amount: 'enc:200',
           kind: 'saving',
           recurrence: 'fixed',
-          is_manually_adjusted: false,
           savings_goal_id: goalAId,
           checked_at: '2026-01-15T00:00:00Z',
         },
@@ -168,7 +151,6 @@ describeWithDatabase(
           amount: 'enc:300',
           kind: 'saving',
           recurrence: 'fixed',
-          is_manually_adjusted: false,
           savings_goal_id: goalAId,
         },
         // Future, linked → excluded from plannedCumulative (period > current).
@@ -179,7 +161,6 @@ describeWithDatabase(
           amount: 'enc:999',
           kind: 'saving',
           recurrence: 'fixed',
-          is_manually_adjusted: false,
           savings_goal_id: goalAId,
         },
         // Same-period saving line NOT linked to the goal → must never count.
@@ -190,13 +171,12 @@ describeWithDatabase(
           amount: 'enc:5000',
           kind: 'saving',
           recurrence: 'fixed',
-          is_manually_adjusted: false,
           savings_goal_id: null,
           checked_at: '2026-01-15T00:00:00Z',
         },
       ]);
       // Allocated, checked saving transaction on the current unchecked line → +150.
-      await db.admin.from('transaction').insert({
+      await db.insert('transaction', {
         budget_id: currentBudgetId,
         budget_line_id: currentLineId,
         name: 'Versement',
@@ -208,36 +188,32 @@ describeWithDatabase(
       // User B owns a separate goal + linked line — must stay invisible to A.
       const templateBId = crypto.randomUUID();
       const budgetBId = crypto.randomUUID();
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalBId,
         user_id: userB.id,
         name: 'Privé B',
         target_amount: 'enc:2000',
         target_date: '2099-12-01',
-        status: 'ACTIVE',
       });
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateBId,
         user_id: userB.id,
         name: 'TB',
-        is_default: false,
       });
-      await db.admin.from('monthly_budget').insert({
+      await db.insert('monthly_budget', {
         id: budgetBId,
         user_id: userB.id,
         template_id: templateBId,
         month: nowPeriod.month,
         year: nowPeriod.year,
-        description: '',
       });
-      await db.admin.from('budget_line').insert({
+      await db.insert('budget_line', {
         id: crypto.randomUUID(),
         budget_id: budgetBId,
         name: 'Épargne B',
         amount: 'enc:7777',
         kind: 'saving',
         recurrence: 'fixed',
-        is_manually_adjusted: false,
         savings_goal_id: goalBId,
         checked_at: '2026-01-15T00:00:00Z',
       });
@@ -301,7 +277,7 @@ describeWithDatabase(
 
     it('updates an earlier date in the same payDay-aware cycle without reconciliation', async () => {
       const { updateUseCase, authUser } = progressUseCaseFor(userA, 25);
-      const previousCalendarMonth = shiftPeriod(nowPeriod, -1);
+      const previousCalendarMonth = addMonths(nowPeriod, -1);
       const originalDate = `${dateOfPeriod(nowPeriod).slice(0, 8)}15`;
       const earlierSameCycleDate = `${dateOfPeriod(previousCalendarMonth).slice(0, 8)}26`;
       const before = await userA.client
@@ -340,13 +316,11 @@ describeWithDatabase(
     it('reads a goal nothing is linked to, then each linked row under its own name', async () => {
       const { repo } = progressUseCaseFor(userA);
       const goalId = crypto.randomUUID();
-      const seedGoal = await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: userA.id,
         name: 'Vélo',
-        status: 'ACTIVE',
       });
-      expect(seedGoal.error).toBeNull();
 
       expect(await repo.findLedger(goalId)).toMatchObject({
         goal: { id: goalId, name: 'Vélo' },
@@ -366,7 +340,7 @@ describeWithDatabase(
       const row = { budget_id: budget!.id, recurrence: 'one_off' as const };
       const savingId = crypto.randomUUID();
       const announcedId = crypto.randomUUID();
-      const seedLines = await db.admin.from('budget_line').insert([
+      await db.insert('budget_line', [
         {
           ...row,
           id: savingId,
@@ -395,8 +369,7 @@ describeWithDatabase(
           source_savings_goal_id: goalId,
         },
       ]);
-      expect(seedLines.error).toBeNull();
-      const seedMovements = await db.admin.from('transaction').insert([
+      await db.insert('transaction', [
         {
           budget_id: budget!.id,
           budget_line_id: savingId,
@@ -428,7 +401,6 @@ describeWithDatabase(
           transaction_date: '2026-01-26T00:00:00Z',
         },
       ]);
-      expect(seedMovements.error).toBeNull();
 
       const ledger = await repo.findLedger(goalId);
       expect(ledger.lines).toMatchObject([
@@ -460,17 +432,9 @@ describeWithDatabase(
     it('hides a foreign user’s goal — NOT_FOUND, no contribution leak', async () => {
       const { useCase, authUser } = progressUseCaseFor(userB);
 
-      let caught: unknown;
-      try {
-        await useCase.execute(goalAId, authUser);
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
-      );
+      await expect(useCase.execute(goalAId, authUser)).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_NOT_FOUND',
+      });
     });
   },
 );

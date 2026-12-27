@@ -1,6 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { RemoveAssetUseCase } from './remove-asset.use-case';
@@ -105,7 +104,7 @@ describe('RemoveAssetUseCase', () => {
     });
 
     await expect(useCase.execute('asset-1', user)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_DELETE_FAILED.code,
+      code: 'ERR_ASSET_DELETE_FAILED',
       loggingContext: { severity: 'critical', partialFailure: true },
     });
     expect(repo.delete).toHaveBeenCalledTimes(1);

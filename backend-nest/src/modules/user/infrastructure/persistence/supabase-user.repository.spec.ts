@@ -126,7 +126,7 @@ function withDefaultAccountTable(
         error: null,
       }),
     ),
-    upsert: mock(() => Promise.resolve({ error: null })),
+    upsert: mock(() => Promise.resolve({ error: null as Error | null })),
     delete: mock(() => defaultQuery),
     then: (resolve: (value: { error: null }) => void) =>
       resolve({ error: null }),
@@ -243,11 +243,9 @@ describe('SupabaseUserRepository', () => {
           { status: 500 },
         );
 
-      const error = await repo
-        .updateProfile(USER_ID, { firstName: 'Jane', lastName: 'Doe' })
-        .catch((e: unknown) => e);
-
-      expect(error).toMatchObject({
+      await expect(
+        repo.updateProfile(USER_ID, { firstName: 'Jane', lastName: 'Doe' }),
+      ).rejects.toMatchObject({
         code: 'ERR_USER_PROFILE_UPDATE_FAILED',
         cause: { name: 'AuthApiError', status: 500, message: 'db down' },
       });
@@ -436,6 +434,23 @@ describe('SupabaseUserRepository', () => {
       expect(defaultQuery.delete).toHaveBeenCalledTimes(1);
       expect(defaultQuery.eq).toHaveBeenCalledWith('user_id', 'user-1');
       expect(result.defaultAccountId).toBeNull();
+    });
+
+    it('leaves Supabase Auth untouched when the default account is refused', async () => {
+      const client = buildAuthenticatedClient({});
+      const { defaultQuery } = withDefaultAccountTable(client, null);
+      defaultQuery.upsert.mockResolvedValue({ error: new Error('refused') });
+      provider.client = client;
+      const serviceRole = buildServiceRoleClient();
+      serviceRoleClient = serviceRole;
+
+      await expect(
+        repo.updateSettings('user-1', {
+          defaultAccountId: REVOLUT_ID,
+          currency: 'EUR',
+        }),
+      ).rejects.toMatchObject({ code: 'ERR_USER_SETTINGS_UPDATE_FAILED' });
+      expect(serviceRole.updateUserById).not.toHaveBeenCalled();
     });
 
     it('keeps the stored default when an older client omits the field', async () => {

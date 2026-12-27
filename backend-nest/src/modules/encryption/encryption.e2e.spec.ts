@@ -5,7 +5,6 @@ import request from 'supertest';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import { startLocalApp } from '@/test/local-app';
 
@@ -83,21 +82,19 @@ describeWithDatabase('Encryption E2E (local Supabase)', (db) => {
     // a budget: an empty list is returned before any key is derived.
     const budgetId = randomUUID();
     const templateId = randomUUID();
-    await ok(
-      db.admin
-        .from('template')
-        .insert({ id: templateId, user_id: user.id, name: 'encryption e2e' }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: user.id,
-        month: 1,
-        year: 2030,
-        description: 'encryption e2e',
-        template_id: templateId,
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: user.id,
+      name: 'encryption e2e',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: user.id,
+      month: 1,
+      year: 2030,
+      description: 'encryption e2e',
+      template_id: templateId,
+    });
 
     const staleRead = await request(app.getHttpServer())
       .get('/api/v1/budgets')

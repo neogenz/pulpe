@@ -58,7 +58,7 @@ export class PreviewTransactionImportUseCase {
     const period = budgetPeriodBounds(
       budget.month,
       budget.year,
-      user.payDayOfMonth ?? null,
+      user.payDayOfMonth,
     );
     const rejected = (
       format: TransactionImportPreview['format'],

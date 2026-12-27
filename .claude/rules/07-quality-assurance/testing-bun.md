@@ -15,9 +15,9 @@ paths:
 | Entities and database rows | `builders.ts`: `aBudgetLine({ amount: 300 })`, `aBudgetLineRow()`. Pass every field that the assertions read |
 | A repository | `fakeSupabase({ budget_line: [query(row(data))] })` of `fake-postgrest.ts`. It accepts any chain, so assert the calls (`argsOf('eq')`): nothing else shows a forgotten filter |
 | A controller over HTTP | `httpApp()` of `http-app.ts`: the pipe, the error filter and a signed-in user |
-| The real database (`*.integration.spec.ts`) | `describeWithDatabase()` of `integration-harness.ts`: `db.user()` creates a signed-in user, deleted with its rows afterwards; `ok()` throws the error of a refused seed |
+| The real database (`*.integration.spec.ts`) | `describeWithDatabase()` of `integration-harness.ts`: `db.user()` creates a signed-in user, deleted with its rows afterwards; `db.insert('budget_line', rows)` seeds as the service role and throws when a row is refused; `ok()` does the same for any other query. Leave out a value that equals the column default, unless the test is about it |
 | The whole API on that database | `startLocalApp(db.env)` of `local-app.ts` |
-| Amounts it can read | `fakeEncryption()`: 42 is stored as `enc:42`. The specs of the encryption itself keep the real one |
+| Amounts it can read | `fakeEncryption()`: 42 is stored as `enc:42`. `writeKeyEncryption()` also fails the test when an amount is encrypted with the key of `getDekFor`, the read one. The specs of the encryption itself keep the real one |
 | A logger, a signed-in user, a configuration, a currency service | the `createMock*` of `test-mocks.ts` |
 | A class with private members | `doubleOf<TheClass>({ ...members })` |
 

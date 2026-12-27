@@ -8,16 +8,13 @@ describeWithDatabase('PUL-18 — atomic template creation with tags', (db) => {
     const tagId = crypto.randomUUID();
     const goalId = crypto.randomUUID();
 
-    await db.admin
-      .from('tag')
-      .insert({ id: tagId, user_id: user.id, name: 'Projet' });
-    await db.admin.from('savings_goal').insert({
+    await db.insert('tag', { id: tagId, user_id: user.id, name: 'Projet' });
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: user.id,
       name: 'Maison',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const { data, error } = await user.client.rpc(
@@ -98,7 +95,7 @@ describeWithDatabase('PUL-18 — atomic template creation with tags', (db) => {
     const attacker = await db.user();
     const victim = await db.user();
     const foreignTagId = crypto.randomUUID();
-    await db.admin.from('tag').insert({
+    await db.insert('tag', {
       id: foreignTagId,
       user_id: victim.id,
       name: 'Privé',

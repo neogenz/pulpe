@@ -1,6 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { UpdateAssetUseCase } from './update-asset.use-case';
@@ -94,7 +93,7 @@ describe('UpdateAssetUseCase', () => {
     await expect(
       useCase.execute('asset-1', { separatedFromBudget: true }, user),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      code: 'ERR_BUSINESS_RULE_VIOLATION',
     });
     expect(update).not.toHaveBeenCalled();
     expect(computeEndingBalances).not.toHaveBeenCalled();
@@ -170,7 +169,7 @@ describe('UpdateAssetUseCase', () => {
     await expect(
       useCase.execute('asset-1', { inPulpe: true }, user),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      code: 'ERR_BUSINESS_RULE_VIOLATION',
     });
     expect(update).not.toHaveBeenCalled();
   });
@@ -184,7 +183,7 @@ describe('UpdateAssetUseCase', () => {
     await expect(
       useCase.execute('asset-1', { separatedFromBudget: true }, user),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_UPDATE_FAILED.code,
+      code: 'ERR_ASSET_UPDATE_FAILED',
       loggingContext: { severity: 'critical', partialFailure: true },
     });
     expect(update).toHaveBeenCalledTimes(1);
@@ -224,7 +223,7 @@ describe('UpdateAssetUseCase', () => {
         await expect(
           useCase.execute('asset-1', { holdingAccountId: 'pro' }, user),
         ).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(update).not.toHaveBeenCalled();
       },
@@ -236,7 +235,7 @@ describe('UpdateAssetUseCase', () => {
       await expect(
         useCase.execute('asset-1', { holdingAccountId: 'asset-1' }, user),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        code: 'ERR_BUSINESS_RULE_VIOLATION',
       });
       expect(update).not.toHaveBeenCalled();
     });
@@ -258,7 +257,7 @@ describe('UpdateAssetUseCase', () => {
           user,
         ),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        code: 'ERR_BUSINESS_RULE_VIOLATION',
       });
       expect(back.update).not.toHaveBeenCalled();
     });

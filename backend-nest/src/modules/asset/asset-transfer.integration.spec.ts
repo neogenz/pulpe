@@ -7,17 +7,16 @@
  * the state the previous left.
  */
 import { beforeAll, describe, expect, it } from 'bun:test';
-import { BudgetFormulas } from 'pulpe-shared';
 import {
   describeWithDatabase,
   type DatabaseUser,
   ok,
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
+import { budgetSide, storedEndingBalance } from '@/test/budget-side';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
@@ -77,24 +76,8 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
     return { of, totals };
   }
 
-  /** « Disponible à dépenser » of November, as an installed app sums it. */
-  async function available(): Promise<number> {
-    const data = await budgets.fetchBudgetData(ids.november);
-    const { budgetLines, transactions } = separatedSections(
-      data.budgetLines,
-      data.transactions,
-      data.accounts,
-    );
-    const { rollover } = BudgetFormulas.calculateRollover(
-      await budgets.fetchBudgets(),
-      ids.november,
-    );
-    return BudgetFormulas.calculateAllMetrics(
-      budgetLines,
-      transactions,
-      rollover,
-    ).remaining;
-  }
+  const available = async () =>
+    (await budgetSide(budgets, ids.november)).available;
 
   /** The November rows and stored total: a transfer must touch none of them. */
   async function budgetRows(): Promise<unknown[]> {
@@ -107,14 +90,11 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
           .order('id'),
       );
     };
-    const data = await ok(
-      db.admin
-        .from('monthly_budget')
-        .select('ending_balance')
-        .eq('id', ids.november)
-        .single(),
-    );
-    return [await read('budget_line'), await read('transaction'), data];
+    return [
+      await read('budget_line'),
+      await read('transaction'),
+      await storedEndingBalance(db, ids.november),
+    ];
   }
 
   async function historyOf(id: string): Promise<AssetHistoryEntry[]> {
@@ -155,90 +135,77 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
       category_id: ids.category,
       currency: 'CHF',
       direction: 'own',
-      in_pulpe: false,
       separated_from_budget: false,
       archived_at: null,
     };
-    await ok(
-      db.admin
-        .from('asset_category')
-        .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
-    );
-    await ok(
-      db.admin.from('asset').insert([
-        { ...base, id: ids.courant, name: 'Compte courant' },
-        { ...base, id: ids.revolut, name: 'Revolut' },
-        {
-          ...base,
-          id: ids.dupont,
-          name: 'Chantier Dupont',
-          separated_from_budget: true,
-        },
-        {
-          ...base,
-          id: ids.lyon,
-          name: 'Chantier Lyon',
-          currency: 'EUR',
-          separated_from_budget: true,
-        },
-        { ...base, id: ids.credit, name: 'Crédit auto', direction: 'owe' },
-        {
-          ...base,
-          id: ids.ancien,
-          name: 'Ancien',
-          archived_at: '2026-09-01T00:00:00Z',
-        },
-      ]),
-    );
-    await ok(
-      db.admin.from('asset_snapshot').insert(
-        (
-          [
-            [ids.courant, 5000, '2026-11-01T08:00:00Z'],
-            [ids.revolut, 200, REVOLUT_ENTRY],
-            [ids.dupont, 20000, '2026-11-01T08:00:00Z'],
-            [ids.lyon, 1000, '2026-11-05T08:00:00Z'],
-            [ids.credit, 12000, '2026-11-01T08:00:00Z'],
-            [ids.ancien, 300, '2026-08-01T08:00:00Z'],
-          ] as const
-        ).map(([assetId, value, recordedAt]) => ({
-          user_id: userId,
-          asset_id: assetId,
-          value: `enc:${value}`,
-          recorded_at: recordedAt,
-        })),
-      ),
-    );
-    await ok(
-      db.admin.from('template').insert({
-        id: ids.template,
+    await db.insert('asset_category', {
+      id: ids.category,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert('asset', [
+      { ...base, id: ids.courant, name: 'Compte courant' },
+      { ...base, id: ids.revolut, name: 'Revolut' },
+      {
+        ...base,
+        id: ids.dupont,
+        name: 'Chantier Dupont',
+        separated_from_budget: true,
+      },
+      {
+        ...base,
+        id: ids.lyon,
+        name: 'Chantier Lyon',
+        currency: 'EUR',
+        separated_from_budget: true,
+      },
+      { ...base, id: ids.credit, name: 'Crédit auto', direction: 'owe' },
+      {
+        ...base,
+        id: ids.ancien,
+        name: 'Ancien',
+        archived_at: '2026-09-01T00:00:00Z',
+      },
+    ]);
+    await db.insert(
+      'asset_snapshot',
+      (
+        [
+          [ids.courant, 5000, '2026-11-01T08:00:00Z'],
+          [ids.revolut, 200, REVOLUT_ENTRY],
+          [ids.dupont, 20000, '2026-11-01T08:00:00Z'],
+          [ids.lyon, 1000, '2026-11-05T08:00:00Z'],
+          [ids.credit, 12000, '2026-11-01T08:00:00Z'],
+          [ids.ancien, 300, '2026-08-01T08:00:00Z'],
+        ] as const
+      ).map(([assetId, value, recordedAt]) => ({
         user_id: userId,
-        name: 'Mois',
-        is_default: false,
-      }),
+        asset_id: assetId,
+        value: `enc:${value}`,
+        recorded_at: recordedAt,
+      })),
     );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: ids.november,
-        user_id: userId,
-        template_id: ids.template,
-        month: 11,
-        year: 2026,
-        description: '',
-      }),
-    );
-    await ok(
-      db.admin.from('budget_line').insert({
-        id: ids.salaire,
-        budget_id: ids.november,
-        name: 'Salaire',
-        amount: 'enc:6000',
-        kind: 'income',
-        recurrence: 'one_off',
-        is_manually_adjusted: false,
-        account_id: ids.courant,
-      }),
-    );
+    await db.insert('template', {
+      id: ids.template,
+      user_id: userId,
+      name: 'Mois',
+    });
+    await db.insert('monthly_budget', {
+      id: ids.november,
+      user_id: userId,
+      template_id: ids.template,
+      month: 11,
+      year: 2026,
+    });
+    await db.insert('budget_line', {
+      id: ids.salaire,
+      budget_id: ids.november,
+      name: 'Salaire',
+      amount: 'enc:6000',
+      kind: 'income',
+      recurrence: 'one_off',
+      account_id: ids.courant,
+    });
 
     assets = new SupabaseAssetRepository(provider, encryption, logger);
     budgets = new SupabaseBudgetRepository(provider, encryption);
@@ -438,14 +405,12 @@ describeWithDatabase('transfers between accounts (PUL-393)', (db) => {
       authUser,
     );
 
-    await ok(
-      db.admin.from('asset_snapshot').insert({
-        user_id: userId,
-        asset_id: ids.revolut,
-        value: 'enc:800',
-        recorded_at: '2026-11-11T10:00:00Z',
-      }),
-    );
+    await db.insert('asset_snapshot', {
+      user_id: userId,
+      asset_id: ids.revolut,
+      value: 'enc:800',
+      recorded_at: '2026-11-11T10:00:00Z',
+    });
 
     const [onRevolut] = await transferEntries(ids.revolut);
     const [onCourant] = await transferEntries(ids.courant);

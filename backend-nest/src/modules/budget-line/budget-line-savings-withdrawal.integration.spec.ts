@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { describeWithDatabase, ok } from '@/test/integration-harness';
+import { describeWithDatabase } from '@/test/integration-harness';
 import { writeKeyEncryption } from '@/test/fake-encryption';
 import { createMockPinoLogger } from '@/test/test-mocks';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
@@ -73,34 +73,30 @@ describeWithDatabase(
     beforeAll(async () => {
       const user = await db.user();
 
-      await ok(
-        db.admin.from('template').insert({
-          id: templateId,
+      await db.insert('template', {
+        id: templateId,
+        user_id: user.id,
+        name: 'Savings Withdrawal Template',
+        is_default: true,
+      });
+      await db.insert('monthly_budget', [
+        {
+          id: budgetJulyId,
           user_id: user.id,
-          name: 'Savings Withdrawal Template',
-          is_default: true,
-        }),
-      );
-      await ok(
-        db.admin.from('monthly_budget').insert([
-          {
-            id: budgetJulyId,
-            user_id: user.id,
-            template_id: templateId,
-            month: 7,
-            year: 2026,
-            description: 'Savings Withdrawal July',
-          },
-          {
-            id: budgetAugustId,
-            user_id: user.id,
-            template_id: templateId,
-            month: 8,
-            year: 2026,
-            description: 'Savings Withdrawal August',
-          },
-        ]),
-      );
+          template_id: templateId,
+          month: 7,
+          year: 2026,
+          description: 'Savings Withdrawal July',
+        },
+        {
+          id: budgetAugustId,
+          user_id: user.id,
+          template_id: templateId,
+          month: 8,
+          year: 2026,
+          description: 'Savings Withdrawal August',
+        },
+      ]);
 
       repository = new SupabaseBudgetLineRepository(
         user.provider,

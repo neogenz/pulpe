@@ -4,7 +4,6 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 
 const templateId = crypto.randomUUID();
@@ -38,21 +37,19 @@ describeWithDatabase('prévision asset link refusals', (db) => {
     direction: 'own' | 'owe',
   ) {
     const categoryId = crypto.randomUUID();
-    await ok(
-      db.admin
-        .from('asset_category')
-        .insert({ id: categoryId, user_id: userId, name: id.slice(0, 8) }),
-    );
-    await ok(
-      db.admin.from('asset').insert({
-        id,
-        user_id: userId,
-        category_id: categoryId,
-        name: `Asset ${direction}`,
-        currency: 'CHF',
-        direction,
-      }),
-    );
+    await db.insert('asset_category', {
+      id: categoryId,
+      user_id: userId,
+      name: id.slice(0, 8),
+    });
+    await db.insert('asset', {
+      id,
+      user_id: userId,
+      category_id: categoryId,
+      name: `Asset ${direction}`,
+      currency: 'CHF',
+      direction,
+    });
   }
 
   beforeAll(async () => {
@@ -64,35 +61,27 @@ describeWithDatabase('prévision asset link refusals', (db) => {
     await insertAsset(debtAssetId, ownerUser.id, 'owe');
     await insertAsset(foreignAssetId, other.id, 'own');
 
-    await ok(
-      db.admin.from('template').insert({
-        id: templateId,
-        user_id: ownerUser.id,
-        name: 'Asset link',
-        is_default: false,
-      }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: ownerUser.id,
-        template_id: templateId,
-        month: 7,
-        year: 2026,
-        description: '',
-      }),
-    );
-    await ok(
-      db.admin.from('budget_line').insert({
-        id: savingLineId,
-        budget_id: budgetId,
-        name: 'Épargne mensuelle',
-        amount: 'ciphertext',
-        kind: 'saving',
-        recurrence: 'fixed',
-        asset_id: savingsAssetId,
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: ownerUser.id,
+      name: 'Asset link',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: ownerUser.id,
+      template_id: templateId,
+      month: 7,
+      year: 2026,
+    });
+    await db.insert('budget_line', {
+      id: savingLineId,
+      budget_id: budgetId,
+      name: 'Épargne mensuelle',
+      amount: 'ciphertext',
+      kind: 'saving',
+      recurrence: 'fixed',
+      asset_id: savingsAssetId,
+    });
   });
 
   it('maps a saving linked to a debt to a 400, and writes nothing', async () => {

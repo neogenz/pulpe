@@ -35,7 +35,7 @@ export class ApplySavingsGoalGenerationStopUseCase {
       id,
       dto.mode,
       dto.budgetLineIds,
-      firstReleasablePeriodIndex(user.payDayOfMonth ?? null),
+      firstReleasablePeriodIndex(user.payDayOfMonth),
     );
 
     // After a failure here, a freeze retry 422s harmlessly (lines no longer

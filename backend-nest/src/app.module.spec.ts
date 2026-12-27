@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { ModulesContainer } from '@nestjs/core';
+import { APP_INTERCEPTOR, ModulesContainer } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthGuard } from '@common/guards/auth.guard';
+import { ClientKeyCleanupInterceptor } from '@common/interceptors/client-key-cleanup.interceptor';
 import { AppModule } from './app.module';
 
 describe('AppModule', () => {
@@ -16,6 +17,15 @@ describe('AppModule', () => {
 
   it('should compile the module (detects missing DI providers)', () => {
     expect(module).toBeDefined();
+  });
+
+  it('wipes the client key after every request', () => {
+    const globalInterceptors = [...module.get(ModulesContainer).values()]
+      .flatMap(({ providers }) => [...providers.values()])
+      .filter(({ token }) => String(token).startsWith(APP_INTERCEPTOR))
+      .map(({ metatype }) => metatype);
+
+    expect(globalInterceptors).toContain(ClientKeyCleanupInterceptor);
   });
 
   it('asks for a signed-in user on every controller but these', () => {

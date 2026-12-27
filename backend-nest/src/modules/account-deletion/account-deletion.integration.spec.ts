@@ -9,7 +9,7 @@ import { CleanupExpiredDeletionsUseCase } from './application/cleanup-expired-de
 import { HttpPostHogPersonDeletionAdapter } from './infrastructure/posthog/http-posthog-person-deletion.adapter';
 import { HttpLinearIssueDeletionAdapter } from './infrastructure/linear/http-linear-issue-deletion.adapter';
 import type { LinearIssueReference } from './domain/account-deletion.entity';
-import { describeWithDatabase, ok } from '@/test/integration-harness';
+import { describeWithDatabase } from '@/test/integration-harness';
 
 const stubPostHogAdapter = doubleOf<HttpPostHogPersonDeletionAdapter>({
   deletePerson: async () => ({ ok: true }),
@@ -72,36 +72,29 @@ describeWithDatabase('AccountDeletionService Integration', (db) => {
 
     ({ id: testUserId } = await db.user({ scheduledDeletionAt }));
 
-    await ok(
-      db.admin.from('template').insert({
-        id: testTemplateId,
-        user_id: testUserId,
-        name: 'Integration Test Template',
-        is_default: false,
-      }),
-    );
+    await db.insert('template', {
+      id: testTemplateId,
+      user_id: testUserId,
+      name: 'Integration Test Template',
+    });
 
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: testBudgetId,
-        user_id: testUserId,
-        template_id: testTemplateId,
-        month: 1,
-        year: 2026,
-        description: 'Integration Test Budget',
-      }),
-    );
+    await db.insert('monthly_budget', {
+      id: testBudgetId,
+      user_id: testUserId,
+      template_id: testTemplateId,
+      month: 1,
+      year: 2026,
+      description: 'Integration Test Budget',
+    });
 
-    await ok(
-      db.admin.from('transaction').insert({
-        id: testTransactionId,
-        budget_id: testBudgetId,
-        name: 'Integration Test Transaction',
-        amount: null,
-        kind: 'expense',
-        transaction_date: '2026-01-15',
-      }),
-    );
+    await db.insert('transaction', {
+      id: testTransactionId,
+      budget_id: testBudgetId,
+      name: 'Integration Test Transaction',
+      amount: null,
+      kind: 'expense',
+      transaction_date: '2026-01-15',
+    });
 
     const suggestion = {
       user_id: testUserId,
@@ -110,16 +103,14 @@ describeWithDatabase('AccountDeletionService Integration', (db) => {
       app_version: '1.0.0',
       screen: '/dashboard',
     };
-    await ok(
-      db.admin.from('user_suggestion').insert([
-        {
-          ...suggestion,
-          id: crypto.randomUUID(),
-          linear_issue_id: 'PUL-9999',
-        },
-        { ...suggestion, id: unconfirmedSuggestionId, linear_issue_id: null },
-      ]),
-    );
+    await db.insert('user_suggestion', [
+      {
+        ...suggestion,
+        id: crypto.randomUUID(),
+        linear_issue_id: 'PUL-9999',
+      },
+      { ...suggestion, id: unconfirmedSuggestionId, linear_issue_id: null },
+    ]);
   });
 
   it('should delete user with expired grace period and cascade related data', async () => {

@@ -8,8 +8,9 @@ import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import { BudgetFormulas } from 'pulpe-shared';
-import { describeWithDatabase, ok } from '@/test/integration-harness';
+import { describeWithDatabase } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
+import { storedEndingBalance } from '@/test/budget-side';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { SupabaseService } from '@modules/supabase/supabase.service';
@@ -61,183 +62,160 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
       user_id: userId,
       category_id: ids.category,
       currency: 'CHF',
-      in_pulpe: false,
     };
-    await ok(
-      db.admin
-        .from('asset_category')
-        .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
-    );
-    await ok(
-      db.admin.from('asset').insert([
-        {
-          ...base,
-          id: ids.courant,
-          name: 'Compte courant',
-          direction: 'own',
-          separated_from_budget: false,
-          archived_at: null,
-        },
-        {
-          ...base,
-          id: ids.chantier,
-          name: 'Chantier Dupont',
-          direction: 'own',
-          separated_from_budget: true,
-          archived_at: null,
-        },
-        {
-          ...base,
-          id: ids.ancien,
-          name: 'Ancien chantier',
-          direction: 'own',
-          separated_from_budget: true,
-          archived_at: '2026-09-01T00:00:00Z',
-        },
-      ]),
-    );
-    await ok(
-      db.admin.from('template').insert({
-        id: ids.template,
+    await db.insert('asset_category', {
+      id: ids.category,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert('asset', [
+      {
+        ...base,
+        id: ids.courant,
+        name: 'Compte courant',
+        direction: 'own',
+        separated_from_budget: false,
+        archived_at: null,
+      },
+      {
+        ...base,
+        id: ids.chantier,
+        name: 'Chantier Dupont',
+        direction: 'own',
+        separated_from_budget: true,
+        archived_at: null,
+      },
+      {
+        ...base,
+        id: ids.ancien,
+        name: 'Ancien chantier',
+        direction: 'own',
+        separated_from_budget: true,
+        archived_at: '2026-09-01T00:00:00Z',
+      },
+    ]);
+    await db.insert('template', {
+      id: ids.template,
+      user_id: userId,
+      name: 'Mois',
+    });
+    await db.insert('template_line', [
+      {
+        template_id: ids.template,
+        name: 'Loyer',
+        amount: 'enc:1500',
+        kind: 'expense',
+        recurrence: 'fixed',
+        account_id: ids.courant,
+      },
+      {
+        template_id: ids.template,
+        name: 'Assurance chantier',
+        amount: 'enc:200',
+        kind: 'expense',
+        recurrence: 'fixed',
+        account_id: ids.chantier,
+      },
+    ]);
+    await db.insert('monthly_budget', [
+      {
+        id: ids.october,
         user_id: userId,
-        name: 'Mois',
-        is_default: false,
-      }),
-    );
-    await ok(
-      db.admin.from('template_line').insert([
-        {
-          template_id: ids.template,
-          name: 'Loyer',
-          amount: 'enc:1500',
-          kind: 'expense',
-          recurrence: 'fixed',
-          account_id: ids.courant,
-        },
-        {
-          template_id: ids.template,
-          name: 'Assurance chantier',
-          amount: 'enc:200',
-          kind: 'expense',
-          recurrence: 'fixed',
-          account_id: ids.chantier,
-        },
-      ]),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert([
-        {
-          id: ids.october,
-          user_id: userId,
-          template_id: ids.template,
-          month: 10,
-          year: 2026,
-          description: '',
-        },
-        {
-          id: ids.november,
-          user_id: userId,
-          template_id: ids.template,
-          month: 11,
-          year: 2026,
-          description: '',
-        },
-      ]),
-    );
+        template_id: ids.template,
+        month: 10,
+        year: 2026,
+      },
+      {
+        id: ids.november,
+        user_id: userId,
+        template_id: ids.template,
+        month: 11,
+        year: 2026,
+      },
+    ]);
     const line = {
       recurrence: 'one_off' as const,
-      is_manually_adjusted: false,
     };
-    await ok(
-      db.admin.from('budget_line').insert([
-        {
-          ...line,
-          id: ids.salaire,
-          budget_id: ids.november,
-          name: 'Salaire',
-          amount: 'enc:6000',
-          kind: 'income',
-          account_id: ids.courant,
-        },
-        {
-          ...line,
-          id: ids.carreleur,
-          budget_id: ids.november,
-          name: 'Carreleur',
-          amount: 'enc:3000',
-          kind: 'expense',
-          account_id: ids.chantier,
-        },
-        {
-          ...line,
-          id: ids.salaireOctober,
-          budget_id: ids.october,
-          name: 'Salaire',
-          amount: 'enc:6000',
-          kind: 'income',
-          account_id: ids.courant,
-          checked_at: '2026-10-28T10:00:00Z',
-        },
-        {
-          ...line,
-          id: ids.bois,
-          budget_id: ids.october,
-          name: 'Bois',
-          amount: 'enc:4000',
-          kind: 'expense',
-          account_id: ids.chantier,
-        },
-      ]),
-    );
-    await ok(
-      db.admin.from('transaction').insert([
-        {
-          id: ids.menuisier,
-          budget_id: ids.november,
-          name: 'Menuisier',
-          amount: 'enc:5000',
-          kind: 'expense',
-          transaction_date: '2026-11-10',
-          account_id: ids.chantier,
-          checked_at: '2026-11-10T10:00:00Z',
-        },
-        {
-          id: ids.acompte,
-          budget_id: ids.november,
-          name: 'Acompte Dupont',
-          amount: 'enc:10000',
-          kind: 'income',
-          transaction_date: '2026-11-10',
-          account_id: ids.chantier,
-          checked_at: '2026-11-10T10:00:00Z',
-        },
-        {
-          id: ids.reelCarreleur,
-          budget_id: ids.november,
-          budget_line_id: ids.carreleur,
-          name: 'Acompte carreleur',
-          amount: 'enc:1000',
-          kind: 'expense',
-          transaction_date: '2026-11-11',
-          checked_at: '2026-11-11T10:00:00Z',
-        },
-      ]),
-    );
-    await ok(
-      db.admin
-        .from('tag')
-        .insert({ id: ids.tag, user_id: userId, name: 'Chantier' }),
-    );
-    await ok(
-      db.admin
-        .from('budget_line_tag')
-        .insert({ budget_line_id: ids.bois, tag_id: ids.tag }),
-    );
-    await ok(
-      db.admin
-        .from('user_default_account')
-        .insert({ user_id: userId, asset_id: ids.courant }),
-    );
+    await db.insert('budget_line', [
+      {
+        ...line,
+        id: ids.salaire,
+        budget_id: ids.november,
+        name: 'Salaire',
+        amount: 'enc:6000',
+        kind: 'income',
+        account_id: ids.courant,
+      },
+      {
+        ...line,
+        id: ids.carreleur,
+        budget_id: ids.november,
+        name: 'Carreleur',
+        amount: 'enc:3000',
+        kind: 'expense',
+        account_id: ids.chantier,
+      },
+      {
+        ...line,
+        id: ids.salaireOctober,
+        budget_id: ids.october,
+        name: 'Salaire',
+        amount: 'enc:6000',
+        kind: 'income',
+        account_id: ids.courant,
+        checked_at: '2026-10-28T10:00:00Z',
+      },
+      {
+        ...line,
+        id: ids.bois,
+        budget_id: ids.october,
+        name: 'Bois',
+        amount: 'enc:4000',
+        kind: 'expense',
+        account_id: ids.chantier,
+      },
+    ]);
+    await db.insert('transaction', [
+      {
+        id: ids.menuisier,
+        budget_id: ids.november,
+        name: 'Menuisier',
+        amount: 'enc:5000',
+        kind: 'expense',
+        transaction_date: '2026-11-10',
+        account_id: ids.chantier,
+        checked_at: '2026-11-10T10:00:00Z',
+      },
+      {
+        id: ids.acompte,
+        budget_id: ids.november,
+        name: 'Acompte Dupont',
+        amount: 'enc:10000',
+        kind: 'income',
+        transaction_date: '2026-11-10',
+        account_id: ids.chantier,
+        checked_at: '2026-11-10T10:00:00Z',
+      },
+      {
+        id: ids.reelCarreleur,
+        budget_id: ids.november,
+        budget_line_id: ids.carreleur,
+        name: 'Acompte carreleur',
+        amount: 'enc:1000',
+        kind: 'expense',
+        transaction_date: '2026-11-11',
+        checked_at: '2026-11-11T10:00:00Z',
+      },
+    ]);
+    await db.insert('tag', { id: ids.tag, user_id: userId, name: 'Chantier' });
+    await db.insert('budget_line_tag', {
+      budget_line_id: ids.bois,
+      tag_id: ids.tag,
+    });
+    await db.insert('user_default_account', {
+      user_id: userId,
+      asset_id: ids.courant,
+    });
   }
 
   beforeAll(async () => {
@@ -324,26 +302,22 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
 
   it('counts every movement of a month past the row cap of an embedded table', async () => {
     const april = crypto.randomUUID();
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: april,
-        user_id: userId,
-        template_id: ids.template,
-        month: 4,
-        year: 2027,
-        description: '',
-      }),
-    );
-    await ok(
-      db.admin.from('transaction').insert(
-        Array.from({ length: POSTGREST_PAGE_SIZE + 1 }, (_, i) => ({
-          budget_id: april,
-          name: `Café ${i}`,
-          amount: 'enc:1',
-          kind: 'expense' as const,
-          transaction_date: '2027-04-10',
-        })),
-      ),
+    await db.insert('monthly_budget', {
+      id: april,
+      user_id: userId,
+      template_id: ids.template,
+      month: 4,
+      year: 2027,
+    });
+    await db.insert(
+      'transaction',
+      Array.from({ length: POSTGREST_PAGE_SIZE + 1 }, (_, i) => ({
+        budget_id: april,
+        name: `Café ${i}`,
+        amount: 'enc:1',
+        kind: 'expense' as const,
+        transaction_date: '2027-04-10',
+      })),
     );
     const repo = new SupabaseBudgetRepository(provider, encryption);
 
@@ -361,48 +335,38 @@ describeWithDatabase('separated accounts, server side (PUL-389)', (db) => {
 
   it('persists 6 000 as the November ending balance and hands it to December as rollover (CA19)', async () => {
     const december = crypto.randomUUID();
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: december,
-        user_id: userId,
-        template_id: ids.template,
-        month: 12,
-        year: 2026,
-        description: '',
-      }),
-    );
+    await db.insert('monthly_budget', {
+      id: december,
+      user_id: userId,
+      template_id: ids.template,
+      month: 12,
+      year: 2026,
+    });
     const repo = new SupabaseBudgetRepository(provider, encryption);
     const recalculation = new RecalculateBudgetBalancesUseCase(repo, logger);
 
     await recalculation.recalculate([ids.november]);
-    const { data } = await db.admin
-      .from('monthly_budget')
-      .select('ending_balance')
-      .eq('id', ids.november)
-      .single();
     const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
       await repo.fetchBudgets(),
       december,
     );
 
-    expect(data?.ending_balance).toBe('enc:6000');
+    expect(await storedEndingBalance(db, ids.november)).toBe('enc:6000');
     expect(rollover).toBe(6000);
     expect(previousBudgetId).toBe(ids.november);
   });
 
   it('keeps every occurrence of a smoothed separated Expense on its side (CA22)', async () => {
     const [january, february] = [crypto.randomUUID(), crypto.randomUUID()];
-    await ok(
-      db.admin.from('monthly_budget').insert(
-        [january, february].map((id, index) => ({
-          id,
-          user_id: userId,
-          template_id: ids.template,
-          month: index + 1,
-          year: 2027,
-          description: '',
-        })),
-      ),
+    await db.insert(
+      'monthly_budget',
+      [january, february].map((id, index) => ({
+        id,
+        user_id: userId,
+        template_id: ids.template,
+        month: index + 1,
+        year: 2027,
+      })),
     );
     const lines = new SupabaseBudgetLineRepository(
       provider,

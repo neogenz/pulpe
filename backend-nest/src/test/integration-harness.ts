@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, setDefaultTimeout } from 'bun:test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/types/database.types';
+import type { Database, TablesInsert } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -18,6 +18,12 @@ export interface DatabaseUser {
   authUser: AuthenticatedUser;
   provider: AuthenticatedSupabaseProvider;
 }
+
+type Table = keyof Database['public']['Tables'];
+/** A row to seed. A month needs no `description`: the column refuses null, so the helper writes ''. */
+type Seed<T extends Table> = T extends 'monthly_budget'
+  ? Omit<TablesInsert<T>, 'description'> & { description?: string }
+  : TablesInsert<T>;
 
 export class TestDatabase {
   env!: SupabaseEnv;
@@ -60,6 +66,23 @@ export class TestDatabase {
       user: authUser,
     } as AuthenticatedSupabaseProvider;
     return { id, client, authUser, provider };
+  }
+
+  /**
+   * Seeds rows as the service role, and throws when the database refuses them.
+   * A column left out of one row takes its default, even when another row sets it.
+   */
+  async insert<T extends Table>(
+    table: T,
+    rows: Seed<T> | Seed<T>[],
+  ): Promise<void> {
+    const required = table === 'monthly_budget' ? { description: '' } : {};
+    const seeds = [rows].flat().map((row) => ({ ...required, ...row }));
+    const admin: SupabaseClient = this.admin;
+    const { error } = await admin
+      .from(table)
+      .insert(seeds, { defaultToNull: false });
+    if (error) throw error;
   }
 
   async dispose(): Promise<void> {

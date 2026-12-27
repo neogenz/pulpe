@@ -4,7 +4,7 @@ import type { SavingsGoalLedger } from './savings-goal.entity';
 /** What the progress and timeline calculators of `pulpe-shared` ask of a goal. */
 export function toProgressInput(
   ledger: SavingsGoalLedger,
-  payDayOfMonth: number | null | undefined,
+  payDayOfMonth: number | null,
 ): SavingsGoalProgressInput {
   const { goal } = ledger;
   return {

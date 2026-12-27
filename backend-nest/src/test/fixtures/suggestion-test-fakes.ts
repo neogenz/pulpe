@@ -65,4 +65,5 @@ export const testUser = (email = 'lea@example.com'): AuthenticatedUser => ({
   email,
   accessToken: 'token',
   clientKey: Buffer.alloc(32),
+  payDayOfMonth: null,
 });

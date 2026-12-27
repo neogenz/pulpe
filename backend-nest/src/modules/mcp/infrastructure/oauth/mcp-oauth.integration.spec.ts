@@ -32,6 +32,7 @@ import {
 } from '@/main';
 import type { Database } from '@/types/database.types';
 import {
+  addMonths,
   BudgetFormulas,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
@@ -1563,10 +1564,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       // Adjusting over months: the span is asked, a month without budget is
       // listed and never created, and an adjusted forecast survives a later
       // template edit that reaches its month.
-      const nextMonth =
-        future.month === 12
-          ? { month: 1, year: future.year + 1 }
-          : { month: future.month + 1, year: future.year };
+      const nextMonth = addMonths(future, 1);
       const nextBudget = async () =>
         (
           await admin

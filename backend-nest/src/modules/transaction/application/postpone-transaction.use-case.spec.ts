@@ -1,4 +1,3 @@
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, mock } from 'bun:test';
 
 import { PostponeTransactionUseCase } from './postpone-transaction.use-case';
@@ -125,7 +124,7 @@ describe('PostponeTransactionUseCase', () => {
     });
 
     await expect(useCase.execute('tx-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TRANSACTION_ALREADY_CHECKED.code,
+      code: 'ERR_TRANSACTION_ALREADY_CHECKED',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -138,7 +137,7 @@ describe('PostponeTransactionUseCase', () => {
     });
 
     await expect(useCase.execute('tx-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TRANSACTION_ALLOCATED.code,
+      code: 'ERR_TRANSACTION_ALLOCATED',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -148,7 +147,7 @@ describe('PostponeTransactionUseCase', () => {
     mockLookup.findNextMonthBudgetId.mockResolvedValueOnce(null);
 
     await expect(useCase.execute('tx-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TARGET_BUDGET_NOT_FOUND.code,
+      code: 'ERR_TARGET_BUDGET_NOT_FOUND',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });

@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import type { LinkedSavingLine } from 'pulpe-shared';
+import { periodFromIndex, type LinkedSavingLine } from 'pulpe-shared';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import { ApplySavingsGoalPlanUseCase } from './apply-savings-goal-plan.use-case';
@@ -12,11 +12,6 @@ import {
 } from '@/test/test-mocks';
 
 const user = createMockAuthenticatedUser();
-
-function periodFromIndex(index: number): { month: number; year: number } {
-  const year = Math.floor((index - 1) / 12);
-  return { month: index - year * 12, year };
-}
 
 function build() {
   const now = new Date();

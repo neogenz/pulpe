@@ -2,7 +2,6 @@ import { beforeAll, beforeEach, expect, it } from 'bun:test';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import type { Json } from '@/types/database.types';
 
@@ -108,9 +107,10 @@ describeWithDatabase('PUL-18 atomic tagged entity updates', (db) => {
         .from('transaction_tag')
         .delete()
         .eq('transaction_id', entity.id);
-      await db.admin
-        .from('transaction_tag')
-        .insert({ transaction_id: entity.id, tag_id: originalTagId });
+      await db.insert('transaction_tag', {
+        transaction_id: entity.id,
+        tag_id: originalTagId,
+      });
       return;
     }
     if (entity.kind === 'budget_line') {
@@ -122,9 +122,10 @@ describeWithDatabase('PUL-18 atomic tagged entity updates', (db) => {
         .from('budget_line_tag')
         .delete()
         .eq('budget_line_id', entity.id);
-      await db.admin
-        .from('budget_line_tag')
-        .insert({ budget_line_id: entity.id, tag_id: originalTagId });
+      await db.insert('budget_line_tag', {
+        budget_line_id: entity.id,
+        tag_id: originalTagId,
+      });
       return;
     }
     await db.admin
@@ -135,73 +136,60 @@ describeWithDatabase('PUL-18 atomic tagged entity updates', (db) => {
       .from('template_line_tag')
       .delete()
       .eq('template_line_id', entity.id);
-    await db.admin
-      .from('template_line_tag')
-      .insert({ template_line_id: entity.id, tag_id: originalTagId });
+    await db.insert('template_line_tag', {
+      template_line_id: entity.id,
+      tag_id: originalTagId,
+    });
   }
 
   beforeAll(async () => {
     owner = await db.user();
     other = await db.user();
 
-    await ok(
-      db.admin.from('template').insert({
-        id: templateId,
-        user_id: owner.id,
-        name: 'Atomic tags',
-        is_default: false,
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: owner.id,
+      name: 'Atomic tags',
+    });
 
-    await ok(
-      db.admin.from('tag').insert([
-        { id: originalTagId, user_id: owner.id, name: 'Original' },
-        { id: replacementTagId, user_id: owner.id, name: 'Replacement' },
-        { id: foreignTagId, user_id: other.id, name: 'Foreign' },
-      ]),
-    );
+    await db.insert('tag', [
+      { id: originalTagId, user_id: owner.id, name: 'Original' },
+      { id: replacementTagId, user_id: owner.id, name: 'Replacement' },
+      { id: foreignTagId, user_id: other.id, name: 'Foreign' },
+    ]);
 
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: owner.id,
-        template_id: templateId,
-        month: 7,
-        year: 2026,
-        description: '',
-      }),
-    );
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: owner.id,
+      template_id: templateId,
+      month: 7,
+      year: 2026,
+    });
 
-    await ok(
-      db.admin.from('transaction').insert({
-        id: transactionId,
-        budget_id: budgetId,
-        name: 'Original',
-        amount: 'ciphertext',
-        kind: 'expense',
-        transaction_date: '2026-07-15',
-      }),
-    );
-    await ok(
-      db.admin.from('budget_line').insert({
-        id: budgetLineId,
-        budget_id: budgetId,
-        name: 'Original',
-        amount: 'ciphertext',
-        kind: 'expense',
-        recurrence: 'one_off',
-      }),
-    );
-    await ok(
-      db.admin.from('template_line').insert({
-        id: templateLineId,
-        template_id: templateId,
-        name: 'Original',
-        amount: 'ciphertext',
-        kind: 'expense',
-        recurrence: 'one_off',
-      }),
-    );
+    await db.insert('transaction', {
+      id: transactionId,
+      budget_id: budgetId,
+      name: 'Original',
+      amount: 'ciphertext',
+      kind: 'expense',
+      transaction_date: '2026-07-15',
+    });
+    await db.insert('budget_line', {
+      id: budgetLineId,
+      budget_id: budgetId,
+      name: 'Original',
+      amount: 'ciphertext',
+      kind: 'expense',
+      recurrence: 'one_off',
+    });
+    await db.insert('template_line', {
+      id: templateLineId,
+      template_id: templateId,
+      name: 'Original',
+      amount: 'ciphertext',
+      kind: 'expense',
+      recurrence: 'one_off',
+    });
   });
 
   beforeEach(async () => {

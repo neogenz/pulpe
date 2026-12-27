@@ -1,5 +1,4 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 
 import type { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
@@ -231,15 +230,15 @@ describe('EditTemplateLinesTool', () => {
         },
         user,
       ),
-    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
+    ).rejects.toMatchObject({ code: 'ERR_VALIDATION_FAILED' });
     expect(editLines).not.toHaveBeenCalled();
   });
 
   it('refuses the same forecast twice in update and writes nothing', async () => {
     const { tool, editLines } = setup();
 
-    const failure = await tool
-      .execute(
+    await expect(
+      tool.execute(
         {
           templateId: TEMPLATE,
           scope: 'template_only',
@@ -249,11 +248,11 @@ describe('EditTemplateLinesTool', () => {
           ],
         },
         user,
-      )
-      .catch((e) => e);
-
-    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
-    expect(failure.message).toContain('une seule opération par prévision');
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      message: expect.stringContaining('une seule opération par prévision'),
+    });
     expect(editLines).not.toHaveBeenCalled();
   });
 
@@ -270,7 +269,7 @@ describe('EditTemplateLinesTool', () => {
         },
         user,
       ),
-    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
+    ).rejects.toMatchObject({ code: 'ERR_VALIDATION_FAILED' });
     expect(editLines).not.toHaveBeenCalled();
   });
 

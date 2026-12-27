@@ -1,7 +1,7 @@
 import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { type ExecutionContext } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ClsService } from 'nestjs-cls';
 import { AuthGuard } from './auth.guard';
@@ -25,7 +25,6 @@ import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.
 describe('AuthGuard', () => {
   let authGuard: AuthGuard;
   let _supabaseService: SupabaseService;
-  let _reflector: Reflector;
   let mockSupabaseClient: MockSupabaseClient;
   let createAuthenticatedClient: ReturnType<typeof mock>;
   let clsSet: ReturnType<typeof mock>;
@@ -89,21 +88,18 @@ describe('AuthGuard', () => {
 
     authGuard = module.get<AuthGuard>(AuthGuard);
     _supabaseService = module.get<SupabaseService>(SupabaseService);
-    _reflector = module.get<Reflector>(Reflector);
   });
 
-  const createMockExecutionContext = (
+  const createRequest = (
     authorization?: string,
-  ): ExecutionContext =>
+  ): { headers: Record<string, unknown>; user?: AuthenticatedUser } => ({
+    headers: { authorization, 'x-client-key': 'ab'.repeat(32) },
+  });
+
+  /** Hands out the same request each time: the guard writes the user on it. */
+  const createMockExecutionContext = (request: object): ExecutionContext =>
     ({
-      switchToHttp: () => ({
-        getRequest: () => ({
-          headers: {
-            authorization,
-            'x-client-key': 'ab'.repeat(32),
-          },
-        }),
-      }),
+      switchToHttp: () => ({ getRequest: () => request }),
       getHandler: () => ({}),
       getClass: () => ({}),
     }) as ExecutionContext;
@@ -112,7 +108,9 @@ describe('AuthGuard', () => {
     it('should return true for valid authentication token', async () => {
       // Arrange
       const mockUser = createMockAuthenticatedUser();
-      const mockContext = createMockExecutionContext('Bearer valid-token');
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer valid-token'),
+      );
 
       // Set up the auth.getUser mock to return the user
       mockSupabaseClient.setMockData(mockUser).setMockError(null);
@@ -126,7 +124,7 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when no authorization header', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext();
+      const mockContext = createMockExecutionContext(createRequest());
 
       // Act & Assert
       await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
@@ -136,7 +134,9 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when no token in header', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext('Invalid header format');
+      const mockContext = createMockExecutionContext(
+        createRequest('Invalid header format'),
+      );
 
       // Act & Assert
       await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
@@ -148,7 +148,9 @@ describe('AuthGuard', () => {
       const b64 = (o: unknown) =>
         Buffer.from(JSON.stringify(o)).toString('base64url');
       const agentToken = `${b64({ alg: 'HS256' })}.${b64({ sub: MOCK_USER_ID, client_id: 'chatgpt' })}.sig`;
-      const mockContext = createMockExecutionContext(`Bearer ${agentToken}`);
+      const mockContext = createMockExecutionContext(
+        createRequest(`Bearer ${agentToken}`),
+      );
 
       await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
         code: 'ERR_AUTH_TOKEN_INVALID',
@@ -157,7 +159,9 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when Bearer prefix missing', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext('token-without-bearer');
+      const mockContext = createMockExecutionContext(
+        createRequest('token-without-bearer'),
+      );
 
       // Act & Assert
       await expect(authGuard.canActivate(mockContext)).rejects.toMatchObject({
@@ -167,7 +171,9 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when user not found', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext('Bearer invalid-token');
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer invalid-token'),
+      );
 
       mockSupabaseClient.setMockData(null).setMockError(null);
 
@@ -179,7 +185,9 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when Supabase returns error', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext('Bearer expired-token');
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer expired-token'),
+      );
 
       mockSupabaseClient
         .setMockData(null)
@@ -193,7 +201,9 @@ describe('AuthGuard', () => {
 
     it('should handle unexpected errors during authentication', async () => {
       // Arrange
-      const mockContext = createMockExecutionContext('Bearer valid-token');
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer valid-token'),
+      );
 
       // Mock the auth.getUser to throw an error
       const originalGetUser = mockSupabaseClient.auth.getUser;
@@ -214,17 +224,8 @@ describe('AuthGuard', () => {
       const mockUser = createMockAuthenticatedUser({
         accessToken: 'valid-token',
       });
-      const mockRequest = {
-        headers: {
-          authorization: 'Bearer valid-token',
-          'x-client-key': 'ab'.repeat(32),
-        },
-      };
-      const mockContext = {
-        switchToHttp: () => ({ getRequest: () => mockRequest }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      const mockRequest = createRequest('Bearer valid-token');
+      const mockContext = createMockExecutionContext(mockRequest);
 
       // Set up the auth mock to return a user in the expected format
       mockSupabaseClient
@@ -243,9 +244,7 @@ describe('AuthGuard', () => {
 
       // Assert
       expect(result).toBe(true);
-      expect(
-        (mockRequest as typeof mockRequest & { user: unknown }).user,
-      ).toEqual(mockUser);
+      expect(mockRequest.user).toEqual(mockUser);
       expect(clsSet.mock.calls).toEqual([
         ['user', mockUser],
         ['supabase', mockSupabaseClient],
@@ -265,17 +264,8 @@ describe('AuthGuard', () => {
           return { data: { user: answer.data }, error: answer.error };
         });
         mockSupabaseClient.auth.getUser = getUser as any;
-        const request = {
-          headers: {
-            authorization: 'Bearer valid-token',
-            'x-client-key': 'ab'.repeat(32),
-          },
-        };
-        const context = {
-          switchToHttp: () => ({ getRequest: () => request }),
-          getHandler: () => ({}),
-          getClass: () => ({}),
-        } as ExecutionContext;
+        const request = createRequest('Bearer valid-token');
+        const context = createMockExecutionContext(request);
 
         // What UserThrottlerGuard does before AuthGuard runs.
         await resolveRequestUser(request as any, _supabaseService).catch(
@@ -291,17 +281,8 @@ describe('AuthGuard', () => {
     // The guard already loads user_metadata for every request. Carrying the pay
     // day here is what lets downstream code stop re-asking GoTrue for it.
     it('should carry a clamped payDayOfMonth and the raw currency from the user metadata', async () => {
-      const mockRequest = {
-        headers: {
-          authorization: 'Bearer valid-token',
-          'x-client-key': 'ab'.repeat(32),
-        },
-      };
-      const mockContext = {
-        switchToHttp: () => ({ getRequest: () => mockRequest }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      const mockRequest = createRequest('Bearer valid-token');
+      const mockContext = createMockExecutionContext(mockRequest);
 
       mockSupabaseClient
         .setMockData({
@@ -313,23 +294,15 @@ describe('AuthGuard', () => {
 
       await authGuard.canActivate(mockContext);
 
-      expect(
-        (mockRequest as typeof mockRequest & { user: AuthenticatedUser }).user,
-      ).toMatchObject({ payDayOfMonth: PAY_DAY_MAX, currency: 'EUR' });
+      expect(mockRequest.user).toMatchObject({
+        payDayOfMonth: PAY_DAY_MAX,
+        currency: 'EUR',
+      });
     });
 
     it('should carry a null payDayOfMonth when the metadata holds none', async () => {
-      const mockRequest = {
-        headers: {
-          authorization: 'Bearer valid-token',
-          'x-client-key': 'ab'.repeat(32),
-        },
-      };
-      const mockContext = {
-        switchToHttp: () => ({ getRequest: () => mockRequest }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      const mockRequest = createRequest('Bearer valid-token');
+      const mockContext = createMockExecutionContext(mockRequest);
 
       mockSupabaseClient
         .setMockData({
@@ -341,25 +314,14 @@ describe('AuthGuard', () => {
 
       await authGuard.canActivate(mockContext);
 
-      expect(
-        (mockRequest as typeof mockRequest & { user: AuthenticatedUser }).user
-          .payDayOfMonth,
-      ).toBeNull();
+      expect(mockRequest.user?.payDayOfMonth).toBeNull();
     });
 
     it('should answer Unauthorized when the Supabase client cannot be built', async () => {
       // Arrange
-      const mockRequest = {
-        headers: {
-          authorization: 'Bearer valid-token',
-          'x-client-key': 'ab'.repeat(32),
-        },
-      };
-      const mockContext = {
-        switchToHttp: () => ({ getRequest: () => mockRequest }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer valid-token'),
+      );
 
       // Mock createAuthenticatedClient to throw
       const module: TestingModule = await Test.createTestingModule({
@@ -402,17 +364,9 @@ describe('AuthGuard', () => {
 
     it('should throw BusinessException when user account is scheduled for deletion', async () => {
       // Arrange
-      const mockRequest = {
-        headers: {
-          authorization: 'Bearer valid-token',
-          'x-client-key': 'ab'.repeat(32),
-        },
-      };
-      const mockContext = {
-        switchToHttp: () => ({ getRequest: () => mockRequest }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer valid-token'),
+      );
 
       // Set up the auth mock to return a server-owned deletion claim.
       mockSupabaseClient
@@ -436,7 +390,9 @@ describe('AuthGuard', () => {
     });
 
     it('should ignore a client-owned scheduledDeletionAt claim', async () => {
-      const mockContext = createMockExecutionContext('Bearer valid-token');
+      const mockContext = createMockExecutionContext(
+        createRequest('Bearer valid-token'),
+      );
       mockSupabaseClient
         .setMockData({
           id: 'active-user',
@@ -464,13 +420,7 @@ describe('AuthGuard', () => {
         headers['x-client-key'] = clientKeyHeader;
       }
 
-      return {
-        switchToHttp: () => ({
-          getRequest: () => ({ headers, ip: '127.0.0.1', method }),
-        }),
-        getHandler: () => ({}),
-        getClass: () => ({}),
-      } as ExecutionContext;
+      return createMockExecutionContext({ headers, ip: '127.0.0.1', method });
     };
 
     it('should reject request when X-Client-Key header is missing', async () => {
@@ -548,7 +498,7 @@ describe('AuthGuard', () => {
           createContextWithClientKey('ab'.repeat(32), 'DELETE'),
         ),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+        code: 'ERR_ENCRYPTION_KEY_CHECK_FAILED',
       });
       expect(ensureDekFor.mock.calls).toMatchObject([
         [{ id: mockUser.id, clientKey: Buffer.alloc(32) }],

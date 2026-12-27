@@ -102,7 +102,7 @@ export class BulkTemplateLineOperationsUseCase {
       ? await this.fetchPropagationBudgets(
           templateId,
           user.id,
-          user.payDayOfMonth ?? null,
+          user.payDayOfMonth,
           range,
         )
       : [];

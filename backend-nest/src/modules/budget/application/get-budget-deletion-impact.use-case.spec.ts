@@ -38,18 +38,6 @@ function budgetAt(month: number, year: number): Budget {
   return aBudget({ month, year, description: 'Budget' });
 }
 
-async function businessError(
-  run: () => Promise<unknown>,
-): Promise<BusinessException> {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof BusinessException) return error;
-    throw error;
-  }
-  throw new Error('expected a BusinessException');
-}
-
 function build() {
   const mockRepo = {
     fetchBudgetById: mock().mockResolvedValue(budgetAt(11, 2026)),
@@ -93,15 +81,30 @@ describe('GetBudgetDeletionImpactUseCase', () => {
     const { mockRepo, useCase } = build();
     mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(10, 2026));
 
-    const error = await businessError(() => useCase.execute('budget-1', user));
+    const error = await useCase.execute('budget-1', user).catch((e) => e);
 
-    expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE.code);
-    expect(error.getStatus()).toBe(409);
+    expect(error).toMatchObject({
+      code: 'ERR_BUDGET_NOT_DELETABLE',
+      status: 409,
+    });
     expect(error.loggingContext).toEqual({
       operation: 'budget.deletionImpact',
       entityId: 'budget-1',
     });
     expect(mockRepo.fetchDeletionLinkRows).not.toHaveBeenCalled();
+  });
+
+  it('follows the pay day: on 26 October with pay day 25, November is live and December is not', async () => {
+    const { mockRepo, useCase } = build();
+    const payDay25 = { ...user, payDayOfMonth: 25 };
+    setSystemTime(new Date('2026-10-26T10:00:00Z'));
+
+    await expect(useCase.execute('budget-1', payDay25)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_NOT_DELETABLE',
+    });
+
+    mockRepo.fetchBudgetById.mockResolvedValue(budgetAt(12, 2026));
+    await expect(useCase.execute('budget-1', payDay25)).resolves.toBeDefined();
   });
 
   it('propagates the 404 of an unknown or foreign id', async () => {
@@ -112,10 +115,10 @@ describe('GetBudgetDeletionImpactUseCase', () => {
       }),
     );
 
-    const error = await businessError(() => useCase.execute('budget-1', user));
-
-    expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code);
-    expect(error.getStatus()).toBe(404);
+    await expect(useCase.execute('budget-1', user)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_NOT_FOUND',
+      status: 404,
+    });
     expect(mockRepo.fetchDeletionLinkRows).not.toHaveBeenCalled();
   });
 });

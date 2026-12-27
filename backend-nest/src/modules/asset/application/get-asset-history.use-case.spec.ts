@@ -8,7 +8,6 @@ import {
   type Mock,
   mock,
 } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import {
@@ -234,7 +233,7 @@ describe('GetAssetHistoryUseCase', () => {
     repo.findSnapshots = async () => [];
 
     await expect(read()).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
   });
 
@@ -245,7 +244,7 @@ describe('GetAssetHistoryUseCase', () => {
     assets = [asset(overrides)];
 
     await expect(read()).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(findMovementsSince).not.toHaveBeenCalled();
   });

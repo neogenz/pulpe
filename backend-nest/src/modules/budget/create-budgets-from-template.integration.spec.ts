@@ -20,21 +20,19 @@ describeWithDatabase('create_budgets_from_template (RPC integration)', (db) => {
 
     const templateId = crypto.randomUUID();
     const goalId = crypto.randomUUID();
-    await db.admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'T',
-      is_default: false,
     });
-    await db.admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: user.id,
       name: 'Voiture',
       target_amount: 'enc',
       target_date: '2099-12-01',
-      status: 'ACTIVE',
     });
-    await db.admin.from('template_line').insert([
+    await db.insert('template_line', [
       {
         template_id: templateId,
         name: 'Loyer',
@@ -115,12 +113,11 @@ describeWithDatabase('create_budgets_from_template (RPC integration)', (db) => {
 
   it('creates nothing when one of the periods already has a budget', async () => {
     const user = await makeUserWithTemplate();
-    await db.admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       user_id: user.id,
       template_id: user.templateId,
       month: 6,
       year: 2098,
-      description: '',
     });
 
     const { error } = await user.client.rpc('create_budgets_from_template', {

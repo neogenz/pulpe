@@ -118,32 +118,32 @@ function build(futureBudgets = [{ id: 'budget-1', month: 6, year: 2026 }]) {
 }
 
 describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
+  const payload: TemplateLinesBulkOperations = {
+    update: [
+      {
+        id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+        name: 'Updated Salaire',
+        amount: 5500,
+        kind: 'income',
+        recurrence: 'fixed',
+        description: '',
+      },
+    ],
+    create: [
+      {
+        name: 'New Ligne',
+        amount: 200,
+        kind: 'expense',
+        recurrence: 'one_off',
+        description: '',
+      },
+    ],
+    delete: [],
+    propagateToBudgets: true,
+  };
+
   it('writes every update and creation in one RPC', async () => {
     const { mockRepo, mockCurrency, bulk } = build();
-
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
 
     await bulk(payload);
 
@@ -159,30 +159,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
     mockRepo.bulkApplyTemplateLineOperations.mockRejectedValueOnce(rpcError);
 
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
-
     await expect(bulk(payload)).rejects.toThrow(
       'RPC apply_template_line_operations_with_tags failed',
     );
@@ -191,30 +167,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
 
   it('returns updated and created entities from the atomic bulk RPC result', async () => {
     const { bulk } = build();
-
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
 
     const result = await bulk(payload);
 

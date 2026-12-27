@@ -25,13 +25,12 @@ describeWithDatabase(
       const adjustedLineId = crypto.randomUUID();
 
       // Seed via service role (bypass RLS).
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: userA.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('template_line').insert({
+      await db.insert('template_line', {
         id: templateLineId,
         template_id: templateId,
         name: 'Épargne',
@@ -39,23 +38,21 @@ describeWithDatabase(
         kind: 'saving',
         recurrence: 'fixed',
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: userA.id,
         name: 'Maison',
         target_amount: 'enc',
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       });
-      await db.admin.from('monthly_budget').insert({
+      await db.insert('monthly_budget', {
         id: budgetId,
         user_id: userA.id,
         template_id: templateId,
         month: 1,
         year: 2099,
-        description: '',
       });
-      await db.admin.from('budget_line').insert([
+      await db.insert('budget_line', [
         {
           id: autoLineId,
           budget_id: budgetId,
@@ -152,20 +149,18 @@ describeWithDatabase(
       const replacementTagId = crypto.randomUUID();
       const foreignTagId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'Atomic template',
-        is_default: false,
       });
-      await db.admin.from('savings_goal').insert([
+      await db.insert('savings_goal', [
         {
           id: originalGoalId,
           user_id: user.id,
           name: 'Original goal',
           target_amount: 'enc',
           target_date: '2099-12-01',
-          status: 'ACTIVE',
         },
         {
           id: replacementGoalId,
@@ -173,10 +168,9 @@ describeWithDatabase(
           name: 'Replacement goal',
           target_amount: 'enc',
           target_date: '2099-12-01',
-          status: 'ACTIVE',
         },
       ]);
-      await db.admin.from('tag').insert([
+      await db.insert('tag', [
         { id: originalTagId, user_id: user.id, name: 'Original tag' },
         { id: replacementTagId, user_id: user.id, name: 'Replacement tag' },
         {
@@ -185,7 +179,7 @@ describeWithDatabase(
           name: 'Foreign tag',
         },
       ]);
-      await db.admin.from('template_line').insert([
+      await db.insert('template_line', [
         {
           id: updatedTemplateLineId,
           template_id: templateId,
@@ -204,15 +198,14 @@ describeWithDatabase(
           recurrence: 'fixed',
         },
       ]);
-      await db.admin.from('monthly_budget').insert({
+      await db.insert('monthly_budget', {
         id: budgetId,
         user_id: user.id,
         template_id: templateId,
         month: 8,
         year: 2099,
-        description: '',
       });
-      await db.admin.from('budget_line').insert([
+      await db.insert('budget_line', [
         {
           id: updatedBudgetLineId,
           budget_id: budgetId,
@@ -235,11 +228,11 @@ describeWithDatabase(
           is_manually_adjusted: false,
         },
       ]);
-      await db.admin.from('template_line_tag').insert({
+      await db.insert('template_line_tag', {
         template_line_id: updatedTemplateLineId,
         tag_id: originalTagId,
       });
-      await db.admin.from('budget_line_tag').insert({
+      await db.insert('budget_line_tag', {
         budget_line_id: updatedBudgetLineId,
         tag_id: originalTagId,
       });
@@ -374,71 +367,56 @@ describeWithDatabase(
       const vicTemplateLineId = crypto.randomUUID();
       const vicLineId = crypto.randomUUID();
 
-      const { error: templateSeedError } = await db.admin
-        .from('template')
-        .insert([
-          {
-            id: atkTemplateId,
-            user_id: attacker.id,
-            name: 'atk',
-            is_default: false,
-          },
-          {
-            id: vicTemplateId,
-            user_id: victim.id,
-            name: 'vic',
-            is_default: false,
-          },
-        ]);
-      expect(templateSeedError).toBeNull();
-
-      const { error: templateLineSeedError } = await db.admin
-        .from('template_line')
-        .insert([
-          {
-            id: atkLineId,
-            template_id: atkTemplateId,
-            name: 'x',
-            amount: 'enc',
-            kind: 'saving',
-            recurrence: 'fixed',
-          },
-          {
-            id: vicTemplateLineId,
-            template_id: vicTemplateId,
-            name: 'victim source line',
-            amount: 'enc',
-            kind: 'saving',
-            recurrence: 'fixed',
-          },
-        ]);
-      expect(templateLineSeedError).toBeNull();
-
-      const { error: budgetSeedError } = await db.admin
-        .from('monthly_budget')
-        .insert({
-          id: vicBudgetId,
+      await db.insert('template', [
+        {
+          id: atkTemplateId,
+          user_id: attacker.id,
+          name: 'atk',
+        },
+        {
+          id: vicTemplateId,
           user_id: victim.id,
-          template_id: vicTemplateId,
-          month: 2,
-          year: 2099,
-          description: '',
-        });
-      expect(budgetSeedError).toBeNull();
+          name: 'vic',
+        },
+      ]);
 
-      const { error: budgetLineSeedError } = await db.admin
-        .from('budget_line')
-        .insert({
-          id: vicLineId,
-          budget_id: vicBudgetId,
-          template_line_id: vicTemplateLineId,
-          name: 'victim line',
+      await db.insert('template_line', [
+        {
+          id: atkLineId,
+          template_id: atkTemplateId,
+          name: 'x',
           amount: 'enc',
           kind: 'saving',
           recurrence: 'fixed',
-          is_manually_adjusted: false,
-        });
-      expect(budgetLineSeedError).toBeNull();
+        },
+        {
+          id: vicTemplateLineId,
+          template_id: vicTemplateId,
+          name: 'victim source line',
+          amount: 'enc',
+          kind: 'saving',
+          recurrence: 'fixed',
+        },
+      ]);
+
+      await db.insert('monthly_budget', {
+        id: vicBudgetId,
+        user_id: victim.id,
+        template_id: vicTemplateId,
+        month: 2,
+        year: 2099,
+      });
+
+      await db.insert('budget_line', {
+        id: vicLineId,
+        budget_id: vicBudgetId,
+        template_line_id: vicTemplateLineId,
+        name: 'victim line',
+        amount: 'enc',
+        kind: 'saving',
+        recurrence: 'fixed',
+        is_manually_adjusted: false,
+      });
 
       const { error } = await attacker.client.rpc(
         'apply_template_line_operations_with_tags',
@@ -466,13 +444,12 @@ describeWithDatabase(
       const budgetId = crypto.randomUUID();
       const foreignGoalId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: attacker.id,
         name: 'atk',
-        is_default: false,
       });
-      await db.admin.from('template_line').insert({
+      await db.insert('template_line', {
         id: templateLineId,
         template_id: templateId,
         name: 'Épargne',
@@ -480,21 +457,19 @@ describeWithDatabase(
         kind: 'saving',
         recurrence: 'fixed',
       });
-      await db.admin.from('monthly_budget').insert({
+      await db.insert('monthly_budget', {
         id: budgetId,
         user_id: attacker.id,
         template_id: templateId,
         month: 5,
         year: 2099,
-        description: '',
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: foreignGoalId,
         user_id: victim.id,
         name: 'Victim goal',
         target_amount: 'enc',
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       });
 
       const { error } = await attacker.client.rpc(
@@ -522,21 +497,19 @@ describeWithDatabase(
       const templateLineId = crypto.randomUUID();
       const goalId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: userA.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: userA.id,
         name: 'Voiture',
         target_amount: 'enc',
         target_date: '2099-12-01',
-        status: 'ACTIVE',
       });
-      await db.admin.from('template_line').insert({
+      await db.insert('template_line', {
         id: templateLineId,
         template_id: templateId,
         name: 'Épargne',
@@ -579,13 +552,13 @@ describeWithDatabase(
       const existingTargetLineId = crypto.randomUUID();
       const existingAfterLineId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'Mois type',
         is_default: true,
       });
-      await db.admin.from('savings_goal').insert([
+      await db.insert('savings_goal', [
         {
           id: goalAId,
           user_id: user.id,
@@ -603,14 +576,13 @@ describeWithDatabase(
           status: 'ACTIVE',
         },
       ]);
-      await db.admin.from('monthly_budget').insert([
+      await db.insert('monthly_budget', [
         {
           id: beforeBudgetId,
           user_id: user.id,
           template_id: templateId,
           month: 1,
           year: 2099,
-          description: '',
         },
         {
           id: targetBudgetId,
@@ -618,7 +590,6 @@ describeWithDatabase(
           template_id: templateId,
           month: 2,
           year: 2099,
-          description: '',
         },
         {
           id: afterBudgetId,
@@ -626,10 +597,9 @@ describeWithDatabase(
           template_id: templateId,
           month: 3,
           year: 2099,
-          description: '',
         },
       ]);
-      await db.admin.from('template_line').insert({
+      await db.insert('template_line', {
         id: existingLineId,
         template_id: templateId,
         name: 'Existing',
@@ -637,7 +607,8 @@ describeWithDatabase(
         kind: 'saving',
         recurrence: 'fixed',
       });
-      await db.admin.from('budget_line').insert(
+      await db.insert(
+        'budget_line',
         [
           [existingBeforeLineId, beforeBudgetId],
           [existingTargetLineId, targetBudgetId],
@@ -754,13 +725,12 @@ describeWithDatabase(
       const activeLineId = crypto.randomUUID();
       const unlinkedLineId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('savings_goal').insert([
+      await db.insert('savings_goal', [
         {
           id: pausedGoalId,
           user_id: user.id,
@@ -786,7 +756,7 @@ describeWithDatabase(
           status: 'ACTIVE',
         },
       ]);
-      await db.admin.from('template_line').insert([
+      await db.insert('template_line', [
         {
           id: pausedLineId,
           template_id: templateId,
@@ -887,13 +857,13 @@ describeWithDatabase(
       const linkedLineId = crypto.randomUUID();
       const unlinkedLineId = crypto.randomUUID();
 
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateId,
         user_id: user.id,
         name: 'Mois type',
         is_default: true,
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: user.id,
         name: 'Canapé',
@@ -901,9 +871,8 @@ describeWithDatabase(
         // Still ACTIVE — an overdue goal never leaves ACTIVE (docs/SAVINGS.md §6),
         // so the status predicate alone cannot stop the generation.
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       });
-      await db.admin.from('template_line').insert([
+      await db.insert('template_line', [
         {
           id: linkedLineId,
           template_id: templateId,
@@ -980,13 +949,12 @@ describeWithDatabase(
       const user = await db.user();
 
       const goalId = crypto.randomUUID();
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalId,
         user_id: user.id,
         name: 'Voiture',
         target_amount: 'enc',
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       });
 
       const { data, error } = await user.client.rpc(
@@ -1028,13 +996,12 @@ describeWithDatabase(
       const victim = await db.user();
 
       const foreignGoalId = crypto.randomUUID();
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: foreignGoalId,
         user_id: victim.id,
         name: 'Victim goal',
         target_amount: 'enc',
         target_date: '2099-01-01',
-        status: 'ACTIVE',
       });
 
       const { error } = await attacker.client.rpc(

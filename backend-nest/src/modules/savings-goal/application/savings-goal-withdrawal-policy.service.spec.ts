@@ -133,8 +133,7 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
           write,
         }),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
-          .code,
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
       });
       expect(write).not.toHaveBeenCalled();
     });
@@ -167,8 +166,7 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
           write,
         }),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
-          .code,
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
       });
       expect(write).not.toHaveBeenCalled();
     });
@@ -244,7 +242,7 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
           write,
         }),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT.code,
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_CONFLICT',
       });
       expect(write).toHaveBeenCalledTimes(2);
     });
@@ -265,8 +263,7 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
           write,
         }),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
-          .code,
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
       });
       expect(write).toHaveBeenCalledTimes(1);
     });

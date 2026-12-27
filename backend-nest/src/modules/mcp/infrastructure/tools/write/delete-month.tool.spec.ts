@@ -128,7 +128,7 @@ describe('DeleteMonthTool', () => {
     await expect(
       tool.execute({ month: 3, year: 2027, confirmLinks: true }, user),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code,
+      code: 'ERR_BUDGET_NOT_FOUND',
       status: 404,
     });
     expect(getImpact).not.toHaveBeenCalled();

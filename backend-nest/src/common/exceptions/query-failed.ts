@@ -6,8 +6,8 @@ export interface LoggingContext extends Record<string, unknown> {
 }
 
 /**
- * A query the database refused, or answered without the expected row (`error`
- * is then null). Only `details` reach the client.
+ * A query the database refused, or an insert or RPC that came back without its
+ * row (`error` is then null). Only `details` reach the client.
  */
 export const queryFailed = (
   definition: ErrorDefinition,

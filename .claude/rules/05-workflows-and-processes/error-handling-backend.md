@@ -17,8 +17,8 @@ paths:
 
 | Situation | Throw |
 |-----------|-------|
-| The database refused a query, or answered without the expected row | `queryFailed(definition, error, { operation, entityId }, details?)` |
-| A business rule refuses, or something else failed | `new BusinessException(definition, details?, loggingContext?, { cause })` |
+| The database refused a query, or an insert or RPC came back without its row | `queryFailed(definition, error, { operation, entityId }, details?)` |
+| A business rule refuses, no row has this id (read or updated), or something else failed | `new BusinessException(definition, details?, loggingContext?, { cause })` |
 
 Never throw `BadRequestException`, `NotFoundException` or another Nest exception: clients branch on `code`.
 
@@ -29,25 +29,22 @@ Never throw `BadRequestException`, `NotFoundException` or another Nest exception
 
 ## Reading a row
 
-A database failure is not a "not found": the first is a 500 that raises an alert, the second a 404.
+A database failure is not a "not found": the first is a 500 that raises an alert, the second a 404. `requireRow` (`@common/exceptions/require-row`) throws one or the other.
 
 ```typescript
-const { data, error } = await this.supabaseProvider.client
+const answer = await this.supabaseProvider.client
   .from('monthly_budget')
   .select('*')
   .eq('id', id)
   .maybeSingle();
-
-if (error) {
-  throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
-    operation: 'budget.findById',
-    entityId: id,
-  });
-}
-if (!data) {
-  throw new BusinessException(ERROR_DEFINITIONS.BUDGET_NOT_FOUND, { id });
-}
+const row = requireRow(answer, id, {
+  failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+  missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+  operation: 'getBudget',
+});
 ```
+
+Updates, whose refusals have their own codes, and `.single()` reads, where a missing row is itself an error, keep their checks by hand.
 
 Every id in a route takes `ParseUUIDPipe`. Without it a malformed id reaches Postgres, which refuses it (`22P02`), and the client gets a 500 for its own mistake.
 

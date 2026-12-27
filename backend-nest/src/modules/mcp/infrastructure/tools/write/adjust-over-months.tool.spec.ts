@@ -1,5 +1,4 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 
 import type {
@@ -107,17 +106,20 @@ describe('AdjustOverMonthsTool', () => {
   it('refuses an until before the start or more than 12 months away', async () => {
     const { tool, execute } = setup();
 
-    const refuse = (until: { month: number; year: number }) =>
-      tool.execute({ ...base, until }, user).catch((e) => e);
-    const inverted = await refuse({ month: 2, year: 2027 });
-    const tooWide = await refuse({ month: 3, year: 2028 });
-
-    expect(inverted.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
-    expect(inverted.message).toStartWith(
-      'until (2/2027) précède le mois de départ (3/2027)',
-    );
-    expect(tooWide.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
-    expect(tooWide.message).toContain('11 mois plus tard (12 mois au plus');
+    await expect(
+      tool.execute({ ...base, until: { month: 2, year: 2027 } }, user),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      message: expect.stringMatching(
+        /^until \(2\/2027\) précède le mois de départ \(3\/2027\)/,
+      ),
+    });
+    await expect(
+      tool.execute({ ...base, until: { month: 3, year: 2028 } }, user),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      message: expect.stringContaining('11 mois plus tard (12 mois au plus'),
+    });
     expect(execute).not.toHaveBeenCalled();
   });
 

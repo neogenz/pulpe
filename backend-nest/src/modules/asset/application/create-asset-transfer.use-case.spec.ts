@@ -8,7 +8,6 @@ import {
   setSystemTime,
 } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { CreateAssetTransferUseCase } from './create-asset-transfer.use-case';
@@ -56,7 +55,7 @@ function setup() {
 }
 
 const refused = {
-  code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+  code: 'ERR_BUSINESS_RULE_VIOLATION',
 };
 
 describe('CreateAssetTransferUseCase', () => {

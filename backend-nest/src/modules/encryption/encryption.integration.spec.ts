@@ -47,21 +47,19 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
   async function seedBudget(userId: string, month: number) {
     const templateId = randomUUID();
     const budgetId = randomUUID();
-    await ok(
-      db.admin
-        .from('template')
-        .insert({ id: templateId, user_id: userId, name: 'Encryption' }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: userId,
-        template_id: templateId,
-        month,
-        year: 2026,
-        description: 'Encryption',
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: userId,
+      name: 'Encryption',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: userId,
+      template_id: templateId,
+      month,
+      year: 2026,
+      description: 'Encryption',
+    });
     return { templateId, budgetId };
   }
 
@@ -72,7 +70,6 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     amount,
     kind: 'expense' as const,
     recurrence: 'fixed' as const,
-    is_manually_adjusted: false,
   });
 
   async function amountOf(
@@ -143,54 +140,43 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
       monthlyBudget: encryptionService.encryptAmount(250, oldDek),
     };
 
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(lineOf(budgetLineId, budgetId, oldEncrypted.budgetLine)),
+    await db.insert(
+      'budget_line',
+      lineOf(budgetLineId, budgetId, oldEncrypted.budgetLine),
     );
 
-    await ok(
-      db.admin.from('transaction').insert({
-        id: transactionId,
-        budget_id: budgetId,
-        name: 'Transaction',
-        amount: oldEncrypted.transaction,
-        kind: 'expense',
-        transaction_date: '2026-02-15',
-      }),
-    );
+    await db.insert('transaction', {
+      id: transactionId,
+      budget_id: budgetId,
+      name: 'Transaction',
+      amount: oldEncrypted.transaction,
+      kind: 'expense',
+      transaction_date: '2026-02-15',
+    });
 
-    await ok(
-      db.admin.from('template_line').insert({
-        id: templateLineId,
-        template_id: templateId,
-        name: 'Template line',
-        amount: oldEncrypted.templateLine,
-        kind: 'expense',
-        recurrence: 'one_off',
-      }),
-    );
+    await db.insert('template_line', {
+      id: templateLineId,
+      template_id: templateId,
+      name: 'Template line',
+      amount: oldEncrypted.templateLine,
+      kind: 'expense',
+      recurrence: 'one_off',
+    });
 
-    await ok(
-      db.admin.from('savings_goal').insert({
-        id: savingsGoalId,
-        user_id: userId,
-        name: 'Savings goal',
-        status: 'ACTIVE',
-        target_amount: oldEncrypted.savingsGoal,
-        target_date: '2026-12-31',
-      }),
-    );
-    await ok(
-      db.admin.from('savings_goal').insert({
-        id: nullableSavingsGoalId,
-        user_id: userId,
-        name: 'Savings goal without target',
-        status: 'ACTIVE',
-        target_amount: null,
-        target_date: '2026-12-31',
-      }),
-    );
+    await db.insert('savings_goal', {
+      id: savingsGoalId,
+      user_id: userId,
+      name: 'Savings goal',
+      target_amount: oldEncrypted.savingsGoal,
+      target_date: '2026-12-31',
+    });
+    await db.insert('savings_goal', {
+      id: nullableSavingsGoalId,
+      user_id: userId,
+      name: 'Savings goal without target',
+      target_amount: null,
+      target_date: '2026-12-31',
+    });
 
     const { data: nullableSavingsGoalBefore } = await db.admin
       .from('savings_goal')
@@ -257,40 +243,35 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     const newClientKey = Buffer.from(NEW_CLIENT_KEY_HEX, 'hex');
     const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
 
-    await db.admin
-      .from('asset_category')
-      .insert({ id: categoryId, user_id: userId, name: 'Prêts' })
-      .throwOnError();
-    await db.admin
-      .from('asset')
-      .insert({
-        id: assetId,
+    await db.insert('asset_category', {
+      id: categoryId,
+      user_id: userId,
+      name: 'Prêts',
+    });
+    await db.insert('asset', {
+      id: assetId,
+      user_id: userId,
+      category_id: categoryId,
+      name: 'Crédit voiture',
+      currency: 'CHF',
+      direction: 'owe',
+    });
+    await db.insert('asset_snapshot', [
+      {
+        id: snapshotIds[0]!,
         user_id: userId,
-        category_id: categoryId,
-        name: 'Crédit voiture',
-        currency: 'CHF',
-        direction: 'owe',
-      })
-      .throwOnError();
-    await db.admin
-      .from('asset_snapshot')
-      .insert([
-        {
-          id: snapshotIds[0]!,
-          user_id: userId,
-          asset_id: assetId,
-          value: encryptionService.encryptAmount(12_000, oldDek),
-          recorded_at: '2026-10-01T00:00:00Z',
-        },
-        {
-          id: snapshotIds[1]!,
-          user_id: userId,
-          asset_id: assetId,
-          value: encryptionService.encryptAmount(-250.75, oldDek),
-          recorded_at: '2026-11-01T00:00:00Z',
-        },
-      ])
-      .throwOnError();
+        asset_id: assetId,
+        value: encryptionService.encryptAmount(12_000, oldDek),
+        recorded_at: '2026-10-01T00:00:00Z',
+      },
+      {
+        id: snapshotIds[1]!,
+        user_id: userId,
+        asset_id: assetId,
+        value: encryptionService.encryptAmount(-250.75, oldDek),
+        recorded_at: '2026-11-01T00:00:00Z',
+      },
+    ]);
 
     const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
     const keyCheck = await encryptionService.reEncryptAllUserData(
@@ -331,48 +312,44 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     const newClientKey = Buffer.from(NEW_CLIENT_KEY_HEX, 'hex');
     const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
 
-    await db.admin
-      .from('asset_category')
-      .insert({ id: categoryId, user_id: userId, name: 'Comptes' })
-      .throwOnError();
-    await db.admin
-      .from('asset')
-      .insert(
-        [
-          [courantId, 'Compte courant'],
-          [revolutId, 'Revolut'],
-          [chantierId, 'Chantier Dupont'],
-        ].map(([id, name]) => ({
-          id: id!,
-          user_id: userId,
-          category_id: categoryId,
-          name: name!,
-          currency: 'CHF',
-          direction: 'own',
-        })),
-      )
-      .throwOnError();
-    await db.admin
-      .from('asset_transfer')
-      .insert([
-        {
-          id: keptTransferId,
-          user_id: userId,
-          from_asset_id: courantId,
-          to_asset_id: revolutId,
-          amount: encryptionService.encryptAmount(600, oldDek),
-          transferred_at: '2026-11-12T08:00:00Z',
-        },
-        {
-          id: orphanTransferId,
-          user_id: userId,
-          from_asset_id: courantId,
-          to_asset_id: chantierId,
-          amount: encryptionService.encryptAmount(3_000.5, oldDek),
-          transferred_at: '2026-11-10T08:00:00Z',
-        },
-      ])
-      .throwOnError();
+    await db.insert('asset_category', {
+      id: categoryId,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert(
+      'asset',
+      [
+        [courantId, 'Compte courant'],
+        [revolutId, 'Revolut'],
+        [chantierId, 'Chantier Dupont'],
+      ].map(([id, name]) => ({
+        id: id!,
+        user_id: userId,
+        category_id: categoryId,
+        name: name!,
+        currency: 'CHF',
+        direction: 'own',
+      })),
+    );
+    await db.insert('asset_transfer', [
+      {
+        id: keptTransferId,
+        user_id: userId,
+        from_asset_id: courantId,
+        to_asset_id: revolutId,
+        amount: encryptionService.encryptAmount(600, oldDek),
+        transferred_at: '2026-11-12T08:00:00Z',
+      },
+      {
+        id: orphanTransferId,
+        user_id: userId,
+        from_asset_id: courantId,
+        to_asset_id: chantierId,
+        amount: encryptionService.encryptAmount(3_000.5, oldDek),
+        transferred_at: '2026-11-10T08:00:00Z',
+      },
+    ]);
     await db.admin
       .from('asset')
       .delete()
@@ -425,22 +402,19 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
     const validEncryptedTx = encryptionService.encryptAmount(222, oldDek);
 
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(lineOf(budgetLineId, budgetId, ciphertextWithWrongKey)),
+    await db.insert(
+      'budget_line',
+      lineOf(budgetLineId, budgetId, ciphertextWithWrongKey),
     );
 
-    await ok(
-      db.admin.from('transaction').insert({
-        id: transactionId,
-        budget_id: budgetId,
-        name: 'Should remain untouched',
-        amount: validEncryptedTx,
-        kind: 'expense',
-        transaction_date: '2026-07-20',
-      }),
-    );
+    await db.insert('transaction', {
+      id: transactionId,
+      budget_id: budgetId,
+      name: 'Should remain untouched',
+      amount: validEncryptedTx,
+      kind: 'expense',
+      transaction_date: '2026-07-20',
+    });
 
     const lineBefore = await amountOf('budget_line', budgetLineId);
     const txBefore = await amountOf('transaction', transactionId);
@@ -476,10 +450,9 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
       oldDek,
     );
 
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(lineOf(budgetLineId, budgetId, encryptedBeforeRecover)),
+    await db.insert(
+      'budget_line',
+      lineOf(budgetLineId, budgetId, encryptedBeforeRecover),
     );
 
     expect(afterSetupState.wrapped_dek).toBeTruthy();
@@ -524,10 +497,9 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
     const encryptedAmount = encryptionService.encryptAmount(89.5, oldDek);
 
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(lineOf(budgetLineId, budgetId, encryptedAmount)),
+    await db.insert(
+      'budget_line',
+      lineOf(budgetLineId, budgetId, encryptedAmount),
     );
 
     const invalidRecoveryKey =
@@ -570,10 +542,9 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     expect(stateBefore.key_check).toBeTruthy();
 
     const encryptedBudgetLine = encryptionService.encryptAmount(42, oldDek);
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(lineOf(budgetLineId, budgetId, encryptedBudgetLine)),
+    await db.insert(
+      'budget_line',
+      lineOf(budgetLineId, budgetId, encryptedBudgetLine),
     );
 
     // Rekey via authenticated client (same path as production)
@@ -618,12 +589,9 @@ describeWithDatabase('Encryption integration (local Supabase)', (db) => {
     const newClientKey = Buffer.from(NEW_CLIENT_KEY_HEX, 'hex');
     const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
     const encryptedAmount = encryptionService.encryptAmount(42, oldDek);
-    await ok(
-      db.admin
-        .from('budget_line')
-        .insert(
-          budgetLineIds.map((id) => lineOf(id, budgetId, encryptedAmount)),
-        ),
+    await db.insert(
+      'budget_line',
+      budgetLineIds.map((id) => lineOf(id, budgetId, encryptedAmount)),
     );
 
     const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);

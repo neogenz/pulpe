@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { RecordAssetSnapshotsUseCase } from './record-asset-snapshots.use-case';
@@ -84,7 +83,7 @@ describe('RecordAssetSnapshotsUseCase', () => {
     );
 
     await expect(result).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_VALUE_INVALID.code,
+      code: 'ERR_ASSET_VALUE_INVALID',
     });
     expect(repo.insertSnapshots).not.toHaveBeenCalled();
   });
@@ -101,7 +100,7 @@ describe('RecordAssetSnapshotsUseCase', () => {
     );
 
     await expect(result).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(repo.insertSnapshots).not.toHaveBeenCalled();
   });

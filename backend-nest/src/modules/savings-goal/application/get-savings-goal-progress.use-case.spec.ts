@@ -3,6 +3,7 @@ import { GetSavingsGoalProgressUseCase } from './get-savings-goal-progress.use-c
 import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import {
+  addMonths,
   getBudgetPeriodForDate,
   periodIndex,
   type LinkedSavingLine,
@@ -17,13 +18,8 @@ import {
 const mockUser = createMockAuthenticatedUser();
 
 const now = new Date();
-const currentIndex = now.getFullYear() * 12 + now.getMonth() + 1;
-
-function period(offset: number): { month: number; year: number } {
-  const index = currentIndex + offset;
-  const year = Math.floor((index - 1) / 12);
-  return { month: index - year * 12, year };
-}
+const currentPeriod = { month: now.getMonth() + 1, year: now.getFullYear() };
+const period = (offset: number) => addMonths(currentPeriod, offset);
 
 const lineAt = (
   offset: number,

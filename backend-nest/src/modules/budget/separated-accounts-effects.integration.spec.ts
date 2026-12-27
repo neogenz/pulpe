@@ -5,7 +5,7 @@
  * with a checked savings line of 500 linked to « Voyage » (CA31).
  */
 import { beforeAll, expect, it } from 'bun:test';
-import { describeWithDatabase, ok } from '@/test/integration-harness';
+import { describeWithDatabase } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -55,98 +55,87 @@ describeWithDatabase('effects of a separated account (PUL-389)', (db) => {
       category_id: ids.category,
       currency: 'CHF',
     };
-    await ok(
-      db.admin
-        .from('asset_category')
-        .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
+    await db.insert('asset_category', {
+      id: ids.category,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert(
+      'asset',
+      [
+        [ids.courant, 'Compte courant', false],
+        [ids.chantier, 'Chantier Dupont', true],
+        [ids.commun, 'Compte commun', true],
+      ].map(([id, name, separated]) => ({
+        ...base,
+        id: id as string,
+        name: name as string,
+        direction: 'own',
+        separated_from_budget: separated as boolean,
+      })),
     );
-    await ok(
-      db.admin.from('asset').insert(
-        [
-          [ids.courant, 'Compte courant', false],
-          [ids.chantier, 'Chantier Dupont', true],
-          [ids.commun, 'Compte commun', true],
-        ].map(([id, name, separated]) => ({
-          ...base,
-          id: id as string,
-          name: name as string,
-          direction: 'own',
-          in_pulpe: false,
-          separated_from_budget: separated as boolean,
-        })),
-      ),
-    );
-    await ok(
-      db.admin.from('asset_snapshot').insert(
-        [
-          [ids.courant, 5000],
-          [ids.chantier, 20000],
-          [ids.commun, 4000],
-        ].map(([assetId, value]) => ({
-          user_id: userId,
-          asset_id: assetId as string,
-          value: `enc:${value}`,
-          recorded_at: twoDaysAgo,
-        })),
-      ),
-    );
-    await ok(
-      db.admin
-        .from('template')
-        .insert({ id: ids.template, user_id: userId, name: 'Mois' }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: ids.budget,
+    await db.insert(
+      'asset_snapshot',
+      [
+        [ids.courant, 5000],
+        [ids.chantier, 20000],
+        [ids.commun, 4000],
+      ].map(([assetId, value]) => ({
         user_id: userId,
-        template_id: ids.template,
-        month,
-        year,
-        description: '',
-      }),
+        asset_id: assetId as string,
+        value: `enc:${value}`,
+        recorded_at: twoDaysAgo,
+      })),
     );
-    await ok(
-      db.admin.from('savings_goal').insert({
-        id: ids.voyage,
-        user_id: userId,
-        name: 'Voyage',
-        target_amount: 'enc:2000',
-        target_date: '2099-12-01',
-        status: 'ACTIVE',
-        created_at: twoDaysAgo,
-      }),
-    );
+    await db.insert('template', {
+      id: ids.template,
+      user_id: userId,
+      name: 'Mois',
+    });
+    await db.insert('monthly_budget', {
+      id: ids.budget,
+      user_id: userId,
+      template_id: ids.template,
+      month,
+      year,
+    });
+    await db.insert('savings_goal', {
+      id: ids.voyage,
+      user_id: userId,
+      name: 'Voyage',
+      target_amount: 'enc:2000',
+      target_date: '2099-12-01',
+      created_at: twoDaysAgo,
+    });
     const line = { budget_id: ids.budget, recurrence: 'one_off' as const };
-    await ok(
-      db.admin.from('budget_line').insert([
-        {
-          ...line,
-          id: ids.salaire,
-          name: 'Salaire',
-          amount: 'enc:6000',
-          kind: 'income',
-          account_id: ids.courant,
-        },
-        {
-          ...line,
-          id: ids.carreleur,
-          name: 'Carreleur',
-          amount: 'enc:3000',
-          kind: 'expense',
-          account_id: ids.chantier,
-        },
-        {
-          ...line,
-          id: ids.epargne,
-          name: 'Épargne',
-          amount: 'enc:500',
-          kind: 'saving',
-          account_id: ids.commun,
-          savings_goal_id: ids.voyage,
-          checked_at: new Date().toISOString(),
-        },
-      ]),
-    );
+    await db.insert('budget_line', [
+      {
+        ...line,
+        id: ids.salaire,
+        name: 'Salaire',
+        amount: 'enc:6000',
+        kind: 'income',
+        account_id: ids.courant,
+      },
+      {
+        ...line,
+        id: ids.carreleur,
+        name: 'Carreleur',
+        amount: 'enc:3000',
+        kind: 'expense',
+        account_id: ids.chantier,
+      },
+      {
+        ...line,
+        id: ids.epargne,
+        name: 'Épargne',
+        amount: 'enc:500',
+        kind: 'saving',
+        account_id: ids.commun,
+        savings_goal_id: ids.voyage,
+        checked_at: new Date().toISOString(),
+      },
+    ]);
   });
 
   function assetHistory(assetId: string) {

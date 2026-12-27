@@ -5,7 +5,6 @@ import request from 'supertest';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import { startLocalApp } from '@/test/local-app';
 
@@ -72,23 +71,19 @@ describeWithDatabase('Reconciliation E2E (local Supabase)', (db) => {
   it('answers completed to an old client and saves nothing', async () => {
     const budgetId = randomUUID();
     const templateId = randomUUID();
-    await ok(
-      db.admin.from('template').insert({
-        id: templateId,
-        user_id: user.id,
-        name: 'reconciliation e2e',
-      }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: user.id,
-        month: 1,
-        year: 2030,
-        description: 'reconciliation e2e',
-        template_id: templateId,
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: user.id,
+      name: 'reconciliation e2e',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: user.id,
+      month: 1,
+      year: 2030,
+      description: 'reconciliation e2e',
+      template_id: templateId,
+    });
 
     const ignored = await put({ startingAmount: 3100.126 }).expect(200);
     // Completed already: iOS 1.14.2 asks nothing more about before Pulpe.
@@ -128,21 +123,19 @@ describeWithDatabase('Reconciliation E2E (local Supabase)', (db) => {
     const { id: otherId } = await db.user();
     const templateId = randomUUID();
     const budgetId = randomUUID();
-    await ok(
-      db.admin
-        .from('template')
-        .insert({ id: templateId, user_id: otherId, name: 'other e2e' }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: otherId,
-        month: 1,
-        year: 2031,
-        description: 'other e2e',
-        template_id: templateId,
-      }),
-    );
+    await db.insert('template', {
+      id: templateId,
+      user_id: otherId,
+      name: 'other e2e',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: otherId,
+      month: 1,
+      year: 2031,
+      description: 'other e2e',
+      template_id: templateId,
+    });
 
     const res = await request(app.getHttpServer())
       .get(`/api/v1/reconciliation/${budgetId}`)

@@ -34,12 +34,10 @@ describe('DeleteTemplateTool', () => {
       });
     });
 
-    const failure = await tool
-      .execute({ templateId: ID }, user)
-      .catch((e) => e);
-
-    expect(failure).toBeInstanceOf(BusinessException);
-    expect(failure.message).toContain('10/2026, 11/2026');
+    await expect(tool.execute({ templateId: ID }, user)).rejects.toMatchObject({
+      code: 'ERR_TEMPLATE_IN_USE',
+      message: expect.stringContaining('10/2026, 11/2026'),
+    });
   });
 
   it('should wait for an explicit yes', () => {

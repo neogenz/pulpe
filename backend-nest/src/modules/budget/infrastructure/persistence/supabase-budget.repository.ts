@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { queryFailed } from '@common/exceptions/query-failed';
+import { requireRow } from '@common/exceptions/require-row';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -119,8 +119,7 @@ export class SupabaseBudgetRepository {
   }
 
   async fetchBudgetById(id: string, userId: string): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const answer = await this.supabaseProvider.client
       .from('monthly_budget')
       .select('*')
       .eq('id', id)
@@ -128,21 +127,14 @@ export class SupabaseBudgetRepository {
       // hint (see .claude/rules/.../supabase.md).
       .eq('user_id', userId)
       .maybeSingle();
-
-    const context = { operation: 'getBudget', entityId: id };
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, context);
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-        { id },
-        context,
-      );
-    }
+    const row = requireRow(answer, id, {
+      failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+      operation: 'getBudget',
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
+    return this.toEntity(row, dek);
   }
 
   async deleteBudget(id: string): Promise<void> {
@@ -198,7 +190,7 @@ export class SupabaseBudgetRepository {
 
   async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
     const supabase = this.supabaseProvider.client;
-    const [{ data, error }, movements, accounts] = await Promise.all([
+    const [answer, movements, accounts] = await Promise.all([
       supabase
         .from('monthly_budget')
         .select('*')
@@ -208,21 +200,15 @@ export class SupabaseBudgetRepository {
       this.fetchSideAccounts('fetchBudgetData'),
     ]);
 
-    const context = { operation: 'fetchBudget', entityId: budgetId };
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, context);
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-        { id: budgetId },
-        context,
-      );
-    }
+    const row = requireRow(answer, budgetId, {
+      failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+      operation: 'fetchBudget',
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budget: this.toEntity(data, dek),
+      budget: this.toEntity(row, dek),
       ...movements,
       accounts,
     };
@@ -654,7 +640,7 @@ export class SupabaseBudgetRepository {
     periods: BudgetPeriod[],
   ): Promise<Record<string, string[]>> {
     const goals = await this.fetchGoalHorizons();
-    const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = this.supabaseProvider.user;
     return Object.fromEntries(
       periods.map((period) => [
         `${period.month}/${period.year}`,
@@ -673,7 +659,7 @@ export class SupabaseBudgetRepository {
     if (uniqueGoalIds.length === 0 || periods.length === 0) return new Map();
 
     const goals = await this.fetchGoalHorizons(uniqueGoalIds);
-    const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = this.supabaseProvider.user;
 
     return new Map(
       goals.map((goal) => [

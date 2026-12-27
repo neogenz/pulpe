@@ -111,18 +111,6 @@ function setup(
   };
 }
 
-async function captureError(
-  promise: Promise<unknown>,
-): Promise<BusinessException> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof BusinessException) return error;
-    throw error;
-  }
-  throw new Error('expected a BusinessException');
-}
-
 describe('PreviewTransactionImportUseCase', () => {
   it('lists every recognised operation with what the import will do', async () => {
     const { previewImport, repo } = setup();
@@ -327,6 +315,7 @@ describe('PreviewTransactionImportUseCase', () => {
 
     const { preview: result } = await previewImport.execute(sample, BUDGET_ID, {
       currency: 'EUR',
+      payDayOfMonth: null,
     });
 
     expect(result.errors).toEqual([
@@ -424,18 +413,14 @@ describe('ConfirmTransactionImportUseCase', () => {
   ])(
     'refuses the whole import for a decision on %s',
     async (_case, position, budgetLineId) => {
-      const error = await captureError(
+      await expect(
         ctx.confirm.execute(
           sample,
           BUDGET_ID,
           [{ position, budgetLineId }],
           user,
         ),
-      );
-
-      expect(error.code).toBe(
-        ERROR_DEFINITIONS.TRANSACTION_IMPORT_INVALID.code,
-      );
+      ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_IMPORT_INVALID' });
       expect(ctx.repo.insertAll).not.toHaveBeenCalled();
     },
   );
@@ -446,11 +431,9 @@ describe('ConfirmTransactionImportUseCase', () => {
       '<Amt Ccy="CHF">abc</Amt>',
     );
 
-    const error = await captureError(
+    await expect(
       ctx.confirm.execute(broken, BUDGET_ID, [], user),
-    );
-
-    expect(error.code).toBe(ERROR_DEFINITIONS.TRANSACTION_IMPORT_INVALID.code);
+    ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_IMPORT_INVALID' });
     expect(ctx.repo.insertAll).not.toHaveBeenCalled();
     expect(ctx.recalculation.recalculate).not.toHaveBeenCalled();
   });
@@ -508,11 +491,9 @@ describe('ConfirmTransactionImportUseCase', () => {
       throw conflict;
     });
 
-    const error = await captureError(
-      ctx.confirm.execute(sample, BUDGET_ID, [], user),
+    await expect(ctx.confirm.execute(sample, BUDGET_ID, [], user)).rejects.toBe(
+      conflict,
     );
-
-    expect(error).toBe(conflict);
     expect(ctx.recalculation.recalculate).not.toHaveBeenCalled();
   });
 
@@ -521,12 +502,10 @@ describe('ConfirmTransactionImportUseCase', () => {
       throw new Error('boom');
     });
 
-    const error = await captureError(
+    await expect(
       ctx.confirm.execute(sample, BUDGET_ID, [], user),
-    );
-
-    expect(error.code).toBe(
-      ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED.code,
-    );
+    ).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_IMPORT_RECALCULATION_FAILED',
+    });
   });
 });

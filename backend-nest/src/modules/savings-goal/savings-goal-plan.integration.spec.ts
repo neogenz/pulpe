@@ -18,6 +18,7 @@
  * Encryption is stubbed (`enc:N` ↔ N) exactly like the sibling repo specs.
  */
 import { beforeAll, expect, it } from 'bun:test';
+import { addMonths, type BudgetPeriod } from 'pulpe-shared';
 import {
   describeWithDatabase,
   type DatabaseUser,
@@ -26,8 +27,6 @@ import { fakeEncryption } from '@/test/fake-encryption';
 import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalProgressUseCase } from './application/get-savings-goal-progress.use-case';
 import { ApplySavingsGoalPlanUseCase } from './application/apply-savings-goal-plan.use-case';
@@ -39,26 +38,16 @@ import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructur
 
 const logger = createMockPinoLogger();
 
-interface Period {
-  month: number;
-  year: number;
-}
-
 // payDay is unset for these fresh users → calendar-month periods.
-const nowPeriod: Period = (() => {
+const nowPeriod: BudgetPeriod = (() => {
   const now = new Date();
   return { month: now.getMonth() + 1, year: now.getFullYear() };
 })();
 
-function shiftPeriod(period: Period, delta: number): Period {
-  const zeroBased = period.year * 12 + (period.month - 1) + delta;
-  return { year: Math.floor(zeroBased / 12), month: (zeroBased % 12) + 1 };
-}
-
-const pastPeriod = shiftPeriod(nowPeriod, -1);
-const future1Period = shiftPeriod(nowPeriod, 1);
-const repairPeriod = shiftPeriod(nowPeriod, 2);
-const targetPeriod = shiftPeriod(nowPeriod, 3);
+const pastPeriod = addMonths(nowPeriod, -1);
+const future1Period = addMonths(nowPeriod, 1);
+const repairPeriod = addMonths(nowPeriod, 2);
+const targetPeriod = addMonths(nowPeriod, 3);
 
 const goalAId = crypto.randomUUID();
 const directPlanGoalId = crypto.randomUUID();
@@ -168,32 +157,29 @@ describeWithDatabase(
       userA = await db.user();
       userB = await db.user();
 
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: goalAId,
         user_id: userA.id,
         name: 'Maison',
         target_amount: 'enc:10000',
         target_date: targetDateIso,
-        status: 'ACTIVE',
         created_at: createdAtIso,
       });
-      await db.admin.from('savings_goal').insert({
+      await db.insert('savings_goal', {
         id: directPlanGoalId,
         user_id: userA.id,
         name: 'Retrait hors budget',
         initial_amount: 'enc:10000',
         target_amount: 'enc:20000',
         target_date: targetDateIso,
-        status: 'ACTIVE',
         created_at: createdAtIso,
       });
-      await db.admin.from('template').insert({
+      await db.insert('template', {
         id: templateAId,
         user_id: userA.id,
         name: 'T',
-        is_default: false,
       });
-      await db.admin.from('template_line').insert({
+      await db.insert('template_line', {
         id: templateLineAId,
         template_id: templateAId,
         name: 'Épargne Mois Type',
@@ -202,14 +188,13 @@ describeWithDatabase(
         recurrence: 'fixed',
         savings_goal_id: goalAId,
       });
-      await db.admin.from('monthly_budget').insert([
+      await db.insert('monthly_budget', [
         {
           id: pastBudgetId,
           user_id: userA.id,
           template_id: templateAId,
           month: pastPeriod.month,
           year: pastPeriod.year,
-          description: '',
         },
         {
           id: currentBudgetId,
@@ -217,7 +202,6 @@ describeWithDatabase(
           template_id: templateAId,
           month: nowPeriod.month,
           year: nowPeriod.year,
-          description: '',
         },
         {
           id: futureBudgetId,
@@ -225,7 +209,6 @@ describeWithDatabase(
           template_id: templateAId,
           month: future1Period.month,
           year: future1Period.year,
-          description: '',
         },
         {
           id: repairBudgetId,
@@ -233,10 +216,9 @@ describeWithDatabase(
           template_id: templateAId,
           month: repairPeriod.month,
           year: repairPeriod.year,
-          description: '',
         },
       ]);
-      await db.admin.from('budget_line').insert([
+      await db.insert('budget_line', [
         {
           id: currentLineId,
           budget_id: currentBudgetId,
@@ -555,9 +537,8 @@ describeWithDatabase(
 
     it('rejects a checked line and rolls back the whole batch (nothing partial)', async () => {
       const { useCase, authUser } = applyPlanUseCaseFor(userA);
-      let caught: unknown;
-      try {
-        await useCase.execute(
+      await expect(
+        useCase.execute(
           goalAId,
           {
             monthAdjustments: [
@@ -566,15 +547,8 @@ describeWithDatabase(
             ],
           },
           authUser,
-        );
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT.code,
-      );
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_SAVINGS_GOAL_PLAN_CONFLICT' });
       // Rollback proof: the sibling valid line keeps its previous value (450), NOT 111.
       expect(await amountOf(currentLineId)).toBe(450);
       expect(await amountOf(checkedLineId)).toBe(100);
@@ -582,64 +556,43 @@ describeWithDatabase(
 
     it('rejects an unchecked line whose cycle is in the past (409 conflict)', async () => {
       const { useCase, authUser } = applyPlanUseCaseFor(userA);
-      let caught: unknown;
-      try {
-        await useCase.execute(
+      await expect(
+        useCase.execute(
           goalAId,
           {
             monthAdjustments: [{ budgetLineId: pastLineId, amount: 123 }],
           },
           authUser,
-        );
-      } catch (error) {
-        caught = error;
-      }
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT.code,
-      );
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_SAVINGS_GOAL_PLAN_CONFLICT' });
       expect(await amountOf(pastLineId)).toBe(200);
     });
 
     it('rejects a saving line not linked to the goal (422)', async () => {
       const { useCase, authUser } = applyPlanUseCaseFor(userA);
-      let caught: unknown;
-      try {
-        await useCase.execute(
+      await expect(
+        useCase.execute(
           goalAId,
           {
             monthAdjustments: [{ budgetLineId: unlinkedLineId, amount: 123 }],
           },
           authUser,
-        );
-      } catch (error) {
-        caught = error;
-      }
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID.code,
-      );
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_SAVINGS_GOAL_PLAN_LINE_INVALID' });
       expect(await amountOf(unlinkedLineId)).toBe(5000);
     });
 
     it('hides a foreign goal — NOT_FOUND, nothing written', async () => {
       const { useCase, authUser } = applyPlanUseCaseFor(userB);
-      let caught: unknown;
-      try {
-        await useCase.execute(
+      await expect(
+        useCase.execute(
           goalAId,
           {
             monthAdjustments: [{ budgetLineId: currentLineId, amount: 999 }],
           },
           authUser,
-        );
-      } catch (error) {
-        caught = error;
-      }
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
-      );
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_SAVINGS_GOAL_NOT_FOUND' });
       // userA's line is untouched (still 450 from the happy-path test).
       expect(await amountOf(currentLineId)).toBe(450);
     });

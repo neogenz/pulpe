@@ -263,18 +263,19 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT, name: 'Migros', tagIds: [] },
     ]);
 
-    const failure = await tool
-      .execute(
+    await expect(
+      tool.execute(
         {
           items: [{ target: 'movement', id: MOVEMENT }],
           addTagIds: [A, UNKNOWN_TAG],
         },
         user,
-      )
-      .catch((e) => e);
-
-    expect(failure.getStatus()).toBe(400);
-    expect(failure.message).toContain(UNKNOWN_TAG);
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      status: 400,
+      message: expect.stringContaining(UNKNOWN_TAG),
+    });
     expect(movements.find).not.toHaveBeenCalled();
     expect(forecasts.find).not.toHaveBeenCalled();
     expect(movements.update).not.toHaveBeenCalled();

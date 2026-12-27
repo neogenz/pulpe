@@ -119,7 +119,7 @@ module.exports = tseslint.config(
 
   // === TEST FILES SPECIFIC RULES ===
   {
-    files: ['src/**/*.spec.ts', 'src/**/*.test.ts', 'src/test/**/*.ts'],
+    files: ['src/**/*.spec.ts', 'src/test/**/*.ts'],
     rules: {
       // Tests plus permissifs
       'max-lines-per-function': 'off',

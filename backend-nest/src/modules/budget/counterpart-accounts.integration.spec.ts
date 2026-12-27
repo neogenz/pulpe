@@ -25,14 +25,14 @@ import {
   createMockCurrencyService,
   createMockPinoLogger,
 } from '@/test/test-mocks';
+import { addMonths } from 'pulpe-shared';
 
 // No pay day: the budget period is the calendar month, today's in the server.
 const logger = createMockPinoLogger();
 const today = new Date();
 const month = today.getMonth() + 1;
 const year = today.getFullYear();
-const nextMonth = month === 12 ? 1 : month + 1;
-const nextYear = month === 12 ? year + 1 : year;
+const nextMonth = addMonths({ month, year }, 1);
 const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
 
 const ids = {
@@ -78,75 +78,68 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
       category_id: ids.category,
       currency: 'CHF',
     };
-    await ok(
-      db.admin
-        .from('asset_category')
-        .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
+    await db.insert('asset_category', {
+      id: ids.category,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert(
+      'asset',
+      [
+        [ids.courant, 'Compte courant', 'own', false, 5000],
+        [ids.livret, 'Livret', 'own', false, 10000],
+        [ids.chantier, 'Chantier Dupont', 'own', true, 20000],
+        [ids.commun, 'Compte commun', 'own', true, 4000],
+        [ids.credit, 'Crédit auto', 'owe', false, 12000],
+      ].map(([id, name, direction, separated]) => ({
+        ...base,
+        id: id as string,
+        name: name as string,
+        direction: direction as 'own' | 'owe',
+        separated_from_budget: separated as boolean,
+      })),
     );
-    await ok(
-      db.admin.from('asset').insert(
-        [
-          [ids.courant, 'Compte courant', 'own', false, 5000],
-          [ids.livret, 'Livret', 'own', false, 10000],
-          [ids.chantier, 'Chantier Dupont', 'own', true, 20000],
-          [ids.commun, 'Compte commun', 'own', true, 4000],
-          [ids.credit, 'Crédit auto', 'owe', false, 12000],
-        ].map(([id, name, direction, separated]) => ({
-          ...base,
-          id: id as string,
-          name: name as string,
-          direction: direction as 'own' | 'owe',
-          in_pulpe: false,
-          separated_from_budget: separated as boolean,
-        })),
-      ),
-    );
-    await ok(
-      db.admin.from('asset_snapshot').insert(
-        [
-          [ids.courant, 5000],
-          [ids.livret, 10000],
-          [ids.chantier, 20000],
-          [ids.commun, 4000],
-          [ids.credit, 12000],
-        ].map(([assetId, value]) => ({
-          user_id: userId,
-          asset_id: assetId as string,
-          value: `enc:${value}`,
-          recorded_at: twoDaysAgo,
-        })),
-      ),
-    );
-    await ok(
-      db.admin
-        .from('template')
-        .insert({ id: ids.template, user_id: userId, name: 'Mois' }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: ids.budget,
+    await db.insert(
+      'asset_snapshot',
+      [
+        [ids.courant, 5000],
+        [ids.livret, 10000],
+        [ids.chantier, 20000],
+        [ids.commun, 4000],
+        [ids.credit, 12000],
+      ].map(([assetId, value]) => ({
         user_id: userId,
-        template_id: ids.template,
-        month,
-        year,
-        description: '',
-      }),
+        asset_id: assetId as string,
+        value: `enc:${value}`,
+        recorded_at: twoDaysAgo,
+      })),
     );
+    await db.insert('template', {
+      id: ids.template,
+      user_id: userId,
+      name: 'Mois',
+    });
+    await db.insert('monthly_budget', {
+      id: ids.budget,
+      user_id: userId,
+      template_id: ids.template,
+      month,
+      year,
+    });
   });
 
   /** Replaces the current month's lines; a `checked` line is pointed now. */
   async function setLines(lines: (Line & { checked?: boolean })[]) {
     await ok(db.admin.from('budget_line').delete().eq('budget_id', budgetId));
-    await ok(
-      db.admin.from('budget_line').insert(
-        lines.map(({ checked, amount, ...line }) => ({
-          budget_id: budgetId,
-          recurrence: 'one_off' as const,
-          ...line,
-          amount: `enc:${amount}`,
-          checked_at: checked ? now() : null,
-        })),
-      ),
+    await db.insert(
+      'budget_line',
+      lines.map(({ checked, amount, ...line }) => ({
+        budget_id: budgetId,
+        recurrence: 'one_off' as const,
+        ...line,
+        amount: `enc:${amount}`,
+        checked_at: checked ? now() : null,
+      })),
     );
   }
 
@@ -289,28 +282,21 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
 
   it('copies both counterparts from the template and shows Compte commun at 4 600 (CA5)', async () => {
     await ok(db.admin.from('monthly_budget').delete().eq('id', ids.budget));
-    await ok(
-      db.admin.from('template_line').insert(
-        [
-          ['Salaire', 6000, 'income', ids.courant, null],
-          [
-            'Ma part du compte commun',
-            1500,
-            'expense',
-            ids.courant,
-            ids.commun,
-          ],
-          ['Part de Hugo', 1500, 'income', ids.commun, null],
-        ].map(([name, amount, kind, accountId, assetId]) => ({
-          template_id: ids.template,
-          name: name as string,
-          amount: `enc:${amount}`,
-          kind: kind as 'income' | 'expense',
-          recurrence: 'fixed' as const,
-          account_id: accountId as string,
-          asset_id: assetId as string | null,
-        })),
-      ),
+    await db.insert(
+      'template_line',
+      [
+        ['Salaire', 6000, 'income', ids.courant, null],
+        ['Ma part du compte commun', 1500, 'expense', ids.courant, ids.commun],
+        ['Part de Hugo', 1500, 'income', ids.commun, null],
+      ].map(([name, amount, kind, accountId, assetId]) => ({
+        template_id: ids.template,
+        name: name as string,
+        amount: `enc:${amount}`,
+        kind: kind as 'income' | 'expense',
+        recurrence: 'fixed' as const,
+        account_id: accountId as string,
+        asset_id: assetId as string | null,
+      })),
     );
     const data = await ok(
       db.admin.rpc('create_budget_from_template', {
@@ -328,17 +314,15 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
         .update({ checked_at: now() })
         .eq('budget_id', budgetId),
     );
-    await ok(
-      db.admin.from('budget_line').insert({
-        budget_id: budgetId,
-        name: 'Loyer',
-        amount: 'enc:2400',
-        kind: 'expense',
-        recurrence: 'one_off',
-        account_id: ids.commun,
-        checked_at: now(),
-      }),
-    );
+    await db.insert('budget_line', {
+      budget_id: budgetId,
+      name: 'Loyer',
+      amount: 'enc:2400',
+      kind: 'expense',
+      recurrence: 'one_off',
+      account_id: ids.commun,
+      checked_at: now(),
+    });
 
     const { data: copied } = await db.admin
       .from('budget_line')
@@ -373,8 +357,8 @@ describeWithDatabase('counterpart of a prévision (PUL-392)', (db) => {
       db.admin.rpc('create_budget_from_template', {
         p_user_id: userId,
         p_template_id: ids.template,
-        p_month: nextMonth,
-        p_year: nextYear,
+        p_month: nextMonth.month,
+        p_year: nextMonth.year,
         p_description: '',
       }),
     );

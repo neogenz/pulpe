@@ -12,7 +12,6 @@ import {
   createMockPinoLogger,
   doubleOf,
 } from '@/test/test-mocks';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
@@ -174,7 +173,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
 
   it('should fail with ASSET_NOT_FOUND for an unknown account', async () => {
     await expect(useCase.execute('other', true, user)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
   });
 });

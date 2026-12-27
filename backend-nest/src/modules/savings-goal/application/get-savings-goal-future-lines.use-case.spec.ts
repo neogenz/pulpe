@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  periodFromIndex,
   periodIndex,
 } from 'pulpe-shared';
 import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
@@ -10,11 +11,6 @@ import { GetSavingsGoalFutureLinesUseCase } from './get-savings-goal-future-line
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 
 const user = createMockAuthenticatedUser();
-
-function periodFromIndex(index: number): { month: number; year: number } {
-  const year = Math.floor((index - 1) / 12);
-  return { month: index - year * 12, year };
-}
 
 function build() {
   const now = new Date();

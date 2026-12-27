@@ -89,6 +89,7 @@ export class SupabaseDemoCredentialsAdapter {
       email,
       accessToken,
       clientKey: DEMO_CLIENT_KEY_BUFFER,
+      payDayOfMonth: null,
     };
     this.cls.set('user', user);
     this.cls.set(

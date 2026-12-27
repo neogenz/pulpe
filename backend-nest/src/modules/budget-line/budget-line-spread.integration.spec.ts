@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import {
   describeWithDatabase,
   type DatabaseUser,
-  ok,
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
 import { createMockPinoLogger } from '@/test/test-mocks';
@@ -11,8 +10,6 @@ import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supab
 import { ClientKeyAlreadyUsedError } from './domain/client-key-already-used.error';
 import { SPREAD_GROUP_EXISTS_RPC_MESSAGE } from './infrastructure/persistence/schemas/rpc-payload.schemas';
 import type { BudgetLineCreateInput } from './domain/budget-line.entity';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 
 const logger = createMockPinoLogger();
 
@@ -52,39 +49,32 @@ describeWithDatabase(
     beforeAll(async () => {
       user = await db.user();
 
-      await ok(
-        db.admin.from('template').insert({
-          id: templateId,
-          user_id: user.id,
-          name: 'Spread Idempotency Template',
-          is_default: true,
-        }),
-      );
-      await ok(
-        db.admin.from('monthly_budget').insert({
-          id: budgetId,
-          user_id: user.id,
-          template_id: templateId,
-          month: 1,
-          year: 2026,
-          description: 'Spread Idempotency Budget',
-        }),
-      );
+      await db.insert('template', {
+        id: templateId,
+        user_id: user.id,
+        name: 'Spread Idempotency Template',
+        is_default: true,
+      });
+      await db.insert('monthly_budget', {
+        id: budgetId,
+        user_id: user.id,
+        template_id: templateId,
+        month: 1,
+        year: 2026,
+        description: 'Spread Idempotency Budget',
+      });
       // Seed ONE line already carrying the group → the group "exists" so the RPC's
       // top-of-function guard RAISEs on any create reusing this id. The amount is an
       // opaque ciphertext column; a dummy string suffices (the guard never reads it).
-      await ok(
-        db.admin.from('budget_line').insert({
-          id: seedLineId,
-          budget_id: budgetId,
-          name: 'Seed spread line',
-          amount: 'seed-ciphertext',
-          kind: 'expense',
-          recurrence: 'one_off',
-          is_manually_adjusted: false,
-          spread_group_id: spreadGroupId,
-        }),
-      );
+      await db.insert('budget_line', {
+        id: seedLineId,
+        budget_id: budgetId,
+        name: 'Seed spread line',
+        amount: 'seed-ciphertext',
+        kind: 'expense',
+        recurrence: 'one_off',
+        spread_group_id: spreadGroupId,
+      });
     });
 
     it('raises a P0001 whose message the TS dup-group constant matches', async () => {
@@ -216,48 +206,41 @@ describeWithDatabase(
     beforeAll(async () => {
       user = await db.user();
 
-      await ok(
-        db.admin.from('template').insert({
-          id: templateId,
-          user_id: user.id,
-          name: 'Horizon Template',
-          is_default: true,
-        }),
-      );
+      await db.insert('template', {
+        id: templateId,
+        user_id: user.id,
+        name: 'Horizon Template',
+        is_default: true,
+      });
 
       // No payDayOfMonth set on this user → the trigger's pay-day-aware horizon
       // collapses to the calendar month of target_date: June 2026.
-      await ok(
-        db.admin.from('savings_goal').insert({
-          id: goalId,
-          user_id: user.id,
-          name: 'Voyage',
-          target_amount: 'enc',
-          target_date: '2026-06-15',
-          status: 'ACTIVE',
-        }),
-      );
+      await db.insert('savings_goal', {
+        id: goalId,
+        user_id: user.id,
+        name: 'Voyage',
+        target_amount: 'enc',
+        target_date: '2026-06-15',
+      });
 
-      await ok(
-        db.admin.from('monthly_budget').insert([
-          {
-            id: withinHorizonBudgetId,
-            user_id: user.id,
-            template_id: templateId,
-            month: 5,
-            year: 2026,
-            description: 'Within horizon',
-          },
-          {
-            id: beyondHorizonBudgetId,
-            user_id: user.id,
-            template_id: templateId,
-            month: 7,
-            year: 2026,
-            description: 'Beyond horizon',
-          },
-        ]),
-      );
+      await db.insert('monthly_budget', [
+        {
+          id: withinHorizonBudgetId,
+          user_id: user.id,
+          template_id: templateId,
+          month: 5,
+          year: 2026,
+          description: 'Within horizon',
+        },
+        {
+          id: beyondHorizonBudgetId,
+          user_id: user.id,
+          template_id: templateId,
+          month: 7,
+          year: 2026,
+          description: 'Beyond horizon',
+        },
+      ]);
     });
 
     it('rejects a spread with a tranche beyond the goal horizon with the dedicated business code, and persists no line from that group', async () => {
@@ -280,25 +263,15 @@ describeWithDatabase(
         exchangeRate: null,
       });
 
-      let caughtError: unknown;
-      try {
-        await repository.createSpread(spreadGroupId, [
+      await expect(
+        repository.createSpread(spreadGroupId, [
           buildInput(withinHorizonBudgetId),
           buildInput(beyondHorizonBudgetId),
-        ]);
-      } catch (error) {
-        caughtError = error;
-      }
-
-      // No sentinel throw-inside-try: an unexpected success leaves caughtError
-      // undefined, which fails this assertion loudly instead of being caught
-      // and masked by the surrounding catch block.
-      expect(caughtError).toBeInstanceOf(BusinessException);
-      const businessError = caughtError as BusinessException;
-      expect(businessError.code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON.code,
-      );
-      expect(businessError.getStatus()).toBe(422);
+        ]),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
+        status: 422,
+      });
 
       const { data: persisted, error: readErr } = await db.admin
         .from('budget_line')

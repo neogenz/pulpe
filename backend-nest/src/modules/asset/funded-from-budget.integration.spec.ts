@@ -8,18 +8,18 @@
  * previous left.
  */
 import { afterAll, beforeAll, expect, it, setSystemTime } from 'bun:test';
-import { type AssetCreate, BudgetFormulas } from 'pulpe-shared';
+import type { AssetCreate } from 'pulpe-shared';
 import {
   describeWithDatabase,
   type DatabaseUser,
   ok,
 } from '@/test/integration-harness';
 import { fakeEncryption } from '@/test/fake-encryption';
+import { budgetSide, storedEndingBalance } from '@/test/budget-side';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { FindBudgetWithDetailsUseCase } from '@modules/budget/application/find-budget-with-details.use-case';
-import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { toNetWorthApi } from './infrastructure/mappers/asset.mapper';
 import type { AssetHistoryEntry } from './domain/asset.entity';
@@ -79,47 +79,12 @@ describeWithDatabase(
       return (id: string) => valued.find((asset) => asset.id === id)?.value;
     }
 
-    /** November's budget side, as the apps sum the month details. */
-    async function november() {
-      const data = await budgets.fetchBudgetData(ids.november);
-      const { budgetLines, transactions } = separatedSections(
-        data.budgetLines,
-        data.transactions,
-        data.accounts,
-      );
-      const { rollover } = BudgetFormulas.calculateRollover(
-        await budgets.fetchBudgets(),
-        ids.november,
-      );
-      return {
-        available: BudgetFormulas.calculateAllMetrics(
-          budgetLines,
-          transactions,
-          rollover,
-        ).remaining,
-        checked: BudgetFormulas.calculateRealizedBalance(
-          budgetLines,
-          transactions,
-          rollover,
-        ),
-      };
-    }
+    const november = () => budgetSide(budgets, ids.november);
 
     async function linesVersées(assetId: string) {
       return ok(
         db.admin.from('budget_line').select('*').eq('asset_id', assetId),
       );
-    }
-
-    async function storedEndingBalance(): Promise<string | null> {
-      const data = await ok(
-        db.admin
-          .from('monthly_budget')
-          .select('ending_balance')
-          .eq('id', ids.november)
-          .single(),
-      );
-      return data.ending_balance;
     }
 
     async function historyOf(id: string): Promise<AssetHistoryEntry[]> {
@@ -152,111 +117,96 @@ describeWithDatabase(
         category_id: ids.category,
         currency: 'CHF',
         direction: 'own',
-        in_pulpe: false,
         separated_from_budget: false,
         archived_at: null,
       };
-      await ok(
-        db.admin.from('asset_category').insert([
-          { id: ids.category, user_id: userId, name: 'Comptes' },
-          { id: ids.otherCategory, user_id: otherUserId, name: 'Comptes' },
-        ]),
-      );
-      await ok(
-        db.admin.from('asset').insert([
-          { ...base, id: ids.courant, name: 'Compte courant', in_pulpe: true },
-          { ...base, id: ids.pro, name: 'Compte pro' },
-          { ...base, id: ids.livret, name: 'Livret EUR', currency: 'EUR' },
-          { ...base, id: ids.carte, name: 'Carte', direction: 'owe' },
-          {
-            ...base,
-            id: ids.ancien,
-            name: 'Ancien compte',
-            archived_at: '2026-09-01T00:00:00Z',
-          },
-          {
-            ...base,
-            id: ids.commun,
-            name: 'Compte commun',
-            separated_from_budget: true,
-          },
-          {
-            ...base,
-            id: ids.credit,
-            name: 'Crédit chantier',
-            direction: 'owe',
-            separated_from_budget: true,
-          },
-          {
-            ...base,
-            id: ids.otherAccount,
-            user_id: otherUserId,
-            category_id: ids.otherCategory,
-            name: 'Compte',
-          },
-        ]),
-      );
-      await ok(
-        db.admin.from('asset_snapshot').insert(
-          (
-            [
-              [ids.courant, 5000],
-              [ids.pro, 5000],
-              [ids.livret, 1000],
-              [ids.carte, 300],
-              [ids.ancien, 0],
-              [ids.commun, 3000],
-              [ids.credit, 8000],
-            ] as const
-          ).map(([assetId, value]) => ({
-            user_id: userId,
-            asset_id: assetId,
-            value: `enc:${value}`,
-            recorded_at: '2026-11-01T08:00:00Z',
-          })),
-        ),
-      );
-      await ok(
-        db.admin.from('template').insert({
-          id: ids.template,
+      await db.insert('asset_category', [
+        { id: ids.category, user_id: userId, name: 'Comptes' },
+        { id: ids.otherCategory, user_id: otherUserId, name: 'Comptes' },
+      ]);
+      await db.insert('asset', [
+        { ...base, id: ids.courant, name: 'Compte courant', in_pulpe: true },
+        { ...base, id: ids.pro, name: 'Compte pro' },
+        { ...base, id: ids.livret, name: 'Livret EUR', currency: 'EUR' },
+        { ...base, id: ids.carte, name: 'Carte', direction: 'owe' },
+        {
+          ...base,
+          id: ids.ancien,
+          name: 'Ancien compte',
+          archived_at: '2026-09-01T00:00:00Z',
+        },
+        {
+          ...base,
+          id: ids.commun,
+          name: 'Compte commun',
+          separated_from_budget: true,
+        },
+        {
+          ...base,
+          id: ids.credit,
+          name: 'Crédit chantier',
+          direction: 'owe',
+          separated_from_budget: true,
+        },
+        {
+          ...base,
+          id: ids.otherAccount,
+          user_id: otherUserId,
+          category_id: ids.otherCategory,
+          name: 'Compte',
+        },
+      ]);
+      await db.insert(
+        'asset_snapshot',
+        (
+          [
+            [ids.courant, 5000],
+            [ids.pro, 5000],
+            [ids.livret, 1000],
+            [ids.carte, 300],
+            [ids.ancien, 0],
+            [ids.commun, 3000],
+            [ids.credit, 8000],
+          ] as const
+        ).map(([assetId, value]) => ({
           user_id: userId,
-          name: 'Mois',
-          is_default: false,
-        }),
+          asset_id: assetId,
+          value: `enc:${value}`,
+          recorded_at: '2026-11-01T08:00:00Z',
+        })),
       );
-      await ok(
-        db.admin.from('monthly_budget').insert({
-          id: ids.november,
-          user_id: userId,
-          template_id: ids.template,
-          month: 11,
-          year: 2026,
-          description: '',
-        }),
-      );
+      await db.insert('template', {
+        id: ids.template,
+        user_id: userId,
+        name: 'Mois',
+      });
+      await db.insert('monthly_budget', {
+        id: ids.november,
+        user_id: userId,
+        template_id: ids.template,
+        month: 11,
+        year: 2026,
+      });
       const income = {
         budget_id: ids.november,
         kind: 'income',
         recurrence: 'one_off',
-        is_manually_adjusted: false,
       } as const;
-      await ok(
-        db.admin.from('budget_line').insert([
-          {
-            ...income,
-            id: crypto.randomUUID(),
-            name: 'Salaire',
-            amount: 'enc:5000',
-            checked_at: '2026-11-01T07:00:00Z',
-          },
-          {
-            ...income,
-            id: crypto.randomUUID(),
-            name: 'Prime',
-            amount: 'enc:1000',
-          },
-        ]),
-      );
+      await db.insert('budget_line', [
+        {
+          ...income,
+          id: crypto.randomUUID(),
+          name: 'Salaire',
+          amount: 'enc:5000',
+          checked_at: '2026-11-01T07:00:00Z',
+        },
+        {
+          ...income,
+          id: crypto.randomUUID(),
+          name: 'Prime',
+          amount: 'enc:1000',
+        },
+      ]);
 
       assets = new SupabaseAssetRepository(provider, encryption, logger);
       budgets = new SupabaseBudgetRepository(provider, encryption);
@@ -280,8 +230,11 @@ describeWithDatabase(
       const of = await values();
 
       expect([of(ids.courant), of(ids.pro)]).toEqual([5000, 5000]);
-      expect(await november()).toEqual({ available: 6000, checked: 5000 });
-      expect(await storedEndingBalance()).toBe('enc:6000');
+      expect(await november()).toMatchObject({
+        available: 6000,
+        checked: 5000,
+      });
+      expect(await storedEndingBalance(db, ids.november)).toBe('enc:6000');
     });
 
     it('creates Chantier Dupont unfunded with its money on Compte pro: the budget is untouched', async () => {
@@ -341,8 +294,11 @@ describeWithDatabase(
       ]);
       expect((await written())[2]).toBe(transfersBefore);
       expect([of(ids.courant), of(martinId)]).toEqual([2000, 3000]);
-      expect(await november()).toEqual({ available: 3000, checked: 2000 });
-      expect(await storedEndingBalance()).toBe('enc:3000');
+      expect(await november()).toMatchObject({
+        available: 3000,
+        checked: 2000,
+      });
+      expect(await storedEndingBalance(db, ids.november)).toBe('enc:3000');
       expect(martin.holdingAccountId).toBe(ids.courant);
       expect(details.budgetLines).toHaveLength(linesBefore + 1);
       expect(details.budgetLines.map((line) => line.id)).toContain(versée.id);

@@ -1,4 +1,3 @@
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, mock } from 'bun:test';
 
 import { PostponeBudgetLineUseCase } from './postpone-budget-line.use-case';
@@ -86,7 +85,7 @@ describe('PostponeBudgetLineUseCase', () => {
     });
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_CHECKED.code,
+      code: 'ERR_BUDGET_LINE_ALREADY_CHECKED',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -99,7 +98,7 @@ describe('PostponeBudgetLineUseCase', () => {
     });
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUDGET_LINE_NOT_POSTPONABLE.code,
+      code: 'ERR_BUDGET_LINE_NOT_POSTPONABLE',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -113,7 +112,7 @@ describe('PostponeBudgetLineUseCase', () => {
     });
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUDGET_LINE_NOT_POSTPONABLE.code,
+      code: 'ERR_BUDGET_LINE_NOT_POSTPONABLE',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -123,7 +122,7 @@ describe('PostponeBudgetLineUseCase', () => {
     mockRepo.hasAllocatedTransactions.mockResolvedValueOnce(true);
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUDGET_LINE_HAS_TRANSACTIONS.code,
+      code: 'ERR_BUDGET_LINE_HAS_TRANSACTIONS',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
@@ -133,7 +132,7 @@ describe('PostponeBudgetLineUseCase', () => {
     mockLookup.findNextMonthBudgetId.mockResolvedValueOnce(null);
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TARGET_BUDGET_NOT_FOUND.code,
+      code: 'ERR_TARGET_BUDGET_NOT_FOUND',
     });
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });

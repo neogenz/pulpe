@@ -13,6 +13,7 @@ import {
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
+import { requireRow } from '@common/exceptions/require-row';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -211,32 +212,20 @@ export class SupabaseSavingsGoalRepository {
   }
 
   async findById(id: string): Promise<SavingsGoal> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const answer = await this.supabaseProvider.client
       .from('savings_goal')
       .select('*')
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .maybeSingle();
-
-    const context = { operation: 'getSavingsGoal', entityId: id };
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        context,
-      );
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id },
-        context,
-      );
-    }
+    const row = requireRow(answer, id, {
+      failed: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+      operation: 'getSavingsGoal',
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
+    return this.toEntity(row, dek);
   }
 
   async insert(input: SavingsGoalCreateInput): Promise<SavingsGoal> {
@@ -315,37 +304,25 @@ export class SupabaseSavingsGoalRepository {
   }
 
   async getDeletionImpact(goalId: string): Promise<SavingsGoalDeletionImpact> {
-    const context = {
-      operation: 'getSavingsGoalDeletionImpact',
-      entityId: goalId,
-    };
-    const { data, error } = await this.selectDeletionImpact(goalId);
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        context,
-      );
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id: goalId },
-        context,
-      );
-    }
+    const operation = 'getSavingsGoalDeletionImpact';
+    const answer = await this.selectDeletionImpact(goalId);
+    const row = requireRow(answer, goalId, {
+      failed: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+      operation,
+    });
 
     try {
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-      return this.toDeletionImpact(data, dek);
+      return this.toDeletionImpact(row, dek);
     } catch (error) {
       if (error instanceof BusinessException) throw error;
       throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
         error,
         {
-          ...context,
+          operation,
+          entityId: goalId,
           validationErrors:
             error instanceof ZodError ? error.issues : undefined,
         },
@@ -402,28 +379,15 @@ export class SupabaseSavingsGoalRepository {
 
   /** Throws SAVINGS_GOAL_NOT_FOUND for a missing or foreign goal. */
   async findLedger(id: string): Promise<SavingsGoalLedger> {
-    const { data, error } = await this.selectLedgers()
-      .eq('id', id)
-      .maybeSingle();
-
-    const context = { operation: 'getSavingsGoalLedger', entityId: id };
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        context,
-      );
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id },
-        context,
-      );
-    }
+    const answer = await this.selectLedgers().eq('id', id).maybeSingle();
+    const row = requireRow(answer, id, {
+      failed: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+      operation: 'getSavingsGoalLedger',
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toLedger(data, dek);
+    return this.toLedger(row, dek);
   }
 
   /** The ledger of every goal of the user, newest goal first. */
@@ -552,7 +516,7 @@ export class SupabaseSavingsGoalRepository {
    * or foreign goal.
    */
   async findContributions(goalId: string): Promise<SavingsGoalContribution[]> {
-    const { data, error } = await this.supabaseProvider.client
+    const answer = await this.supabaseProvider.client
       .from('savings_goal')
       .select(CONTRIBUTION_COLUMNS)
       .eq('id', goalId)
@@ -563,28 +527,14 @@ export class SupabaseSavingsGoalRepository {
         referencedTable: 'lines.transactions',
       })
       .maybeSingle();
-
-    const context = {
+    const row = requireRow(answer, goalId, {
+      failed: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
       operation: 'findSavingsGoalContributions',
-      entityId: goalId,
-    };
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        context,
-      );
-    }
-    if (!data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id: goalId },
-        context,
-      );
-    }
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.lines
+    return row.lines
       .map((line) => ({
         lineId: line.id,
         name: line.name,

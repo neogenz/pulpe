@@ -7,12 +7,7 @@ export interface AuthenticatedUser {
   readonly lastName?: string;
   readonly accessToken: string;
   readonly clientKey: Buffer;
-  /**
-   * Jour de paie, déjà chargé par le guard avec le reste des métadonnées.
-   * Optionnel pour ne pas imposer sa présence aux fabriques de tests : absent
-   * vaut `null`, que `getBudgetPeriodForDate` traite en comportement calendaire.
-   */
-  readonly payDayOfMonth?: number | null;
+  readonly payDayOfMonth: number | null;
   /** Raw `user_metadata` value, already loaded by the guard: read it with `accountCurrency`. */
   readonly currency?: unknown;
 }

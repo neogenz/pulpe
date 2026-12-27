@@ -37,85 +37,73 @@ describeWithDatabase('allocated movements follow their forecast kind', (db) => {
   beforeAll(async () => {
     ({ id: ownerId, client: owner } = await db.user());
 
-    await ok(
-      db.admin.from('template').insert({
-        id: templateId,
-        user_id: ownerId,
-        name: 'Kind alignment',
-        is_default: false,
-      }),
-    );
-    await ok(
-      db.admin.from('template_line').insert({
-        id: templateLineId,
-        template_id: templateId,
+    await db.insert('template', {
+      id: templateId,
+      user_id: ownerId,
+      name: 'Kind alignment',
+    });
+    await db.insert('template_line', {
+      id: templateLineId,
+      template_id: templateId,
+      name: 'Courses',
+      amount: 'ciphertext',
+      kind: 'expense',
+      recurrence: 'fixed',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: ownerId,
+      template_id: templateId,
+      month: 7,
+      year: 2026,
+    });
+    await db.insert('budget_line', [
+      {
+        id: lineId,
+        budget_id: budgetId,
+        template_line_id: templateLineId,
         name: 'Courses',
         amount: 'ciphertext',
         kind: 'expense',
         recurrence: 'fixed',
-      }),
-    );
-    await ok(
-      db.admin.from('monthly_budget').insert({
-        id: budgetId,
-        user_id: ownerId,
-        template_id: templateId,
-        month: 7,
-        year: 2026,
-        description: '',
-      }),
-    );
-    await ok(
-      db.admin.from('budget_line').insert([
-        {
-          id: lineId,
-          budget_id: budgetId,
-          template_line_id: templateLineId,
-          name: 'Courses',
-          amount: 'ciphertext',
-          kind: 'expense',
-          recurrence: 'fixed',
-        },
-        {
-          id: otherLineId,
-          budget_id: budgetId,
-          name: 'Loyer',
-          amount: 'ciphertext',
-          kind: 'expense',
-          recurrence: 'fixed',
-        },
-      ]),
-    );
-    await ok(
-      db.admin.from('transaction').insert([
-        ...allocatedIds.map((id) => ({
-          id,
-          budget_id: budgetId,
-          budget_line_id: lineId,
-          name: 'Migros',
-          amount: 'ciphertext',
-          kind: 'expense' as const,
-          transaction_date: '2026-07-15',
-        })),
-        {
-          id: freeId,
-          budget_id: budgetId,
-          name: 'Libre',
-          amount: 'ciphertext',
-          kind: 'expense',
-          transaction_date: '2026-07-15',
-        },
-        {
-          id: otherAllocatedId,
-          budget_id: budgetId,
-          budget_line_id: otherLineId,
-          name: 'Régie',
-          amount: 'ciphertext',
-          kind: 'expense',
-          transaction_date: '2026-07-15',
-        },
-      ]),
-    );
+      },
+      {
+        id: otherLineId,
+        budget_id: budgetId,
+        name: 'Loyer',
+        amount: 'ciphertext',
+        kind: 'expense',
+        recurrence: 'fixed',
+      },
+    ]);
+    await db.insert('transaction', [
+      ...allocatedIds.map((id) => ({
+        id,
+        budget_id: budgetId,
+        budget_line_id: lineId,
+        name: 'Migros',
+        amount: 'ciphertext',
+        kind: 'expense' as const,
+        transaction_date: '2026-07-15',
+      })),
+      {
+        id: freeId,
+        budget_id: budgetId,
+        name: 'Libre',
+        amount: 'ciphertext',
+        kind: 'expense',
+        transaction_date: '2026-07-15',
+      },
+      {
+        id: otherAllocatedId,
+        budget_id: budgetId,
+        budget_line_id: otherLineId,
+        name: 'Régie',
+        amount: 'ciphertext',
+        kind: 'expense',
+        transaction_date: '2026-07-15',
+      },
+    ]);
   });
 
   beforeEach(async () => {

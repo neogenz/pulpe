@@ -153,9 +153,10 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
       });
     });
 
-    const error = await useCase.execute('x', user).catch((e: unknown) => e);
-
-    expect((error as BusinessException).getStatus()).toBe(404);
+    await expect(useCase.execute('x', user)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_NOT_FOUND',
+      status: 404,
+    });
     expect(repo.fetchSeparatedMovements).not.toHaveBeenCalled();
   });
 });
