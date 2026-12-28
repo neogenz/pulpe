@@ -21,7 +21,7 @@
 ## Run
 
 - `pnpm test`; `pnpm test:e2e`; `cd backend-nest && bun run test:integration`; package-scoped commands are in `CLAUDE.md`.
-- Run backend integration specs through `bun run test:integration`: it sets `RUN_INTEGRATION_TESTS=true`, so a spec fails when the local stack does not answer. A plain `bun test` shows those specs as skipped then, and stays green. If the global Supabase CLI fails with « Expected 3 parts in JWT », it does not match the local stack's key format; run from `backend-nest/` with `SUPABASE_CLI_PATH=$PWD/node_modules/.bin/supabase` to use the project's CLI.
+- Run backend integration specs through `bun run test:integration`: it sets `RUN_INTEGRATION_TESTS=true`, so a spec fails when the local stack does not answer. A plain `bun test` or `pnpm test` always skips those specs, which write to the database, and stays green. If the global Supabase CLI fails with « Expected 3 parts in JWT », it does not match the local stack's key format; run from `backend-nest/` with `SUPABASE_CLI_PATH=$PWD/node_modules/.bin/supabase` to use the project's CLI.
 - In a fresh worktree, install with scripts. After `pnpm install --ignore-scripts`, `pnpm quality` fails on `backend-nest#lint` with « Bun's postinstall script was not run »; `node node_modules/bun/install.js` repairs it.
 - Android Maestro smoke runs the PR's app against the Preview backend, which serves `main`. A PR that adds a field to an API request stays red there until the backend side is merged and deployed; the check is not part of `✅ CI Success`.
 - On the Android emulator, a blank `adb exec-out screencap` comes from host GPU mode; restart the emulator with `-gpu swiftshader_indirect`.

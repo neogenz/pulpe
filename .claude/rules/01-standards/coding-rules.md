@@ -46,7 +46,7 @@ Use `protected` for component members only the template reads. Inputs and output
 @Component({
   template: `<button (click)="onClick()">{{ label() }}</button>`
 })
-export class ButtonComponent {
+export class ActionButton {
   readonly label = input.required<string>();
 
   // Good - protected for template access

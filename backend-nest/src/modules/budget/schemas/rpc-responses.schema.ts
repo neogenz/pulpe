@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 const createdBudgetSchema = z.object({
-  id: z.string().uuid(),
-  user_id: z.string().uuid().nullable(),
-  template_id: z.string().uuid(),
+  id: z.uuid(),
+  user_id: z.uuid().nullable(),
+  template_id: z.uuid(),
   month: z.number().int().min(1).max(12),
   year: z.number().int(),
   description: z.string(),
@@ -27,7 +27,7 @@ export const createMissingBudgetsFromTemplateResponseSchema = z.strictObject({
 });
 
 const createdBudgetIdsSchema = z.object({
-  budgets: z.array(z.object({ id: z.string().uuid() })),
+  budgets: z.array(z.object({ id: z.uuid() })),
 });
 
 export function extractCreatedBudgetIds(data: unknown): string[] {

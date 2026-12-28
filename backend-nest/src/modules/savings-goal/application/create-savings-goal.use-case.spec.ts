@@ -406,7 +406,7 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
       ),
     );
 
-    expect(
+    await expect(
       createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5),
     ).rejects.toMatchObject({
       code: 'ERR_SAVINGS_GOAL_BASELINE_RECALCULATION_FAILED',

@@ -40,6 +40,7 @@ const page: AssetHistoryPage = {
     direction: 'own',
     inPulpe: true,
     separatedFromBudget: false,
+    holdingAccountId: null,
     archivedAt: null,
     recordedValue: 5_000,
     latestRecordedAt: '2026-11-01T08:00:00.000Z',

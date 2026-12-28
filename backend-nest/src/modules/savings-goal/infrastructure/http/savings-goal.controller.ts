@@ -105,7 +105,7 @@ export class SavingsGoalController {
   @Get('withdrawal-options')
   @ApiOperation({
     summary:
-      "Objectifs proposables comme origine d'un revenu — solde disponible strictement positif (PUL-329)",
+      "Objectifs proposables comme origine d'un revenu — solde disponible strictement positif",
   })
   @ApiResponse({
     status: 200,
@@ -122,7 +122,7 @@ export class SavingsGoalController {
   @Get(':id/withdrawals')
   @ApiOperation({
     summary:
-      "Retraits d'un objectif — revenus dont l'argent est sorti du pot, du plus récent au plus ancien (PUL-329)",
+      "Retraits d'un objectif — revenus dont l'argent est sorti du pot, du plus récent au plus ancien",
   })
   @ApiResponse({
     status: 200,
@@ -144,7 +144,7 @@ export class SavingsGoalController {
   @Get(':id/progress')
   @ApiOperation({
     summary:
-      "Progression d'un objectif — prévu cumulé, confirmé (pointé), rythme, projection (PUL-8)",
+      "Progression d'un objectif — prévu cumulé, confirmé (pointé), rythme, projection",
   })
   @ApiResponse({
     status: 200,
@@ -162,7 +162,7 @@ export class SavingsGoalController {
   @Get(':id/contributions')
   @ApiOperation({
     summary:
-      'Contributions à un objectif — prévisions liées + leurs transactions, groupées par ligne (PUL-12)',
+      'Contributions à un objectif — prévisions liées + leurs transactions, groupées par ligne',
   })
   @ApiResponse({
     status: 200,
@@ -179,8 +179,7 @@ export class SavingsGoalController {
 
   @Post(':id/plan')
   @ApiOperation({
-    summary:
-      'Applique un plan simulé aux prévisions liées non pointées (PUL-12)',
+    summary: 'Applique un plan simulé aux prévisions liées non pointées',
   })
   @ApiResponse({
     status: 201,
@@ -204,7 +203,7 @@ export class SavingsGoalController {
   @Get(':id/future-lines')
   @ApiOperation({
     summary:
-      'Prévisions liées futures candidates à figer/retirer à l’arrêt de génération (PUL-285)',
+      'Prévisions liées futures candidates à figer/retirer à l’arrêt de génération',
   })
   @ApiQuery({
     name: 'targetDate',
@@ -233,7 +232,7 @@ export class SavingsGoalController {
   @Post(':id/generation-stop')
   @ApiOperation({
     summary:
-      'Applique la décision advisory figer/retirer sur les prévisions liées futures (PUL-285)',
+      'Applique la décision advisory figer/retirer sur les prévisions liées futures',
   })
   @ApiResponse({
     status: 201,
@@ -252,7 +251,7 @@ export class SavingsGoalController {
   @Get(':id/deletion-impact')
   @ApiOperation({
     summary:
-      "Prévisualise toutes les prévisions et transactions affectées par la suppression de l'objectif (PUL-319)",
+      "Prévisualise toutes les prévisions et transactions affectées par la suppression de l'objectif",
   })
   @ApiResponse({
     status: 200,
@@ -269,8 +268,7 @@ export class SavingsGoalController {
 
   @Post(':id/deletion')
   @ApiOperation({
-    summary:
-      "Supprime l'objectif selon le périmètre prévisualisé et validé (PUL-319)",
+    summary: "Supprime l'objectif selon le périmètre prévisualisé et validé",
   })
   @ApiResponse({
     status: 201,

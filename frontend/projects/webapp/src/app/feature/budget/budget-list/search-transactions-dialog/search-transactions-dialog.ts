@@ -238,14 +238,11 @@ import { Amount } from '@ui/amount/amount';
     }
   `,
 })
-export default class SearchTransactionsDialogComponent {
+export default class SearchTransactionsDialog {
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly currency = this.#userSettings.currency;
   readonly #dialogRef = inject(
-    MatDialogRef<
-      SearchTransactionsDialogComponent,
-      TransactionSearchResult | undefined
-    >,
+    MatDialogRef<SearchTransactionsDialog, TransactionSearchResult | undefined>,
   );
   readonly #transactionApi = inject(TransactionApi);
   readonly #tagStore = inject(TagStore);

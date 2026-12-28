@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import PrivacyPolicyComponent from './privacy-policy';
+import PrivacyPolicy from './privacy-policy';
 
 /* eslint-disable boundaries/no-unknown -- JSON assets, not layer imports */
 import en from '../../../../../public/i18n/en.json';
@@ -109,7 +109,7 @@ const technicalInvariants = [
   'JSON',
 ];
 
-describe('PrivacyPolicyComponent', () => {
+describe('PrivacyPolicy', () => {
   it.each(cases)(
     'renders the complete %s document without changing legal invariants',
     async (
@@ -123,7 +123,7 @@ describe('PrivacyPolicyComponent', () => {
       feedbackStatements,
     ) => {
       TestBed.configureTestingModule({
-        imports: [PrivacyPolicyComponent],
+        imports: [PrivacyPolicy],
         providers: [
           provideRouter([]),
           ...provideTranslocoForTest({ en, de, it: italian }),
@@ -131,7 +131,7 @@ describe('PrivacyPolicyComponent', () => {
       });
       TestBed.inject(TranslocoService).setActiveLang(lang);
 
-      const fixture = TestBed.createComponent(PrivacyPolicyComponent);
+      const fixture = TestBed.createComponent(PrivacyPolicy);
       fixture.detectChanges();
       await fixture.whenStable();
 

@@ -39,7 +39,7 @@ pnpm test:e2e
 Pour un seul test :
 
 ```bash
-pnpm exec ng test --include "**/foo.spec.ts"
+pnpm test --include "**/foo.spec.ts"
 ```
 
 Les variables publiques partent de `.env.example`; `prestart` et `prebuild` génèrent la

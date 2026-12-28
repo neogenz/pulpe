@@ -97,7 +97,7 @@ Each feature must include:
 - **What it builds on** — existing feature/data/infra it leverages
 - **What it doesn't touch** — explicit scope boundaries
 - **Implementation context** — reference architecture layers, modules, relevant docs (enough to plan, not code)
-- **Encryption impact** — flag if touching `amount`, `target_amount`, `ending_balance` (must use EncryptionService, AES-256-GCM)
+- **Encryption impact** — flag if touching `amount`, `target_amount`, `ending_balance` (must use `ENCRYPTION_PORT`, AES-256-GCM)
 - **Platform considerations** — iOS-specific, web-specific, or cross-platform
 
 ## Constraints

@@ -359,7 +359,7 @@ See [MONITORING.md](./MONITORING.md) for what each release publishes to PostHog.
 Read back every changed repository, environment or ruleset setting before starting a release.
 
 - The repository's native **Allow auto-merge** setting is enabled.
-- `main` is PR-only with required `✅ CI Success`, strict/up-to-date checks and no bypass.
+- `main` is PR-only with required `✅ CI Success` and no bypass. GitHub does not require an up-to-date branch: `✅ CI Success` fails only when `main` moved during its run, and the release run checks the base again.
 - The `production` environment has no required reviewer: the release approval replaces it. Keep its secrets and branch restrictions (production secrets are limited to a branch); the automatic caller runs on protected `main`.
 - `ios-distribution` is restricted to protected `main` for automatic release and internal TestFlight; no reviewer gate. Preserve temporary signing credentials and cleanup.
 - The production GitHub App needs Contents write, to fast-forward `production`, create tags and releases and push the Expo patch branch, and Pull requests write, for `expo-drift.yml` to open that PR and enable its auto-merge. The release PR's auto-merge uses the approving releaser's GitHub identity.

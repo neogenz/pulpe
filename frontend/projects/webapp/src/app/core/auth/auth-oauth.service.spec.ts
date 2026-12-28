@@ -14,7 +14,7 @@ import { type E2EWindow } from './e2e-window';
 import {
   createMockSupabaseClient,
   type MockSupabaseClient,
-} from '../testing/test-utils';
+} from '@app/testing/mock-supabase-client';
 
 describe('AuthOAuthService', () => {
   let service: AuthOAuthService;

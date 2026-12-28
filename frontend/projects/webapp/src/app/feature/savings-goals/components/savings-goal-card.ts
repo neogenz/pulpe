@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { DatePipe, NgClass } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -15,7 +15,6 @@ import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
   selector: 'pulpe-savings-goal-card',
   imports: [
     DatePipe,
-    NgClass,
     MatCardModule,
     MatIconModule,
     RouterLink,
@@ -43,7 +42,7 @@ import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
             @if (!isActive()) {
               <span
                 class="shrink-0 rounded-full px-2.5 py-1 text-label-small font-medium"
-                [ngClass]="
+                [class]="
                   isCompleted()
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-high text-on-surface-variant'

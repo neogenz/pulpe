@@ -2114,7 +2114,7 @@ export type BudgetDetailsResponse = z.infer<typeof budgetDetailsResponseSchema>;
 export const budgetWithDetailsSchema = budgetSchema.extend({
   rollover: z.number(),
   remaining: z.number(),
-  previousBudgetId: z.string().uuid().nullable(),
+  previousBudgetId: z.uuid().nullable(),
   transactions: z.array(transactionSchema),
   budgetLines: z.array(budgetLineSchema),
   separatedAccounts: separatedAccountsSchema,

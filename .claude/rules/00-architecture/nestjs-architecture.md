@@ -15,7 +15,7 @@ Each domain in `src/modules/[domain]/`:
 ```
 [domain]/
 ├── domain/
-│   ├── [domain].entity.ts         # Explicit decrypted domain interfaces
+│   ├── [domain].entity.ts         # The shared API type, plus Required<…> on fields always filled
 │   ├── [domain].invariants.ts     # Pure validation (throws BusinessException)
 │   └── [domain].formulas.ts       # Pure domain logic (optional)
 ├── application/

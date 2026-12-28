@@ -8,6 +8,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
+import { definedOnly } from '@common/utils/row-encoders';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -498,14 +499,16 @@ export class SupabaseAssetRepository {
   async update(id: string, patch: AssetUpdatePatch): Promise<Asset> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
-      .update({
-        name: patch.name,
-        category_id: patch.categoryId,
-        in_pulpe: patch.inPulpe,
-        separated_from_budget: patch.separatedFromBudget,
-        holding_account_id: patch.holdingAccountId,
-        archived_at: patch.archivedAt,
-      })
+      .update(
+        definedOnly({
+          name: patch.name,
+          category_id: patch.categoryId,
+          in_pulpe: patch.inPulpe,
+          separated_from_budget: patch.separatedFromBudget,
+          holding_account_id: patch.holdingAccountId,
+          archived_at: patch.archivedAt,
+        }),
+      )
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
@@ -664,18 +667,20 @@ export class SupabaseAssetRepository {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const { data, error } = await this.supabaseProvider.client
       .from('asset_transfer')
-      .update({
-        from_asset_id: patch.fromAssetId,
-        to_asset_id: patch.toAssetId,
-        amount:
-          patch.amount === undefined
-            ? undefined
-            : this.encryption.encryptAmount(patch.amount, dek),
-        transferred_at:
-          patch.transferredAt === null
-            ? new Date().toISOString()
-            : patch.transferredAt,
-      })
+      .update(
+        definedOnly({
+          from_asset_id: patch.fromAssetId,
+          to_asset_id: patch.toAssetId,
+          amount:
+            patch.amount === undefined
+              ? undefined
+              : this.encryption.encryptAmount(patch.amount, dek),
+          transferred_at:
+            patch.transferredAt === null
+              ? new Date().toISOString()
+              : patch.transferredAt,
+        }),
+      )
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')

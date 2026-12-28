@@ -28,7 +28,8 @@ export type AssetCategoryRow = Tables<'asset_category'>;
 export type AssetCategory = AssetCategoryRecord;
 
 /** An asset or a debt (`direction: 'owe'`), without any amount: the `AssetRecord` of the API, whose own `Asset` is the valued one. */
-export type Asset = AssetRecord;
+export type Asset = AssetRecord &
+  Required<Pick<AssetRecord, 'holdingAccountId'>>;
 
 /**
  * An asset with its last entry: the latest snapshot, decrypted, in the asset's

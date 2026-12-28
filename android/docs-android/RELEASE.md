@@ -304,7 +304,7 @@ labels are exercised on the exact candidate head.
   categories.
 
 Once the listing is published, its URL becomes `ANDROID_STORE_URL` on the
-backend (item 7). Until that variable is set, the force-update gate has no
+backend (item 6). Until that variable is set, the force-update gate has no
 destination: it will still block the app, but its button has nowhere to go.
 
 ## Store screenshots

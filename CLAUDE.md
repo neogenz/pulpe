@@ -18,7 +18,7 @@ pnpm quality                  # turbo quality + quality:automation (formatting a
                               # Angular templates (strictTemplates) are only checked by `ng build` → CI job `workspace`, step « Build all projects »
 
 # Single test file — `pnpm test -- <path>` does NOT filter
-cd frontend && pnpm exec ng test --include "**/foo.spec.ts"
+cd frontend && pnpm test --include "**/foo.spec.ts"
 cd backend-nest && bun test path/to/file.spec.ts
 
 # Local Supabase — the project lives in backend-nest/, not at the root

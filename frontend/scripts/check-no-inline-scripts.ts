@@ -65,7 +65,7 @@ function parseCspPolicy(
     for (const forbidden of FORBIDDEN_SCRIPT_KEYWORDS) {
       if (tokensFor(directive).has(forbidden)) {
         throw new Error(
-          `[csp-check] ${directive} contains '${forbidden}' in the CSP entry for ${label} — hash-only strict policy regressed (PUL-234).`,
+          `[csp-check] ${directive} contains '${forbidden}' in the CSP entry for ${label} — hash-only strict policy regressed.`,
         );
       }
     }
@@ -92,7 +92,7 @@ function assertHostConditionsMirror(entries: CspEntry[]): void {
   );
   if (unconditioned.length > 0) {
     throw new Error(
-      `[csp-check] found ${unconditioned.length} CSP entr${unconditioned.length === 1 ? 'y' : 'ies'} without a host condition — every CSP entry must carry a 'has' or 'missing' host condition, otherwise Vercel can serve it to production hosts in place of the reviewed production policy (PUL-236).`,
+      `[csp-check] found ${unconditioned.length} CSP entr${unconditioned.length === 1 ? 'y' : 'ies'} without a host condition — every CSP entry must carry a 'has' or 'missing' host condition, otherwise Vercel can serve it to production hosts in place of the reviewed production policy.`,
     );
   }
   const patternsIn = (key: 'onlyHosts' | 'exceptHosts'): Set<string> =>
@@ -108,7 +108,7 @@ function assertHostConditionsMirror(entries: CspEntry[]): void {
     [...hasPatterns].every((pattern) => missingPatterns.has(pattern));
   if (!mirrored) {
     throw new Error(
-      `[csp-check] the 'has' and 'missing' host patterns on the CSP entries must be identical (has: ${[...hasPatterns].join(', ') || 'none'} / missing: ${[...missingPatterns].join(', ') || 'none'}) — a host matching one pattern but not the other would be served with no Content-Security-Policy at all (PUL-236).`,
+      `[csp-check] the 'has' and 'missing' host patterns on the CSP entries must be identical (has: ${[...hasPatterns].join(', ') || 'none'} / missing: ${[...missingPatterns].join(', ') || 'none'}) — a host matching one pattern but not the other would be served with no Content-Security-Policy at all.`,
     );
   }
 }
@@ -149,7 +149,7 @@ function assertGrantsNothingBeyond(
     );
     if (extra.length > 0) {
       throw new Error(
-        `[csp-check] ${name} for ${strict.label} grants source(s) absent from the policy for ${permissive.label}: ${extra.join(' ')}. The host-conditioned production CSP must only REMOVE sources relative to the fallback, so the worst-case policy Vercel can serve is the fallback (PUL-236).`,
+        `[csp-check] ${name} for ${strict.label} grants source(s) absent from the policy for ${permissive.label}: ${extra.join(' ')}. The host-conditioned production CSP must only REMOVE sources relative to the fallback, so the worst-case policy Vercel can serve is the fallback.`,
       );
     }
   }
@@ -162,7 +162,7 @@ function assertProductionIsSubsetOfFallback(policies: CspPolicy[]): void {
   );
   if (strictPolicies.length === 0 || fallbackPolicies.length === 0) {
     throw new Error(
-      `[csp-check] vercel.json must declare both a host-conditioned production CSP and a fallback CSP (found ${strictPolicies.length} host-conditioned, ${fallbackPolicies.length} fallback) — with either missing, the subset invariant is unverifiable (PUL-236).`,
+      `[csp-check] vercel.json must declare both a host-conditioned production CSP and a fallback CSP (found ${strictPolicies.length} host-conditioned, ${fallbackPolicies.length} fallback) — with either missing, the subset invariant is unverifiable.`,
     );
   }
   for (const strict of strictPolicies) {

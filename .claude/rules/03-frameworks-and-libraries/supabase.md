@@ -40,7 +40,7 @@ type BudgetInsert = TablesInsert<'monthly_budget'>;
 bun run generate-types:local   # Regenerate types from local Supabase
 ```
 
-**Always regenerate types after ANY migration.** Stale types = silent bugs.
+**Always regenerate types after ANY migration.** CI regenerates the file and fails on any difference.
 
 ## RLS Policies
 

@@ -46,7 +46,7 @@ const row = requireRow(answer, id, {
 
 Updates, whose refusals have their own codes, and `.single()` reads, where a missing row is itself an error, keep their checks by hand.
 
-Every id in a route takes `ParseUUIDPipe`. Without it a malformed id reaches Postgres, which refuses it (`22P02`), and the client gets a 500 for its own mistake.
+Every id in a new route takes `ParseUUIDPipe`. Without it a malformed id reaches Postgres, which refuses it (`22P02`), and the client gets a 500 for its own mistake. The controllers of budget lines, transactions, savings goals and tags still lack it: adding it there turns that 500 into a 400, a change to announce.
 
 ## Translating a database refusal
 

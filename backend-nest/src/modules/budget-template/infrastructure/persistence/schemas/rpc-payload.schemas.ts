@@ -20,11 +20,11 @@ export const createTemplateLineRpcPayloadSchema = z
     kind: transactionKindSchema,
     recurrence: transactionRecurrenceSchema,
     // Goal link: null when untagged / non-saving line.
-    savings_goal_id: z.string().uuid().nullable().optional(),
-    asset_id: z.string().uuid().nullable().optional(),
-    account_id: z.string().uuid().nullable().optional(),
+    savings_goal_id: z.uuid().nullable().optional(),
+    asset_id: z.uuid().nullable().optional(),
+    account_id: z.uuid().nullable().optional(),
     // Empty when the API request omits tagIds.
-    tag_ids: z.array(z.string().uuid()),
+    tag_ids: z.array(z.uuid()),
     description: z.string(),
     original_amount: z.string().min(1).nullable(),
     original_currency: supportedCurrencySchema.nullable(),
@@ -49,18 +49,18 @@ export const createTemplateLinesRpcPayloadSchema = z.array(
 // the subset the user changed.
 export const applyTemplateLineOperationsItemSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string().min(1).optional(),
     amount: z.string().min(1).nullable().optional(),
     kind: transactionKindSchema.optional(),
     recurrence: transactionRecurrenceSchema.optional(),
-    excluded_budget_ids: z.array(z.string().uuid()).optional(),
+    excluded_budget_ids: z.array(z.uuid()).optional(),
     // Goal link: null = untag, absent = preserve (SQL `? 'savings_goal_id'`).
-    savings_goal_id: z.string().uuid().nullable().optional(),
+    savings_goal_id: z.uuid().nullable().optional(),
     // Same contract as the goal link: null = unlink, absent = preserve.
-    asset_id: z.string().uuid().nullable().optional(),
+    asset_id: z.uuid().nullable().optional(),
     // Account: null = no account, absent = preserve.
-    account_id: z.string().uuid().nullable().optional(),
+    account_id: z.uuid().nullable().optional(),
     original_amount: z.string().min(1).nullable().optional(),
     original_currency: supportedCurrencySchema.nullable().optional(),
     target_currency: supportedCurrencySchema.nullable().optional(),
@@ -78,8 +78,8 @@ export const applyTemplateLineOperationsListSchema = z.array(
 // ----------------------------------------------------------------------------
 export const bulkReplaceTemplateLineTagsItemSchema = z
   .object({
-    template_line_id: z.string().uuid(),
-    tag_ids: z.array(z.string().uuid()),
+    template_line_id: z.uuid(),
+    tag_ids: z.array(z.uuid()),
   })
   .strict();
 

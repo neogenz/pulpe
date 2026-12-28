@@ -13,7 +13,7 @@ import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
 
-import SearchTransactionsDialogComponent from './search-transactions-dialog';
+import SearchTransactionsDialog from './search-transactions-dialog';
 
 const TAG_ID = '4df3df43-2b73-467a-a7ac-322f3ab8ed49';
 const USER_ID = '96bd5e0e-0ae4-46f4-a776-908f7c2ae21e';
@@ -44,9 +44,9 @@ function buildSearchResponse(
   return { success: true, data };
 }
 
-describe('SearchTransactionsDialogComponent', () => {
-  let fixture: ComponentFixture<SearchTransactionsDialogComponent>;
-  let component: SearchTransactionsDialogComponent;
+describe('SearchTransactionsDialog', () => {
+  let fixture: ComponentFixture<SearchTransactionsDialog>;
+  let component: SearchTransactionsDialog;
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
   let mockTransactionApi: { search$: ReturnType<typeof vi.fn> };
   let mockBudgetApi: { getAllBudgets$: ReturnType<typeof vi.fn> };
@@ -140,7 +140,7 @@ describe('SearchTransactionsDialogComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [SearchTransactionsDialogComponent],
+      imports: [SearchTransactionsDialog],
       providers: [
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: TransactionApi, useValue: mockTransactionApi },
@@ -150,7 +150,7 @@ describe('SearchTransactionsDialogComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(SearchTransactionsDialogComponent);
+    fixture = TestBed.createComponent(SearchTransactionsDialog);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
@@ -195,9 +195,7 @@ describe('SearchTransactionsDialogComponent', () => {
 
       TestBed.inject(MoneyCache).clear();
 
-      const newFixture = TestBed.createComponent(
-        SearchTransactionsDialogComponent,
-      );
+      const newFixture = TestBed.createComponent(SearchTransactionsDialog);
       newFixture.detectChanges();
 
       await vi.waitFor(() => {

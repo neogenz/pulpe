@@ -244,6 +244,7 @@ export const anAsset = (
   direction: 'own',
   inPulpe: false,
   separatedFromBudget: false,
+  holdingAccountId: null,
   archivedAt: null,
   recordedValue: 0,
   latestRecordedAt: AT,

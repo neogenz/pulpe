@@ -114,8 +114,6 @@ function tryGetSupabaseEnv(): SupabaseEnv | null {
   return statusEnv;
 }
 
-export const isLocalStackRunning = (): boolean => tryGetSupabaseEnv() !== null;
-
 function isLocalSupabaseUrl(value: string): boolean {
   try {
     const url = new URL(value);

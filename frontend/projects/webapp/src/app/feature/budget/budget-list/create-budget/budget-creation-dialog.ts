@@ -158,8 +158,8 @@ const DESCRIPTION_MAX_LENGTH = 100;
     </mat-dialog-actions>
   `,
 })
-export class CreateBudgetDialogComponent {
-  readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialogComponent>);
+export class CreateBudgetDialog {
+  readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialog>);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);

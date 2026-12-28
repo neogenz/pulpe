@@ -31,7 +31,7 @@ import { ROUTES } from '@core/routing/routes-constants';
 import {
   createMockSupabaseClient,
   type MockSupabaseClient,
-} from '../testing/test-utils';
+} from '@app/testing/mock-supabase-client';
 
 const buildJwt = (payload: Record<string, unknown>): string => {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));

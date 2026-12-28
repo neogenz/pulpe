@@ -27,12 +27,12 @@ import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { BaseLoading } from '@ui/loading';
 import { filter, firstValueFrom, map, take } from 'rxjs';
 import { BudgetListStore } from './budget-list-store';
-import { CreateBudgetDialogComponent } from './create-budget/budget-creation-dialog';
+import { CreateBudgetDialog } from './create-budget/budget-creation-dialog';
 import {
   PlanBudgetsDialog,
   type PlanBudgetsDialogData,
 } from './plan-budgets/plan-budgets-dialog';
-import SearchTransactionsDialogComponent from './search-transactions-dialog/search-transactions-dialog';
+import SearchTransactionsDialog from './search-transactions-dialog/search-transactions-dialog';
 import { Logger } from '@core/logging/logger';
 import {
   toIsoDate,
@@ -365,7 +365,7 @@ export default class BudgetListPage {
     year: number,
   ): Promise<void> {
     const dialogConfig = this.#dialogConfig();
-    const dialogRef = this.#dialog.open(CreateBudgetDialogComponent, {
+    const dialogRef = this.#dialog.open(CreateBudgetDialog, {
       ...dialogConfig,
       data: { month, year },
     });
@@ -424,7 +424,7 @@ export default class BudgetListPage {
   }
 
   async openSearchDialog(): Promise<void> {
-    const dialogRef = this.#dialog.open(SearchTransactionsDialogComponent, {
+    const dialogRef = this.#dialog.open(SearchTransactionsDialog, {
       ...this.#dialogConfig(),
     });
 

@@ -147,7 +147,7 @@ export class BudgetLineController {
   @Post('savings-withdrawal')
   @ApiOperation({
     summary:
-      "Pioche dans l'épargne : crée le couple Revenu M / Épargne M+1 lié (PUL-292)",
+      "Pioche dans l'épargne : crée le couple Revenu M / Épargne M+1 lié",
     description:
       "UNE action crée deux prévisions one_off liées par savings_withdrawal_group_id : un Revenu de `amount` sur le mois du budget consulté (M) et une Épargne du MÊME montant sur M+1 (« Remettre sur ton épargne »). M+1 est provisionné STRICTEMENT depuis le template par défaut (422 si impossible, rien n'est créé). `groupId` est la clé d'idempotence client : un POST rejoué renvoie le couple d'origine sans doublon.",
   })

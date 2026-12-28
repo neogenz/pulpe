@@ -2,8 +2,8 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import PrivacyPolicyComponent from './privacy-policy';
-import TermsOfServiceComponent from './terms-of-service';
+import PrivacyPolicy from './privacy-policy';
+import TermsOfService from './terms-of-service';
 
 // eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
 import fr from '../../../../../public/i18n/fr.json';
@@ -19,8 +19,8 @@ describe('LegalDocument', () => {
   // The sections name their texts by the end of the key, so the catalog check
   // cannot see a legal text that no section shows.
   it.each<[string, Type<unknown>, object]>([
-    ['privacy policy', PrivacyPolicyComponent, fr.legal.privacy],
-    ['terms of service', TermsOfServiceComponent, fr.legal.terms],
+    ['privacy policy', PrivacyPolicy, fr.legal.privacy],
+    ['terms of service', TermsOfService, fr.legal.terms],
   ])('shows every text of the %s', async (_, page, catalog) => {
     TestBed.configureTestingModule({
       providers: [provideRouter([])],

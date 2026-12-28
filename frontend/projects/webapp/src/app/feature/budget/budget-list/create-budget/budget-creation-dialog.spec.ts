@@ -12,7 +12,7 @@ import { provideLocale } from '@core/locale';
 import { ApiError } from '@core/api/api-error';
 import { UserSettingsStore } from '@core/user-settings';
 import { type SupportedCurrency, type SupportedLocale } from 'pulpe-shared';
-import { CreateBudgetDialogComponent } from './budget-creation-dialog';
+import { CreateBudgetDialog } from './budget-creation-dialog';
 import { TemplateStore } from './services/template-store';
 import { TemplatesList } from './templates-list';
 
@@ -41,10 +41,10 @@ const TEMPLATE_ID = '00000000-0000-4000-8000-000000000111';
 })
 class MockTemplatesList {}
 
-describe('CreateBudgetDialogComponent', () => {
-  let component: CreateBudgetDialogComponent;
-  let fixture: ComponentFixture<CreateBudgetDialogComponent>;
-  let mockDialogRef: Partial<MatDialogRef<CreateBudgetDialogComponent>>;
+describe('CreateBudgetDialog', () => {
+  let component: CreateBudgetDialog;
+  let fixture: ComponentFixture<CreateBudgetDialog>;
+  let mockDialogRef: Partial<MatDialogRef<CreateBudgetDialog>>;
   let mockSnackBar: Partial<MatSnackBar>;
   let mockTemplateStore: Partial<TemplateStore>;
 
@@ -66,7 +66,7 @@ describe('CreateBudgetDialogComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [CreateBudgetDialogComponent, MockTemplatesList],
+      imports: [CreateBudgetDialog, MockTemplatesList],
       providers: [
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         ...provideLocale(),
@@ -76,7 +76,7 @@ describe('CreateBudgetDialogComponent', () => {
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
-      .overrideComponent(CreateBudgetDialogComponent, {
+      .overrideComponent(CreateBudgetDialog, {
         remove: {
           imports: [TemplatesList],
           providers: [TemplateStore],
@@ -88,7 +88,7 @@ describe('CreateBudgetDialogComponent', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(CreateBudgetDialogComponent);
+    fixture = TestBed.createComponent(CreateBudgetDialog);
     component = fixture.componentInstance;
 
     fixture.detectChanges();
@@ -105,7 +105,7 @@ describe('CreateBudgetDialogComponent', () => {
     it('should render the month/year hint with the slash separator for EUR', async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [CreateBudgetDialogComponent, MockTemplatesList],
+        imports: [CreateBudgetDialog, MockTemplatesList],
         providers: [
           { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           ...provideLocale(),
@@ -122,7 +122,7 @@ describe('CreateBudgetDialogComponent', () => {
         ],
         schemas: [NO_ERRORS_SCHEMA],
       })
-        .overrideComponent(CreateBudgetDialogComponent, {
+        .overrideComponent(CreateBudgetDialog, {
           remove: { imports: [TemplatesList], providers: [TemplateStore] },
           add: {
             imports: [MockTemplatesList],
@@ -133,7 +133,7 @@ describe('CreateBudgetDialogComponent', () => {
         })
         .compileComponents();
 
-      const f = TestBed.createComponent(CreateBudgetDialogComponent);
+      const f = TestBed.createComponent(CreateBudgetDialog);
       f.detectChanges();
 
       const hint: HTMLElement | null =
@@ -156,7 +156,7 @@ describe('CreateBudgetDialogComponent', () => {
       // still flows through the constructor and reaches `#getInitialDate()`.
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
-        imports: [CreateBudgetDialogComponent, MockTemplatesList],
+        imports: [CreateBudgetDialog, MockTemplatesList],
         providers: [
           { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
           ...provideLocale(),
@@ -166,7 +166,7 @@ describe('CreateBudgetDialogComponent', () => {
         ],
         schemas: [NO_ERRORS_SCHEMA],
       })
-        .overrideComponent(CreateBudgetDialogComponent, {
+        .overrideComponent(CreateBudgetDialog, {
           remove: { imports: [TemplatesList], providers: [TemplateStore] },
           add: {
             imports: [MockTemplatesList],
@@ -177,7 +177,7 @@ describe('CreateBudgetDialogComponent', () => {
         })
         .compileComponents();
 
-      const f = TestBed.createComponent(CreateBudgetDialogComponent);
+      const f = TestBed.createComponent(CreateBudgetDialog);
       const c = f.componentInstance;
       f.detectChanges();
 

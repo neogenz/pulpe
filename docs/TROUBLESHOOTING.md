@@ -21,7 +21,7 @@ editing generated package files.
 cd frontend
 pnpm generate:config
 pnpm type-check
-pnpm exec ng test --include "**/foo.spec.ts"
+pnpm test --include "**/foo.spec.ts"
 pnpm test:e2e --grep "scenario"
 ```
 
@@ -75,8 +75,11 @@ and do not let a failed rerun hide an earlier immutable successful attempt.
 - Routing/CSP: compare the deployed headers with [vercel.json](../vercel.json),
   [landing/vercel.json](../landing/vercel.json) and [CSP.md](CSP.md).
 
-Rollback application code through the provider's deployment history. Database rollback is
-not automated; follow [DEPLOYMENT.md](DEPLOYMENT.md) and prefer a forward migration.
+Rollback application code through the provider's deployment history. Never put the API alone
+back to v0.67.0: put back the web app (Vercel) first, then the API (Railway). A newer web app
+reads month totals that the v0.67.0 API does not send; the v0.67.0 web app works with a newer
+API. Database rollback is not automated; follow [DEPLOYMENT.md](DEPLOYMENT.md) and prefer a
+forward migration.
 
 ## iOS
 

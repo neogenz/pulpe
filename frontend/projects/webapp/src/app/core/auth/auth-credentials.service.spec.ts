@@ -15,7 +15,7 @@ import {
   createMockSupabaseClient,
   type AuthSessionResult,
   type MockSupabaseClient,
-} from '../testing/test-utils';
+} from '@app/testing/mock-supabase-client';
 
 describe('AuthCredentialsService', () => {
   let service: AuthCredentialsService;

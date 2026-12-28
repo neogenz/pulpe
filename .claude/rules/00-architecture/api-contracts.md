@@ -46,9 +46,9 @@ async create(@Body() dto: TagCreateDto): Promise<TagResponseDto> { ... }
 
 To an account, a goal, a forecast… The example to copy is `holdingAccountId`, a field of an account (`asset`):
 
-1. Stored: a migration (`20261203120000_holding_account.sql`; `supabase.md`), then `bun run generate-types:local`. Tables like `asset` grant `UPDATE` column by column: without its `GRANT UPDATE (<column>)`, the database refuses every later change of the field.
+1. Stored: a migration (`20261203120000_holding_account.sql`; `supabase.md`), then `bun run generate-types:local`. Only `asset` and `asset_transfer` grant `UPDATE` column by column: without its `GRANT UPDATE (<column>)`, the database refuses every later change of the field.
 2. `shared/schemas.ts`: the read schema, and the create and update schemas when a client sends it.
-3. The API: the use cases and the mapping in the repository. An amount is encrypted there (`encryption-backend.md`).
+3. The API: the use cases and the mapping in the repository. An amount is encrypted there (`encryption-backend.md`). A field optional only for deploy order is `Required<Pick<…>>` in the module's entity (`asset.entity.ts`), or a mapping that forgets it compiles.
 4. Each app that shows it: the form and its texts (`frontend-form-schemas.md`, `transloco-i18n.md`), `android/src`, and on iOS the model in `Domain/Models`.
 
 ## Write a schema

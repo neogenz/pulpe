@@ -190,7 +190,7 @@ const SECTIONS: LegalSection[] = [
     />
   `,
 })
-export default class PrivacyPolicyComponent {
+export default class PrivacyPolicy {
   protected readonly SECTIONS = SECTIONS;
   protected readonly ROUTES = ROUTES;
   // `catalog-parity.spec.ts` finds the keys this page uses by reading this prefix.

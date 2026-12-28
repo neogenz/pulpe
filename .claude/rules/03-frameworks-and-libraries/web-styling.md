@@ -93,7 +93,7 @@ Import Material modules in the component, with two exceptions: only a component 
 
 ## State card
 
-`<pulpe-state-card>` is the one way to say « nothing here » or « could not load »: `variant` (`error` | `empty`), a `title` that is one clear statement, a `message` of one sentence that says what to do, and at most one action (`actionLabel`, `actionDisabled`, `(action)`). `compact` for a card inside a section.
+`<pulpe-state-card>` is the one way to say « nothing here » or « could not load »: `variant` (`error` | `empty`), a `title` that is one clear statement, a `message` of one sentence that says what to do, and at most one action (`actionLabel`, `actionDisabled`, `(action)`). `compact` for a card inside a section. A refusal shown inside a form or a dialog is a `<pulpe-error-alert>` (`@ui/error-alert`).
 
 ## Override Material
 

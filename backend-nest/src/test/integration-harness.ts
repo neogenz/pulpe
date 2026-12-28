@@ -6,7 +6,6 @@ import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authentica
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
-  isLocalStackRunning,
   type SupabaseEnv,
 } from './local-supabase';
 import { createMockAuthenticatedUser } from './test-mocks';
@@ -95,24 +94,21 @@ export class TestDatabase {
 }
 
 /**
- * A suite on the local Supabase. Without a local stack it shows as skipped,
- * except on the dedicated run (`bun run test:integration`), where it fails.
+ * A suite that writes to the local Supabase. Only the dedicated run (`bun run
+ * test:integration`) plays it: a plain `bun test` skips it, stack running or not.
  */
 export function describeWithDatabase(
   name: string,
   body: (db: TestDatabase) => void,
 ): void {
-  describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN && !isLocalStackRunning())(
-    name,
-    () => {
-      setDefaultTimeout(30_000);
-      const db = new TestDatabase();
-      beforeAll(() => db.connect());
-      body(db);
-      // Last, because Bun runs these hooks in order: the ones of the suite still need its users.
-      afterAll(() => db.dispose());
-    },
-  );
+  describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(name, () => {
+    setDefaultTimeout(30_000);
+    const db = new TestDatabase();
+    beforeAll(() => db.connect());
+    body(db);
+    // Last, because Bun runs these hooks in order: the ones of the suite still need its users.
+    afterAll(() => db.dispose());
+  });
 }
 
 /** The data of a query, or its error thrown, so that a refused seed never goes unnoticed. */
