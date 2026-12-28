@@ -26,13 +26,14 @@ Rules when touching either entry:
 
 ## Webapp init scripts
 
-3 bootstrap-time blocks live in `frontend/projects/webapp/public/init/`:
+4 bootstrap-time blocks live in `frontend/projects/webapp/public/init/`:
 
 - `theme.js` — applies `.dark-theme` class pre-paint based on `prefers-color-scheme`.
 - `splash.js` — braille animation on the splash element. Respects `prefers-reduced-motion`.
 - `fonts.js` — swaps Material Symbols `<link>` media attr from `print` → `all` after load.
+- `zod.js` — turns off the zod compiler, whose `new Function` the CSP blocks and reports.
 
-Loaded via `<script src="init/*.js">` in `index.html`. Synchronous (head) for `theme.js` + `fonts.js`; in `<body>` after splash DOM for `splash.js`.
+Loaded via `<script src="init/*.js">` in `index.html`. Synchronous (head) for `theme.js`; deferred (head) for `fonts.js` + `zod.js`, which still run before the app; in `<body>` after splash DOM for `splash.js`.
 
 ## Critical CSS + hash-based inline script CSP
 
