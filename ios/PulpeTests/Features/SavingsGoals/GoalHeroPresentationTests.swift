@@ -12,8 +12,7 @@ struct GoalHeroPresentationTests {
         month: Int,
         state: SavingsPlanMonthState,
         isLocked: Bool,
-        planned: Decimal = 300,
-        projectedCumulative: Decimal? = nil
+        planned: Decimal = 300
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month,
@@ -24,7 +23,6 @@ struct GoalHeroPresentationTests {
             confirmedAmount: 0,
             plannedCumulative: planned,
             confirmedCumulative: 0,
-            projectedCumulative: projectedCumulative,
             lines: []
         )
     }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// V2 additions of the recap: the banner about months created from the template, the row
-/// titles and captions, and the « Ton disponible de <mois> » card.
+/// What the recap says of its months: the row titles and captions, the banner about those created
+/// from the template, and the « Ton disponible de <mois> » card.
 extension GoalPlanApplyRecapSheet {
     /// « Décembre 2026 », then the month alone until the year changes (« Janvier 2027 », « Février »).
     static func rowTitle(for index: Int, in changes: [SavingsPlanCalculator.SimulatedMonth]) -> String {

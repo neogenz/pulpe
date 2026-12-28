@@ -174,6 +174,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
             confirmedAmount: 0,
             plannedCumulative: 413,
             confirmedCumulative: 300,
+            projectedCumulative: 713,
             lines: [
                 SavingsGoalPlanLine(
                     budgetLineId: "goal-spread-line",
@@ -223,6 +224,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
             confirmedAmount: isChecked ? 300 : 0,
             plannedCumulative: Decimal(month - 3) * 300,
             confirmedCumulative: 600,
+            projectedCumulative: Decimal(month - 3) * 300,
             lines: [
                 SavingsGoalPlanLine(
                     budgetLineId: "plan-\(month)",

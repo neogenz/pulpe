@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// V2 additions of « Ajuster mon plan »: the open-months caption, the quick amounts and the
+/// The amount set for every open month of « Ajuster mon plan »: its caption, the quick amounts and the
 /// « Ton disponible de <mois> » card for the first month whose disponible the plan moves.
 extension GoalPlanSimulatorSheet {
     struct QuickAmount: Equatable {

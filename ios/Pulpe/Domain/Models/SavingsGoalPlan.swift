@@ -79,9 +79,8 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
     /// Solde attendu à la fin de ce mois si le plan se déroule tel quel : confirmé
     /// acquis, reliquat prévu ajouté, sorties réelles et annoncées retranchées.
     /// C'est ce que lit un aperçu « combien restera-t-il en mars ? » —
-    /// `confirmedCumulative` ne connaît que le passé pointé. `nil` sur un payload
-    /// servi avant que le serveur ne l'expose.
-    var projectedCumulative: Decimal?
+    /// `confirmedCumulative` ne connaît que le passé pointé.
+    var projectedCumulative: Decimal = 0
     let lines: [SavingsGoalPlanLine]
 
     private enum CodingKeys: String, CodingKey {
@@ -168,10 +167,7 @@ extension SavingsGoalPlanMonth {
         ) ?? 0
         plannedCumulative = try container.decode(Decimal.self, forKey: .plannedCumulative)
         confirmedCumulative = try container.decode(Decimal.self, forKey: .confirmedCumulative)
-        projectedCumulative = try container.decodeIfPresent(
-            Decimal.self,
-            forKey: .projectedCumulative
-        )
+        projectedCumulative = try container.decode(Decimal.self, forKey: .projectedCumulative)
         lines = try container.decode([SavingsGoalPlanLine].self, forKey: .lines)
     }
 }

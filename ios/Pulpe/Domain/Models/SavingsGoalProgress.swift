@@ -71,9 +71,8 @@ struct SavingsGoalProgress: Decodable, Sendable, Equatable {
     /// `projected` is nil without a target amount or a deadline, and both are
     /// optional at creation — a goal with neither is a supported path, not an
     /// edge case. The last `projectedCumulative` closes the same curve the chart
-    /// draws; `plannedProjection` only closes a payload that predates the field,
-    /// and it sums contributions without ever subtracting a withdrawal, so on
-    /// its own it made the sentence quote more than the curve ever reached.
+    /// draws; `plannedProjection` only answers for a goal without any month, because
+    /// it never subtracts a withdrawal.
     var displayedProjection: Decimal {
         projected ?? months.last?.projectedCumulative ?? plannedProjection
     }

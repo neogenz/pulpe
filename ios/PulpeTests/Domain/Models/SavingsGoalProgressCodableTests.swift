@@ -21,6 +21,7 @@ struct SavingsGoalProgressCodableTests {
             "confirmedAmount": 0,
             "plannedCumulative": 0,
             "confirmedCumulative": 0,
+            "projectedCumulative": 1200,
             "lines": []
         }
         """.utf8))
@@ -34,10 +35,12 @@ struct SavingsGoalProgressCodableTests {
             "confirmedAmount": 0,
             "plannedCumulative": 0,
             "confirmedCumulative": 0,
+            "projectedCumulative": 0,
             "lines": []
         }
         """.utf8))
 
+        #expect(available.projectedCumulative == 1_200)
         #expect(available.isProvisionable == true)
         #expect(legacy.isProvisionable == false)
         #expect(available.hasBudget == true)
@@ -53,7 +56,7 @@ struct SavingsGoalProgressCodableTests {
             "month": 5, "year": 2026, "state": "past", "isLocked": true,
             "isContributionEligible": false, "plannedAmount": 500,
             "confirmedAmount": 500, "plannedCumulative": 0,
-            "confirmedCumulative": 0, "lines": []
+            "confirmedCumulative": 0, "projectedCumulative": 0, "lines": []
         }
         """.utf8))
 

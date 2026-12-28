@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Clear both the legacy Bool key and the post-Wave-A String rawValue key so
+/// Clear both the legacy Bool key and the current String key so
 /// filter state from one test cannot bleed into the next via UserDefaults.
 private func clearFilterPrefs() {
     UserDefaults.standard.removeObject(forKey: "pulpe-budget-show-only-unchecked")
