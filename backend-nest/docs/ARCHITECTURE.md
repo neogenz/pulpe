@@ -33,7 +33,7 @@ Cross-module: a module's front door is its use cases, its domain types and the s
 ```
 backend-nest/src/modules/<domain>/
 ├── domain/
-│   ├── <domain>.entity.ts              # Explicit decrypted domain interfaces
+│   ├── <domain>.entity.ts              # The shared API type, plus Required<…> on fields always filled
 │   ├── <domain>.invariants.ts          # Pure validation, throws BusinessException
 │   └── <domain>.formulas.ts            # Pure domain logic (optional)
 ├── application/

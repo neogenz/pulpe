@@ -36,8 +36,8 @@ protected readonly lineForm = form(
 - `lineForm().submitting()` disables the button. A field that must lock while sending needs a `disabled()` rule in the form: the template cannot bind `[disabled]` next to `[formField]`. A date only the calendar may change needs a `readonly()` rule: `[formField]` takes a `readonly` written in the template off the input.
 - Errors show after touch: `touchedFieldErrors(field)` in `<mat-error>`. A password or a PIN is a `<pulpe-secret-field>` (`@ui/secret-field`), which shows its own.
 - A text the server refuses when blank: `requiredText`, not `required`, which accepts spaces.
-- An amount is a `<pulpe-amount-input>` (`@pattern/amount-input`). Outside a Signal Form it is a `<pulpe-currency-input>` (`@ui/currency-input`), the only accepted `ngModel`: a text such as « 12e » must give null, where a Signal Forms field keeps the previous amount.
-- A form with an amount submits through `AmountFormSubmitter` (`@core/currency`): it converts, then hands `build` the amount and the exchange rate fields.
+- The amount of a forecast, a template line or a movement is a `<pulpe-amount-input>` (`@pattern/amount-input`): the person may type it in another currency, and it shows the conversion to theirs. An amount whose currency is already given, by the account (its value, a transfer) or by the profile (onboarding, goal plan), is a `<pulpe-currency-input>` (`@ui/currency-input`), the only accepted `ngModel`: a text such as « 12e » must give null, where a Signal Forms field keeps the previous amount.
+- A form that converts its amount submits through `AmountFormSubmitter` (`@core/currency`): it converts, then hands `build` the amount and the exchange rate fields.
 
 ## Build the shared type, the API client validates
 

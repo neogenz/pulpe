@@ -47,7 +47,8 @@ generated types. Fix forward with a new migration when the migration already exi
 shared environment. Do not use `db reset` or a forced push as a repair step.
 
 For RLS failures, reproduce through the authenticated repository or integration test rather
-than the service-role client. The current schema contract is
+than the service-role client. A plain `bun test` skips an integration test and stays green: its
+command is in [backend-nest/CLAUDE.md](../backend-nest/CLAUDE.md). The current schema contract is
 `backend-nest/src/types/database.types.ts`; see
 [DATABASE.md](../backend-nest/docs/DATABASE.md).
 

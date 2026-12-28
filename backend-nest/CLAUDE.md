@@ -8,7 +8,8 @@ Full rationale in `docs/ARCHITECTURE.md`; the enforcing rules load automatically
 ```bash
 bun run dev                    # Start with local Supabase (port 3000)
 bun run build                  # Production build
-bun test path/to/file.spec.ts  # Single test file (bare `bun test` runs all but the database specs)
+bun test path/to/file.spec.ts  # Single test file (without a path: all of them; the database specs are skipped either way)
+RUN_INTEGRATION_TESTS=true bun --env-file=.env.local test path/to/file.integration.spec.ts  # One database spec (all: `bun run test:integration`)
 bun run quality                # type-check + lint + lint:arch (depcruise) + format:check
 bun run generate-types:local   # Generate types from local Supabase
 ```
