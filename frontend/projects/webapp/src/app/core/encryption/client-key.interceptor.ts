@@ -19,10 +19,13 @@ export const clientKeyInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
 
   const clientKeyHex = clientKeyService.clientKeyHex();
+  // Empty until /config.json is loaded, and every URL starts with ''.
+  const backendApiUrl = config.backendApiUrl();
 
   if (
     !clientKeyHex ||
-    !req.url.startsWith(config.backendApiUrl()) ||
+    !backendApiUrl ||
+    !req.url.startsWith(backendApiUrl) ||
     req.headers.has('X-Client-Key')
   ) {
     return next(req);
