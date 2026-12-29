@@ -1,6 +1,7 @@
 import {
   type BudgetPeriodDates,
   keptCounterpart,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
   type Transaction,
   type TransactionCreate,
@@ -13,9 +14,9 @@ import { Switch, Text, useTheme } from "react-native-paper";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { hapticSuccess } from "@/core/ui/haptics";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { kindOptions } from "@/core/ui/vocabulary";
 import { TagPicker } from "@/features/tags/tag-picker";
@@ -101,11 +102,9 @@ import {
   useUpdateTransaction,
 } from "../transaction-mutations";
 
-const NAME_MAX_LENGTH = 100;
-
 /** « Aucune prévision : ton disponible baisse de 80 · Chantier Dupont : 20 000 → 19 920 », from the block's own verdict. */
 function unplannedHintOf(
-  t: ReturnType<typeof useTranslation>["t"],
+  t: Translate,
   effect: NonNullable<ReturnType<typeof effectOf>>,
   currency: SupportedCurrency,
 ): string {
@@ -184,7 +183,6 @@ export function TransactionSheet({
   hasDeleteFailed = false,
 }: TransactionSheetProps) {
   const theme = useTheme();
-  useAmountMasking();
   const isEditing = transaction !== undefined;
   const prefilledGoalId =
     isEditing || envelope !== undefined ? undefined : withdrawFromGoalId;
@@ -335,7 +333,7 @@ export function TransactionSheet({
         ? null
         : pickedLineId;
   const selectedLine = lines.find((line) => line.id === selectedLineId);
-  // A movement allocated to a prévision follows its account (CA4). An income
+  // A movement allocated to a prévision follows its account. An income
   // drawn from a goal is still a free movement: iOS and the web keep the field.
   const isFreeMovement = selectedLineId === null;
   const showsAccount = account.isOffered && isFreeMovement;
@@ -529,9 +527,7 @@ export function TransactionSheet({
         ),
         id: createId,
         ...(selectedLineId === null
-          ? isFreeMovement
-            ? account.create
-            : {}
+          ? account.create
           : { budgetLineId: selectedLineId }),
       };
       createAttempt.current = payload;

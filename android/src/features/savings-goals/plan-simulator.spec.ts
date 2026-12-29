@@ -32,6 +32,7 @@ function month(
     confirmedAmount: 0,
     plannedCumulative: 200,
     confirmedCumulative: 0,
+    projectedCumulative: 0,
     lines: [
       {
         budgetLineId: "11111111-1111-4111-8111-111111111111",

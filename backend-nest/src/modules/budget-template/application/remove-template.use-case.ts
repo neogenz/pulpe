@@ -1,26 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetTemplateDeleteResponse } from 'pulpe-shared';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import type { DeleteResponse } from 'pulpe-shared';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 
 @Injectable()
 export class RemoveTemplateUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
-    @InjectInfoLogger(RemoveTemplateUseCase.name)
+    private readonly repo: SupabaseBudgetTemplateRepository,
+    @InjectPinoLogger(RemoveTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
-  async execute(
-    id: string,
-    user: AuthenticatedUser,
-  ): Promise<BudgetTemplateDeleteResponse> {
+  async execute(id: string, user: AuthenticatedUser): Promise<DeleteResponse> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(id, user.id);

@@ -1,491 +1,285 @@
-import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
-  type INestApplication,
-  VersioningType,
-  type CanActivate,
-  type ExecutionContext,
-} from '@nestjs/common';
-import { APP_FILTER, APP_PIPE, Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+} from 'bun:test';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { ZodValidationPipe } from 'nestjs-zod';
-import { PinoLogger } from 'nestjs-pino';
-import { EncryptionController } from './infrastructure/http/encryption.controller';
-import { GetVaultStatusUseCase } from './application/get-vault-status.use-case';
-import { GetUserSaltUseCase } from './application/get-user-salt.use-case';
-import { ValidateUserKeyUseCase } from './application/validate-user-key.use-case';
-import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-case';
-import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
-import { VerifyRecoveryKeyUseCase } from './application/verify-recovery-key.use-case';
-import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
-import { ChangePinUseCase } from './application/change-pin.use-case';
-import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
-import { AuthGuard } from '@common/guards/auth.guard';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import { ChangePinUseCase } from './application/change-pin.use-case';
+import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
+import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
+import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-case';
+import { ValidateUserKeyUseCase } from './application/validate-user-key.use-case';
+import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
+import { EncryptionController } from './infrastructure/http/encryption.controller';
+import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 
-const VALID_HEX_KEY = 'ab'.repeat(32);
-const VALID_HEX_KEY_ALT = 'cd'.repeat(32);
-const MOCK_USER_ID = 'user-http-test';
+const KEY = 'ab'.repeat(32);
+const OTHER_KEY = 'cd'.repeat(32);
+const ALL_ZERO_KEY = '00'.repeat(32);
+const RECOVERY_KEY = 'XXXX-YYYY-ZZZZ-1234';
+const PIN = { clientKey: KEY };
+const NEW_PIN = { oldClientKey: KEY, newClientKey: OTHER_KEY };
+const RECOVERY = { recoveryKey: RECOVERY_KEY, newClientKey: OTHER_KEY };
+const SUPABASE = { client: 'of the request' };
+const TOKEN = 'mock-access-token';
 
-class MockAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest();
-    req.user = {
-      id: MOCK_USER_ID,
-      email: 'http-test@test.local',
-      accessToken: 'mock-token',
-      clientKey: Buffer.alloc(32, 0xab),
-    };
-    req.supabase = {};
-    return true;
-  }
-}
+const vaultStatus = {
+  pinCodeConfigured: true,
+  recoveryKeyConfigured: false,
+  vaultCodeConfigured: true,
+};
+const salt = {
+  salt: 'aabb00ff',
+  kdfIterations: 600000,
+  hasRecoveryKey: false,
+};
+const newPin = { keyCheck: 'key-check', recoveryKey: 'ABCD-EFGH-IJKL-MNOP' };
 
-function createMockUseCases() {
-  return {
-    getVaultStatus: {
-      execute: mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: true,
-          recoveryKeyConfigured: false,
-          vaultCodeConfigured: true,
-        }),
-      ),
-    },
-    getUserSalt: {
-      execute: mock(() =>
-        Promise.resolve({
-          salt: 'aabb00ff',
-          kdfIterations: 600000,
-          hasRecoveryKey: false,
-        }),
-      ),
-    },
-    validateUserKey: {
-      execute: mock(() => Promise.resolve()),
-    },
-    setupRecoveryKey: {
-      execute: mock(() =>
-        Promise.resolve({ recoveryKey: 'XXXX-YYYY-ZZZZ-1234' }),
-      ),
-    },
-    regenerateRecoveryKey: {
-      execute: mock(() =>
-        Promise.resolve({ recoveryKey: 'AAAA-BBBB-CCCC-5678' }),
-      ),
-    },
-    verifyRecoveryKey: {
-      execute: mock(() => Promise.resolve()),
-    },
-    recoverWithRecoveryKey: {
-      execute: mock(() => Promise.resolve()),
-    },
-    changePin: {
-      execute: mock(() =>
-        Promise.resolve({
-          keyCheck: 'mock-key-check',
-          recoveryKey: 'MOCK-RECO-VERY-KEY0',
-        }),
-      ),
-    },
-  };
-}
+/** The buffers handed to a use case; the controller wipes them after the answer. */
+let keyBuffers: Buffer[] = [];
 
-function createMockPinoLogger(): Partial<PinoLogger> {
-  const noop = () => {};
-  return {
-    info: noop,
-    error: noop,
-    warn: noop,
-    debug: noop,
-    trace: noop,
-    fatal: noop,
-    setContext: noop,
-  } as unknown as Partial<PinoLogger>;
-}
+/** Records its arguments with each key as the hex it holds during the call. */
+const answering = <T>(value: T) => {
+  const calls: unknown[][] = [];
+  const execute = mock(async (...args: unknown[]) => {
+    keyBuffers.push(...args.filter((arg) => Buffer.isBuffer(arg)));
+    calls.push(
+      args.map((arg) => (Buffer.isBuffer(arg) ? arg.toString('hex') : arg)),
+    );
+    return value;
+  });
+  return { execute, calls };
+};
+
+const getVaultStatus = answering(vaultStatus);
+const getUserSalt = answering(salt);
+const verifyRecoveryKey = answering(undefined);
+const validateUserKey = answering(undefined);
+const setupRecoveryKey = answering({ recoveryKey: RECOVERY_KEY });
+const regenerateRecoveryKey = answering({ recoveryKey: RECOVERY_KEY });
+const recover = answering(undefined);
+const changePin = answering(newPin);
+const useCases = [
+  getVaultStatus,
+  getUserSalt,
+  verifyRecoveryKey,
+  validateUserKey,
+  setupRecoveryKey,
+  regenerateRecoveryKey,
+  recover,
+  changePin,
+];
 
 let app: INestApplication;
-let mocks: ReturnType<typeof createMockUseCases>;
 
 beforeAll(async () => {
-  mocks = createMockUseCases();
-  const mockLogger = createMockPinoLogger();
-
-  const moduleRef = await Test.createTestingModule({
-    controllers: [EncryptionController],
-    providers: [
-      { provide: GetVaultStatusUseCase, useValue: mocks.getVaultStatus },
-      { provide: GetUserSaltUseCase, useValue: mocks.getUserSalt },
-      { provide: ValidateUserKeyUseCase, useValue: mocks.validateUserKey },
-      { provide: SetupRecoveryKeyUseCase, useValue: mocks.setupRecoveryKey },
-      {
-        provide: RegenerateRecoveryKeyUseCase,
-        useValue: mocks.regenerateRecoveryKey,
+  app = await httpApp(EncryptionController, [
+    {
+      provide: SupabaseEncryptionKeyRepository,
+      useValue: { getVaultStatus: getVaultStatus.execute },
+    },
+    {
+      provide: AesGcmCryptoService,
+      useValue: {
+        getUserSalt: getUserSalt.execute,
+        verifyRecoveryKey: verifyRecoveryKey.execute,
       },
-      { provide: VerifyRecoveryKeyUseCase, useValue: mocks.verifyRecoveryKey },
-      {
-        provide: RecoverWithRecoveryKeyUseCase,
-        useValue: mocks.recoverWithRecoveryKey,
-      },
-      { provide: ChangePinUseCase, useValue: mocks.changePin },
-      { provide: APP_PIPE, useClass: ZodValidationPipe },
-      {
-        provide: APP_FILTER,
-        useFactory: () => new GlobalExceptionFilter(mockLogger as PinoLogger),
-      },
-      { provide: PinoLogger, useValue: mockLogger },
-      Reflector,
-    ],
-  })
-    .overrideGuard(AuthGuard)
-    .useClass(MockAuthGuard)
-    .compile();
-
-  app = moduleRef.createNestApplication();
-  app.enableVersioning({ type: VersioningType.URI });
-  app.setGlobalPrefix('api');
-  await app.init();
+    },
+    { provide: AuthenticatedSupabaseProvider, useValue: { client: SUPABASE } },
+    { provide: ValidateUserKeyUseCase, useValue: validateUserKey },
+    { provide: SetupRecoveryKeyUseCase, useValue: setupRecoveryKey },
+    { provide: RegenerateRecoveryKeyUseCase, useValue: regenerateRecoveryKey },
+    { provide: RecoverWithRecoveryKeyUseCase, useValue: recover },
+    { provide: ChangePinUseCase, useValue: changePin },
+  ]);
 });
 
 afterAll(async () => {
   await app?.close();
 });
 
+beforeEach(() => {
+  keyBuffers = [];
+  for (const { calls } of useCases) calls.length = 0;
+});
+
+const post = (path: string, body: object = {}) =>
+  request(app.getHttpServer()).post(`/api/v1/encryption/${path}`).send(body);
+
 describe('Encryption HTTP pipeline', () => {
-  describe('POST /api/v1/encryption/validate-key', () => {
-    it('returns 204 with valid clientKey', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: VALID_HEX_KEY })
-        .expect(204);
-    });
+  it.each([
+    ['vault-status', getVaultStatus, vaultStatus],
+    ['salt', getUserSalt, salt],
+  ])('GET %s answers 200 for the user', async (path, { calls }, expected) => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/v1/encryption/${path}`)
+      .expect(200);
 
-    it('returns 400 Zod error when clientKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({})
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error when clientKey is wrong type', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: 123 })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error for invalid hex', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: 'not-valid-hex' })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 ERR_AUTH_CLIENT_KEY_INVALID for all-zero key', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: '00'.repeat(32) })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_AUTH_CLIENT_KEY_INVALID');
-    });
-
-    it('returns 400 ERR_ENCRYPTION_KEY_CHECK_FAILED when use case rejects', async () => {
-      mocks.validateUserKey.execute.mockImplementationOnce(() =>
-        Promise.reject(
-          new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
-        ),
-      );
-
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: VALID_HEX_KEY })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ENCRYPTION_KEY_CHECK_FAILED');
-    });
+    expect(res.body).toEqual(expected);
+    expect(calls).toEqual([[HTTP_USER_ID]]);
   });
 
-  describe('POST /api/v1/encryption/change-pin', () => {
-    it('returns 200 with keyCheck and recoveryKey', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: VALID_HEX_KEY_ALT })
-        .expect(200);
+  it.each([
+    ['validate-key', PIN, 204, {}, validateUserKey, [HTTP_USER_ID, KEY]],
+    [
+      'setup-recovery',
+      {},
+      201,
+      { recoveryKey: RECOVERY_KEY },
+      setupRecoveryKey,
+      [HTTP_USER_ID, KEY, SUPABASE],
+    ],
+    [
+      'regenerate-recovery',
+      {},
+      201,
+      { recoveryKey: RECOVERY_KEY },
+      regenerateRecoveryKey,
+      [HTTP_USER_ID, KEY],
+    ],
+    [
+      'recover',
+      RECOVERY,
+      200,
+      { success: true },
+      recover,
+      [HTTP_USER_ID, RECOVERY_KEY, OTHER_KEY, SUPABASE, TOKEN],
+    ],
+    [
+      'verify-recovery-key',
+      { recoveryKey: RECOVERY_KEY },
+      204,
+      {},
+      verifyRecoveryKey,
+      [HTTP_USER_ID, RECOVERY_KEY],
+    ],
+    [
+      'change-pin',
+      NEW_PIN,
+      200,
+      newPin,
+      changePin,
+      [HTTP_USER_ID, KEY, OTHER_KEY, SUPABASE, TOKEN],
+    ],
+  ])(
+    'POST %s passes the user and the keys, and answers',
+    async (path, body, status, expected, { calls }, args) => {
+      const res = await post(path, body).expect(status);
 
-      expect(res.body).toEqual({
-        keyCheck: 'mock-key-check',
-        recoveryKey: 'MOCK-RECO-VERY-KEY0',
-      });
-    });
+      expect(res.body).toEqual(expected);
+      expect(calls).toEqual([args]);
+    },
+  );
 
-    it('returns 200 with custom recoveryKey', async () => {
-      mocks.changePin.execute.mockImplementationOnce(() =>
-        Promise.resolve({
-          keyCheck: 'new-kc',
-          recoveryKey: 'ABCD-EFGH-IJKL-MNOP',
-        }),
-      );
+  it.each([
+    ['validate-key', PIN, 1],
+    ['recover', RECOVERY, 1],
+    ['change-pin', NEW_PIN, 2],
+  ])('POST %s wipes the keys once answered', async (path, body, count) => {
+    await post(path, body);
 
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: VALID_HEX_KEY_ALT })
-        .expect(200);
-
-      expect(res.body.recoveryKey).toBe('ABCD-EFGH-IJKL-MNOP');
-    });
-
-    it('returns 400 Zod error when oldClientKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ newClientKey: VALID_HEX_KEY_ALT })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error when newClientKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error on empty body', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({})
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 ERR_ENCRYPTION_SAME_KEY when use case rejects', async () => {
-      mocks.changePin.execute.mockImplementationOnce(() =>
-        Promise.reject(
-          new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_SAME_KEY),
-        ),
-      );
-
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: VALID_HEX_KEY_ALT })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ENCRYPTION_SAME_KEY');
-    });
-
-    it('returns 400 ERR_ENCRYPTION_KEY_CHECK_FAILED when old key is wrong', async () => {
-      mocks.changePin.execute.mockImplementationOnce(() =>
-        Promise.reject(
-          new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
-        ),
-      );
-
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: VALID_HEX_KEY_ALT })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ENCRYPTION_KEY_CHECK_FAILED');
-    });
-
-    it('returns 500 ERR_ENCRYPTION_REKEY_PARTIAL_FAILURE when rekey partially fails', async () => {
-      mocks.changePin.execute.mockImplementationOnce(() =>
-        Promise.reject(
-          new BusinessException(
-            ERROR_DEFINITIONS.ENCRYPTION_REKEY_PARTIAL_FAILURE,
-          ),
-        ),
-      );
-
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: VALID_HEX_KEY_ALT })
-        .expect(500);
-
-      expect(res.body.code).toBe('ERR_ENCRYPTION_REKEY_PARTIAL_FAILURE');
-    });
-
-    it('returns 400 Zod error for invalid hex oldClientKey', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: 'not-hex', newClientKey: VALID_HEX_KEY_ALT })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error for invalid hex newClientKey', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: VALID_HEX_KEY, newClientKey: 'not-hex' })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
+    expect(keyBuffers).toEqual(Array(count).fill(Buffer.alloc(32)));
   });
 
-  describe('POST /api/v1/encryption/recover', () => {
-    it('returns 200 { success: true } on valid recovery', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({
-          recoveryKey: 'XXXX-YYYY-ZZZZ-1234',
-          newClientKey: VALID_HEX_KEY,
-        })
-        .expect(200);
+  it.each([
+    ['validate-key', {}],
+    ['validate-key', { clientKey: 123 }],
+    ['validate-key', { clientKey: 'not-valid-hex' }],
+    ['validate-key', { clientKey: 'ab'.repeat(31) }],
+    ['validate-key', { clientKey: `${KEY}ab` }],
+    ['change-pin', {}],
+    ['change-pin', { newClientKey: OTHER_KEY }],
+    ['change-pin', { oldClientKey: KEY }],
+    ['change-pin', { ...NEW_PIN, oldClientKey: 'not-hex' }],
+    ['change-pin', { ...NEW_PIN, newClientKey: 'not-hex' }],
+    ['recover', { newClientKey: OTHER_KEY }],
+    ['recover', { recoveryKey: RECOVERY_KEY }],
+    ['recover', { ...RECOVERY, newClientKey: 'not-hex' }],
+    ['verify-recovery-key', {}],
+  ])('POST %s refuses the malformed body %j', async (path, body) => {
+    const res = await post(path, body).expect(400);
 
-      expect(res.body).toEqual({ success: true });
+    expect(res.body).toMatchObject({
+      code: 'ERR_ZOD_VALIDATION_FAILED',
+      error: 'ZodValidationException',
     });
+    expect(useCases.flatMap(({ calls }) => calls)).toEqual([]);
+  });
 
-    it('returns 400 Zod error when recoveryKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({ newClientKey: VALID_HEX_KEY })
-        .expect(400);
+  it.each([
+    ['validate-key', { clientKey: ALL_ZERO_KEY }],
+    ['recover', { ...RECOVERY, newClientKey: ALL_ZERO_KEY }],
+    ['change-pin', { ...NEW_PIN, oldClientKey: ALL_ZERO_KEY }],
+    ['change-pin', { ...NEW_PIN, newClientKey: ALL_ZERO_KEY }],
+  ])('POST %s refuses an all-zero key: %j', async (path, body) => {
+    const res = await post(path, body).expect(400);
 
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
+    expect(res.body).toMatchObject({
+      success: false,
+      statusCode: 400,
+      code: 'ERR_AUTH_CLIENT_KEY_INVALID',
+      path: `/api/v1/encryption/${path}`,
+      method: 'POST',
+      timestamp: expect.any(String),
     });
+    expect(useCases.flatMap(({ calls }) => calls)).toEqual([]);
+  });
 
-    it('returns 400 ERR_RECOVERY_KEY_INVALID for empty recoveryKey string', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({ recoveryKey: '', newClientKey: VALID_HEX_KEY })
-        .expect(400);
+  it.each(['', '   '])(
+    'POST recover refuses the recovery key %j',
+    async (recoveryKey) => {
+      const res = await post('recover', {
+        recoveryKey,
+        newClientKey: KEY,
+      }).expect(400);
 
       expect(res.body.code).toBe('ERR_RECOVERY_KEY_INVALID');
-    });
+      expect(recover.calls).toEqual([]);
+    },
+  );
 
-    it('returns 400 ERR_RECOVERY_KEY_INVALID for whitespace-only recoveryKey', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({ recoveryKey: '   ', newClientKey: VALID_HEX_KEY })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_RECOVERY_KEY_INVALID');
-    });
-
-    it('returns 400 Zod error for invalid hex newClientKey', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({ recoveryKey: 'XXXX-YYYY-ZZZZ', newClientKey: 'not-valid-hex' })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-
-    it('returns 400 Zod error when newClientKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/recover')
-        .send({ recoveryKey: 'XXXX-YYYY-ZZZZ-1234' })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
-  });
-
-  describe('POST /api/v1/encryption/verify-recovery-key', () => {
-    it('returns 204 when verification succeeds', async () => {
-      await request(app.getHttpServer())
-        .post('/api/v1/encryption/verify-recovery-key')
-        .send({
-          recoveryKey:
-            'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH-IIII-JJJJ-KKKK-LLLL-MMMM',
-        })
-        .expect(204);
-
-      expect(mocks.verifyRecoveryKey.execute.mock.calls.length).toBeGreaterThan(
-        0,
+  it.each([
+    ['validate-key', PIN, validateUserKey, 'ENCRYPTION_KEY_CHECK_FAILED', 400],
+    ['change-pin', NEW_PIN, changePin, 'ENCRYPTION_KEY_CHECK_FAILED', 400],
+    ['change-pin', NEW_PIN, changePin, 'ENCRYPTION_SAME_KEY', 400],
+    ['change-pin', NEW_PIN, changePin, 'ENCRYPTION_REKEY_PARTIAL_FAILURE', 500],
+    ['recover', RECOVERY, recover, 'RECOVERY_KEY_INVALID', 400],
+    [
+      'verify-recovery-key',
+      { recoveryKey: RECOVERY_KEY },
+      verifyRecoveryKey,
+      'RECOVERY_KEY_INVALID',
+      400,
+    ],
+  ] as const)(
+    'POST %s answers the refusal of its use case (%#)',
+    async (path, body, { execute }, definition, status) => {
+      execute.mockRejectedValueOnce(
+        new BusinessException(ERROR_DEFINITIONS[definition]),
       );
-    });
 
-    it('returns 400 Zod error when recoveryKey is missing', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/verify-recovery-key')
-        .send({})
-        .expect(400);
+      const res = await post(path, body).expect(status);
 
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-    });
+      expect(res.body.code).toBe(`ERR_${definition}`);
+    },
+  );
 
-    it('returns 400 ERR_RECOVERY_KEY_INVALID when use case rejects', async () => {
-      mocks.verifyRecoveryKey.execute.mockImplementation(() => {
-        throw new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
-      });
-
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/verify-recovery-key')
-        .send({ recoveryKey: 'WRONG-KEY0-WRONG-KEY0-WRONG-KEY0-WRONG-KEY0' })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_RECOVERY_KEY_INVALID');
-      mocks.verifyRecoveryKey.execute.mockImplementation(() =>
-        Promise.resolve(),
-      );
-    });
-  });
-
-  describe('GET /api/v1/encryption/vault-status', () => {
-    it('returns 200 with three boolean flags', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/api/v1/encryption/vault-status')
-        .expect(200);
-
-      expect(res.body).toEqual({
-        pinCodeConfigured: true,
-        recoveryKeyConfigured: false,
-        vaultCodeConfigured: true,
-      });
-    });
-  });
-
-  describe('GET /api/v1/encryption/salt', () => {
-    it('returns 200 with salt, kdfIterations, and hasRecoveryKey', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/api/v1/encryption/salt')
-        .expect(200);
-
-      expect(res.body).toEqual({
-        salt: 'aabb00ff',
-        kdfIterations: 600000,
-        hasRecoveryKey: false,
-      });
-    });
-  });
-
-  describe('Error response shape', () => {
-    it('includes standard error envelope fields', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/validate-key')
-        .send({ clientKey: '00'.repeat(32) })
-        .expect(400);
-
-      expect(res.body.success).toBe(false);
-      expect(res.body.statusCode).toBe(400);
-      expect(res.body.code).toBe('ERR_AUTH_CLIENT_KEY_INVALID');
-      expect(res.body.path).toBe('/api/v1/encryption/validate-key');
-      expect(res.body.method).toBe('POST');
-      expect(typeof res.body.timestamp).toBe('string');
-    });
-
-    it('Zod errors include validation details in message', async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/encryption/change-pin')
-        .send({ oldClientKey: 123, newClientKey: true })
-        .expect(400);
-
-      expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
-      expect(res.body.error).toBe('ZodValidationException');
-    });
+  it('lets setup-recovery run before the vault has a key check', () => {
+    expect(
+      Reflect.getMetadata(
+        ALLOW_VAULT_BOOTSTRAP,
+        EncryptionController.prototype.setupRecovery,
+      ),
+    ).toBe(true);
   });
 });

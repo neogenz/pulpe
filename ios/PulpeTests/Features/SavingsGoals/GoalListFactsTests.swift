@@ -6,8 +6,8 @@ import Testing
 struct GoalListFactsTests {
     private func goal(_ status: SavingsGoalStatus = .active, targetDate: String? = "2027-06-15") -> SavingsGoal {
         SavingsGoal(
-            id: "g1", userId: nil, name: "Japon", targetAmount: 3000, targetDate: targetDate, status: status,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: "g1", name: "Japon", targetAmount: 3000, targetDate: targetDate, status: status,
+            updatedAt: TestDataFactory.fixedDate
         )
     }
 
@@ -19,7 +19,7 @@ struct GoalListFactsTests {
             isContributionEligible: isEligible, plannedAmount: 0, confirmedAmount: 0,
             plannedCumulative: 0, confirmedCumulative: 0,
             lines: linked
-                ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil, isManuallyAdjusted: false)] : []
+                ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil)] : []
         )
     }
 
@@ -28,19 +28,17 @@ struct GoalListFactsTests {
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1", status: .active, startDate: nil, targetAmount: 3000, targetDate: nil,
-            plannedCumulative: 0, plannedProjection: 0, confirmed: confirmed, initialAmount: 0, achievementPercent: 0,
-            monthsElapsed: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
-            projected: nil, paceStatus: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0,
-            originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+            targetAmount: 3000, targetDate: nil, plannedProjection: 0, confirmed: confirmed, initialAmount: 0,
+            achievementPercent: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
+            projected: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0, months: months
         )
     }
 
     @Test func theTotalWaitsForEveryGoal() {
         let goals = ["a", "b"].map {
             SavingsGoal(
-                id: $0, userId: nil, name: $0, targetAmount: 3000, targetDate: nil, status: .active,
-                createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+                id: $0, name: $0, targetAmount: 3000, targetDate: nil, status: .active,
+                updatedAt: TestDataFactory.fixedDate
             )
         }
         let read = ["a": progress(confirmed: 400), "b": progress(confirmed: 0)]

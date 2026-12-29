@@ -6,13 +6,7 @@ import { ConfirmPasswordSheet } from "./confirm-password-sheet";
 const mockInvalid = new Error("invalid credentials");
 const mockVerify = jest.fn();
 
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/auth-error", () => ({
   isInvalidCredentials: (error: unknown) => error === mockInvalid,
 }));
@@ -27,7 +21,6 @@ async function submit(password: string) {
   const view = await render(
     <PaperProvider>
       <ConfirmPasswordSheet
-        isVisible
         onDismiss={jest.fn()}
         email="test@example.com"
         title="title"

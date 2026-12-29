@@ -1,126 +1,79 @@
 import { z } from 'zod';
 
-// ----------------------------------------------------------------------------
-// rekey_user_encrypted_data — JSONB payloads per table
-//
-// Matches the SQL `jsonb_to_recordset(...) AS item(id uuid, amount text, ...)`
-// column lists in migrations 20260305120000_rekey_rpc_row_lock and
-// 20260310120000_rekey_rpc_add_original_amount_columns.
-//
-// Critical: `jsonb_to_recordset` silently ignores unknown keys and maps missing
-// ones to NULL. A typo like `ammount` would overwrite the encrypted column with
-// NULL without raising. `.strict()` blocks this class of bug at the boundary.
-// ----------------------------------------------------------------------------
+const required = z.string().min(1);
+const nullable = required.nullable();
+const lineAmounts = { amount: nullable, original_amount: nullable };
 
-const ciphertext = z.string().min(1);
-const nullableCiphertext = ciphertext.nullable();
-const uuid = z.string().uuid();
+/**
+ * Every table whose amounts are encrypted with the key of the user. `scope` is
+ * the column that ties a row to its owner: the user, or one of their months or
+ * templates. The SQL function `rekey_user_encrypted_data` holds the same list and
+ * refuses a payload that misses one of its tables.
+ */
+export const ENCRYPTED_TABLES = [
+  {
+    table: 'budget_line',
+    scope: 'budget_id',
+    columns: lineAmounts,
+  },
+  {
+    table: 'transaction',
+    scope: 'budget_id',
+    columns: lineAmounts,
+  },
+  {
+    table: 'template_line',
+    scope: 'template_id',
+    columns: lineAmounts,
+  },
+  {
+    table: 'savings_goal',
+    scope: 'user_id',
+    columns: {
+      target_amount: nullable,
+      original_target_amount: nullable,
+      initial_amount: nullable,
+    },
+  },
+  {
+    table: 'monthly_budget',
+    scope: 'user_id',
+    columns: { ending_balance: nullable },
+  },
+  {
+    table: 'savings_goal_plan_withdrawal',
+    scope: 'user_id',
+    columns: { amount: required },
+  },
+  {
+    table: 'asset_snapshot',
+    scope: 'user_id',
+    columns: { value: required },
+  },
+  {
+    table: 'asset_transfer',
+    scope: 'user_id',
+    columns: { amount: required },
+  },
+] as const;
 
-export const rekeyBudgetLineRpcPayloadSchema = z
-  .object({
-    id: uuid,
-    amount: nullableCiphertext,
-    original_amount: nullableCiphertext,
-  })
-  .strict();
+/** `id` and the encrypted columns of the table. */
+export type EncryptedRow = { id: string } & Record<string, string | null>;
 
-export const rekeyBudgetLinesRpcPayloadSchema = z.array(
-  rekeyBudgetLineRpcPayloadSchema,
-);
-
-export const rekeyTransactionRpcPayloadSchema = z
-  .object({
-    id: uuid,
-    amount: nullableCiphertext,
-    original_amount: nullableCiphertext,
-  })
-  .strict();
-
-export const rekeyTransactionsRpcPayloadSchema = z.array(
-  rekeyTransactionRpcPayloadSchema,
-);
-
-export const rekeyTemplateLineRpcPayloadSchema = z
-  .object({
-    id: uuid,
-    amount: nullableCiphertext,
-    original_amount: nullableCiphertext,
-  })
-  .strict();
-
-export const rekeyTemplateLinesRpcPayloadSchema = z.array(
-  rekeyTemplateLineRpcPayloadSchema,
-);
-
-export const rekeySavingsGoalRpcPayloadSchema = z
-  .object({
-    id: uuid,
-    target_amount: nullableCiphertext,
-    original_target_amount: nullableCiphertext,
-    initial_amount: nullableCiphertext,
-  })
-  .strict();
-
-export const rekeySavingsGoalsRpcPayloadSchema = z.array(
-  rekeySavingsGoalRpcPayloadSchema,
-);
-
-export const rekeyMonthlyBudgetRpcPayloadSchema = z
-  .object({
-    id: uuid,
-    ending_balance: nullableCiphertext,
-  })
-  .strict();
-
-export const rekeyMonthlyBudgetsRpcPayloadSchema = z.array(
-  rekeyMonthlyBudgetRpcPayloadSchema,
-);
-
-export const rekeyPlanWithdrawalRpcPayloadSchema = z
-  .object({ id: uuid, amount: ciphertext })
-  .strict();
-
-export const rekeyPlanWithdrawalsRpcPayloadSchema = z.array(
-  rekeyPlanWithdrawalRpcPayloadSchema,
-);
-
-export const rekeyAssetSnapshotRpcPayloadSchema = z
-  .object({ id: uuid, value: ciphertext })
-  .strict();
-
-export const rekeyAssetSnapshotsRpcPayloadSchema = z.array(
-  rekeyAssetSnapshotRpcPayloadSchema,
-);
-
-export const rekeyAssetTransferRpcPayloadSchema = z
-  .object({ id: uuid, amount: ciphertext })
-  .strict();
-
-export const rekeyAssetTransfersRpcPayloadSchema = z.array(
-  rekeyAssetTransferRpcPayloadSchema,
-);
-
-export type RekeyBudgetLineRpcPayload = z.infer<
-  typeof rekeyBudgetLineRpcPayloadSchema
+export type RekeyPayload = Record<
+  (typeof ENCRYPTED_TABLES)[number]['table'],
+  EncryptedRow[]
 >;
-export type RekeyTransactionRpcPayload = z.infer<
-  typeof rekeyTransactionRpcPayloadSchema
->;
-export type RekeyTemplateLineRpcPayload = z.infer<
-  typeof rekeyTemplateLineRpcPayloadSchema
->;
-export type RekeySavingsGoalRpcPayload = z.infer<
-  typeof rekeySavingsGoalRpcPayloadSchema
->;
-export type RekeyMonthlyBudgetRpcPayload = z.infer<
-  typeof rekeyMonthlyBudgetRpcPayloadSchema
->;
-export type RekeyPlanWithdrawalRpcPayload = z.infer<
-  typeof rekeyPlanWithdrawalRpcPayloadSchema
->;
-export type RekeyAssetSnapshotRpcPayload = z.infer<
-  typeof rekeyAssetSnapshotRpcPayloadSchema
->;
-export type RekeyAssetTransferRpcPayload = z.infer<
-  typeof rekeyAssetTransferRpcPayloadSchema
->;
+
+/**
+ * Strict on purpose: the database ignores an unknown column and reads a missing
+ * one as NULL, so a typo would erase the amounts without an error.
+ */
+export const rekeyPayloadSchema = z.strictObject(
+  Object.fromEntries(
+    ENCRYPTED_TABLES.map(({ table, columns }) => [
+      table,
+      z.array(z.strictObject({ id: z.uuid(), ...columns })),
+    ]),
+  ),
+) as unknown as z.ZodType<RekeyPayload>;

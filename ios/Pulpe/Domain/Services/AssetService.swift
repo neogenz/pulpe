@@ -1,17 +1,17 @@
 import Foundation
 
-/// Net-worth API surface (PUL-366). A protocol so stores can be driven by a test double.
+/// Net-worth API surface. A protocol so stores can be driven by a test double.
 protocol AssetServicing: Sendable {
     func getNetWorth() async throws -> NetWorth
     /// One page of an element's history, newest first; `cursor` is the previous page's `nextCursor`.
     func getHistory(id: String, cursor: String?) async throws -> AssetHistory
-    /// What changes in the budget when the account takes `separatedFromBudget`; read only (PUL-390).
+    /// What changes in the budget when the account takes `separatedFromBudget`; read only.
     func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact
     func create(_ data: AssetCreate) async throws -> AssetRecord
     func update(id: String, _ data: AssetUpdate) async throws -> AssetRecord
     func delete(id: String) async throws
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult
-    /// Notes a transfer between two accounts (PUL-393).
+    /// Notes a transfer between two accounts.
     func createTransfer(_ data: AssetTransferCreate) async throws -> AssetTransfer
     func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws -> AssetTransfer
     func deleteTransfer(id: String) async throws

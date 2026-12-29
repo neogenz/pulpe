@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { type BudgetTemplate, getBudgetPeriodDates } from "pulpe-shared";
+import { addMonths, getBudgetPeriodDates } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Divider, useTheme } from "react-native-paper";
+import { ActivityIndicator, Divider } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NavTitle } from "@/core/ui/nav-title";
 
 import { ActionButton } from "@/core/ui/action-button";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import {
+  elidedKey,
   formatDayMonthShort,
   formatMonthLabel,
   formatMonthName,
@@ -25,8 +25,8 @@ import {
 import { SHEET, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
-import { elidesMonth } from "@/features/budget-details/month-period";
 import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
 import {
   availableMonths,
@@ -40,6 +40,10 @@ import {
   useTemplateSummaries,
   useTemplates,
 } from "@/features/templates/template-queries";
+import {
+  defaultFirst,
+  defaultTemplate,
+} from "@/features/templates/template-vm";
 
 /**
  * How many free months the picker offers. Beyond a quarter ahead the choice
@@ -49,10 +53,6 @@ import {
 const PERIODS_OFFERED = 3;
 
 export default function CreateBudgetScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
-  const theme = useTheme();
   const { locale, t } = useTranslation();
   const budgets = useBudgetList();
   const templates = useTemplates();
@@ -97,18 +97,15 @@ export default function CreateBudgetScreen() {
     periods[0] ??
     null;
   const selectedTemplateId =
-    chosenTemplateId ?? defaultTemplateId(templates.data ?? []);
+    chosenTemplateId ?? defaultTemplate(templates.data ?? [])?.id ?? null;
   const summaries = useTemplateSummaries(
     (templates.data ?? []).map((template) => template.id),
   );
-  const currency = settings.data?.currency ?? "CHF";
+  const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
 
   if (budgets.isPending || templates.isPending || settings.isPending) {
     return (
-      <SafeAreaView
-        edges={["bottom"]}
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <SafeAreaView edges={["bottom"]} style={styles.centered}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} />
       </SafeAreaView>
     );
@@ -185,22 +182,15 @@ export default function CreateBudgetScreen() {
     period.year,
     settings.data?.payDayOfMonth ?? null,
   );
-  const previous = new Date(period.year, period.month - 2, 1);
-  const previousName = formatMonthName(
-    previous.getMonth() + 1,
-    previous.getFullYear(),
-    locale,
-  );
+  const previous = addMonths(period, -1);
+  const previousName = formatMonthName(previous.month, previous.year, locale);
   const available =
     selectedTemplateId === null
       ? undefined
       : summaries.get(selectedTemplateId)?.available;
 
   return (
-    <SafeAreaView
-      edges={["bottom"]}
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <NavTitle
         title={t("budgets.create.title")}
         onBack={() => router.back()}
@@ -266,12 +256,9 @@ export default function CreateBudgetScreen() {
             tone="neutral"
             title={t("budgets.create.impactTitle", { month: monthInSentence })}
             after={available}
-            note={t(
-              elidesMonth(previousName)
-                ? "budgets.create.impactNoteElided"
-                : "budgets.create.impactNote",
-              { month: `${previousName} ${previous.getFullYear()}` },
-            )}
+            note={t(elidedKey("budgets.create.impactNote", previousName), {
+              month: `${previousName} ${previous.year}`,
+            })}
             currency={currency}
           />
         )}
@@ -304,19 +291,6 @@ function periodLabel(candidate: BudgetPeriod, locale: string): string {
 
 function periodKey(period: BudgetPeriod): string {
   return `${period.year}-${period.month}`;
-}
-
-/** The model new months start from leads the choice, as on the board. */
-function defaultFirst(templates: BudgetTemplate[]): BudgetTemplate[] {
-  return [...templates].sort(
-    (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
-  );
-}
-
-function defaultTemplateId(templates: BudgetTemplate[]): string | null {
-  const preferred =
-    templates.find((template) => template.isDefault === true) ?? templates[0];
-  return preferred?.id ?? null;
 }
 
 const styles = StyleSheet.create({

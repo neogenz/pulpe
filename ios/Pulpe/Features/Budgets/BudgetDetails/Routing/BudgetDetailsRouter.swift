@@ -42,7 +42,7 @@ final class BudgetDetailsRouter {
         appState?.pushOnActiveStack(route)
     }
 
-    /// Pushes a savings goal's progression detail onto the on-screen stack (PUL-12).
+    /// Pushes a savings goal's progression detail onto the on-screen stack.
     /// Cross-feature push from a saving prévision's detail — resolved by the
     /// `SavingsGoalDestination` destination, registered on every tab that can reach a
     /// budget detail.
@@ -86,9 +86,5 @@ final class BudgetDetailsRouter {
         guard month.coordinator.dataStore.budget != nil else { return }
         router.sheet = router.sheet ?? router.pendingSheet
         router.pendingSheet = nil
-    }
-
-    func dismissSheet() {
-        sheet = nil
     }
 }

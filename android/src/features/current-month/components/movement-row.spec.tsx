@@ -11,7 +11,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
       params === undefined ? key : `${key}:${JSON.stringify(params)}`,
   }),
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 
 function renderRow(
   lineName: string | undefined,

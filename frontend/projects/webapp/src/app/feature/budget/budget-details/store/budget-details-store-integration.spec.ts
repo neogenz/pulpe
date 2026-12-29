@@ -1,42 +1,40 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import {
-  provideHttpClientTesting,
-  HttpTestingController,
-} from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { of, throwError, Observable, Subject, ReplaySubject } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   API_ERROR_CODES,
   type BudgetLineCreate,
-  type BudgetLineUpdate,
+  type TransactionKind,
 } from 'pulpe-shared';
 
-import { BudgetDetailsStore, type CheckOutcome } from './budget-details-store';
+import type { CheckOutcome } from '@core/budget';
+import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import {
   createMockBudget,
   createMockBudgetLine,
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockTransaction,
-} from '../../../../testing/mock-factories';
+} from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
+import { settled } from '@app/testing/settled';
 import { TranslocoService } from '@jsverse/transloco';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache, type MockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 
 // Mock data
 const mockBudgetId = 'budget-123';
 
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: {
     id: mockBudgetId,
     userId: 'user-1',
@@ -77,6 +75,12 @@ const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
   ],
 });
 
+const refusalOf = (write: Promise<unknown>): Promise<unknown> =>
+  write.then(
+    () => null,
+    (error: unknown) => error,
+  );
+
 describe('BudgetDetailsStore - User Behavior Tests', () => {
   let service: BudgetDetailsStore;
   let httpMock: HttpTestingController;
@@ -90,17 +94,18 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     postponeBudgetLine$: ReturnType<typeof vi.fn>;
     toggleBudgetLineCheck$: ReturnType<typeof vi.fn>;
     checkBudgetLineTransactions$: ReturnType<typeof vi.fn>;
-    createTransaction$: ReturnType<typeof vi.fn>;
-    updateTransaction$: ReturnType<typeof vi.fn>;
-    deleteTransaction$: ReturnType<typeof vi.fn>;
-    toggleTransactionCheck$: ReturnType<typeof vi.fn>;
-    postponeTransaction$: ReturnType<typeof vi.fn>;
     createBudgetLineSpread$: ReturnType<typeof vi.fn>;
     spreadExistingBudgetLine$: ReturnType<typeof vi.fn>;
     spreadExistingTransaction$: ReturnType<typeof vi.fn>;
     createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
     deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;
-    cache: MockDataCache;
+  };
+  let mockTransactionApi: {
+    create$: ReturnType<typeof vi.fn>;
+    update$: ReturnType<typeof vi.fn>;
+    remove$: ReturnType<typeof vi.fn>;
+    toggleCheck$: ReturnType<typeof vi.fn>;
+    postpone$: ReturnType<typeof vi.fn>;
   };
   let mockTransactionImportApi: { import$: ReturnType<typeof vi.fn> };
   let mockLogger: {
@@ -109,32 +114,11 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
-  let mockApplicationConfiguration: {
-    backendApiUrl: ReturnType<typeof vi.fn>;
-  };
-  let mockPostHogService: {
-    captureException: ReturnType<typeof vi.fn>;
-    isInitialized: ReturnType<typeof vi.fn>;
-    isEnabled: ReturnType<typeof vi.fn>;
-    isFeatureEnabled: ReturnType<typeof vi.fn>;
-  };
-
-  // Helper function to wait for resource to stabilize
-  const waitForResourceStable = async (timeout = 1000): Promise<void> => {
-    await vi.waitFor(
-      () => {
-        expect(service.isLoading()).toBe(false);
-      },
-      { timeout },
-    );
-  };
 
   beforeEach(() => {
     // Create mocks
     mockBudgetApi = {
-      getBudgetWithDetails$: vi
-        .fn()
-        .mockReturnValue(of(mockBudgetDetailsResponse)),
+      getBudgetWithDetails$: vi.fn().mockReturnValue(of(mockBudgetDetails)),
       getAllBudgets$: vi.fn().mockReturnValue(of([])),
       createBudgetLine$: vi.fn(),
       updateBudgetLine$: vi.fn(),
@@ -143,17 +127,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       postponeBudgetLine$: vi.fn(),
       toggleBudgetLineCheck$: vi.fn(),
       checkBudgetLineTransactions$: vi.fn(),
-      createTransaction$: vi.fn(),
-      updateTransaction$: vi.fn(),
-      deleteTransaction$: vi.fn(),
-      toggleTransactionCheck$: vi.fn(),
-      postponeTransaction$: vi.fn(),
       createBudgetLineSpread$: vi.fn(),
       spreadExistingBudgetLine$: vi.fn(),
       spreadExistingTransaction$: vi.fn(),
       createSavingsWithdrawal$: vi.fn(),
       deleteSavingsWithdrawal$: vi.fn(),
-      cache: createMockDataCache(),
+    };
+
+    mockTransactionApi = {
+      create$: vi.fn(),
+      update$: vi.fn(),
+      remove$: vi.fn(),
+      toggleCheck$: vi.fn(),
+      postpone$: vi.fn(),
     };
 
     mockTransactionImportApi = { import$: vi.fn() };
@@ -165,39 +151,21 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       error: vi.fn(),
     };
 
-    mockApplicationConfiguration = {
-      backendApiUrl: vi.fn().mockReturnValue('http://localhost:3000/api/v1'),
-    };
-
-    mockPostHogService = {
-      captureException: vi.fn(),
-      isInitialized: vi.fn(() => ({ value: true })),
-      isEnabled: vi.fn(() => ({ value: true })),
-      isFeatureEnabled: vi.fn(() => false),
-    };
-
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         { provide: TransactionImportApi, useValue: mockTransactionImportApi },
         { provide: BudgetApi, useValue: mockBudgetApi },
+        { provide: TransactionApi, useValue: mockTransactionApi },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
         { provide: Logger, useValue: mockLogger },
-        {
-          provide: ApplicationConfiguration,
-          useValue: mockApplicationConfiguration,
-        },
-        { provide: PostHogService, useValue: mockPostHogService },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
 
@@ -210,16 +178,12 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     httpMock?.verify();
   });
 
-  it('should instantiate budget details store', () => {
-    expect(service).toBeTruthy();
-  });
-
   describe('User views budget details', () => {
     it('displays budget with all income and expense lines when user opens budget page', async () => {
       // User opens a budget page
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // Budget data is displayed
       const budgetDetails = service.budgetDetails();
@@ -284,77 +248,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
 
-    it('new expense appears immediately in the budget list', async () => {
-      // User adds a new grocery expense
-      const newExpense: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Courses',
-        amount: 400,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: {
-            id: 'line-new',
-            ...newExpense,
-            templateLineId: null,
-            savingsGoalId: null,
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-01-15T10:00:00Z',
-          },
-        }),
-      );
-
-      const initialCount = service.budgetDetails()?.budgetLines.length || 0;
-
-      // User clicks save
-      const createPromise = service.createBudgetLine(newExpense);
-
-      // The new line appears immediately in the list
-      expect(service.budgetDetails()?.budgetLines.length).toBe(
-        initialCount + 1,
-      );
-
-      // User can see the new expense with its details
-      await createPromise;
-      const addedLine = service
-        .budgetDetails()
-        ?.budgetLines.find((l) => l.name === 'Courses');
-      expect(addedLine?.amount).toBe(400);
-    });
-
-    it('original budget is restored when server fails to save', async () => {
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Network error')));
-
-      // User tries to add an expense but server is down
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Failed expense',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
-
-      // The caller gets the message to toast, and the page stays loaded:
-      // error() drives the full-page load-error card, which a refused line
-      // must never trigger.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-    });
-
-    it('surfaces the goal-horizon refusal instead of the generic add-failure copy', async () => {
+    it('hands the goal-horizon refusal over as it came', async () => {
       const horizonError = new ApiError(
         'unprocessable',
-        API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
+        'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
         422,
         undefined,
       );
@@ -362,17 +262,18 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .fn()
         .mockReturnValue(throwError(() => horizonError));
 
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Épargne hors horizon',
-        amount: 100,
-        kind: 'saving',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
+      const error = await refusalOf(
+        service.createBudgetLine({
+          budgetId: mockBudgetId,
+          name: 'Épargne hors horizon',
+          amount: 100,
+          kind: 'saving',
+          recurrence: 'fixed',
+          isManuallyAdjusted: false,
+        }),
+      );
 
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      expect(error).toBe(localizer.localizeApiError(horizonError));
+      expect(error).toBe(horizonError);
       expect(service.error()).toBeUndefined();
     });
 
@@ -397,13 +298,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             () =>
               new ApiError(
                 'unprocessable',
-                API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
+                'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
                 422,
                 undefined,
               ),
           ),
         );
-      await service.createBudgetLine(lineInput);
+      await refusalOf(service.createBudgetLine(lineInput));
 
       expect(mockLogger.error).not.toHaveBeenCalled();
 
@@ -412,80 +313,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(
           throwError(() => new ApiError('boom', undefined, 503, undefined)),
         );
-      await service.createBudgetLine(lineInput);
+      await refusalOf(service.createBudgetLine(lineInput));
 
       expect(mockLogger.error).toHaveBeenCalledOnce();
-    });
-
-    // The spread submitter turns `retryable` into a "Réessayer" action. A 422 is
-    // a verdict on this exact body, so replaying it can only earn the same 422.
-    it('marks a refused spread final and a broken one worth replaying', async () => {
-      const spreadInput = {
-        budgetId: mockBudgetId,
-        name: 'Épargne lissée',
-        amount: 100,
-        kind: 'saving' as const,
-        mode: 'perMonth' as const,
-        perMonthAmount: 100,
-        months: [{ month: 6, year: 2026 }],
-        spreadGroupId: 'group-1',
-      };
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () =>
-              new ApiError(
-                'unprocessable',
-                API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-                422,
-                undefined,
-              ),
-          ),
-        );
-      const refused = await service.createBudgetLineSpread(spreadInput);
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(() => new ApiError('boom', undefined, 503, undefined)),
-        );
-      const broken = await service.createBudgetLineSpread(spreadInput);
-
-      expect(refused.error).toBeTruthy();
-      expect(refused.retryable).toBe(false);
-      expect(broken.error).toBeTruthy();
-      expect(broken.retryable).toBe(true);
-    });
-
-    // A request that never left the device carries `status: 0`. Nothing was
-    // decided, so replaying it is exactly what the idempotency key is for —
-    // offering "Fermer" instead of "Réessayer" strands the user offline.
-    it('marks a spread that never reached the server worth replaying', async () => {
-      const spreadInput = {
-        budgetId: mockBudgetId,
-        name: 'Épargne lissée',
-        amount: 100,
-        kind: 'saving' as const,
-        mode: 'perMonth' as const,
-        perMonthAmount: 100,
-        months: [{ month: 6, year: 2026 }],
-        spreadGroupId: 'group-offline',
-      };
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () =>
-              new ApiError('Http failure response', undefined, 0, undefined),
-          ),
-        );
-      const offline = await service.createBudgetLineSpread(spreadInput);
-
-      expect(offline.error).toBeTruthy();
-      expect(offline.retryable).toBe(true);
     });
   });
 
@@ -493,14 +323,14 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
 
     it('changes appear immediately when user updates an amount', async () => {
       mockBudgetApi.updateBudgetLine$ = vi.fn().mockReturnValue(
         of({
           data: {
-            ...mockBudgetDetailsResponse.data.budgetLines[1],
+            ...mockBudgetDetails.budgetLines[1],
             name: 'Updated Rent',
             amount: 1600,
             updatedAt: new Date().toISOString(),
@@ -521,37 +351,92 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         ?.budgetLines.find((l) => l.id === 'line-2');
       expect(rentLine?.name).toBe('Updated Rent');
       expect(rentLine?.amount).toBe(1600);
-    });
-
-    it('original values are restored when update fails', async () => {
-      mockBudgetApi.updateBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Server error')));
-
-      // User tries to update but server fails
-      const error = await service.updateBudgetLine({
-        id: 'line-2',
-        name: 'Failed Update',
-        amount: 9999,
-      });
-
-      // Same contract as create: the message goes back to the caller's toast,
-      // never onto the page-level error signal.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-
-      // Original values are preserved (via reload)
-      // User doesn't see the failed update stuck in UI
+      expect(mockBudgetApi.updateBudgetLine$).toHaveBeenCalledWith(
+        'line-2',
+        expect.objectContaining({ name: 'Updated Rent', amount: 1600 }),
+      );
     });
   });
 
-  describe('User deletes a prévision that carries an account (CA46)', () => {
+  describe('User edits a prévision that has movements', () => {
+    const loadForecastWithMovement = async (movementKind: TransactionKind) => {
+      mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
+        of(
+          createMockBudgetDetails({
+            budget: { id: mockBudgetId },
+            budgetLines: [
+              createMockBudgetLine({
+                id: 'line-1',
+                budgetId: mockBudgetId,
+                amount: 400,
+                kind: 'expense',
+              }),
+            ],
+            transactions: [
+              createMockTransaction({
+                id: 'tx-1',
+                budgetId: mockBudgetId,
+                budgetLineId: 'line-1',
+                amount: 500,
+                kind: movementKind,
+              }),
+            ],
+          }),
+        ),
+      );
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await settled();
+    };
+
+    it('moves its movements to the new kind before the server answers', async () => {
+      await loadForecastWithMovement('expense');
+      mockBudgetApi.updateBudgetLine$.mockReturnValue(new Subject());
+
+      void service.updateBudgetLine({ id: 'line-1', kind: 'saving' });
+
+      expect(service.financialTotals()).toMatchObject({
+        expenses: 0,
+        savings: 500,
+        remaining: -500,
+      });
+    });
+
+    // A movement older than the database rule can still differ from its forecast.
+    it.each<TransactionKind>(['expense', 'saving'])(
+      'restores a refused %s movement edit when the unchanged-kind forecast edit fails too',
+      async (movementKind) => {
+        await loadForecastWithMovement(movementKind);
+        const movementRequest = new Subject();
+        const forecastRequest = new Subject();
+        mockTransactionApi.update$.mockReturnValue(movementRequest);
+        mockBudgetApi.updateBudgetLine$.mockReturnValue(forecastRequest);
+
+        const movementEdit = service.updateTransaction('tx-1', { amount: 900 });
+        const forecastEdit = service.updateBudgetLine({
+          id: 'line-1',
+          kind: 'expense',
+          amount: 450,
+        });
+        movementRequest.error(new Error('offline'));
+        forecastRequest.error(new Error('offline'));
+        await Promise.allSettled([movementEdit, forecastEdit]);
+
+        expect(service.budgetDetails()?.transactions[0]).toMatchObject({
+          amount: 500,
+          kind: movementKind,
+        });
+      },
+    );
+  });
+
+  describe('User deletes a prévision that carries an account', () => {
     const REVOLUT_ID = '00000000-0000-4000-8000-000000000b02';
 
     it('its real movements stay in the budget with the prévision account', async () => {
       mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [
               createMockBudgetLine({
@@ -579,7 +464,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       await service.deleteBudgetLine('courses');
 
@@ -593,7 +478,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
 
     it('budget line disappears immediately from the list', async () => {
@@ -602,90 +487,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const initialCount = service.budgetDetails()?.budgetLines.length || 0;
 
       // User deletes the rent expense
-      const error = await service.deleteBudgetLine('line-2');
-
-      // The delete mutation resolves `undefined` on SUCCESS too (its response is
-      // void), so a null message is the only thing that tells the two apart.
-      expect(error).toBeNull();
+      await service.deleteBudgetLine('line-2');
 
       // The line is no longer visible
       const remainingLines = service.budgetDetails()?.budgetLines;
       expect(remainingLines?.length).toBe(initialCount - 1);
       expect(remainingLines?.find((l) => l.id === 'line-2')).toBeUndefined();
-    });
-
-    it('deleted line reappears when deletion fails on server', async () => {
-      mockBudgetApi.deleteBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Cannot delete')));
-
-      // User tries to delete but server refuses
-      const error = await service.deleteBudgetLine('line-2');
-
-      // The caller gets the message to toast, and the page stays loaded.
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-
-      // The line remains in the list (data reloaded from server)
-      // User sees that deletion didn't go through
-    });
-  });
-
-  describe('User views budget calculations', () => {
-    beforeEach(async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-    });
-
-    it('budget totals update when user adds a new expense', async () => {
-      // Initial budget has income of 5000 and expenses of 1500
-      const initialLines = service.budgetDetails()?.budgetLines || [];
-      const initialIncome = initialLines
-        .filter((l) => l.kind === 'income')
-        .reduce((sum, l) => sum + l.amount, 0);
-      const initialExpenses = initialLines
-        .filter((l) => l.kind === 'expense')
-        .reduce((sum, l) => sum + l.amount, 0);
-
-      expect(initialIncome).toBe(5000);
-      expect(initialExpenses).toBe(1500);
-
-      // User adds a new expense
-      mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: {
-            id: 'line-3',
-            budgetId: mockBudgetId,
-            name: 'Courses',
-            amount: 400,
-            kind: 'expense',
-            recurrence: 'fixed',
-            templateLineId: null,
-            savingsGoalId: null,
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-01-15T10:00:00Z',
-            isManuallyAdjusted: false,
-          },
-        }),
-      );
-
-      await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Courses',
-        amount: 400,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
-
-      // Budget now shows updated totals
-      const updatedLines = service.budgetDetails()?.budgetLines || [];
-      const newExpenses = updatedLines
-        .filter((l) => l.kind === 'expense')
-        .reduce((sum, l) => sum + l.amount, 0);
-
-      expect(newExpenses).toBe(1900); // 1500 + 400
+      expect(mockBudgetApi.deleteBudgetLine$).toHaveBeenCalledWith('line-2');
     });
   });
 
@@ -693,87 +501,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
-    });
-
-    it('user can create, modify, and remove a budget line', async () => {
-      // User starts with 2 budget lines
-      const initialCount = service.budgetDetails()?.budgetLines.length || 0;
-      expect(initialCount).toBe(2);
-
-      // Step 1: User adds a transport expense
-      const newBudgetLine: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Transport',
-        amount: 300,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      const mockCreateResponse = {
-        data: {
-          id: 'line-transport',
-          ...newBudgetLine,
-          templateLineId: null,
-          savingsGoalId: null,
-          createdAt: '2024-01-15T10:00:00Z',
-          updatedAt: '2024-01-15T10:00:00Z',
-        },
-      };
-
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(of(mockCreateResponse));
-      await service.createBudgetLine(newBudgetLine);
-
-      // Transport expense appears in the list
-      let currentData = service.budgetDetails();
-      expect(currentData?.budgetLines.length).toBe(3);
-      const transportLine = currentData?.budgetLines.find(
-        (l) => l.id === 'line-transport',
-      );
-      expect(transportLine?.name).toBe('Transport');
-      expect(transportLine?.amount).toBe(300);
-
-      // Step 2: User realizes they need to adjust the amount
-      const updateData: BudgetLineUpdate = {
-        id: 'line-transport',
-        name: 'Transport public',
-        amount: 350,
-      };
-
-      const mockUpdateResponse = {
-        data: {
-          ...mockCreateResponse.data,
-          ...updateData,
-          updatedAt: '2024-01-15T11:00:00Z',
-        },
-      };
-
-      mockBudgetApi.updateBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(of(mockUpdateResponse));
-      await service.updateBudgetLine(updateData);
-
-      // The transport line shows the new amount
-      currentData = service.budgetDetails();
-      const updatedLine = currentData?.budgetLines.find(
-        (l) => l.id === 'line-transport',
-      );
-      expect(updatedLine?.name).toBe('Transport public');
-      expect(updatedLine?.amount).toBe(350);
-
-      // Step 3: User decides to remove this expense
-      mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
-      await service.deleteBudgetLine('line-transport');
-
-      // The transport line is gone from the budget
-      currentData = service.budgetDetails();
-      expect(currentData?.budgetLines.length).toBe(2);
-      expect(
-        currentData?.budgetLines.find((l) => l.id === 'line-transport'),
-      ).toBeUndefined();
+      await settled();
     });
 
     it('user sees immediate feedback when adding budget line', async () => {
@@ -804,47 +532,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(tempLine?.savingsGoalId).toBe('goal-1');
     });
 
-    it('temporary budget line is replaced when server confirms', async () => {
-      // ReplaySubject(1) ensures emission is not lost if cachedMutation subscribes after emit
-      const createSubject = new ReplaySubject(1);
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(createSubject.asObservable());
-
-      const savingsLine: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Épargne urgence',
-        amount: 500,
-        kind: 'saving',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      // User clicks save and gets immediate feedback
-      const createPromise = service.createBudgetLine(savingsLine);
-
-      // Server confirms the creation
-      createSubject.next({
-        data: {
-          id: 'line-server-123',
-          ...savingsLine,
-          templateLineId: null,
-          savingsGoalId: null,
-          createdAt: '2024-01-15T10:00:00Z',
-          updatedAt: '2024-01-15T10:00:00Z',
-        },
-      });
-      createSubject.complete();
-      await createPromise;
-
-      // The temporary entry is replaced with the permanent one
-      const budgetLines = service.budgetDetails()?.budgetLines || [];
-      const permanentLine = budgetLines.find((l) => l.id === 'line-server-123');
-      expect(permanentLine?.name).toBe('Épargne urgence');
-    });
-
     it('no temporary entries remain after server confirmation', async () => {
-      // ReplaySubject(1) ensures emission is not lost if cachedMutation subscribes after emit
+      // ReplaySubject(1) ensures emission is not lost if the store subscribes after emit
       const createSubject = new ReplaySubject(1);
       mockBudgetApi.createBudgetLine$ = vi
         .fn()
@@ -895,20 +584,17 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(transactions.length).toBeGreaterThan(0);
 
       const transactionToDelete = transactions[0];
-      mockBudgetApi.deleteTransaction$ = vi.fn().mockReturnValue(of({}));
+      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
 
       // User deletes the transaction
-      const error = await service.deleteTransaction(transactionToDelete.id);
-
-      // Same void-response trap as deleteBudgetLine: a null motive is the only
-      // thing that separates this success from a failure.
-      expect(error).toBeNull();
+      await service.deleteTransaction(transactionToDelete.id);
 
       // The transaction is no longer in the list
       const remainingTransactions = service.budgetDetails()?.transactions || [];
       expect(
         remainingTransactions.find((t) => t.id === transactionToDelete.id),
       ).toBeUndefined();
+      expect(mockTransactionApi.remove$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -916,7 +602,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
 
     it('surfaces the load-error card when the budget itself cannot be fetched', async () => {
@@ -940,7 +626,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       service.setBudgetId('budget-unreachable');
       TestBed.tick();
       await vi.waitFor(() => expect(service.error()).toBeTruthy());
-      mockBudgetApi.cache.set.mockClear();
+      const writeToCache = vi.spyOn(TestBed.inject(MoneyCache), 'set');
 
       // User acts anyway
       mockBudgetApi.createBudgetLine$ = vi
@@ -957,56 +643,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       // Nothing was written under the budget's key — not even a hole
       expect(service.budgetDetails()).toBeNull();
-      expect(mockBudgetApi.cache.set).not.toHaveBeenCalled();
-    });
-
-    it('user sees error message when network fails', async () => {
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Network error')));
-
-      // User tries to add an expense but network is down
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'New expense',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
-
-      // User sees that something went wrong, in a toast over a live budget
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
-    });
-
-    it('user cannot add expenses with negative amounts', async () => {
-      // Business rule: amounts must be positive
-      const invalidExpense: BudgetLineCreate = {
-        budgetId: mockBudgetId,
-        name: 'Invalid expense',
-        amount: -100, // Negative amount
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      };
-
-      // This should be validated before reaching the server
-      // In a real app, validation would prevent this
-      // For now, we test that errors are handled gracefully
-      mockBudgetApi.createBudgetLine$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () => new Error('Validation error: Amount must be positive'),
-          ),
-        );
-
-      const error = await service.createBudgetLine(invalidExpense);
-
-      // User sees an error occurred
-      expect(error).toBeTruthy();
-      expect(service.error()).toBeUndefined();
+      expect(writeToCache).not.toHaveBeenCalled();
     });
   });
 
@@ -1016,7 +653,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       async (failure) => {
         service.setBudgetId(mockBudgetId);
         TestBed.tick();
-        await waitForResourceStable();
+        await settled();
         const written = createMockTransaction({
           id: 'adjustment-id',
           budgetId: mockBudgetId,
@@ -1026,41 +663,39 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           kind: 'income',
           checkedAt: '2026-10-27T10:00:00Z',
         });
-        mockBudgetApi.createTransaction$ = vi
+        mockTransactionApi.create$ = vi
           .fn()
           .mockReturnValue(throwError(() => new Error(failure)));
         mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
           of(
-            createMockBudgetDetailsResponse({
+            createMockBudgetDetails({
               budget: { id: mockBudgetId },
               budgetLines: [],
               transactions: [written],
             }),
           ),
         );
-        expect(
-          await service.createAllocatedTransaction({
-            id: written.id,
-            budgetId: written.budgetId,
-            name: written.name,
-            amount: written.amount,
-            kind: written.kind,
-            checkedAt: written.checkedAt,
-          }),
-        ).toBeNull();
+        await service.createAllocatedTransaction({
+          id: written.id,
+          budgetId: written.budgetId,
+          name: written.name,
+          amount: written.amount,
+          kind: written.kind,
+          checkedAt: written.checkedAt,
+        });
         expect(
           service
             .budgetDetails()
             ?.transactions.filter((tx) => tx.id === written.id),
         ).toEqual([written]);
-        expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+        expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
       },
     );
 
     it('recovers a committed movement of a separated account after a lost response', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
       const written = createMockTransaction({
         id: 'separated-tx-id',
         budgetId: mockBudgetId,
@@ -1070,12 +705,12 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         kind: 'expense',
         checkedAt: null,
       });
-      mockBudgetApi.createTransaction$ = vi
+      mockTransactionApi.create$ = vi
         .fn()
         .mockReturnValue(throwError(() => new Error('Lost response')));
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [],
             transactions: [],
@@ -1091,18 +726,16 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         ),
       );
 
-      expect(
-        await service.createAllocatedTransaction({
-          id: written.id,
-          budgetId: written.budgetId,
-          budgetLineId: written.budgetLineId,
-          name: written.name,
-          amount: written.amount,
-          kind: written.kind,
-          checkedAt: null,
-        }),
-      ).toBeNull();
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+      await service.createAllocatedTransaction({
+        id: written.id,
+        budgetId: written.budgetId,
+        budgetLineId: written.budgetLineId,
+        name: written.name,
+        amount: written.amount,
+        kind: written.kind,
+        checkedAt: null,
+      });
+      expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
     });
 
     it.each(['absent', 'read failed', 'different amount'])(
@@ -1110,7 +743,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       async (outcome) => {
         service.setBudgetId(mockBudgetId);
         TestBed.tick();
-        await waitForResourceStable();
+        await settled();
         const payload = {
           id: 'adjustment-id',
           budgetId: mockBudgetId,
@@ -1118,14 +751,14 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           amount: 25,
           kind: 'income' as const,
         };
-        mockBudgetApi.createTransaction$ = vi
+        mockTransactionApi.create$ = vi
           .fn()
           .mockReturnValue(throwError(() => new Error('Lost response')));
         mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
           outcome === 'read failed'
             ? throwError(() => new Error('Offline'))
             : of(
-                createMockBudgetDetailsResponse({
+                createMockBudgetDetails({
                   budget: { id: mockBudgetId },
                   transactions:
                     outcome === 'absent'
@@ -1134,26 +767,28 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
                 }),
               ),
         );
-        expect(await service.createAllocatedTransaction(payload)).toBeTruthy();
-        expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+        await expect(
+          service.createAllocatedTransaction(payload),
+        ).rejects.toThrow('Lost response');
+        expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
       },
     );
 
     it('keeps id stable from optimistic to server-confirmed (client UUID = server id)', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // Capture the id sent in the create payload — server is expected to echo it back
       let capturedClientId: string | undefined;
-      mockBudgetApi.createTransaction$ = vi.fn((payload) => {
+      mockTransactionApi.create$ = vi.fn((payload) => {
         capturedClientId = payload.id;
         return of({
           data: createMockTransaction({
             id: payload.id,
             budgetId: mockBudgetId,
             budgetLineId: 'line-2',
-            name: 'DR-005 Tx',
+            name: 'Migros',
             amount: 42,
             kind: 'expense',
             checkedAt: null,
@@ -1169,12 +804,12 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       await service.createAllocatedTransaction({
         budgetId: mockBudgetId,
         budgetLineId: 'line-2',
-        name: 'DR-005 Tx',
+        name: 'Migros',
         amount: 42,
         kind: 'expense',
       });
 
-      // PUL-306 — this page is one of the surfaces a first entry can come from.
+      // This page is one of the surfaces a first entry can come from.
       expect(recordCreated).toHaveBeenCalledWith('expense', 'budget_details');
       expect(capturedClientId).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -1182,7 +817,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const transactionIds =
         service.budgetDetails()?.transactions.map((tx) => tx.id) ?? [];
       expect(transactionIds).toContain(capturedClientId);
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+      expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
     });
 
     it('should create transaction unchecked without affecting parent budget line state', async () => {
@@ -1202,7 +837,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // Setup mock with checked parent BEFORE loading
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [checkedParentLine],
             transactions: [],
@@ -1213,7 +848,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // Load budget data
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // Mock server response for transaction creation
       const serverTransaction = createMockTransaction({
@@ -1226,7 +861,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         checkedAt: null,
       });
 
-      mockBudgetApi.createTransaction$ = vi
+      mockTransactionApi.create$ = vi
         .fn()
         .mockReturnValue(of({ data: serverTransaction }));
 
@@ -1251,7 +886,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(createdTx?.checkedAt).toBeNull();
 
       // Verify API was called with checkedAt: null
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledWith(
+      expect(mockTransactionApi.create$).toHaveBeenCalledWith(
         expect.objectContaining({
           checkedAt: null,
         }),
@@ -1263,116 +898,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const budgetLines = service.budgetDetails()?.budgetLines ?? [];
       const parentLine = budgetLines.find((l) => l.id === 'line-checked');
       expect(parentLine?.checkedAt).toBe(checkedTimestamp);
-    });
-
-    it('should not inherit checked state when parent budget line is unchecked', async () => {
-      // Parent budget line without checkedAt
-      const uncheckedParentLine = createMockBudgetLine({
-        id: 'line-unchecked',
-        budgetId: mockBudgetId,
-        name: 'Unchecked Parent',
-        amount: 1000,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-
-      // Setup mock with unchecked parent BEFORE loading
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
-        of(
-          createMockBudgetDetailsResponse({
-            budget: { id: mockBudgetId },
-            budgetLines: [uncheckedParentLine],
-            transactions: [],
-          }),
-        ),
-      );
-
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      const serverTransaction = createMockTransaction({
-        id: 'tx-server-2',
-        budgetId: mockBudgetId,
-        budgetLineId: 'line-unchecked',
-        name: 'Transaction to Unchecked',
-        amount: 150,
-        kind: 'expense',
-        checkedAt: null,
-      });
-
-      mockBudgetApi.createTransaction$ = vi
-        .fn()
-        .mockReturnValue(of({ data: serverTransaction }));
-
-      await service.createAllocatedTransaction({
-        budgetId: mockBudgetId,
-        budgetLineId: 'line-unchecked',
-        name: 'Transaction to Unchecked',
-        amount: 150,
-        kind: 'expense',
-      });
-
-      const transactions = service.budgetDetails()?.transactions ?? [];
-      const createdTx = transactions.find(
-        (tx) => tx.name === 'Transaction to Unchecked',
-      );
-
-      expect(createdTx).toBeDefined();
-      expect(createdTx?.checkedAt).toBeNull();
-    });
-  });
-
-  describe('Cache invalidation', () => {
-    it('delegates to BudgetApi which handles invalidation internally', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockBudgetApi.updateBudgetLine$ = vi.fn().mockReturnValue(
-        of({
-          data: {
-            ...mockBudgetDetailsResponse.data.budgetLines[1],
-            name: 'Rent updated',
-            amount: 1600,
-          },
-        }),
-      );
-
-      await service.updateBudgetLine({
-        id: 'line-2',
-        name: 'Rent updated',
-        amount: 1600,
-      });
-
-      expect(mockBudgetApi.updateBudgetLine$).toHaveBeenCalledWith(
-        'line-2',
-        expect.objectContaining({ name: 'Rent updated', amount: 1600 }),
-      );
-    });
-
-    it('delegates deleteBudgetLine to BudgetApi which handles invalidation internally', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
-
-      await service.deleteBudgetLine('line-2');
-
-      expect(mockBudgetApi.deleteBudgetLine$).toHaveBeenCalledWith('line-2');
-    });
-
-    it('delegates deleteTransaction to BudgetApi which handles invalidation internally', async () => {
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      mockBudgetApi.deleteTransaction$ = vi.fn().mockReturnValue(of({}));
-      await service.deleteTransaction('tx-1');
-
-      expect(mockBudgetApi.deleteTransaction$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -1400,7 +925,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [targetLine],
             transactions: [allocatedUnchecked],
@@ -1410,7 +935,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       const checkedAtFromServer = '2024-01-20T12:00:00Z';
       mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(
@@ -1450,7 +975,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [targetLine],
             transactions: [],
@@ -1460,7 +985,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       mockBudgetApi.toggleBudgetLineCheck$ = vi
         .fn()
@@ -1472,10 +997,46 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(service.error()).toBeUndefined();
     });
 
+    it('keeps a deleted transaction off the page when its check is answered late', async () => {
+      const transaction = createMockTransaction({
+        id: 'tx-deleted',
+        budgetId: mockBudgetId,
+        checkedAt: null,
+      });
+      mockBudgetApi.getBudgetWithDetails$ = vi
+        .fn()
+        .mockReturnValueOnce(
+          of(
+            createMockBudgetDetails({
+              budget: { id: mockBudgetId },
+              budgetLines: [],
+              transactions: [transaction],
+            }),
+          ),
+        )
+        .mockReturnValue(new Subject());
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await settled();
+
+      const answer = new Subject();
+      mockTransactionApi.toggleCheck$ = vi.fn().mockReturnValue(answer);
+      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
+      const check = service.toggleTransactionCheck('tx-deleted');
+      await service.deleteTransaction('tx-deleted');
+      answer.next({
+        data: { ...transaction, checkedAt: '2024-01-20T12:00:00Z' },
+      });
+      answer.complete();
+      await check;
+
+      expect(service.budgetDetails()?.transactions).toEqual([]);
+    });
+
     it('reports nothing and skips API call when envelope does not exist', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       const outcome = await service.toggleCheck('line-does-not-exist');
 
@@ -1483,7 +1044,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(mockBudgetApi.toggleBudgetLineCheck$).not.toHaveBeenCalled();
     });
 
-    it('check-all preserves transaction amounts from optimistic state (BUG #1)', async () => {
+    it('check-all preserves transaction amounts from optimistic state, not from the response', async () => {
       const parentLine = createMockBudgetLine({
         id: 'line-envelope',
         budgetId: mockBudgetId,
@@ -1506,7 +1067,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [parentLine],
             transactions: [txWithAmount],
@@ -1516,7 +1077,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // API returns transaction with amount: 0 (encrypted column not decrypted)
       mockBudgetApi.checkBudgetLineTransactions$ = vi.fn().mockReturnValue(
@@ -1586,7 +1147,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [parentLine],
             transactions: [
@@ -1600,7 +1161,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       mockBudgetApi.checkBudgetLineTransactions$ = vi.fn().mockReturnValue(
         of({
@@ -1623,7 +1184,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(mockBudgetApi.checkBudgetLineTransactions$).toHaveBeenCalledWith(
         'line-parent',
       );
-      expect(mockBudgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+      expect(mockTransactionApi.toggleCheck$).not.toHaveBeenCalled();
 
       const currentTransactions = service.budgetDetails()?.transactions ?? [];
       const realUncheckedAfter = currentTransactions.find(
@@ -1700,7 +1261,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId, rollover: 500 },
             budgetLines: [
               checkedIncome,
@@ -1715,68 +1276,10 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // Checked income (5000) - checked expenses (1500) - checked transactions (200) + carry-over (500)
       expect(service.realizedBalance()).toBe(3800);
-    });
-
-    it('should calculate realized expenses based on checked items only', async () => {
-      const checkedExpense = createMockBudgetLine({
-        id: 'expense-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Expense',
-        amount: 1500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      const uncheckedExpense = createMockBudgetLine({
-        id: 'expense-unchecked',
-        budgetId: mockBudgetId,
-        name: 'Unchecked Expense',
-        amount: 500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-
-      const checkedSaving = createMockBudgetLine({
-        id: 'saving-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Saving',
-        amount: 800,
-        kind: 'saving',
-        recurrence: 'fixed',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      const checkedTransaction = createMockTransaction({
-        id: 'tx-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Transaction',
-        amount: 200,
-        kind: 'expense',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
-        of(
-          createMockBudgetDetailsResponse({
-            budget: { id: mockBudgetId },
-            budgetLines: [checkedExpense, uncheckedExpense, checkedSaving],
-            transactions: [checkedTransaction],
-          }),
-        ),
-      );
-
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      // Realized expenses: checked expense (1500) + checked saving (800) + checked transaction (200) = 2500
-      expect(service.realizedExpenses()).toBe(2500);
     });
 
     it('should count checked items accurately', async () => {
@@ -1830,7 +1333,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: mockBudgetId },
             budgetLines: [checkedLine1, checkedLine2, uncheckedLine],
             transactions: [checkedTx, uncheckedTx],
@@ -1840,7 +1343,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       // 2 checked budget lines + 1 checked transaction = 3
       expect(service.checkedItemsCount()).toBe(3);
@@ -1863,9 +1366,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
-      (mockBudgetApi.cache['prefetch'] as ReturnType<typeof vi.fn>).mockClear();
+      mockBudgetApi.getBudgetWithDetails$.mockClear();
     });
 
     it('re-prefetches next budget after transaction update to refresh rollover', async () => {
@@ -1875,47 +1378,15 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         amount: 999,
         kind: 'expense',
       });
-      mockBudgetApi.updateTransaction$ = vi
+      mockTransactionApi.update$ = vi
         .fn()
         .mockReturnValue(of({ data: updatedTx }));
 
       await service.updateTransaction('tx-1', { amount: 999 });
 
-      expect(mockBudgetApi.cache['prefetch']).toHaveBeenCalledWith(
-        ['budget', 'details', nextBudgetId],
-        expect.any(Function),
+      expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledWith(
+        nextBudgetId,
       );
-    });
-
-    it('stores the prefetched next month in the shape the budget page reads', async () => {
-      const next = { id: nextBudgetId, month: 2, year: 2024 };
-      mockBudgetApi.updateTransaction$ = vi
-        .fn()
-        .mockReturnValue(of({ data: createMockTransaction({ id: 'tx-1' }) }));
-      await service.updateTransaction('tx-1', { amount: 999 });
-      const [, load] = (
-        mockBudgetApi.cache['prefetch'] as ReturnType<typeof vi.fn>
-      ).mock.calls.find(
-        ([key]) => key.join('/') === `budget/details/${nextBudgetId}`,
-      )!;
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
-        of({
-          success: true,
-          data: {
-            budget: next,
-            budgetLines: [{ id: 'line-1' }],
-            transactions: [],
-            separatedAccounts: [],
-          },
-        }),
-      );
-
-      await expect(load()).resolves.toEqual({
-        ...next,
-        budgetLines: [{ id: 'line-1' }],
-        transactions: [],
-        separatedAccounts: [],
-      });
     });
 
     it('re-prefetches next budget after budget line deletion', async () => {
@@ -1924,14 +1395,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(of({ data: null }));
 
       await service.deleteBudgetLine('line-2');
+      await settled();
 
-      expect(mockBudgetApi.cache['prefetch']).toHaveBeenCalledWith(
-        ['budget', 'details', nextBudgetId],
-        expect.any(Function),
+      expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledWith(
+        nextBudgetId,
       );
+      // Asked after the refresh, so opening that month does not ask again.
+      expect(
+        TestBed.inject(MoneyCache).get(['budget', 'details', nextBudgetId])
+          ?.fresh,
+      ).toBe(true);
     });
 
-    it('re-prefetches next budget after toggle check', async () => {
+    it('keeps the next budget after a check, which moves no carry-over', async () => {
       mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(
         of({
           data: createMockBudgetLine({
@@ -1944,16 +1420,15 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       await service.toggleCheck('line-1');
 
-      expect(mockBudgetApi.cache['prefetch']).toHaveBeenCalledWith(
-        ['budget', 'details', nextBudgetId],
-        expect.any(Function),
+      expect(mockBudgetApi.getBudgetWithDetails$).not.toHaveBeenCalledWith(
+        nextBudgetId,
       );
     });
 
-    it('invalidates all budget details via invalidateKeys so carry-over revalidates on navigation', async () => {
-      (
-        mockBudgetApi.cache['invalidate'] as ReturnType<typeof vi.fn>
-      ).mockClear();
+    it('ages every month after a write, so the carry-over is read again on navigation', async () => {
+      const cache = TestBed.inject(MoneyCache);
+      const anotherMonth = ['budget', 'details', 'budget-december'];
+      cache.set(anotherMonth, mockBudgetDetails);
 
       mockBudgetApi.createBudgetLine$ = vi.fn().mockReturnValue(
         of({
@@ -1977,25 +1452,18 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         isManuallyAdjusted: false,
       });
 
-      // invalidateKeys includes ['budget', 'details'] — prefix-based invalidation
-      // marks ALL budget detail entries stale, ensuring carry-over revalidates
-      // regardless of which month the user navigated to during the mutation
-      expect(mockBudgetApi.cache['invalidate']).toHaveBeenCalledWith([
-        'budget',
-        'details',
-      ]);
-      expect(mockBudgetApi.cache['prefetch']).toHaveBeenCalledWith(
-        ['budget', 'details', nextBudgetId],
-        expect.any(Function),
+      expect(cache.get(anotherMonth)?.fresh).toBe(false);
+      expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledWith(
+        nextBudgetId,
       );
     });
   });
 
-  describe('User postpones items to next month (PUL-22)', () => {
+  describe('User postpones items to next month', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
 
     it('budget line disappears immediately when postponed', async () => {
@@ -2003,7 +1471,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         of({
           success: true,
           data: {
-            ...mockBudgetDetailsResponse.data.budgetLines[1],
+            ...mockBudgetDetails.budgetLines[1],
             sourceBudgetId: mockBudgetId,
             targetBudgetId: 'budget-next',
           },
@@ -2012,9 +1480,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       const initialCount = service.budgetDetails()?.budgetLines.length ?? 0;
 
-      const error = await service.postponeBudgetLine('line-2');
+      await service.postponeBudgetLine('line-2');
 
-      expect(error).toBeNull();
       const remaining = service.budgetDetails()?.budgetLines;
       expect(remaining?.length).toBe(initialCount - 1);
       expect(remaining?.find((l) => l.id === 'line-2')).toBeUndefined();
@@ -2026,7 +1493,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .fn()
         .mockReturnValue(throwError(() => new Error('Cannot postpone')));
 
-      const error = await service.postponeBudgetLine('line-2');
+      const error = await refusalOf(service.postponeBudgetLine('line-2'));
 
       expect(error).toBeTruthy();
       expect(service.error()).toBeUndefined();
@@ -2036,11 +1503,11 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
 
     it('free transaction disappears immediately when postponed', async () => {
-      mockBudgetApi.postponeTransaction$ = vi.fn().mockReturnValue(
+      mockTransactionApi.postpone$ = vi.fn().mockReturnValue(
         of({
           success: true,
           data: {
-            ...mockBudgetDetailsResponse.data.transactions[0],
+            ...mockBudgetDetails.transactions[0],
             sourceBudgetId: mockBudgetId,
             targetBudgetId: 'budget-next',
           },
@@ -2049,18 +1516,17 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       const initialCount = service.budgetDetails()?.transactions.length ?? 0;
 
-      const error = await service.postponeTransaction('tx-1');
+      await service.postponeTransaction('tx-1');
 
-      expect(error).toBeNull();
       const remaining = service.budgetDetails()?.transactions;
       expect(remaining?.length).toBe(initialCount - 1);
       expect(remaining?.find((t) => t.id === 'tx-1')).toBeUndefined();
-      expect(mockBudgetApi.postponeTransaction$).toHaveBeenCalledWith('tx-1');
+      expect(mockTransactionApi.postpone$).toHaveBeenCalledWith('tx-1');
     });
   });
 
-  describe('hasNextMonthBudget — calendar adjacency (PUL-22 CA5)', () => {
-    // Current budget is month 1 / year 2024 (mockBudgetDetailsResponse).
+  describe('hasNextMonthBudget — calendar adjacency', () => {
+    // Current budget is month 1 / year 2024 (mockBudgetDetails).
     const currentMonthBudget = createMockBudget({
       id: mockBudgetId,
       month: 1,
@@ -2078,7 +1544,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         );
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       expect(service.hasNextMonthBudget()).toBe(true);
     });
@@ -2094,7 +1560,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         );
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       expect(service.hasNextMonthBudget()).toBe(false);
     });
@@ -2103,7 +1569,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const decemberBudgetId = 'budget-dec';
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: decemberBudgetId, month: 12, year: 2024 },
             budgetLines: [],
             transactions: [],
@@ -2120,7 +1586,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         );
       service.setBudgetId(decemberBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       expect(service.hasNextMonthBudget()).toBe(true);
     });
@@ -2129,7 +1595,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const decemberBudgetId = 'budget-dec';
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: { id: decemberBudgetId, month: 12, year: 2024 },
             budgetLines: [],
             transactions: [],
@@ -2148,7 +1614,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       );
       service.setBudgetId(decemberBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
 
       expect(service.hasNextMonthBudget()).toBe(false);
     });
@@ -2164,47 +1630,52 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       { year: 2024, month: 3, amount: 750 },
     ];
 
-    // The 3 check mutations answer with a 3-way outcome; only `failed` carries a motive.
+    // The 3 checks answer with an outcome; every other write throws.
     const checkOutcomeReason = (outcome: CheckOutcome): string | null =>
       outcome.status === 'failed' ? outcome.reason : null;
 
     const mutations: {
       name: string;
-      api: Exclude<keyof typeof mockBudgetApi, 'cache'>;
-      run: () => Promise<string | null>;
+      api:
+        | keyof typeof mockBudgetApi
+        | `transaction.${keyof typeof mockTransactionApi}`;
+      run: () => Promise<unknown>;
     }[] = [
       {
         name: 'createBudgetLine',
         api: 'createBudgetLine$',
         run: () =>
-          service.createBudgetLine({
-            budgetId: mockBudgetId,
-            name: 'Courses',
-            amount: 100,
-            kind: 'expense',
-            recurrence: 'one_off',
-            isManuallyAdjusted: false,
-          }),
+          refusalOf(
+            service.createBudgetLine({
+              budgetId: mockBudgetId,
+              name: 'Courses',
+              amount: 100,
+              kind: 'expense',
+              recurrence: 'one_off',
+              isManuallyAdjusted: false,
+            }),
+          ),
       },
       {
         name: 'updateBudgetLine',
         api: 'updateBudgetLine$',
-        run: () => service.updateBudgetLine({ id: 'line-2', amount: 1600 }),
+        run: () =>
+          refusalOf(service.updateBudgetLine({ id: 'line-2', amount: 1600 })),
       },
       {
         name: 'deleteBudgetLine',
         api: 'deleteBudgetLine$',
-        run: () => service.deleteBudgetLine('line-2'),
+        run: () => refusalOf(service.deleteBudgetLine('line-2')),
       },
       {
         name: 'resetBudgetLineFromTemplate',
         api: 'resetBudgetLineFromTemplate$',
-        run: () => service.resetBudgetLineFromTemplate('line-2'),
+        run: () => refusalOf(service.resetBudgetLineFromTemplate('line-2')),
       },
       {
         name: 'postponeBudgetLine',
         api: 'postponeBudgetLine$',
-        run: () => service.postponeBudgetLine('line-2'),
+        run: () => refusalOf(service.postponeBudgetLine('line-2')),
       },
       {
         name: 'toggleCheck',
@@ -2222,89 +1693,90 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       },
       {
         name: 'createAllocatedTransaction',
-        api: 'createTransaction$',
+        api: 'transaction.create$',
         run: () =>
-          service.createAllocatedTransaction({
-            budgetId: mockBudgetId,
-            budgetLineId: 'line-2',
-            name: 'Courses',
-            amount: 30,
-            kind: 'expense',
-            transactionDate: '2024-01-10',
-          }),
+          refusalOf(
+            service.createAllocatedTransaction({
+              budgetId: mockBudgetId,
+              budgetLineId: 'line-2',
+              name: 'Courses',
+              amount: 30,
+              kind: 'expense',
+              transactionDate: '2024-01-10',
+            }),
+          ),
       },
       {
         name: 'updateTransaction',
-        api: 'updateTransaction$',
-        run: () => service.updateTransaction('tx-1', { amount: 60 }),
+        api: 'transaction.update$',
+        run: () => refusalOf(service.updateTransaction('tx-1', { amount: 60 })),
       },
       {
         name: 'deleteTransaction',
-        api: 'deleteTransaction$',
-        run: () => service.deleteTransaction('tx-1'),
+        api: 'transaction.remove$',
+        run: () => refusalOf(service.deleteTransaction('tx-1')),
       },
       {
         name: 'toggleTransactionCheck',
-        api: 'toggleTransactionCheck$',
+        api: 'transaction.toggleCheck$',
         run: async () =>
           checkOutcomeReason(await service.toggleTransactionCheck('tx-1')),
       },
       {
         name: 'postponeTransaction',
-        api: 'postponeTransaction$',
-        run: () => service.postponeTransaction('tx-1'),
+        api: 'transaction.postpone$',
+        run: () => refusalOf(service.postponeTransaction('tx-1')),
       },
-      // The four below answer with a payload wrapper; `.error` is the same motive.
       {
         name: 'createBudgetLineSpread',
         api: 'createBudgetLineSpread$',
-        run: async () =>
-          (
-            await service.createBudgetLineSpread({
+        run: () =>
+          refusalOf(
+            service.createBudgetLineSpread({
               name: 'Prime',
               kind: 'expense',
               mode: 'perMonth',
               perMonthAmount: 100,
               months: [{ year: 2024, month: 2 }],
               spreadGroupId: '11111111-1111-4111-8111-111111111111',
-            })
-          ).error ?? null,
+            }),
+          ),
       },
       {
         name: 'spreadExistingBudgetLine',
         api: 'spreadExistingBudgetLine$',
-        run: async () =>
-          (await service.spreadExistingBudgetLine('line-2', PERIODS)).error ??
-          null,
+        run: () =>
+          refusalOf(service.spreadExistingBudgetLine('line-2', PERIODS)),
       },
       {
         name: 'spreadExistingTransaction',
         api: 'spreadExistingTransaction$',
-        run: async () =>
-          (await service.spreadExistingTransaction('tx-1', PERIODS)).error ??
-          null,
+        run: () =>
+          refusalOf(service.spreadExistingTransaction('tx-1', PERIODS)),
       },
       {
         name: 'createSavingsWithdrawal',
         api: 'createSavingsWithdrawal$',
-        run: async () =>
-          (
-            await service.createSavingsWithdrawal({
+        run: () =>
+          refusalOf(
+            service.createSavingsWithdrawal({
               budgetId: mockBudgetId,
               groupId: '22222222-2222-4222-8222-222222222222',
               amount: 200,
               incomeName: 'Pioche épargne',
               savingName: 'Retrait épargne',
-            })
-          ).error ?? null,
+            }),
+          ),
       },
       {
         name: 'deleteSavingsWithdrawal',
         api: 'deleteSavingsWithdrawal$',
         run: () =>
-          service.deleteSavingsWithdrawal(
-            '22222222-2222-4222-8222-222222222222',
-            'pair',
+          refusalOf(
+            service.deleteSavingsWithdrawal(
+              '22222222-2222-4222-8222-222222222222',
+              'pair',
+            ),
           ),
       },
     ];
@@ -2314,7 +1786,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // short-circuits before its API call.
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: {
               id: mockBudgetId,
               month: 1,
@@ -2345,24 +1817,34 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       );
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
     });
+
+    function failCall(api: (typeof mutations)[number]['api'], error: unknown) {
+      const fail = vi.fn().mockReturnValue(throwError(() => error));
+      if (api.startsWith('transaction.')) {
+        const name = api.slice('transaction.'.length);
+        mockTransactionApi[name as keyof typeof mockTransactionApi] = fail;
+      } else {
+        mockBudgetApi[api as keyof typeof mockBudgetApi] = fail;
+      }
+    }
 
     it.each(mutations)(
       '$name hands its motive back and leaves the budget on screen',
       async ({ api, run }) => {
-        mockBudgetApi[api] = vi
-          .fn()
-          .mockReturnValue(throwError(() => new Error('Server down')));
+        failCall(api, new Error('Server down'));
+        const month = service.ledger();
 
         const error = await run();
 
         expect(error).toBeTruthy();
         expect(service.error()).toBeUndefined();
+        expect(service.ledger()).toEqual(month);
       },
     );
 
-    // PUL-329 — editing or deleting a withdrawal-funded income runs through the
+    // Editing or deleting a withdrawal-funded income runs through the
     // goal's balance policy, so the server answers with a code that names the
     // real cause: the pot is short, the goal moved, the kind cannot change. A
     // blanket "la mise à jour a échoué" tells the user none of it. (Creating one
@@ -2370,7 +1852,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     // withdrawal can never be allocated.)
     it.each(
       mutations.filter(({ name }) =>
-        ['updateTransaction', 'deleteTransaction'].includes(name),
+        [
+          'updateTransaction',
+          'deleteTransaction',
+          'createBudgetLineSpread',
+          'createSavingsWithdrawal',
+          'deleteSavingsWithdrawal',
+        ].includes(name),
       ),
     )(
       '$name surfaces the code the server refused with',
@@ -2381,12 +1869,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           422,
           undefined,
         );
-        mockBudgetApi[api] = vi.fn().mockReturnValue(throwError(() => refusal));
-        const localizer = TestBed.inject(ApiErrorLocalizer);
+        failCall(api, refusal);
 
-        const error = await run();
-
-        expect(error).toBe(localizer.localizeApiError(refusal));
+        expect(await run()).toBe(refusal);
       },
     );
 
@@ -2399,9 +1884,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             ?.value?.constructor?.name === 'AsyncFunction',
       );
 
-      // `importTransactions` answers with a richer outcome (it keeps the refusal
-      // code) and is covered by its own block below. `deletionImpact` and
-      // `deleteMonth` (PUL-361) answer a payload and a boolean, not a motive, and
+      // `importTransactions` answers with an outcome and is covered by its own
+      // block below. `deletionImpact` and `deleteMonth` never throw and
       // are covered in budget-details-store.spec.ts.
       expect(asyncMethods.sort()).toEqual(
         [
@@ -2414,8 +1898,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  // PUL-25 — the import creates N Réels server-side, all or nothing.
+  // The import creates N Réels server-side, all or nothing.
   describe('importTransactions', () => {
+    let cache: MoneyCache;
     const statement = new File(['<Document/>'], 'releve.xml', {
       type: 'text/xml',
     });
@@ -2423,11 +1908,11 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
-      mockBudgetApi.cache.invalidate.mockClear();
+      await settled();
+      cache = TestBed.inject(MoneyCache);
     });
 
-    it('returns the result and invalidates the budget keys on success', async () => {
+    it('returns the result and reads the month again on success', async () => {
       const result = { createdCount: 3, attachedCount: 1, skippedCount: 1 };
       const decisions = [
         { position: 2, budgetLineId: '00000000-0000-4000-8000-0000000000a1' },
@@ -2448,10 +1933,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         decisions,
       );
       expect(outcome).toEqual({ status: 'imported', result });
-      expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledWith([
-        'budget',
-        'details',
-      ]);
+      await vi.waitFor(() =>
+        expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledTimes(2),
+      );
     });
 
     it('hands back the refusal code and leaves the budget on screen', async () => {
@@ -2474,7 +1958,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         code: API_ERROR_CODES.TRANSACTION_IMPORT_CONFLICT,
       });
       expect(service.error()).toBeUndefined();
-      expect(mockBudgetApi.cache.invalidate).not.toHaveBeenCalled();
+      expect(cache.get(['budget', 'details', mockBudgetId])?.fresh).toBe(true);
     });
 
     it('reports an unexpected server failure', async () => {
@@ -2483,7 +1967,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           () =>
             new ApiError(
               'boom',
-              API_ERROR_CODES.TRANSACTION_IMPORT_FAILED,
+              'ERR_TRANSACTION_IMPORT_FAILED',
               500,
               undefined,
             ),
@@ -2512,50 +1996,97 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(outcome.status).toBe('importedWithWarning');
       // A partial success: the Réels exist, so no "import failed" report.
       expect(mockLogger.error).not.toHaveBeenCalled();
-      expect(mockBudgetApi.cache.invalidate).toHaveBeenCalledWith([
-        'budget',
-        'details',
-      ]);
+      await vi.waitFor(() =>
+        expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledTimes(2),
+      );
     });
   });
 
-  // Two different ids both pass the #mutatingIds guard, so their toggles can be
-  // in flight at once. Each call must get its own outcome and its own rollback.
+  // Two different rows can be written at once: each call gets its own outcome
+  // and undoes its own edit only.
   describe('concurrent mutations', () => {
-    it('gives each overlapping toggle its own outcome and rolls back the failed one', async () => {
-      const lineA = createMockBudgetLine({
-        id: 'line-a',
-        budgetId: mockBudgetId,
-        name: 'Loyer',
-        amount: 1500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-      const lineB = createMockBudgetLine({
-        id: 'line-b',
-        budgetId: mockBudgetId,
-        name: 'Assurance',
-        amount: 300,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
+    const lineA = createMockBudgetLine({
+      id: 'line-a',
+      budgetId: mockBudgetId,
+      name: 'Loyer',
+      amount: 1500,
+      kind: 'expense',
+      recurrence: 'fixed',
+      checkedAt: null,
+    });
+    const lineB = createMockBudgetLine({
+      id: 'line-b',
+      budgetId: mockBudgetId,
+      name: 'Assurance',
+      amount: 300,
+      kind: 'expense',
+      recurrence: 'fixed',
+      checkedAt: null,
+    });
+    const checkedAtOf = (id: string) =>
+      service.budgetDetails()?.budgetLines.find((line) => line.id === id)
+        ?.checkedAt;
 
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+    beforeEach(async () => {
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn((id: string) =>
         of(
-          createMockBudgetDetailsResponse({
-            budget: { id: mockBudgetId },
-            budgetLines: [lineA, lineB],
+          createMockBudgetDetails({
+            budget: { id },
+            budgetLines: id === mockBudgetId ? [lineA, lineB] : [],
             transactions: [],
           }),
         ),
       );
-
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
-      await waitForResourceStable();
+      await settled();
+    });
 
+    it('keeps a pending check on screen when a refresh lands before its answer', async () => {
+      const answer$ = new Subject<{ data: typeof lineA }>();
+      mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(answer$);
+
+      const check = service.toggleCheck('line-a');
+      expect(checkedAtOf('line-a')).toBeTruthy();
+
+      service.reloadBudgetDetails();
+      TestBed.tick();
+      await vi.waitFor(() =>
+        expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledTimes(2),
+      );
+      await vi.waitFor(() => expect(service.isStale()).toBe(false));
+      expect(checkedAtOf('line-a')).toBeTruthy();
+
+      answer$.error(new Error('Server down'));
+      await check;
+      expect(checkedAtOf('line-a')).toBeNull();
+    });
+
+    it('writes an accepted check into its own month when the user has moved on', async () => {
+      const answer$ = new Subject<{ data: typeof lineA }>();
+      mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(answer$);
+
+      const check = service.toggleCheck('line-a');
+      service.setBudgetId('another-month');
+      TestBed.tick();
+      await vi.waitFor(() =>
+        expect(service.budgetDetails()?.id).toBe('another-month'),
+      );
+      expect(service.budgetDetails()?.budgetLines).toEqual([]);
+
+      answer$.next({ data: { ...lineA, checkedAt: '2024-01-20T12:00:00Z' } });
+      expect(await check).toEqual({ status: 'applied' });
+
+      expect(service.budgetDetails()?.budgetLines).toEqual([]);
+      const written = TestBed.inject(MoneyCache).get<{
+        budgetLines: (typeof lineA)[];
+      }>(['budget', 'details', mockBudgetId]);
+      expect(written?.data.budgetLines[0].checkedAt).toBe(
+        '2024-01-20T12:00:00Z',
+      );
+    });
+
+    it('gives each overlapping toggle its own outcome and rolls back the failed one', async () => {
       const firstCall$ = new Subject<{ data: typeof lineA }>();
       const secondCall$ = new Subject<{ data: typeof lineB }>();
       mockBudgetApi.toggleBudgetLineCheck$ = vi
@@ -2581,15 +2112,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         reason: transloco.translate('budget.forecastToggleError'),
       });
       expect(await second).toEqual({ status: 'applied' });
-      expect(
-        service.budgetDetails()?.budgetLines.find((l) => l.id === 'line-a')
-          ?.checkedAt,
-      ).toBeNull();
-      // PROBE: does A's rollback clobber B's confirmed success?
-      expect(
-        service.budgetDetails()?.budgetLines.find((l) => l.id === 'line-b')
-          ?.checkedAt,
-      ).toBe('2024-01-20T12:00:00Z');
+      expect(checkedAtOf('line-a')).toBeNull();
+      expect(checkedAtOf('line-b')).toBe('2024-01-20T12:00:00Z');
     });
   });
 });

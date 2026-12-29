@@ -1,13 +1,14 @@
 const assert = require("node:assert/strict");
-const { execFileSync, spawnSync } = require("node:child_process"), { mkdirSync, mkdtempSync, rmSync, writeFileSync } = require("node:fs");
+const { execFileSync, spawnSync } = require("node:child_process"), { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os"), { join } = require("node:path"), test = require("node:test");
-const { metadata, validateExpand } = require("./check-migration-contract.cjs"), script = join(__dirname, "check-migration-contract.cjs");
+const { metadata, stub, validateExpand } = require("./check-migration-contract.cjs"), script = join(__dirname, "check-migration-contract.cjs");
 const isolatedEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && !key.startsWith("LEFTHOOK")));
 const git = (cwd, ...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd, env: isolatedEnv, encoding: "utf8", stdio: "pipe" }).trim();
 const run = (cwd) => spawnSync(process.execPath, [script, "base", "HEAD"], { cwd, env: isolatedEnv, encoding: "utf8" });
-const writeMigration = (cwd, sql) => {
-  const dir = join(cwd, "backend-nest/supabase/migrations"); mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "202608200001_change.sql"), sql);
+const pathOf = (name) => `backend-nest/supabase/migrations/${name}`;
+const writeMigration = (cwd, sql, name = "202608200001_change.sql") => {
+  mkdirSync(join(cwd, pathOf("")), { recursive: true });
+  writeFileSync(join(cwd, pathOf(name)), sql);
 };
 function fixture(sql, check, prepare = () => {}) {
   const cwd = mkdtempSync(join(tmpdir(), "pulpe-migration-"));
@@ -36,10 +37,6 @@ test("expand fails closed on destructive or ambiguous SQL", () => {
 test("runtime changes may accompany expand", () => fixture(`${expand}alter table budgets add column note text;\n`, (r) => assert.equal(r.status, 0, r.stderr), (cwd) => writeFileSync(join(cwd, "runtime.ts"), "changed\n")));
 test("contract requires an ancestor safe-after", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v9.9.9\ndrop table budgets;\n", (r) => assert.match(r.stderr, /safe-after/i)));
 test("contract accepts a published ancestor", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => assert.equal(r.status, 0, r.stderr)));
-test("contract accepts published content integrated without raw ancestry", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => { assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /1 new file/); }, (cwd) => {
-  git(cwd, "switch", "-qc", "production"); writeFileSync(join(cwd, "release.txt"), "released\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "production"); git(cwd, "tag", "-f", "v1.0.0");
-  git(cwd, "switch", "base"); writeFileSync(join(cwd, "release.txt"), "released\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "integrate release content"); git(cwd, "switch", "-c", "candidate");
-}));
 test("contract rejects divergent or conflicting release tags", () => {
   for (const conflict of [false, true]) fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => assert.match(r.stderr, /integrated/i), (cwd) => {
     git(cwd, "switch", "-qc", "production"); writeFileSync(join(cwd, "release.txt"), "production\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "production"); git(cwd, "tag", "-f", "v1.0.0"); git(cwd, "switch", "base");
@@ -48,4 +45,15 @@ test("contract rejects divergent or conflicting release tags", () => {
 });
 test("published migrations are immutable", () => fixture(`${expand}create table budgets(id uuid);\n`, (r, cwd) => {
   git(cwd, "branch", "-f", "base", "HEAD"); writeMigration(cwd, `${expand}drop table budgets;\n`); git(cwd, "commit", "-qam", "rewrite"); assert.match(run(cwd).stderr, /immutable/i);
+}));
+test("only the v0.67.0 squash may rewrite published files", () => fixture(`${expand}select 1;\n`, (_, cwd) => {
+  const old = "20260820120000_change.sql", baseline = "20261126120000_list_asset_movements_for.sql", later = "20261201120000_change.sql";
+  const schema = readFileSync(join(__dirname, "../..", pathOf(baseline)), "utf8"), stubOf = (name) => `${stub(pathOf(name))}\n`;
+  const cases = [[old, stubOf(old), true], [old, `${stubOf(old)}drop table budgets;\n`, false], [old, stubOf(later), false], [old, null, false], [later, stubOf(later), false], [baseline, schema, true], [baseline, `${schema}drop table budgets;\n`, false], [baseline, stubOf(baseline), false]];
+  for (const [name, sql, accepted] of cases) {
+    writeMigration(cwd, `${expand}create table budgets(id uuid);\n`, name); git(cwd, "add", "."); git(cwd, "commit", "-qm", "published"); git(cwd, "branch", "-f", "base", "HEAD");
+    if (sql === null) rmSync(join(cwd, pathOf(name))); else writeMigration(cwd, sql, name);
+    git(cwd, "commit", "-qam", "rewrite"); const { status, stderr } = run(cwd);
+    if (accepted) assert.equal(status, 0, stderr); else assert.match(stderr, /immutable/i, `${name}: ${sql?.slice(0, 200)}`);
+  }
 }));

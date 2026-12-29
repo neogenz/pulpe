@@ -10,7 +10,6 @@ struct BudgetDetailsView: View {
     @Environment(\.budgetMonthsInSidebar) private var isBesideList
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) var budgetListStore
-    @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(TagStore.self) var tagStore
@@ -43,7 +42,7 @@ struct BudgetDetailsView: View {
         )
     }
 
-    /// Savings goal names keyed by goal id (PUL-12). Read from the app-level
+    /// Savings goal names keyed by goal id. Read from the app-level
     /// `SavingsGoalStore` directly, keeping the projection layer independent of the
     /// goals cache. Re-evaluates via Observation when goals load, surfacing the
     /// "Objectif" chip on the saving rows once resolved.
@@ -108,7 +107,6 @@ struct BudgetDetailsView: View {
         .task(id: screenState.budgetId) {
             coordinator.bind(
                 budgetListStore: budgetListStore,
-                dashboardStore: dashboardStore,
                 currentMonthStore: currentMonthStore,
                 savingsGoalStore: savingsGoalStore,
                 assetStore: assetStore
@@ -254,7 +252,6 @@ struct BudgetDetailsView: View {
                         goalNamesById: savingsGoalNamesById,
                         tagNamesById: tagStore.namesById,
                         assetsById: assetsById,
-                        savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
                         checkingTipLineId: screenState.checkingTipLineId,
                         onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
                         onTap: { line in

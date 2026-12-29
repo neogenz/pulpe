@@ -24,17 +24,16 @@ final class MockBudgetLineService: BudgetLineServicing {
     var deleteGate: ((String) async throws -> Void)?
     private(set) var toggledIds: [String] = []
 
-    // Spread (PUL-17) — stubbed responses + recorded inputs so occurrence/spread
+    // Spread — stubbed responses + recorded inputs so occurrence/spread
     // suites can drive the VM and coordinator without hitting the network.
     var stubbedSpreadResponse: BudgetLineSpreadResponse?
     var stubbedSpreadOccurrences: [SpreadOccurrence] = []
     var spreadError: Error?
     private(set) var createdSpreads: [BudgetLineSpreadCreate] = []
     private(set) var requestedOccurrenceGroupIds: [String] = []
-    private(set) var spreadFromLineCalls: [(id: String, periods: [SpreadFromExistingPeriod])] = []
+    private(set) var spreadFromLineCalls: [(id: String, periods: [BudgetPeriod])] = []
 
-    // Savings withdrawal (PUL-292) — stubbed response + recorded inputs.
-    var stubbedWithdrawalResponse: SavingsWithdrawalResponse?
+    // Savings withdrawal — stubbed errors + recorded inputs.
     var withdrawalError: Error?
     private(set) var createdWithdrawals: [SavingsWithdrawalCreate] = []
     var deleteWithdrawalError: Error?
@@ -66,7 +65,6 @@ final class MockBudgetLineService: BudgetLineServicing {
         createdSpreads.append(data)
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []
@@ -76,14 +74,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     func createSavingsWithdrawal(_ data: SavingsWithdrawalCreate) async throws -> SavingsWithdrawalResponse {
         createdWithdrawals.append(data)
         if let withdrawalError { throw withdrawalError }
-        if let stubbedWithdrawalResponse { return stubbedWithdrawalResponse }
-        let groupId = UUID()
-        return SavingsWithdrawalResponse(
-            groupId: groupId,
-            incomeLine: TestDataFactory.createBudgetLine(id: "income", kind: .income),
-            savingLine: TestDataFactory.createBudgetLine(id: "saving", kind: .saving),
-            createdBudget: nil
-        )
+        return SavingsWithdrawalResponse(incomeLine: TestDataFactory.createBudgetLine(id: "income", kind: .income))
     }
 
     func deleteSavingsWithdrawal(groupId: String, scope: SavingsWithdrawalDeleteScope) async throws {
@@ -99,12 +90,11 @@ final class MockBudgetLineService: BudgetLineServicing {
 
     func spreadExistingBudgetLine(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         spreadFromLineCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []

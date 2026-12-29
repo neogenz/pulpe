@@ -3,13 +3,11 @@ import SwiftUI
 @MainActor
 struct TemplateBudgetProjectionStores {
     let budgetList: BudgetListStore
-    let dashboard: DashboardStore
     let currentMonth: CurrentMonthStore
     let savingsGoal: SavingsGoalStore
 
     func invalidate() {
         budgetList.invalidateCache()
-        dashboard.invalidateCache()
         currentMonth.invalidateCache()
         BudgetDetailCache.shared.invalidateAll()
         savingsGoal.invalidateFromBudgetMutation()
@@ -22,7 +20,6 @@ struct TemplateDetailsView: View {
     let listedName: String?
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
-    @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(AssetStore.self) private var assetStore
@@ -78,7 +75,6 @@ struct TemplateDetailsView: View {
         .task {
             let projectionStores = TemplateBudgetProjectionStores(
                 budgetList: budgetListStore,
-                dashboard: dashboardStore,
                 currentMonth: currentMonthStore,
                 savingsGoal: savingsGoalStore
             )
@@ -141,7 +137,7 @@ final class TemplateDetailsViewModel {
     private(set) var template: BudgetTemplate?
     /// The budget's own lines: the only ones the totals read.
     private(set) var lines: [TemplateLine] = []
-    /// The lines of each separated account, apart from the budget's (PUL-389).
+    /// The lines of each separated account, apart from the budget's.
     private(set) var separatedSections: [SeparatedTemplateLines] = []
     /// How many budgets were built from the model; `nil` until the usage is known.
     private(set) var usedBudgetCount: Int?
@@ -321,7 +317,6 @@ struct TemplateDetailsSkeletonView: View {
     }
     .environment(UserSettingsStore())
     .environment(BudgetListStore())
-    .environment(DashboardStore())
     .environment(CurrentMonthStore())
     .environment(SavingsGoalStore())
     .environment(AssetStore())

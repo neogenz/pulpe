@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-393 CA3: a transfer line names itself from `transfer.label`, never from the server's French `name`.
+/// A transfer line names itself from `transfer.label`, never from the server's French `name`.
 @Suite("AssetHistoryLine, transfer")
 struct AssetHistoryTransferTests {
     private let now = TransferFixtures.date("2026-11-24T10:00:00Z")

@@ -4,17 +4,11 @@ import Testing
 
 @Suite(.serialized)
 struct CurrencyConversionServiceTests {
-    private let baseURL: URL
-
-    init() {
-        self.baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-    }
-
     // MARK: - Decimal rounding
 
     @Test
     func convert_roundsConvertedAmountToTwoDecimals() async throws {
-        // PUL-114 / PR #419 C2: rate is Decimal end-to-end. Foundation parses
+        // The rate is Decimal end-to-end. Foundation parses
         // JSON number directly into Decimal — no Double bridge, no IEEE 754
         // noise to round away. 100 * 0.93 = 93.00 exactly.
         InterceptingURLProtocol.requestHandler = Self.rateHandler(rate: 0.93)
@@ -38,7 +32,7 @@ struct CurrencyConversionServiceTests {
 
     @Test
     func convert_preservesExactDecimalPrecisionFromJSONNumber() async throws {
-        // PUL-114 / PR #419 C2: a rate that, if bridged through Double, becomes
+        // A rate that, if bridged through Double, becomes
         // 0.93000000000000004 (binary fraction noise). With Decimal end-to-end
         // and Foundation's lexer-based JSON number parsing, the value must
         // round-trip exactly. If this test fires, the Decimal pipeline regressed
@@ -76,7 +70,7 @@ struct CurrencyConversionServiceTests {
         // Act
         let staleRate = try await sut.getRate(base: .eur, target: .chf)
 
-        // Assert: PUL-99 fallback — never block the user when API fails + cache exists
+        // Assert: never block the user when API fails + cache exists
         #expect(staleRate.rate == 0.95)
         #expect(staleRate.base == .eur)
         #expect(staleRate.target == .chf)
@@ -101,18 +95,7 @@ struct CurrencyConversionServiceTests {
     // MARK: - Helpers
 
     private func makeSUT(cacheDuration: TimeInterval = 86400) -> CurrencyConversionService {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-
-        let apiClient = APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-
-        return CurrencyConversionService(apiClient: apiClient, cacheDuration: cacheDuration)
+        CurrencyConversionService(apiClient: makeInterceptedAPIClient(), cacheDuration: cacheDuration)
     }
 
     private static func rateHandler(

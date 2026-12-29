@@ -3,6 +3,7 @@ import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 import {
   formatAmount,
   formatCurrency,
+  formatSignedAmount,
   formatSignedCurrency,
 } from "./amount-format";
 import {
@@ -75,6 +76,15 @@ describe("amount formatting", () => {
     expect(formatSignedCurrency(-120, "CHF")).toBe("−120 CHF");
   });
 
+  it("should sign a bare amount the same way", () => {
+    expect(formatSignedAmount(6200, "CHF")).toBe("+6’200");
+    expect(formatSignedAmount(0.4, "CHF")).toBe("+0.40");
+    expect(formatSignedAmount(-4197.5, "CHF")).toBe("−4’197.50");
+    expect(formatSignedAmount(0, "CHF")).toBe("0");
+    expect(formatSignedAmount(0.004, "CHF")).toBe("0");
+    expect(formatSignedAmount(-0.004, "CHF")).toBe("0");
+  });
+
   it("should mask every shape once amounts are hidden", () => {
     // Every one, because one that forgot would be the only figure on screen.
     toggleAmountVisibility();
@@ -82,6 +92,8 @@ describe("amount formatting", () => {
     expect(formatCurrency(1234.5, "CHF")).toBe(MASK);
     expect(formatAmount(1234.5, "CHF")).toBe(MASK);
     expect(formatSignedCurrency(1234.5, "CHF")).toBe(MASK);
+    expect(formatSignedAmount(1234.5, "CHF")).toBe(MASK);
+    expect(formatSignedAmount(-1234.5, "CHF")).toBe(MASK);
   });
 
   it("should come back unmasked", () => {
@@ -92,19 +104,20 @@ describe("amount formatting", () => {
   });
 });
 
+const SHARED_FORMATTER_IMPORT =
+  /(?:import|export)\s*\{[^}]*\bformatAmount(Number)?\b[^}]*\}\s*from\s*["']pulpe-shared["']/;
+
 /**
- * `getCurrencyFormatter` is the shared web formatter, and on CHF it groups with
- * an ASCII quote where every Pulpe screen groups with the typographic one — so
- * a screen reaching for it prints `3'500.00` beside another printing
- * `3’500.00`. The onboarding flow did exactly that, on five files, until this.
- * It also formats around the mask above, which is the worse half.
+ * The shared `formatAmount` has the name and the first parameters of the one
+ * above but no mask: a screen importing it shows the amount while « Masquer les
+ * montants » is on.
  */
 describe("the amount formatters", () => {
   it("should be the only ones the app formats money with", () => {
     const bypassing = sourceFiles("src")
       .filter((path) => !path.endsWith("amount-format.ts"))
       .filter((path) =>
-        readFileSync(path, "utf8").includes("getCurrencyFormatter"),
+        SHARED_FORMATTER_IMPORT.test(readFileSync(path, "utf8")),
       );
 
     expect(bypassing).toEqual([]);

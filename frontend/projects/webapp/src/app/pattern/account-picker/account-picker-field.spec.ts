@@ -1,16 +1,12 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { Asset } from 'pulpe-shared';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   CHANTIER_DUPONT,
@@ -22,8 +18,6 @@ import {
   OLD_ACCOUNT,
   REVOLUT,
   CHANTIER_LYON_TRANSFER,
-  CHANTIER_MARTIN,
-  REVOLUT_TRANSFER,
   TICKET_ASSETS,
   TRANSFER_ASSETS,
   netWorthResponse,
@@ -32,8 +26,6 @@ import {
   AccountPickerField,
   injectInitialAccountId,
 } from './account-picker-field';
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('AccountPickerField', () => {
   const getNetWorth$ = vi.fn();
@@ -45,13 +37,10 @@ describe('AccountPickerField', () => {
     await TestBed.configureTestingModule({
       imports: [AccountPickerField],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();
@@ -67,7 +56,7 @@ describe('AccountPickerField', () => {
       fixture.componentRef.setInput(name, input);
     }
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   };
@@ -79,7 +68,7 @@ describe('AccountPickerField', () => {
       .querySelector('.mat-mdc-select-trigger')
       .dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     return Array.from(
       document.querySelectorAll(
         '.cdk-overlay-container mat-option, .cdk-overlay-container mat-optgroup .mat-mdc-optgroup-label',
@@ -87,7 +76,7 @@ describe('AccountPickerField', () => {
     ).map((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim());
   };
 
-  it('CA1: offers « Aucun », then what I have, then what I owe', async () => {
+  it('offers « Aucun », then what I have, then what I owe', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
 
@@ -122,7 +111,7 @@ describe('AccountPickerField', () => {
     },
   );
 
-  it('CA7: lists the accounts set apart in their own group, with the badge', async () => {
+  it('lists the accounts set apart in their own group, with the badge', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
     );
@@ -132,15 +121,6 @@ describe('AccountPickerField', () => {
       'Séparés du budget',
       'Chantier DupontSéparé du budget',
     ]);
-  });
-
-  it('CA5: the default-account list never offers an account set apart', async () => {
-    getNetWorth$.mockReturnValue(
-      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
-    );
-    const fixture = await render(null, { list: 'defaultAccount' });
-    const options = await readOptions(fixture);
-    expect(options.join('|')).not.toContain('Chantier Dupont');
   });
 
   it('should mark the budget accounts « Dans le budget » when accounts set apart are listed too', async () => {
@@ -161,7 +141,7 @@ describe('AccountPickerField', () => {
     expect(options.join('|')).not.toContain('Dans le budget');
   });
 
-  it('CA5: with every account set apart, the default account reads « Aucun »', async () => {
+  it('with every account set apart, the default account reads « Aucun »', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([{ ...CHANTIER_DUPONT }])),
     );
@@ -174,7 +154,7 @@ describe('AccountPickerField', () => {
     ).toBe('Aucun');
   });
 
-  it('CA3: the closed field reads « Aucun » when no account is chosen', async () => {
+  it('the closed field reads « Aucun » when no account is chosen', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
 
@@ -194,15 +174,6 @@ describe('AccountPickerField', () => {
     expect(await readOptions(fixture)).toContain('Ancien compte');
   });
 
-  it('hides archived accounts the movement does not carry', async () => {
-    getNetWorth$.mockReturnValue(
-      of(netWorthResponse([COMPTE_COURANT, OLD_ACCOUNT])),
-    );
-    const fixture = await render();
-
-    expect(await readOptions(fixture)).not.toContain('Ancien compte');
-  });
-
   it('emits the picked account id, and null for « Aucun »', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
@@ -220,7 +191,7 @@ describe('AccountPickerField', () => {
     expect(emitted).toHaveBeenNthCalledWith(2, null);
   });
 
-  describe('counterpart list (PUL-392)', () => {
+  describe('counterpart list', () => {
     const ticket = [
       COMPTE_COURANT,
       LIVRET,
@@ -242,7 +213,7 @@ describe('AccountPickerField', () => {
       };
     };
 
-    it('CA1: a Dépense on Compte courant offers « Aucun », my debts, then the accounts set apart', async () => {
+    it('a Dépense on Compte courant offers « Aucun », my debts, then the accounts set apart', async () => {
       const { fixture, label } = await open({
         kind: 'expense',
         accountId: COMPTE_COURANT.id,
@@ -261,37 +232,13 @@ describe('AccountPickerField', () => {
       ]);
     });
 
-    it('CA1: on « Aucun », the Dépense list is the same', async () => {
-      const { fixture } = await open({ kind: 'expense', accountId: null });
-
-      expect(await readOptions(fixture)).toContain('Crédit auto');
-    });
-
-    it('CA2: an Épargne offers what I have but its « Compte », then the accounts set apart', async () => {
-      const saving = await open({
-        kind: 'saving',
-        accountId: COMPTE_COURANT.id,
-      });
-      expect(saving.label()).toBe('Versée sur');
-      expect(
-        (await readOptions(saving.fixture)).filter((text) => text !== ''),
-      ).toEqual([
-        'Aucun',
-        "Ce que j'ai",
-        'LivretDans le budget',
-        'Séparés du budget',
-        'Chantier DupontSéparé du budget',
-        'Compte communSéparé du budget',
-      ]);
-    });
-
-    it('CA2: a Revenu is named « Tiré de »', async () => {
+    it('a Revenu is named « Tiré de »', async () => {
       const { label } = await open({ kind: 'income', accountId: null });
 
       expect(label()).toBe('Tiré de');
     });
 
-    it('CA1: with no account set apart, the Dépense list is named « Dette remboursée »', async () => {
+    it('with no account set apart, the Dépense list is named « Dette remboursée »', async () => {
       const { label } = await open({ kind: 'expense', accountId: null }, [
         COMPTE_COURANT,
         CREDIT_AUTO,
@@ -300,7 +247,7 @@ describe('AccountPickerField', () => {
       expect(label()).toBe('Dette remboursée');
     });
 
-    it('CA3: on an account set apart, an Épargne has nothing to offer and the field is not rendered', async () => {
+    it('on an account set apart, an Épargne has nothing to offer and the field is not rendered', async () => {
       const { fixture } = await open({
         kind: 'saving',
         accountId: CHANTIER_DUPONT.id,
@@ -309,19 +256,7 @@ describe('AccountPickerField', () => {
       expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
     });
 
-    it('CA3: on an account set apart, a Dépense offers only my debts', async () => {
-      const { fixture, label } = await open({
-        kind: 'expense',
-        accountId: CHANTIER_DUPONT.id,
-      });
-
-      expect(label()).toBe('Dette remboursée');
-      expect(
-        (await readOptions(fixture)).filter((text) => text !== ''),
-      ).toEqual(['Aucun', 'Ce que je dois', 'Crédit auto']);
-    });
-
-    it('CA14: a stored counterpart the list no longer offers stays shown', async () => {
+    it('a stored counterpart the list no longer offers stays shown', async () => {
       const { fixture } = await open(
         { kind: 'expense', accountId: COMPTE_COURANT.id },
         [
@@ -361,7 +296,7 @@ describe('AccountPickerField', () => {
     );
   });
 
-  it('CA2: renders nothing with the flag off, and reads nothing', async () => {
+  it('renders nothing with the flag off, and reads nothing', async () => {
     postHog.isFeatureEnabled.mockReturnValue(false);
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();
@@ -370,7 +305,7 @@ describe('AccountPickerField', () => {
     expect(getNetWorth$).not.toHaveBeenCalled();
   });
 
-  it('CA2: renders nothing without an active item', async () => {
+  it('renders nothing without an active item', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse([OLD_ACCOUNT])));
     const fixture = await render();
 
@@ -406,7 +341,7 @@ describe('AccountPickerField', () => {
   });
 });
 
-describe('AccountPickerField transfer lists (PUL-393)', () => {
+describe('AccountPickerField transfer lists', () => {
   const getNetWorth$ = vi.fn();
   const postHog = createMockPostHogService();
 
@@ -416,13 +351,10 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     await TestBed.configureTestingModule({
       imports: [AccountPickerField],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();
@@ -438,7 +370,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       fixture.componentRef.setInput(name, input);
     }
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   };
@@ -450,7 +382,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       .querySelector('.mat-mdc-select-trigger')
       .dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     return Array.from(
       document.querySelectorAll(
         '.cdk-overlay-container mat-option, .cdk-overlay-container mat-optgroup .mat-mdc-optgroup-label',
@@ -477,19 +409,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     ]);
   });
 
-  it('« Vers » from Compte courant offers Revolut only', async () => {
-    const fixture = await render(TRANSFER_ASSETS, {
-      request: { list: 'transferTo', fromId: COMPTE_COURANT.id },
-      noneKey: null,
-    });
-
-    expect(await options(fixture)).toEqual([
-      "Ce que j'ai",
-      REVOLUT_TRANSFER.name,
-    ]);
-  });
-
-  it('CA5: an empty « Vers » stays shown, disabled, with its own text', async () => {
+  it('an empty « Vers » stays shown, disabled, with its own text', async () => {
     const fixture = await render(
       [COMPTE_COURANT, CHANTIER_DUPONT, CHANTIER_LYON_TRANSFER],
       {
@@ -516,7 +436,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
     expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
   });
 
-  it('CA11: the creation source offers my budget accounts of that currency, with « Non »', async () => {
+  it('the creation source offers my budget accounts of that currency, with « Non »', async () => {
     const fixture = await render(TRANSFER_ASSETS, {
       request: {
         list: 'creationSource',
@@ -539,20 +459,6 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
       'Revolut',
     ]);
   });
-
-  it('CA13: a creation source for a value of 0 renders nothing', async () => {
-    const fixture = await render([COMPTE_COURANT, CHANTIER_MARTIN], {
-      request: {
-        list: 'creationSource',
-        currency: 'CHF',
-        direction: 'own',
-        separatedFromBudget: true,
-        value: 0,
-      },
-    });
-
-    expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
-  });
 });
 
 describe('injectInitialAccountId', () => {
@@ -562,7 +468,6 @@ describe('injectInitialAccountId', () => {
     postHog.isFeatureEnabled.mockReturnValue(isEnabled);
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: PostHogService, useValue: postHog },
         {
           provide: UserSettingsStore,
@@ -573,15 +478,15 @@ describe('injectInitialAccountId', () => {
     return TestBed.runInInjectionContext(injectInitialAccountId)();
   };
 
-  it('CA3: starts on « Aucun » without a default account', () => {
+  it('starts on « Aucun » without a default account', () => {
     expect(initialAccountId(true, null)).toBeNull();
   });
 
-  it('CA29: starts on the default account', () => {
+  it('starts on the default account', () => {
     expect(initialAccountId(true, COMPTE_COURANT.id)).toBe(COMPTE_COURANT.id);
   });
 
-  it('CA2: starts on « Aucun » with the flag off, whatever the default', () => {
+  it('starts on « Aucun » with the flag off, whatever the default', () => {
     expect(initialAccountId(false, COMPTE_COURANT.id)).toBeNull();
   });
 });

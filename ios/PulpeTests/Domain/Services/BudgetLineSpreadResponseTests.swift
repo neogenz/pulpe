@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot A — decoding of the `{ spreadGroupId, lines, createdBudgets,
+/// Decoding of the `{ spreadGroupId, lines, createdBudgets,
 /// skippedMonths }` response from `POST /budget-lines/spread`. Split out of
 /// `BudgetLineSpreadRequestTests`, which covers what goes out on the wire; this
 /// covers what comes back.
@@ -19,21 +19,20 @@ struct BudgetLineSpreadResponseTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let response: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
 
-        #expect(response.spreadGroupId == BudgetLineSpreadFixtures.groupId)
         #expect(response.lines.count == 2)
         #expect(response.lines.allSatisfy { $0.spreadGroupId == BudgetLineSpreadFixtures.groupId })
         #expect(response.createdBudgets.count == 1)
         #expect(response.createdBudgets.first?.id == "budget-jul")
-        #expect(response.skippedMonths == [SpreadSkippedMonth(month: 8, year: 2026)])
+        #expect(response.skippedMonths == [BudgetPeriod(month: 8, year: 2026)])
     }
 
     @Test
@@ -47,11 +46,11 @@ struct BudgetLineSpreadResponseTests {
             name: "Impôts",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let response: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )

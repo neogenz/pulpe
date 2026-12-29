@@ -10,7 +10,6 @@ import SwiftUI
     .environment(BudgetDetailsRouter())
     .environment(UserSettingsStore())
     .environment(BudgetListStore())
-    .environment(DashboardStore())
     .environment(CurrentMonthStore())
     .environment(SavingsGoalStore())
     .environment(AssetStore())

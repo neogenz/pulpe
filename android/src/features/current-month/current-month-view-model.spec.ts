@@ -5,6 +5,8 @@ import {
   trendBalance,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import {
@@ -29,40 +31,24 @@ function budget(overrides: Partial<Budget> = {}): Budget {
   };
 }
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
-    id: "line-1",
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     budgetId: BUDGET_ID,
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1200,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
-function transaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
+const transaction = (overrides: Partial<Transaction> = {}) =>
+  movement({
     id: "tx-1",
     budgetId: BUDGET_ID,
-    budgetLineId: null,
     name: "Courses",
     amount: 60,
-    kind: "expense",
     transactionDate: "2026-08-10T00:00:00.000Z",
-    createdAt: "2026-08-10T00:00:00.000Z",
-    updatedAt: "2026-08-10T00:00:00.000Z",
-    checkedAt: null,
     ...overrides,
-  };
-}
+  });
 
 function viewModelOf(
   budgetLines: BudgetLine[],
@@ -101,6 +87,16 @@ describe("selectBudgetIdForPeriod", () => {
       selectBudgetIdForPeriod([{ id: "august", month: 8, year: 2026 }], {
         month: 9,
         year: 2026,
+      }),
+    ).toBeNull();
+  });
+
+  // Same month number, other year: the list is not searched by month alone.
+  it("does not match across years", () => {
+    expect(
+      selectBudgetIdForPeriod([{ id: "august", month: 8, year: 2026 }], {
+        month: 8,
+        year: 2027,
       }),
     ).toBeNull();
   });
@@ -176,7 +172,7 @@ describe("drift", () => {
       ],
     );
 
-    expect(model.driftLines.map((drift) => drift.line.id)).toEqual([
+    expect(model.driftLines.map(({ id }) => id)).toEqual([
       "leisure",
       "groceries",
     ]);
@@ -441,7 +437,6 @@ describe("a saving without a prévision", () => {
   it("counts as put aside once pointed, never as spent", () => {
     const { realized } = viewModelOf([planned], [freeSaving()]);
 
-    expect(realized.realizedExpenses).toBe(500);
     expect(realized.realizedSavings).toBe(500);
     expect(realized.realizedSpending).toBe(0);
   });
@@ -551,7 +546,6 @@ describe("realized", () => {
       }),
     ]);
 
-    expect(model.realized.realizedExpenses).toBe(1500);
     expect(model.realized.realizedSpending).toBe(1200);
     expect(model.realized.realizedSavings).toBe(300);
   });
@@ -569,7 +563,7 @@ describe("realized", () => {
   });
 });
 
-describe("separated accounts to point (PUL-389 CA30)", () => {
+describe("separated accounts to point", () => {
   const details = (separatedAccounts: BudgetDetails["separatedAccounts"]) =>
     ({
       budget: budget(),
@@ -579,7 +573,7 @@ describe("separated accounts to point (PUL-389 CA30)", () => {
       separatedAccounts,
     }) as BudgetDetails;
 
-  it("groups what is left to point per account and counts it with the rest", () => {
+  it("lists what is left to point in every account and counts it with the rest", () => {
     const model = buildCurrentMonthViewModel(
       details([
         {
@@ -600,11 +594,10 @@ describe("separated accounts to point (PUL-389 CA30)", () => {
       { now: AUGUST_11, payDayOfMonth: null },
     );
 
-    expect(model.separatedToPoint).toHaveLength(1);
-    expect(model.separatedToPoint[0]?.accountName).toBe("Chantier Dupont");
-    expect(model.separatedToPoint[0]?.items.map((item) => item.name)).toEqual(
-      expect.arrayContaining(["Carreleur", "Courses"]),
-    );
+    expect(model.separatedToPoint.map((item) => item.name)).toEqual([
+      "Courses",
+      "Carreleur",
+    ]);
     expect(model.uncheckedItems.map((item) => item.name)).toEqual(["Loyer"]);
     expect(model.uncheckedCount).toBe(3);
     expect(model.uncheckedMovementCount).toBe(1);

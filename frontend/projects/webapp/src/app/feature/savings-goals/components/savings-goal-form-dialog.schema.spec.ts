@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type SavingsGoal } from 'pulpe-shared';
+import { createMockSavingsGoal } from '@app/testing/mock-factories';
 import {
   buildSavingsGoalCreate,
   buildSavingsGoalUpdate,
@@ -26,6 +27,16 @@ const baseValue: SavingsGoalFormValue = {
   status: 'ACTIVE',
 };
 
+/** The goal that `baseValue` was opened on. */
+const storedGoal = (overrides: Partial<SavingsGoal> = {}) =>
+  createMockSavingsGoal({
+    name: 'Vacances été',
+    targetAmount: 3000,
+    targetDate: FUTURE_DATE,
+    status: 'ACTIVE',
+    ...overrides,
+  });
+
 describe('buildSavingsGoalCreate', () => {
   it('creates an open pot from its name alone', () => {
     expect(
@@ -50,21 +61,6 @@ describe('buildSavingsGoalCreate', () => {
     });
   });
 
-  it('rejects a target date in the past (CA25 / targetDate refine)', () => {
-    expect(() =>
-      buildSavingsGoalCreate({ ...baseValue, targetDate: PAST_DATE }),
-    ).toThrow();
-  });
-
-  it('rejects a target date beyond the 120th planning period', () => {
-    expect(() =>
-      buildSavingsGoalCreate({
-        ...baseValue,
-        targetDate: BEYOND_PLAN_HORIZON,
-      }),
-    ).toThrow();
-  });
-
   it('rejects a non-positive target amount', () => {
     expect(() =>
       buildSavingsGoalCreate({ ...baseValue, targetAmount: '0' }),
@@ -75,7 +71,7 @@ describe('buildSavingsGoalCreate', () => {
     expect(() => buildSavingsGoalCreate({ ...baseValue, name: '' })).toThrow();
   });
 
-  it('carries monthlyContribution when the decompose option is active (PUL-285 CA6)', () => {
+  it('carries monthlyContribution when the decompose option is active', () => {
     expect(buildSavingsGoalCreate(baseValue, 250.5)).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,
@@ -97,7 +93,7 @@ describe('buildSavingsGoalCreate', () => {
     expect(buildSavingsGoalCreate(baseValue, 0)).toEqual(expected);
   });
 
-  it('carries initialAmount when positive (PUL-293)', () => {
+  it('carries initialAmount when positive', () => {
     expect(
       buildSavingsGoalCreate({ ...baseValue, initialAmount: '5000' }),
     ).toEqual({
@@ -106,15 +102,6 @@ describe('buildSavingsGoalCreate', () => {
       targetDate: FUTURE_DATE,
       status: 'ACTIVE',
       initialAmount: 5000,
-    });
-  });
-
-  it('omits initialAmount when the field is empty', () => {
-    expect(buildSavingsGoalCreate(baseValue)).toEqual({
-      name: 'Vacances été',
-      targetAmount: 3000,
-      targetDate: FUTURE_DATE,
-      status: 'ACTIVE',
     });
   });
 
@@ -147,11 +134,19 @@ describe('buildSavingsGoalCreate', () => {
 });
 
 describe('buildSavingsGoalUpdate', () => {
+  const staleGoal = {
+    name: 'Ancien nom',
+    targetAmount: 1,
+    initialAmount: 1,
+    startDate: '2000-01-01',
+    targetDate: '1999-01-01',
+    status: 'PAUSED',
+  } as SavingsGoal;
+
   it('produces a SavingsGoalUpdate DTO (status change is valid)', () => {
-    // No `original` passed → every field is sent (see buildSavingsGoalUpdate
-    // JSDoc), initialAmount included.
+    // Every field differs from the original, so every field is sent.
     expect(
-      buildSavingsGoalUpdate({ ...baseValue, status: 'COMPLETED' }),
+      buildSavingsGoalUpdate({ ...baseValue, status: 'COMPLETED' }, staleGoal),
     ).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,
@@ -162,9 +157,12 @@ describe('buildSavingsGoalUpdate', () => {
     });
   });
 
-  it('accepts an explicit past target date on update (no refine — D1 "repousser la date")', () => {
+  it('accepts an explicit past target date on update (no refine: an overdue goal can be postponed)', () => {
     expect(
-      buildSavingsGoalUpdate({ ...baseValue, targetDate: PAST_DATE }),
+      buildSavingsGoalUpdate(
+        { ...baseValue, targetDate: PAST_DATE },
+        staleGoal,
+      ),
     ).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,
@@ -176,16 +174,7 @@ describe('buildSavingsGoalUpdate', () => {
   });
 
   it('keeps an overdue goal editable: a status-only change omits the unchanged past date', () => {
-    const overdue = {
-      id: '00000000-0000-4000-8000-0000000000a1',
-      userId: '00000000-0000-4000-8000-0000000000b1',
-      name: 'Vacances été',
-      targetAmount: 3000,
-      targetDate: PAST_DATE,
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal;
+    const overdue = storedGoal({ targetDate: PAST_DATE });
 
     const dto = buildSavingsGoalUpdate(
       {
@@ -203,18 +192,8 @@ describe('buildSavingsGoalUpdate', () => {
     expect(dto).toEqual({ status: 'COMPLETED' });
   });
 
-  it('omits initialAmount when unchanged (PUL-293)', () => {
-    const original = {
-      id: '00000000-0000-4000-8000-0000000000a1',
-      userId: '00000000-0000-4000-8000-0000000000b1',
-      name: 'Vacances été',
-      targetAmount: 3000,
-      targetDate: FUTURE_DATE,
-      status: 'ACTIVE',
-      initialAmount: 5000,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal;
+  it('omits initialAmount when unchanged', () => {
+    const original = storedGoal({ initialAmount: 5000 });
 
     const dto = buildSavingsGoalUpdate(
       { ...baseValue, initialAmount: '5000', status: 'COMPLETED' },
@@ -225,17 +204,7 @@ describe('buildSavingsGoalUpdate', () => {
   });
 
   it('sends initialAmount: 0 as an explicit clear (0 is a meaningful change, not "absent")', () => {
-    const original = {
-      id: '00000000-0000-4000-8000-0000000000a1',
-      userId: '00000000-0000-4000-8000-0000000000b1',
-      name: 'Vacances été',
-      targetAmount: 3000,
-      targetDate: FUTURE_DATE,
-      status: 'ACTIVE',
-      initialAmount: 5000,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal;
+    const original = storedGoal({ initialAmount: 5000 });
 
     const dto = buildSavingsGoalUpdate(
       { ...baseValue, initialAmount: '' },
@@ -246,17 +215,10 @@ describe('buildSavingsGoalUpdate', () => {
   });
 
   it('clears target, start and deadline explicitly with null', () => {
-    const original = {
-      id: '00000000-0000-4000-8000-0000000000a1',
-      userId: '00000000-0000-4000-8000-0000000000b1',
-      name: 'Vacances été',
+    const original = storedGoal({
       startDate: FUTURE_DATE,
-      targetAmount: 3000,
       targetDate: isoDateOffsetMonths(2),
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal;
+    });
 
     const dto = buildSavingsGoalUpdate(
       {
@@ -275,17 +237,8 @@ describe('buildSavingsGoalUpdate', () => {
     });
   });
 
-  it('leaves a never-set initial amount alone when the field stays empty (PUL-293)', () => {
-    const original = {
-      id: '00000000-0000-4000-8000-0000000000a1',
-      userId: '00000000-0000-4000-8000-0000000000b1',
-      name: 'Vacances été',
-      targetAmount: 3000,
-      targetDate: FUTURE_DATE,
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    } as SavingsGoal;
+  it('leaves a never-set initial amount alone when the field stays empty', () => {
+    const original = storedGoal();
 
     const dto = buildSavingsGoalUpdate(
       { ...baseValue, initialAmount: '', status: 'COMPLETED' },
@@ -299,17 +252,7 @@ describe('buildSavingsGoalUpdate', () => {
     expect(() =>
       buildSavingsGoalUpdate(
         { ...baseValue, targetDate: BEYOND_PLAN_HORIZON },
-        {
-          id: '00000000-0000-4000-8000-0000000000a1',
-          userId: '00000000-0000-4000-8000-0000000000b1',
-          name: baseValue.name,
-          startDate: null,
-          targetAmount: 3000,
-          targetDate: FUTURE_DATE,
-          status: 'ACTIVE',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-        } as SavingsGoal,
+        storedGoal(),
       ),
     ).toThrow();
   });

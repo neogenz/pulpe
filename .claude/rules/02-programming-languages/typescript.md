@@ -23,4 +23,4 @@ choices, where more than one convention would have been defensible.
 
 Frontend error reporting lives in `error-handling.md`; NestJS exception conventions live in
 `error-handling-backend.md`. API-facing shapes come from Zod schemas in `shared/` and are
-inferred, never hand-declared — see `shared-schemas.md`.
+inferred, never hand-declared — see `api-contracts.md`.

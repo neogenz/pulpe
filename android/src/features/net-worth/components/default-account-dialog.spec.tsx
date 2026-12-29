@@ -4,27 +4,12 @@ import { PaperProvider } from "react-native-paper";
 
 import { DefaultAccountDialog } from "./default-account-dialog";
 
-// The official mock pulls react-native-worklets' native module, which Jest 29 cannot load.
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => true,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => true),
+);
+jest.mock("@/core/i18n/locale-store");
 
 const asset = { id: "a1", name: "Compte courant" } as Asset;
 const hidden = { includeHiddenElements: true };

@@ -1,13 +1,6 @@
-import {
-  Component,
-  input,
-  provideZonelessChangeDetection,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, Component, input } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { TagApi } from '@core/tag';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
@@ -27,7 +20,6 @@ import { TagHistoryChart } from './tag-history-chart';
 
 @Component({
   selector: 'pulpe-tag-history-chart',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<span data-testid="tag-history-chart-stub"></span>',
 })
 class TagHistoryChartStub {
@@ -89,11 +81,10 @@ describe('TagHistoryDialog', () => {
   function setup(data: Partial<TagHistoryDialogData> = {}): void {
     getHistory$ = vi.fn().mockReturnValue(of(makeResponse()));
     TestBed.configureTestingModule({
-      imports: [TagHistoryDialog, NoopAnimationsModule],
+      imports: [TagHistoryDialog],
       providers: [
-        provideZonelessChangeDetection(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         provideCharts(withDefaultRegisterables()),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {

@@ -1,6 +1,6 @@
 // Les quatre langues sont déclarées ici et non importées de `pulpe-shared` :
 // ce paquet expose ses constantes derrière un baril qui charge Zod, et la
-// landing est un export statique sans aucune autre dépendance de l'atelier.
+// landing n'a aucune autre dépendance de l'atelier.
 // `docs/I18N.md` porte la duplication ; ajouter une langue touche de toute
 // façon les quatre plateformes le même jour.
 export const DEFAULT_LOCALE = "fr" as const;
@@ -25,7 +25,7 @@ export const LOCALE_NATIVE_NAME: Record<Locale, string> = {
 /**
  * Le segment `[lang]` d'une URL, ramené à une langue connue. Injoignable en
  * pratique : `generateStaticParams` n'émet que les trois langues préfixées, et
- * l'export statique ne rend aucune autre valeur. Ce garde existe pour que le
+ * les layouts `[lang]` ne rendent aucune autre valeur. Ce garde existe pour que le
  * jour où quelqu'un élargit `generateStaticParams`, l'erreur arrive au build.
  */
 export function assertPrefixedLocale(segment: string): PrefixedLocale {

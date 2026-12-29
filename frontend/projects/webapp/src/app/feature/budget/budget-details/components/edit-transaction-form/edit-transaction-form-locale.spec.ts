@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EditTransactionForm } from './edit-transaction-form';
 import { provideLocale } from '@core/locale';
@@ -9,12 +8,10 @@ import { StorageService } from '@core/storage/storage.service';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { CurrencyConverterService } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { SupportedCurrency } from 'pulpe-shared';
 
 /**
- * Deterministic regression spec for the datepicker locale bug (PUL-100).
+ * Deterministic regression spec for the datepicker locale bug.
  *
  * Root cause: `MatNativeDateModule` in the component's standalone `imports[]`
  * registered `NativeDateAdapter` + `MAT_NATIVE_DATE_FORMATS` into the
@@ -42,18 +39,13 @@ function makeStorageServiceMock(
       key === STORAGE_KEYS.SETTINGS_CURRENCY
         ? (currency as unknown as T)
         : null,
-    getString: () => null,
     set: vi.fn(),
-    setString: vi.fn(),
     remove: vi.fn(),
   };
 }
 
 function baseProviders(currency: SupportedCurrency) {
   return [
-    provideZonelessChangeDetection(),
-    ...provideTranslocoForTest(),
-    provideAnimationsAsync(),
     ...provideLocale(),
     { provide: StorageService, useValue: makeStorageServiceMock(currency) },
     {
@@ -68,15 +60,6 @@ function baseProviders(currency: SupportedCurrency) {
       useValue: {
         convertWithMetadata: () =>
           Promise.resolve({ convertedAmount: 0, metadata: null }),
-      },
-    },
-    {
-      provide: Logger,
-      useValue: {
-        info: vi.fn(),
-        debug: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
       },
     },
   ];

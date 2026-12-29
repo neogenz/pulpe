@@ -1,15 +1,4 @@
-import { Service } from '@angular/core';
-import { environment } from '@env/environment';
-
-/**
- * Log levels for the application
- */
-export enum LogLevel {
-  DEBUG = 0,
-  INFO = 1,
-  WARN = 2,
-  ERROR = 3,
-}
+import { isDevMode, Service } from '@angular/core';
 
 const REDACTED_VALUE = '***';
 const KEY_SEPARATOR_PATTERN = /[_-]/g;
@@ -49,77 +38,36 @@ function isSensitiveLogKey(key: string): boolean {
  * Centralized logging service for the application.
  * Provides environment-aware logging with automatic suppression in production.
  * Sanitizes sensitive data before logging.
- * Optionally forwards critical errors to PostHog for production monitoring.
- *
- * Following Angular 20 naming convention (no .service suffix)
  */
 @Service()
 export class Logger {
-  readonly #isProduction = environment.production;
-  readonly #logLevel = this.#isProduction ? LogLevel.ERROR : LogLevel.DEBUG;
-
-  /**
-   * Debug level logging (suppressed in production)
-   */
   debug(message: string, data?: unknown): void {
-    if (this.#logLevel <= LogLevel.DEBUG && !this.#isProduction) {
-      const [formattedMessage, sanitized] = this.#format(
-        'DEBUG',
-        message,
-        data,
-      );
-      if (sanitized !== undefined) {
-        console.debug(formattedMessage, sanitized);
-      } else {
-        console.debug(formattedMessage);
-      }
-    }
+    if (isDevMode()) this.#write('debug', message, data);
   }
 
-  /**
-   * Info level logging (suppressed in production)
-   */
   info(message: string, data?: unknown): void {
-    if (this.#logLevel <= LogLevel.INFO && !this.#isProduction) {
-      const [formattedMessage, sanitized] = this.#format('INFO', message, data);
-      if (sanitized !== undefined) {
-        console.info(formattedMessage, sanitized);
-      } else {
-        console.info(formattedMessage);
-      }
-    }
+    if (isDevMode()) this.#write('info', message, data);
   }
 
-  /**
-   * Warning level logging
-   */
   warn(message: string, data?: unknown): void {
-    if (this.#logLevel <= LogLevel.WARN) {
-      const [formattedMessage, sanitized] = this.#format('WARN', message, data);
-      if (sanitized !== undefined) {
-        console.warn(formattedMessage, sanitized);
-      } else {
-        console.warn(formattedMessage);
-      }
-    }
+    if (isDevMode()) this.#write('warn', message, data);
   }
 
-  /**
-   * Error level logging
-   * PostHog integration handled by GlobalErrorHandler
-   */
+  /** PostHog forwarding is GlobalErrorHandler's job, not this one's. */
   error(message: string, error?: unknown): void {
-    if (this.#logLevel <= LogLevel.ERROR) {
-      const [formattedMessage, sanitized] = this.#format(
-        'ERROR',
-        message,
-        error,
-      );
-      if (sanitized !== undefined) {
-        console.error(formattedMessage, sanitized);
-      } else {
-        console.error(formattedMessage);
-      }
+    this.#write('error', message, error);
+  }
+
+  #write(
+    level: 'debug' | 'info' | 'warn' | 'error',
+    message: string,
+    data: unknown,
+  ): void {
+    const line = `[${new Date().toISOString()}] [${level.toUpperCase()}] ${message}`;
+    if (data === undefined) {
+      console[level](line);
+    } else {
+      console[level](line, this.#sanitize(data));
     }
   }
 
@@ -171,19 +119,5 @@ export class Logger {
     }
 
     return data;
-  }
-
-  /**
-   * Formats the log message with context
-   */
-  #format(level: string, message: string, data?: unknown): [string, unknown?] {
-    const timestamp = new Date().toISOString();
-    const formattedMessage = `[${timestamp}] [${level}] ${message}`;
-
-    if (data === undefined) {
-      return [formattedMessage];
-    }
-
-    return [formattedMessage, this.#sanitize(data)];
   }
 }

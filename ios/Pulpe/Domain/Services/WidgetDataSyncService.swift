@@ -172,9 +172,8 @@ actor WidgetDataSyncService {
         let calendar = Calendar.current
         let start = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDayOfMonth)
         return (0..<12).map { offset in
-            let index = start.month - 1 + offset
-            let month = index % 12 + 1
-            let year = start.year + index / 12
+            let period = BudgetPeriodCalculator.addMonths(start, offset)
+            let (month, year) = (period.month, period.year)
             let budget = budgets.first { $0.month == month && $0.year == year }
 
             let date = calendar.date(from: DateComponents(year: year, month: month, day: 1))
@@ -216,12 +215,12 @@ actor WidgetDataSyncService {
         )
         .map { item in
             switch item {
-            case .transaction(let transaction, _):
+            case .transaction(let transaction):
                 return WidgetToPointItem(
                     id: transaction.id, origin: .movement, name: transaction.name,
                     amount: transaction.amount, kind: transaction.kind, expectedDay: nil, isChecked: false
                 )
-            case .budgetLine(let line, _):
+            case .budgetLine(let line):
                 return WidgetToPointItem(
                     id: line.id, origin: .forecast, name: line.name, amount: line.amount, kind: line.kind,
                     expectedDay: checkingDays[line.id].map {

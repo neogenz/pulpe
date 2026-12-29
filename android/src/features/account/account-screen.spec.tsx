@@ -18,12 +18,11 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ isFocused: mockIsFocused }),
 }));
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
+const mockSignOut = jest.fn(async () => undefined);
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: unknown) => unknown) =>
-    select({ user: { email: "max@example.com" }, signOut: jest.fn() }),
+    select({ user: { email: "max@example.com" }, signOut: mockSignOut }),
 }));
 jest.mock("@/core/system/whats-new-sheet", () => ({
   WhatsNewModal: () => null,
@@ -34,10 +33,14 @@ jest.mock("@/core/system/whats-new-store", () => ({
 jest.mock("@/core/observability/feature-flags", () => ({
   useFeatureFlag: () => false,
 }));
-jest.mock("@/core/observability/product-events", () => ({
-  captureStoreReviewRequested: jest.fn(),
-}));
-jest.mock("@/core/ui/screen-app-bar", () => ({ ScreenAppBar: () => null }));
+jest.mock("@/core/ui/screen-app-bar", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    ScreenAppBar: ({ largeTitle }: { largeTitle: string }) => (
+      <Text>{largeTitle}</Text>
+    ),
+  };
+});
 jest.mock("@/core/ui/pull-to-refresh", () => ({
   usePullToRefresh: () => ({ refreshing: false, onRefresh: jest.fn() }),
 }));
@@ -96,6 +99,22 @@ it("asks for the release notes once however often the row is tapped", async () =
 
   await fail();
   expect(openURL).toHaveBeenCalledTimes(1);
+});
+
+it("signs out only once the user has read what it does", async () => {
+  const view = await render(
+    <PaperProvider>
+      <SettingsScreen />
+    </PaperProvider>,
+  );
+  expect(view.getByText("settings.account.title")).toBeTruthy();
+
+  await fireEvent.press(view.getByText("common.signOut"));
+  expect(view.getByText("settings.account.signOut.description")).toBeTruthy();
+  expect(mockSignOut).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getAllByText("common.signOut").at(-1)!);
+  expect(mockSignOut).toHaveBeenCalledTimes(1);
 });
 
 it("opens nothing over the screen the user moved on to meanwhile", async () => {

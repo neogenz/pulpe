@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// "Rapprocher mes comptes" (PUL-351): what a typed balance reads as, what the
+/// "Rapprocher mes comptes": what a typed balance reads as, what the
 /// accounts add up to, and what the gap against the checked balance becomes.
 struct AccountReconciliationTests {
     // MARK: - Parsing

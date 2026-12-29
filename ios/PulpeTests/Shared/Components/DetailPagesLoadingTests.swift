@@ -114,7 +114,6 @@ struct DetailPagesLoadingTests {
                 .environment(goalStore)
                 .environment(UserSettingsStore())
                 .environment(CurrentMonthStore())
-                .environment(DashboardStore())
                 .environment(AssetStore())
                 .environment(TagStore())
                 .environment(FeatureFlagsStore())
@@ -136,10 +135,9 @@ struct DetailPagesLoadingTests {
         default: nil
         }
         return SavingsGoal(
-            id: "goal", userId: "user", name: "Vacances",
-            targetAmount: page.hasTarget ? 1_200 : nil, targetDate: targetDate,
+            id: "goal", name: "Vacances", targetAmount: page.hasTarget ? 1_200 : nil, targetDate: targetDate,
             status: [.pausedGoal, .unreadPausedGoal].contains(page) ? .paused : .active,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            updatedAt: TestDataFactory.fixedDate,
             startDate: page == .unreadGoalWithinOneMonthToCome ? "2099-07-01" : nil
         )
     }
@@ -151,7 +149,7 @@ struct DetailPagesLoadingTests {
             month: now.month ?? 1, year: now.year ?? 0, state: .current, isLocked: false,
             isContributionEligible: page != .unreadGoalWithinOneMonthToCome, hasBudget: true, isProvisionable: true,
             plannedAmount: 100, confirmedAmount: 0, plannedCumulative: 400, confirmedCumulative: 300,
-            lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil, isManuallyAdjusted: false)]
+            lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil)]
         )
         let endsInItsFirstMonth = [.unreadGoalDueThisMonth, .unreadGoalWithinOneMonthToCome].contains(page)
         return TestDataFactory.createGoalProgress(
@@ -178,7 +176,7 @@ struct DetailPagesLoadingTests {
             )
         }
 
-        func getBudgetsSparse(fields _: String, limit _: Int?, year _: Int?) async throws -> [BudgetSparse] { [] }
+        func getBudgetsSparse(fields _: String, year _: Int?) async throws -> [BudgetSparse] { [] }
         func getDeletionImpact(id _: String) async throws -> BudgetDeletionImpact { throw URLError(.unsupportedURL) }
         func deleteBudget(id _: String, confirmLinks _: Bool) async throws { throw URLError(.unsupportedURL) }
     }
@@ -189,8 +187,7 @@ struct DetailPagesLoadingTests {
         func getTemplate(id: String) async throws -> BudgetTemplate {
             if !isLoaded { try await Task.sleep(for: .seconds(60)) }
             return BudgetTemplate(
-                id: id, name: "Mois type", description: nil, userId: nil, isDefault: false,
-                createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+                id: id, name: "Mois type", description: nil, isDefault: false
             )
         }
 

@@ -1,34 +1,29 @@
 import { formatNumber } from '@angular/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  type ReconcileGuideOutcome,
+} from 'pulpe-shared';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { ReconcileGuide } from './reconcile-guide';
-import {
-  GUIDE_SCENES,
-  guideAction,
-  type GuideOutcome,
-  type GuideSource,
-} from './reconcile-guide.model';
 
 function setup(source: GuideSource = 'auto') {
   const postHog = { captureEvent: vi.fn() };
   TestBed.configureTestingModule({
     imports: [ReconcileGuide],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: PostHogService, useValue: postHog },
       { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
     ],
   });
   const fixture = TestBed.createComponent(ReconcileGuide);
   fixture.componentRef.setInput('source', source);
-  const finished: GuideOutcome[] = [];
+  const finished: ReconcileGuideOutcome[] = [];
   fixture.componentInstance.finished.subscribe((outcome) =>
     finished.push(outcome),
   );
@@ -59,13 +54,6 @@ const text = (element: HTMLElement | null) =>
 describe('ReconcileGuide', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
-  });
-
-  it('should list the three scenes and end on « Comparer maintenant »', () => {
-    expect(GUIDE_SCENES).toEqual(['same', 'gap', 'card']);
-    expect(guideAction(0)).toBe('next');
-    expect(guideAction(1)).toBe('next');
-    expect(guideAction(2)).toBe('start');
   });
 
   it('should walk the three scenes, each with its title and sentence, the drawing hidden', async () => {
@@ -122,7 +110,7 @@ describe('ReconcileGuide', () => {
     const view = setup();
     const scene = () => text(view.byTestId('reconcile-guide-scene'));
     const arrivals = () =>
-      [...view.host.querySelectorAll('.swap .in')].map((el) =>
+      [...view.host.querySelectorAll('pulpe-figure-swap .in')].map((el) =>
         text(el as HTMLElement),
       );
     const sentence = () => text(view.host.querySelector('p.sr-only'));

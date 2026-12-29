@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
-import { AnalyticsService } from '../analytics/analytics';
+import { PostHogService } from '../analytics/posthog';
 import { AuthStore } from '../auth/auth-store';
 import { Logger } from '../logging/logger';
 import { PAGE_RELOAD } from '../page-reload';
@@ -9,19 +9,19 @@ import { StorageService } from '../storage/storage.service';
 import { UserSettingsStore } from '../user-settings/user-settings-store';
 
 /** Where the user changed language, so a wrong auto-detection is traceable. */
-export type LanguageChangeSurface = 'settings' | 'welcome';
+type LanguageChangeSurface = 'settings' | 'welcome';
 
 /**
  * Changing language reloads the page.
  *
  * `LOCALE_ID` is resolved once by a synchronous DI factory and Angular cannot
  * swap it at runtime, so a live switch would leave dates, plain numbers and the
- * 342 imperative `translate()` calls evaluated at component construction on the
- * old language. The reload is what makes the switch total instead of partial.
+ * imperative `translate()` calls evaluated at component construction on the old
+ * language. The reload is what makes the switch total instead of partial.
  */
 @Service()
 export class LanguageService {
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #authStore = inject(AuthStore);
   readonly #logger = inject(Logger);
   readonly #reload = inject(PAGE_RELOAD);
@@ -44,11 +44,11 @@ export class LanguageService {
     const previous = this.#userSettings.locale();
     if (next === previous) return;
 
-    this.#storage.setString(STORAGE_KEYS.SETTINGS_LANGUAGE, next);
-    this.#analytics.setLocale(next);
+    this.#storage.set(STORAGE_KEYS.SETTINGS_LANGUAGE, next);
+    this.#postHog.setLocale(next);
 
     // `send_instantly` because the reload below discards the batched queue.
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.LANGUAGE_CHANGED,
       { from: previous, to: next, surface },
       { send_instantly: true },

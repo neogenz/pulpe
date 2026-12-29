@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { Transaction } from "pulpe-shared";
+import type { BudgetSparse, Transaction } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import { MovementPostponeAction } from "./movement-postpone-action";
@@ -10,7 +10,7 @@ const mockPostpone = {
   isPending: false,
   isError: false,
 };
-let mockPeriods: { month: number; year: number }[];
+let mockPeriods: BudgetSparse[];
 jest.mock("../transaction-mutations", () => ({
   usePostponeTransaction: () => mockPostpone,
 }));
@@ -46,7 +46,7 @@ const action = (transaction = free) =>
   );
 
 beforeEach(() => {
-  mockPeriods = [{ month: 1, year: 2027 }];
+  mockPeriods = [{ id: "january", month: 1, year: 2027 }];
   mockPostpone.mutate.mockReset();
   mockPostpone.isError = false;
   onPostponed.mockClear();
@@ -77,10 +77,14 @@ it("says the move failed, and leaves the sheet it came from open", async () => {
 });
 
 it.each([
-  ["next month has no budget", [{ month: 12, year: 2026 }], free],
+  [
+    "next month has no budget",
+    [{ id: "december", month: 12, year: 2026 }],
+    free,
+  ],
   [
     "the movement is pointed",
-    [{ month: 1, year: 2027 }],
+    [{ id: "january", month: 1, year: 2027 }],
     { ...free, checkedAt: "2026-12-02T09:00:00Z" },
   ],
 ])("offers nothing when %s", async (_reason, periods, transaction) => {

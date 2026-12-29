@@ -1,6 +1,6 @@
 import Foundation
 
-/// Temporal/structural state of one plan month (PUL-12+, `docs/SAVINGS.md`
+/// Temporal/structural state of one plan month (`docs/SAVINGS.md`
 /// §10.2). `gap` = no linked line that month (budget not generated / line
 /// not tagged) — the row still exists so the cumulative stays continuous.
 enum SavingsPlanMonthState: String, Decodable, Sendable, Equatable {
@@ -20,7 +20,6 @@ struct SavingsGoalPlanLine: Decodable, Sendable, Equatable, Identifiable {
     let budgetLineId: String
     let amount: Decimal
     let checkedAt: String?
-    let isManuallyAdjusted: Bool
 
     var id: String { budgetLineId }
     var isChecked: Bool { checkedAt != nil }
@@ -41,11 +40,11 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
     /// Non-editable: strictly-past cycle OR every linked line pointé.
     let isLocked: Bool
     /// False for rows retained before the effective contribution start.
-    let isContributionEligible: Bool
+    var isContributionEligible = true
     /// Whether the server found a materialized budget for this period.
-    let hasBudget: Bool
+    var hasBudget = false
     /// Missing linked forecast that the apply endpoint can create.
-    let isProvisionable: Bool
+    var isProvisionable = false
     /// Σ `line.amount` of the linked Épargne prévisions this month.
     let plannedAmount: Decimal
     /// Checked-only realised envelope for this month.
@@ -58,77 +57,72 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
     /// opening month therefore totals what has left the stock up to it — label
     /// it "retiré jusqu'ici", never "retiré ce mois-ci", if a view ever shows
     /// it row by row.
-    let withdrawnAmount: Decimal
+    var withdrawnAmount: Decimal = 0
     /// Σ BRUTE des retraits ANNONCÉS de ce mois — ce que la prévision affiche,
     /// réalisée ou non. Pour l'écrire dans un calendrier ; jamais pour les cumuls,
     /// qui doubleraient la part déjà sortie.
-    let plannedWithdrawalAmount: Decimal
+    var plannedWithdrawalAmount: Decimal = 0
     /// Part de ces mêmes prévisions qui reste à sortir. Zéro sur un mois passé et
     /// hors de la fenêtre de contribution. C'est CE montant que les cumuls
     /// retranchent, en plus des retraits réels.
-    let remainingPlannedWithdrawalAmount: Decimal
+    var remainingPlannedWithdrawalAmount: Decimal = 0
     /// Sous-ensemble direct du reliquat, saisi dans le plan sans budget.
-    let planOnlyWithdrawalAmount: Decimal
+    var planOnlyWithdrawalAmount: Decimal = 0
     /// Sous-ensemble lié au budget, mais piloté depuis le plan.
-    let planLinkedWithdrawalAmount: Decimal
+    var planLinkedWithdrawalAmount: Decimal = 0
     /// Destination du retrait piloté par le plan, conservée lors d'une édition.
-    let planWithdrawalDestination: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination?
+    var planWithdrawalDestination: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination?
     /// Part de la Prévision Revenu liée déjà réalisée.
-    let planWithdrawalConsumedAmount: Decimal
+    var planWithdrawalConsumedAmount: Decimal = 0
     let plannedCumulative: Decimal
     let confirmedCumulative: Decimal
     /// Solde attendu à la fin de ce mois si le plan se déroule tel quel : confirmé
     /// acquis, reliquat prévu ajouté, sorties réelles et annoncées retranchées.
     /// C'est ce que lit un aperçu « combien restera-t-il en mars ? » —
-    /// `confirmedCumulative` ne connaît que le passé pointé. `nil` sur un payload
-    /// servi avant que le serveur ne l'expose.
-    let projectedCumulative: Decimal?
+    /// `confirmedCumulative` ne connaît que le passé pointé.
+    var projectedCumulative: Decimal = 0
     let lines: [SavingsGoalPlanLine]
 
-    init(
-        month: Int,
-        year: Int,
-        state: SavingsPlanMonthState,
-        isLocked: Bool,
-        isContributionEligible: Bool = true,
-        hasBudget: Bool = false,
-        isProvisionable: Bool = false,
-        plannedAmount: Decimal,
-        confirmedAmount: Decimal,
-        withdrawnAmount: Decimal = 0,
-        plannedWithdrawalAmount: Decimal = 0,
-        remainingPlannedWithdrawalAmount: Decimal = 0,
-        planOnlyWithdrawalAmount: Decimal = 0,
-        planLinkedWithdrawalAmount: Decimal = 0,
-        planWithdrawalDestination: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination? = nil,
-        planWithdrawalConsumedAmount: Decimal = 0,
-        plannedCumulative: Decimal,
-        confirmedCumulative: Decimal,
-        projectedCumulative: Decimal? = nil,
-        lines: [SavingsGoalPlanLine]
-    ) {
-        self.month = month
-        self.year = year
-        self.state = state
-        self.isLocked = isLocked
-        self.isContributionEligible = isContributionEligible
-        self.hasBudget = hasBudget
-        self.isProvisionable = isProvisionable
-        self.plannedAmount = plannedAmount
-        self.confirmedAmount = confirmedAmount
-        self.withdrawnAmount = withdrawnAmount
-        self.plannedWithdrawalAmount = plannedWithdrawalAmount
-        self.remainingPlannedWithdrawalAmount = remainingPlannedWithdrawalAmount
-        self.planOnlyWithdrawalAmount = planOnlyWithdrawalAmount
-        self.planLinkedWithdrawalAmount = planLinkedWithdrawalAmount
-        self.planWithdrawalDestination = planWithdrawalDestination
-        self.planWithdrawalConsumedAmount = planWithdrawalConsumedAmount
-        self.plannedCumulative = plannedCumulative
-        self.confirmedCumulative = confirmedCumulative
-        self.projectedCumulative = projectedCumulative
-        self.lines = lines
+    private enum CodingKeys: String, CodingKey {
+        case month, year, state, isLocked, isContributionEligible, hasBudget, isProvisionable
+        case plannedAmount, confirmedAmount, withdrawnAmount
+        case plannedWithdrawalAmount, remainingPlannedWithdrawalAmount, planOnlyWithdrawalAmount
+        case planLinkedWithdrawalAmount
+        case planWithdrawalDestination, planWithdrawalConsumedAmount
+        case plannedCumulative, confirmedCumulative, projectedCumulative, lines
     }
 
+    /// Stable period key — also the `ForEach` identity.
+    var id: Int { BudgetPeriodCalculator.periodIndex(period) }
+
+    var period: BudgetPeriod { BudgetPeriod(month: month, year: year) }
+
+    /// Whether the MONTH itself can take a recovered forecast — mirrors the
+    /// month-level half of the web timeline's row predicate (2 terms, not 5).
+    /// The producer (`buildSavingsGoalTimeline`, in the shared calculators,
+    /// mirrored here) sets `isProvisionable` only when lines are empty, the
+    /// month isn't locked, AND it's contribution-eligible — re-testing those
+    /// here would duplicate a guarantee the server already gives every client.
+    /// `hasBudget` is NOT implied (`isProvisionable`'s `||` lets
+    /// `canProvisionMissingPeriods` substitute for it), so it stays explicit. Neither is a
+    /// withdrawal already taken that month: the simulation refuses to change it, for the whole plan.
+    /// Nor one still planned: the simulation replaces it with the amount created, which the repair does not write.
+    ///
+    /// Whether the PLAN offers the repair at all is a separate question this
+    /// month cannot answer (`SavingsGoalDetailViewModel.canRepairPlan`), so any
+    /// surface that shows the user an actionable repair must test both.
+    var isRepairable: Bool {
+        hasBudget && isProvisionable && !SavingsPlanCalculator.isPlanWithdrawalFrozenMonth(self)
+            && SavingsPlanCalculator.managedPlanWithdrawalAmount(self) == 0
+    }
+
+    /// The server calls `gap` any month without a prévision but the current one, even past or outside the plan.
+    var isLeftToPlan: Bool {
+        lines.isEmpty && !isLocked && isContributionEligible
+    }
+}
+
+extension SavingsGoalPlanMonth {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         month = try container.decode(Int.self, forKey: .month)
@@ -173,49 +167,8 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
         ) ?? 0
         plannedCumulative = try container.decode(Decimal.self, forKey: .plannedCumulative)
         confirmedCumulative = try container.decode(Decimal.self, forKey: .confirmedCumulative)
-        projectedCumulative = try container.decodeIfPresent(
-            Decimal.self,
-            forKey: .projectedCumulative
-        )
+        projectedCumulative = try container.decode(Decimal.self, forKey: .projectedCumulative)
         lines = try container.decode([SavingsGoalPlanLine].self, forKey: .lines)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case month, year, state, isLocked, isContributionEligible, hasBudget, isProvisionable
-        case plannedAmount, confirmedAmount, withdrawnAmount
-        case plannedWithdrawalAmount, remainingPlannedWithdrawalAmount, planOnlyWithdrawalAmount
-        case planLinkedWithdrawalAmount
-        case planWithdrawalDestination, planWithdrawalConsumedAmount
-        case plannedCumulative, confirmedCumulative, projectedCumulative, lines
-    }
-
-    /// Stable period key (`year * 12 + month`) — also the `ForEach` identity.
-    var id: Int { year * 12 + month }
-
-    var period: BudgetPeriod { BudgetPeriod(month: month, year: year) }
-
-    /// Whether the MONTH itself can take a recovered forecast — mirrors the
-    /// month-level half of the web timeline's row predicate (2 terms, not 5).
-    /// The producer (`buildSavingsGoalTimeline`, in the shared calculators,
-    /// mirrored here) sets `isProvisionable` only when lines are empty, the
-    /// month isn't locked, AND it's contribution-eligible — re-testing those
-    /// here would duplicate a guarantee the server already gives every client.
-    /// `hasBudget` is NOT implied (`isProvisionable`'s `||` lets
-    /// `canProvisionMissingPeriods` substitute for it), so it stays explicit. Neither is a
-    /// withdrawal already taken that month: the simulation refuses to change it, for the whole plan.
-    /// Nor one still planned: the simulation replaces it with the amount created, which the repair does not write.
-    ///
-    /// Whether the PLAN offers the repair at all is a separate question this
-    /// month cannot answer (`SavingsGoalDetailViewModel.canRepairPlan`), so any
-    /// surface that shows the user an actionable repair must test both.
-    var isRepairable: Bool {
-        hasBudget && isProvisionable && !SavingsPlanCalculator.isPlanWithdrawalFrozenMonth(self)
-            && SavingsPlanCalculator.managedPlanWithdrawalAmount(self) == 0
-    }
-
-    /// The server calls `gap` any month without a prévision but the current one, even past or outside the plan.
-    var isLeftToPlan: Bool {
-        lines.isEmpty && !isLocked && isContributionEligible
     }
 }
 
@@ -229,17 +182,7 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
 struct SavingsGoalPlanApply: Encodable, Sendable {
     let monthAdjustments: [MonthAdjustment]
     let missingMonthAdjustments: [MissingMonthAdjustment]
-    let planWithdrawalAdjustments: [PlanWithdrawalAdjustment]
-
-    init(
-        monthAdjustments: [MonthAdjustment],
-        missingMonthAdjustments: [MissingMonthAdjustment],
-        planWithdrawalAdjustments: [PlanWithdrawalAdjustment] = []
-    ) {
-        self.monthAdjustments = monthAdjustments
-        self.missingMonthAdjustments = missingMonthAdjustments
-        self.planWithdrawalAdjustments = planWithdrawalAdjustments
-    }
+    var planWithdrawalAdjustments: [PlanWithdrawalAdjustment] = []
 
     struct MonthAdjustment: Encodable, Sendable {
         let budgetLineId: String
@@ -265,7 +208,5 @@ struct SavingsGoalPlanApply: Encodable, Sendable {
     }
 }
 
-/// Response of the apply endpoint — the decrypted lines the server rewrote.
-struct SavingsGoalPlanApplyResult: Decodable, Sendable {
-    let updatedLines: [BudgetLine]
-}
+/// Response of the apply endpoint: the goal is read again rather than patched from it.
+struct SavingsGoalPlanApplyResult: Decodable, Sendable {}

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression harness for PUL-259 — bulk-check ("check all") of a budget line's
+/// Bulk-check ("check all") of a budget line's
 /// transactions must surface a feedback toast when some server calls fail.
 ///
 /// Before the fix `checkAllAllocatedTransactions` set `hadFailure`, reloaded the
@@ -31,8 +31,8 @@ struct BudgetDetailsCoordinatorBulkCheckTests {
         let tx1 = TestDataFactory.createTransaction(id: "tx-1", budgetLineId: "line-1", isChecked: false)
         let tx2 = TestDataFactory.createTransaction(id: "tx-2", budgetLineId: "line-1", isChecked: false)
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(tx1))
-        await coord.dispatch(.addTransaction(tx2))
+        coord.addTransaction(tx1)
+        coord.addTransaction(tx2)
 
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
@@ -57,7 +57,7 @@ struct BudgetDetailsCoordinatorBulkCheckTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", amount: 100, kind: .expense, isChecked: false)
         let tx1 = TestDataFactory.createTransaction(id: "tx-1", budgetLineId: "line-1", isChecked: false)
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(tx1))
+        coord.addTransaction(tx1)
 
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)

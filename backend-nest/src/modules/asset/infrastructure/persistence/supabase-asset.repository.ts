@@ -1,23 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PostgrestError } from '@supabase/supabase-js';
 import type {
   AssetTransferCreate,
   AssetTransferUpdate,
   SupportedCurrency,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  ERROR_DEFINITIONS,
-  type ErrorDefinition,
-} from '@common/constants/error-definitions';
+import { queryFailed } from '@common/exceptions/query-failed';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { definedOnly } from '@common/utils/row-encoders';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { AssetRepositoryPort } from '../../domain/ports/asset-repository.port';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type {
   Asset,
   AssetCategory,
@@ -38,26 +36,20 @@ import type {
   MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
-import type { Database } from '../../../../types/database.types';
+import type { Tables } from '../../../../types/database.types';
 
-type AssetTransferRow = Database['public']['Tables']['asset_transfer']['Row'];
-type ListedMovement =
-  Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
-/** The generated type says every column is set; a row only fills those of its `movement`. */
-type AssetMovementRow = {
-  [K in keyof ListedMovement]: ListedMovement[K] | null;
-};
+type AssetTransferRow = Tables<'asset_transfer'>;
 
 const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
-const POSTGREST_NO_ROWS = 'PGRST116';
 
+/** Assets, their categories and their dated snapshots. */
 @Injectable()
-export class SupabaseAssetRepository implements AssetRepositoryPort {
+export class SupabaseAssetRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseAssetRepository.name)
+    @InjectPinoLogger(SupabaseAssetRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -81,14 +73,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .single();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw this.duplicateCategory('createAssetCategory', name, error);
+      throw queryFailed(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
+        error,
+        { operation: 'createAssetCategory' },
+        { name },
+      );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAssetCategory',
-        'asset category',
         error,
+        { operation: 'createAssetCategory' },
+        { entity: 'asset category' },
       );
     }
     return this.toCategory(data);
@@ -101,30 +98,35 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw this.duplicateCategory('updateAssetCategory', name, error);
-    }
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
-        ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'updateAssetCategory',
-        id,
+      throw queryFailed(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
         error,
+        { operation: 'updateAssetCategory' },
+        { name },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAssetCategory',
-        'asset category',
         error,
+        { operation: 'updateAssetCategory' },
+        { entity: 'asset category' },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
+        { id },
+        { operation: 'updateAssetCategory', entityId: id },
       );
     }
     return this.toCategory(data);
   }
 
+  /** Throws ASSET_CATEGORY_NOT_EMPTY while the category still holds an asset. */
   async deleteCategory(id: string): Promise<void> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset_category')
@@ -134,34 +136,36 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .select('id');
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_EMPTY,
+        error,
+        { operation: 'deleteAssetCategory', entityId: id },
         { id },
-        this.logContext('deleteAssetCategory', id),
-        { cause: error },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAssetCategory',
-        'asset category',
         error,
+        { operation: 'deleteAssetCategory' },
+        { entity: 'asset category' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(
+      throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'deleteAssetCategory',
-        id,
+        { id },
+        { operation: 'deleteAssetCategory', entityId: id },
       );
     }
   }
 
+  /** Every asset, archived ones included, without any amount. */
   async findAll(): Promise<Asset[]> {
     return (await this.selectAssetRows()).map((row) => this.toAsset(row));
   }
 
+  /** Every asset with its latest snapshot decrypted. */
   async findAllWithLatestValue(): Promise<AssetWithValue[]> {
     const userId = this.supabaseProvider.user.id;
     const supabase = this.supabaseProvider.client;
@@ -186,8 +190,9 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return rows.flatMap((row) => {
       const latest = latestByAssetId.get(row.id);
-      if (!latest?.value || !latest.recorded_at) {
-        // An orphan left by a failed creation must not take the whole list down.
+      if (!latest) {
+        // The two reads run in parallel: an account created or deleted between
+        // them has no value here, and must not take the whole list down.
         this.logger.warn(
           { operation: 'listAssets', entityId: row.id },
           'Asset has no snapshot, left out of the list',
@@ -202,12 +207,16 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     });
   }
 
+  /**
+   * What can move an asset strictly after `since`, amounts decrypted: every
+   * asset, or only `assetId` when given.
+   */
   async findMovementsSince(
     since: string,
     assetId?: string,
   ): Promise<AssetMovements> {
     const supabase = this.supabaseProvider.client;
-    const rows = await fetchAllPages<AssetMovementRow>((from, to) =>
+    const rows = await fetchAllPages((from, to) =>
       supabase
         .rpc('list_asset_movements_for', {
           p_since: since,
@@ -221,27 +230,26 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     // Strict: the value of an asset must never move by an amount that failed
-    // to decrypt. A row without an amount moves nothing.
+    // to decrypt. A row without an amount moves nothing: `amount` can be null
+    // even though the generated type says otherwise, as can the date and the
+    // links of a prévision.
     const decrypt = (amount: string) =>
       this.encryption.decryptAmount(amount, dek);
 
     const realsByLineId = new Map<string, CheckedReal[]>();
     for (const row of rows) {
-      if (row.movement !== 'real' || !row.budget_line_id) continue;
-      if (!row.amount || !row.checked_at) continue;
+      if (row.movement !== 'real' || !row.amount) continue;
       const reals = realsByLineId.get(row.budget_line_id) ?? [];
       reals.push({ amount: decrypt(row.amount), checkedAt: row.checked_at });
       realsByLineId.set(row.budget_line_id, reals);
     }
 
     const lines = rows.flatMap((row): MovementLine[] => {
-      if (row.movement !== 'line' || !row.id || !row.kind || !row.amount) {
-        return [];
-      }
+      if (row.movement !== 'line' || !row.amount) return [];
       return [
         {
           id: row.id,
-          name: row.name ?? '',
+          name: row.name,
           kind: row.kind,
           amount: decrypt(row.amount),
           checkedAt: row.checked_at,
@@ -252,18 +260,11 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       ];
     });
     const freeMovements = rows.flatMap((row): FreeMovement[] => {
-      if (row.movement !== 'free' || !row.id || !row.kind) return [];
-      if (
-        !row.amount ||
-        (!row.account_id && !row.asset_id) ||
-        !row.checked_at
-      ) {
-        return [];
-      }
+      if (row.movement !== 'free' || !row.amount) return [];
       return [
         {
           id: row.id,
-          name: row.name ?? '',
+          name: row.name,
           accountId: row.account_id,
           assetId: row.asset_id,
           kind: row.kind,
@@ -275,6 +276,12 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { lines, freeMovements };
   }
 
+  /**
+   * What the budget of `month`/`year` plans or holds for an asset, checked or
+   * not, amounts decrypted: its prévisions linked by `account_id` or `asset_id`
+   * with all their movements, and its free movements. Empty without a budget
+   * that month.
+   */
   async findMonthMovements(
     assetId: string,
     month: number,
@@ -357,6 +364,11 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { lines, freeMovements };
   }
 
+  /**
+   * The budget of each movement that follows the asset's side: its prévisions
+   * and its free movements, every month, no amount read. A real attached to a
+   * prévision and a template line are not listed.
+   */
   async findMovementBudgets(assetId: string): Promise<MovementBudget[]> {
     const supabase = this.supabaseProvider.client;
     const userId = this.supabaseProvider.user.id;
@@ -395,6 +407,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }));
   }
 
+  /** Every entry of an asset, oldest first, decrypted; the last is its latest. */
   async findSnapshots(assetId: string): Promise<AssetSnapshot[]> {
     const supabase = this.supabaseProvider.client;
     const rows = await fetchAllPages((from, to) =>
@@ -422,6 +435,10 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }));
   }
 
+  /**
+   * Writes the asset and its first snapshot together, and with `funding` its
+   * creation line at the same instant, or its Dépense in `funding.budgetId`.
+   */
   async insertAsset(input: AssetCreateInput): Promise<Asset> {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const { funding } = input;
@@ -447,24 +464,25 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .single();
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'createAsset',
-        input.categoryId,
         error,
+        { operation: 'createAsset', entityId: input.categoryId },
+        { id: input.categoryId },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAsset',
-        'asset',
         error,
+        { operation: 'createAsset' },
+        { entity: 'asset' },
       );
     }
     return this.toAsset(data);
   }
 
+  /** The caller's budget of that month, `null` without one. */
   async findBudgetId(month: number, year: number): Promise<string | null> {
     const { data, error } = await this.supabaseProvider.client
       .from('monthly_budget')
@@ -481,46 +499,48 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
   async update(id: string, patch: AssetUpdatePatch): Promise<Asset> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
-      .update({
-        name: patch.name,
-        category_id: patch.categoryId,
-        in_pulpe: patch.inPulpe,
-        separated_from_budget: patch.separatedFromBudget,
-        holding_account_id: patch.holdingAccountId,
-        archived_at: patch.archivedAt,
-      })
+      .update(
+        definedOnly({
+          name: patch.name,
+          category_id: patch.categoryId,
+          in_pulpe: patch.inPulpe,
+          separated_from_budget: patch.separatedFromBudget,
+          holding_account_id: patch.holdingAccountId,
+          archived_at: patch.archivedAt,
+        }),
+      )
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'updateAsset',
-        id,
-        error,
-      );
-    }
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'updateAsset',
-        patch.categoryId,
         error,
+        { operation: 'updateAsset', entityId: patch.categoryId },
+        { id: patch.categoryId },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAsset',
-        'asset',
         error,
+        { operation: 'updateAsset' },
+        { entity: 'asset' },
+      );
+    }
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'updateAsset', entityId: id },
       );
     }
     return this.toAsset(data);
   }
 
+  /** Also removes the transfers left with no account at all. */
   async delete(id: string): Promise<void> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
@@ -530,15 +550,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .select('id');
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAsset',
-        'asset',
         error,
+        { operation: 'deleteAsset' },
+        { entity: 'asset' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(ERROR_DEFINITIONS.ASSET_NOT_FOUND, 'deleteAsset', id);
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'deleteAsset', entityId: id },
+      );
     }
 
     // The delete emptied its side of each transfer; one with no account left
@@ -551,12 +575,21 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .is('to_asset_id', null);
     if (cleanupError) {
       this.logger.warn(
-        { ...this.logContext('deleteAsset', id), err: cleanupError },
+        {
+          operation: 'deleteAsset',
+          entityId: id,
+          userId: this.supabaseProvider.user.id,
+          err: cleanupError,
+        },
         'Transfers without any account left behind',
       );
     }
   }
 
+  /**
+   * Transfers, amounts decrypted: noted at or after `since`, or touching
+   * `assetId`, every one of them.
+   */
   async findTransfers(filter: {
     since?: string;
     assetId?: string;
@@ -582,6 +615,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return rows.map((row) => this.toTransfer(row, dek));
   }
 
+  /** `null` when unknown or another user's. */
   async findTransfer(id: string): Promise<AssetTransfer | null> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset_transfer')
@@ -598,6 +632,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toTransfer(data, dek);
   }
 
+  /** Without `transferredAt`, the database's now. */
   async insertTransfer(input: AssetTransferCreate): Promise<AssetTransfer> {
     const user = this.supabaseProvider.user;
     const dek = await this.encryption.getDekFor(user);
@@ -614,16 +649,17 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .single();
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAssetTransfer',
-        'asset transfer',
         error,
+        { operation: 'createAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
     return this.toTransfer(data, dek);
   }
 
+  /** `transferredAt: null` is now; a missing key keeps the stored value. */
   async updateTransfer(
     id: string,
     patch: AssetTransferUpdate,
@@ -631,37 +667,38 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const { data, error } = await this.supabaseProvider.client
       .from('asset_transfer')
-      .update({
-        from_asset_id: patch.fromAssetId,
-        to_asset_id: patch.toAssetId,
-        amount:
-          patch.amount === undefined
-            ? undefined
-            : this.encryption.encryptAmount(patch.amount, dek),
-        transferred_at:
-          patch.transferredAt === null
-            ? new Date().toISOString()
-            : patch.transferredAt,
-      })
+      .update(
+        definedOnly({
+          from_asset_id: patch.fromAssetId,
+          to_asset_id: patch.toAssetId,
+          amount:
+            patch.amount === undefined
+              ? undefined
+              : this.encryption.encryptAmount(patch.amount, dek),
+          transferred_at:
+            patch.transferredAt === null
+              ? new Date().toISOString()
+              : patch.transferredAt,
+        }),
+      )
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'updateAssetTransfer',
-        id,
+    if (error) {
+      throw queryFailed(
+        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
         error,
+        { operation: 'updateAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
-    if (error) {
-      throw this.writeFailed(
-        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAssetTransfer',
-        'asset transfer',
-        error,
+    if (!data) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'updateAssetTransfer', entityId: id },
       );
     }
     return this.toTransfer(data, dek);
@@ -676,22 +713,23 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .select('id');
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAssetTransfer',
-        'asset transfer',
         error,
+        { operation: 'deleteAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(
+      throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'deleteAssetTransfer',
-        id,
+        { id },
+        { operation: 'deleteAssetTransfer', entityId: id },
       );
     }
   }
 
+  /** Writes every snapshot with one `recorded_at` and returns it. */
   async insertSnapshots(items: AssetSnapshotInput[]): Promise<string> {
     const user = this.supabaseProvider.user;
     const dek = await this.encryption.getDekFor(user);
@@ -708,19 +746,20 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       .select('recorded_at');
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'recordAssetSnapshots',
-        undefined,
         error,
+        { operation: 'recordAssetSnapshots' },
+        // Which asset is unknown, but the answer carries `details`.
+        {},
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'recordAssetSnapshots',
-        'asset snapshot',
         error,
+        { operation: 'recordAssetSnapshots' },
+        { entity: 'asset snapshot' },
       );
     }
     return data[0].recorded_at;
@@ -738,70 +777,15 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return data;
   }
 
-  private logContext(
-    operation: string,
-    entityId?: string,
-  ): Record<string, unknown> {
-    return {
-      operation,
-      entityId,
-      entityType: 'asset',
-      userId: this.supabaseProvider.user.id,
-    };
-  }
-
   private fetchFailed(
     operation: string,
     error: unknown,
     extra: Record<string, unknown> = {},
   ): BusinessException {
-    return new BusinessException(
-      ERROR_DEFINITIONS.ASSET_FETCH_FAILED,
-      undefined,
-      { ...this.logContext(operation), ...extra },
-      { cause: error },
-    );
-  }
-
-  private writeFailed(
-    definition: ErrorDefinition,
-    operation: string,
-    entity: string,
-    error: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      definition,
-      { entity },
-      this.logContext(operation),
-      { cause: error },
-    );
-  }
-
-  private notFound(
-    definition: ErrorDefinition,
-    operation: string,
-    id: string | undefined,
-    error?: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      definition,
-      { id },
-      this.logContext(operation, id),
-      { cause: error },
-    );
-  }
-
-  private duplicateCategory(
-    operation: string,
-    name: string,
-    error: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
-      { name },
-      this.logContext(operation),
-      { cause: error },
-    );
+    return queryFailed(ERROR_DEFINITIONS.ASSET_FETCH_FAILED, error, {
+      operation,
+      ...extra,
+    });
   }
 
   private toCategory(row: AssetCategoryRow): AssetCategory {

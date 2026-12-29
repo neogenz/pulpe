@@ -1,33 +1,23 @@
 /**
- * PUL-393 (epic PUL-388) transfers between accounts, against local Supabase,
- * on the ticket's data set: « Compte courant » 5 000 (entry of 1 November),
+ * Transfers between accounts, against local Supabase, on this data set:
+ * « Compte courant » 5 000 (entry of 1 November),
  * « Revolut » 200 (entry of 11 November), « Chantier Dupont » 20 000 separated
  * (1 November), and Salaire 6 000 in November, so its available is 6 000.
  * Amounts stay opaque (`enc:N`). The cases run in order: each one starts from
  * the state the previous left.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { BudgetFormulas } from 'pulpe-shared';
+import { beforeAll, describe, expect, it } from 'bun:test';
 import {
-  ensureSupabaseAvailable,
-  IS_DEDICATED_INTEGRATION_RUN,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
+  describeWithDatabase,
+  type DatabaseUser,
+  ok,
+} from '@/test/integration-harness';
+import { fakeEncryption } from '@/test/fake-encryption';
+import { budgetSide, storedEndingBalance } from '@/test/budget-side';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
-import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
@@ -36,52 +26,17 @@ import { RemoveAssetUseCase } from './application/remove-asset.use-case';
 import { CreateAssetTransferUseCase } from './application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from './application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from './application/remove-asset-transfer.use-case';
+import {
+  createMockCurrencyService,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
-const PASSWORD = 'test-password-123';
-const encryption = {
-  getDekFor: async () => Buffer.alloc(32),
-  ensureUserDEK: async () => Buffer.alloc(32),
-  encryptAmount: (amount: number) => `enc:${amount}`,
-  decryptAmount: (ciphertext: string) => Number(ciphertext.slice(4)),
-  tryDecryptAmount: (ciphertext: string | null) =>
-    ciphertext ? Number(ciphertext.slice(4)) : 0,
-  prepareAmountData: async (amount: number) => ({ amount: `enc:${amount}` }),
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : `enc:${amount}`,
-  decryptRowAmountFields: <T extends Record<string, unknown>>(row: T) => ({
-    ...row,
-    amount: Number(String(row.amount).slice(4)),
-    original_amount: null,
-  }),
-} as unknown as EncryptionPort;
-const logger = {
-  info: () => {},
-  debug: () => {},
-  warn: () => {},
-  trace: () => {},
-} as unknown as InfoLogger;
-
+const logger = createMockPinoLogger();
 const START_OF_10_NOVEMBER = '2026-11-09T23:00:00Z';
 const START_OF_11_NOVEMBER = '2026-11-10T23:00:00Z';
 const REVOLUT_ENTRY = '2026-11-11T08:00:00Z';
 const RULE = { code: 'ERR_BUSINESS_RULE_VIOLATION' };
 const NOT_FOUND = { code: 'ERR_ASSET_NOT_FOUND' };
-
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-let client: SupabaseClient<Database>;
-let userId: string;
-let authUser: AuthenticatedUser;
-let assets: SupabaseAssetRepository;
-let budgets: SupabaseBudgetRepository;
-let recalculation: RecalculateBudgetBalancesUseCase;
-let netWorth: GetNetWorthUseCase;
-let assetHistory: GetAssetHistoryUseCase;
-let createAsset: CreateAssetUseCase;
-let removeAsset: RemoveAssetUseCase;
-let createTransfer: CreateAssetTransferUseCase;
-let updateTransfer: UpdateAssetTransferUseCase;
-let removeTransfer: RemoveAssetTransferUseCase;
 
 const ids = {
   category: crypto.randomUUID(),
@@ -96,129 +51,99 @@ const ids = {
   ancien: crypto.randomUUID(),
 };
 
-async function ok(result: PromiseLike<{ error: unknown }>): Promise<void> {
-  const { error } = await result;
-  if (error) throw error;
-}
-
-async function values() {
-  const { assets: valued, totals } = await netWorth.execute(authUser);
-  const of = (id: string) => valued.find((asset) => asset.id === id)?.value;
-  return { of, totals };
-}
-
-/** « Disponible à dépenser » of November, as an installed app sums it. */
-async function available(): Promise<number> {
-  const data = await budgets.fetchBudgetData(ids.november);
-  const { budgetLines, transactions } = separatedSections(
-    data.budgetLines,
-    data.transactions,
-    data.accounts,
-  );
-  const { rollover } = await recalculation.getRollover(ids.november, 1);
-  return BudgetFormulas.calculateAllMetrics(budgetLines, transactions, rollover)
-    .remaining;
-}
-
-/** The November rows and stored total: a transfer must touch none of them. */
-async function budgetRows(): Promise<unknown[]> {
-  const read = async (table: 'budget_line' | 'transaction') => {
-    const { data, error } = await admin
-      .from(table)
-      .select('*')
-      .eq('budget_id', ids.november)
-      .order('id');
-    if (error) throw error;
-    return data;
-  };
-  const { data, error } = await admin
-    .from('monthly_budget')
-    .select('ending_balance')
-    .eq('id', ids.november)
-    .single();
-  if (error) throw error;
-  return [await read('budget_line'), await read('transaction'), data];
-}
-
-async function historyOf(id: string): Promise<AssetHistoryEntry[]> {
-  return (await assetHistory.execute(id, { limit: 20 }, authUser)).entries;
-}
-
-async function transferEntries(id: string) {
-  return (await historyOf(id)).flatMap((entry) =>
-    entry.type === 'movement' && entry.transfer ? [entry] : [],
-  );
-}
-
-async function transferCount(): Promise<number> {
-  const { count, error } = await admin
-    .from('asset_transfer')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId);
-  if (error) throw error;
-  return count ?? 0;
-}
-
-async function assetCount(): Promise<number> {
-  const { count, error } = await admin
-    .from('asset')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId);
-  if (error) throw error;
-  return count ?? 0;
-}
-
 const iso = (instant: string) => new Date(instant).toISOString();
 
-beforeAll(async () => {
-  const resolved = await ensureSupabaseAvailable().catch((error) => {
-    if (IS_DEDICATED_INTEGRATION_RUN) throw error;
-    return null;
-  });
-  if (!resolved) return;
-  env = resolved;
-  admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-  const email = `asset-transfer-${crypto.randomUUID()}@test.local`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-  userId = data.user.id;
-  client = createClient<Database>(env.apiUrl, env.anonKey);
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email,
-    password: PASSWORD,
-  });
-  if (signInError) throw new Error(`signIn: ${signInError.message}`);
-  authUser = {
-    id: userId,
-    email,
-    accessToken: 'token',
-    clientKey: Buffer.alloc(32),
-  } as AuthenticatedUser;
-  const provider = {
-    client: client as unknown as AuthenticatedSupabaseClient,
-    user: authUser,
-  } as AuthenticatedSupabaseProvider;
+describeWithDatabase('transfers between accounts', (db) => {
+  const encryption = fakeEncryption();
 
-  const base = {
-    user_id: userId,
-    category_id: ids.category,
-    currency: 'CHF',
-    direction: 'own',
-    in_pulpe: false,
-    separated_from_budget: false,
-    archived_at: null,
-  };
-  await ok(
-    admin
-      .from('asset_category')
-      .insert({ id: ids.category, user_id: userId, name: 'Comptes' }),
-  );
-  await ok(
-    admin.from('asset').insert([
+  let client: DatabaseUser['client'];
+  let userId: string;
+  let authUser: AuthenticatedUser;
+  let assets: SupabaseAssetRepository;
+  let budgets: SupabaseBudgetRepository;
+  let recalculation: RecalculateBudgetBalancesUseCase;
+  let netWorth: GetNetWorthUseCase;
+  let assetHistory: GetAssetHistoryUseCase;
+  let createAsset: CreateAssetUseCase;
+  let removeAsset: RemoveAssetUseCase;
+  let createTransfer: CreateAssetTransferUseCase;
+  let updateTransfer: UpdateAssetTransferUseCase;
+  let removeTransfer: RemoveAssetTransferUseCase;
+
+  async function values() {
+    const { assets: valued, totals } = await netWorth.execute(authUser);
+    const of = (id: string) => valued.find((asset) => asset.id === id)?.value;
+    return { of, totals };
+  }
+
+  const available = async () =>
+    (await budgetSide(budgets, ids.november)).available;
+
+  /** The November rows and stored total: a transfer must touch none of them. */
+  async function budgetRows(): Promise<unknown[]> {
+    const read = async (table: 'budget_line' | 'transaction') => {
+      return ok(
+        db.admin
+          .from(table)
+          .select('*')
+          .eq('budget_id', ids.november)
+          .order('id'),
+      );
+    };
+    return [
+      await read('budget_line'),
+      await read('transaction'),
+      await storedEndingBalance(db, ids.november),
+    ];
+  }
+
+  async function historyOf(id: string): Promise<AssetHistoryEntry[]> {
+    return (await assetHistory.execute(id, { limit: 20 }, authUser)).entries;
+  }
+
+  async function transferEntries(id: string) {
+    return (await historyOf(id)).flatMap((entry) =>
+      entry.type === 'movement' && entry.transfer ? [entry] : [],
+    );
+  }
+
+  async function transferCount(): Promise<number> {
+    const { count, error } = await db.admin
+      .from('asset_transfer')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    if (error) throw error;
+    return count ?? 0;
+  }
+
+  async function assetCount(): Promise<number> {
+    const { count, error } = await db.admin
+      .from('asset')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    if (error) throw error;
+    return count ?? 0;
+  }
+
+  beforeAll(async () => {
+    const user = await db.user();
+    ({ id: userId, client, authUser } = user);
+    const { provider } = user;
+
+    const base = {
+      user_id: userId,
+      category_id: ids.category,
+      currency: 'CHF',
+      direction: 'own',
+      separated_from_budget: false,
+      archived_at: null,
+    };
+    await db.insert('asset_category', {
+      id: ids.category,
+      user_id: userId,
+      name: 'Comptes',
+    });
+    await db.insert('asset', [
       { ...base, id: ids.courant, name: 'Compte courant' },
       { ...base, id: ids.revolut, name: 'Revolut' },
       {
@@ -241,10 +166,9 @@ beforeAll(async () => {
         name: 'Ancien',
         archived_at: '2026-09-01T00:00:00Z',
       },
-    ]),
-  );
-  await ok(
-    admin.from('asset_snapshot').insert(
+    ]);
+    await db.insert(
+      'asset_snapshot',
       (
         [
           [ids.courant, 5000, '2026-11-01T08:00:00Z'],
@@ -260,76 +184,47 @@ beforeAll(async () => {
         value: `enc:${value}`,
         recorded_at: recordedAt,
       })),
-    ),
-  );
-  await ok(
-    admin.from('template').insert({
+    );
+    await db.insert('template', {
       id: ids.template,
       user_id: userId,
       name: 'Mois',
-      is_default: false,
-    }),
-  );
-  await ok(
-    admin.from('monthly_budget').insert({
+    });
+    await db.insert('monthly_budget', {
       id: ids.november,
       user_id: userId,
       template_id: ids.template,
       month: 11,
       year: 2026,
-      description: '',
-    }),
-  );
-  await ok(
-    admin.from('budget_line').insert({
+    });
+    await db.insert('budget_line', {
       id: ids.salaire,
       budget_id: ids.november,
       name: 'Salaire',
       amount: 'enc:6000',
       kind: 'income',
       recurrence: 'one_off',
-      is_manually_adjusted: false,
       account_id: ids.courant,
-    }),
-  );
+    });
 
-  assets = new SupabaseAssetRepository(provider, encryption, logger);
-  budgets = new SupabaseBudgetRepository(provider, encryption);
-  recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const settings = {
-    findSettings: async () => ({ currency: 'CHF' }),
-  } as unknown as UserRepositoryPort;
-  const rates = { getRate: async () => 0.94 } as unknown as ExchangeRatePort;
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
-  netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
-  assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  createAsset = new CreateAssetUseCase(
-    assets,
-    settings,
-    recalculation,
-    cache,
-    logger,
-  );
-  removeAsset = new RemoveAssetUseCase(assets, cache, recalculation, logger);
-  createTransfer = new CreateAssetTransferUseCase(assets, logger);
-  updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
-  removeTransfer = new RemoveAssetTransferUseCase(assets, logger);
+    assets = new SupabaseAssetRepository(provider, encryption, logger);
+    budgets = new SupabaseBudgetRepository(provider, encryption);
+    recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
+    const rates = createMockCurrencyService(0.94);
+    netWorth = new GetNetWorthUseCase(assets, rates, logger);
+    assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
+    createAsset = new CreateAssetUseCase(assets, recalculation, logger);
+    removeAsset = new RemoveAssetUseCase(assets, recalculation, logger);
+    createTransfer = new CreateAssetTransferUseCase(assets, logger);
+    updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
+    removeTransfer = new RemoveAssetTransferUseCase(assets, logger);
 
-  await recalculation.recalculate(ids.november);
-});
+    await recalculation.recalculate([ids.november]);
+  });
 
-afterAll(async () => {
-  if (env) await admin.auth.admin.deleteUser(userId);
-});
-
-describe('transfers between accounts (PUL-393)', () => {
   let ca2Id: string;
 
-  it('starts as the ticket says: 5 000, 200, 20 000 and 6 000 available', async () => {
-    if (!env) return;
-
+  it('starts on 5 000, 200, 20 000 and 6 000 available', async () => {
     const { of } = await values();
 
     expect([of(ids.courant), of(ids.revolut), of(ids.dupont)]).toEqual([
@@ -338,8 +233,7 @@ describe('transfers between accounts (PUL-393)', () => {
     expect(await available()).toBe(6000);
   });
 
-  it('moves 600 from Compte courant to Revolut and touches no budget figure (CA2)', async () => {
-    if (!env) return;
+  it('moves 600 from Compte courant to Revolut and touches no budget figure', async () => {
     const before = await values();
     const rowsBefore = await budgetRows();
 
@@ -357,9 +251,7 @@ describe('transfers between accounts (PUL-393)', () => {
     expect(await budgetRows()).toEqual(rowsBefore);
   });
 
-  it('lists the transfer once on each account, named after the other one (CA3)', async () => {
-    if (!env) return;
-
+  it('lists the transfer once on each account, named after the other one', async () => {
     const [out] = await transferEntries(ids.courant);
     const [incoming] = await transferEntries(ids.revolut);
 
@@ -387,8 +279,7 @@ describe('transfers between accounts (PUL-393)', () => {
     });
   });
 
-  it('refuses a pair the lists do not offer, and a future date, writing nothing (CA4, CA7, CA10)', async () => {
-    if (!env) return;
+  it('refuses a pair the lists do not offer, and a future date, writing nothing', async () => {
     const count = await transferCount();
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
     const refused = [
@@ -418,9 +309,7 @@ describe('transfers between accounts (PUL-393)', () => {
     expect(await transferCount()).toBe(count);
   });
 
-  it('follows an edit of the amount, then of the accounts and the date (CA8, CA10)', async () => {
-    if (!env) return;
-
+  it('follows an edit of the amount, then of the accounts and the date', async () => {
     await updateTransfer.execute(ca2Id, { amount: 700 }, authUser);
     const amount = await values();
     await updateTransfer.execute(
@@ -451,9 +340,7 @@ describe('transfers between accounts (PUL-393)', () => {
     expect([dated.of(ids.courant), dated.of(ids.revolut)]).toEqual([5700, 200]);
   });
 
-  it('removes the transfer from both accounts and both histories (CA9)', async () => {
-    if (!env) return;
-
+  it('removes the transfer from both accounts and both histories', async () => {
     await removeTransfer.execute(ca2Id, authUser);
 
     const { of } = await values();
@@ -463,7 +350,6 @@ describe('transfers between accounts (PUL-393)', () => {
   });
 
   it('answers 404 for an unknown transfer', async () => {
-    if (!env) return;
     const unknown = crypto.randomUUID();
 
     await expect(
@@ -474,9 +360,7 @@ describe('transfers between accounts (PUL-393)', () => {
     ).rejects.toMatchObject(NOT_FOUND);
   });
 
-  it('counts a transfer dated before Revolut entry only on Compte courant, greyed under that entry (CA10)', async () => {
-    if (!env) return;
-
+  it('counts a transfer dated before Revolut entry only on Compte courant, greyed under that entry', async () => {
     const transfer = await createTransfer.execute(
       {
         fromAssetId: ids.courant,
@@ -510,8 +394,7 @@ describe('transfers between accounts (PUL-393)', () => {
     ]);
   });
 
-  it('greys a transfer once Revolut has a newer entry (CA10)', async () => {
-    if (!env) return;
+  it('greys a transfer once Revolut has a newer entry', async () => {
     const transfer = await createTransfer.execute(
       {
         fromAssetId: ids.courant,
@@ -522,14 +405,12 @@ describe('transfers between accounts (PUL-393)', () => {
       authUser,
     );
 
-    await ok(
-      admin.from('asset_snapshot').insert({
-        user_id: userId,
-        asset_id: ids.revolut,
-        value: 'enc:800',
-        recorded_at: '2026-11-11T10:00:00Z',
-      }),
-    );
+    await db.insert('asset_snapshot', {
+      user_id: userId,
+      asset_id: ids.revolut,
+      value: 'enc:800',
+      recorded_at: '2026-11-11T10:00:00Z',
+    });
 
     const [onRevolut] = await transferEntries(ids.revolut);
     const [onCourant] = await transferEntries(ids.courant);
@@ -540,8 +421,7 @@ describe('transfers between accounts (PUL-393)', () => {
     await removeTransfer.execute(transfer.id, authUser);
   });
 
-  it('creates a separated account without funding: its entry, net worth up 3 000 (CA12), then moves 2 000 between separated accounts (CA6)', async () => {
-    if (!env) return;
+  it('creates a separated account without funding: its entry, net worth up 3 000, then moves 2 000 between separated accounts', async () => {
     const before = await values();
 
     const martin = await createAsset.execute(
@@ -584,8 +464,7 @@ describe('transfers between accounts (PUL-393)', () => {
     });
   });
 
-  it('refuses a funding the creation list does not offer, creating nothing (CA13)', async () => {
-    if (!env) return;
+  it('refuses a funding the creation list does not offer, creating nothing', async () => {
     const count = await assetCount();
     const martin = {
       name: 'Chantier Martin',
@@ -614,12 +493,11 @@ describe('transfers between accounts (PUL-393)', () => {
     expect(await assetCount()).toBe(count);
   });
 
-  describe('a separated account funded from Compte courant (CA11, CA14, CA15)', () => {
+  describe('a separated account funded from Compte courant', () => {
     let martinId: string;
     let creationId: string;
 
-    it('opens Chantier Martin with 3 000 taken from Compte courant, one history line each (CA11)', async () => {
-      if (!env) return;
+    it('opens Chantier Martin with 3 000 taken from Compte courant, one history line each', async () => {
       const before = await values();
 
       const martin = await createAsset.execute(
@@ -663,9 +541,7 @@ describe('transfers between accounts (PUL-393)', () => {
       expect(await available()).toBe(6000);
     });
 
-    it('changes only the amount of the creation line (CA14)', async () => {
-      if (!env) return;
-
+    it('changes only the amount of the creation line', async () => {
       for (const patch of [
         { toAssetId: ids.revolut },
         { fromAssetId: ids.revolut },
@@ -681,9 +557,7 @@ describe('transfers between accounts (PUL-393)', () => {
       expect([of(ids.courant), of(martinId)]).toEqual([1500, 3500]);
     });
 
-    it('gives the money back and shows the starting entry again once the line is deleted (CA15)', async () => {
-      if (!env) return;
-
+    it('gives the money back and shows the starting entry again once the line is deleted', async () => {
       await removeTransfer.execute(creationId, authUser);
 
       const { of } = await values();
@@ -696,7 +570,6 @@ describe('transfers between accounts (PUL-393)', () => {
   });
 
   it('keeps a transfer on Compte courant once Revolut is deleted, then drops it with Compte courant', async () => {
-    if (!env) return;
     const transfer = await createTransfer.execute(
       { fromAssetId: ids.courant, toAssetId: ids.revolut, amount: 600 },
       authUser,
@@ -713,7 +586,7 @@ describe('transfers between accounts (PUL-393)', () => {
       name: 'Virement vers un compte supprimé',
       transfer: { label: { kind: 'to', name: null } },
     });
-    const { data } = await admin
+    const { data } = await db.admin
       .from('asset_transfer')
       .select('id')
       .eq('id', transfer.id);
@@ -721,8 +594,6 @@ describe('transfers between accounts (PUL-393)', () => {
   });
 
   it('still creates an account through the six arguments installed apps send', async () => {
-    if (!env) return;
-
     const { error } = await client.rpc('create_asset_with_first_snapshot', {
       p_category_id: ids.category,
       p_name: 'Livret',
@@ -733,7 +604,7 @@ describe('transfers between accounts (PUL-393)', () => {
     });
 
     expect(error).toBeNull();
-    const { data: livret } = await admin
+    const { data: livret } = await db.admin
       .from('asset')
       .select('id')
       .eq('user_id', userId)

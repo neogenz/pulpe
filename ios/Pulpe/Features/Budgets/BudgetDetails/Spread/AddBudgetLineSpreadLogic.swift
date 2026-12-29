@@ -1,16 +1,12 @@
 import Foundation
 
-/// Pure / injectable helpers for the "Lisser" submit flow (PUL-17, interpretation B).
+/// Pure / injectable helpers for the "Lisser" submit flow (interpretation B).
 ///
 /// Lives in an `enum` namespace so `AddBudgetLineSheet` stays focused on layout +
 /// state, and unit tests can exercise the submit wiring (createSpread called with
 /// the right per-month amount + months, single frozen FX, cross-budget
 /// invalidation fired, success-toast copy) without bootstrapping SwiftUI.
 enum AddBudgetLineSpreadLogic {
-    static func ctaTitle(for kind: TransactionKind) -> String {
-        kind == .saving ? AppLocale.string("Lisser l’épargne") : AppLocale.string("Lisser la dépense")
-    }
-
     /// Form inputs for one spread submit. FX is already resolved once upstream
     /// (`conversion`) so a single frozen `exchangeRate` covers every month. `mode`
     /// decides whether `amount` is read as a per-month figure or the TOTAL.
@@ -24,32 +20,10 @@ enum AddBudgetLineSpreadLogic {
         let mode: SpreadAmountMode
         let conversion: CurrencyConversion?
         let spreadGroupId: String
-        let savingsGoalId: String?
-        let assetId: String?
+        var savingsGoalId: String?
+        var assetId: String?
         /// Tri-state, see `AccountLink.onCreate`: `.none` leaves it out of the body.
-        let accountId: String??
-
-        init(
-            name: String,
-            kind: TransactionKind,
-            amount: Decimal,
-            mode: SpreadAmountMode,
-            conversion: CurrencyConversion?,
-            spreadGroupId: String,
-            savingsGoalId: String? = nil,
-            assetId: String? = nil,
-            accountId: String?? = nil
-        ) {
-            self.name = name
-            self.kind = kind
-            self.amount = amount
-            self.mode = mode
-            self.conversion = conversion
-            self.spreadGroupId = spreadGroupId
-            self.savingsGoalId = savingsGoalId
-            self.assetId = assetId
-            self.accountId = accountId
-        }
+        var accountId: String??
     }
 
     /// Builds the `POST /budget-lines/spread` intent: the converted amount, the
@@ -65,7 +39,7 @@ enum AddBudgetLineSpreadLogic {
         let convertedAmount = input.conversion?.convertedAmount ?? input.amount
         let originalAmount = input.conversion?.originalAmount
         let months = calculator.selectedMonths.map {
-            SpreadMonthRef(year: $0.year, month: $0.month)
+            BudgetPeriod(month: $0.month, year: $0.year)
         }
         let isTotal = input.mode == .total
         return BudgetLineSpreadCreate(

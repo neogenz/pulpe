@@ -1,7 +1,5 @@
 import { inject } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { type CanActivateFn, Router } from '@angular/router';
-import { filter, map, take } from 'rxjs/operators';
 import { ROUTES } from '@core/routing/routes-constants';
 import { AuthStore } from './auth-store';
 
@@ -11,8 +9,8 @@ import { AuthStore } from './auth-store';
  * This guard is intended for private pages that require a logged-in user.
  * If the user is not authenticated, it redirects them to the login page.
  *
- * Optimized for zoneless: reads signal synchronously when auth state is already resolved,
- * only falls back to async observable for initial load (refresh, direct URL access).
+ * The session is already resolved here: the first navigation starts after the
+ * app initializer has awaited `initializeAuthState()`.
  *
  * The attempted URL travels to the login page as `returnUrl`: a page reached by
  * a link from outside the app (the OAuth consent screen an agent sends the user
@@ -27,16 +25,5 @@ export const authGuard: CanActivateFn = (_route, state) => {
       queryParams: { returnUrl: state.url },
     });
 
-  // SYNC: If auth is already resolved, return immediately (intra-app navigation)
-  const currentState = authStore.authState();
-  if (!currentState.isLoading) {
-    return currentState.isAuthenticated ? true : toLogin();
-  }
-
-  // ASYNC: Only for initial load when auth state is still loading
-  return toObservable(authStore.authState).pipe(
-    filter((s) => !s.isLoading),
-    take(1),
-    map((s) => (s.isAuthenticated ? true : toLogin())),
-  );
+  return authStore.isAuthenticated() ? true : toLogin();
 };

@@ -10,7 +10,7 @@ import {
 
 const ASSET = '8a0f6c80-1234-4e5f-89ab-444444444444';
 
-describe('accountIdForCreate (CA32 priority, CA45)', () => {
+describe('accountIdForCreate', () => {
   const COMPTE = 'compte-courant';
   const LIVRET = 'livret';
   const defaultIs = (id: string | null) => async () => id;
@@ -24,7 +24,7 @@ describe('accountIdForCreate (CA32 priority, CA45)', () => {
     );
   });
 
-  it('keeps an explicit null without account (CA32, CA44)', async () => {
+  it('keeps an explicit null without account', async () => {
     expect(await accountIdForCreate(null, null, noRead)).toBeNull();
   });
 
@@ -38,7 +38,7 @@ describe('accountIdForCreate (CA32 priority, CA45)', () => {
     ).toBeNull();
   });
 
-  it('skips the default when it is the asset the line feeds (CA45)', async () => {
+  it('skips the default when it is the asset the line feeds', async () => {
     expect(
       await accountIdForCreate(undefined, LIVRET, defaultIs(LIVRET)),
     ).toBeNull();
@@ -106,7 +106,9 @@ describe('throwIfAssetLinkRefused (trigger rejection mapping)', () => {
       { code: 'P0001', message: 'Budget access denied' },
       { code: '23503', message: 'Asset access denied' },
     ]) {
-      expect(() => throwIfAssetLinkRefused(error, {})).not.toThrow();
+      expect(() =>
+        throwIfAssetLinkRefused(error, { operation: 'test' }),
+      ).not.toThrow();
     }
   });
 });
@@ -130,7 +132,7 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
     expect(refusal.code).toBe('ERR_ASSET_NOT_FOUND');
   });
 
-  it('maps the same asset as account and link to 400 (CA25)', () => {
+  it('maps the same asset as account and link to 400', () => {
     const refusal = catchRefusal({
       code: '23514',
       message:
@@ -145,9 +147,9 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
     expect(() =>
       throwIfAssetLinkRefused(
         { code: 'P0001', message: 'Account access denied' },
-        {},
+        { operation: 'test' },
       ),
-    ).toThrow(BusinessException);
+    ).toThrow(expect.objectContaining({ code: 'ERR_ASSET_NOT_FOUND' }));
   });
 
   it('lets other errors fall through', () => {
@@ -156,7 +158,9 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
       { code: '23514', message: 'violates check constraint "other_check"' },
       { code: 'P0001', message: 'Asset access denied' },
     ]) {
-      expect(() => throwIfAccountLinkRefused(error, {})).not.toThrow();
+      expect(() =>
+        throwIfAccountLinkRefused(error, { operation: 'test' }),
+      ).not.toThrow();
     }
   });
 });

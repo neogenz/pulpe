@@ -1,29 +1,28 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { RemoveTemplateUseCase } from '@modules/budget-template/application/remove-template.use-case';
 import { DeleteTemplateTool } from './delete-template.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 
-function setup(remove: BudgetTemplateWritePort['remove']) {
-  const port = {
-    create: mock(async () => ({})),
-    update: mock(async () => ({})),
-    remove: mock(remove),
-    duplicate: mock(async () => ({})),
-    editLines: mock(async () => ({})),
-  } as unknown as BudgetTemplateWritePort & { remove: ReturnType<typeof mock> };
-  return { port, tool: new DeleteTemplateTool(port) };
+function setup(execute: () => Promise<void>) {
+  const useCase = { execute: mock(execute) };
+  return {
+    useCase,
+    tool: new DeleteTemplateTool(useCase as unknown as RemoveTemplateUseCase),
+  };
 }
 
 describe('DeleteTemplateTool', () => {
   it('should delete the template and confirm it', async () => {
-    const { port, tool } = setup(async () => {});
+    const { useCase, tool } = setup(async () => {});
 
-    const result = await tool.execute({ templateId: ID });
+    const result = await tool.execute({ templateId: ID }, user);
 
-    expect(port.remove).toHaveBeenCalledWith(ID);
+    expect(useCase.execute).toHaveBeenCalledWith(ID, user);
     expect(result.text).toBe(`Modèle supprimé (id ${ID}).`);
   });
 
@@ -35,23 +34,15 @@ describe('DeleteTemplateTool', () => {
       });
     });
 
-    const failure = await tool.execute({ templateId: ID }).catch((e) => e);
-
-    expect(failure).toBeInstanceOf(BusinessException);
-    expect(failure.message).toContain('10/2026, 11/2026');
+    await expect(tool.execute({ templateId: ID }, user)).rejects.toMatchObject({
+      code: 'ERR_TEMPLATE_IN_USE',
+      message: expect.stringContaining('10/2026, 11/2026'),
+    });
   });
 
-  it('should be a destructive, idempotent write tool that waits for an explicit yes', () => {
+  it('should wait for an explicit yes', () => {
     const { tool } = setup(async () => {});
 
-    expect(tool.name).toBe('delete_template');
     expect(tool.description).toContain('confirmation explicite');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
   });
 });

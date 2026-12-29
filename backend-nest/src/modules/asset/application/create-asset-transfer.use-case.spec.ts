@@ -8,29 +8,20 @@ import {
   setSystemTime,
 } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { CreateAssetTransferUseCase } from './create-asset-transfer.use-case';
+import { anAsset } from '@/test/builders';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 const NOW = '2026-11-12T09:00:00.000Z';
 
 function account(id: string, overrides: Partial<Asset> = {}): Asset {
-  return {
-    id,
-    categoryId: 'cat',
-    name: id,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    archivedAt: null,
-    separatedFromBudget: false,
-    ...overrides,
-  };
+  return anAsset({ id, categoryId: 'cat', name: id, ...overrides });
 }
 
-// PUL-393 shared case set.
+// The case set the transfer specs share.
 const ACCOUNTS = [
   account('compte-courant'),
   account('revolut'),
@@ -57,21 +48,21 @@ function setup() {
   );
   const findAll = mock(async () => ACCOUNTS);
   const useCase = new CreateAssetTransferUseCase(
-    { insertTransfer, findAll } as unknown as AssetRepositoryPort,
-    { info: mock(() => undefined) } as never,
+    { insertTransfer, findAll } as unknown as SupabaseAssetRepository,
+    createMockPinoLogger(),
   );
   return { useCase, insertTransfer };
 }
 
 const refused = {
-  code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+  code: 'ERR_BUSINESS_RULE_VIOLATION',
 };
 
 describe('CreateAssetTransferUseCase', () => {
   beforeEach(() => setSystemTime(new Date(NOW)));
   afterEach(() => setSystemTime());
 
-  it('CA2: notes 600 from the Compte courant to Revolut, the plain amount going to the repository', async () => {
+  it('notes 600 from the Compte courant to Revolut, the plain amount going to the repository', async () => {
     const { useCase, insertTransfer } = setup();
 
     const transfer = await useCase.execute(
@@ -87,7 +78,7 @@ describe('CreateAssetTransferUseCase', () => {
     expect(transfer).toMatchObject({ id: 'virement', amount: 600 });
   });
 
-  it('CA6: notes a transfer between two separated accounts', async () => {
+  it('notes a transfer between two separated accounts', async () => {
     const { useCase, insertTransfer } = setup();
 
     await useCase.execute(
@@ -104,11 +95,11 @@ describe('CreateAssetTransferUseCase', () => {
 
   it.each([
     [
-      'Chantier Dupont from the Compte courant (CA4)',
+      'Chantier Dupont from the Compte courant',
       'compte-courant',
       'chantier-dupont',
     ],
-    ['CHF to EUR (CA7)', 'compte-courant', 'chantier-lyon'],
+    ['CHF to EUR', 'compte-courant', 'chantier-lyon'],
     ['to a debt', 'compte-courant', 'credit-auto'],
     ['from an archived account', 'ancien', 'revolut'],
     ['the same account twice', 'revolut', 'revolut'],
@@ -121,7 +112,7 @@ describe('CreateAssetTransferUseCase', () => {
     expect(insertTransfer).not.toHaveBeenCalled();
   });
 
-  it('CA10: accepts the start of a past day and refuses a future instant', async () => {
+  it('accepts the start of a past day and refuses a future instant', async () => {
     const { useCase, insertTransfer } = setup();
     const pair = {
       fromAssetId: 'compte-courant',

@@ -115,26 +115,12 @@ enum PulpeTypography {
     /// family and weight, and only a rule between them can say which is which.
     static let sectionTitle = Font.custom("Poppins-Bold", size: 21, relativeTo: .title3)
 
-    // MARK: - Display (Poppins ExtraBold — large decorative/hero)
-
-    /// Year display number in budget list (72pt)
-    static let displayYear = Font.custom("Poppins-ExtraBold", size: 72, relativeTo: .largeTitle)
-    static let heroIcon = Font.custom("Poppins-ExtraBold", size: 48, relativeTo: .largeTitle)
-    /// Welcome/onboarding hero text (64pt)
-    static let welcomeEmoji = Font.custom("Poppins-Bold", size: 64, relativeTo: .largeTitle)
-
     // MARK: - Financial Amounts (Poppins ExtraBold — hero numbers)
 
-    static let amountHero = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
-    static let previewAmount = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
     static let amountXL = Font.custom("Poppins-ExtraBold", size: 24, relativeTo: .title2)
     static let amountCard = Font.custom("Poppins-ExtraBold", size: 20, relativeTo: .title3)
 
-    // MARK: - Display / Amount (SF Pro — auxiliary)
-
-    static let amountHeroLight: Font = .system(size: 44, weight: .light)
     static let amountMedium: Font = .system(.callout).weight(.semibold)
-    static let emojiDisplay: Font = .system(size: 48)
 
     // MARK: - Labels
 
@@ -154,7 +140,6 @@ enum PulpeTypography {
     // MARK: - Detail / Metric Labels
 
     static let detailLabel: Font = .system(.caption).weight(.semibold)
-    static let detailLabelBold: Font = .system(.caption).weight(.bold)
     static let metricLabel: Font = .system(.footnote).weight(.semibold)
     static let metricLabelBold: Font = .system(.footnote).weight(.bold)
     static let metricMini: Font = .system(.caption2).weight(.semibold)
@@ -164,23 +149,15 @@ enum PulpeTypography {
     static let stepSubtitle: Font = .subheadline
     static let bodyLarge: Font = .body
     static let labelMedium: Font = .system(.footnote).weight(.medium)
-    static let progressValue: Font = .system(.callout).weight(.bold)
     static let onboardingSubtitle: Font = .body
     static let inputLabel: Font = .system(.footnote).weight(.semibold)
-    static let inputValue: Font = .system(.title2).weight(.medium)
     static let inputHelper: Font = .system(.caption).weight(.medium)
-    static let tutorialBody: Font = .subheadline
-    static let tutorialStep: Font = .system(.footnote).weight(.semibold)
-    static let tabLabel: Font = .system(.caption2).weight(.medium)
     static let buttonPrimary: Font = .system(.body).weight(.semibold)
     static let buttonSecondary: Font = .system(.subheadline).weight(.medium)
     static let numpadKey = Font.custom("Poppins-SemiBold", size: 30, relativeTo: .title)
-    static let numpadSubtext: Font = .caption2
-    static let progressUnit: Font = .system(.caption2).weight(.medium)
 
     // MARK: - Semantic Aliases (System)
 
-    static let title: Font = .system(.title).weight(.semibold)
     static let title2: Font = .system(.title2).weight(.semibold)
     static let title3: Font = .system(.title3).weight(.semibold)
     static let headline: Font = .headline

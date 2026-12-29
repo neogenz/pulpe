@@ -5,6 +5,9 @@ import type {
   TransactionKind,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
+
 import {
   checkedCounts,
   DEFAULT_FILTERS,
@@ -22,49 +25,33 @@ const filters = (overrides: Partial<DetailsFilters> = {}): DetailsFilters => ({
   ...overrides,
 });
 
-function line(
+const line = (
   id: string,
   kind: TransactionKind,
   amount: number,
   overrides: Partial<BudgetLine> = {},
-): BudgetLine {
-  return {
+) =>
+  budgetLine({
     id,
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: id,
-    amount,
     kind,
+    amount,
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
-function transaction(
+const transaction = (
   id: string,
   amount: number,
   overrides: Partial<Transaction> = {},
-): Transaction {
-  return {
+) =>
+  movement({
     id,
-    budgetId: "budget-1",
-    budgetLineId: null,
     name: id,
     amount,
-    kind: "expense",
     transactionDate: "2026-08-05T10:00:00.000Z",
-    checkedAt: null,
-    createdAt: "2026-08-05T10:00:00.000Z",
-    updatedAt: "2026-08-05T10:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 function firstItem(lines: BudgetLine[], transactions: Transaction[]) {
   const [section] = detailsSections(lines, transactions, filters());
@@ -331,7 +318,7 @@ describe("sectionTotals", () => {
   });
 });
 
-describe("separatedSections (PUL-389 CA11, CA14)", () => {
+describe("separatedSections", () => {
   const dupont = (
     lines: BudgetLine[],
     transactions: Transaction[] = [],
@@ -342,7 +329,7 @@ describe("separatedSections (PUL-389 CA11, CA14)", () => {
     transactions,
   });
 
-  it("CA11 totals entries and exits of the account, planned amounts included", () => {
+  it("totals entries and exits of the account, planned amounts included", () => {
     const [view] = separatedSections(
       [
         dupont([
@@ -364,7 +351,7 @@ describe("separatedSections (PUL-389 CA11, CA14)", () => {
     ]);
   });
 
-  it("CA14 filters and searches inside a section but keeps its full totals, and drops it when empty", () => {
+  it("filters and searches inside a section but keeps its full totals, and drops it when empty", () => {
     const account = dupont([
       line("virement", "income", 20_000),
       line("carreleur", "expense", 3000),

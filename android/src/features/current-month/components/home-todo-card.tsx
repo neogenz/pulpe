@@ -1,5 +1,6 @@
-import type { SupportedCurrency } from "pulpe-shared";
+import type { BudgetLine, SupportedCurrency } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useTipsStore } from "@/core/tips/tips-store";
@@ -10,11 +11,11 @@ import { IconDisc } from "@/core/ui/icon-disc";
 import { HandNote } from "@/core/ui/hand-marks";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useHeroColors } from "@/core/ui/scheme-colors";
+import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 
-import type { CheckableItem, DriftLine } from "../current-month-view-model";
+import type { CheckableItem } from "../current-month-view-model";
 import {
   driftNames,
   driftTitle,
@@ -32,7 +33,7 @@ interface HomeTodoCardProps {
   items: CheckableItem[];
   uncheckedCount: number;
   uncheckedMovementCount: number;
-  drifts: DriftLine[];
+  drifts: BudgetLine[];
   currency: SupportedCurrency;
   isPending: (item: CheckableItem) => boolean;
   onPoint: () => void;
@@ -65,7 +66,8 @@ export function HomeTodoCard({
   onOpenRecap,
 }: HomeTodoCardProps) {
   const { locale, t } = useTranslation();
-  const hero = useHeroColors();
+  const theme = useTheme();
+  const financial = useFinancialColors();
   // The « Pointage » tip says the same thing, and pushes the note under the « + ».
   const isTipOpen =
     useTipsStore((state) => !state.dismissedIds.includes("checking")) &&
@@ -102,9 +104,9 @@ export function HomeTodoCard({
       <LedgerRow
         key="drift"
         testID="home-todo-drift"
-        leading={<IconDisc name="trending-up" tint={hero.caution} />}
+        leading={<IconDisc name="trending-up" tint={financial.overBudget} />}
         title={driftTitle(t, drifts.length)}
-        subtitle={driftNames(drifts.map((drift) => drift.line.name))}
+        subtitle={driftNames(drifts.map((line) => line.name))}
         hasChevron
         onPress={onCatchUp}
       />,
@@ -116,7 +118,9 @@ export function HomeTodoCard({
       <LedgerRow
         key="to-point"
         testID="home-todo-to-point"
-        leading={<IconDisc name="check-circle-outline" tint={hero.positive} />}
+        leading={
+          <IconDisc name="check-circle-outline" tint={theme.colors.primary} />
+        }
         title={
           uncheckedCount > uncheckedMovementCount
             ? t("home.todo.toPoint", { count: uncheckedCount })
@@ -154,7 +158,7 @@ export function HomeTodoCard({
         key="recap"
         testID="home-todo-recap"
         leading={
-          <IconDisc name="calendar-check-outline" tint={hero.positive} />
+          <IconDisc name="calendar-check-outline" tint={theme.colors.primary} />
         }
         title={recap.title}
         subtitle={areAmountsHidden() ? undefined : recap.subtitle}

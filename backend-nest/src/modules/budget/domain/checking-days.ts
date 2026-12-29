@@ -1,18 +1,18 @@
-import { getBudgetPeriodDates } from 'pulpe-shared';
-import type { BudgetLineDecrypted } from './budget.entity';
-import type { HistoryMonth } from './drift-history';
+import { daysBetween, getBudgetPeriodDates, startOfDay } from 'pulpe-shared';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
+import type { HistoryLine, HistoryMonth } from './drift-history';
 
-type Identity = Partial<
-  Pick<BudgetLineDecrypted, 'templateLineId' | 'name' | 'recurrence'>
-> &
-  Pick<BudgetLineDecrypted, 'kind'>;
+type Identity = Pick<
+  HistoryLine,
+  'templateLineId' | 'name' | 'recurrence' | 'kind'
+>;
 
 /** Monthly lines only; template identity survives renames, manual names match exactly. */
 function key(line: Identity): string | null {
   if (line.recurrence !== 'fixed') return null;
   const identity = line.templateLineId
     ? `template:${line.templateLineId}`
-    : `name:${line.name?.trim().toLowerCase().replace(/\s+/g, ' ') ?? ''}`;
+    : `name:${line.name.trim().toLowerCase().replace(/\s+/g, ' ')}`;
   return `${line.kind}:${identity}`;
 }
 
@@ -36,40 +36,31 @@ function checkingSamples(
     for (const [identity, matches] of grouped) {
       // An ambiguous duplicate is not two months of evidence. Ignore retrospective batch checks.
       if (matches.length !== 1 || !matches[0].checkedAt) continue;
-      const checked = new Date(matches[0].checkedAt);
-      checked.setHours(0, 0, 0, 0);
+      const checked = startOfDay(new Date(matches[0].checkedAt));
       if (!(checked >= startDate && checked <= endDate)) continue;
-      const elapsed = Math.round(
-        (checked.getTime() - startDate.getTime()) / 86_400_000,
-      );
-      const days = Math.round(
-        (endDate.getTime() - startDate.getTime()) / 86_400_000,
-      );
       samples.set(identity, [
         ...(samples.get(identity) ?? []),
-        elapsed / Math.max(days, 1),
+        daysBetween(startDate, checked) /
+          Math.max(daysBetween(startDate, endDate), 1),
       ]);
     }
   }
   return samples;
 }
 
-/** 1-based period days, not calendar dates. No amounts, writes or extra queries. */
+/**
+ * 1-based period days, not calendar dates. No amounts, writes or extra queries.
+ * `months`: earlier months only, newest first.
+ */
 export function checkingDays(
-  lines: BudgetLineDecrypted[],
+  lines: BudgetLine[],
   months: HistoryMonth[],
   period: { month: number; year: number },
   payDay: number,
 ): Record<string, number> {
   const current = getBudgetPeriodDates(period.month, period.year, payDay);
-  const past = months
-    .filter((m) => m.year * 12 + m.month < period.year * 12 + period.month)
-    .sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month))
-    .slice(0, 12);
-  const samples = checkingSamples(past, payDay);
-  const totalDays = Math.round(
-    (current.endDate.getTime() - current.startDate.getTime()) / 86_400_000,
-  );
+  const samples = checkingSamples(months.slice(0, 12), payDay);
+  const totalDays = daysBetween(current.startDate, current.endDate);
   const identities = new Map<string | null, number>();
   for (const line of lines)
     identities.set(key(line), (identities.get(key(line)) ?? 0) + 1);

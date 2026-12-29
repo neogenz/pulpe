@@ -1,140 +1,43 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { type INestApplication, VersioningType } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Test } from '@nestjs/testing';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import type { Database } from '../../types/database.types';
-import { AppModule } from '../../app.module';
-import { UserThrottlerGuard } from '@common/guards/user-throttler.guard';
 import {
-  ensureSupabaseAvailable,
-  IS_DEDICATED_INTEGRATION_RUN,
-} from '@/test/local-supabase';
+  describeWithDatabase,
+  type DatabaseUser,
+} from '@/test/integration-harness';
+import { startLocalApp } from '@/test/local-app';
 
-const TEST_PASSWORD = 'test-password-e2e-123';
 const CLIENT_KEY_HEX = 'aa'.repeat(32);
 
-class NoopThrottlerGuard {
-  canActivate(): boolean {
-    return true;
-  }
-}
-
-describe('Reconciliation E2E (local Supabase)', () => {
-  let hasSupabase = false;
-  let adminClient: SupabaseClient<Database>;
+describeWithDatabase('Reconciliation E2E (local Supabase)', (db) => {
+  let user: DatabaseUser;
   let app: INestApplication;
-  let userId: string;
-  let accessToken: string;
 
   const put = (body: unknown) =>
     request(app.getHttpServer())
       .put('/api/v1/reconciliation/state')
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
       .set('X-Client-Key', CLIENT_KEY_HEX)
       .send(body as object);
 
   beforeAll(async () => {
-    const env = await ensureSupabaseAvailable().catch((error) => {
-      if (IS_DEDICATED_INTEGRATION_RUN) throw error;
-      return null;
-    });
-    if (!env) return;
-
-    adminClient = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-    const { error: schemaError } = await adminClient
-      .from('user_reconciliation')
-      .select('user_id')
-      .limit(1);
-    if (schemaError) {
-      if (IS_DEDICATED_INTEGRATION_RUN) throw new Error(schemaError.message);
-      return;
-    }
-
-    process.env.ENCRYPTION_MASTER_KEY =
-      process.env.ENCRYPTION_MASTER_KEY ?? '11'.repeat(32);
-    process.env.TURNSTILE_SECRET_KEY =
-      process.env.TURNSTILE_SECRET_KEY ?? 'test-turnstile-key';
-    process.env.IOS_STORE_URL = 'https://apps.apple.com/app/pulpe';
-    process.env.NODE_ENV = 'test';
-
-    const email = `reconciliation-e2e-${Date.now()}@test.local`;
-    const { data, error } = await adminClient.auth.admin.createUser({
-      email,
-      password: TEST_PASSWORD,
-      email_confirm: true,
-    });
-    if (error || !data?.user) {
-      throw new Error(`Failed to create test user: ${error?.message}`);
-    }
-    userId = data.user.id;
-
-    const { data: session, error: signInError } = await createClient<Database>(
-      env.apiUrl,
-      env.anonKey,
-    ).auth.signInWithPassword({ email, password: TEST_PASSWORD });
-    if (signInError || !session?.session) {
-      throw new Error(`Failed to sign in: ${signInError?.message}`);
-    }
-    accessToken = session.session.access_token;
-
-    const configValues: Record<string, string> = {
-      SUPABASE_URL: env.apiUrl,
-      SUPABASE_ANON_KEY: env.anonKey,
-      SUPABASE_SERVICE_ROLE_KEY: env.serviceRoleKey,
-      ENCRYPTION_MASTER_KEY: process.env.ENCRYPTION_MASTER_KEY!,
-      TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY!,
-      NODE_ENV: 'test',
-    };
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideGuard(UserThrottlerGuard)
-      .useClass(NoopThrottlerGuard)
-      .overrideProvider(ConfigService)
-      .useValue({
-        get: <T>(key: string, defaultValue?: T): T =>
-          (configValues[key] ?? process.env[key] ?? defaultValue) as T,
-        getOrThrow: <T>(key: string): T => {
-          const value = configValues[key] ?? process.env[key];
-          if (value === undefined) throw new Error(`Missing config: ${key}`);
-          return value as T;
-        },
-      })
-      .compile();
-
-    app = moduleRef.createNestApplication();
-    app.enableVersioning({ type: VersioningType.URI });
-    app.setGlobalPrefix('api');
-    await app.init();
+    user = await db.user();
+    app = await startLocalApp(db.env);
 
     // Initialise the vault (salt first) so the guard accepts the client key.
     await request(app.getHttpServer())
       .get('/api/v1/encryption/salt')
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
       .expect(200);
     await request(app.getHttpServer())
       .post('/api/v1/encryption/setup-recovery')
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
       .set('X-Client-Key', CLIENT_KEY_HEX)
       .expect(201);
-    hasSupabase = true;
   });
 
-  afterAll(async () => {
-    await app?.close();
-    if (hasSupabase && userId) {
-      await adminClient
-        .from('user_reconciliation')
-        .delete()
-        .eq('user_id', userId);
-      await adminClient
-        .from('user_encryption_key')
-        .delete()
-        .eq('user_id', userId);
-      await adminClient.auth.admin.deleteUser(userId);
-    }
-  });
+  afterAll(() => app?.close());
 
   it.each([
     ['empty body', {}],
@@ -142,17 +45,13 @@ describe('Reconciliation E2E (local Supabase)', () => {
     ['text amount', { startingAmount: 'abc' }],
     ['out of range amount', { startingAmount: 1e308 }],
   ])('PUT answers 400 for %s', async (_name, body) => {
-    if (!hasSupabase) return;
-
     await put(body).expect(400);
   });
 
   it('PUT answers 403 without X-Client-Key', async () => {
-    if (!hasSupabase) return;
-
     const res = await request(app.getHttpServer())
       .put('/api/v1/reconciliation/state')
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
       .send({ completed: true })
       .expect(403);
 
@@ -160,190 +59,90 @@ describe('Reconciliation E2E (local Supabase)', () => {
   });
 
   it('GET answers 404 for a budget the user does not own', async () => {
-    if (!hasSupabase) return;
-
     const res = await request(app.getHttpServer())
       .get(`/api/v1/reconciliation/${randomUUID()}`)
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
       .set('X-Client-Key', CLIENT_KEY_HEX)
       .expect(404);
 
     expect(res.body.code).toBe('ERR_RECONCILIATION_BUDGET_NOT_FOUND');
   });
 
-  it('ignores a starting amount sent by an old client and keeps the completion', async () => {
-    if (!hasSupabase) return;
-
+  it('answers completed to an old client and saves nothing', async () => {
     const budgetId = randomUUID();
     const templateId = randomUUID();
-    const { error: templateError } = await adminClient
-      .from('template')
-      .insert({ id: templateId, user_id: userId, name: 'reconciliation e2e' });
-    expect(templateError).toBeNull();
-    const { error: budgetError } = await adminClient
-      .from('monthly_budget')
-      .insert({
-        id: budgetId,
-        user_id: userId,
-        month: 1,
-        year: 2030,
-        description: 'reconciliation e2e',
-        template_id: templateId,
-      });
-    expect(budgetError).toBeNull();
+    await db.insert('template', {
+      id: templateId,
+      user_id: user.id,
+      name: 'reconciliation e2e',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: user.id,
+      month: 1,
+      year: 2030,
+      description: 'reconciliation e2e',
+      template_id: templateId,
+    });
 
-    try {
-      const ignored = await put({ startingAmount: 3100.126 }).expect(200);
-      // Completed already: iOS 1.14.2 asks nothing more about before Pulpe.
-      expect(ignored.body.data).toEqual({
-        startingAmount: 0,
-        hasCompletedComparison: true,
-      });
+    const ignored = await put({ startingAmount: 3100.126 }).expect(200);
+    // Completed already: iOS 1.14.2 asks nothing more about before Pulpe.
+    expect(ignored.body.data).toEqual({
+      startingAmount: 0,
+      hasCompletedComparison: true,
+    });
 
-      const { data: row } = await adminClient
-        .from('user_reconciliation')
-        .select('starting_amount')
-        .eq('user_id', userId)
-        .single();
-      expect(row?.starting_amount ?? null).toBeNull();
+    const completed = await put({ completed: true }).expect(200);
+    expect(completed.body.data).toEqual({
+      startingAmount: 0,
+      hasCompletedComparison: true,
+    });
 
-      const completed = await put({ completed: true }).expect(200);
-      expect(completed.body.data).toEqual({
-        startingAmount: 0,
-        hasCompletedComparison: true,
-      });
+    const { data: rows, error: readError } = await db.admin
+      .from('user_reconciliation')
+      .select('user_id')
+      .eq('user_id', user.id);
+    expect(readError).toBeNull();
+    expect(rows).toEqual([]);
 
-      const res = await request(app.getHttpServer())
-        .get(`/api/v1/reconciliation/${budgetId}`)
-        .set('Authorization', `Bearer ${accessToken}`)
-        .set('X-Client-Key', CLIENT_KEY_HEX)
-        .expect(200);
-      expect(res.body.data.startingAmount).toBe(0);
-      expect(res.body.data.hasCompletedComparison).toBe(true);
-    } finally {
-      await adminClient.from('monthly_budget').delete().eq('id', budgetId);
-      await adminClient.from('template').delete().eq('id', templateId);
-    }
-  }, 30_000);
-
-  it('GET never counts what previous budgets left unchecked', async () => {
-    if (!hasSupabase) return;
-
-    const templateId = randomUUID();
-    const periods = [8, 9, 10, 11].map((month) => ({
-      id: randomUUID(),
-      month,
-    }));
-    const [august, september, october, november] = periods.map((p) => p.id);
-    const call = (method: 'get' | 'post', url: string) =>
-      request(app.getHttpServer())
-        [method](url)
-        .set('Authorization', `Bearer ${accessToken}`)
-        .set('X-Client-Key', CLIENT_KEY_HEX);
-    const addMovement = (
-      budgetId: string,
-      name: string,
-      kind: 'income' | 'expense',
-      amount: number,
-      checked: boolean,
-    ) =>
-      call('post', '/api/v1/transactions')
-        .send({
-          budgetId,
-          name,
-          kind,
-          amount,
-          checkedAt: checked ? new Date().toISOString() : null,
-        })
-        .expect(201);
-
-    await adminClient
-      .from('template')
-      .insert({ id: templateId, user_id: userId, name: 'reconciliation e2e' });
-    await adminClient.from('monthly_budget').insert(
-      periods.map(({ id, month }) => ({
-        id,
-        user_id: userId,
-        month,
-        year: 2030,
-        description: 'reconciliation e2e',
-        template_id: templateId,
-      })),
-    );
-
-    try {
-      await addMovement(october!, 'Salaire', 'income', 1800, true);
-      await addMovement(october!, 'Carte', 'expense', 800, false);
-      await addMovement(september!, 'Salaire', 'income', 500, true);
-      await addMovement(september!, 'Pharmacie', 'expense', 40, false);
-      await addMovement(august!, 'Vieux', 'expense', 5, false);
-
-      const res = await call(
-        'get',
-        `/api/v1/reconciliation/${november}`,
-      ).expect(200);
-
-      // Still sent for iOS 1.14.2, which requires both keys.
-      expect(res.body.data.priorCorrection).toBe(0);
-      expect(res.body.data.priorItems).toEqual([]);
-    } finally {
-      await adminClient
-        .from('transaction')
-        .delete()
-        .in(
-          'budget_id',
-          periods.map((p) => p.id),
-        );
-      await adminClient
-        .from('monthly_budget')
-        .delete()
-        .in(
-          'id',
-          periods.map((p) => p.id),
-        );
-      await adminClient.from('template').delete().eq('id', templateId);
-    }
+    const res = await request(app.getHttpServer())
+      .get(`/api/v1/reconciliation/${budgetId}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
+      .set('X-Client-Key', CLIENT_KEY_HEX)
+      .expect(200);
+    // iOS 1.14.2 requires every key.
+    expect(res.body.data).toEqual({
+      startingAmount: 0,
+      hasCompletedComparison: true,
+      priorCorrection: 0,
+      priorItems: [],
+    });
   }, 30_000);
 
   it('GET answers 404 for a real budget of another user', async () => {
-    if (!hasSupabase) return;
-
-    const { data, error } = await adminClient.auth.admin.createUser({
-      email: `reconciliation-e2e-other-${Date.now()}@test.local`,
-      password: TEST_PASSWORD,
-      email_confirm: true,
-    });
-    if (error || !data?.user) throw new Error(error?.message);
-    const otherId = data.user.id;
+    const { id: otherId } = await db.user();
     const templateId = randomUUID();
     const budgetId = randomUUID();
-    try {
-      await adminClient
-        .from('template')
-        .insert({ id: templateId, user_id: otherId, name: 'other e2e' });
-      const { error: budgetError } = await adminClient
-        .from('monthly_budget')
-        .insert({
-          id: budgetId,
-          user_id: otherId,
-          month: 1,
-          year: 2031,
-          description: 'other e2e',
-          template_id: templateId,
-        });
-      expect(budgetError).toBeNull();
+    await db.insert('template', {
+      id: templateId,
+      user_id: otherId,
+      name: 'other e2e',
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: otherId,
+      month: 1,
+      year: 2031,
+      description: 'other e2e',
+      template_id: templateId,
+    });
 
-      const res = await request(app.getHttpServer())
-        .get(`/api/v1/reconciliation/${budgetId}`)
-        .set('Authorization', `Bearer ${accessToken}`)
-        .set('X-Client-Key', CLIENT_KEY_HEX)
-        .expect(404);
+    const res = await request(app.getHttpServer())
+      .get(`/api/v1/reconciliation/${budgetId}`)
+      .set('Authorization', `Bearer ${user.authUser.accessToken}`)
+      .set('X-Client-Key', CLIENT_KEY_HEX)
+      .expect(404);
 
-      expect(res.body.code).toBe('ERR_RECONCILIATION_BUDGET_NOT_FOUND');
-    } finally {
-      await adminClient.from('monthly_budget').delete().eq('id', budgetId);
-      await adminClient.from('template').delete().eq('id', templateId);
-      await adminClient.auth.admin.deleteUser(otherId);
-    }
+    expect(res.body.code).toBe('ERR_RECONCILIATION_BUDGET_NOT_FOUND');
   }, 30_000);
 });

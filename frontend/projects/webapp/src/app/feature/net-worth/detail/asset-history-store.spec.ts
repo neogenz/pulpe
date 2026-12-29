@@ -1,24 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import type { AssetHistoryResponse } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import {
   HISTORY_ACCOUNT,
   HISTORY_ENTRIES,
   historyResponse,
 } from '@app/testing/net-worth-fixtures';
 import { AssetHistoryStore } from './asset-history-store';
+import { settled } from '@app/testing/settled';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const CURSOR_1 = 'cursor-1';
 const CURSOR_2 = 'cursor-2';
 
 describe('AssetHistoryStore', () => {
-  const cache = createMockDataCache();
   const getHistory$ = vi.fn();
   let store: AssetHistoryStore;
 
@@ -28,14 +25,12 @@ describe('AssetHistoryStore', () => {
       .map((entry) => (entry.type === 'movement' ? entry.name : entry.value));
 
   beforeEach(() => {
-    cache.get.mockReturnValue(null);
     getHistory$.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         AssetHistoryStore,
-        { provide: AssetApi, useValue: { cache, getHistory$ } },
+        { provide: AssetApi, useValue: { getHistory$ } },
       ],
     });
     store = TestBed.inject(AssetHistoryStore);
@@ -44,17 +39,17 @@ describe('AssetHistoryStore', () => {
   async function open(first: AssetHistoryResponse): Promise<void> {
     getHistory$.mockReturnValueOnce(of(first));
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
   }
 
   it('loads nothing before it knows which asset to show', async () => {
-    await settle();
+    await settled();
 
     expect(getHistory$).not.toHaveBeenCalled();
     expect(store.asset()).toBeNull();
   });
 
-  it('CA2, CA3: reads the asset and its first page for the routed id', async () => {
+  it('reads the asset and its first page for the routed id', async () => {
     await open(historyResponse());
 
     expect(getHistory$).toHaveBeenCalledWith(HISTORY_ACCOUNT.id);
@@ -70,7 +65,7 @@ describe('AssetHistoryStore', () => {
     expect(store.hasMore()).toBe(false);
   });
 
-  it('CA11: appends the next pages until the server says there are no more', async () => {
+  it('appends the next pages until the server says there are no more', async () => {
     await open(
       historyResponse({
         entries: HISTORY_ENTRIES.slice(0, 2),
@@ -115,7 +110,7 @@ describe('AssetHistoryStore', () => {
     expect(getHistory$).toHaveBeenCalledTimes(3);
   });
 
-  it('PUL-380: keeps the month-end projection of the first page when a later page loads', async () => {
+  it('keeps the month-end projection of the first page when a later page loads', async () => {
     await open(
       historyResponse({
         monthEndProjection: { month: 11, year: 2026, value: 8_000 },
@@ -138,7 +133,7 @@ describe('AssetHistoryStore', () => {
     expect(store.monthEndProjection()?.value).toBe(8_000);
   });
 
-  it('PUL-380: reads a missing projection as none', async () => {
+  it('reads a missing projection as none', async () => {
     await open(historyResponse());
 
     expect(store.monthEndProjection()).toBeNull();
@@ -158,7 +153,7 @@ describe('AssetHistoryStore', () => {
     expect(getHistory$).toHaveBeenCalledTimes(2);
   });
 
-  it('CA8, CA9: starts again from the new first page when the history moved', async () => {
+  it('starts again from the new first page when the history moved', async () => {
     await open(
       historyResponse({
         entries: HISTORY_ENTRIES.slice(0, 3),
@@ -187,7 +182,7 @@ describe('AssetHistoryStore', () => {
       ),
     );
     store.reload();
-    await settle();
+    await settled();
 
     expect(store.asset()?.latestValue).toBe(9_500);
     expect(names()).toEqual(['Salaire', 'Loyer']);
@@ -204,7 +199,7 @@ describe('AssetHistoryStore', () => {
       of(historyResponse({ entries: [HISTORY_ENTRIES[0]], nextCursor: null })),
     );
     store.reload();
-    await settle();
+    await settled();
     late.next(
       historyResponse({ entries: [HISTORY_ENTRIES[5]], nextCursor: null }),
     );
@@ -231,14 +226,14 @@ describe('AssetHistoryStore', () => {
     expect(store.hasMore()).toBe(false);
   });
 
-  it('CA15: tells an unknown or archived asset apart from a failed load', async () => {
+  it('tells an unknown or archived asset apart from a failed load', async () => {
     getHistory$.mockReturnValueOnce(
       throwError(
         () => new ApiError('Not found', 'ERR_ASSET_NOT_FOUND', 404, undefined),
       ),
     );
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
 
     expect(store.isNotFound()).toBe(true);
     expect(store.asset()).toBeNull();
@@ -251,7 +246,7 @@ describe('AssetHistoryStore', () => {
       ),
     );
     store.setAssetId(HISTORY_ACCOUNT.id);
-    await settle();
+    await settled();
 
     expect(store.isNotFound()).toBe(false);
     expect(store.firstPage.status()).toBe('error');

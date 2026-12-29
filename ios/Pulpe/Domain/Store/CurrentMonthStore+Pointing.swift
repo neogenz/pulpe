@@ -8,9 +8,9 @@ extension CurrentMonthStore {
     func point(_ item: CheckableItem, toasts: ToastManager) async -> Bool {
         let didSucceed: Bool
         switch item {
-        case .transaction(let transaction, _):
+        case .transaction(let transaction):
             didSucceed = await toggleTransaction(transaction)
-        case .budgetLine(let line, _):
+        case .budgetLine(let line):
             didSucceed = await toggleBudgetLine(line)
         }
         if didSucceed {
@@ -40,9 +40,9 @@ extension CurrentMonthStore {
     private func undoPointing(_ item: CheckableItem, toasts: ToastManager) async {
         let didSucceed: Bool
         switch item {
-        case .transaction(let transaction, _):
+        case .transaction(let transaction):
             didSucceed = await toggleTransaction(transaction.toggled())
-        case .budgetLine(let line, _):
+        case .budgetLine(let line):
             didSucceed = await toggleBudgetLine(line.toggled())
         }
         if !didSucceed {

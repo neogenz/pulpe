@@ -1,11 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { tagCreateSchema } from 'pulpe-shared';
-import {
-  TAG_WRITE_PORT,
-  type TagWritePort,
-} from '@modules/tag/domain/ports/tag-write.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateTagUseCase } from '@modules/tag/application/update-tag.use-case';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   tagId: z.uuid().describe('Identifiant du tag à renommer'),
@@ -15,27 +16,24 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class RenameTagTool implements McpTool<Args> {
+export class RenameTagTool implements McpWriteTool<Args> {
   readonly name = 'rename_tag';
   readonly title = 'Renommer un tag';
   readonly description =
     'Renomme un tag. Le nouveau nom s’affiche partout où le tag est posé.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(TAG_WRITE_PORT)
-    private readonly tags: TagWritePort,
-  ) {}
+  constructor(private readonly updateTag: UpdateTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const tag = await this.tags.rename(args.tagId, args.name);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const tag = await this.updateTag.execute(
+      args.tagId,
+      { name: args.name },
+      user,
+    );
     return { text: `Tag renommé (id ${tag.id}) : « ${tag.name} ».` };
   }
 }

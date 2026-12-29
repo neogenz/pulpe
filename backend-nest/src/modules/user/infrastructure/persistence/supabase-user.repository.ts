@@ -1,28 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
+import { accountCurrency } from '@common/utils/account-currency';
+import { resolvePayDayOfMonth } from '@common/utils/pay-day';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
-import {
-  type SupportedCurrency,
-  payDayOfMonthSchema,
-  supportedCurrencySchema,
-  supportedLocaleSchema,
-} from 'pulpe-shared';
+import { supportedLocaleSchema } from 'pulpe-shared';
 import type {
-  UpdateUserProfileInput,
-  UpdateUserSettingsInput,
+  UpdateProfile,
+  UpdateUserSettings,
   UserProfile,
   UserSettings,
 } from '../../domain/user.entity';
-import type { UserRepositoryPort } from '../../domain/ports/user-repository.port';
-
-const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
 
 interface SupabaseUserMetadata {
   firstName?: string;
@@ -37,16 +32,20 @@ interface SupabaseUserMetadata {
 interface SupabaseUserShape {
   id: string;
   email?: string;
-  app_metadata?: unknown;
   user_metadata?: SupabaseUserMetadata;
 }
 
+/**
+ * Reads, and locale writes, use the caller's JWT-scoped client and owner-only
+ * RLS. Profile, budget settings and deletion scheduling write with the service
+ * role, keyed by the authenticated user's id.
+ */
 @Injectable()
-export class SupabaseUserRepository implements UserRepositoryPort {
+export class SupabaseUserRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseUserRepository.name)
+    @InjectPinoLogger(SupabaseUserRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -57,7 +56,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
    */
   async updateProfile(
     userId: string,
-    input: UpdateUserProfileInput,
+    input: UpdateProfile,
   ): Promise<UserProfile> {
     const serviceClient = this.supabaseService.getServiceRoleClient();
     const { data, error } = await serviceClient.auth.admin.updateUserById(
@@ -71,12 +70,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     );
 
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_PROFILE_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateProfile', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_PROFILE_UPDATE_FAILED, error, {
+        operation: 'user.updateProfile',
+      });
     }
 
     return this.#toUserProfile(data.user as SupabaseUserShape);
@@ -92,6 +88,10 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return this.#toUserSettings(user.user_metadata, locale, defaultAccountId);
   }
 
+  /**
+   * The caller's default account, read from its own table without calling
+   * Supabase Auth: every create of a movement may need it.
+   */
   async findDefaultAccountId(): Promise<string | null> {
     const { data, error } = await this.authenticatedProvider.client
       .from('user_default_account')
@@ -100,16 +100,14 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findDefaultAccount' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.findDefaultAccount',
+      });
     }
     return data?.asset_id ?? null;
   }
 
+  /** Every account of the caller, archived ones included, with its side. */
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(
@@ -117,189 +115,109 @@ export class SupabaseUserRepository implements UserRepositoryPort {
         this.authenticatedProvider.user.id,
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findSideAccounts' },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, cause, {
+        operation: 'user.findSideAccounts',
+      });
     }
   }
 
   /**
-   * Legacy budget settings still use user_metadata. Locale is application
-   * data and is upserted through the JWT-scoped client with owner-only RLS.
+   * Pay day and currency live in user_metadata. Locale is application data and
+   * is upserted through the JWT-scoped client with owner-only RLS.
    */
   async updateSettings(
     userId: string,
-    patch: UpdateUserSettingsInput,
+    patch: UpdateUserSettings,
   ): Promise<UserSettings> {
-    const currentUser = await this.#fetchCurrentUser();
-    if (currentUser.id !== userId) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateSettings', userId },
-      );
-    }
-
-    const currentMetadata = currentUser.user_metadata ?? {};
-    let locale = await this.#findLocale(currentUser);
-    let updatedMetadata = currentMetadata;
-    if (
-      patch.payDayOfMonth !== undefined ||
-      patch.currency !== undefined ||
-      patch.showCurrencySelector !== undefined
-    ) {
-      updatedMetadata = await this.#updateLegacySettings(
-        userId,
-        currentMetadata,
-        patch,
-      );
-    }
-
-    if (patch.locale !== undefined) {
-      locale = await this.#upsertLocale(userId, patch.locale);
-    }
-
+    // First, right after the use case checked that the account can be one.
     // Absent = the stored default stays (installed apps never send it).
     const defaultAccountId =
       patch.defaultAccountId === undefined
         ? await this.findDefaultAccountId()
         : await this.#writeDefaultAccount(userId, patch.defaultAccountId);
 
-    return this.#toUserSettings(updatedMetadata, locale, defaultAccountId);
+    const currentUser = await this.#fetchCurrentUser();
+    let locale = await this.#findLocale(currentUser);
+    let metadata = currentUser.user_metadata;
+    if (
+      patch.payDayOfMonth !== undefined ||
+      patch.currency !== undefined ||
+      patch.showCurrencySelector !== undefined
+    ) {
+      metadata = await this.#updateMetadataSettings(userId, patch);
+    }
+
+    if (patch.locale !== undefined) {
+      locale = await this.#upsertLocale(userId, patch.locale);
+    }
+
+    return this.#toUserSettings(metadata, locale, defaultAccountId);
   }
 
-  /**
-   * `null` deletes the row. An id must be an active asset of the caller (RLS
-   * hides the others): archived or foreign is a 404, like the asset routes.
-   */
+  /** `null` deletes the row. */
   async #writeDefaultAccount(
     userId: string,
     assetId: string | null,
   ): Promise<string | null> {
-    const client = this.authenticatedProvider.client;
-    const context = { operation: 'user.updateDefaultAccount', userId };
-
-    if (assetId === null) {
-      const { error } = await client
-        .from('user_default_account')
-        .delete()
-        .eq('user_id', userId);
-      if (error) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-          undefined,
-          context,
-          { cause: error },
-        );
-      }
-      return null;
-    }
-
-    const { data: asset, error: assetError } = await client
-      .from('asset')
-      .select('id')
-      .eq('id', assetId)
-      .eq('user_id', userId)
-      .is('archived_at', null)
-      .maybeSingle();
-    if (assetError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        context,
-        { cause: assetError },
-      );
-    }
-    if (!asset) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id: assetId },
-        context,
-      );
-    }
-
-    const { error } = await client
-      .from('user_default_account')
-      .upsert(
-        { user_id: userId, asset_id: assetId },
-        { onConflict: 'user_id' },
-      );
+    const table = this.authenticatedProvider.client.from(
+      'user_default_account',
+    );
+    const { error } =
+      assetId === null
+        ? await table.delete().eq('user_id', userId)
+        : await table.upsert(
+            { user_id: userId, asset_id: assetId },
+            { onConflict: 'user_id' },
+          );
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        context,
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
+        operation: 'user.updateDefaultAccount',
+      });
     }
     return assetId;
   }
 
-  async #updateLegacySettings(
+  /** Only the keys that change: Supabase Auth merges them into the stored ones. */
+  async #updateMetadataSettings(
     userId: string,
-    current: SupabaseUserMetadata,
-    patch: UpdateUserSettingsInput,
-  ): Promise<SupabaseUserMetadata> {
-    const merged: SupabaseUserMetadata = {
-      ...current,
-      ...(patch.payDayOfMonth !== undefined && {
-        payDayOfMonth: patch.payDayOfMonth,
-      }),
-      ...(patch.currency !== undefined && { currency: patch.currency }),
-      ...(patch.showCurrencySelector !== undefined && {
-        showCurrencySelector: patch.showCurrencySelector,
-      }),
-    };
+    {
+      payDayOfMonth,
+      currency,
+      showCurrencySelector,
+    }: Pick<
+      UpdateUserSettings,
+      'payDayOfMonth' | 'currency' | 'showCurrencySelector'
+    >,
+  ): Promise<SupabaseUserMetadata | undefined> {
     const serviceClient = this.supabaseService.getServiceRoleClient();
     const { data, error } = await serviceClient.auth.admin.updateUserById(
       userId,
-      { user_metadata: merged },
+      { user_metadata: { payDayOfMonth, currency, showCurrencySelector } },
     );
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateSettings', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
+        operation: 'user.updateSettings',
+      });
     }
-    return (data.user as SupabaseUserShape).user_metadata ?? current;
+    return (data.user as SupabaseUserShape).user_metadata;
   }
 
-  /**
-   * Schedule deletion via the service-role admin API. Idempotent: if the user
-   * already has `scheduledDeletionAt`, returns it without writing.
-   */
-  async scheduleDeletion(
-    userId: string,
-  ): Promise<{ scheduledDeletionAt: string; alreadyScheduled: boolean }> {
-    const currentMetadata = this.#normalizeAppMetadata(
-      (await this.#fetchCurrentUser()).app_metadata,
-    );
-    const existing = currentMetadata.scheduledDeletionAt;
-    if (typeof existing === 'string' && existing.length > 0) {
-      return { scheduledDeletionAt: existing, alreadyScheduled: true };
-    }
-
+  /** Supabase Auth merges `app_metadata`: the sign-in providers stay. */
+  async scheduleDeletion(userId: string): Promise<string> {
     const serviceClient = this.supabaseService.getServiceRoleClient();
     const scheduledDeletionAt = new Date().toISOString();
     const { error } = await serviceClient.auth.admin.updateUserById(userId, {
-      app_metadata: { ...currentMetadata, scheduledDeletionAt },
+      app_metadata: { scheduledDeletionAt },
     });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED,
-        undefined,
-        { operation: 'user.scheduleDeletion', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED, error, {
+        operation: 'user.scheduleDeletion',
+        userId,
+      });
     }
 
-    return { scheduledDeletionAt, alreadyScheduled: false };
+    return scheduledDeletionAt;
   }
 
   /**
@@ -314,12 +232,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     );
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED,
-        undefined,
-        { operation: 'user.signOutGlobally' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED, error, {
+        operation: 'user.signOutGlobally',
+      });
     }
   }
 
@@ -328,12 +243,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     const { data, error } = await supabase.auth.getUser();
 
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.fetchCurrentMetadata' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.fetchCurrentMetadata',
+      });
     }
 
     return data.user as SupabaseUserShape;
@@ -347,12 +259,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findLocale' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.findLocale',
+      });
     }
 
     return this.#parseLocale(data?.locale ?? user.user_metadata?.locale);
@@ -369,21 +278,12 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateLocale', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
+        operation: 'user.updateLocale',
+      });
     }
 
     return this.#parseLocale(data.locale);
-  }
-
-  #normalizeAppMetadata(value: unknown): Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
   }
 
   #toUserProfile(user: SupabaseUserShape): UserProfile {
@@ -404,28 +304,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     locale: UserSettings['locale'],
     defaultAccountId: string | null,
   ): UserSettings {
-    const rawPayDay = metadata?.payDayOfMonth;
-    const parsedPayDay = payDayOfMonthSchema.safeParse(rawPayDay);
-    const payDayOfMonth = parsedPayDay.success
-      ? (parsedPayDay.data ?? null)
-      : null;
-
-    const rawCurrency = metadata?.currency;
-    const parsedCurrency = supportedCurrencySchema.safeParse(rawCurrency);
-    const currency = parsedCurrency.success
-      ? parsedCurrency.data
-      : DEFAULT_CURRENCY;
-
-    if (!parsedCurrency.success && rawCurrency !== undefined) {
-      this.logger.warn(
-        { rawCurrency },
-        'Invalid currency in user_metadata, falling back to default',
-      );
-    }
-
     return {
-      payDayOfMonth,
-      currency,
+      payDayOfMonth: resolvePayDayOfMonth(metadata),
+      currency: accountCurrency(metadata?.currency, this.logger),
       showCurrencySelector: metadata?.showCurrencySelector === true,
       ...(locale !== undefined && { locale }),
       defaultAccountId,

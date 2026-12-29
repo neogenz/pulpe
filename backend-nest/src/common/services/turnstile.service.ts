@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { isProductionLike } from '@config/environment';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { isProductionLikeConfig } from '@config/environment';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { sanitizeLogTechnicalValue } from '@common/utils/log-anonymization';
 
 interface TurnstileVerifyResponse {
@@ -23,21 +24,20 @@ export class TurnstileService {
   private readonly skipVerification: boolean;
 
   constructor(
-    @InjectInfoLogger(TurnstileService.name)
+    @InjectPinoLogger(TurnstileService.name)
     private readonly logger: InfoLogger,
     private readonly configService: ConfigService,
   ) {
     this.secretKey = this.configService.get<string>('TURNSTILE_SECRET_KEY', '');
-    const nodeEnv = this.configService.get('NODE_ENV');
-    const railwayEnvironmentName = this.configService.get(
-      'RAILWAY_ENVIRONMENT_NAME',
-    );
 
     // Skip verification in non-production environments (local, test, development)
-    this.skipVerification = !isProductionLike(nodeEnv, railwayEnvironmentName);
+    this.skipVerification = !isProductionLikeConfig(this.configService);
 
     if (this.skipVerification) {
-      this.logger.debug({ nodeEnv }, 'Turnstile verification disabled');
+      this.logger.debug(
+        { nodeEnv: this.configService.get('NODE_ENV') },
+        'Turnstile verification disabled',
+      );
     }
   }
 
@@ -70,11 +70,6 @@ export class TurnstileService {
         'Empty Turnstile token accepted (rate-limited endpoint)',
       );
       return true;
-    }
-
-    if (!this.secretKey) {
-      this.logger.warn({}, 'TURNSTILE_SECRET_KEY not configured');
-      return false;
     }
 
     return this.verifyWithCloudflare(token, ip);

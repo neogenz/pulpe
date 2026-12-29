@@ -1,26 +1,20 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-} from '@angular/core';
-import { DatePipe, NgClass } from '@angular/common';
+import { Component, computed, inject, input } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type SavingsGoal, type SavingsGoalStatus } from 'pulpe-shared';
+import { type SavingsGoal } from 'pulpe-shared';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 @Component({
   selector: 'pulpe-savings-goal-card',
   imports: [
     DatePipe,
-    NgClass,
     MatCardModule,
     MatIconModule,
     RouterLink,
@@ -48,7 +42,7 @@ import { Amount } from '@ui/amount/amount';
             @if (!isActive()) {
               <span
                 class="shrink-0 rounded-full px-2.5 py-1 text-label-small font-medium"
-                [ngClass]="
+                [class]="
                   isCompleted()
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container-high text-on-surface-variant'
@@ -149,7 +143,6 @@ import { Amount } from '@ui/amount/amount';
       height: 100%;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsGoalCard {
   readonly #settings = inject(UserSettingsStore);
@@ -162,22 +155,11 @@ export class SavingsGoalCard {
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
 
-  protected readonly statusLabelKey = computed(() =>
-    statusLabelKeyFor(this.goal().status),
+  protected readonly statusLabelKey = computed(
+    () => SAVINGS_GOAL_STATUS_LABEL_KEYS[this.goal().status],
   );
   protected readonly isActive = computed(() => this.goal().status === 'ACTIVE');
   protected readonly isCompleted = computed(
     () => this.goal().status === 'COMPLETED',
   );
-}
-
-function statusLabelKeyFor(status: SavingsGoalStatus): string {
-  switch (status) {
-    case 'COMPLETED':
-      return 'savingsGoals.statusCompleted';
-    case 'PAUSED':
-      return 'savingsGoals.statusPaused';
-    default:
-      return 'savingsGoals.statusActive';
-  }
 }

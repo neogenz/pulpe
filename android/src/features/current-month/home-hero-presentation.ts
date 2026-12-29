@@ -1,6 +1,6 @@
 import type { BalanceTrajectory, SupportedCurrency } from "pulpe-shared";
-import type { TranslateOptions } from "i18n-js";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
 
@@ -15,8 +15,6 @@ import type { TrendedTrajectory } from "./current-month-view-model";
  * view is a sentence no test can read.
  */
 export type HeroVerdict = "gain" | "overrun" | "onPlan";
-type Translate = (key: string, options?: TranslateOptions) => string;
-
 export interface HeroPresentation {
   plannedBalance: number;
   estimatedBalance: number;

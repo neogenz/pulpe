@@ -1,14 +1,4 @@
-import type {
-  DemoSeededBudget,
-  DemoSeededBudgetLine,
-  DemoTransactionSeed,
-} from './demo.entity';
-import {
-  isClosedMonth,
-  templateKeyForMonth,
-  utcMidnight,
-} from './demo-seed.builders';
-import type { DemoTemplateKey } from './demo.constants';
+import type { DemoTemplateKey } from './demo-templates';
 
 interface MonthTransactionSpec {
   day: number;
@@ -23,7 +13,7 @@ interface MonthTransactionSpec {
  * each one consumes, and it must exist in the template it is filed under: a
  * themed month whose actuals named standard envelopes showed a budget with
  * nothing consumed at all — the very emptiness the demo exists to disprove.
- * `demo-template-specs.spec.ts` holds the two sides together.
+ * `demo-rows.spec.ts` holds the two sides together.
  *
  * The month in progress only keeps the actuals whose day has already elapsed,
  * so every set opens on the 1st: a prospect landing on the 2nd must still see a
@@ -126,61 +116,3 @@ export const MONTH_TRANSACTION_SPECS: Record<
     },
   ],
 };
-
-export function buildTransactionSeeds(
-  budgets: DemoSeededBudget[],
-  budgetLines: DemoSeededBudgetLine[],
-  currentDate: Date,
-): DemoTransactionSeed[] {
-  const envelopesByBudget = new Map<string, DemoSeededBudgetLine[]>();
-  for (const line of budgetLines) {
-    const existing = envelopesByBudget.get(line.budgetId);
-    if (existing) existing.push(line);
-    else envelopesByBudget.set(line.budgetId, [line]);
-  }
-
-  return budgets.flatMap((budget) =>
-    buildMonthTransactions(
-      budget,
-      envelopesByBudget.get(budget.id) ?? [],
-      currentDate,
-    ),
-  );
-}
-
-function buildMonthTransactions(
-  budget: DemoSeededBudget,
-  envelopes: DemoSeededBudgetLine[],
-  currentDate: Date,
-): DemoTransactionSeed[] {
-  const isClosed = isClosedMonth(budget, currentDate);
-  const specs = MONTH_TRANSACTION_SPECS[templateKeyForMonth(budget.month)];
-
-  /**
-   * A day is admitted by the very instant it will be stamped with, so a réel is
-   * never dated ahead of the clock that seeded it. Gating on the local calendar
-   * instead would let the seeding server's own midnight through hours before
-   * the stamped one, and months still ahead never clear the test at all.
-   */
-  return specs
-    .map((spec) => ({
-      spec,
-      stamp: utcMidnight(budget.year, budget.month, spec.day),
-    }))
-    .filter(({ stamp }) => stamp <= currentDate)
-    .map(({ spec, stamp }) => {
-      const transactionDate = stamp.toISOString();
-
-      return {
-        budgetId: budget.id,
-        budgetLineId:
-          envelopes.find((line) => line.name === spec.envelopeName)?.id ?? null,
-        name: spec.name,
-        amount: spec.amount,
-        kind: 'expense',
-        tagName: spec.tagName,
-        transactionDate,
-        checkedAt: isClosed ? transactionDate : null,
-      };
-    });
-}

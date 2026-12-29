@@ -25,7 +25,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
   async findById(id: string): Promise<BudgetLine> {
     const { data } = await this.supabaseProvider.client.from('budget_line').select('*').eq('id', id).single();
     const dek = await this.getDek();
-    return this.toEntity(data, dek); // amount is `number` here
+    return toBudgetLine(this.encryption.decryptRowAmountFields(data, dek)); // amount is `number` here
   }
 }
 ```
@@ -38,7 +38,7 @@ Use cases inject only the repository port; they no longer inject `ENCRYPTION_POR
 - Positive: use case tests stop mocking encryption. They mock the repo port.
 - Positive: a future cipher migration touches repos only.
 - Negative: repositories grow (typically +50-100 LOC for the decrypt/encrypt helpers). Trade-off accepted; concentrated complexity > scattered complexity.
-- Negative: the `BudgetLine` entity type uses `number` for amounts, which differs from the raw DB row. Mappers in `infrastructure/mappers/` convert entities to API DTOs at the controller boundary.
+- The entity uses `number` for amounts, which differs from the raw DB row. It is the API type of `pulpe-shared`, so the controller returns it without a mapper (amended 2026-12-24). A table read by several repositories has one decoder, in `src/common/utils/row-decoders.ts`; the decryption call stays in the repository.
 
 ## Alternatives considered
 
@@ -50,3 +50,4 @@ Use cases inject only the repository port; they no longer inject `ENCRYPTION_POR
 
 - `backend-nest/src/modules/budget-line/infrastructure/persistence/supabase-budget-line.repository.ts`
 - ADR-0008 (encryption decomposition), ADR-0009 (lint enforcement removed the carve-out)
+- ADR-0020 (the repository class is its own injection token)

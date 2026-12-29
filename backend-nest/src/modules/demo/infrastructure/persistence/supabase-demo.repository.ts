@@ -1,443 +1,150 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type {
-  DemoBudgetLineSeed,
-  DemoBudgetSeed,
-  DemoSavingsGoalSeed,
-  DemoSeededBudget,
-  DemoSeededBudgetLine,
-  DemoSeededSavingsGoal,
-  DemoSeededTemplate,
-  DemoSeededTemplateLine,
-  DemoTemplateLineSeed,
-  DemoTemplateSeed,
-  DemoTransactionSeed,
-} from '../../domain/demo.entity';
-import type {
-  DemoRepositoryPort,
-  DemoTemplateIds,
-} from '../../domain/ports/demo-repository.port';
-import type { Tables, TablesInsert } from '../../../../types/database.types';
-import {
-  getHolidayMonthLines,
-  getSavingsMonthLines,
-  getStandardMonthLines,
-  getVacationMonthLines,
-} from './demo-template-specs';
-
-type TemplateInsert = Omit<
-  TablesInsert<'template'>,
-  'id' | 'created_at' | 'updated_at'
->;
-type TemplateLineInsert = Omit<
-  TablesInsert<'template_line'>,
-  'id' | 'created_at' | 'updated_at'
->;
-type BudgetInsert = Omit<
-  TablesInsert<'monthly_budget'>,
-  'id' | 'created_at' | 'updated_at'
->;
-type BudgetLineInsert = Omit<
-  TablesInsert<'budget_line'>,
-  'id' | 'created_at' | 'updated_at'
->;
-type TransactionInsert = Omit<
-  TablesInsert<'transaction'>,
-  'id' | 'created_at' | 'updated_at'
->;
-/** `created_at` stays writable here: the seed backdates it onto the plan. */
-type SavingsGoalInsert = Omit<
-  TablesInsert<'savings_goal'>,
-  'id' | 'updated_at'
->;
-
-type TemplateLineRow = Tables<'template_line'>;
-type BudgetLineRow = Tables<'budget_line'>;
+} from '@modules/encryption/domain/ports/encryption.port';
+import type { DemoRows } from '../../domain/demo-rows';
 
 @Injectable()
-export class SupabaseDemoRepository implements DemoRepositoryPort {
+export class SupabaseDemoRepository {
   constructor(
+    private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
-  async insertTemplates(
-    templates: DemoTemplateSeed[],
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<DemoSeededTemplate[]> {
-    const rows: TemplateInsert[] = templates.map((t) => ({
-      user_id: t.userId,
-      name: t.name,
-      description: t.description,
-      is_default: t.isDefault,
-    }));
-
-    const { data, error } = await supabase
-      .from('template')
-      .insert(rows)
-      .select();
-
-    return this.insertedRowsOrThrow(data, error, 'insertDemoTemplates').map(
-      (row) => ({ id: row.id }),
-    );
-  }
-
-  async insertCanonicalTemplateLines(
-    templateIds: DemoTemplateIds,
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<DemoSeededTemplateLine[]> {
-    const seeds: DemoTemplateLineSeed[] = [
-      ...getStandardMonthLines(templateIds.standardId),
-      ...getVacationMonthLines(templateIds.vacationId),
-      ...getSavingsMonthLines(templateIds.savingsId),
-      ...getHolidayMonthLines(templateIds.holidayId),
-    ];
-
-    if (seeds.length === 0) return [];
-
-    const dek = await this.getDemoDek(userId);
-
-    const rows: TemplateLineInsert[] = seeds.map((seed) => ({
-      template_id: seed.templateId,
-      name: seed.name,
-      amount: this.encryption.encryptAmount(seed.amount, dek),
-      kind: seed.kind,
-      recurrence: seed.recurrence,
-      description: seed.description,
-      original_amount: null,
-      original_currency: null,
-      target_currency: null,
-      exchange_rate: null,
-    }));
-
-    const { data, error } = await supabase
-      .from('template_line')
-      .insert(rows)
-      .select();
-
-    return this.insertedRowsOrThrow(data, error, 'insertDemoTemplateLines').map(
-      (row) => this.toSeededTemplateLine(row, dek),
-    );
-  }
-
-  async insertBudgets(
-    budgets: DemoBudgetSeed[],
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<DemoSeededBudget[]> {
-    const rows: BudgetInsert[] = budgets.map((b) => ({
-      user_id: b.userId,
-      month: b.month,
-      year: b.year,
-      description: b.description,
-      template_id: b.templateId,
-      ending_balance: null,
-    }));
-
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .insert(rows)
-      .select();
-
-    return this.insertedRowsOrThrow(data, error, 'insertDemoBudgets').map(
-      (row) => ({
-        id: row.id,
-        month: row.month,
-        year: row.year,
-        templateId: row.template_id,
-      }),
-    );
-  }
-
-  async insertBudgetLines(
-    lines: DemoBudgetLineSeed[],
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<DemoSeededBudgetLine[]> {
-    if (lines.length === 0) return [];
-
-    const dek = await this.getDemoDek(userId);
-
-    const rows: BudgetLineInsert[] = lines.map((line) => ({
-      budget_id: line.budgetId,
-      template_line_id: line.templateLineId,
+  /** Writes with the client of the demo session, which owns every row. */
+  async insertAll(userId: string, rows: DemoRows): Promise<void> {
+    const supabase = this.supabaseProvider.client;
+    const dek = await this.encryption.ensureDemoUserDEK(userId);
+    const encrypt = (amount: number) =>
+      this.encryption.encryptAmount(amount, dek);
+    // Everything is encrypted before the first write: another request may wipe
+    // the shared key during an await.
+    const templateLines = rows.templateLines.map((line) => ({
+      ...line,
+      amount: encrypt(line.amount),
       savings_goal_id: null,
-      name: line.name,
-      amount: this.encryption.encryptAmount(line.amount, dek),
-      kind: line.kind,
-      recurrence: line.recurrence,
-      is_manually_adjusted: false,
-      checked_at: line.checkedAt,
-      spread_group_id: line.spreadGroupId,
-      original_amount: null,
-      original_currency: null,
-      target_currency: null,
-      exchange_rate: null,
+    }));
+    const budgetLines = rows.budgetLines.map((line) => ({
+      ...line,
+      amount: encrypt(line.amount),
+      savings_goal_id: null,
+    }));
+    const transactions = rows.transactions.map((transaction) => ({
+      ...transaction,
+      amount: encrypt(transaction.amount),
+    }));
+    const savingsGoals = rows.savingsGoals.map((goal) => ({
+      ...goal,
+      target_amount: encrypt(goal.target_amount),
+      initial_amount: encrypt(goal.initial_amount),
     }));
 
-    const { data, error } = await supabase
-      .from('budget_line')
-      .insert(rows)
-      .select();
-
-    return this.insertedRowsOrThrow(data, error, 'insertDemoBudgetLines').map(
-      (row) => this.toSeededBudgetLine(row),
+    await insertedRows(
+      supabase.from('template').insert(rows.templates).select('id'),
+      'insertDemoTemplates',
     );
+    await insertedRows(
+      supabase.from('template_line').insert(templateLines).select('id'),
+      'insertDemoTemplateLines',
+    );
+    await insertedRows(
+      supabase.from('monthly_budget').insert(rows.budgets).select('id'),
+      'insertDemoBudgets',
+    );
+    await insertedRows(
+      supabase.from('budget_line').insert(budgetLines).select('id'),
+      'insertDemoBudgetLines',
+    );
+    await insertedRows(
+      supabase.from('transaction').insert(transactions).select('id'),
+      'insertDemoTransactions',
+    );
+    await this.#tagTransactions(userId, rows.transactionTags);
+
+    // Goals and their links come last: when one is refused, the months stay.
+    await insertedRows(
+      supabase.from('savings_goal').insert(savingsGoals).select('id'),
+      'insertDemoSavingsGoals',
+    );
+    for (const goal of rows.savingsGoals) {
+      for (const [table, lines, operation] of [
+        ['budget_line', rows.budgetLines, 'linkDemoBudgetLinesToSavingsGoal'],
+        [
+          'template_line',
+          rows.templateLines,
+          'linkDemoTemplateLinesToSavingsGoal',
+        ],
+      ] as const) {
+        const ids = lines
+          .filter((line) => line.savings_goal_id === goal.id)
+          .map((line) => line.id);
+        if (!ids.length) continue;
+        const { error } = await supabase
+          .from(table)
+          .update({ savings_goal_id: goal.id })
+          .in('id', ids);
+        if (error) throw seedFailed(error, operation);
+      }
+    }
   }
 
-  async insertTransactions(
-    transactions: DemoTransactionSeed[],
+  async #tagTransactions(
     userId: string,
-    supabase: AuthenticatedSupabaseClient,
+    transactionTags: DemoRows['transactionTags'],
   ): Promise<void> {
-    if (transactions.length === 0) return;
-
-    const dek = await this.getDemoDek(userId);
-
-    const rows: TransactionInsert[] = transactions.map((tx) => ({
-      budget_id: tx.budgetId,
-      budget_line_id: tx.budgetLineId,
-      name: tx.name,
-      amount: this.encryption.encryptAmount(tx.amount, dek),
-      kind: tx.kind,
-      transaction_date: tx.transactionDate,
-      checked_at: tx.checkedAt,
-      original_amount: null,
-      original_currency: null,
-      target_currency: null,
-      exchange_rate: null,
-    }));
-
-    const { data: insertedRows, error } = await supabase
-      .from('transaction')
-      .insert(rows)
-      .select('id');
-
-    await this.linkTransactionTags(
-      transactions,
-      this.insertedRowsOrThrow(
-        insertedRows,
-        error,
-        'insertDemoTransactions',
-      ).map((row) => row.id),
-      userId,
-      supabase,
-    );
-  }
-
-  /** Seeds demo tags from seed tagNames and links them (PUL-18 showcase). */
-  private async linkTransactionTags(
-    transactions: DemoTransactionSeed[],
-    insertedIds: string[],
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<void> {
-    const tagNames = [...new Set(transactions.map((tx) => tx.tagName))];
-    const tagKey = (name: string): string =>
-      name.normalize('NFC').toLowerCase();
-
-    // PostgREST cannot filter on the lower+NFC expression used by the unique
-    // index, so compare the user's tags with the same canonical key locally.
+    const supabase = this.supabaseProvider.client;
+    // PostgREST cannot filter on the lower+NFC expression of the unique index,
+    // so the user's tags are compared here with the same key.
+    const tagKey = (name: string) => name.normalize('NFC').toLowerCase();
     const { data: existingTags, error: fetchError } = await supabase
       .from('tag')
       .select('id, name')
       .eq('user_id', userId);
+    if (fetchError) throw seedFailed(fetchError, 'fetchDemoTags');
 
-    if (fetchError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'fetchDemoTags', supabaseError: fetchError },
-        { cause: fetchError },
-      );
-    }
-
-    const tagIdByName = new Map(
-      (existingTags ?? []).map((tag) => [tagKey(tag.name), tag.id]),
+    const tagIds = new Map(
+      existingTags?.map((tag) => [tagKey(tag.name), tag.id]),
     );
-    const missingNames = tagNames.filter(
-      (name) => !tagIdByName.has(tagKey(name)),
-    );
-
-    if (missingNames.length) {
-      const { data: createdTags, error: tagError } = await supabase
-        .from('tag')
-        .insert(missingNames.map((name) => ({ user_id: userId, name })))
-        .select('id, name');
-
-      for (const tag of this.insertedRowsOrThrow(
-        createdTags,
-        tagError,
+    const missing = [
+      ...new Set(transactionTags.map(({ tagName }) => tagName)),
+    ].filter((name) => !tagIds.has(tagKey(name)));
+    if (missing.length) {
+      const created = await insertedRows(
+        supabase
+          .from('tag')
+          .insert(missing.map((name) => ({ user_id: userId, name })))
+          .select('id, name'),
         'insertDemoTags',
-      )) {
-        tagIdByName.set(tagKey(tag.name), tag.id);
-      }
-    }
-    const links = transactions.flatMap((tx, index) => {
-      const tagId = tagIdByName.get(tagKey(tx.tagName));
-      return tagId
-        ? [{ transaction_id: insertedIds[index], tag_id: tagId }]
-        : [];
-    });
-
-    if (!links.length) return;
-
-    const { error: linkError } = await supabase
-      .from('transaction_tag')
-      .insert(links);
-
-    if (linkError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'linkDemoTransactionTags', supabaseError: linkError },
-        { cause: linkError },
       );
+      for (const tag of created) tagIds.set(tagKey(tag.name), tag.id);
     }
-  }
 
-  async insertSavingsGoals(
-    goals: DemoSavingsGoalSeed[],
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<DemoSeededSavingsGoal[]> {
-    if (goals.length === 0) return [];
-
-    const dek = await this.getDemoDek(userId);
-
-    // `created_at` is backdated onto the plan's start. Progress anchors its
-    // history on `max(createdAt, startDate)`, so a goal created now would
-    // discard every backfilled contribution and show the initial amount alone
-    // next to a list of contributions it claims not to count.
-    const rows: SavingsGoalInsert[] = goals.map((goal) => ({
-      user_id: goal.userId,
-      created_at: goal.startDate ?? undefined,
-      name: goal.name,
-      target_amount: this.encryption.encryptAmount(goal.targetAmount, dek),
-      initial_amount: this.encryption.encryptAmount(goal.initialAmount, dek),
-      original_target_amount: null,
-      status: goal.status,
-      start_date: goal.startDate,
-      target_date: goal.targetDate,
-      original_currency: null,
-      target_currency: null,
-      exchange_rate: null,
-    }));
-
-    const { data, error } = await supabase
-      .from('savings_goal')
-      .insert(rows)
-      .select();
-
-    return this.insertedRowsOrThrow(data, error, 'insertDemoSavingsGoals').map(
-      (row) => ({ id: row.id, name: row.name }),
+    const { error } = await supabase.from('transaction_tag').insert(
+      transactionTags.map(({ transactionId, tagName }) => ({
+        transaction_id: transactionId,
+        tag_id: tagIds.get(tagKey(tagName))!,
+      })),
     );
+    if (error) throw seedFailed(error, 'linkDemoTransactionTags');
   }
+}
 
-  async linkBudgetLinesToSavingsGoal(
-    budgetLineIds: string[],
-    savingsGoalId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<void> {
-    if (budgetLineIds.length === 0) return;
+const seedFailed = (error: unknown, operation: string) =>
+  queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, error, { operation });
 
-    const { error } = await supabase
-      .from('budget_line')
-      .update({ savings_goal_id: savingsGoalId })
-      .in('id', budgetLineIds);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'linkDemoBudgetLinesToSavingsGoal', supabaseError: error },
-        { cause: error },
-      );
-    }
-  }
-
-  async linkTemplateLinesToSavingsGoal(
-    templateLineIds: string[],
-    savingsGoalId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<void> {
-    if (templateLineIds.length === 0) return;
-
-    const { error } = await supabase
-      .from('template_line')
-      .update({ savings_goal_id: savingsGoalId })
-      .in('id', templateLineIds);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'linkDemoTemplateLinesToSavingsGoal',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-  }
-
-  /**
-   * The rows an insert claims to have written, or nothing at all.
-   *
-   * An errorless null is a real answer, not a typing artefact: postgrest-js
-   * turns a bodyless 404 into a 204 and leaves both fields null. Every seed
-   * step keys off the rows the one before it returned, so reading that as an
-   * empty list would carry on and build the blank demo this module exists to
-   * prevent — the failure has to stop here, where it can still name itself.
-   */
-  private insertedRowsOrThrow<T>(
-    data: T[] | null,
-    error: unknown,
-    operation: string,
-  ): T[] {
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation, supabaseError: error },
-        { cause: error ?? undefined },
-      );
-    }
-
-    return data;
-  }
-
-  private async getDemoDek(userId: string): Promise<Buffer> {
-    return this.encryption.ensureDemoUserDEK(userId);
-  }
-
-  private toSeededBudgetLine(row: BudgetLineRow): DemoSeededBudgetLine {
-    return {
-      id: row.id,
-      budgetId: row.budget_id,
-      name: row.name,
-      kind: row.kind,
-    };
-  }
-
-  private toSeededTemplateLine(
-    row: TemplateLineRow,
-    dek: Buffer,
-  ): DemoSeededTemplateLine {
-    return {
-      id: row.id,
-      templateId: row.template_id,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      kind: row.kind,
-      recurrence: row.recurrence,
-    };
-  }
+/**
+ * postgrest-js turns a bodyless 404 into a 204 with neither rows nor error:
+ * going on would build the blank demo this module exists to prevent.
+ */
+async function insertedRows<T>(
+  insert: PromiseLike<{ data: T[] | null; error: unknown }>,
+  operation: string,
+): Promise<T[]> {
+  const { data, error } = await insert;
+  if (error || !data) throw seedFailed(error, operation);
+  return data;
 }

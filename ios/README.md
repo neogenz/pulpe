@@ -1,7 +1,7 @@
 # Pulpe iOS
 
 Application SwiftUI native, cible iOS 18+, avec concurrence stricte, WidgetKit, Supabase
-Auth, PostHog et Lottie. Les API iOS 26 restent protégées par `#available`.
+Auth et PostHog. Les API iOS 26 restent protégées par `#available`.
 
 ## Installation
 
@@ -9,7 +9,7 @@ Prérequis : Xcode, XcodeGen et un simulateur iOS compatible.
 
 ```bash
 cd ios
-xcodegen generate
+xcodegen generate --use-cache
 open Pulpe.xcodeproj
 ```
 
@@ -51,5 +51,4 @@ le même commit.
 
 - [Design iOS](DESIGN.md)
 - [Machine d'état d'authentification](docs/auth-state-machine.md)
-- [Extension du flux d'authentification](docs/auth-flow-extension-guide.md)
 - [Configuration](Config/README.md)

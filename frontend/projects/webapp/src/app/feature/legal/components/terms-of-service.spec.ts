@@ -1,10 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import TermsOfServiceComponent from './terms-of-service';
+import TermsOfService from './terms-of-service';
 
 /* eslint-disable boundaries/no-unknown -- JSON assets, not layer imports */
 import en from '../../../../../public/i18n/en.json';
@@ -51,7 +50,7 @@ const cases = [
   ],
 ] as const;
 
-describe('TermsOfServiceComponent', () => {
+describe('TermsOfService', () => {
   it.each(cases)(
     'renders the complete %s document',
     async (
@@ -64,16 +63,15 @@ describe('TermsOfServiceComponent', () => {
       assistants,
     ) => {
       TestBed.configureTestingModule({
-        imports: [TermsOfServiceComponent],
+        imports: [TermsOfService],
         providers: [
-          provideZonelessChangeDetection(),
           provideRouter([]),
           ...provideTranslocoForTest({ en, de, it: italian }),
         ],
       });
       TestBed.inject(TranslocoService).setActiveLang(lang);
 
-      const fixture = TestBed.createComponent(TermsOfServiceComponent);
+      const fixture = TestBed.createComponent(TermsOfService);
       fixture.detectChanges();
       await fixture.whenStable();
 

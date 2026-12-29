@@ -1,737 +1,203 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
+import { describe, it, expect } from 'bun:test';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import { fakeEncryption } from '@/test/fake-encryption';
+import { buildDemoRows } from '../../domain/demo-rows';
 import { SupabaseDemoRepository } from './supabase-demo.repository';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
 
-function createMockSupabase(
-  fromFn: (table: string) => unknown,
-): AuthenticatedSupabaseClient {
-  return { from: fromFn } as unknown as AuthenticatedSupabaseClient;
+type Row = Record<string, unknown>;
+type Answer = { data: Row[] | null; error: object | null };
+
+/** Records every write; `refusals` replaces the answer of a step such as `insert savings_goal`. */
+function setup({
+  tags = [],
+  refusals = {},
+}: { tags?: Row[]; refusals?: Record<string, Answer> } = {}) {
+  const rows = buildDemoRows('user-1', new Date(2026, 5, 15, 12));
+  const steps: string[] = [];
+  const written: Record<string, Row[]> = {};
+  const links: { table: string; values: Row; ids: string[] }[] = [];
+  const owners: unknown[][] = [];
+  const answerTo = (step: string, data: Row[]): Answer => {
+    steps.push(step);
+    return refusals[step] ?? { data, error: null };
+  };
+  const supabase = {
+    from: (table: string) => ({
+      insert: (inserted: Row[]) => {
+        written[table] = inserted;
+        const answer = Promise.resolve(
+          answerTo(
+            `insert ${table}`,
+            inserted.map((row, i) => ({ id: `${table}-${i}`, ...row })),
+          ),
+        );
+        return Object.assign(answer, { select: () => answer });
+      },
+      select: () => ({
+        eq: async (...filter: unknown[]) => {
+          owners.push(filter);
+          return answerTo(`select ${table}`, tags);
+        },
+      }),
+      update: (values: Row) => ({
+        in: async (_column: string, ids: string[]) => {
+          links.push({ table, values, ids });
+          return answerTo(`update ${table}`, []);
+        },
+      }),
+    }),
+  };
+  const repo = new SupabaseDemoRepository(
+    { client: supabase } as unknown as AuthenticatedSupabaseProvider,
+    fakeEncryption({
+      ensureDemoUserDEK: async () => Buffer.alloc(32),
+      encryptAmount: (amount: number) => {
+        if (steps.length) throw new Error('encrypted after an await');
+        return `enc-${amount}`;
+      },
+    }),
+  );
+  const seed = () => repo.insertAll('user-1', rows);
+  return { rows, steps, written, links, owners, seed };
 }
 
-function buildMockEncryption(): EncryptionPort {
-  return {
-    ensureUserDEK: async () => Buffer.alloc(32),
-    ensureDemoUserDEK: async () => Buffer.alloc(32),
-    getUserDEK: async () => Buffer.alloc(32),
-    encryptAmount: (n: number) => `enc-${n}`,
-    decryptAmount: (s: string) => Number(s.replace('enc-', '')),
-    tryDecryptAmount: (s: string | null, _dek: Buffer, fallback: unknown) => {
-      if (!s) return fallback as number;
-      return Number(s.replace('enc-', ''));
-    },
-    decryptRowAmountFields: (row: unknown) =>
-      ({ ...(row as object), amount: 0, original_amount: null }) as unknown,
-    prepareAmountData: async (n: number) => ({ amount: `enc-${n}` }),
-    prepareAmountsData: async (amounts: number[]) =>
-      amounts.map((n) => ({ amount: `enc-${n}` })),
-    encryptOptionalAmount: async () => null,
-  } as unknown as EncryptionPort;
-}
+const MONTHS = [
+  'insert template',
+  'insert template_line',
+  'insert monthly_budget',
+  'insert budget_line',
+  'insert transaction',
+  'select tag',
+  'insert tag',
+  'insert transaction_tag',
+];
+const GOALS = [
+  'insert savings_goal',
+  'update budget_line',
+  'update budget_line',
+  'update template_line',
+];
 
 describe('SupabaseDemoRepository', () => {
-  let repo: SupabaseDemoRepository;
-  let encryption: EncryptionPort;
+  it('writes the parents first and the goals last', async () => {
+    const { steps, seed } = setup();
 
-  beforeEach(() => {
-    encryption = buildMockEncryption();
-    repo = new SupabaseDemoRepository(encryption);
+    await seed();
+
+    expect(steps).toEqual([...MONTHS, ...GOALS]);
   });
 
-  describe('insertTemplates', () => {
-    it('should map seeds to row inserts and return seeded ids', async () => {
-      const captured: unknown[] = [];
-      const supabase = createMockSupabase(() => ({
-        insert: (rows: unknown) => {
-          captured.push(rows);
-          return {
-            select: jest.fn().mockResolvedValue({
-              data: [{ id: 'tpl-1' }, { id: 'tpl-2' }],
-              error: null,
-            }),
-          };
-        },
-      }));
+  it('encrypts every amount before the first write and leaves the rest as built', async () => {
+    const { rows, written, seed } = setup();
 
-      const result = await repo.insertTemplates(
-        [
-          {
-            userId: 'user-1',
-            name: 'Standard',
-            description: 'desc',
-            isDefault: true,
-          },
-          {
-            userId: 'user-1',
-            name: 'Vacation',
-            description: 'desc2',
-            isDefault: false,
-          },
-        ],
-        supabase,
-      );
+    await seed();
 
-      expect(result).toEqual([{ id: 'tpl-1' }, { id: 'tpl-2' }]);
-      expect(captured[0]).toMatchObject([
-        { user_id: 'user-1', name: 'Standard', is_default: true },
-        { user_id: 'user-1', name: 'Vacation', is_default: false },
-      ]);
+    const unlinked = (row: Row & { amount: number }) => ({
+      ...row,
+      amount: `enc-${row.amount}`,
+      savings_goal_id: null,
     });
+    expect(written.template_line).toEqual(rows.templateLines.map(unlinked));
+    expect(written.budget_line).toEqual(rows.budgetLines.map(unlinked));
+    expect(written.transaction).toEqual(
+      rows.transactions.map((tx) => ({ ...tx, amount: `enc-${tx.amount}` })),
+    );
+    expect(written.savings_goal).toEqual(
+      rows.savingsGoals.map((goal) => ({
+        ...goal,
+        target_amount: `enc-${goal.target_amount}`,
+        initial_amount: `enc-${goal.initial_amount}`,
+      })),
+    );
+    expect(written.monthly_budget).toEqual(rows.budgets);
+  });
 
-    it('should throw BusinessException on supabase error', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Connection refused' },
-          }),
-        }),
-      }));
+  it('points the lines at the goal they feed', async () => {
+    const { rows, links, seed } = setup();
 
-      await expect(
-        repo.insertTemplates(
-          [
-            {
-              userId: 'user-1',
-              name: 'Standard',
-              description: '',
-              isDefault: true,
-            },
-          ],
-          supabase,
+    await seed();
+
+    for (const [table, lines] of [
+      ['budget_line', rows.budgetLines],
+      ['template_line', rows.templateLines],
+    ] as const) {
+      const linked = links
+        .filter((link) => link.table === table)
+        .flatMap(({ values, ids }) =>
+          ids.map((id) => [id, values.savings_goal_id]),
+        );
+      expect(new Map(linked as [string, unknown][])).toEqual(
+        new Map(
+          lines
+            .filter((line) => line.savings_goal_id)
+            .map((line) => [line.id, line.savings_goal_id]),
         ),
-      ).rejects.toThrow(BusinessException);
-    });
-  });
-
-  describe('insertCanonicalTemplateLines', () => {
-    it('should encrypt amounts and decrypt them back on the seeded result', async () => {
-      const inserted: unknown[] = [];
-      const supabase = createMockSupabase(() => ({
-        insert: (rows: unknown) => {
-          inserted.push(rows);
-          const insertedRows = rows as Array<{
-            template_id: string;
-            name: string;
-            amount: string;
-            kind: 'income' | 'expense' | 'saving';
-            recurrence: 'fixed' | 'one_off';
-          }>;
-          return {
-            select: jest.fn().mockResolvedValue({
-              data: insertedRows.map((r, i) => ({
-                ...r,
-                id: `tl-${i}`,
-              })),
-              error: null,
-            }),
-          };
-        },
-      }));
-
-      const result = await repo.insertCanonicalTemplateLines(
-        {
-          standardId: 'tpl-1',
-          vacationId: 'tpl-2',
-          savingsId: 'tpl-3',
-          holidayId: 'tpl-4',
-        },
-        'user-1',
-        supabase,
       );
-
-      expect(result.length).toBeGreaterThan(0);
-      for (const line of result) {
-        expect(typeof line.amount).toBe('number');
-        expect(line.amount).toBeGreaterThan(0);
-      }
-
-      const insertedFlat = inserted[0] as Array<{ amount: string }>;
-      for (const row of insertedFlat) {
-        expect(row.amount).toMatch(/^enc-/);
-      }
-    });
-  });
-
-  describe('insertBudgets', () => {
-    it('should map seeds to row inserts and return seeded ids', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({
-            data: [
-              {
-                id: 'b-1',
-                month: 5,
-                year: 2026,
-                template_id: 'tpl-1',
-              },
-            ],
-            error: null,
-          }),
-        }),
-      }));
-
-      const result = await repo.insertBudgets(
-        [
-          {
-            userId: 'user-1',
-            month: 5,
-            year: 2026,
-            description: 'May',
-            templateId: 'tpl-1',
-          },
-        ],
-        supabase,
-      );
-
-      expect(result).toEqual([
-        { id: 'b-1', month: 5, year: 2026, templateId: 'tpl-1' },
-      ]);
-    });
-  });
-
-  describe('insertBudgetLines', () => {
-    function createBudgetLineSupabase(captured: unknown[]) {
-      return createMockSupabase(() => ({
-        insert: (rows: unknown) => {
-          captured.push(rows);
-          const insertedRows = rows as Array<Record<string, unknown>>;
-          return {
-            select: jest.fn().mockResolvedValue({
-              data: insertedRows.map((r, i) => ({ ...r, id: `bl-${i}` })),
-              error: null,
-            }),
-          };
-        },
-      }));
     }
-
-    it('should resolve to an empty list without calling supabase when seeds are empty', async () => {
-      const fromFn = jest.fn();
-      const supabase = createMockSupabase(fromFn);
-
-      await expect(
-        repo.insertBudgetLines([], 'user-1', supabase),
-      ).resolves.toEqual([]);
-      expect(fromFn).not.toHaveBeenCalled();
-    });
-
-    it('should encrypt amount before insert', async () => {
-      const captured: unknown[] = [];
-      const supabase = createBudgetLineSupabase(captured);
-
-      await repo.insertBudgetLines(
-        [
-          {
-            budgetId: 'b-1',
-            templateLineId: 'tl-1',
-            name: 'Test',
-            amount: 100,
-            kind: 'expense',
-            recurrence: 'fixed',
-            checkedAt: null,
-            spreadGroupId: null,
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      const inserted = captured[0] as Array<{
-        amount: string;
-        budget_id: string;
-      }>;
-      expect(inserted[0].amount).toBe('enc-100');
-      expect(inserted[0].budget_id).toBe('b-1');
-    });
-
-    it('should write the spread group id in clear, never encrypted', async () => {
-      const captured: unknown[] = [];
-      const supabase = createBudgetLineSupabase(captured);
-
-      await repo.insertBudgetLines(
-        [
-          {
-            budgetId: 'b-1',
-            templateLineId: null,
-            name: 'Prime assurance auto',
-            amount: 180.84,
-            kind: 'expense',
-            recurrence: 'one_off',
-            checkedAt: null,
-            spreadGroupId: 'group-uuid',
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      const inserted = captured[0] as Array<{ spread_group_id: string | null }>;
-      expect(inserted[0].spread_group_id).toBe('group-uuid');
-    });
-
-    it('should persist the seeded pointage instead of forcing it unchecked', async () => {
-      const captured: unknown[] = [];
-      const supabase = createBudgetLineSupabase(captured);
-
-      await repo.insertBudgetLines(
-        [
-          {
-            budgetId: 'b-1',
-            templateLineId: 'tl-1',
-            name: 'Closed month',
-            amount: 100,
-            kind: 'expense',
-            recurrence: 'fixed',
-            checkedAt: '2026-05-31T00:00:00.000Z',
-            spreadGroupId: null,
-          },
-          {
-            budgetId: 'b-2',
-            templateLineId: 'tl-2',
-            name: 'Open month',
-            amount: 50,
-            kind: 'expense',
-            recurrence: 'fixed',
-            checkedAt: null,
-            spreadGroupId: null,
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      const inserted = captured[0] as Array<{ checked_at: string | null }>;
-      expect(inserted[0].checked_at).toBe('2026-05-31T00:00:00.000Z');
-      expect(inserted[1].checked_at).toBeNull();
-    });
-
-    it('should return the inserted lines with their generated id', async () => {
-      const supabase = createBudgetLineSupabase([]);
-
-      const result = await repo.insertBudgetLines(
-        [
-          {
-            budgetId: 'b-1',
-            templateLineId: 'tl-1',
-            name: 'Courses alimentaires',
-            amount: 600,
-            kind: 'expense',
-            recurrence: 'one_off',
-            checkedAt: null,
-            spreadGroupId: null,
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      expect(result).toEqual([
-        {
-          id: 'bl-0',
-          budgetId: 'b-1',
-          name: 'Courses alimentaires',
-          kind: 'expense',
-        },
-      ]);
-    });
-
-    it('should throw BusinessException on supabase error', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Insert failed' },
-          }),
-        }),
-      }));
-
-      await expect(
-        repo.insertBudgetLines(
-          [
-            {
-              budgetId: 'b-1',
-              templateLineId: null,
-              name: 'Test',
-              amount: 50,
-              kind: 'expense',
-              recurrence: 'fixed',
-              checkedAt: null,
-              spreadGroupId: null,
-            },
-          ],
-          'user-1',
-          supabase,
-        ),
-      ).rejects.toThrow(BusinessException);
-    });
-
-    /**
-     * postgrest-js turns a bodyless 404 into a 204 and leaves both fields null,
-     * so an errorless null is a real answer, not a typing artefact. Returning
-     * the empty list would hand every later step zero envelopes and seed the
-     * blank demo this module exists to prevent.
-     */
-    it('should throw when supabase returns no rows and no error', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({ data: null, error: null }),
-        }),
-      }));
-
-      await expect(
-        repo.insertBudgetLines(
-          [
-            {
-              budgetId: 'b-1',
-              templateLineId: null,
-              name: 'Test',
-              amount: 50,
-              kind: 'expense',
-              recurrence: 'fixed',
-              checkedAt: null,
-              spreadGroupId: null,
-            },
-          ],
-          'user-1',
-          supabase,
-        ),
-      ).rejects.toThrow(BusinessException);
-    });
   });
 
-  describe('insertTransactions', () => {
-    it('should resolve without calling supabase when seeds are empty', async () => {
-      const fromFn = jest.fn();
-      const supabase = createMockSupabase(fromFn);
-
-      await expect(
-        repo.insertTransactions([], 'user-1', supabase),
-      ).resolves.toBeUndefined();
-      expect(fromFn).not.toHaveBeenCalled();
+  it('reuses a tag of the user written in another case or another accent form', async () => {
+    const { rows, written, owners, seed } = setup({
+      tags: [
+        { id: 'own-food', name: 'ALIMENTATION' },
+        { id: 'own-health', name: 'sante\u0301' },
+      ],
     });
 
-    it('should encrypt amount before insert and link the seeded tag', async () => {
-      const capturedTransactions: unknown[] = [];
-      const capturedTags: unknown[] = [];
-      const capturedLinks: unknown[] = [];
-      const supabase = createMockSupabase((table: string) => {
-        if (table === 'transaction') {
-          return {
-            insert: (rows: unknown) => {
-              capturedTransactions.push(rows);
-              return {
-                select: () =>
-                  Promise.resolve({ data: [{ id: 'tx-1' }], error: null }),
-              };
-            },
-          };
-        }
-        if (table === 'tag') {
-          return {
-            select: () => ({
-              eq: () => Promise.resolve({ data: [], error: null }),
-            }),
-            insert: (rows: unknown) => {
-              capturedTags.push(rows);
-              return {
-                select: () =>
-                  Promise.resolve({
-                    data: [{ id: 'tag-1', name: 'Food' }],
-                    error: null,
-                  }),
-              };
-            },
-          };
-        }
-        return {
-          insert: (rows: unknown) => {
-            capturedLinks.push(rows);
-            return Promise.resolve({ error: null });
-          },
-        };
-      });
+    await seed();
 
-      await repo.insertTransactions(
-        [
-          {
-            budgetId: 'b-1',
-            budgetLineId: 'bl-9',
-            name: 'Coffee',
-            amount: 4.5,
-            kind: 'expense',
-            tagName: 'Food',
-            transactionDate: '2026-05-08T12:00:00Z',
-            checkedAt: '2026-05-08T12:00:00Z',
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      const inserted = capturedTransactions[0] as Array<{
-        amount: string;
-        name: string;
-        budget_line_id: string | null;
-        checked_at: string | null;
-      }>;
-      expect(inserted[0].amount).toBe('enc-4.5');
-      expect(inserted[0].name).toBe('Coffee');
-      expect(inserted[0].budget_line_id).toBe('bl-9');
-      expect(inserted[0].checked_at).toBe('2026-05-08T12:00:00Z');
-      expect(capturedTags[0]).toEqual([{ user_id: 'user-1', name: 'Food' }]);
-      expect(capturedLinks[0]).toEqual([
-        { transaction_id: 'tx-1', tag_id: 'tag-1' },
-      ]);
-    });
-
-    it('should reuse an existing tag with different case', async () => {
-      const capturedTags: unknown[] = [];
-      const capturedLinks: unknown[] = [];
-      const filterByOwner = jest.fn().mockResolvedValue({
-        data: [{ id: 'tag-existing', name: 'courses' }],
-        error: null,
-      });
-      const supabase = createMockSupabase((table: string) => {
-        if (table === 'transaction') {
-          return {
-            insert: () => ({
-              select: () =>
-                Promise.resolve({ data: [{ id: 'tx-1' }], error: null }),
-            }),
-          };
-        }
-        if (table === 'tag') {
-          return {
-            select: () => ({
-              eq: filterByOwner,
-            }),
-            insert: (rows: unknown) => {
-              capturedTags.push(rows);
-              return {
-                select: () =>
-                  Promise.resolve({
-                    data: null,
-                    error: { code: '23505', message: 'duplicate tag' },
-                  }),
-              };
-            },
-          };
-        }
-        return {
-          insert: (rows: unknown) => {
-            capturedLinks.push(rows);
-            return Promise.resolve({ error: null });
-          },
-        };
-      });
-
-      await repo.insertTransactions(
-        [
-          {
-            budgetId: 'b-1',
-            budgetLineId: null,
-            name: 'Supermarket',
-            amount: 42,
-            kind: 'expense',
-            tagName: 'Courses',
-            transactionDate: '2026-05-08T12:00:00Z',
-            checkedAt: null,
-          },
-        ],
-        'user-1',
-        supabase,
-      );
-
-      expect(filterByOwner).toHaveBeenCalledWith('user_id', 'user-1');
-      expect(capturedTags).toHaveLength(0);
-      expect(capturedLinks[0]).toEqual([
-        { transaction_id: 'tx-1', tag_id: 'tag-existing' },
-      ]);
-    });
+    expect(owners).toEqual([['user_id', 'user-1']]);
+    const created = written.tag!.map((tag) => tag.name);
+    expect(created).toContain('Restaurants');
+    expect(created).not.toContain('Alimentation');
+    expect(created).not.toContain('Santé');
+    const tagOf = (name: string) =>
+      written.transaction_tag![
+        rows.transactionTags.findIndex((tag) => tag.tagName === name)
+      ]!.tag_id;
+    expect(tagOf('Alimentation')).toBe('own-food');
+    expect(tagOf('Santé')).toBe('own-health');
+    expect(tagOf('Restaurants')).toBe(`tag-${created.indexOf('Restaurants')}`);
   });
 
-  describe('insertSavingsGoals', () => {
-    const housingGoal = {
-      userId: 'user-1',
-      name: 'Apport logement',
-      targetAmount: 80000,
-      initialAmount: 15000,
-      status: 'ACTIVE' as const,
-      startDate: '2026-02-01',
-      targetDate: '2027-08-01',
-    };
-
-    it('should resolve to an empty list without calling supabase when seeds are empty', async () => {
-      const fromFn = jest.fn();
-      const supabase = createMockSupabase(fromFn);
-
-      await expect(
-        repo.insertSavingsGoals([], 'user-1', supabase),
-      ).resolves.toEqual([]);
-      expect(fromFn).not.toHaveBeenCalled();
-    });
-
-    it('should encrypt both amounts before insert and return the seeded goals', async () => {
-      const captured: unknown[] = [];
-      const supabase = createMockSupabase(() => ({
-        insert: (rows: unknown) => {
-          captured.push(rows);
-          const insertedRows = rows as Array<Record<string, unknown>>;
-          return {
-            select: jest.fn().mockResolvedValue({
-              data: insertedRows.map((r, i) => ({ ...r, id: `goal-${i}` })),
-              error: null,
-            }),
-          };
-        },
-      }));
-
-      const result = await repo.insertSavingsGoals(
-        [housingGoal],
-        'user-1',
-        supabase,
-      );
-
-      const inserted = captured[0] as Array<{
-        target_amount: string;
-        initial_amount: string;
-        created_at: string | undefined;
-        start_date: string | null;
-        target_date: string | null;
-      }>;
-      expect(inserted[0].target_amount).toBe('enc-80000');
-      expect(inserted[0].initial_amount).toBe('enc-15000');
-      expect(inserted[0].start_date).toBe('2026-02-01');
-      expect(inserted[0].target_date).toBe('2027-08-01');
-      expect(inserted[0].created_at).toBe('2026-02-01');
-      expect(result).toEqual([{ id: 'goal-0', name: 'Apport logement' }]);
-    });
-
-    it('should throw BusinessException on supabase error', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Insert failed' },
-          }),
-        }),
-      }));
-
-      await expect(
-        repo.insertSavingsGoals([housingGoal], 'user-1', supabase),
-      ).rejects.toThrow(BusinessException);
-    });
-
-    /**
-     * The goals are what the linking step iterates over, so swallowing an
-     * errorless null here would leave the prospect on the empty state of
-     * Objectifs with nothing in the logs to say why.
-     */
-    it('should throw when supabase returns no rows and no error', async () => {
-      const supabase = createMockSupabase(() => ({
-        insert: () => ({
-          select: jest.fn().mockResolvedValue({ data: null, error: null }),
-        }),
-      }));
-
-      await expect(
-        repo.insertSavingsGoals([housingGoal], 'user-1', supabase),
-      ).rejects.toThrow(BusinessException);
-    });
-  });
-
-  describe('linkBudgetLinesToSavingsGoal', () => {
-    it('should resolve without calling supabase when no line feeds the goal', async () => {
-      const fromFn = jest.fn();
-      const supabase = createMockSupabase(fromFn);
-
-      await expect(
-        repo.linkBudgetLinesToSavingsGoal([], 'goal-1', supabase),
-      ).resolves.toBeUndefined();
-      expect(fromFn).not.toHaveBeenCalled();
-    });
-
-    it('should point the given lines at the goal', async () => {
-      const captured: unknown[] = [];
-      const filterByIds = jest.fn().mockResolvedValue({ error: null });
-      const supabase = createMockSupabase(() => ({
-        update: (values: unknown) => {
-          captured.push(values);
-          return { in: filterByIds };
-        },
-      }));
-
-      await repo.linkBudgetLinesToSavingsGoal(
-        ['bl-1', 'bl-2'],
-        'goal-1',
-        supabase,
-      );
-
-      expect(captured[0]).toEqual({ savings_goal_id: 'goal-1' });
-      expect(filterByIds).toHaveBeenCalledWith('id', ['bl-1', 'bl-2']);
-    });
-
-    it('should throw BusinessException on supabase error', async () => {
-      const supabase = createMockSupabase(() => ({
-        update: () => ({
-          in: jest.fn().mockResolvedValue({ error: { message: 'nope' } }),
-        }),
-      }));
-
-      await expect(
-        repo.linkBudgetLinesToSavingsGoal(['bl-1'], 'goal-1', supabase),
-      ).rejects.toThrow(BusinessException);
-    });
-  });
-
-  describe('linkTemplateLinesToSavingsGoal', () => {
-    it('should resolve without calling supabase when no recurring line feeds the goal', async () => {
-      const fromFn = jest.fn();
-      const supabase = createMockSupabase(fromFn);
-
-      await expect(
-        repo.linkTemplateLinesToSavingsGoal([], 'goal-1', supabase),
-      ).resolves.toBeUndefined();
-      expect(fromFn).not.toHaveBeenCalled();
-    });
-
-    it('should point the given Mois Type lines at the goal', async () => {
-      const captured: unknown[] = [];
-      const tables: unknown[] = [];
-      const filterByIds = jest.fn().mockResolvedValue({ error: null });
-      const supabase = createMockSupabase((table: unknown) => {
-        tables.push(table);
-        return {
-          update: (values: unknown) => {
-            captured.push(values);
-            return { in: filterByIds };
-          },
-        };
+  it.each([
+    ['insert template', 'insertDemoTemplates'],
+    ['insert template_line', 'insertDemoTemplateLines'],
+    ['insert monthly_budget', 'insertDemoBudgets'],
+    ['insert budget_line', 'insertDemoBudgetLines'],
+    ['insert transaction', 'insertDemoTransactions'],
+    ['select tag', 'fetchDemoTags'],
+    ['insert tag', 'insertDemoTags'],
+    ['insert transaction_tag', 'linkDemoTransactionTags'],
+    ['insert savings_goal', 'insertDemoSavingsGoals'],
+    ['update budget_line', 'linkDemoBudgetLinesToSavingsGoal'],
+    ['update template_line', 'linkDemoTemplateLinesToSavingsGoal'],
+  ])(
+    'stops at %s when it is refused, and names it',
+    async (step, operation) => {
+      const error = { message: 'refused' };
+      const { steps, seed } = setup({
+        refusals: { [step]: { data: null, error } },
       });
 
-      await repo.linkTemplateLinesToSavingsGoal(
-        ['tl-1', 'tl-2'],
-        'goal-1',
-        supabase,
+      await expect(seed()).rejects.toMatchObject({
+        code: 'ERR_INTERNAL_SERVER',
+        loggingContext: { operation },
+        cause: error,
+      });
+      expect(steps).toEqual(
+        [...MONTHS, ...GOALS].slice(0, [...MONTHS, ...GOALS].indexOf(step) + 1),
       );
+    },
+  );
 
-      expect(tables[0]).toBe('template_line');
-      expect(captured[0]).toEqual({ savings_goal_id: 'goal-1' });
-      expect(filterByIds).toHaveBeenCalledWith('id', ['tl-1', 'tl-2']);
+  it('fails on an insert that answers neither rows nor error', async () => {
+    const { seed } = setup({
+      refusals: { 'insert budget_line': { data: null, error: null } },
     });
 
-    it('should throw BusinessException on supabase error', async () => {
-      const supabase = createMockSupabase(() => ({
-        update: () => ({
-          in: jest.fn().mockResolvedValue({ error: { message: 'nope' } }),
-        }),
-      }));
-
-      await expect(
-        repo.linkTemplateLinesToSavingsGoal(['tl-1'], 'goal-1', supabase),
-      ).rejects.toThrow(BusinessException);
+    await expect(seed()).rejects.toMatchObject({
+      loggingContext: { operation: 'insertDemoBudgetLines' },
     });
   });
 });

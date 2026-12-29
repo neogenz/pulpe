@@ -6,6 +6,7 @@ import type {
 import { View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
@@ -17,8 +18,6 @@ import { transferLabelText } from "../transfer-label";
 
 const NO_EFFECT = "—";
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
-
 interface EntryText {
   title: string;
   date: string;
@@ -27,7 +26,7 @@ interface EntryText {
   legend: string | null;
 }
 
-/** What a history row says, in the order TalkBack reads it (CA18, as iOS). */
+/** What a history row says, in the order TalkBack reads it (as iOS). */
 export function assetHistoryEntryText(
   entry: AssetHistoryEntry,
   currency: SupportedCurrency,

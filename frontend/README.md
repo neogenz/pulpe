@@ -14,7 +14,7 @@ Le code applicatif vit dans [`projects/webapp/src/app/`](projects/webapp/src/app
 - [`ui/`](projects/webapp/src/app/ui/) : présentation générique sans logique métier.
 
 `eslint-plugin-boundaries` applique les dépendances entre couches. Les détails utiles à
-l'édition sont chargés depuis `.claude/rules/00-architecture/layer-*.md`.
+l'édition sont chargés depuis `.claude/rules/00-architecture/frontend-layers.md`.
 
 ## Développement
 
@@ -39,7 +39,7 @@ pnpm test:e2e
 Pour un seul test :
 
 ```bash
-pnpm exec ng test --include "**/foo.spec.ts"
+pnpm test --include "**/foo.spec.ts"
 ```
 
 Les variables publiques partent de `.env.example`; `prestart` et `prebuild` génèrent la
@@ -49,6 +49,6 @@ configuration servie dans `projects/webapp/public/config.json`.
 
 - [Design web](DESIGN.md)
 - [Configuration frontend](../docs/FRONTEND_CONFIG.md)
-- [Stratégie E2E](e2e/docs/TESTING_STRATEGY.md)
-- [Cache SWR](../docs/angular-cache-swr-pattern.md)
-- [Sourcemaps PostHog](docs/sourcemaps-upload.md)
+- [Tests E2E](e2e/README.md)
+- [Stores et cache](../.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md)
+- [Monitoring et sourcemaps PostHog](../docs/MONITORING.md)

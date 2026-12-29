@@ -75,7 +75,7 @@ private let deletionImpactJSON = Data("""
 }
 """.utf8)
 
-/// Locks the PUL-12 iOS ↔ API contract: `SavingsGoal` decoding, the create DTO
+/// Locks the iOS ↔ API contract: `SavingsGoal` decoding, the create DTO
 /// shape, and — critically — the tri-state `savingsGoalId` PATCH encoding
 /// (omit / explicit-null / value) that drives tagging & untagging.
 struct SavingsGoalCodableTests {
@@ -95,7 +95,7 @@ struct SavingsGoalCodableTests {
 
     // MARK: - SavingsGoal decoding
 
-    @Test("SavingsGoal decodes the API response (camelCase, ISO date, null FX)")
+    @Test("SavingsGoal decodes the API response (camelCase, ISO date)")
     func savingsGoal_decodes() throws {
         let json = Data("""
         {
@@ -121,7 +121,6 @@ struct SavingsGoalCodableTests {
         #expect(goal.targetAmount == 50000)
         #expect(goal.targetDate == "2027-12-31")
         #expect(goal.status == .active)
-        #expect(goal.originalTargetAmount == nil)
         #expect(goal.targetDateValue == SavingsGoalDateFormatter.parse("2027-12-31"))
     }
 
@@ -291,7 +290,6 @@ struct SavingsGoalCodableTests {
             from: deletionImpactJSON
         )
 
-        #expect(impact.summary.budgetCount == 1)
         #expect(impact.templateLines.first?.amount == 200)
         #expect(impact.budgets.first?.lines.first?.transactions.first?.amount == 180)
         #expect(impact.withdrawals.first?.name == "Apport cuisine")
@@ -380,16 +378,18 @@ struct SavingsGoalCodableTests {
 
     @Test("TemplateLineUpdateWithId tri-states the link (bulk-propagate path)")
     func templateLineUpdateWithId_triState() throws {
-        let unset = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", name: "Épargne"))
-        #expect(unset["savingsGoalId"] == nil)
+        var update = TemplateLineUpdate(name: "Épargne", tagIds: [])
+        let unset = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(Set(unset.keys) == ["id", "name", "tagIds"], "the id sits beside the fields, in one flat object")
+        #expect(unset["id"] as? String == "tl-1")
 
-        var untag = TemplateLineUpdateWithId(id: "tl-1")
-        untag.savingsGoalId = .some(nil)
-        #expect(try encodedObject(untag)["savingsGoalId"] is NSNull)
+        update.savingsGoalId = .some(nil)
+        let untag = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(untag["savingsGoalId"] is NSNull)
 
-        var tag = TemplateLineUpdateWithId(id: "tl-1")
-        tag.savingsGoalId = .some("goal-9")
-        #expect(try encodedObject(tag)["savingsGoalId"] as? String == "goal-9")
+        update.savingsGoalId = .some("goal-9")
+        let tag = try encodedObject(TemplateLineUpdateWithId(id: "tl-1", update: update))
+        #expect(tag["savingsGoalId"] as? String == "goal-9")
     }
 
     @Test("TemplateLineCreate omits link when nil, sends id when set")

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
@@ -6,68 +6,63 @@ import {
   type LinkedSavingLine,
 } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 
 /**
- * PUL-285 CA5 — candidates advisory à l'arrêt de génération : les prévisions
+ * Candidates advisory à l'arrêt de génération : les prévisions
  * liées du cycle courant (payDay-aware) et au-delà, non pointées et non
- * ajustées à la main (CA9). Aucune borne à l'échéance : les lignes générées
+ * ajustées à la main. Aucune borne à l'échéance : les lignes générées
  * après `target_date` sont candidates aussi. Lecture pure — aucune écriture ;
  * la conversion en DTO wire appartient au mapper, au boundary HTTP.
  */
 @Injectable()
 export class GetSavingsGoalFutureLinesUseCase {
-  constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-  ) {}
+  constructor(private readonly repo: SupabaseSavingsGoalRepository) {}
 
   async execute(
     id: string,
     user: AuthenticatedUser,
     targetDate?: string,
   ): Promise<LinkedSavingLine[]> {
-    await this.repo.findById(id);
-    const lines = await this.repo.findLinkedSavingLines(id);
+    const { lines } = await this.repo.findLedger(id);
     return selectEligibleSavingsGoalFutureLines(
       lines,
-      user.payDayOfMonth ?? null,
+      user.payDayOfMonth,
       targetDate,
     );
   }
 }
 
 /**
- * Sélection pure partagée entre preview et PATCH. La borne proposée est
- * strictement exclusive : le cycle de l'échéance reste contributif.
+ * The first month whose lines a goal can release: the current one, or the one
+ * after the target date when it comes later. The month of the target date still
+ * contributes.
  */
+export function firstReleasablePeriodIndex(
+  payDayOfMonth: number | null,
+  targetDate?: string,
+): number {
+  const indexOf = (date: Date) =>
+    periodIndex(getBudgetPeriodForDate(date, payDayOfMonth));
+  const current = indexOf(new Date());
+  return targetDate === undefined
+    ? current
+    : Math.max(current, indexOf(parseIsoDateLocal(targetDate)) + 1);
+}
+
+/** Sélection pure partagée entre preview et PATCH. */
 export function selectEligibleSavingsGoalFutureLines(
   lines: LinkedSavingLine[],
   payDayOfMonth: number | null,
   targetDate?: string,
 ): LinkedSavingLine[] {
-  const minPeriodIndex = periodIndex(
-    getBudgetPeriodForDate(new Date(), payDayOfMonth),
-  );
-  const targetPeriodIndex =
-    targetDate === undefined
-      ? null
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(targetDate), payDayOfMonth),
-        );
-
+  const minPeriodIndex = firstReleasablePeriodIndex(payDayOfMonth, targetDate);
   return lines
-    .filter((line) => {
-      const linePeriodIndex = periodIndex(line);
-      return (
+    .filter(
+      (line) =>
         line.checkedAt == null &&
         line.isManuallyAdjusted !== true &&
-        linePeriodIndex >= minPeriodIndex &&
-        (targetPeriodIndex == null || linePeriodIndex > targetPeriodIndex)
-      );
-    })
+        periodIndex(line) >= minPeriodIndex,
+    )
     .sort((a, b) => periodIndex(a) - periodIndex(b));
 }

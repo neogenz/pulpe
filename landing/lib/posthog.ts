@@ -11,15 +11,10 @@ const POSTHOG_ENABLED = process.env.NEXT_PUBLIC_POSTHOG_ENABLED === "true";
 const POSTHOG_PERSISTENCE_NAME = "pulpe_landing";
 const CTA_TRACKING_TIMEOUT_MS = 300;
 
-const VERCEL_ENV_MAP: Record<string, string> = {
-  production: "production",
-  preview: "development",
-  development: "development",
-};
-
 function resolveEnvironment(): string {
   const vercelEnv = process.env.NEXT_PUBLIC_VERCEL_ENV;
-  return vercelEnv ? (VERCEL_ENV_MAP[vercelEnv] ?? vercelEnv) : "local";
+  if (!vercelEnv) return "local";
+  return vercelEnv === "preview" ? "development" : vercelEnv;
 }
 
 let posthogClient: PostHogClient | undefined;

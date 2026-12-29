@@ -1,6 +1,8 @@
--- Regression test for PUL-17 source-backed spread atomicity.
+-- Atomicity of a spread that consumes its source.
 -- A consumed source must make a retry fail before any second fan-out is inserted,
--- and callers must not provide both source kinds in one request.
+-- and callers must not provide both source kinds in one request. A source
+-- without target lines or owned by another person is refused, and a spread
+-- without a source cannot be replayed under the same group.
 
 BEGIN;
 
@@ -133,8 +135,24 @@ BEGIN
     RAISE EXCEPTION 'FAIL: invalid dual-source call inserted % line(s)', v_count;
   END IF;
 
+  -- A source with no month to write to would be deleted for nothing.
+  v_caught := false;
+  BEGIN
+    PERFORM public.create_budget_lines_spread(
+      p_spread_group_id := v_invalid_group_id,
+      p_source_budget_line_id := (
+        SELECT id FROM public.budget_line WHERE spread_group_id = v_first_group_id
+      )
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM LIKE '%Spread source provided with no target lines%';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'FAIL: a source without target lines was not refused';
+  END IF;
+
   -- Cross-user IDOR: a source owned by another user must be invisible to the
-  -- DELETE (AND EXISTS ... mb.user_id = v_uid). The target lines stay on the
+  -- DELETE (mb.user_id = v_uid). The target lines stay on the
   -- attacker's own budget so the budget-access guard passes and execution
   -- reaches the source-consumption guard. The call must raise 'Spread source
   -- unavailable', leave the victim's source row intact, and insert nothing.
@@ -204,7 +222,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: cross-user spread inserted % line(s)', v_count;
   END IF;
 
-  -- PUL-17 idempotency: the SOURCELESS additive create flow has no source DELETE
+  -- Idempotency: the SOURCELESS additive create flow has no source DELETE
   -- to serialize on, so the dup-group guard is what makes a retry safe. Replaying
   -- the SAME spread_group_id (no source) must RAISE 'Spread group already exists'
   -- and leave the group untouched (still 1 line) — the application catches this
@@ -235,7 +253,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: replaying a spread_group_id did not raise the dup-group guard';
   END IF;
   -- Pin the SQL→TS contract: the repository matches this exact message
-  -- (SPREAD_GROUP_EXISTS_RPC_MESSAGE) to raise a typed SpreadGroupAlreadyExistsError.
+  -- (SPREAD_GROUP_EXISTS_RPC_MESSAGE) to raise a typed ClientKeyAlreadyUsedError.
   IF v_errmsg NOT LIKE '%Spread group already exists%' THEN
     RAISE EXCEPTION 'FAIL: expected "Spread group already exists", got %', v_errmsg;
   END IF;

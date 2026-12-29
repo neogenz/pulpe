@@ -1,91 +1,11 @@
 import type { CaptureResult } from 'posthog-js';
 
-type RouteTemplate = readonly string[];
+import { ROUTES } from '../routing/routes-constants';
 
-const ROUTE_PARAMETER_PREFIX = ':';
-
-// Financial fields we want to remove for privacy
-const FINANCIAL_PROPERTY_NAMES = new Set(
-  [
-    'amount',
-    'balance',
-    'available_amount',
-    'availableamount',
-    'planned_amount',
-    'plannedamount',
-    'budget_amount',
-    'budgetamount',
-    'total',
-    'income',
-    'expense',
-    'expenses',
-    'saving',
-    'savings',
-    'target_amount',
-    'targetamount',
-    'ending_balance',
-    'endingbalance',
-    'consumed',
-    'remaining',
-    'spent',
-    'earned',
-    'saved',
-
-    // Total variants
-    'total_amount',
-    'total_income',
-    'total_expenses',
-    'total_balance',
-    'total_savings',
-    'totalamount',
-    'totalincome',
-    'totalexpenses',
-    'totalbalance',
-    'totalsavings',
-
-    // Monthly variants
-    'monthly_amount',
-    'monthly_income',
-    'monthly_expenses',
-    'monthly_balance',
-    'monthly_savings',
-    'monthlyamount',
-    'monthlyincome',
-    'monthlyexpenses',
-    'monthlybalance',
-    'monthlysavings',
-
-    // Annual variants
-    'annual_amount',
-    'annual_income',
-    'annual_expenses',
-    'annual_savings',
-    'annualamount',
-    'annualincome',
-    'annualexpenses',
-    'annualsavings',
-
-    // Available/Planned variants
-    'available_balance',
-    'availablebalance',
-
-    // Balance variants
-    'opening_balance',
-    'openingbalance',
-    'closing_balance',
-    'closingbalance',
-    'initial_balance',
-    'initialbalance',
-
-    // Amount suffixes
-    'signup_amount',
-    'signupamount',
-
-    // Balance with amount suffix
-    'balance_available',
-    'balanceavailable',
-  ].map((key) => key.toLowerCase()),
-);
+// The amounts we never send, under any of the names they go by. Underscores and
+// case are ignored: `total_income` and `totalIncome` are the same name.
+const FINANCIAL_NAME_PATTERN =
+  /^(?:(?:total|monthly|annual|available|planned|budget|target|ending|opening|closing|initial|signup)?(?:amount|balance|income|expenses?|savings?)|total|consumed|remaining|spent|earned|saved|balanceavailable)$/;
 
 // PostHog needs these technical identifiers for identity, replay and session
 // grouping. `request_id` is intentionally retained for backend-error
@@ -256,113 +176,6 @@ const OPAQUE_EXCEPTION_PROPERTY_NAMES = new Set([
   '$exception_source',
 ]);
 
-const WEB_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
-  [],
-  ['welcome'],
-  ['login'],
-  ['signup'],
-  ['forgot-password'],
-  ['reset-password'],
-  ['setup-vault-code'],
-  ['enter-vault-code'],
-  ['recover-vault-code'],
-  ['maintenance'],
-  ['legal', 'cgu'],
-  ['legal', 'confidentialite'],
-  ['complete-profile'],
-  ['dashboard'],
-  ['budget'],
-  ['budget', ':id'],
-  ['budget-templates'],
-  ['budget-templates', 'create'],
-  ['budget-templates', 'details', ':templateId'],
-  ['savings-goals'],
-  ['savings-goals', ':id'],
-  ['settings'],
-  ['settings', 'tags'],
-  ['design-system'],
-];
-
-// Exact NestJS v1 route shapes. API paths are accepted with their canonical
-// `/api/v1` prefix and without it because replay integrations can expose either
-// a full request pathname or a controller-relative pathname.
-const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
-  ['health'],
-  ['maintenance', 'status'],
-  ['app', 'version'],
-  ['auth', 'validate'],
-  ['currency', 'rate'],
-  ['demo', 'session'],
-  ['demo', 'cleanup'],
-  ['encryption', 'vault-status'],
-  ['encryption', 'salt'],
-  ['encryption', 'validate-key'],
-  ['encryption', 'setup-recovery'],
-  ['encryption', 'regenerate-recovery'],
-  ['encryption', 'recover'],
-  ['encryption', 'verify-recovery-key'],
-  ['encryption', 'change-pin'],
-  ['users', 'me'],
-  ['users', 'profile'],
-  ['users', 'settings'],
-  ['users', 'account'],
-  ['whats-new', 'ios'],
-  ['debug', 'test-service-error'],
-  ['debug', 'test-log-levels'],
-  ['debug', 'test-error', ':type'],
-
-  // Static collection and action routes precede overlapping dynamic routes.
-  ['budget-templates'],
-  ['budget-templates', 'from-onboarding'],
-  ['budget-templates', ':templateId', 'lines', 'bulk-operations'],
-  ['budget-templates', ':templateId', 'lines', ':lineId'],
-  ['budget-templates', ':id', 'lines'],
-  ['budget-templates', ':id', 'usage'],
-  ['budget-templates', ':id'],
-  ['savings-goals'],
-  ['savings-goals', 'withdrawal-options'],
-  ['savings-goals', ':id', 'withdrawals'],
-  ['savings-goals', ':id', 'progress'],
-  ['savings-goals', ':id', 'contributions'],
-  ['savings-goals', ':id', 'plan'],
-  ['savings-goals', ':id', 'future-lines'],
-  ['savings-goals', ':id', 'generation-stop'],
-  ['savings-goals', ':id', 'deletion-impact'],
-  ['savings-goals', ':id', 'deletion'],
-  ['savings-goals', ':id'],
-  ['transactions'],
-  ['transactions', 'search'],
-  ['transactions', 'exists'],
-  ['transactions', 'budget', ':budgetId'],
-  ['transactions', 'budget-line', ':budgetLineId'],
-  ['transactions', ':id', 'toggle-check'],
-  ['transactions', ':id', 'postpone'],
-  ['transactions', ':id', 'spread'],
-  ['transactions', ':id'],
-  ['budget-lines'],
-  ['budget-lines', 'savings-withdrawal'],
-  ['budget-lines', 'savings-withdrawal', ':groupId'],
-  ['budget-lines', 'spread'],
-  ['budget-lines', 'spread', ':spreadGroupId'],
-  ['budget-lines', 'budget', ':budgetId'],
-  ['budget-lines', ':id', 'reset-from-template'],
-  ['budget-lines', ':id', 'toggle-check'],
-  ['budget-lines', ':id', 'postpone'],
-  ['budget-lines', ':id', 'check-transactions'],
-  ['budget-lines', ':id', 'spread'],
-  ['budget-lines', ':id'],
-  ['budgets'],
-  ['budgets', 'generate'],
-  ['budgets', 'export'],
-  ['budgets', 'exists'],
-  ['budgets', ':id', 'details'],
-  ['budgets', ':id', 'deletion-impact'],
-  ['budgets', ':id'],
-  ['tags'],
-  ['tags', ':id', 'history'],
-  ['tags', ':id'],
-];
-
 const URL_SYSTEM_PROPERTIES = new Set([
   '$referrer',
   '$initial_referrer',
@@ -404,7 +217,7 @@ const isSensitiveProperty = (key: string, normalizedKey: string): boolean => {
   }
 
   // Check if it's a financial property
-  if (FINANCIAL_PROPERTY_NAMES.has(normalizedKey)) {
+  if (FINANCIAL_NAME_PATTERN.test(normalizedKey.replaceAll('_', ''))) {
     return true;
   }
 
@@ -429,60 +242,45 @@ const isUrlKey = (normalizedKey: string): boolean =>
   (normalizedKey.startsWith('$') && normalizedKey.endsWith('pathname')) ||
   URL_SYSTEM_PROPERTIES.has(normalizedKey);
 
-const isRouteParameter = (segment: string): boolean =>
-  segment.startsWith(ROUTE_PARAMETER_PREFIX);
-
-const matchesRouteTemplate = (
-  segments: readonly string[],
-  template: RouteTemplate,
-): boolean =>
-  segments.length === template.length &&
-  template.every(
-    (templateSegment, index) =>
-      isRouteParameter(templateSegment) || templateSegment === segments[index],
-  );
-
-const routeSpecificity = (template: RouteTemplate): number =>
-  template.filter((segment) => !isRouteParameter(segment)).length;
-
-const findMatchingRoute = (
-  segments: readonly string[],
-): { prefix: readonly string[]; template: RouteTemplate } | undefined => {
-  const apiPrefix = segments[0] === 'api' && segments[1] === 'v1';
-  const candidate = apiPrefix ? segments.slice(2) : segments;
-  const templates = apiPrefix
-    ? API_ROUTE_TEMPLATES
-    : [...WEB_ROUTE_TEMPLATES, ...API_ROUTE_TEMPLATES];
-
-  const template = templates
-    .filter((item) => matchesRouteTemplate(candidate, item))
-    .sort((left, right) => routeSpecificity(right) - routeSpecificity(left))[0];
-
-  if (!template) return undefined;
-  return { prefix: apiPrefix ? ['api', 'v1'] : [], template };
-};
-
 const SAFE_TECHNICAL_ASSET_PATH_PATTERN =
   /^\/(?:main(?:-[A-Za-z0-9_-]+)?|chunk-[A-Za-z0-9_-]+|runtime(?:-[A-Za-z0-9_-]+)?|polyfills(?:-[A-Za-z0-9_-]+)?)\.js$/;
 
-const applyDynamicSegmentMasks = (pathname: string): string | null => {
+const WEB_WORDS = new Set<string>([
+  ...Object.values(ROUTES),
+  'create',
+  'details',
+]);
+const API_PREFIX = '/api/v1/';
+const API_WORD_PATTERN = /^[a-z]+(?:-[a-z]+)*$/;
+
+const maskSegments = (
+  path: string,
+  isRouteWord: (segment: string) => boolean,
+): string =>
+  path
+    .split('/')
+    .map((segment) =>
+      segment === '' || isRouteWord(segment) ? segment : '[id]',
+    )
+    .join('/');
+
+/** Keeps the words of a route and hides the rest. `null`: not one of our paths. */
+const maskPath = (pathname: string): string | null => {
   if (SAFE_TECHNICAL_ASSET_PATH_PATTERN.test(pathname)) return pathname;
 
-  const leadingSlash = pathname.startsWith('/');
-  const trailingSlash = pathname.length > 1 && pathname.endsWith('/');
-  const segments = pathname.split('/').filter(Boolean);
-  const match = findMatchingRoute(segments);
+  if (pathname.startsWith(API_PREFIX)) {
+    const path = pathname.slice(API_PREFIX.length);
+    // Supabase chooses the format of these ids: nothing says they hold a digit.
+    if (path.startsWith('mcp/consent/')) return `${API_PREFIX}mcp/consent/[id]`;
+    return `${API_PREFIX}${maskSegments(
+      path,
+      (segment) => segment.length < 32 && API_WORD_PATTERN.test(segment),
+    )}`;
+  }
 
-  if (!match) return null;
-
-  const candidate = segments.slice(match.prefix.length);
-  const sanitizedSegments = match.template.map((templateSegment, index) =>
-    isRouteParameter(templateSegment) ? '[id]' : candidate[index],
-  );
-  const sanitizedPath = [...match.prefix, ...sanitizedSegments].join('/');
-  if (sanitizedPath === '') return '/';
-
-  return `${leadingSlash ? '/' : ''}${sanitizedPath}${trailingSlash ? '/' : ''}`;
+  return WEB_WORDS.has(pathname.split('/')[1])
+    ? maskSegments(pathname, (segment) => WEB_WORDS.has(segment))
+    : null;
 };
 
 const ABSOLUTE_URL_PATTERN = /^[a-zA-Z][\w+.-]*:/;
@@ -506,20 +304,16 @@ export const sanitizeUrl = (url: string): string => {
       parsed = new URL(normalizedUrl);
       if (!['http:', 'https:'].includes(parsed.protocol)) return '';
     } else if (isProtocolRelative) {
-      const protocol =
-        typeof window !== 'undefined' ? window.location.protocol : 'https:';
+      const protocol = window.location.protocol;
       parsed = new URL(`${protocol}${normalizedUrl}`);
     } else {
-      const base =
-        typeof window !== 'undefined'
-          ? window.location.origin
-          : 'http://localhost';
+      const base = window.location.origin;
       parsed = new URL(normalizedUrl, base);
     }
 
     if (!['http:', 'https:'].includes(parsed.protocol)) return '';
 
-    const sanitizedPath = applyDynamicSegmentMasks(parsed.pathname);
+    const sanitizedPath = maskPath(parsed.pathname);
     const safePath = sanitizedPath ?? '';
 
     if (isAbsolute) {
@@ -536,129 +330,46 @@ export const sanitizeUrl = (url: string): string => {
   }
 };
 
-const SANITIZATION_DROPPED = Symbol('sanitization-dropped');
-const MAX_GENERIC_DEPTH = 32;
-const MAX_GENERIC_NODES = 2_048;
-const MAX_GENERIC_PROPERTIES = 4_096;
-const MAX_GENERIC_OUTPUT_CHARS = 256 * 1_024;
-const MAX_GENERIC_STRING_CHARS = 16 * 1_024;
+const DROPPED = Symbol('dropped');
+const MAX_STRING_CHARS = 16 * 1_024;
 
-type GenericSanitizeResult = unknown | typeof SANITIZATION_DROPPED;
+const sanitizeValue = (value: unknown): unknown => {
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    return value.length > MAX_STRING_CHARS ? DROPPED : value;
+  }
+  if (typeof value === 'number')
+    return Number.isFinite(value) ? value : DROPPED;
+  if (Array.isArray(value)) {
+    return value.map(sanitizeValue).filter((item) => item !== DROPPED);
+  }
+  return isRecord(value) ? sanitizeEntries(value) : DROPPED;
+};
 
-interface GenericTraversalContext {
-  readonly active: WeakSet<object>;
-  nodes: number;
-  properties: number;
-  outputChars: number;
+function sanitizeEntries(
+  record: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    const normalizedKey = key.toLowerCase();
+    if (isSensitiveProperty(key, normalizedKey)) continue;
+
+    const sanitized = sanitizeValue(
+      isUrlKey(normalizedKey) && typeof value === 'string'
+        ? sanitizeUrl(value)
+        : value,
+    );
+    if (sanitized !== DROPPED) result[key] = sanitized;
+  }
+  return result;
 }
 
-const reserveGenericOutput = (
-  context: GenericTraversalContext,
-  chars: number,
-): boolean => {
-  if (context.outputChars + chars > MAX_GENERIC_OUTPUT_CHARS) return false;
-  context.outputChars += chars;
-  return true;
-};
-
-const sanitizePrimitive = (
-  value: unknown,
-  context: GenericTraversalContext,
-): GenericSanitizeResult => {
-  if (value === null) {
-    return reserveGenericOutput(context, 4) ? null : SANITIZATION_DROPPED;
-  }
-  if (typeof value === 'string') {
-    if (value.length > MAX_GENERIC_STRING_CHARS) return SANITIZATION_DROPPED;
-    return reserveGenericOutput(context, JSON.stringify(value).length)
-      ? value
-      : SANITIZATION_DROPPED;
-  }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return SANITIZATION_DROPPED;
-    return reserveGenericOutput(context, String(value).length)
-      ? value
-      : SANITIZATION_DROPPED;
-  }
-  if (typeof value === 'boolean') {
-    return reserveGenericOutput(context, value ? 4 : 5)
-      ? value
-      : SANITIZATION_DROPPED;
-  }
-  return SANITIZATION_DROPPED;
-};
-
-const enterGenericContainer = (
-  value: object,
-  context: GenericTraversalContext,
-  depth: number,
-): boolean => {
-  if (
-    depth > MAX_GENERIC_DEPTH ||
-    context.active.has(value) ||
-    context.nodes >= MAX_GENERIC_NODES ||
-    !reserveGenericOutput(context, 2)
-  ) {
-    return false;
-  }
-  context.nodes += 1;
-  context.active.add(value);
-  return true;
-};
-
-const sanitizeRecordInternal = (
-  obj: Record<string, unknown>,
-  context: GenericTraversalContext,
-  depth: number,
-): Record<string, unknown> | typeof SANITIZATION_DROPPED => {
-  if (!enterGenericContainer(obj, context, depth)) {
-    return SANITIZATION_DROPPED;
-  }
-
-  const result: Record<string, unknown> = {};
-  try {
-    for (const [key, rawValue] of Object.entries(obj)) {
-      context.properties += 1;
-      if (context.properties > MAX_GENERIC_PROPERTIES) {
-        return SANITIZATION_DROPPED;
-      }
-
-      const normalizedKey = key.toLowerCase();
-      if (isSensitiveProperty(key, normalizedKey)) continue;
-
-      if (!reserveGenericOutput(context, JSON.stringify(key).length + 2)) {
-        return SANITIZATION_DROPPED;
-      }
-
-      const sanitized =
-        isUrlKey(normalizedKey) && typeof rawValue === 'string'
-          ? sanitizePrimitive(sanitizeUrl(rawValue), context)
-          : sanitizeUnknown(rawValue, context, depth + 1);
-      if (sanitized !== SANITIZATION_DROPPED) {
-        result[key] = sanitized;
-      }
-    }
-    return result;
-  } finally {
-    context.active.delete(obj);
-  }
-};
-
+/** A record that cannot be read to its end, such as a cyclic one, is dropped whole. */
 export const sanitizeRecord = (
   obj: Record<string, unknown>,
 ): Record<string, unknown> => {
   try {
-    const sanitized = sanitizeRecordInternal(
-      obj,
-      {
-        active: new WeakSet<object>(),
-        nodes: 0,
-        properties: 0,
-        outputChars: 0,
-      },
-      0,
-    );
-    return sanitized === SANITIZATION_DROPPED ? {} : sanitized;
+    return sanitizeEntries(obj);
   } catch {
     return {};
   }
@@ -671,47 +382,12 @@ export const sanitizePersonProperties = (
   for (const key of ALLOWED_PERSON_PROPERTIES) {
     delete sanitized[key];
     const value = properties[key];
-    if (typeof value === 'string' && value.length <= MAX_GENERIC_STRING_CHARS) {
+    if (typeof value === 'string' && value.length <= MAX_STRING_CHARS) {
       sanitized[key] = value;
     }
   }
   return sanitized;
 };
-
-function sanitizeUnknown(
-  value: unknown,
-  context: GenericTraversalContext,
-  depth: number,
-): GenericSanitizeResult {
-  if (Array.isArray(value)) {
-    if (!enterGenericContainer(value, context, depth)) {
-      return SANITIZATION_DROPPED;
-    }
-    const result: unknown[] = [];
-    try {
-      for (const item of value) {
-        context.properties += 1;
-        if (
-          context.properties > MAX_GENERIC_PROPERTIES ||
-          !reserveGenericOutput(context, 1)
-        ) {
-          return SANITIZATION_DROPPED;
-        }
-        const sanitized = sanitizeUnknown(item, context, depth + 1);
-        if (sanitized !== SANITIZATION_DROPPED) result.push(sanitized);
-      }
-      return result;
-    } finally {
-      context.active.delete(value);
-    }
-  }
-
-  if (isRecord(value)) {
-    return sanitizeRecordInternal(value, context, depth);
-  }
-
-  return sanitizePrimitive(value, context);
-}
 
 interface SanitizedAutocapture {
   readonly properties: Record<string, unknown>;

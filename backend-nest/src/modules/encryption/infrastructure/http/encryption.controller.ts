@@ -3,30 +3,25 @@ import {
   Get,
   Post,
   Body,
-  UseGuards,
   HttpCode,
   HttpStatus,
+  Inject,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
   ApiBadRequestResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import { AllowVaultBootstrap } from '@common/decorators/allow-vault-bootstrap.decorator';
 import {
   User,
-  SupabaseClient,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import type { EncryptionChangePinResponse } from 'pulpe-shared';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -41,38 +36,29 @@ import {
   EncryptionRecoverResponseDto,
   EncryptionChangePinResponseDto,
 } from './dto/encryption-swagger.dto';
-import { GetVaultStatusUseCase } from '../../application/get-vault-status.use-case';
-import { GetUserSaltUseCase } from '../../application/get-user-salt.use-case';
 import { ValidateUserKeyUseCase } from '../../application/validate-user-key.use-case';
 import { SetupRecoveryKeyUseCase } from '../../application/setup-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from '../../application/regenerate-recovery-key.use-case';
-import { VerifyRecoveryKeyUseCase } from '../../application/verify-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from '../../application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from '../../application/change-pin.use-case';
-
-const CLIENT_KEY_LENGTH = 32;
-const HEX_KEY_REGEX = /^[0-9a-f]{64}$/i;
+import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
+import { AesGcmCryptoService } from '../crypto/aes-gcm.crypto-service';
 
 @ApiTags('Encryption')
-@ApiBearerAuth()
 @Controller({ path: 'encryption', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class EncryptionController {
   constructor(
-    private readonly getVaultStatusUseCase: GetVaultStatusUseCase,
-    private readonly getUserSaltUseCase: GetUserSaltUseCase,
+    @Inject(SupabaseEncryptionKeyRepository)
+    private readonly encryptionKeys: Pick<
+      SupabaseEncryptionKeyRepository,
+      'getVaultStatus'
+    >,
+    private readonly crypto: AesGcmCryptoService,
+    private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     private readonly validateUserKeyUseCase: ValidateUserKeyUseCase,
     private readonly setupRecoveryKeyUseCase: SetupRecoveryKeyUseCase,
     private readonly regenerateRecoveryKeyUseCase: RegenerateRecoveryKeyUseCase,
-    private readonly verifyRecoveryKeyUseCase: VerifyRecoveryKeyUseCase,
     private readonly recoverWithRecoveryKeyUseCase: RecoverWithRecoveryKeyUseCase,
     private readonly changePinUseCase: ChangePinUseCase,
   ) {}
@@ -85,12 +71,10 @@ export class EncryptionController {
     description: 'Vault code configuration status',
     type: EncryptionVaultStatusResponseDto,
   })
-  async getVaultStatus(@User() user: AuthenticatedUser): Promise<{
-    pinCodeConfigured: boolean;
-    recoveryKeyConfigured: boolean;
-    vaultCodeConfigured: boolean;
-  }> {
-    return this.getVaultStatusUseCase.execute(user.id);
+  async getVaultStatus(
+    @User() user: AuthenticatedUser,
+  ): Promise<EncryptionVaultStatusResponseDto> {
+    return this.encryptionKeys.getVaultStatus(user.id);
   }
 
   @SkipClientKey()
@@ -103,8 +87,8 @@ export class EncryptionController {
   })
   async getSalt(
     @User() user: AuthenticatedUser,
-  ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
-    return this.getUserSaltUseCase.execute(user.id);
+  ): Promise<EncryptionSaltResponseDto> {
+    return this.crypto.getUserSalt(user.id);
   }
 
   @SkipClientKey()
@@ -126,7 +110,7 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @Body() body: EncryptionValidateKeyRequestDto,
   ): Promise<void> {
-    const keyBuffer = this.#validateClientKeyHex(body.clientKey);
+    const keyBuffer = this.#clientKeyFrom(body.clientKey);
     try {
       await this.validateUserKeyUseCase.execute(user.id, keyBuffer);
     } finally {
@@ -150,12 +134,11 @@ export class EncryptionController {
   })
   async setupRecovery(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
-  ): Promise<{ recoveryKey: string }> {
+  ): Promise<EncryptionSetupRecoveryResponseDto> {
     return this.setupRecoveryKeyUseCase.execute(
       user.id,
       user.clientKey,
-      supabase,
+      this.supabaseProvider.client,
     );
   }
 
@@ -174,7 +157,7 @@ export class EncryptionController {
   })
   async regenerateRecovery(
     @User() user: AuthenticatedUser,
-  ): Promise<{ recoveryKey: string }> {
+  ): Promise<EncryptionSetupRecoveryResponseDto> {
     return this.regenerateRecoveryKeyUseCase.execute(user.id, user.clientKey);
   }
 
@@ -197,21 +180,20 @@ export class EncryptionController {
   })
   async recover(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionRecoverRequestDto,
-  ): Promise<{ success: boolean }> {
-    if (!body.recoveryKey?.trim()) {
+  ): Promise<EncryptionRecoverResponseDto> {
+    if (!body.recoveryKey.trim()) {
       throw new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
     }
 
-    const newKeyBuffer = this.#validateClientKeyHex(body.newClientKey);
+    const newKeyBuffer = this.#clientKeyFrom(body.newClientKey);
 
     try {
       await this.recoverWithRecoveryKeyUseCase.execute(
         user.id,
         body.recoveryKey,
         newKeyBuffer,
-        supabase,
+        this.supabaseProvider.client,
         user.accessToken,
       );
     } finally {
@@ -243,13 +225,13 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @Body() body: EncryptionVerifyRecoveryKeyRequestDto,
   ): Promise<void> {
-    await this.verifyRecoveryKeyUseCase.execute(user.id, body.recoveryKey);
+    await this.crypto.verifyRecoveryKey(user.id, body.recoveryKey);
   }
 
   /**
    * PIN length (exactly 4 digits) is enforced client-side before PBKDF2 derivation.
-   * The backend only receives hex-encoded derived keys (64 chars) validated by
-   * {@link #validateClientKeyHex}. No raw PIN digits ever reach the server.
+   * The backend only receives hex-encoded derived keys (64 chars), checked by the
+   * request schema. No raw PIN digits ever reach the server.
    */
   @SkipClientKey()
   @Post('change-pin')
@@ -267,20 +249,19 @@ export class EncryptionController {
   })
   async changePin(
     @User() user: AuthenticatedUser,
-    @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionChangePinRequestDto,
-  ): Promise<EncryptionChangePinResponse> {
+  ): Promise<EncryptionChangePinResponseDto> {
     let oldKeyBuffer: Buffer | undefined;
     let newKeyBuffer: Buffer | undefined;
 
     try {
-      oldKeyBuffer = this.#validateClientKeyHex(body.oldClientKey);
-      newKeyBuffer = this.#validateClientKeyHex(body.newClientKey);
+      oldKeyBuffer = this.#clientKeyFrom(body.oldClientKey);
+      newKeyBuffer = this.#clientKeyFrom(body.newClientKey);
       return await this.changePinUseCase.execute(
         user.id,
         oldKeyBuffer,
         newKeyBuffer,
-        supabase,
+        this.supabaseProvider.client,
         user.accessToken,
       );
     } finally {
@@ -289,19 +270,12 @@ export class EncryptionController {
     }
   }
 
-  #validateClientKeyHex(hex: string): Buffer {
-    if (!hex || !HEX_KEY_REGEX.test(hex)) {
+  /** The request schema checked the 64 hex characters; only the all-zero key is left to refuse. */
+  #clientKeyFrom(hex: string): Buffer {
+    const key = Buffer.from(hex, 'hex');
+    if (key.every((byte) => byte === 0)) {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_CLIENT_KEY_INVALID);
     }
-
-    const buffer = Buffer.from(hex, 'hex');
-    if (
-      buffer.length !== CLIENT_KEY_LENGTH ||
-      !buffer.some((byte) => byte !== 0)
-    ) {
-      throw new BusinessException(ERROR_DEFINITIONS.AUTH_CLIENT_KEY_INVALID);
-    }
-
-    return buffer;
+    return key;
   }
 }

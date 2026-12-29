@@ -3,16 +3,10 @@ import { StyleSheet, View } from "react-native";
 import { IconButton, Surface, Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ActionButton } from "@/core/ui/action-button";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { dismissTip, type TipId, useTipsStore } from "./tips-store";
-
-interface TooltipAction {
-  label: string;
-  onPress: () => void;
-}
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -21,7 +15,6 @@ interface TooltipProps {
   title: string;
   message: string;
   icon: IconName;
-  action?: TooltipAction;
 }
 
 /**
@@ -29,7 +22,7 @@ interface TooltipProps {
  * and iOS's `TipView` is itself a card sitting in the list. Renders nothing
  * once answered, so callers can mount it unconditionally.
  */
-export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
+export function Tooltip({ id, title, message, icon }: TooltipProps) {
   const { t } = useTranslation();
   const v2 = useV2Colors();
   const isDismissed = useTipsStore((state) => state.dismissedIds.includes(id));
@@ -66,19 +59,6 @@ export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
       <Text variant="bodyMedium" style={{ color: v2.accentInk }}>
         {message}
       </Text>
-
-      {action !== undefined && (
-        <ActionButton
-          variant="text"
-          onPress={() => {
-            dismissTip(id);
-            action.onPress();
-          }}
-          style={styles.action}
-        >
-          {action.label}
-        </ActionButton>
-      )}
     </Surface>
   );
 }
@@ -93,5 +73,4 @@ const styles = StyleSheet.create({
   title: { flex: 1 },
   // Holds the 48dp target without letting the close button set the card's height.
   close: { margin: 0, width: TOUCH_TARGET, height: TOUCH_TARGET },
-  action: { alignSelf: "flex-start" },
 });

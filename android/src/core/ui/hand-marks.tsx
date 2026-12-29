@@ -7,8 +7,9 @@ import {
   Text,
   View,
 } from "react-native";
+import { useTheme } from "react-native-paper";
 
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, HAND_MARKS } from "@/core/ui/theme";
 
 /** The tick of the `Coche` board, in its 24-unit box. */
@@ -129,14 +130,14 @@ interface HandNoteProps {
  * the arrow is only a gesture, hidden from TalkBack. The screen places it.
  */
 export function HandNote({ children, hasArrow = false }: HandNoteProps) {
-  const hero = useHeroColors();
+  const theme = useTheme();
 
   return (
     <View style={styles.note}>
       <Text
         style={[
           BRAND_TYPE.handNote,
-          { color: hero.ink, transform: [{ rotate: NOTE_LEAN }] },
+          { color: theme.colors.onSurface, transform: [{ rotate: NOTE_LEAN }] },
         ]}
       >
         {children}
@@ -152,7 +153,7 @@ export function HandNote({ children, hasArrow = false }: HandNoteProps) {
 
 /** The drawn arrow alone, for a figure that places it itself. */
 export function HandArrow() {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const shaft = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_SHAFT), []);
   const head = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_HEAD), []);
   if (shaft === null || head === null) return null;
@@ -174,7 +175,7 @@ export function HandArrow() {
             strokeWidth={ARROW_STROKE}
             strokeCap="round"
             strokeJoin="round"
-            color={hero.ink}
+            color={theme.colors.onSurface}
           />
         ))}
       </Canvas>

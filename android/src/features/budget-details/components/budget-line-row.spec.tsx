@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { StyleSheet } from "react-native";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { FINANCIAL_COLORS, TOUCH_TARGET } from "@/core/ui/theme";
 
@@ -36,23 +38,14 @@ async function renderRow(
   checkedAt: string | null = null,
   overrides: Partial<BudgetLine> = {},
 ) {
-  const line: BudgetLine = {
-    id: "line-1",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
+  const line = budgetLine({
     sourceSavingsGoalId,
-    assetId: null,
     name: "Loyer",
-    amount: 100,
     kind: sourceSavingsGoalId === undefined ? "expense" : "income",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
     checkedAt,
-    createdAt: "2026-11-01T00:00:00Z",
-    updatedAt: "2026-11-01T00:00:00Z",
     ...overrides,
-  };
+  });
   const [section] = detailsSections([line], [], {
     ...DEFAULT_FILTERS,
     checked: "all",
@@ -190,34 +183,19 @@ describe("the envelope's meter", () => {
     hasChevron = false,
     kind: BudgetLine["kind"] = "expense",
   ) {
-    const line: BudgetLine = {
+    const line = budgetLine({
       id: "courses",
-      budgetId: "budget-1",
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: null,
       name: "Courses",
       amount: 600,
       kind,
       recurrence: "fixed",
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: "2026-11-01T00:00:00Z",
-      updatedAt: "2026-11-01T00:00:00Z",
-    };
-    const transaction = {
-      id: "t1",
-      budgetId: "budget-1",
+    });
+    const spending = movement({
       budgetLineId: "courses",
-      name: "Migros",
       amount: spent,
       kind,
-      transactionDate: "2026-11-02T10:00:00Z",
-      checkedAt: null,
-      createdAt: "2026-11-02T10:00:00Z",
-      updatedAt: "2026-11-02T10:00:00Z",
-    };
-    const [section] = detailsSections([line], [transaction], {
+    });
+    const [section] = detailsSections([line], [spending], {
       ...DEFAULT_FILTERS,
       checked: "all",
     });
@@ -301,22 +279,13 @@ describe("the envelope's meter", () => {
 
 describe("linked account", () => {
   async function renderLinked(overrides: Partial<BudgetLine> = {}) {
-    const line = {
-      id: "line-1",
-      budgetId: "budget-1",
-      templateLineId: null,
-      savingsGoalId: null,
+    const line = budgetLine({
       assetId: "asset-1",
       name: "Versement",
-      amount: 100,
       kind: "saving",
       recurrence: "fixed",
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: "2026-11-01T00:00:00Z",
-      updatedAt: "2026-11-01T00:00:00Z",
       ...overrides,
-    } as BudgetLine;
+    });
     const [section] = detailsSections([line], [], DEFAULT_FILTERS);
     return render(
       <BudgetLineRow

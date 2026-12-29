@@ -11,46 +11,35 @@ struct SavingsGoalDetailViewModelTests {
     ) -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: "Maison",
             targetAmount: 50000,
             targetDate: "2099-01-01",
             status: status,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
 
     private func makeProgress(
-        goalId: String = "g1",
-        status: SavingsGoalStatus = .active,
         suggestCompletion: Bool = false,
         linkedLineCount: Int = 2,
         required: Decimal = 2277.78,
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: goalId,
-            status: status,
             targetAmount: 50000,
             targetDate: "2099-01-01",
-            plannedCumulative: 12000,
+            plannedProjection: 12000,
             confirmed: 9000,
+            initialAmount: 0,
             achievementPercent: 18,
-            monthsElapsed: 6,
             monthsRemaining: 18,
             isOverdue: false,
             pace: 2000,
             confirmedPace: 1500,
             required: required,
             projected: 36000,
-            paceStatus: .behind,
             suggestCompletion: suggestCompletion,
             linkedLineCount: linkedLineCount,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }
@@ -67,11 +56,11 @@ struct SavingsGoalDetailViewModelTests {
     @Test("load fetches progress from the service")
     func load_fetchesProgress() async {
         let service = MockSavingsGoalService()
-        service.stubbedProgress = makeProgress(goalId: "g1")
+        service.stubbedProgress = makeProgress()
         let viewModel = SavingsGoalDetailViewModel(goalId: "g1", service: service)
         await viewModel.load()
 
-        #expect(viewModel.progress?.goalId == "g1")
+        #expect(viewModel.progress == service.stubbedProgress)
         #expect(viewModel.error == nil)
         #expect(service.getProgressCallCount == 1)
     }
@@ -125,11 +114,11 @@ struct SavingsGoalDetailViewModelTests {
         #expect(payload.missingMonthAdjustments.first?.amount == Decimal(string: "175.35"))
     }
 
-    @Test("changeStatus updates via the store then refetches progress (D2 path)")
+    @Test("changeStatus updates via the store then refetches progress")
     func changeStatus_updatesAndRefetches() async {
         let service = MockSavingsGoalService()
         service.stubbedGoals = [makeGoal(id: "g1", status: .active)]
-        service.stubbedProgress = makeProgress(goalId: "g1", suggestCompletion: true)
+        service.stubbedProgress = makeProgress(suggestCompletion: true)
         let store = SavingsGoalStore(service: service)
         await store.forceRefresh()
         let viewModel = SavingsGoalDetailViewModel(goalId: "g1", service: service)
@@ -305,7 +294,7 @@ extension SavingsGoalDetailViewModelTests {
         #expect(SavingsGoalDetailViewModel.canRepairPlan(progress, status: .active) == false)
     }
 
-    // MARK: - Withdrawals (PUL-329)
+    // MARK: - Withdrawals
 
     private func makeWithdrawal(id: String, amount: Decimal = 4500) -> SavingsGoalWithdrawal {
         SavingsGoalWithdrawal(
@@ -322,7 +311,7 @@ extension SavingsGoalDetailViewModelTests {
     @Test("load fetches the withdrawals and keeps the server's order")
     func load_fetchesWithdrawalsInServerOrder() async {
         let service = MockSavingsGoalService()
-        service.stubbedProgress = makeProgress(goalId: "g1")
+        service.stubbedProgress = makeProgress()
         service.stubbedWithdrawals = [
             makeWithdrawal(id: "tx-recent"),
             makeWithdrawal(id: "tx-older"),
@@ -339,7 +328,7 @@ extension SavingsGoalDetailViewModelTests {
     @Test("load exposes a forecast before it has any Real")
     func load_fetchesPlannedWithdrawalImmediately() async {
         let service = MockSavingsGoalService()
-        service.stubbedProgress = makeProgress(goalId: "g1")
+        service.stubbedProgress = makeProgress()
         service.stubbedPlannedWithdrawals = [SavingsGoalPlannedWithdrawal(
             budgetLineId: "line-1",
             budgetId: "budget-1",
@@ -362,7 +351,7 @@ extension SavingsGoalDetailViewModelTests {
     @Test("load exposes a plan-only withdrawal without a budget destination")
     func load_fetchesPlanOnlyWithdrawalImmediately() async {
         let service = MockSavingsGoalService()
-        service.stubbedProgress = makeProgress(goalId: "g1")
+        service.stubbedProgress = makeProgress()
         service.stubbedPlanOnlyWithdrawals = [SavingsGoalPlanOnlyWithdrawal(
             planWithdrawalId: "plan-withdrawal-1",
             name: "Retrait ponctuel",
@@ -381,7 +370,7 @@ extension SavingsGoalDetailViewModelTests {
     @Test("a withdrawals failure keeps the goal progress usable")
     func load_withdrawalsFailureIsInline() async {
         let service = MockSavingsGoalService()
-        service.stubbedProgress = makeProgress(goalId: "g1")
+        service.stubbedProgress = makeProgress()
         service.withdrawalsError = APIError.networkError(URLError(.timedOut))
         let viewModel = SavingsGoalDetailViewModel(goalId: "g1", service: service)
 
@@ -401,12 +390,10 @@ struct GoalPlanSimulatorViewModelTests {
     ) -> SavingsGoal {
         SavingsGoal(
             id: "g1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: targetAmount,
             targetDate: targetDate,
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -430,8 +417,7 @@ struct GoalPlanSimulatorViewModelTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "line-\(month)",
                     amount: planned,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -444,28 +430,20 @@ struct GoalPlanSimulatorViewModelTests {
         targetDate: String? = "2099-03-01"
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1",
-            status: .active,
             targetAmount: targetAmount,
             targetDate: targetDate,
-            plannedCumulative: 600,
+            plannedProjection: 600,
             confirmed: 0,
             initialAmount: initialAmount,
             achievementPercent: 0,
-            monthsElapsed: 0,
             monthsRemaining: 3,
             isOverdue: false,
             pace: 200,
             confirmedPace: 0,
             required: 333.34,
             projected: 600,
-            paceStatus: .behind,
             suggestCompletion: false,
             linkedLineCount: 3,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months ?? [
                 makeMonth(month: 1, planned: 100),
                 makeMonth(month: 2, planned: 200),

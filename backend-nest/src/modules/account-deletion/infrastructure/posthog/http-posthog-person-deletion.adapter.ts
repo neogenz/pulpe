@@ -1,10 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import type {
-  PostHogDeletionResult,
-  PostHogPersonDeletionPort,
-} from '../../domain/ports/posthog-person-deletion.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import type { PostHogDeletionResult } from '../../domain/account-deletion.entity';
 
 const POSTHOG_TIMEOUT_MS = 5000;
 
@@ -23,11 +21,11 @@ const POSTHOG_TIMEOUT_MS = 5000;
  * `PostHogDeletionResult` and decide whether to log/escalate.
  */
 @Injectable()
-export class HttpPostHogPersonDeletionAdapter implements PostHogPersonDeletionPort {
+export class HttpPostHogPersonDeletionAdapter {
   readonly #config: { apiKey: string; projectId: string; host: string } | null;
 
   constructor(
-    @InjectInfoLogger(HttpPostHogPersonDeletionAdapter.name)
+    @InjectPinoLogger(HttpPostHogPersonDeletionAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {
@@ -78,7 +76,7 @@ export class HttpPostHogPersonDeletionAdapter implements PostHogPersonDeletionPo
   ): PostHogDeletionResult {
     if (statusCode === HttpStatus.OK || statusCode === HttpStatus.ACCEPTED) {
       this.logger.info({ statusCode }, 'PostHog person deletion accepted');
-      return { ok: true, statusCode };
+      return { ok: true };
     }
 
     if (statusCode === HttpStatus.NOT_FOUND) {
@@ -86,7 +84,7 @@ export class HttpPostHogPersonDeletionAdapter implements PostHogPersonDeletionPo
         { distinctId, statusCode },
         'PostHog person not found — nothing to delete (soft success)',
       );
-      return { ok: true, statusCode };
+      return { ok: true };
     }
 
     this.logger.warn(

@@ -6,7 +6,7 @@ import type {
   NetWorth,
 } from 'pulpe-shared';
 
-/** PUL-378 jeu d'essai: ids shared by the account-field specs. */
+/** Ids shared by the account-field specs. */
 export const SAVINGS_CATEGORY_ID = '00000000-0000-4000-8000-0000000000c1';
 export const DEBTS_CATEGORY_ID = '00000000-0000-4000-8000-0000000000c2';
 
@@ -59,7 +59,7 @@ export const OLD_ACCOUNT = buildAsset({
   archivedAt: '2026-10-01T08:00:00.000Z',
 });
 
-/** PUL-389 jeu d'essai: accounts set apart from the budget. */
+/** Accounts set apart from the budget. */
 export const CHANTIER_DUPONT = buildAsset({
   id: '00000000-0000-4000-8000-000000000d01',
   name: 'Chantier Dupont',
@@ -88,7 +88,7 @@ export const CHANTIER_LYON = buildAsset({
   convertedValue: 952.38,
 });
 
-/** PUL-388 jeu d'essai: Compte pro (5 000) carries Chantier Dupont (20 000) at the bank. */
+/** Compte pro (5 000) carries Chantier Dupont (20 000) at the bank. */
 export const COMPTE_PRO = buildAsset({
   id: '00000000-0000-4000-8000-000000000b06',
   name: 'Compte pro',
@@ -101,7 +101,7 @@ export const CHANTIER_PORTE = buildAsset({
   holdingAccountId: COMPTE_PRO.id,
 });
 
-/** PUL-392 jeu d'essai: the accounts a Dépense can be paid into. */
+/** The accounts a Dépense can be paid into. */
 export const CREDIT_AUTO = buildAsset({
   id: '00000000-0000-4000-8000-000000000e01',
   categoryId: DEBTS_CATEGORY_ID,
@@ -120,7 +120,7 @@ export const COMPTE_COMMUN = buildAsset({
   convertedValue: 4_000,
 });
 
-/** PUL-393 jeu d'essai: the accounts of the transfer ticket (« maintenant » is 12 November 2026). */
+/** The accounts of the transfer specs (« maintenant » is 12 November 2026). */
 export const REVOLUT_TRANSFER = buildAsset({
   ...REVOLUT,
   recordedValue: 200,
@@ -151,7 +151,7 @@ export const TRANSFER_ASSETS: Asset[] = [
   OLD_ACCOUNT,
 ];
 
-/** The ticket's net worth: gross 15 400, debts 8 000, net 7 400. */
+/** Net worth: gross 15 400, debts 8 000, net 7 400. */
 export const TICKET_ASSETS: Asset[] = [
   COMPTE_COURANT,
   REVOLUT,
@@ -159,28 +159,35 @@ export const TICKET_ASSETS: Asset[] = [
   LEASING,
 ];
 
+export const buildNetWorth = (
+  assets: Asset[],
+  totals: Partial<NetWorth['totals']> = {},
+  categories: NetWorth['categories'] = [],
+): NetWorth => ({
+  totals: {
+    baseCurrency: 'CHF',
+    gross: 0,
+    debts: 0,
+    net: 0,
+    incomplete: false,
+    ...totals,
+  },
+  categories,
+  assets,
+  rates: {},
+});
+
 export const netWorthResponse = (
   assets: Asset[],
 ): { data: NetWorth; success: true } => ({
   success: true,
-  data: {
-    totals: {
-      baseCurrency: 'CHF',
-      gross: 15_400,
-      debts: 8_000,
-      net: 7_400,
-      incomplete: false,
-    },
-    categories: [
-      { id: SAVINGS_CATEGORY_ID, name: 'Épargne', total: 15_400 },
-      { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
-    ],
-    assets,
-    rates: {},
-  },
+  data: buildNetWorth(assets, { gross: 15_400, debts: 8_000, net: 7_400 }, [
+    { id: SAVINGS_CATEGORY_ID, name: 'Épargne', total: 15_400 },
+    { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
+  ]),
 });
 
-/** PUL-379 jeu d'essai: the Compte courant is worth 9 420 since its entry of 5 000 on 1 November. */
+/** The Compte courant is worth 9 420 since its entry of 5 000 on 1 November. */
 export const HISTORY_ACCOUNT = buildAsset({
   id: '00000000-0000-4000-8000-000000000c01',
   name: 'Compte courant',

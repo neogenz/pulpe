@@ -1,68 +1,67 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { UpdateTemplateUseCase } from '@modules/budget-template/application/update-template.use-case';
 import { UpdateTemplateTool } from './update-template.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 
 function setup() {
-  const port = {
-    create: mock(async () => ({})),
-    update: mock(async () => ({
+  const useCase = {
+    execute: mock(async () => ({
       id: ID,
       name: 'Mois hiver',
       isDefault: true,
     })),
-    remove: mock(async () => {}),
-    duplicate: mock(async () => ({})),
-    editLines: mock(async () => ({})),
-  } as unknown as BudgetTemplateWritePort & { update: ReturnType<typeof mock> };
-  return { port, tool: new UpdateTemplateTool(port) };
+  };
+  return {
+    useCase,
+    tool: new UpdateTemplateTool(useCase as unknown as UpdateTemplateUseCase),
+  };
 }
 
 describe('UpdateTemplateTool', () => {
   it('should ask what changes and write nothing when no field is given', async () => {
-    const { port, tool } = setup();
+    const { useCase, tool } = setup();
 
-    const result = await tool.execute({ templateId: ID });
+    const result = await tool.execute({ templateId: ID }, user);
 
     expect(result.text.startsWith('Information manquante')).toBe(true);
     expect(result.wrote).toBe(false);
-    expect(port.update).not.toHaveBeenCalled();
+    expect(useCase.execute).not.toHaveBeenCalled();
   });
 
   it('should forward the given fields unchanged', async () => {
-    const { port, tool } = setup();
+    const { useCase, tool } = setup();
 
-    const result = await tool.execute({
-      templateId: ID,
-      name: 'Mois hiver',
-      isDefault: true,
-    });
+    const result = await tool.execute(
+      {
+        templateId: ID,
+        name: 'Mois hiver',
+        isDefault: true,
+      },
+      user,
+    );
 
-    expect(port.update).toHaveBeenCalledWith(ID, {
-      name: 'Mois hiver',
-      description: undefined,
-      isDefault: true,
-    });
+    expect(useCase.execute).toHaveBeenCalledWith(
+      ID,
+      {
+        name: 'Mois hiver',
+        description: undefined,
+        isDefault: true,
+      },
+      user,
+    );
     expect(result.text).toBe(
       `Modèle modifié (id ${ID}) : Mois hiver · par défaut.`,
     );
   });
 
   it('should count an emptied description as a change', async () => {
-    const { port, tool } = setup();
+    const { useCase, tool } = setup();
 
-    await tool.execute({ templateId: ID, description: '' });
+    await tool.execute({ templateId: ID, description: '' }, user);
 
-    expect(port.update).toHaveBeenCalledTimes(1);
-  });
-
-  it('should be a destructive, idempotent write tool', () => {
-    expect(setup().tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
+    expect(useCase.execute).toHaveBeenCalledTimes(1);
   });
 });

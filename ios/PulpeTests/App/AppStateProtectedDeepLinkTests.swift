@@ -13,7 +13,7 @@ struct AppStateProtectedDeepLinkTests {
     private func makeAuthenticatedSUT(
         clock: AtomicProperty<Date>
     ) async -> AppState {
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { clock.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { clock.value }))
         sut.biometricEnabled = false
         await sut.resolvePostAuth(user: testUser)
         await sut.completePinEntry()
@@ -81,14 +81,17 @@ struct AppStateProtectedDeepLinkTests {
     }
 
     @Test func loadingState_waits() {
-        let sut = AppState(nowProvider: { Date(timeIntervalSince1970: 0) })
+        let sut = AppState(dependencies: .init(nowProvider: { Date(timeIntervalSince1970: 0) }))
 
         #expect(sut.authState == .loading)
         #expect(!sut.canOpenProtectedDeepLink)
     }
 
     @Test func needsPinEntryState_waits() async {
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { Date(timeIntervalSince1970: 0) })
+        let sut = AppState(dependencies: .init(
+            postAuthResolver: pinResolver,
+            nowProvider: { Date(timeIntervalSince1970: 0) }
+        ))
         await sut.resolvePostAuth(user: testUser)
 
         #expect(sut.authState == .needsPinEntry)

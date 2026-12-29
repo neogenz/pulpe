@@ -82,9 +82,10 @@ All shared styles live in `ios/Pulpe/Shared/Design/PrimaryButtonStyle.swift`.
 
 | Style | Use Case | Tap Target |
 |-------|----------|------------|
-| `PrimaryButtonStyle` | Full-width CTA | Full width × 54pt |
-| `SecondaryButtonStyle` | Cancel/back CTA | Full width × 54pt |
-| `DestructiveButtonStyle` | Danger CTA | Full width × 54pt |
+| `PrimaryButtonStyle` | Full-width CTA | Full width × 52pt; with `size: .small`, 40pt drawn and 44pt to tap |
+| `SecondaryButtonStyle` | Cancel/back CTA | Full width × 52pt; with `size: .small`, 40pt drawn and 44pt to tap |
+| `DestructiveButtonStyle` | Danger CTA | Full width × 52pt; with `size: .small`, 40pt drawn and 44pt to tap |
+| `TertiaryButtonStyle` | Green text under a CTA | Full width × 44pt min |
 | `IconButtonStyle` | Icon-only (eye toggle, dismiss X, delete, chart) | 44×44pt min |
 | `TextLinkButtonStyle` | Text links (forgot password, see-all, back) | Pressed feedback + contentShape only (no forced height) |
 | `PlainPressedButtonStyle` | Custom buttons that manage their own layout | Pressed feedback only |
@@ -106,7 +107,7 @@ Button("Mot de passe oublié ?") { showReset() }
 Button { select() } label: {
     Text("Option")
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Color.accent).clipShape(Capsule())
+        .background(Color.accentWash).clipShape(Capsule())
 }
 .frame(minHeight: 44)
 .contentShape(Capsule())
@@ -115,7 +116,7 @@ Button { select() } label: {
 
 ## `.contentShape()` Rule
 
-**Every button using `.buttonStyle(.plain)` or `.plainPressedButtonStyle()` MUST have a `.contentShape()`** on the button itself. Without it, only the visible pixels are tappable.
+With `.buttonStyle(.plain)`, only the visible pixels are tappable: give the **label** a `.contentShape(Rectangle())`. `.plainPressedButtonStyle()` already does it, gaps included; add a `.contentShape(…)` there only for another shape, such as a capsule.
 
 ## TextField / SecureField in Custom Containers
 
@@ -134,7 +135,7 @@ SwiftUI TextFields only respond to taps on the text line, not the full container
 |-------|-----|
 | `frame(minHeight: 44)` inside button label (before background) | `frame(minHeight: 44)` on the Button itself |
 | `frame(minHeight: 44)` on a Button that shares a stack with siblings | Pad → `contentShape` → negative pad (nets to zero for layout) |
-| `Button` with `.plainPressedButtonStyle()` and no `contentShape` | Add `.contentShape()` on the Button |
+| `.buttonStyle(.plain)` on a label with gaps and no `contentShape` | `.contentShape(Rectangle())` on the label |
 | Icon-only button without minimum frame | Use `.iconButtonStyle()` |
 | `frame(width: 32, height: 32)` for icon buttons | `frame(width: 44, height: 44)` minimum |
 | Forcing 44pt on text links inside padded containers | Use `.textLinkButtonStyle()` (relies on container spacing) |

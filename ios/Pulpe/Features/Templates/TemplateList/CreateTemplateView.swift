@@ -194,7 +194,7 @@ struct TemplateLineInput: Identifiable {
     var amount: Decimal
     var kind: TransactionKind
     var recurrence: TransactionRecurrence
-    /// Tri-state (PUL-378): `.none` when the « Compte » field never showed (flag off), left out
+    /// Tri-state: `.none` when the « Compte » field never showed (flag off), left out
     /// of the body; `.some(nil)` is « Aucun ». Both leave the line without an account: the
     /// server never applies the default account to a model line.
     var accountId: String??

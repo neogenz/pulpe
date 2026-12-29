@@ -62,16 +62,12 @@ jest.mock("./diagnostics-consent", () => ({
   useDiagnosticsConsent: { subscribe: mockSubscribe },
 }));
 
-function loadAnalytics(): typeof import("./analytics") {
+function loadStartAnalytics(): typeof import("./analytics").startAnalytics {
   let analytics: typeof import("./analytics") | undefined;
   jest.isolateModules(() => {
     analytics = jest.requireActual<typeof import("./analytics")>("./analytics");
   });
-  return analytics!;
-}
-
-function loadStartAnalytics(): typeof import("./analytics").startAnalytics {
-  return loadAnalytics().startAnalytics;
+  return analytics!.startAnalytics;
 }
 
 describe("PostHog startup", () => {
@@ -124,7 +120,7 @@ describe("PostHog startup", () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it("captures JavaScript errors without console or native crash capture", () => {
+  it("captures JavaScript errors and native crashes, without the console", () => {
     const stop = loadStartAnalytics()();
 
     expect(mockPostHog).toHaveBeenCalledWith("ph_test", {
@@ -193,18 +189,23 @@ describe("PostHog startup", () => {
   });
 
   it("captures handled exceptions only with consent and sanitized properties", () => {
-    const analytics = loadAnalytics();
-    analytics.startAnalytics();
+    let emitters: typeof import("./analytics-client") | undefined;
+    jest.isolateModules(() => {
+      jest
+        .requireActual<typeof import("./analytics")>("./analytics")
+        .startAnalytics();
+      emitters = jest.requireActual("./analytics-client");
+    });
     mockIsSharingEnabled = false;
 
-    analytics.captureException(new Error("technical"), {
+    emitters!.captureException(new Error("technical"), {
       request_id: "request-42",
       message: "backend message",
     });
     expect(mockClient.captureException).not.toHaveBeenCalled();
 
     mockIsSharingEnabled = true;
-    analytics.captureException(new Error("technical"), {
+    emitters!.captureException(new Error("technical"), {
       request_id: "request-42",
       message: "backend message",
     });

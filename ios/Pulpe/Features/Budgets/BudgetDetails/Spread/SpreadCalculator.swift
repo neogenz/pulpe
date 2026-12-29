@@ -1,9 +1,9 @@
 import Foundation
 
-/// Reactive state for the "Lisser sur plusieurs mois" flow (PUL-17, interpretation B).
+/// Reactive state for the "Lisser sur plusieurs mois" flow (interpretation B).
 ///
-/// The user picks an amount-per-month and a `De → À` window; every month in the
-/// window starts selected and can be individually deselected. The total is simply
+/// The user picks an amount-per-month and the last month of the window, which starts at the
+/// opened month; every month in it starts selected and can be individually deselected. The total is simply
 /// `amountPerMonth × selectedCount` — no division, no rounding (RG: interpretation B).
 /// `selectedMonths` feeds the per-month + months intent the server replicates into tranches.
 @Observable @MainActor
@@ -11,7 +11,7 @@ final class SpreadCalculator {
     /// Maximum number of tranches accepted by the backend (mirrors `MAX_SPREAD_TRANCHES`).
     static let maxMonths = 36
 
-    private(set) var start: SpreadMonth
+    let start: SpreadMonth
     private(set) var end: SpreadMonth
 
     /// Months the user has explicitly removed from the window. Identified by ordinal.
@@ -66,11 +66,6 @@ final class SpreadCalculator {
     var isValid: Bool { validationMessage == nil }
 
     // MARK: - Mutations
-
-    func setStart(_ month: SpreadMonth) {
-        start = month
-        pruneDeselections()
-    }
 
     func setEnd(_ month: SpreadMonth) {
         end = month

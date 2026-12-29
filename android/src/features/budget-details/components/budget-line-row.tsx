@@ -17,7 +17,6 @@ import {
   RADIUS,
   ROW,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 
@@ -117,7 +116,6 @@ export function BudgetLineRow({
       minimumFontScale={0.8}
       style={[
         BRAND_TYPE.rowAmount,
-        TABULAR_DIGITS,
         { color: theme.colors.onSurface },
         !stacksAmount && styles.amount,
         !stacksAmount && isPointable && styles.pointableAmount,

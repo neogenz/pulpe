@@ -1,5 +1,9 @@
-import type { SupportedCurrency } from "pulpe-shared";
-import { parseAccountAmount } from "pulpe-shared";
+import {
+  type AccountRow,
+  parseAccountAmount,
+  type RowsSummary,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Icon, Text, useTheme } from "react-native-paper";
@@ -20,7 +24,6 @@ import {
   TABULAR_DIGITS,
 } from "@/core/ui/theme";
 
-import type { AccountRow, RowsSummary } from "../reconcile-account-links";
 import { joinDisjunctive } from "../reconciliation";
 import { money } from "./reconcile-compare-step";
 import { ReconcileAccountRow } from "./reconcile-linked-account-row";

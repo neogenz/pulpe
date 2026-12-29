@@ -8,6 +8,7 @@ import {
   assetTransferResponseSchema,
   assetTransferUpdateSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const ID = '550e8400-e29b-41d4-a716-446655440002';
 const CURSOR = `1793786400000.1.${ID}`;
@@ -23,8 +24,15 @@ describe('assetHistoryQuerySchema', () => {
     ).toEqual({ limit: 2, cursor: CURSOR });
   });
 
-  it.each(['0', '101', '2.5', 'abc'])('rejects the limit %s', (limit) => {
-    expect(assetHistoryQuerySchema.safeParse({ limit }).success).toBe(false);
+  it.each([
+    ['0', 'too_small'],
+    ['101', 'too_big'],
+    ['2.5', 'invalid_type'],
+    ['abc', 'invalid_type'],
+  ])('rejects the limit %s', (limit, code) => {
+    expect(refusals(assetHistoryQuerySchema, { limit })).toEqual([
+      `limit ${code}`,
+    ]);
   });
 
   it.each([
@@ -34,7 +42,9 @@ describe('assetHistoryQuerySchema', () => {
     '1793786400000.0.not-a-uuid',
     `${CURSOR}.extra`,
   ])('rejects the cursor %s', (cursor) => {
-    expect(assetHistoryQuerySchema.safeParse({ cursor }).success).toBe(false);
+    expect(refusals(assetHistoryQuerySchema, { cursor })).toEqual([
+      'cursor invalid_format',
+    ]);
   });
 });
 
@@ -62,18 +72,18 @@ describe('assetHistoryEntrySchema', () => {
 
   it('rejects a movement without its effect', () => {
     expect(
-      assetHistoryEntrySchema.safeParse({
+      refusals(assetHistoryEntrySchema, {
         type: 'movement',
         id: ID,
         at: '2026-11-05T10:00:00.000Z',
         name: 'Restaurant',
         supersededAt: null,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['effect invalid_type']);
   });
 });
 
-describe('assetHistoryEntrySchema: transfer (PUL-393)', () => {
+describe('assetHistoryEntrySchema: transfer', () => {
   const movement = {
     type: 'movement',
     id: ID,
@@ -111,19 +121,22 @@ describe('assetHistoryEntrySchema: transfer (PUL-393)', () => {
   });
 
   it.each([
-    { kind: 'other', name: 'Revolut', nameStartsWithVowel: false },
-    { kind: 'to', name: 'Revolut' },
-  ])('rejects the label %o', (label) => {
+    [
+      { kind: 'other', name: 'Revolut', nameStartsWithVowel: false },
+      'kind invalid_value',
+    ],
+    [{ kind: 'to', name: 'Revolut' }, 'nameStartsWithVowel invalid_type'],
+  ])('rejects the label %o', (label, reason) => {
     expect(
-      assetHistoryEntrySchema.safeParse({
+      refusals(assetHistoryEntrySchema, {
         ...movement,
         transfer: { ...transfer, label },
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([`transfer.label.${reason}`]);
   });
 });
 
-describe('asset transfer schemas (PUL-393)', () => {
+describe('asset transfer schemas', () => {
   const create = { fromAssetId: ID, toAssetId: ID, amount: 600 };
 
   it('creates a transfer, its date optional', () => {
@@ -137,15 +150,17 @@ describe('asset transfer schemas (PUL-393)', () => {
   });
 
   it.each([
-    { fromAssetId: ID, amount: 600 },
-    { ...create, amount: 0 },
-    { ...create, isCreation: true },
-  ])('refuses the creation %o', (body) => {
-    expect(assetTransferCreateSchema.safeParse(body).success).toBe(false);
+    [{ fromAssetId: ID, amount: 600 }, 'toAssetId invalid_type'],
+    [{ ...create, amount: 0 }, 'amount too_small'],
+    [{ ...create, isCreation: true }, 'unrecognized_keys isCreation'],
+  ])('refuses the creation %o', (body, reason) => {
+    expect(refusals(assetTransferCreateSchema, body)).toEqual([reason]);
   });
 
   it('refuses an empty patch, and reads null as « now »', () => {
-    expect(assetTransferUpdateSchema.safeParse({}).success).toBe(false);
+    expect(refusals(assetTransferUpdateSchema, {})).toEqual([
+      'custom Au moins un champ à modifier est requis.',
+    ]);
     expect(
       assetTransferUpdateSchema.safeParse({ transferredAt: null }).success,
     ).toBe(true);
@@ -184,8 +199,8 @@ describe('asset transfer schemas (PUL-393)', () => {
       assetCreateSchema.safeParse({ ...asset, fundedFromAssetId: ID }).success,
     ).toBe(true);
     expect(
-      assetCreateSchema.safeParse({ ...asset, fundedFromAssetId: 'x' }).success,
-    ).toBe(false);
+      refusals(assetCreateSchema, { ...asset, fundedFromAssetId: 'x' }),
+    ).toEqual(['fundedFromAssetId invalid_format']);
   });
 });
 
@@ -209,7 +224,7 @@ const page = (extra: Record<string, unknown>) => ({
   data: { asset: ASSET, entries: [], nextCursor: null, ...extra },
 });
 
-describe('assetHistoryResponseSchema: monthEndProjection (PUL-380)', () => {
+describe('assetHistoryResponseSchema: monthEndProjection', () => {
   it('reads « Fin novembre : 8 000 »', () => {
     const result = assetHistoryResponseSchema.parse(
       page({ monthEndProjection: { month: 11, year: 2026, value: 8000 } }),
@@ -231,15 +246,14 @@ describe('assetHistoryResponseSchema: monthEndProjection (PUL-380)', () => {
   });
 
   it.each([
-    { month: 0, year: 2026, value: 1 },
-    { month: 13, year: 2026, value: 1 },
-    { month: 11, year: 2026 },
-    { month: 11, year: 2026, value: '8000' },
-  ])('rejects the projection %o', (monthEndProjection) => {
+    [{ month: 0, year: 2026, value: 1 }, 'month too_small'],
+    [{ month: 13, year: 2026, value: 1 }, 'month too_big'],
+    [{ month: 11, year: 2026 }, 'value invalid_type'],
+    [{ month: 11, year: 2026, value: '8000' }, 'value invalid_type'],
+  ])('rejects the projection %o', (monthEndProjection, reason) => {
     expect(
-      assetHistoryResponseSchema.safeParse(page({ monthEndProjection }))
-        .success,
-    ).toBe(false);
+      refusals(assetHistoryResponseSchema, page({ monthEndProjection })),
+    ).toEqual([`data.monthEndProjection.${reason}`]);
   });
 });
 

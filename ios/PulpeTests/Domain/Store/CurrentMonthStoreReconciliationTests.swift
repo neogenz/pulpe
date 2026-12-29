@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-351: the reconciliation's one adjustment goes through the month's own store,
+/// The reconciliation's one adjustment goes through the month's own store,
 /// which moves the checked balance to the accounts total at once — no refetch, and no
 /// total computed apart from the store's real entries.
 @MainActor
@@ -76,10 +76,8 @@ struct CurrentMonthStoreReconciliationTests {
             amount: payload.amount,
             kind: payload.kind,
             transactionDate: payload.transactionDate ?? TestDataFactory.fixedDate,
-            category: nil,
             checkedAt: payload.checkedAt,
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            createdAt: TestDataFactory.fixedDate
         )
     }
 }

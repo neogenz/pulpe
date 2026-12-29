@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 v1.1 — the coordinator's "lisser un existant" flow: calls the right
+/// The coordinator's "lisser un existant" flow: calls the right
 /// service, removes the source AFTER the server confirms, grafts the M0 tranche
 /// that landed in THIS budget, and leaves the source intact on failure.
 @Suite("BudgetDetailsCoordinator — spread from existing", .serialized)
@@ -10,8 +10,8 @@ import Testing
 struct SpreadFromExistingCoordinatorTests {
     private let budgetId = "test-budget"
 
-    private func period(_ month: Int) -> SpreadFromExistingPeriod {
-        SpreadFromExistingPeriod(year: 2026, month: month)
+    private func period(_ month: Int) -> BudgetPeriod {
+        BudgetPeriod(month: month, year: 2026)
     }
 
     private func toast() -> (ToastManager, ToastContext) {
@@ -39,7 +39,6 @@ struct SpreadFromExistingCoordinatorTests {
     func spreadBudgetLineFromExisting_onSuccess_removesSource_graftsM0_andToasts() async {
         let mockLine = MockBudgetLineService()
         mockLine.stubbedSpreadResponse = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [
                 TestDataFactory.createBudgetLine(id: "tranche-m0", budgetId: budgetId),
                 TestDataFactory.createBudgetLine(id: "tranche-m1", budgetId: "other-budget"),
@@ -83,7 +82,6 @@ struct SpreadFromExistingCoordinatorTests {
     func spreadTransactionFromExisting_onSuccess_removesTransaction_graftsLine() async {
         let mockTx = MockTransactionService()
         mockTx.stubbedSpreadResponse = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [TestDataFactory.createBudgetLine(id: "tranche-m0", budgetId: budgetId)],
             createdBudgets: [],
             skippedMonths: []
@@ -91,9 +89,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))
@@ -112,9 +108,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))

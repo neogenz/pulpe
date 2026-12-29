@@ -16,18 +16,13 @@ jest.mock("@/core/system/whats-new-sheet", () => ({
 jest.mock("@/core/system/whats-new-store", () => ({
   fetchLatestWhatsNew: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: unknown) => unknown) =>
     select({ user: { email: "max@example.com" }, signOut: jest.fn() }),
 }));
 jest.mock("@/core/observability/feature-flags", () => ({
   useFeatureFlag: () => false,
-}));
-jest.mock("@/core/observability/product-events", () => ({
-  captureStoreReviewRequested: jest.fn(),
 }));
 jest.mock("@/core/ui/pull-to-refresh", () => ({
   usePullToRefresh: () => ({ refreshing: false, onRefresh: jest.fn() }),

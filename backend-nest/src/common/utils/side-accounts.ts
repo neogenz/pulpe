@@ -9,7 +9,8 @@ import {
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { SupabaseClient } from '../../types/supabase-helpers';
+import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { accountIdForCreate } from './asset-link';
 
 /** A side account with the name its section is titled with. */
 export type NamedSideAccount = SideAccount & { name: string };
@@ -20,7 +21,7 @@ export type NamedSideAccount = SideAccount & { name: string };
  * read which movements are on the budget side.
  */
 export async function fetchSideAccounts(
-  client: SupabaseClient,
+  client: AuthenticatedSupabaseClient,
   userId: string,
 ): Promise<NamedSideAccount[]> {
   const { data, error } = await client
@@ -37,6 +38,19 @@ export async function fetchSideAccounts(
     separatedFromBudget: row.separated_from_budget,
     currency: row.currency as SupportedCurrency,
   }));
+}
+
+const refusal = (rule: string, context: Record<string, unknown>) =>
+  new BusinessException(
+    ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+    { rule },
+    context,
+  );
+
+/** One read shared by the checks of a request, made only when one needs it. */
+export function readOnce<T>(read: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | undefined;
+  return () => (result ??= read());
 }
 
 /**
@@ -58,11 +72,10 @@ export async function assertAccountChoice(
     requested,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this account cannot be chosen' },
-      { ...context, accountId: requested },
-    );
+    throw refusal('this account cannot be chosen', {
+      ...context,
+      accountId: requested,
+    });
   }
 }
 
@@ -111,12 +124,79 @@ export async function assertCounterpartChoice(
     after.assetId,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this counterpart cannot be chosen' },
-      { ...context, assetId: after.assetId },
-    );
+    throw refusal('this counterpart cannot be chosen', {
+      ...context,
+      assetId: after.assetId,
+    });
   }
+}
+
+/**
+ * Create path: checks the « Compte » that was sent, fills an absent one with the
+ * default account, checks the counterpart against it, then returns the account
+ * to write.
+ */
+export async function resolveAccountForCreate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  line: {
+    kind: TransactionKind;
+    accountId?: string | null;
+    assetId?: string | null;
+  },
+  context: Record<string, unknown>,
+  readDefault: () => Promise<string | null>,
+): Promise<string | null> {
+  await assertAccountChoice(loadAccounts, line.accountId, null, context);
+  const accountId = await accountIdForCreate(
+    line.accountId,
+    line.assetId,
+    readDefault,
+  );
+  await assertCounterpartChoice(
+    loadAccounts,
+    { kind: line.kind, accountId, assetId: line.assetId ?? null },
+    null,
+    context,
+  );
+  return accountId;
+}
+
+/** Create path of a template line, where an absent « Compte » stays absent. */
+export async function assertAccountsForCreate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  line: Parameters<typeof resolveAccountForCreate>[1],
+  context: Record<string, unknown>,
+): Promise<void> {
+  await resolveAccountForCreate(loadAccounts, line, context, async () => null);
+}
+
+/**
+ * Update path: checks the « Compte » the patch sets, then the counterpart of the
+ * line once patched.
+ */
+export async function assertAccountsForUpdate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  patch: Partial<CounterpartChoice>,
+  stored: CounterpartChoice,
+  context: Record<string, unknown>,
+): Promise<void> {
+  await assertAccountChoice(
+    loadAccounts,
+    patch.accountId,
+    stored.accountId,
+    context,
+  );
+  await assertCounterpartChoice(
+    loadAccounts,
+    {
+      kind: patch.kind ?? stored.kind,
+      accountId:
+        patch.accountId === undefined ? stored.accountId : patch.accountId,
+      assetId: patch.assetId === undefined ? stored.assetId : patch.assetId,
+    },
+    stored,
+    context,
+  );
 }
 
 /** The part of a stored or new account the comparison's balance lines read. */
@@ -127,7 +207,7 @@ export type FollowableAccount = Omit<SideAccount, 'id'> & {
 
 /**
  * The comparison never follows an account its balance lines do not offer: a
- * separated or archived one (PUL-391 CA1). Checked only when the request
+ * separated or archived one. Checked only when the request
  * follows an account that was not followed, or moves it in the same patch;
  * any other request passes, as `assertAccountChoice` lets the stored value
  * pass. Its own currency is asked: the rule is about the side and the archive.
@@ -166,11 +246,7 @@ export function assertFollowable(
     currency: after.currency,
   });
   if (own.length + owe.length === 0) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'a separated account cannot be followed' },
-      context,
-    );
+    throw refusal('a separated account cannot be followed', context);
   }
 }
 
@@ -181,8 +257,8 @@ export interface TransferAccounts {
 }
 
 /**
- * A transfer pairs two accounts the lists « De » and « Vers » offer (CA4 to
- * CA7). For a stored transfer only a changed account is checked: an unchanged
+ * A transfer pairs two accounts the lists « De » and « Vers » offer.
+ * For a stored transfer only a changed account is checked: an unchanged
  * « De » passes as the stored choice even archived or re-sided, while a changed
  * « De » re-checks the whole pair, so no edit crosses the sides.
  */
@@ -204,15 +280,15 @@ export async function assertTransferAccounts(
     ) &&
     isAccountOffered(accounts, { list: 'transferTo', fromId: from }, to);
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this transfer account cannot be chosen' },
-      { ...context, fromAssetId: from, toAssetId: to },
-    );
+    throw refusal('this transfer account cannot be chosen', {
+      ...context,
+      fromAssetId: from,
+      toAssetId: to,
+    });
   }
 }
 
-/** « Cet argent est sur un de tes comptes ? » on a new account (CA11, CA13). */
+/** « Cet argent est sur un de tes comptes ? » on a new account. */
 export async function assertFundingAccount(
   loadAccounts: () => Promise<readonly SideAccount[]>,
   request: Omit<
@@ -230,16 +306,15 @@ export async function assertFundingAccount(
     fundedFromAssetId,
   );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this funding account cannot be chosen' },
-      { ...context, fundedFromAssetId },
-    );
+    throw refusal('this funding account cannot be chosen', {
+      ...context,
+      fundedFromAssetId,
+    });
   }
 }
 
 /**
- * « Son argent est sur » (PUL-391): a separated own account names a budget
+ * « Son argent est sur »: a separated own account names a budget
  * account its list offers. Checked only when set or changed: `null`,
  * `undefined` and the stored value pass without reading any account. Shared by
  * the update and the creation (no `accountId` nor stored value there).
@@ -267,10 +342,9 @@ export async function assertHoldingAccount(
       holdingAccountId,
     );
   if (!offered) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-      { rule: 'this holding account cannot be chosen' },
-      { ...context, holdingAccountId },
-    );
+    throw refusal('this holding account cannot be chosen', {
+      ...context,
+      holdingAccountId,
+    });
   }
 }

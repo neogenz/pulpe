@@ -5,9 +5,7 @@ import { TagsRow } from "./tags-row";
 
 let mockTags: { data: { id: string; name: string }[] | undefined };
 jest.mock("./tag-queries", () => ({ useTags: () => mockTags }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const row = (selectedIds: string[]) =>
   render(

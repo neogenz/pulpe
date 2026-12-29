@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
@@ -11,10 +10,6 @@ import { TagModule } from '@modules/tag/tag.module';
 import { ListToolsUseCase } from './application/list-tools.use-case';
 import { CallToolUseCase } from './application/call-tool.use-case';
 import { ApproveConnectionUseCase } from './application/approve-connection.use-case';
-import { DenyConnectionUseCase } from './application/deny-connection.use-case';
-import { ListActivityUseCase } from './application/list-activity.use-case';
-import { ListConnectionsUseCase } from './application/list-connections.use-case';
-import { McpTokenGuard } from './infrastructure/auth/mcp-token.guard';
 import { McpController } from './infrastructure/http/mcp.controller';
 import { McpConnectionsController } from './infrastructure/http/mcp-connections.controller';
 import { McpConsentController } from './infrastructure/http/mcp-consent.controller';
@@ -52,9 +47,9 @@ import { AdjustOverMonthsTool } from './infrastructure/tools/write/adjust-over-m
 import { ResolveCurrencyUseCase } from './application/resolve-currency.use-case';
 import { AdjustOverMonthsUseCase } from './application/adjust-over-months.use-case';
 import { McpRevocationModule } from './mcp-revocation.module';
-import { MCP_ACTIVITY_REPOSITORY, MCP_TOOLS } from './mcp.tokens';
+import { MCP_TOOLS } from './mcp.tokens';
 
-const TOOLS = [
+export const TOOLS = [
   GetCurrentMonthTool,
   GetMonthTool,
   ListMonthsTool,
@@ -109,15 +104,7 @@ const TOOLS = [
     AdjustOverMonthsUseCase,
     CallToolUseCase,
     ApproveConnectionUseCase,
-    DenyConnectionUseCase,
-    ListConnectionsUseCase,
-    ListActivityUseCase,
-    McpTokenGuard,
     SupabaseMcpActivityRepository,
-    {
-      provide: MCP_ACTIVITY_REPOSITORY,
-      useExisting: SupabaseMcpActivityRepository,
-    },
     McpActivityPurgeCron,
     ...TOOLS,
     {
@@ -125,8 +112,6 @@ const TOOLS = [
       useFactory: (...tools: unknown[]) => tools,
       inject: TOOLS,
     },
-    createInfoLoggerProvider(McpTokenGuard.name),
-    createInfoLoggerProvider(SupabaseMcpActivityRepository.name),
   ],
 })
 export class McpModule {}

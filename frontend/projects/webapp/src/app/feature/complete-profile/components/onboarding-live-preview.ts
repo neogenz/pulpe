@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
   afterNextRender,
   computed,
@@ -12,19 +11,19 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
+import { CompleteProfileStore } from '../complete-profile-store';
 
 const COUNTER_DURATION_MS = 600;
 
 @Component({
   selector: 'pulpe-onboarding-live-preview',
   imports: [MatIconModule, TranslocoPipe, Amount],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="onboarding-live-preview relative overflow-hidden p-8 rounded-3xl bg-surface-container border border-outline-variant/40"
-      [class.is-ready]="isReady()"
+      [class.is-ready]="store.isStep1Valid()"
       role="region"
       [attr.aria-label]="'completeProfile.preview.ariaLabel' | transloco"
     >
@@ -74,7 +73,7 @@ const COUNTER_DURATION_MS = 600;
             >
               <pulpe-amount
                 [value]="displayedAmount()"
-                [currency]="currencyCode()"
+                [currency]="store.currency()"
               />
             </span>
           } @else {
@@ -87,7 +86,7 @@ const COUNTER_DURATION_MS = 600;
         </div>
       </div>
 
-      @if (payDayOfMonth() !== null) {
+      @if (store.payDayOfMonth() !== null) {
         <div
           class="flex items-center gap-3 mb-6"
           animate.enter="pulpe-item-enter"
@@ -104,13 +103,13 @@ const COUNTER_DURATION_MS = 600;
           <span class="text-body-medium text-on-surface-variant">
             {{
               'completeProfile.preview.payDayOn'
-                | transloco: { day: payDayOfMonth() }
+                | transloco: { day: store.payDayOfMonth() }
             }}
           </span>
         </div>
       }
 
-      @if (isReady()) {
+      @if (store.isStep1Valid()) {
         <div
           class="flex items-center gap-2 text-body-small text-primary mb-4"
           animate.enter="pulpe-item-enter"
@@ -127,7 +126,7 @@ const COUNTER_DURATION_MS = 600;
           animate.enter="pulpe-item-enter"
           animate.leave="pulpe-item-leave"
         >
-          @if (isReady()) {
+          @if (store.isStep1Valid()) {
             {{ 'completeProfile.preview.nextStepHint' | transloco }}
           } @else {
             {{ 'completeProfile.preview.empty' | transloco }}
@@ -168,35 +167,37 @@ const COUNTER_DURATION_MS = 600;
   `,
 })
 export class OnboardingLivePreview {
-  readonly firstName = input.required<string>();
-  readonly monthlyIncome = input.required<number | null>();
-  readonly payDayOfMonth = input.required<number | null>();
-  readonly currencyCode = input.required<SupportedCurrency>();
-  readonly currencyFlag = input.required<string>();
   readonly monthLabel = input.required<string>();
-  readonly isReady = input.required<boolean>();
 
+  protected readonly store = inject(CompleteProfileStore);
   readonly #destroyRef = inject(DestroyRef);
   readonly #displayedAmount = signal(0);
-  readonly #isBrowser = signal(false);
+  // An amount restored from the draft is there before the first render: it must not count up.
+  readonly #hasRendered = signal(false);
 
   protected readonly displayedAmount = this.#displayedAmount.asReadonly();
   protected readonly prefersReducedMotion = signal(false);
 
-  protected readonly trimmedFirstName = computed(() => this.firstName().trim());
+  protected readonly trimmedFirstName = computed(() =>
+    this.store.firstName().trim(),
+  );
+
+  protected readonly currencyFlag = computed(
+    () => CURRENCY_METADATA[this.store.currency()].flag,
+  );
 
   protected readonly hasIncome = computed(() => {
-    const income = this.monthlyIncome();
+    const income = this.store.monthlyIncome();
     return income !== null && income > 0;
   });
 
   protected readonly shouldShowBottomHint = computed(
-    () => !this.hasIncome() || this.isReady(),
+    () => !this.hasIncome() || this.store.isStep1Valid(),
   );
 
   constructor() {
     afterNextRender(() => {
-      this.#isBrowser.set(true);
+      this.#hasRendered.set(true);
       const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.prefersReducedMotion.set(mq.matches);
       const listener = (event: MediaQueryListEvent): void =>
@@ -208,14 +209,14 @@ export class OnboardingLivePreview {
     });
 
     effect((onCleanup) => {
-      const target = this.monthlyIncome() ?? 0;
+      const target = this.store.monthlyIncome() ?? 0;
 
       if (target <= 0) {
         this.#displayedAmount.set(0);
         return;
       }
 
-      if (!this.#isBrowser() || this.prefersReducedMotion()) {
+      if (!this.#hasRendered() || this.prefersReducedMotion()) {
         this.#displayedAmount.set(target);
         return;
       }

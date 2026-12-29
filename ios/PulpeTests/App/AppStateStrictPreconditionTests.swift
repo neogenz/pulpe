@@ -20,12 +20,12 @@ struct AppStateStrictPreconditionTests {
             keychain: StubBiometricKeychain(initial: false),
             defaults: StubBiometricDefaults(initial: false)
         )
-        return AppState(
+        return AppState(dependencies: .init(
             postAuthResolver: StubTransitionResolver(destination: destination),
             biometricPreferenceStore: store,
             biometricCapability: { true },
             biometricAuthenticate: onAuthenticate ?? { }
-        )
+        ))
     }
 
     // MARK: - completePinEntry: only valid from .needsPinEntry
@@ -56,7 +56,7 @@ struct AppStateStrictPreconditionTests {
     @Test("completePinEntry when .needsPinSetup is a no-op")
     func completePinEntry_whenNeedsPinSetup_isNoOp() async {
         let sut = makeSUT(destination: .needsPinSetup)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .needsPinSetup)
@@ -156,7 +156,6 @@ struct AppStateStrictPreconditionTests {
 
         #expect(sut.authState == .authenticated)
         #expect(await spy.callCount() == 0, "Direct authenticated path must not trigger biometric enrollment")
-        #expect(sut.enrollmentPolicy.lastDecision == .skip(.sourceNotEligible))
     }
 }
 

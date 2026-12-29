@@ -1,48 +1,30 @@
 /**
  * @fileoverview BUDGET FORMULAS - Single Source of Truth pour les calculs métier
  *
- * Implémentation des formules SPECS.md section 3 "Modèle de Calcul"
+ * Modèle de calcul des budgets (invariants : docs/BUSINESS_RULES.md).
  * Fonctions pures, testables, réutilisables côté frontend ET backend
  *
  * MIROIR SWIFT : `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`. Toute modif
  * ici se fait aussi là-bas, tests inclus, même commit — rien ne casse le build
  * quand les deux divergent (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  *
- * Formules SPECS (avec logique d'enveloppe):
+ * Formules (avec logique d'enveloppe):
  * - Pour chaque ligne: effective = max(line.amount, consumed_matching_txs)
  * - available_M = income_M + rollover_M
  * - ending_balance_M = available_M - expenses_M
  * - remaining_M = ending_balance_M
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
- * Voir shared/README.md section "Résolution des Modules ESM"
  */
 
-import type { TransactionKind } from '../types.js';
+import type { TransactionKind } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
+import { periodIndex } from './budget-period.js';
 
-/**
- * Interface d'abstraction pour les entités financières
- * Utilisée pour unifier budget_lines et transactions dans les calculs
- *
- * @example
- * // Pour une ligne budgétaire (prévision)
- * { kind: 'income', amount: 5000 }  // Salaire prévu
- *
- * @example
- * // Pour une transaction (réalisation)
- * { kind: 'expense', amount: 150 }  // Restaurant saisi
- */
 interface FinancialItem {
   kind: TransactionKind;
   amount: number;
   checkedAt?: string | null;
 }
 
-/**
- * Extended interface for envelope-aware calculations
- * Requires `id` on budget lines and `budgetLineId` on transactions
- */
 interface FinancialItemWithId extends FinancialItem {
   id: string;
   isRollover?: boolean;
@@ -82,10 +64,6 @@ export interface TemplateTotals {
   balance: number;
 }
 
-/**
- * Classe contenant toutes les formules métier selon SPECS
- * Toutes les méthodes sont statiques et pures (pas d'effets de bord)
- */
 export class BudgetFormulas {
   static #indexByLineId(
     transactions: TransactionWithBudgetLineId[],
@@ -212,10 +190,6 @@ export class BudgetFormulas {
   /**
    * Calcule le revenu réalisé (uniquement les éléments pointés), avec la même
    * logique d'enveloppe que `calculateRealizedExpenses`
-   *
-   * @param budgetLines - Lignes budgétaires planifiées avec IDs
-   * @param transactions - Transactions réelles avec budgetLineId optionnel
-   * @returns Montant total des revenus pointés (sans double comptage)
    */
   static calculateRealizedIncome(
     budgetLines: FinancialItemWithId[],
@@ -229,16 +203,12 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule les dépenses réalisées (uniquement les éléments pointés) avec logique d'enveloppe
+   * Calcule les dépenses et épargnes réalisées (uniquement les éléments pointés) avec logique d'enveloppe
    *
    * Règle métier:
    * - Pour une prévision pointée, on utilise max(montant_enveloppe, montant_consommé_par_transactions)
    * - Les transactions allouées à une prévision pointée ne sont pas comptées une deuxième fois
    * - Les transactions libres (sans budgetLineId) pointées sont comptées directement
-   *
-   * @param budgetLines - Lignes budgétaires planifiées avec IDs
-   * @param transactions - Transactions réelles avec budgetLineId optionnel
-   * @returns Montant total des dépenses + épargnes pointées (sans double comptage)
    */
   static calculateRealizedExpenses(
     budgetLines: FinancialItemWithId[],
@@ -253,12 +223,12 @@ export class BudgetFormulas {
 
   /**
    * Épargne réalisée (pointée) avec logique d'enveloppe — progression d'un
-   * objectif d'épargne (PUL-8, docs/SAVINGS.md §4).
+   * objectif d'épargne (docs/SAVINGS.md §4).
    *
-   * Clone de `calculateRealizedExpenses` avec DEUX différences OBLIGATOIRES :
+   * Comme `calculateRealizedExpenses`, avec DEUX différences OBLIGATOIRES :
    * - filtre `kind === 'saving'` STRICT (PAS `isOutflowKind`, qui agrégerait
    *   saving + expense) ;
-   * - PAS de bloc free-transaction (`budgetLineId = ''`) : un objectif n'a que
+   * - PAS de transactions libres (sans `budgetLineId`) : un objectif n'a que
    *   des lignes liées ; une épargne pointée non rattachée contaminerait le
    *   confirmé.
    */
@@ -266,24 +236,11 @@ export class BudgetFormulas {
     budgetLines: FinancialItemWithId[],
     transactions: TransactionWithBudgetLineId[] = [],
   ): number {
-    const txsByLineId = this.#indexByLineId(transactions);
-    let total = 0;
-
-    for (const line of budgetLines) {
-      if (line.kind !== 'saving' || line.isRollover) continue;
-
-      const consumed = (txsByLineId.get(line.id) ?? [])
-        .filter((tx) => tx.checkedAt != null && tx.kind === 'saving')
-        .reduce((sum, tx) => sum + tx.amount, 0);
-
-      if (line.checkedAt != null) {
-        total += Math.max(line.amount, consumed);
-      } else {
-        total += consumed;
-      }
-    }
-
-    return total;
+    return this.#calculateRealizedTotal(
+      budgetLines,
+      transactions.filter((tx) => tx.budgetLineId),
+      (kind) => kind === 'saving',
+    );
   }
 
   /**
@@ -293,11 +250,6 @@ export class BudgetFormulas {
    * Le report arrive par `rollover`, pas par les flux : le solde observé est le
    * même qu'au temps où la ligne virtuelle toujours pointée gonflait les revenus
    * (report positif) ou les dépenses (report négatif).
-   *
-   * @param budgetLines - Lignes budgétaires planifiées
-   * @param transactions - Transactions réelles
-   * @param rollover - Report du mois précédent (peut être négatif)
-   * @returns Solde calculé depuis les éléments pointés, report inclus
    */
   static calculateRealizedBalance(
     budgetLines: FinancialItemWithId[],
@@ -315,26 +267,11 @@ export class BudgetFormulas {
     return realizedIncome - realizedExpenses + rollover;
   }
 
-  /**
-   * Calcule le montant disponible total
-   * Formule SPECS: available_M = income_M + rollover_M
-   *
-   * @param totalIncome - Revenus totaux calculés
-   * @param rollover - Report du mois précédent (peut être négatif)
-   * @returns Montant total disponible pour le mois
-   */
+  /** `rollover`, le report du mois précédent, peut être négatif. */
   static calculateAvailable(totalIncome: number, rollover: number): number {
     return totalIncome + rollover;
   }
 
-  /**
-   * Calcule le ending balance selon les SPECS
-   * Formule SPECS: ending_balance_M = available_M - expenses_M
-   *
-   * @param available - Montant disponible total
-   * @param totalExpenses - Dépenses totales calculées
-   * @returns Solde de fin de mois
-   */
   static calculateEndingBalance(
     available: number,
     totalExpenses: number,
@@ -343,30 +280,10 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule le montant restant à dépenser
-   * Formule SPECS: remaining_M = available_M - expenses_M
-   * Note: remaining = ending_balance dans les SPECS
-   *
-   * @param available - Montant disponible total
-   * @param totalExpenses - Dépenses totales calculées
-   * @returns Montant restant à dépenser
-   */
-  static calculateRemaining(available: number, totalExpenses: number): number {
-    return this.calculateEndingBalance(available, totalExpenses);
-  }
-
-  /**
-   * Calcule toutes les métriques avec logique d'enveloppe
-   *
-   * Business Rule:
+   * Toutes les métriques du mois, avec logique d'enveloppe :
    * - Les transactions allouées sont "couvertes" par leur enveloppe
    * - Seul le DÉPASSEMENT (consumed > envelope.amount) impacte le budget
    * - Les transactions libres impactent directement le budget
-   *
-   * @param budgetLines - Lignes budgétaires avec IDs (pour calcul enveloppe)
-   * @param transactions - Transactions avec budgetLineId optionnel
-   * @param rollover - Report du mois précédent
-   * @returns Toutes les métriques calculées avec logique d'enveloppe
    */
   static calculateAllMetrics(
     budgetLines: FinancialItemWithId[],
@@ -435,96 +352,38 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule le rollover pour un budget donné (port TypeScript de get_budget_with_rollover SQL).
-   *
-   * QUINZAINE RULE:
-   * - payDay <= 15 (1ère quinzaine): Budget starts on payDay of SAME month
-   * - payDay > 15 (2ème quinzaine): Budget starts on payDay of PREVIOUS month
-   *
-   * @param budgets - All user budgets with month, year, endingBalance
-   * @param targetBudgetId - The budget to calculate rollover for
-   * @param payDayOfMonth - Day of month when pay period starts (1-31)
-   * @returns Rollover data for the target budget
+   * Calcule le rollover pour un budget donné.
+   * L'ordre des mois suffit : le jour de paie ne change pas l'ordre des périodes.
+   * Zéros quand `targetBudgetId` n'est pas dans la liste.
    */
   static calculateRollover(
     budgets: {
       id: string;
       month: number;
       year: number;
-      endingBalance: number | null;
+      endingBalance?: number | null;
     }[],
     targetBudgetId: string,
-    payDayOfMonth: number = 1,
   ): {
-    endingBalance: number;
     rollover: number;
     availableToSpend: number;
     previousBudgetId: string | null;
   } {
-    const payDay = Math.max(1, Math.min(31, payDayOfMonth));
-
-    const budgetsWithSortDate = budgets.map((b) => ({
-      ...b,
-      endingBalance: b.endingBalance ?? 0,
-      sortDate: this.#calculateBudgetStartDate(b.year, b.month, payDay),
-    }));
-
-    budgetsWithSortDate.sort(
-      (a, b) => a.sortDate.getTime() - b.sortDate.getTime(),
-    );
-
-    const targetIndex = budgetsWithSortDate.findIndex(
-      (b) => b.id === targetBudgetId,
-    );
-
+    const sorted = [...budgets].sort((a, b) => periodIndex(a) - periodIndex(b));
+    const targetIndex = sorted.findIndex((b) => b.id === targetBudgetId);
     if (targetIndex === -1) {
-      return {
-        endingBalance: 0,
-        rollover: 0,
-        availableToSpend: 0,
-        previousBudgetId: null,
-      };
+      return { rollover: 0, availableToSpend: 0, previousBudgetId: null };
     }
 
-    const target = budgetsWithSortDate[targetIndex];
-
-    let rollover = 0;
-    for (let i = 0; i < targetIndex; i++) {
-      rollover += budgetsWithSortDate[i].endingBalance;
-    }
-
-    let availableToSpend = 0;
-    for (let i = 0; i <= targetIndex; i++) {
-      availableToSpend += budgetsWithSortDate[i].endingBalance;
-    }
-
-    const previousBudgetId =
-      targetIndex > 0 ? budgetsWithSortDate[targetIndex - 1].id : null;
+    const rollover = sorted
+      .slice(0, targetIndex)
+      .reduce((sum, b) => sum + (b.endingBalance ?? 0), 0);
 
     return {
-      endingBalance: target.endingBalance,
       rollover,
-      availableToSpend,
-      previousBudgetId,
+      availableToSpend: rollover + (sorted[targetIndex].endingBalance ?? 0),
+      previousBudgetId: sorted[targetIndex - 1]?.id ?? null,
     };
-  }
-
-  static #calculateBudgetStartDate(
-    year: number,
-    month: number,
-    payDay: number,
-  ): Date {
-    if (payDay <= 15) {
-      const lastDayOfMonth = new Date(year, month, 0).getDate();
-      const clampedDay = Math.min(payDay, lastDayOfMonth);
-      return new Date(year, month - 1, clampedDay);
-    }
-
-    const prevMonth = month === 1 ? 12 : month - 1;
-    const prevYear = month === 1 ? year - 1 : year;
-    const lastDayOfPrevMonth = new Date(prevYear, prevMonth, 0).getDate();
-    const clampedDay = Math.min(payDay, lastDayOfPrevMonth);
-    return new Date(prevYear, prevMonth - 1, clampedDay);
   }
 
   /**
@@ -566,41 +425,5 @@ export class BudgetFormulas {
       totalExpenses,
       balance: totalIncome - totalExpenses,
     };
-  }
-
-  static validateMetricsCoherence(
-    metrics: ReturnType<typeof BudgetFormulas.calculateAllMetrics>,
-  ): boolean {
-    // Tolérance epsilon pour les comparaisons de nombres décimaux
-    const EPSILON = 0.01;
-
-    // Vérifications de base : revenus et dépenses ne peuvent pas être négatifs
-    // Note: endingBalance et rollover peuvent être négatifs (déficit autorisé)
-    if (metrics.totalIncome < 0) {
-      return false; // Les revenus ne peuvent pas être négatifs
-    }
-
-    if (metrics.totalExpenses < 0) {
-      return false; // Les dépenses ne peuvent pas être négatives
-    }
-
-    // Vérification formule SPECS: available = totalIncome + rollover
-    const expectedAvailable = metrics.totalIncome + metrics.rollover;
-    if (Math.abs(metrics.available - expectedAvailable) > EPSILON) {
-      return false;
-    }
-
-    // Vérification formule SPECS: endingBalance = available - totalExpenses
-    const expectedEndingBalance = metrics.available - metrics.totalExpenses;
-    if (Math.abs(metrics.endingBalance - expectedEndingBalance) > EPSILON) {
-      return false;
-    }
-
-    // Vérification formule SPECS: remaining = endingBalance
-    if (Math.abs(metrics.remaining - metrics.endingBalance) > EPSILON) {
-      return false;
-    }
-
-    return true;
   }
 }

@@ -4,10 +4,10 @@ import Testing
 
 /// Tests for lock reason derivation and recovery consent race conditions.
 ///
-/// Gap 3 (fixed): `lastLockReason` is now stored explicitly on `AppState`, set to
+/// `lastLockReason` is stored explicitly on `AppState`, set to
 /// `.backgroundTimeout` in `handleEnterForeground` before the defer clears `isRestoringSession`.
 ///
-/// Gap 4 (fixed): Recovery consent guards now require `authState == .authenticated`,
+/// Recovery consent guards require `authState == .authenticated`,
 /// so a late callback that fires after session expiry + retry startup is a no-op.
 @Suite(.serialized)
 @MainActor
@@ -23,18 +23,18 @@ struct AppStateLockReasonTests {
         await sut.completePinEntry()
     }
 
-    // MARK: - Gap 3: backgroundTimeout Lock Reason Is Unreachable
+    // MARK: - Background Timeout Lock Reason
 
-    @Test("Foreground return beyond grace period should produce flowState .locked(.backgroundTimeout)")
-    func foregroundReturn_beyondGracePeriod_flowStateIsLockedBackgroundTimeout() async {
+    @Test("Foreground return beyond grace period should lock for .backgroundTimeout")
+    func foregroundReturn_beyondGracePeriod_lockReasonIsBackgroundTimeout() async {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
             resolveBiometricKey: { nil },
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
         #expect(sut.authState == .authenticated)
@@ -46,40 +46,40 @@ struct AppStateLockReasonTests {
         #expect(sut.isRestoringSession == true)
 
         // handleEnterForeground will transition to needsPinEntry
-        // but defer clears isRestoringSession before we can read flowState
+        // but defer clears isRestoringSession before we can read the reason
         await sut.handleEnterForeground()
 
         #expect(sut.authState == .needsPinEntry)
 
         // After the fix, lastLockReason persists .backgroundTimeout even after
         // isRestoringSession is cleared by the defer in handleEnterForeground.
-        #expect(sut.flowState == .locked(.backgroundTimeout))
+        #expect(sut.lastLockReason == .backgroundTimeout)
     }
 
-    @Test("Cold start should produce flowState .locked(.coldStart) (baseline)")
-    func coldStart_flowStateIsLockedColdStart() {
-        let sut = AppState(
+    @Test("Cold start should lock for .coldStart (baseline)")
+    func coldStart_lockReasonIsColdStart() {
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
+        ))
         sut.authState = .needsPinEntry
         // isRestoringSession is false by default (cold start)
 
         // This should pass: cold start always produces .coldStart
-        #expect(sut.flowState == .locked(.coldStart))
+        #expect(sut.lastLockReason == .coldStart)
     }
 
     @Test("Lock reason should not change without an explicit foreground event")
     func lockReason_doesNotFlipWithoutExplicitEvent() async {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
             resolveBiometricKey: { nil },
             nowProvider: { now }
-        )
+        ))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -88,11 +88,10 @@ struct AppStateLockReasonTests {
         now = Date(timeIntervalSince1970: 31)
         sut.prepareForForeground()
 
-        // At this point isRestoringSession is true, but authState is still .authenticated
-        // so flowState is .authenticated (not .locked at all)
+        // At this point isRestoringSession is true, but nothing is locked yet
         #expect(sut.isRestoringSession == true)
         #expect(sut.authState == .authenticated)
-        #expect(sut.flowState == .authenticated)
+        #expect(sut.lastLockReason == .coldStart)
 
         // Only after handleEnterForeground should the state transition to locked
         // But due to the defer, we lose the background timeout reason
@@ -100,14 +99,14 @@ struct AppStateLockReasonTests {
         #expect(sut.authState == .needsPinEntry)
 
         // After handleEnterForeground, isRestoringSession is always false,
-        // making .backgroundTimeout permanently unreachable via flowState
+        // so it cannot tell why the PIN is asked for
         #expect(sut.isRestoringSession == false)
 
         // After the fix, lastLockReason persists .backgroundTimeout.
-        #expect(sut.flowState == .locked(.backgroundTimeout))
+        #expect(sut.lastLockReason == .backgroundTimeout)
     }
 
-    // MARK: - Gap 4: Recovery Consent Late-Callback Race Condition
+    // MARK: - Recovery Consent Late-Callback Race Condition
 
     @Test("Recovery consent error during session expiry then retry startup should not corrupt state")
     func recoveryConsent_sessionExpiryDuringAsync_thenRetryStartup_noStateCorruption() async {
@@ -121,7 +120,7 @@ struct AppStateLockReasonTests {
 
         struct RecoverySetupError: Error {}
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false },
@@ -135,7 +134,7 @@ struct AppStateLockReasonTests {
                 // which triggers enterAuthenticated(context: .recoveryKeyError)
                 throw RecoverySetupError()
             }
-        )
+        ))
 
         let user = UserInfo(id: "race-user", email: "race@pulpe.app", firstName: "Race")
         await sut.resolvePostAuth(user: user)
@@ -168,7 +167,7 @@ struct AppStateLockReasonTests {
         continueOperation.set()
         await acceptTask.value
 
-        // Gap 4 fixed: guard now checks == .authenticated || == .needsPinEntry; .loading is rejected
+        // The guard now checks == .authenticated || == .needsPinEntry; .loading is rejected
         // Late callback from acceptConsent is a no-op since
         // the session context that initiated it is no longer valid.
         #expect(

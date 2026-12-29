@@ -79,7 +79,7 @@ enum FirstLocaleCompletion: Sendable {
     case failure
 }
 
-@Suite("UserSettingsStore — showCurrencySelector mutation")
+@Suite("UserSettingsStore — optimistic mutations")
 @MainActor
 struct UserSettingsStoreTests {
     @Test func updateShowCurrencySelector_onSuccess_updatesValueAndTimestamp() async {
@@ -117,6 +117,70 @@ struct UserSettingsStoreTests {
         // Assert — optimistic flip reverted to the initial `false`
         #expect(store.showCurrencySelector == false)
         #expect(store.error != nil)
+    }
+
+    private static let emptyAnswer = UserSettings(
+        payDayOfMonth: nil, currency: nil, showCurrencySelector: nil, locale: nil
+    )
+
+    @Test func updateCurrency_whenTheAnswerOmitsIt_keepsTheNewValue() async {
+        let service = MockUserSettingsService(stubbedUpdateSettings: Self.emptyAnswer)
+        let store = UserSettingsStore(service: service)
+
+        await store.updateCurrency(.eur)
+
+        #expect(store.currency == .eur)
+        #expect(store.error == nil)
+        #expect(await service.lastUpdatePayload?.currency == .eur)
+    }
+
+    @Test func updateCurrency_onFailure_restoresThePreviousValue() async {
+        let service = MockUserSettingsService()
+        await service.setUpdateError(URLError(.notConnectedToInternet))
+        let store = UserSettingsStore(service: service)
+
+        await store.updateCurrency(.eur)
+
+        #expect(store.currency == .chf)
+        #expect(store.error != nil)
+    }
+
+    @Test func updatePayDay_takesTheServerAnswer_evenWithoutAPayDay() async {
+        let service = MockUserSettingsService(stubbedUpdateSettings: Self.emptyAnswer)
+        let store = UserSettingsStore(service: service)
+
+        await store.updatePayDay(25)
+
+        #expect(store.payDayOfMonth == nil)
+        #expect(store.error == nil)
+        #expect(await service.lastUpdatePayload?.payDayOfMonth == 25)
+    }
+
+    @Test func updatePayDay_onFailure_restoresThePreviousValue() async {
+        let service = MockUserSettingsService(
+            stubbedUpdateSettings: UserSettings(
+                payDayOfMonth: 25, currency: .chf, showCurrencySelector: false, locale: nil
+            )
+        )
+        let store = UserSettingsStore(service: service)
+        await store.updatePayDay(25)
+        await service.setUpdateError(APIError.invalidResponse)
+
+        await store.updatePayDay(5)
+
+        #expect(store.payDayOfMonth == 25)
+        #expect(store.error != nil)
+    }
+
+    @Test(arguments: [0, 32])
+    func updatePayDay_outsideAMonth_isNotSent(day: Int) async {
+        let service = MockUserSettingsService()
+        let store = UserSettingsStore(service: service)
+
+        await store.updatePayDay(day)
+
+        #expect(store.payDayOfMonth == nil)
+        #expect(await service.updateSettingsCallCount == 0)
     }
 }
 
@@ -188,7 +252,6 @@ struct UserSettingsStoreLocaleTests {
 
         let staleLoad = Task { await store.forceRefresh() }
         await service.waitForGetCallCount(1)
-        #expect(store.isLoading)
 
         let update = Task { await store.updateLocale(.it) }
         await service.waitForCallCount(1)
@@ -200,7 +263,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(await service.remoteLocale == .it)
         #expect(store.locale == .it)
         #expect(AppLocale.current == .it)
-        #expect(store.isLoading == false)
         #expect(store.error == nil)
 
         var reloadFinished = false
@@ -260,7 +322,6 @@ struct UserSettingsStoreLocaleTests {
         }
         while !refreshStarted { await Task.yield() }
         #expect(await service.getCallCount == 0)
-        #expect(store.isLoading == false)
 
         await service.succeed(.it)
         await service.waitForGetCallCount(1)
@@ -272,7 +333,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(store.locale == .it)
         #expect(AppLocale.current == .it)
         #expect(store.payDayOfMonth == 15)
-        #expect(store.isLoading == false)
 
         store.reset()
     }
@@ -309,7 +369,6 @@ struct UserSettingsStoreLocaleTests {
         #expect(store.payDayOfMonth == nil)
         #expect(store.locale == AppLocale.detected())
         #expect(AppLocale.current == AppLocale.detected())
-        #expect(store.isLoading == false)
         #expect(store.error == nil)
     }
 

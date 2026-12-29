@@ -1,15 +1,24 @@
 import { Stack } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Text } from "react-native";
 
-import { AmountMaskBoundary } from "./amount-mask-boundary";
+import MainLayout from "@/app/(main)/_layout";
+import TabStackLayout from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/_layout";
+import NetWorthStackLayout from "@/app/(main)/(tabs)/(net-worth)/_layout";
+
 import { formatCurrency } from "./amount-format";
 import {
   toggleAmountVisibility,
-  useAmountMasking,
   useAmountVisibility,
 } from "./amount-visibility";
+
+jest.mock("@/core/ui/route-error-boundary", () => ({
+  RouteErrorBoundary: () => null,
+}));
+jest.mock("@/core/user-settings/required-settings-gate", () => ({
+  RequiredSettingsGate: ({ children }: { children: ReactNode }) => children,
+}));
 
 /**
  * A screen written the way the React Compiler leaves one: the formatted string
@@ -18,47 +27,37 @@ import {
  * screen without it keeps printing the figure.
  */
 function MemoizedAmountScreen() {
-  useAmountMasking();
+  useAmountVisibility((state) => state.areAmountsHidden);
   const label = useMemo(() => formatCurrency(1234, "CHF"), []);
   return <Text testID="amount">{label}</Text>;
-}
-
-function layoutWith(isBounded: boolean) {
-  return function Layout() {
-    return (
-      <Stack
-        screenOptions={{ headerShown: false }}
-        screenLayout={({ children }) =>
-          isBounded ? (
-            <AmountMaskBoundary>{children}</AmountMaskBoundary>
-          ) : (
-            children
-          )
-        }
-      />
-    );
-  };
 }
 
 afterEach(() => {
   useAmountVisibility.setState({ areAmountsHidden: false });
 });
 
-it("repaints a memoized amount once amounts are hidden", async () => {
-  await renderRouter(
-    { _layout: layoutWith(true), index: MemoizedAmountScreen },
-    { initialUrl: "/" },
-  );
-  expect(screen.getByTestId("amount")).toHaveTextContent("1’234 CHF");
+it.each([
+  ["the tabs", TabStackLayout],
+  ["Patrimoine", NetWorthStackLayout],
+  ["the forms over the tabs", MainLayout],
+])(
+  "repaints a memoized amount of %s once amounts are hidden",
+  async (_screens, Layout) => {
+    await renderRouter(
+      { _layout: Layout, index: MemoizedAmountScreen },
+      { initialUrl: "/" },
+    );
+    expect(screen.getByTestId("amount")).toHaveTextContent("1’234 CHF");
 
-  await act(() => toggleAmountVisibility());
+    await act(() => toggleAmountVisibility());
 
-  expect(screen.getByTestId("amount")).toHaveTextContent("•••");
-});
+    expect(screen.getByTestId("amount")).toHaveTextContent("•••");
+  },
+);
 
 it("keeps the stale string without the boundary, which is the bug it fixes", async () => {
   await renderRouter(
-    { _layout: layoutWith(false), index: MemoizedAmountScreen },
+    { _layout: () => <Stack />, index: MemoizedAmountScreen },
     { initialUrl: "/" },
   );
 

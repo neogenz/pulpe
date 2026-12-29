@@ -85,25 +85,6 @@ struct AnalyticsServiceTests {
         #expect(Set(AnalyticsEvent.allCases.map(\.rawValue)) == Self.webEventNames)
     }
 
-    @Test func authSessionSnapshot_identityChangesBeforeCapture_keepsSignalValues() {
-        let signalTimestamp = Date(timeIntervalSince1970: 1_700_000_000)
-        var currentDistinctID = "identified-user"
-        var currentTimestamp = signalTimestamp
-
-        let snapshot = AnalyticsService.makeAuthSessionDiagnosticSnapshot(
-            source: "session_validation",
-            outcome: "missing_blob",
-            distinctIDProvider: { currentDistinctID },
-            now: { currentTimestamp }
-        )
-
-        currentDistinctID = "anonymous-after-reset"
-        currentTimestamp = signalTimestamp.addingTimeInterval(60)
-
-        #expect(snapshot.distinctID == "identified-user")
-        #expect(snapshot.timestamp == signalTimestamp)
-    }
-
     @Test func appContextProperties_matchRuntimeConfiguration() {
         let properties = AnalyticsService.appContextProperties
 
@@ -116,7 +97,7 @@ struct AnalyticsServiceTests {
 
     // MARK: - Sanitization
 
-    /// PUL-351: the reconciliation completion keeps its only dimension through the
+    /// The reconciliation completion keeps its only dimension through the
     /// sanitizer, and that dimension never carries an amount or a label.
     @Test func sanitizeProperties_reconciliationCompletion_keepsAdjustmentKindOnly() {
         for completion in AccountReconciliation.Completion.allCases {
@@ -273,8 +254,7 @@ struct AnalyticsServiceTests {
         let userId = "AB123456-1234-1234-1234-123456789ABC"
         let identityProperties: [String: Any] = [
             AnalyticsService.emailProperty: "support@example.com",
-            AnalyticsService.nameProperty: "Support",
-            AnalyticsService.supabaseUserIdProperty: userId
+            AnalyticsService.nameProperty: "Support"
         ]
         service.initialize()
         service.identify(userId: userId, properties: identityProperties)

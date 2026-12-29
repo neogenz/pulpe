@@ -1,19 +1,12 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
+
 import { spreadWindow } from "../spread-window";
 import { SpreadFormSection } from "./spread-form-section";
 
-jest.mock("@/core/i18n/locale-store", () => {
-  const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
-  return {
-    useTranslation: () => ({
-      t: (key: string, options?: object) =>
-        translateForLocale("fr", key, options),
-      locale: "fr",
-    }),
-  };
-});
+beforeAll(() => setLocale("fr"));
 
 async function renderSection(
   props: Partial<React.ComponentProps<typeof SpreadFormSection>> = {},

@@ -24,13 +24,7 @@ jest.mock("@/core/auth/google-sign-in", () => ({
 jest.mock("@/core/system/system-store", () => ({
   useSystemStore: () => "ok",
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/observability/product-events", () => ({
-  captureLoginFailed: jest.fn(),
-  captureSignupStarted: jest.fn(),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("../onboarding-analytics", () => ({
   captureWelcomeViewed: jest.fn(),
 }));

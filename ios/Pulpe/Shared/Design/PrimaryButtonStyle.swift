@@ -82,13 +82,8 @@ struct CapsuleButtonBody: View {
 
 /// Primary button: `pulpePrimary` fill, white label. The one filled action of a screen.
 struct PrimaryButtonStyle: ButtonStyle {
-    let isEnabled: Bool
+    var isEnabled = true
     var size: PulpeButtonSize = .regular
-
-    init(isEnabled: Bool = true, size: PulpeButtonSize = .regular) {
-        self.isEnabled = isEnabled
-        self.size = size
-    }
 
     func makeBody(configuration: Configuration) -> some View {
         CapsuleButtonBody(
@@ -181,18 +176,6 @@ struct PlainPressedButtonStyle: ButtonStyle {
     }
 }
 
-/// Circle icon button style (chart button on hero card, circular toggles)
-/// Guarantees 44×44pt minimum tap target with circular hit area.
-struct CircleIconButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(minWidth: DesignTokens.TapTarget.minimum, minHeight: DesignTokens.TapTarget.minimum)
-            .contentShape(Circle())
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.pressed : 1.0)
-            .animation(.easeInOut(duration: DesignTokens.Animation.fast), value: configuration.isPressed)
-    }
-}
-
 // MARK: - View Extension
 
 extension View {
@@ -237,10 +220,5 @@ extension View {
     /// Applies plain button styling with pressed feedback only (no layout/shape constraints)
     func plainPressedButtonStyle() -> some View {
         self.buttonStyle(PlainPressedButtonStyle())
-    }
-
-    /// Applies circle icon button styling (44×44pt minimum tap target, circular hit area)
-    func circleIconButtonStyle() -> some View {
-        self.buttonStyle(CircleIconButtonStyle())
     }
 }

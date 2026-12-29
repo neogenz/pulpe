@@ -5,30 +5,22 @@ import {
   HttpStatus,
   Post,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import {
-  ApiBearerAuth,
   ApiBody,
   ApiConflictResponse,
   ApiConsumes,
   ApiCreatedResponse,
-  ApiInternalServerErrorResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import {
-  TRANSACTION_IMPORT_MAX_FILE_BYTES,
-  type TransactionImportPreviewResponse,
-  type TransactionImportResponse,
-} from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { TRANSACTION_IMPORT_MAX_FILE_BYTES } from 'pulpe-shared';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   type AuthenticatedUser,
   User,
@@ -83,17 +75,8 @@ const confirmBody = {
 };
 
 @ApiTags('Transaction imports')
-@ApiBearerAuth()
 @Controller({ path: 'transaction-imports', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class TransactionImportController {
   constructor(
     private readonly previewUseCase: PreviewTransactionImportUseCase,
@@ -113,12 +96,15 @@ export class TransactionImportController {
   async preview(
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportRequestDto,
-  ): Promise<TransactionImportPreviewResponse> {
-    const data = await this.previewUseCase.execute(
+    @User() user: AuthenticatedUser,
+  ): Promise<TransactionImportPreviewResponseDto> {
+    // Only the preview leaves the server: the candidates hold the fingerprints.
+    const { preview } = await this.previewUseCase.execute(
       decodeFile(file),
       body.budgetId,
+      user,
     );
-    return { success: true, data };
+    return { success: true, data: preview };
   }
 
   @Post()
@@ -143,7 +129,7 @@ export class TransactionImportController {
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportConfirmRequestDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionImportResponse> {
+  ): Promise<TransactionImportResponseDto> {
     const data = await this.confirmUseCase.execute(
       decodeFile(file),
       body.budgetId,

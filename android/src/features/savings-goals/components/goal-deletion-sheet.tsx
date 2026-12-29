@@ -30,13 +30,7 @@ import {
   SheetCaption,
   SheetLabel,
 } from "@/core/ui/sheet-parts";
-import {
-  BRAND_TYPE,
-  LEGEND_LABEL,
-  RADIUS,
-  SPACING,
-  TABULAR_DIGITS,
-} from "@/core/ui/theme";
+import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import {
   availableOfTitle,
@@ -305,7 +299,7 @@ function SummaryCard({
   return (
     <View accessible style={[styles.summaryCard, cardSurface]}>
       <Text style={[LEGEND_LABEL, muted]}>{label}</Text>
-      <Text style={[BRAND_TYPE.midFigure, TABULAR_DIGITS]}>{count}</Text>
+      <Text style={BRAND_TYPE.midFigure}>{count}</Text>
       <Text style={[LEGEND_LABEL, muted]}>
         {amount === 0
           ? t("goals.deletion.none")
@@ -348,7 +342,7 @@ function ImpactDetails({
       {impact.templateLines.length > 0 && (
         <View style={styles.group}>
           <Text variant="titleSmall">{t("goals.deletion.templateLines")}</Text>
-          <Card mode="contained">
+          <Card>
             <Card.Content style={styles.groupCard}>
               {impact.templateLines.map((line, index) => (
                 <View key={line.lineId}>
@@ -371,7 +365,7 @@ function ImpactDetails({
           <Text variant="titleSmall">
             {formatMonthLabel(budget.month, budget.year, locale)}
           </Text>
-          <Card mode="contained">
+          <Card>
             <Card.Content style={styles.groupCard}>
               {budget.lines.map((line, index) => (
                 <View key={line.lineId}>
@@ -407,7 +401,7 @@ function ImpactDetails({
           >
             {t("goals.deletion.withdrawalsHint")}
           </Text>
-          <Card mode="contained">
+          <Card>
             <Card.Content style={styles.groupCard}>
               {impact.withdrawals.map((withdrawal, index) => (
                 <View key={withdrawal.transactionId}>

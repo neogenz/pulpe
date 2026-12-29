@@ -43,7 +43,7 @@ struct AddBudgetLineAssetOriginTests {
     }
 }
 
-/// The origin of an income is one choice among three (PUL-329 v2). Before, a goal
+/// The origin of an income is one choice among three. Before, a goal
 /// picker and a "je remets le mois prochain" toggle could be armed together and
 /// meant two contradictory things — these lock that this can no longer be said.
 struct AddBudgetLineIncomeOriginTests {

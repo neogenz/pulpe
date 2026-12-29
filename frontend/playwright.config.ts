@@ -21,9 +21,10 @@ export default defineConfig({
       ]
     : [['list'], ['html', { open: 'never' }]],
   use: {
+    ...devices['Desktop Chrome'],
     baseURL: 'http://localhost:4200',
     // The app resolves its language from the browser when nothing is stored.
-    // 109 assertions across 35 spec files read literal French copy, so a runner
+    // The specs assert literal French copy, so a runner
     // whose Chromium defaults to English would drop all of them at once — as
     // opaque locator timeouts, never as "wrong language".
     locale: 'fr-FR',
@@ -40,39 +41,6 @@ export default defineConfig({
 
   testDir: './e2e',
 
-  projects: [
-    {
-      name: 'setup',
-      testMatch: /.*\.setup\.ts/,
-    },
-    {
-      name: 'Critical User Journeys (Mocked)',
-      dependencies: ['setup'],
-      testMatch: '**/critical-path/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: 'playwright/.auth/user.json',
-      },
-    },
-    {
-      name: 'Feature Tests (Mocked)',
-      testMatch: '**/features/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        // Features use authenticatedPage fixture, no storageState needed
-      },
-    },
-    {
-      name: 'Chromium - Smoke',
-      dependencies: ['setup'],
-      testMatch: '**/smoke/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: 'playwright/.auth/user.json',
-      },
-    },
-  ],
-
   webServer: {
     command: 'DOTENV_CONFIG_PATH=.env.e2e pnpm run start:ci',
     port: 4200,
@@ -81,8 +49,6 @@ export default defineConfig({
     reuseExistingServer: false,
     stdout: 'pipe',
     stderr: 'pipe',
-    // Environment variables are now loaded via dotenv from .env.test
-    // This fixes the issue where webServer.env variables weren't passed to npm scripts chained
     timeout: 120000,
     cwd: __dirname,
     env: {

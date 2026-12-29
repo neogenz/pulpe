@@ -33,7 +33,7 @@ struct CurrentMonthStoreLoadingTests {
     private func serve(hasBudget: Bool = true, monthsAhead: Int = 0) throws {
         let budget = TestDataFactory.createBudget(id: "loading-month", month: period.month, year: period.year)
         let ahead = (0..<monthsAhead).map {
-            let next = BudgetPeriodCalculator.periodFromIndex(BudgetPeriodCalculator.periodIndex(period) + 1 + $0)
+            let next = BudgetPeriodCalculator.addMonths(period, 1 + $0)
             return TestDataFactory.createBudget(id: "ahead-\($0)", month: next.month, year: next.year)
         }
         let months = ahead.reversed() + (hasBudget ? [budget] : [])
@@ -123,24 +123,6 @@ struct CurrentMonthStoreLoadingTests {
         #expect(store.contentState == .loaded)
         #expect(store.budgetLines.map(\.id) == ["food"])
         #expect(store.error != nil)
-    }
-
-    @Test func anEditedRow_announcesTheMutation_thenTakesTheServersMonth() async throws {
-        try serve()
-        let store = try makeStore()
-        await store.forceRefresh()
-        var amountsWhenAnnounced: [Decimal] = []
-        store.onMutation = {
-            amountsWhenAnnounced.append(store.budgetLines[0].amount + store.transactions[0].amount)
-        }
-
-        await store.updateBudgetLine(TestDataFactory.createBudgetLine(id: "food", amount: 700))
-        await store.updateTransaction(TestDataFactory.createTransaction(id: "shop", amount: 50))
-
-        #expect(amountsWhenAnnounced == [740, 650], "the edit shows before the server answers")
-        #expect(store.budgetLines.map(\.amount) == [600])
-        #expect(store.transactions.map(\.amount) == [40])
-        #expect(!store.isSettling)
     }
 
     @Test func aNewPayDay_forgetsTheUsualPointingDays() async throws {

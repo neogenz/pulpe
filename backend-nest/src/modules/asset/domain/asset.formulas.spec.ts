@@ -19,25 +19,19 @@ import {
   transferLabel,
   type NetWorthInput,
 } from './asset.formulas';
+import { anAsset } from '@/test/builders';
 
 const COMPTES = { id: 'cat-comptes', name: 'Comptes' };
 const BIENS = { id: 'cat-biens', name: 'Biens' };
 const VIDE = { id: 'cat-vide', name: 'Vide' };
 
 function asset(overrides: Partial<AssetWithValue>): AssetWithValue {
-  return {
-    id: 'asset-1',
+  return anAsset({
     categoryId: COMPTES.id,
     name: 'Compte',
-    currency: 'CHF',
-    direction: 'own',
-    separatedFromBudget: false,
-    inPulpe: false,
-    archivedAt: null,
-    recordedValue: 0,
     latestRecordedAt: '2026-11-03T10:00:00.000Z',
     ...overrides,
-  };
+  });
 }
 
 function compute(
@@ -269,7 +263,7 @@ function valueOf(result: ReturnType<typeof compute>, id: string) {
   return result.assets.find((a) => a.id === id)?.value;
 }
 
-// PUL-377 jeu d'essai: Livret 10 000 (own), Leasing 8 000 (owe), CHF.
+// Livret 10 000 (own), Leasing 8 000 (owe), CHF.
 const LIVRET = asset({ id: 'livret', name: 'Livret', recordedValue: 10_000 });
 const LEASING = asset({
   id: 'leasing',
@@ -297,7 +291,7 @@ const RETRAIT = prevision({
   amount: 1000,
 });
 
-describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
+describe('computeNetWorth: the value follows what is checked', () => {
   it('starts from the last entry when nothing is checked', () => {
     const result = compute([LIVRET, LEASING]);
 
@@ -309,7 +303,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     });
   });
 
-  it('CA1: a checked Épargne raises the Livret, gross and net', () => {
+  it('a checked Épargne raises the Livret, gross and net', () => {
     const result = compute(
       [LIVRET, LEASING],
       withMovements([EPARGNE_MENSUELLE]),
@@ -320,7 +314,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.totals).toMatchObject({ gross: 10_500, net: 2_500 });
   });
 
-  it('CA2: a checked Dépense lowers what remains due on the Leasing', () => {
+  it('a checked Dépense lowers what remains due on the Leasing', () => {
     const result = compute(
       [LIVRET, LEASING],
       withMovements([MENSUALITE_LEASING]),
@@ -330,13 +324,13 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.totals).toMatchObject({ debts: 7_700, net: 2_300 });
   });
 
-  it('CA3: a checked Revenu drawn from the Livret lowers it', () => {
+  it('a checked Revenu drawn from the Livret lowers it', () => {
     const result = compute([LIVRET], withMovements([RETRAIT]));
 
     expect(valueOf(result, 'livret')).toBe(9_000);
   });
 
-  it('CA4: an unchecked prévision without checked movements moves nothing', () => {
+  it('an unchecked prévision without checked movements moves nothing', () => {
     const result = compute(
       [LIVRET, LEASING],
       withMovements([{ ...EPARGNE_MENSUELLE, checkedAt: null }]),
@@ -346,7 +340,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.totals.net).toBe(2_000);
   });
 
-  it('CA5: a new entry of 12 000 is the value, then a later Épargne of 200 adds to it', () => {
+  it('a new entry of 12 000 is the value, then a later Épargne of 200 adds to it', () => {
     const livret = {
       ...LIVRET,
       recordedValue: 12_000,
@@ -371,7 +365,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(valueOf(result, 'livret')).toBe(12_200);
   });
 
-  it('CA6: a debt never goes below zero', () => {
+  it('a debt never goes below zero', () => {
     const result = compute(
       [{ ...LEASING, recordedValue: 200 }],
       withMovements([MENSUALITE_LEASING]),
@@ -391,7 +385,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.totals).toMatchObject({ gross: 0, debts: 600, net: -600 });
   });
 
-  it('CA7: after CA1 and CA2, every total is the sum of the values shown', () => {
+  it('after both, every total is the sum of the values shown', () => {
     const result = compute(
       [LIVRET, LEASING],
       withMovements([EPARGNE_MENSUELLE, MENSUALITE_LEASING]),
@@ -440,7 +434,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(valueOf(result, 'leasing')).toBe(8_000);
   });
 
-  it("CA14: a EUR asset receives the CHF line converted at today's rate", () => {
+  it("a EUR asset receives the CHF line converted at today's rate", () => {
     const livretEur = { ...LIVRET, currency: 'EUR' as const };
     const result = compute([livretEur], {
       ...withMovements([EPARGNE_MENSUELLE]),
@@ -452,7 +446,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.assets[0]?.convertedValue).toBe(9_800);
   });
 
-  it('CA14: without a rate, a EUR asset keeps its last entry and the page is incomplete', () => {
+  it('without a rate, a EUR asset keeps its last entry and the page is incomplete', () => {
     const livretEur = { ...LIVRET, currency: 'EUR' as const };
     const result = compute([livretEur], withMovements([EPARGNE_MENSUELLE]));
 
@@ -461,7 +455,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     expect(result.totals.incomplete).toBe(true);
   });
 
-  it('CA15: an archived asset keeps its last entry and the totals do not move', () => {
+  it('an archived asset keeps its last entry and the totals do not move', () => {
     const archived = { ...LIVRET, archivedAt: '2026-11-01T00:00:00.000Z' };
     const result = compute([archived], withMovements([EPARGNE_MENSUELLE]));
 
@@ -482,7 +476,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
   });
 });
 
-// PUL-378 jeu d'essai, CHF, nothing checked, entries on 3 November.
+// Base CHF, nothing checked, entries on 3 November.
 const COMPTE_COURANT = asset({
   id: 'compte-courant',
   name: 'Compte courant',
@@ -509,10 +503,13 @@ function courses(overrides: Partial<MovementLine> = {}): MovementLine {
   });
 }
 
-describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
-  it('starts from the jeu d’essai: gross 15 400, debts 8 000, net 7 400', () => {
+describe('computeNetWorth: a movement moves its account', () => {
+  // `list_asset_movements_for` no longer returns a movement once it is
+  // unchecked or deleted (movement_account_link.sql), so the value is this one.
+  it('starts from the data set, and is back to it once « Restaurant » is unchecked or deleted: Compte courant 5 000, gross 15 400, debts 8 000, net 7 400', () => {
     const result = compute(JEU_D_ESSAI);
 
+    expect(valueOf(result, 'compte-courant')).toBe(5_000);
     expect(result.totals).toMatchObject({
       gross: 15_400,
       debts: 8_000,
@@ -521,7 +518,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
   });
 
   describe('Ce que ça change dans « Mon patrimoine »', () => {
-    it('CA5: the imprévu « Restaurant » 80 on the Compte courant, checked: 4 920, net 7 320', () => {
+    it('the imprévu « Restaurant » 80 on the Compte courant, checked: 4 920, net 7 320', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([], [free('compte-courant', 'expense', 80)]),
@@ -531,7 +528,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_320);
     });
 
-    it('CA6: the Revenu « Salaire » 6 000 on the Compte courant, checked: 11 000, net 13 400', () => {
+    it('the Revenu « Salaire » 6 000 on the Compte courant, checked: 11 000, net 13 400', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -547,7 +544,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(13_400);
     });
 
-    it('CA7: « Épargne mensuelle » 500 from the Compte courant « Versée sur » Livret: 4 500 and 10 500, net unchanged', () => {
+    it('« Épargne mensuelle » 500 from the Compte courant « Versée sur » Livret: 4 500 and 10 500, net unchanged', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([{ ...EPARGNE_MENSUELLE, accountId: 'compte-courant' }]),
@@ -558,7 +555,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_400);
     });
 
-    it('CA8: « Mensualité leasing » 300 from the Compte courant repaying the Leasing: 4 700 and 7 700, net unchanged', () => {
+    it('« Mensualité leasing » 300 from the Compte courant repaying the Leasing: 4 700 and 7 700, net unchanged', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([{ ...MENSUALITE_LEASING, accountId: 'compte-courant' }]),
@@ -569,7 +566,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_400);
     });
 
-    it('CA9: « Retrait » 1 000 « Tiré de » Livret onto the Compte courant: 9 000 and 6 000, net unchanged', () => {
+    it('« Retrait » 1 000 « Tiré de » Livret onto the Compte courant: 9 000 and 6 000, net unchanged', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([{ ...RETRAIT, accountId: 'compte-courant' }]),
@@ -580,16 +577,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_400);
     });
 
-    it('CA10, CA12: unchecked or deleted, « Restaurant » is no longer read and the Compte courant is back at 5 000', () => {
-      // `list_asset_movements` only returns a free movement once checked, and
-      // a deleted one is gone (movement_account_link.sql).
-      const result = compute(JEU_D_ESSAI, withMovements([], []));
-
-      expect(valueOf(result, 'compte-courant')).toBe(5_000);
-      expect(result.totals.net).toBe(7_400);
-    });
-
-    it('CA11: « Restaurant » moved to Revolut: the Compte courant is back at 5 000 and Revolut is 320', () => {
+    it('« Restaurant » moved to Revolut: the Compte courant is back at 5 000 and Revolut is 320', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([], [free('revolut', 'expense', 80)]),
@@ -599,14 +587,14 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(result, 'revolut')).toBe(320);
     });
 
-    it('CA13: an Épargne 500 with « Aucun » as account still feeds the Livret: Compte courant 5 000, Livret 10 500', () => {
+    it('an Épargne 500 with « Aucun » as account still feeds the Livret: Compte courant 5 000, Livret 10 500', () => {
       const result = compute(JEU_D_ESSAI, withMovements([EPARGNE_MENSUELLE]));
 
       expect(valueOf(result, 'compte-courant')).toBe(5_000);
       expect(valueOf(result, 'livret')).toBe(10_500);
     });
 
-    it('CA14: a Dépense of 500 on Revolut overdraws it to −100, counted with the debts', () => {
+    it('a Dépense of 500 on Revolut overdraws it to −100, counted with the debts', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([], [free('revolut', 'expense', 500)]),
@@ -620,7 +608,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       });
     });
 
-    it('CA15: an entry of 4 880 between the movement of 120 and the check of « Courses » 400: 4 600', () => {
+    it('an entry of 4 880 between the movement of 120 and the check of « Courses » 400: 4 600', () => {
       const compteCourant = {
         ...COMPTE_COURANT,
         recordedValue: 4_880,
@@ -660,7 +648,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(result, 'compte-courant')).toBe(5_000);
     });
 
-    it("CA16: a EUR account receives the amount converted at today's rate", () => {
+    it("a EUR account receives the amount converted at today's rate", () => {
       const compteEur = { ...COMPTE_COURANT, currency: 'EUR' as const };
       const result = compute([compteEur], {
         ...withMovements([], [free('compte-courant', 'expense', 80)]),
@@ -672,7 +660,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.assets[0]?.convertedValue).toBe(3_920);
     });
 
-    it('CA16: without a rate, a EUR account keeps its last entry', () => {
+    it('without a rate, a EUR account keeps its last entry', () => {
       const compteEur = { ...COMPTE_COURANT, currency: 'EUR' as const };
       const result = compute(
         [compteEur],
@@ -685,7 +673,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
   });
 
   describe('Prévision et mouvements réels rattachés', () => {
-    it('CA17: « Courses » 400 unchecked, with 120 checked: 4 880', () => {
+    it('« Courses » 400 unchecked, with 120 checked: 4 880', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -699,7 +687,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(result, 'compte-courant')).toBe(4_880);
     });
 
-    it('CA18: then « Courses » is checked: 4 600', () => {
+    it('then « Courses » is checked: 4 600', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -713,7 +701,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(result, 'compte-courant')).toBe(4_600);
     });
 
-    it('CA19: « Courses » checked with 450 of checked movements: 4 550', () => {
+    it('« Courses » checked with 450 of checked movements: 4 550', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -729,7 +717,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(result, 'compte-courant')).toBe(4_550);
     });
 
-    it('CA20: an Épargne 500 to the Livret, checked with 600 of movements: 4 400 and 10 600, both sides alike', () => {
+    it('an Épargne 500 to the Livret, checked with 600 of movements: 4 400 and 10 600, both sides alike', () => {
       const result = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -746,7 +734,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_400);
     });
 
-    it('CA21: one account, a whole month, no entry: the account moves as much as the checked balance', () => {
+    it('one account, a whole month, no entry: the account moves as much as the checked balance', () => {
       type Line = MovementLine & { name: string };
       const line = (
         name: string,
@@ -798,7 +786,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       );
     });
 
-    it('CA43: « Salaire » 6 000 checked with a movement of 6 000 checked: 11 000, and the budget counts 6 000', () => {
+    it('« Salaire » 6 000 checked with a movement of 6 000 checked: 11 000, and the budget counts 6 000', () => {
       const salaire = prevision({
         id: 'salaire',
         kind: 'income',
@@ -827,7 +815,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
   });
 
   describe('Modèle, lissage, suppression', () => {
-    it('CA46: « Courses » 400 on Revolut checked with 120: Revolut 0; once deleted, its freed 120 keep Revolut: 280', () => {
+    it('« Courses » 400 on Revolut checked with 120: Revolut 0; once deleted, its freed 120 keep Revolut: 280', () => {
       const before = compute(
         JEU_D_ESSAI,
         withMovements([
@@ -847,7 +835,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(after, 'revolut')).toBe(280);
     });
 
-    it('CA24: an archived account keeps the link but checking no longer moves it', () => {
+    it('an archived account keeps the link but checking no longer moves it', () => {
       const archived = { ...REVOLUT, archivedAt: '2026-11-04T00:00:00.000Z' };
       const result = compute(
         [COMPTE_COURANT, archived],
@@ -860,14 +848,14 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
   });
 
   describe('Payer avec une dette', () => {
-    it('starts with the Carte de crédit at 200: debts 8 200, net 7 200', () => {
-      expect(compute(AVEC_CARTE).totals).toMatchObject({
-        debts: 8_200,
-        net: 7_200,
-      });
+    it('starts with the Carte de crédit at 200, and is back to it once « Restaurant » is unchecked: debts 8 200, net 7 200', () => {
+      const result = compute(AVEC_CARTE);
+
+      expect(valueOf(result, 'carte')).toBe(200);
+      expect(result.totals).toMatchObject({ debts: 8_200, net: 7_200 });
     });
 
-    it('CA37: « Restaurant » 80 on the Carte de crédit: 280, debts 8 280, net 7 120, Compte courant 5 000', () => {
+    it('« Restaurant » 80 on the Carte de crédit: 280, debts 8 280, net 7 120, Compte courant 5 000', () => {
       const result = compute(
         AVEC_CARTE,
         withMovements([], [free('carte', 'expense', 80)]),
@@ -878,13 +866,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals).toMatchObject({ debts: 8_280, net: 7_120 });
     });
 
-    it('CA38: « Restaurant » unchecked: the Carte de crédit is back at 200', () => {
-      const result = compute(AVEC_CARTE, withMovements([], []));
-
-      expect(valueOf(result, 'carte')).toBe(200);
-    });
-
-    it('CA39: a Revenu of 50 on the card brings it to 150; one of 300 to 0, never below', () => {
+    it('a Revenu of 50 on the card brings it to 150; one of 300 to 0, never below', () => {
       const fifty = compute(
         AVEC_CARTE,
         withMovements([], [free('carte', 'income', 50)]),
@@ -898,7 +880,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(valueOf(threeHundred, 'carte')).toBe(0);
     });
 
-    it('CA40: « Mensualité leasing » 300 paid by card: Carte 500, Leasing 7 700, net still 7 200', () => {
+    it('« Mensualité leasing » 300 paid by card: Carte 500, Leasing 7 700, net still 7 200', () => {
       const result = compute(
         AVEC_CARTE,
         withMovements([{ ...MENSUALITE_LEASING, accountId: 'carte' }]),
@@ -909,7 +891,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       expect(result.totals.net).toBe(7_200);
     });
 
-    it('CA41: after entries of 0 for the card and 4 920 for the Compte courant, the rest starts from them', () => {
+    it('after entries of 0 for the card and 4 920 for the Compte courant, the rest starts from them', () => {
       const carte = { ...CARTE, recordedValue: 0, latestRecordedAt: on(6) };
       const compteCourant = {
         ...COMPTE_COURANT,
@@ -987,43 +969,7 @@ describe('movementsSince', () => {
   });
 });
 
-// The server writes the default account on create (accountIdForCreate); these
-// are the movements it leaves behind, read back by the value.
-describe('computeNetWorth: movements created with a default account (PUL-378)', () => {
-  it('CA36: Compte courant by default, « Loyer » 1 500, « Restaurant » 80 and « Salaire » 6 000 checked: 9 420', () => {
-    const result = compute(
-      JEU_D_ESSAI,
-      withMovements(
-        [
-          prevision({
-            id: 'loyer',
-            kind: 'expense',
-            amount: 1_500,
-            accountId: 'compte-courant',
-          }),
-          prevision({
-            id: 'salaire',
-            kind: 'income',
-            amount: 6_000,
-            accountId: 'compte-courant',
-          }),
-        ],
-        [free('compte-courant', 'expense', 80)],
-      ),
-    );
-
-    expect(valueOf(result, 'compte-courant')).toBe(9_420);
-  });
-
-  it('CA45: Livret by default, the Épargne 500 « Versée sur » Livret kept without account: Livret 10 500 once checked', () => {
-    const result = compute(JEU_D_ESSAI, withMovements([EPARGNE_MENSUELLE]));
-
-    expect(valueOf(result, 'livret')).toBe(10_500);
-    expect(valueOf(result, 'compte-courant')).toBe(5_000);
-  });
-});
-
-// PUL-379 jeu d'essai: the Compte courant, entries of 4 800 on 1 October and
+// The Compte courant, entries of 4 800 on 1 October and
 // 5 000 on 1 November; « Assurance » 300 checked between them; « Loyer »
 // 1 500, the imprévu « Restaurant » 80 and « Salaire » 6 000 checked since.
 const OCT_1 = '2026-10-01T08:00:00.000Z';
@@ -1094,19 +1040,19 @@ function movementsOf(entries: AssetHistoryEntry[]) {
   return entries.filter((entry) => entry.type === 'movement');
 }
 
-/** Sum of the effects still counted in the value, in cents (CA5). */
+/** Sum of the effects still counted in the value, in cents. */
 function openSumCents(entries: AssetHistoryEntry[]) {
   return movementsOf(entries)
     .filter((entry) => entry.supersededAt === null)
     .reduce((sum, entry) => sum + Math.round((entry.effect ?? 0) * 100), 0);
 }
 
-describe('assetHistory: the history follows the rule of the value (PUL-379)', () => {
+describe('assetHistory: the history follows the rule of the value', () => {
   it('values the Compte courant at 9 420', () => {
     expect(valueNow(COURANT, CONTRACT_MOVEMENTS)).toBe(9_420);
   });
 
-  it('CA3: one list, newest first, entries and movements mixed', () => {
+  it('one list, newest first, entries and movements mixed', () => {
     expect(historyOf().map(label)).toEqual([
       'Salaire',
       'Restaurant',
@@ -1117,7 +1063,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     ]);
   });
 
-  it('CA4: each movement shows its name, check date and signed effect; each entry its value and date', () => {
+  it('each movement shows its name, check date and signed effect; each entry its value and date', () => {
     expect(historyOf()).toEqual([
       expect.objectContaining({ name: 'Salaire', at: on(10), effect: 6_000 }),
       expect.objectContaining({ name: 'Restaurant', at: on(5), effect: -80 }),
@@ -1128,14 +1074,14 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     ]);
   });
 
-  it('CA5: the effects above the last entry add up to the value minus that entry (+4 420)', () => {
+  it('the effects above the last entry add up to the value minus that entry (+4 420)', () => {
     expect(openSumCents(historyOf())).toBe(442_000);
     expect(openSumCents(historyOf())).toBe(
       ((valueNow(COURANT, CONTRACT_MOVEMENTS) ?? 0) - 5_000) * 100,
     );
   });
 
-  it('CA5 invariant: rounding, a debt touching zero and a foreign currency keep the sum equal to value minus entry', () => {
+  it('invariant: rounding, a debt touching zero and a foreign currency keep the sum equal to value minus entry', () => {
     const scenarios: [AssetWithValue, AssetMovements, number][] = [
       [
         { ...COURANT, currency: 'EUR' },
@@ -1183,7 +1129,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     }
   });
 
-  it('CA6: « Assurance », below the 1 November entry, no longer counts: that entry takes over', () => {
+  it('« Assurance », below the 1 November entry, no longer counts: that entry takes over', () => {
     const entries = movementsOf(historyOf());
 
     expect(
@@ -1199,7 +1145,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     ]);
   });
 
-  it('CA7: the history goes back to the first entry, and nothing checked before it shows', () => {
+  it('the history goes back to the first entry, and nothing checked before it shows', () => {
     const before = onCourant(
       'Avant',
       'expense',
@@ -1220,14 +1166,14 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     expect(entries.map(label)).not.toContain('Avant');
   });
 
-  it('CA8: « Restaurant » unchecked leaves the history and the value is 9 500', () => {
+  it('« Restaurant » unchecked leaves the history and the value is 9 500', () => {
     const movements = { ...CONTRACT_MOVEMENTS, freeMovements: [] };
 
     expect(historyOf(movements).map(label)).not.toContain('Restaurant');
     expect(valueNow(COURANT, movements)).toBe(9_500);
   });
 
-  it('CA9: an entry of 9 000 goes on top, the value is 9 000 and the movements stay under it', () => {
+  it('an entry of 9 000 goes on top, the value is 9 000 and the movements stay under it', () => {
     const NOV_12 = on(12);
     const courant = {
       ...COURANT,
@@ -1266,7 +1212,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     expect(openSumCents(entries)).toBe(0);
   });
 
-  it('CA10: the Livret holds its single entry of 10 000 and nothing else', () => {
+  it('the Livret holds its single entry of 10 000 and nothing else', () => {
     const livret = asset({
       id: 'livret',
       recordedValue: 10_000,
@@ -1280,7 +1226,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     ]);
   });
 
-  describe('CA13: what moves a debt or an asset, signed', () => {
+  describe('what moves a debt or an asset, signed', () => {
     const DETTE = asset({
       id: 'dette',
       direction: 'owe',
@@ -1397,7 +1343,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     });
   });
 
-  it("CA14: a EUR account shows each effect in euros at today's rate, and none without a rate", () => {
+  it("a EUR account shows each effect in euros at today's rate, and none without a rate", () => {
     const courantEur = { ...COURANT, currency: 'EUR' as const };
     const restaurant = { lines: [], freeMovements: [RESTAURANT] };
 
@@ -1417,7 +1363,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     ).toMatchObject({ name: 'Restaurant', effect: null });
   });
 
-  it('CA19: a prévision that moved several times in one period shows once, at its last check, with the total', () => {
+  it('a prévision that moved several times in one period shows once, at its last check, with the total', () => {
     const courses = prevision({
       id: 'courses',
       name: 'Courses',
@@ -1441,7 +1387,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
     });
   });
 
-  it('CA19: « Courses » shows −120 under the 1 November entry and −280 above it, dated 4 November; value 9 140', () => {
+  it('« Courses » shows −120 under the 1 November entry and −280 above it, dated 4 November; value 9 140', () => {
     const courses = prevision({
       id: 'courses',
       name: 'Courses',
@@ -1479,7 +1425,7 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
   });
 });
 
-describe('monthEndValue: the value once the month is all checked (PUL-380)', () => {
+describe('monthEndValue: the value once the month is all checked', () => {
   const ENTRY = '2026-11-01T08:00:00.000Z';
   const day = (n: number) =>
     `2026-11-${String(n).padStart(2, '0')}T10:00:00.000Z`;
@@ -1572,14 +1518,14 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     };
   }
 
-  it('CA1: the Compte courant at 3 800 ends November at 8 000', () => {
+  it('the Compte courant at 3 800 ends November at 8 000', () => {
     expect(project(CC, contract())).toEqual({
       value: 3_800,
       projection: 8_000,
     });
   });
 
-  it('CA2: checking Loyer moves the value to 2 300, the projection stays 8 000', () => {
+  it('checking Loyer moves the value to 2 300, the projection stays 8 000', () => {
     expect(
       project(
         CC,
@@ -1588,7 +1534,7 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     ).toEqual({ value: 2_300, projection: 8_000 });
   });
 
-  it('CA2 invariant: once everything is checked, the value is the projection of before', () => {
+  it('invariant: once everything is checked, the value is the projection of before', () => {
     const all = contract(
       [loyer(), assurance(), salaire()].map((line) => ({
         ...line,
@@ -1599,13 +1545,13 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     expect(project(CC, all)).toEqual({ value: 8_000, projection: null });
   });
 
-  it('CA3: Assurance at 400 moves the projection to 7 900, not the value', () => {
+  it('Assurance at 400 moves the projection to 7 900, not the value', () => {
     expect(project(CC, contract([loyer(), assurance(400), salaire()]))).toEqual(
       { value: 3_800, projection: 7_900 },
     );
   });
 
-  it('CA4: only the month it is given counts, Impôts of December goes to December', () => {
+  it('only the month it is given counts, Impôts of December goes to December', () => {
     const impots = prevision('Impôts', 'expense', 2_000);
 
     expect(project(CC, contract()).projection).toBe(8_000);
@@ -1627,13 +1573,13 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     });
   const ENTRY_3_800 = asset({ id: 'cc', recordedValue: 3_800 });
 
-  it('CA5: Courses 400 with 450 of movements, 100 checked, counts for 450: 350 still to come', () => {
+  it('Courses 400 with 450 of movements, 100 checked, counts for 450: 350 still to come', () => {
     expect(
       project(ENTRY_3_800, { lines: [courses()], freeMovements: [] }),
     ).toEqual({ value: 3_700, projection: 3_350 });
   });
 
-  it('CA6: nothing left to come, no projection', () => {
+  it('nothing left to come, no projection', () => {
     const checked = courses({
       checkedAt: day(10),
       reals: [{ amount: 450, checkedAt: day(3) }],
@@ -1644,7 +1590,7 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     ).toEqual({ value: 3_350, projection: null });
   });
 
-  it('CA6: a prévision of 400 checked with a movement of 450 not checked leaves 50 to come', () => {
+  it('a prévision of 400 checked with a movement of 450 not checked leaves 50 to come', () => {
     const checked = courses({
       checkedAt: day(10),
       reals: [{ amount: 450, checkedAt: null }],
@@ -1662,19 +1608,19 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     checkedAt: null,
   };
 
-  it('CA7: nothing planned nor typed this month, no projection', () => {
+  it('nothing planned nor typed this month, no projection', () => {
     expect(
       project(ENTRY_3_800, { lines: [], freeMovements: [] }).projection,
     ).toBeNull();
   });
 
-  it('CA9, CA7: Pharmacie 40 typed and not checked takes 40 off, and is enough to show it', () => {
+  it('Pharmacie 40 typed and not checked takes 40 off, and is enough to show it', () => {
     expect(
       project(ENTRY_3_800, { lines: [], freeMovements: [PHARMACIE] }),
     ).toEqual({ value: 3_800, projection: 3_760 });
   });
 
-  it('CA10: an entry of 4 900 after 100 checked on Courses does not count them twice', () => {
+  it('an entry of 4 900 after 100 checked on Courses does not count them twice', () => {
     const entry = asset({ id: 'cc', recordedValue: 4_900 });
     const month = {
       lines: [
@@ -1766,7 +1712,7 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
   });
 });
 
-// PUL-393 shared case set: the 12 November 2026 at 09:00, base CHF.
+// The case set the transfer specs share: the 12 November 2026 at 09:00, base CHF.
 const NOW = '2026-11-12T09:00:00.000Z';
 const ENTRY_NOV_1 = '2026-11-01T08:00:00.000Z';
 const ENTRY_NOV_11 = '2026-11-11T08:00:00.000Z';
@@ -1807,7 +1753,7 @@ function transfer(overrides: Partial<AssetTransfer> = {}): AssetTransfer {
   };
 }
 
-/** Martin's starting entry of 0 and its creation line of 3 000 share the instant (CA11). */
+/** Martin's starting entry of 0 and its creation line of 3 000 share the instant. */
 const FUNDING = transfer({
   id: 'creation-martin',
   toAssetId: MARTIN.id,
@@ -1835,8 +1781,8 @@ const historyOfRevolut = entryOf(REV, [
 ]);
 const historyOfMartin = entryOf(MARTIN, [MARTIN_START]);
 
-describe('computeNetWorth: a transfer moves its two accounts (PUL-393)', () => {
-  it('CA2: 600 from the Compte courant to Revolut: 4 400 and 800, net worth unchanged', () => {
+describe('computeNetWorth: a transfer moves its two accounts', () => {
+  it('600 from the Compte courant to Revolut: 4 400 and 800, net worth unchanged', () => {
     const before = compute([CC, REV]);
     const after = compute([CC, REV], { transfers: [transfer()] });
 
@@ -1845,7 +1791,7 @@ describe('computeNetWorth: a transfer moves its two accounts (PUL-393)', () => {
     expect(after.totals).toEqual(before.totals);
   });
 
-  it('CA11: Chantier Martin opened at 0 with a creation line of 3 000: 3 000 and 2 000, net worth unchanged', () => {
+  it('Chantier Martin opened at 0 with a creation line of 3 000: 3 000 and 2 000, net worth unchanged', () => {
     const before = compute([CC, MARTIN]);
     const after = compute([CC, MARTIN], { transfers: [FUNDING] });
 
@@ -1854,7 +1800,7 @@ describe('computeNetWorth: a transfer moves its two accounts (PUL-393)', () => {
     expect(after.totals).toEqual(before.totals);
   });
 
-  it('CA10: a transfer before Revolut’s entry of 11 November is already in it', () => {
+  it('a transfer before Revolut’s entry of 11 November is already in it', () => {
     const result = compute([CC, REV], {
       transfers: [transfer({ transferredAt: START_OF_NOV_10 })],
     });
@@ -1905,8 +1851,8 @@ describe('computeNetWorth: a transfer moves its two accounts (PUL-393)', () => {
   });
 });
 
-describe('assetHistory: a transfer is listed once on each account (PUL-393)', () => {
-  it('CA3: « Virement vers Revolut » −600 on the Compte courant, « Virement de Compte courant » +600 on Revolut', () => {
+describe('assetHistory: a transfer is listed once on each account', () => {
+  it('« Virement vers Revolut » −600 on the Compte courant, « Virement de Compte courant » +600 on Revolut', () => {
     expect(historyOfCourant([transfer()])[0]).toEqual({
       type: 'movement',
       id: 'virement-1',
@@ -1933,7 +1879,7 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     });
   });
 
-  it('CA10: listed under Revolut’s first entry of 11 November, which already holds it', () => {
+  it('listed under Revolut’s first entry of 11 November, which already holds it', () => {
     for (const transferredAt of [START_OF_NOV_10, START_OF_NOV_11]) {
       const entries = historyOfRevolut([transfer({ transferredAt })]);
 
@@ -1949,7 +1895,7 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     }
   });
 
-  it('CA10: a new entry of Revolut greys the transfer noted before it', () => {
+  it('a new entry of Revolut greys the transfer noted before it', () => {
     const LATER = '2026-11-12T10:00:00.000Z';
     const entries = entryOf(
       { ...REV, recordedValue: 900, latestRecordedAt: LATER },
@@ -1974,7 +1920,7 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     expect(entries[1]).toMatchObject({ supersededAt: ENTRY_NOV_1 });
   });
 
-  it('CA11: Chantier Martin shows only « Création de Chantier Martin » +3 000, its starting entry hidden', () => {
+  it('Chantier Martin shows only « Création de Chantier Martin » +3 000, its starting entry hidden', () => {
     expect(historyOfMartin([FUNDING])).toEqual([
       expect.objectContaining({
         type: 'movement',
@@ -1991,7 +1937,7 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     });
   });
 
-  it('CA15: once the creation line is deleted, the starting entry of 0 shows again', () => {
+  it('once the creation line is deleted, the starting entry of 0 shows again', () => {
     expect(historyOfMartin([])).toEqual([
       { type: 'snapshot', id: 'saisie-martin', at: NOW, value: 0 },
     ]);
@@ -2101,7 +2047,7 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
   });
 });
 
-describe('free movement counterpart assetId (PUL-396)', () => {
+describe('free movement counterpart assetId', () => {
   const COURANT = asset({ id: 'cc', recordedValue: 5_000 });
   const PILIER = asset({
     id: 'pilier-3a',

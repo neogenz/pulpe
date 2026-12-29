@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { AddForecastRow, RolloverRow } from "./section-extra-rows";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 async function renderInTheme(ui: React.ReactElement) {
   return render(<PaperProvider>{ui}</PaperProvider>);

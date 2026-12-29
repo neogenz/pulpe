@@ -2,13 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { errorResponseSchema } from 'pulpe-shared';
 import { ZodError } from 'zod';
 
-export const CLIENT_ERROR_CODES = {
-  ZOD_PARSE_ERROR: 'ZOD_PARSE_ERROR',
-} as const;
-
-export type ClientErrorCode =
-  (typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -25,11 +18,21 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/** The request got no verdict, or not yet: offline, timeout, rate limit, 5xx. */
+export function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
+/** The same request could still go through: a refusal the server decided on cannot. */
+export function isRetryableFailure(error: unknown): boolean {
+  return !isApiError(error) || isTransientStatus(error.status);
+}
+
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ZodError) {
     return new ApiError(
       `Validation failed: ${error.issues.map((i) => i.message).join(', ')}`,
-      CLIENT_ERROR_CODES.ZOD_PARSE_ERROR,
+      'ZOD_PARSE_ERROR',
       0,
       error.issues,
     );

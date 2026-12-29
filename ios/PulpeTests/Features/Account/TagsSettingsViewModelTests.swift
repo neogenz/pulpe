@@ -52,10 +52,7 @@ struct TagsSettingsViewModelTests {
 
     private static let tag = PulpeTag(
         id: "tag-1",
-        userId: "user-1",
-        name: "Assurance",
-        createdAt: Date(timeIntervalSince1970: 0),
-        updatedAt: Date(timeIntervalSince1970: 0)
+        name: "Assurance"
     )
 }
 
@@ -80,10 +77,7 @@ private actor StubTagService: TagServicing {
     func create(_ data: TagCreate) async throws -> PulpeTag {
         PulpeTag(
             id: "created",
-            userId: "user-1",
-            name: data.name,
-            createdAt: Date(timeIntervalSince1970: 0),
-            updatedAt: Date(timeIntervalSince1970: 0)
+            name: data.name
         )
     }
 }

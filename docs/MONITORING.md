@@ -1,6 +1,4 @@
-# 📊 Monitoring & Error Tracking - PostHog
-
-> **Configuration complète PostHog** : sourcemaps automatiques, error tracking, et debugging en production
+# Monitoring et suivi d'erreurs - PostHog
 
 ## Modèle de collecte livré
 
@@ -39,190 +37,50 @@ Ne pas ajouter de faux `$user_agent` au payload iOS et ne pas filtrer ces évén
 réversible dans les insights. Conserver `filterTestAccounts` et l'exclusion TestFlight
 comme filtres séparés.
 
-## 🚀 TLDR - Monitoring Opérationnel
+## Releases
 
-### ⚡ Status Check Rapide
+Toutes les apps envoient au même projet PostHog, **Pulpe Webapp** (ID `87621`, qui apparaît dans
+son URL). La super property `platform` distingue les événements. L'ancien projet « Pulpe Landing »
+(ID `75556`, collecte d'e-mails) ne sert plus. Le backend n'a pas de release.
 
-```bash
-# Vérifier sourcemaps uploadés (logs Vercel)
-# Chercher: "🎉 PostHog source maps processing completed!"
+| App | Déclencheur | Script | Release | En cas d'échec |
+| --- | --- | --- | --- | --- |
+| Webapp | chaque build Vercel (`vercel.json`) | `frontend/scripts/upload-sourcemaps.js` | `pulpe-webapp` `X.Y.Z` (`frontend/package.json`), sourcemaps et liens GitHub | le build échoue |
+| Landing | build Vercel de production (`landing/vercel.json`) | `landing/scripts/create-release.js` | `pulpe-landing` `X.Y.Z`, sans sourcemaps | le déploiement n'est pas bloqué |
+| iOS | distribution `channel=release`, après la preuve Apple (`state=valid`), jamais `internal` | `.github/workflows/ios-distribute.yml` | `pulpe-ios` `X.Y.Z+BUILD` | `continue-on-error` : visible dans le run, la distribution reste valide |
+| Android | build Gradle de production | plugin `posthog-react-native/expo` (`android/app.config.js`) | posée par le plugin, avec sourcemaps et symboles natifs | le build échoue |
 
-# Dashboard PostHog → Settings → Error tracking
-# Vérifier présence Symbol Sets récents
+- **Identité d'une release créée par l'API** (landing, iOS) : `project` est le nom stable de
+  l'application, `version` sa version, `hash_id` le SHA-512 des deux, et le SHA Git vit dans
+  `metadata.git.commit_id`. Un hash déjà pris n'est accepté que si la relecture retourne le même
+  projet, la même version et le même hash. La landing ignore les credentials manquants.
+- La release iOS précède la soumission App Store : une soumission refusée puis terminée à la main
+  livre le même build, qui garde ainsi sa release.
+- Aucune annotation PostHog n'est émise, faute d'identité stable : chaque reprise créait un doublon.
+- Les dSYM iOS ne sont pas envoyés : `ios/scripts/upload-dsyms.sh` existe, aucun workflow ne
+  l'appelle.
+- Intégrations PostHog : GitHub (`neogenz/pulpe`, liens vers le code dans les stack traces) et
+  Linear (workspace `pulpe`).
 
-# Test error tracking
-# Utiliser uniquement le parcours de test documenté dans l'environnement preview.
-```
+## Variables et secrets
 
-### ⚡ Variables Critiques Vercel
+| Variable | Où | Valeur / usage |
+| --- | --- | --- |
+| `POSTHOG_PERSONAL_API_KEY` | Vercel `pulpe-frontend` et `pulpe-landing`, secret GitHub | clé personnelle `phx_...` (pas la clé projet) |
+| `POSTHOG_CLI_ENV_ID` | Vercel `pulpe-frontend` et `pulpe-landing` | `87621` |
+| `POSTHOG_HOST` | Vercel, optionnel | `https://eu.i.posthog.com` par défaut |
+| `POSTHOG_WEBAPP_PROJECT_ID` | secret GitHub | `87621`, release iOS |
+| `POSTHOG_CLI_API_KEY` | environnement GitHub `android-distribution` | clé personnelle, build Android |
+| `POSTHOG_CLI_PROJECT_ID`, `POSTHOG_CLI_HOST` | `android/eas.json` | build Android |
 
-```env
-# OBLIGATOIRES pour sourcemaps automatiques
-POSTHOG_PERSONAL_API_KEY=phx_your_personal_api_key_here
-POSTHOG_CLI_ENV_ID=12345
-POSTHOG_HOST=https://eu.i.posthog.com
-```
+La clé personnelle se crée dans **Settings → Personal API Keys**, avec les scopes
+`error tracking: write` et `organization: read`. L'ID du projet est dans
+**Settings → Project variables**. `turbo.json` transmet les variables `POSTHOG_*` au build.
 
-## 📋 Configuration PostHog Complète
+## Erreurs web
 
-### Architecture Error Tracking
-
-L'application capture automatiquement toutes les erreurs avec contexte complet incluant version, commit, et stack traces lisibles via sourcemaps.
-
-```mermaid
-flowchart TD
-    A[Error Occurs] --> B[Global Error Handler]
-    B --> C[PostHog Event Capture]
-    C --> D[Sourcemap Lookup]
-    D --> E[Readable Stack Trace]
-    E --> F[PostHog Dashboard]
-
-    G[Vercel Build] --> H[Sourcemap Generation]
-    H --> I[Automatic Upload]
-    I --> J[Symbol Sets Storage]
-    J --> D
-```
-
-### Version Tracking Automatique
-
-Chaque événement PostHog inclut automatiquement :
-
-```typescript
-// Super Properties (tous les événements)
-app_version: "0.19.1";
-app_commit: "e000f97";
-environment: "production";
-platform: "web";
-
-// Person Properties (profil utilisateur)
-first_app_version: "0.19.1";
-first_commit: "e000f97";
-
-// Événements d'erreur spécifiques
-release: "0.19.1";
-commit: "e000f97";
-```
-
-## 🔧 Sourcemaps Automatiques {#sourcemaps}
-
-### Configuration Complète
-
-L'upload des sourcemaps est **100% automatisé** dans le processus de déploiement Vercel. Aucune intervention manuelle requise.
-
-### Variables Environnement Vercel
-
-```env
-# OBLIGATOIRE: Clé API personnelle PostHog
-POSTHOG_PERSONAL_API_KEY=phx_your_personal_api_key_here
-
-# OBLIGATOIRE: ID du projet PostHog (nombre entier)
-POSTHOG_CLI_ENV_ID=12345
-
-# OPTIONNEL: URL instance PostHog (défaut: EU)
-POSTHOG_HOST=https://eu.i.posthog.com
-```
-
-**Important** : Ces variables sont déclarées dans `turbo.json` pour être accessibles au CLI PostHog pendant le build.
-
-### Workflow Automatique
-
-```bash
-# Déclenchement automatique lors déploiement Vercel
-1. Configuration génération ✅
-2. Build Angular avec sourcemaps ✅
-3. Upload automatique sourcemaps ✅
-4. Déploiement Vercel ✅
-```
-
-### Obtenir les Clés PostHog
-
-#### Clé API Personnelle
-
-1. PostHog Dashboard → **Settings > Personal API Keys**
-2. Créer nouvelle clé avec permissions `sourcemap:upload`
-3. Copier la clé (format: `phx_...`)
-
-#### Project ID
-
-1. PostHog Dashboard → **Settings > Project variables**
-2. Copier **Project ID** (nombre entier, ex: `12345`)
-3. Utiliser pour `POSTHOG_CLI_ENV_ID`
-
-## 📦 Releases & Annotations {#releases}
-
-Les intégrations PostHog de release sont décrites dans
-[POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md). Les annotations horodatées ne sont pas
-émises automatiquement, car une reprise ne pourrait pas les dédupliquer sûrement.
-
-### Ce qui se passe automatiquement
-
-| App               | Déclencheur                  | Actions PostHog                                        |
-| ----------------- | ---------------------------- | ------------------------------------------------------ |
-| Webapp (Angular)  | Build Vercel                 | Sourcemaps upload + release avec source linking GitHub |
-| Landing (Next.js) | Build Vercel                 | Release via API (version + commit)                     |
-| iOS (SwiftUI)     | Distribution release prouvée | Release `pulpe-ios` version `X.Y.Z+BUILD`              |
-
-### Source linking GitHub
-
-Les stack traces dans Error Tracking incluent des liens cliquables vers le code source dans GitHub au bon commit. Nécessite :
-
-- GitHub connecté dans PostHog (Settings → Error Tracking → Integrations)
-- Releases créées avec infos Git (automatique via le CLI)
-
-### Vérifier après un deploy
-
-- **Releases** : Settings → Error Tracking → Releases
-- **Source linking** : Error Tracking → cliquer sur une erreur → liens "View in GitHub" sur les frames
-
-### Variables requises
-
-Voir [DEPLOYMENT.md](./DEPLOYMENT.md) (sections GitHub Actions Secrets et Landing Vercel variables).
-
-## 📊 Error Tracking Configuration {#error-tracking}
-
-### Capture Automatique
-
-Les erreurs sont automatiquement capturées via `GlobalErrorHandler` avec contexte complet :
-
-```typescript
-// Erreurs non catchées automatiquement capturées
-// Informations incluses:
-// - Message d'erreur (sanitized)
-// - Stack trace (avec sourcemaps)
-// - URL de la page
-// - Version et commit
-// - User agent
-// - Timestamp précis
-```
-
-### Capture Manuelle
-
-```typescript
-// Dans composant Angular
-export class MyComponent {
-  constructor(private postHog: PostHogService) {}
-
-  onError(error: Error) {
-    this.postHog.captureException(error, {
-      component: "MyComponent",
-      action: "user_action",
-      // Contexte additionnel
-    });
-  }
-}
-```
-
-### Filtres Disponibles (Dashboard)
-
-```bash
-# Filtres PostHog Dashboard
-app_version = "2025.11.0"           # Erreurs version spécifique
-environment = "production"          # Production uniquement
-error_type = "TypeError"           # Type d'erreur
-supabase_user_id = "user-123"      # Compte support spécifique
-```
-
-## 🔍 Debugging & Utilisation {#troubleshooting}
+`GlobalErrorHandler` capture les erreurs non attrapées ; `PostHogService.captureException`
+les autres. Les événements portent `app_version` et `app_commit`.
 
 ### Diagnostic HTTP distant en preview
 
@@ -240,159 +98,18 @@ masqués. Les noms de champs et la structure technique restent visibles. Les
 erreurs conservent statut, code, type, request ID et frames fichier/ligne,
 jamais leur message brut. Le flag est toujours ignoré en production.
 
-### Identifier une Erreur
+## Données masquées et sourcemaps
 
-1. **PostHog Dashboard** → Events → Errors
-2. Filtrer par `app_version` si nécessaire
-3. Cliquer sur erreur pour contexte complet :
-   - Stack trace avec fichiers/lignes originaux
-   - Version et commit exacts
-   - Contexte utilisateur et page
+- Montants, contenus saisis, secrets, tokens et mots de passe sont retirés avant envoi ; l'UUID
+  Supabase, l'e-mail et le prénom restent, pour le support.
+- `hidden: true` (`frontend/angular.json`) retire seulement le commentaire qui pointe vers la map :
+  les fichiers `.map` sont servis publiquement par `app.pulpe.app`. Le code est open source.
 
-### Corréler avec Déploiements
+## Stack trace encore minifiée
 
-- Chaque version correspond à un commit Git
-- Chaque déploiement a ses propres sourcemaps
-- Timeline des erreurs visible par version
-- Symbol sets conservés 90 jours
-
-### Métriques Utiles
-
-- **Erreurs par version** : Impact des releases
-- **Top erreurs** : Priorités de fix
-- **Régression** : Nouvelles erreurs après déploiement
-- **Adoption** : Répartition des versions en production
-
-## 🛠️ Troubleshooting Sourcemaps
-
-### Erreur: "POSTHOG_PERSONAL_API_KEY environment variable is required"
-
-**Cause** : Clé API non configurée dans Vercel
-
-**Solution** :
-
-```bash
-# 1. Vérifier variables Vercel Dashboard
-# 2. Ajouter POSTHOG_PERSONAL_API_KEY
-# 3. Redéployer
-```
-
-### Erreur: "POSTHOG_CLI_ENV_ID environment variable is required"
-
-**Cause** : Project ID PostHog manquant
-
-**Solution** :
-
-```bash
-# 1. PostHog Dashboard → Settings → Project variables
-# 2. Copier Project ID
-# 3. Ajouter POSTHOG_CLI_ENV_ID dans Vercel
-# 4. Redéployer
-```
-
-### Erreur: "Couldn't load credentials"
-
-**Cause** : Variables incomplètes ou permissions API insuffisantes
-
-**Solution** :
-
-```bash
-# 1. Vérifier 3 variables dans Vercel:
-#    - POSTHOG_PERSONAL_API_KEY
-#    - POSTHOG_CLI_ENV_ID
-#    - POSTHOG_HOST (optionnel)
-# 2. Vérifier permissions API key (sourcemap:upload)
-# 3. Confirmer Project ID correct
-```
-
-### Stack Traces Toujours Minifiées
-
-**Causes possibles** :
-
-- Sourcemaps pas uploadées
-- Symbol Sets manquants/expirés
-- Version mismatch
-
-**Solutions** :
-
-```bash
-# 1. Vérifier upload dans logs Vercel
-# Chercher: "PostHog source maps processing completed!"
-
-# 2. Dashboard PostHog → Settings → Error tracking
-# Vérifier Symbol Sets récents
-
-# 3. Attendre propagation (quelques minutes)
-
-# 4. Test upload manuel (debug)
-cd frontend
-pnpm upload:sourcemaps  # Nécessite POSTHOG_PERSONAL_API_KEY local
-```
-
-## 🔐 Sécurité & Données
-
-### Données Automatiquement Masquées
-
-- **Données financières** : Montants et transactions
-- **Identification support** : UUID Supabase, email et prénom restent disponibles
-- **Autres données sensibles** : Contenus saisis, secrets et identifiants métier détaillés exclus
-- **Mots de passe** : Automatiquement redacted
-- **Tokens** : API keys masquées
-
-### Sourcemaps Sécurisées
-
-- **Non exposées publiquement** : `hidden: true` configuration
-- **Upload sécurisé** : API key personnelle requise
-- **Rétention limitée** : Symbol sets conservés 90 jours
-- **Isolation** : Chaque déploiement = Symbol set unique
-
-### Configuration Production
-
-- PostHog actif en production selon les variables d'environnement
-- PostHog configurable en local et preview
-- Session replay désactivé en production
-- Variables sécurisées via Vercel Dashboard
-- Rotation régulière des API keys
-
-## 📚 Commandes Debug Monitoring
-
-```bash
-# Status sourcemaps
-# → Vercel build logs: "PostHog source maps processing completed!"
-
-# Variables check
-vercel env pull                        # Sync variables locales
-env | grep POSTHOG                     # Vérifier variables
-
-# Test upload manuel (debug uniquement)
-cd frontend
-pnpm upload:sourcemaps              # Nécessite POSTHOG_PERSONAL_API_KEY
-
-# Dashboard liens rapides
-# PostHog → Settings → Error tracking → Symbol Sets
-# PostHog → Events → Errors (filtres par version)
-```
-
-## 🎯 Workflow Monitoring Post-Release
-
-```bash
-# 1. Vérifier déploiement Vercel
-vercel ls                              # Status derniers deployments
-
-# 2. Confirmer sourcemaps upload
-# Logs Vercel → "PostHog source maps processing completed!"
-
-# 3. Monitor erreurs nouvelles
-# PostHog Dashboard → Erreurs dernières 24h
-
-# 4. Check adoption nouvelle version
-# PostHog → app_version distribution
-```
-
----
-
-**Resources** :
-
-- **PostHog Error Tracking** : https://posthog.com/docs/error-tracking
-- **Symbol Sets Management** : Dashboard PostHog > Settings > Error tracking
-- **Variables critiques** : [DEPLOYMENT.md](./DEPLOYMENT.md)
+1. Dans les logs de build Vercel, chercher `PostHog source maps processing completed!`.
+2. Dans PostHog (**Settings → Error tracking**), vérifier qu'un symbol set récent existe.
+3. Si le script échoue : les trois variables Vercel ci-dessus et les scopes de la clé
+   (`Couldn't load credentials` vient d'elles). `No source map files found` : vérifier
+   `sourceMap.scripts` dans la configuration production de `frontend/angular.json`.
+4. Envoi manuel pour isoler, après un build : `cd frontend && pnpm upload:sourcemaps`.

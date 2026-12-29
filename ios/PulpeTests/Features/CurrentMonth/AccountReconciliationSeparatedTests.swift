@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-391 — the twin of the `bankBreakdown` and separated `rankedPointingCandidates` cases of
+/// The twin of the `bankBreakdown` and separated `rankedPointingCandidates` cases of
 /// `shared/src/calculators/account-reconciliation.spec.ts`, same data set: Compte pro holds the 5 000
 /// checked this month; Chantier Dupont (20 000) and Compte commun (3 000) are separated, last entered
 /// on 1 November; we compare on 12 November.
@@ -31,8 +31,8 @@ struct AccountReconciliationSeparatedTests {
 
     // MARK: - bankBreakdown
 
-    @Test("CA3: 25 000 at the bank with Chantier Dupont chosen leaves 5 000 for the budget, no gap")
-    func bankBreakdown_ca3_leavesNoGap() {
+    @Test("25 000 at the bank with Chantier Dupont chosen leaves 5 000 for the budget, no gap")
+    func bankBreakdown_leavesNoGap() {
         #expect(breakdown(2_500_000, [Self.chantier]) == .init(
             bank: 25_000,
             deductions: [.init(accountId: "chantier-dupont", name: "Chantier Dupont", value: 20_000)],
@@ -42,8 +42,8 @@ struct AccountReconciliationSeparatedTests {
         ))
     }
 
-    @Test("CA4: Compte commun chosen by mistake leaves 2 000 and a gap of −3 000; removed, no gap again")
-    func bankBreakdown_ca4_mistakeThenUndone() {
+    @Test("Compte commun chosen by mistake leaves 2 000 and a gap of −3 000; removed, no gap again")
+    func bankBreakdown_mistakeThenUndone() {
         let both = breakdown(2_500_000, [Self.chantier, Self.commun])
         let undone = breakdown(2_500_000, [Self.chantier])
 
@@ -52,8 +52,8 @@ struct AccountReconciliationSeparatedTests {
         #expect([undone.forBudget, undone.gap] == [5_000, 0])
     }
 
-    @Test("CA5: deducts the current value, after Menuisier 5 000")
-    func bankBreakdown_ca5_deductsTheCurrentValue() {
+    @Test("deducts the current value, after Menuisier 5 000")
+    func bankBreakdown_deductsTheCurrentValue() {
         let afterMenuisier = Self.separatedAccount("chantier-dupont", "Chantier Dupont", 15_000)
 
         let result = breakdown(2_500_000, [afterMenuisier])
@@ -109,8 +109,7 @@ struct AccountReconciliationSeparatedTests {
     ) -> Transaction {
         var transaction = Transaction(
             id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: kind,
-            transactionDate: date ?? checked, category: nil, checkedAt: checkedAt, createdAt: date ?? checked,
-            updatedAt: date ?? checked
+            transactionDate: date ?? checked, checkedAt: checkedAt, createdAt: date ?? checked
         )
         transaction.accountId = accountId
         return transaction
@@ -144,8 +143,8 @@ struct AccountReconciliationSeparatedTests {
         #expect(result.transactions.map(\.id) == ["spent", "spent-on-line"])
     }
 
-    @Test("CA8: Carreleur on Chantier Dupont is offered and settles the gap")
-    func rankedPointingCandidates_ca8_offersCarreleur() {
+    @Test("Carreleur on Chantier Dupont is offered and settles the gap")
+    func rankedPointingCandidates_offersCarreleur() {
         let carreleur = Self.line("carreleur", amount: 3_000, accountId: "chantier-dupont")
         let gap = AccountReconciliation.bankBreakdown(
             totalCents: 2_200_000, realizedBalance: 5_000, chosen: [Self.chantier]
@@ -212,7 +211,7 @@ struct AccountReconciliationSeparatedTests {
         ) == [.init(source: .budgetLine, id: "chantier", remainingGap: 0)])
     }
 
-    // MARK: - PUL-388
+    // MARK: - Separated accounts held on the compared one
 
     private func ids(_ accounts: [Asset]) -> [String] {
         accounts.map(\.id)

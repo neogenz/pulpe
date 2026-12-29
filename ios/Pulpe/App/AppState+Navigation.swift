@@ -23,7 +23,7 @@ enum SavingsGoalDestination: Hashable {
 
 enum TemplateDestination: Hashable { case details(templateId: String) }
 
-/// An element of « Mon patrimoine » pushed over the list (PUL-379).
+/// An element of « Mon patrimoine » pushed over the list.
 enum NetWorthDestination: Hashable { case asset(id: String) }
 
 // MARK: - Per-Section Navigation Stacks

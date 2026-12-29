@@ -1,34 +1,30 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetUpdate } from 'pulpe-shared';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+  RecalculateBudgetBalancesUseCase,
+  type PrecomputedBudgetRecalculation,
+} from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
-  type PrecomputedBudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   assertFollowable,
   assertHoldingAccount,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
+import { requireAsset } from '../domain/asset.invariants';
 
 @Injectable()
 export class UpdateAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
-    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
-    @InjectInfoLogger(UpdateAssetUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    @Inject(RecalculateBudgetBalancesUseCase)
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculation,
+    @InjectPinoLogger(UpdateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -42,17 +38,13 @@ export class UpdateAssetUseCase {
       dto.inPulpe === true ||
       dto.separatedFromBudget !== undefined ||
       dto.holdingAccountId !== undefined
-        ? await this.#read(id, user)
+        ? await this.#read(id)
         : null;
     if (read) {
       const { stored, assets } = read;
-      const context = {
-        operation: 'asset.update',
-        userId: user.id,
-        entityId: id,
-      };
+      const context = { operation: 'asset.update', entityId: id };
       assertFollowable(stored, dto, context);
-      // The link changes no total: no recalculation nor cache clear for it.
+      // The link changes no total: no recalculation for it.
       await assertHoldingAccount(
         async () => assets,
         {
@@ -67,7 +59,7 @@ export class UpdateAssetUseCase {
         context,
       );
     }
-    const sideChange = read && (await this.#sideChange(read, dto, user));
+    const sideChange = read && (await this.#sideChange(read, dto));
     // Computed before any write: a failure here leaves nothing half done.
     const endingBalances = sideChange
       ? await this.budgetRecalculation.computeEndingBalances(
@@ -82,31 +74,22 @@ export class UpdateAssetUseCase {
       }),
     });
 
-    // The month details are cached 30 s, split by the account's side and
-    // titled with the name of a separated account (cleared on any rename).
-    if (dto.separatedFromBudget !== undefined || dto.name !== undefined) {
-      await this.cacheService.invalidateForUser(user.id);
-    }
-
-    if (endingBalances.length > 0) {
-      try {
-        // shortcut: the side is saved before the months are written, without a transaction, so a retried PATCH recalculates nothing (the side already matches) and past balances stay wrong; upgrade if wrong past balances show up.
-        await this.budgetRecalculation.persistEndingBalances(endingBalances);
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-          { entity: 'asset' },
-          {
-            operation: 'asset.update.recalcAfterSideChange',
-            severity: 'critical',
-            partialFailure: true,
-            assetId: id,
-            affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
-            userId: user.id,
-          },
-          { cause },
-        );
-      }
+    try {
+      // shortcut: the side is saved before the months are written, without a transaction, so a retried PATCH recalculates nothing (the side already matches) and past balances stay wrong; upgrade if wrong past balances show up.
+      await this.budgetRecalculation.persistEndingBalances(endingBalances);
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
+        { entity: 'asset' },
+        {
+          operation: 'asset.update.recalcAfterSideChange',
+          severity: 'critical',
+          partialFailure: true,
+          assetId: id,
+          affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
+        },
+        { cause },
+      );
     }
 
     this.logger.info(
@@ -117,19 +100,13 @@ export class UpdateAssetUseCase {
   }
 
   /** Every account of the caller and the one being updated, before any write. */
-  async #read(
-    id: string,
-    user: AuthenticatedUser,
-  ): Promise<{ assets: Asset[]; stored: Asset }> {
+  async #read(id: string): Promise<{ assets: Asset[]; stored: Asset }> {
     const assets = await this.repo.findAll();
-    const stored = assets.find((asset) => asset.id === id);
-    if (!stored) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'asset.update', userId: user.id, entityId: id },
-      );
-    }
+    const stored = requireAsset(
+      assets.find((asset) => asset.id === id),
+      id,
+      'asset.update',
+    );
     return { assets, stored };
   }
 
@@ -141,7 +118,6 @@ export class UpdateAssetUseCase {
   async #sideChange(
     { assets, stored }: { assets: Asset[]; stored: Asset },
     dto: AssetUpdate,
-    user: AuthenticatedUser,
   ): Promise<{
     budgetIds: string[];
     sideAccounts: NamedSideAccount[];
@@ -158,7 +134,7 @@ export class UpdateAssetUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
         { rule: 'an archived account cannot change side' },
-        { operation: 'asset.update', userId: user.id, entityId: id },
+        { operation: 'asset.update', entityId: id },
       );
     }
 

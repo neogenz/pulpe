@@ -156,7 +156,6 @@ struct CurrentMonthStoreDashboardTests {
         // Nothing has happened yet, so no card may claim otherwise.
         #expect(store.transactions.isEmpty)
         #expect(store.driftLines.isEmpty)
-        #expect(!store.savingsSummary.isComplete)
 
         // The chart has a period to draw, opens on the plan the rest of the card quotes,
         // and knows the month has not left it yet.
@@ -165,114 +164,6 @@ struct CurrentMonthStoreDashboardTests {
         #expect(trajectory.plannedBalance == store.plannedRemaining)
         #expect(trajectory.drift == 0)
         #expect(trajectory.driftDate == nil)
-    }
-
-    // MARK: - Savings Summary Logic
-
-    @Test func savingsSummary_computesFromSavingLines() {
-        let store = CurrentMonthStore()
-        store.populateForTesting(
-            budgetLines: [
-                TestDataFactory.createBudgetLine(id: "s1", amount: 500, kind: .saving, isChecked: true),
-                TestDataFactory.createBudgetLine(id: "s2", amount: 300, kind: .saving, isChecked: false),
-                TestDataFactory.createBudgetLine(id: "e1", amount: 1000, kind: .expense)
-            ]
-        )
-
-        let summary = store.savingsSummary
-
-        #expect(summary.totalPlanned == 800)
-        #expect(summary.checkedCount == 1)
-        #expect(summary.totalCount == 2)
-    }
-
-    @Test func savingsSummary_excludesRolloverLines() {
-        let store = CurrentMonthStore()
-        store.populateForTesting(
-            budgetLines: [
-                TestDataFactory.createBudgetLine(id: "s1", amount: 500, kind: .saving, isChecked: false),
-                TestDataFactory.createBudgetLine(id: "sr", amount: 200, kind: .saving, isRollover: true)
-            ]
-        )
-
-        let summary = store.savingsSummary
-
-        #expect(summary.totalCount == 1)
-        #expect(summary.totalPlanned == 500)
-    }
-
-    // MARK: - SavingsSummary Struct
-
-    @Test func savingsSummary_progressPercentageBasic() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 1000,
-            totalRealized: 600,
-            checkedCount: 2,
-            totalCount: 3
-        )
-
-        #expect(summary.progressPercentage == 60)
-        #expect(!summary.isComplete)
-        #expect(summary.hasSavings)
-    }
-
-    @Test func savingsSummary_progressPercentageCappedAt100() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 500,
-            totalRealized: 700,
-            checkedCount: 3,
-            totalCount: 3
-        )
-
-        #expect(summary.progressPercentage == 100)
-        #expect(summary.isComplete)
-    }
-
-    @Test func savingsSummary_progressPercentageFlooredAtZero() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 500,
-            totalRealized: -100,
-            checkedCount: 0,
-            totalCount: 2
-        )
-
-        #expect(summary.progressPercentage == 0)
-        #expect(!summary.isComplete)
-    }
-
-    @Test func savingsSummary_zeroPlannedReturnsZeroPercentage() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 0,
-            totalRealized: 0,
-            checkedCount: 0,
-            totalCount: 0
-        )
-
-        #expect(summary.progressPercentage == 0)
-        #expect(!summary.isComplete)
-        #expect(!summary.hasSavings)
-    }
-
-    @Test func savingsSummary_hasSavingsWhenRealizedOnly() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 0,
-            totalRealized: 200,
-            checkedCount: 1,
-            totalCount: 0
-        )
-
-        #expect(summary.hasSavings)
-    }
-
-    @Test func savingsSummary_isCompleteRequiresPlannedAmount() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 0,
-            totalRealized: 0,
-            checkedCount: 0,
-            totalCount: 0
-        )
-
-        #expect(!summary.isComplete)
     }
 
     // MARK: - Memoised Aggregates

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where an income came from, on the metadata line of a transaction row (PUL-329).
+/// Where an income came from, on the metadata line of a transaction row.
 ///
 /// Sits next to the date and the tag count rather than claiming a line of its own:
 /// on a dense row the origin is context, not a headline. The broken state stays

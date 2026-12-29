@@ -1,11 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { ANIMATION_MODULE_TYPE, signal, type Provider } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
+  buildAsset,
   CHANTIER_DUPONT,
   COMPTE_COMMUN,
   COMPTE_COURANT,
@@ -21,15 +18,12 @@ import {
   MAT_DIALOG_DATA,
   MatDialogModule,
 } from '@angular/material/dialog';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
@@ -50,6 +44,7 @@ const accountLabel = (root: HTMLElement) =>
   ).trim();
 
 const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
+const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 const OTHER_ASSET_ID = '00000000-0000-4000-8000-0000000000f4';
 
@@ -81,10 +76,9 @@ function configureDialog(
   };
 
   TestBed.configureTestingModule({
-    imports: [EditBudgetLineDialog, MatDialogModule, NoopAnimationsModule],
+    imports: [EditBudgetLineDialog, MatDialogModule],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
+      { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
       { provide: MatDialogRef, useValue: dialogRef },
       {
         provide: MAT_DIALOG_DATA,
@@ -187,25 +181,6 @@ describe('EditBudgetLineDialog — currency edit rules', () => {
     expect(patch).not.toHaveProperty('exchangeRate');
   });
 
-  it('carries the edited tag ids through the update patch', async () => {
-    const line = createMockBudgetLine({ amount: 100, tagIds: [TAG_ID] });
-
-    const { component, dialogRef, converter } = configureDialog(line, {
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockResolvedValue({
-      convertedAmount: 100,
-      metadata: null,
-    });
-
-    await component.handleSubmit();
-
-    expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    const patch = dialogRef.close.mock.calls[0][0];
-    expect(patch.tagIds).toEqual([TAG_ID]);
-  });
-
   it('on submit (alternate currency edit), converter is called with (amount, EUR, CHF) and PATCH includes fresh metadata', async () => {
     const line = createMockBudgetLine({
       amount: 120,
@@ -287,6 +262,71 @@ describe('EditBudgetLineDialog — currency edit rules', () => {
   });
 });
 
+describe('EditBudgetLineDialog — request sent', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('should send the whole edited forecast, without its goal once it is no longer a saving', async () => {
+    const line = createMockBudgetLine({ kind: 'saving', tagIds: [TAG_ID] });
+    const { component, dialogRef, converter } = configureDialog(line, {
+      userCurrency: 'CHF',
+    });
+    converter.convertWithMetadata.mockResolvedValue({
+      convertedAmount: 250,
+      metadata: null,
+    });
+    component['model'].update((m) => ({
+      ...m,
+      name: '  Vacances  ',
+      money: { ...m.money, amount: 250 },
+      recurrence: 'one_off',
+      savingsGoalId: SAVINGS_GOAL_ID,
+    }));
+
+    await component.handleSubmit();
+    component['setKind']('expense');
+    await component.handleSubmit();
+
+    const saving = {
+      id: line.id,
+      templateLineId: null,
+      name: 'Vacances',
+      amount: 250,
+      kind: 'saving',
+      recurrence: 'one_off',
+      isManuallyAdjusted: true,
+      tagIds: [TAG_ID],
+      savingsGoalId: SAVINGS_GOAL_ID,
+    };
+    expect(dialogRef.close.mock.calls).toEqual([
+      [saving],
+      [{ ...saving, kind: 'expense', savingsGoalId: null }],
+    ]);
+  });
+
+  it.each([
+    ['blank name', { name: '   ' }],
+    ['too long name', { name: 'a'.repeat(101) }],
+    [
+      'negative amount',
+      { money: { amount: -5, inputCurrency: 'CHF' as const } },
+    ],
+  ])('should not close on a %s', async (_case, change) => {
+    const { component, dialogRef, converter } = configureDialog(
+      createMockBudgetLine(),
+      { userCurrency: 'CHF' },
+    );
+    converter.convertWithMetadata.mockResolvedValue({
+      convertedAmount: 1000,
+      metadata: null,
+    });
+    component['model'].update((m) => ({ ...m, ...change }));
+
+    await component.handleSubmit();
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+});
+
 describe('EditBudgetLineDialog — asset link', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
@@ -298,7 +338,6 @@ describe('EditBudgetLineDialog — asset link', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => new Subject(),
         },
       },
@@ -383,22 +422,13 @@ describe('EditBudgetLineDialog — asset link', () => {
 describe('EditBudgetLineDialog — income drawn from an asset', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  const livret: Asset = {
+  const livret = buildAsset({
     id: ASSET_ID,
-    categoryId: '00000000-0000-4000-8000-0000000000c1',
     name: 'Livret',
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 3_000,
     latestValue: 3_000,
-    latestRecordedAt: '2026-11-01T08:00:00.000Z',
     convertedValue: 3_000,
-    suggestion: null,
-  };
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  });
 
   const open = async (line: BudgetLine, isEnabled = true) => {
     const postHog = createMockPostHogService();
@@ -410,7 +440,6 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of({
                 success: true,
@@ -435,7 +464,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
       metadata: null,
     });
     context.fixture.detectChanges();
-    await settle();
+    await context.fixture.whenStable();
     context.fixture.detectChanges();
     return context;
   };
@@ -507,7 +536,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
   });
 });
 
-describe('EditBudgetLineDialog — account field (PUL-378)', () => {
+describe('EditBudgetLineDialog — account field', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const withTicketAssets = (isEnabled: boolean): Provider[] => {
@@ -518,7 +547,6 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
         },
       },
@@ -541,7 +569,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
   const sent = (dialogRef: { close: ReturnType<typeof vi.fn> }) =>
     dialogRef.close.mock.calls[0][0];
 
-  it('CA1: shows « Compte » on the account the prévision carries', async () => {
+  it('shows « Compte » on the account the prévision carries', async () => {
     const { fixture, component } = await open(
       createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
     );
@@ -571,7 +599,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
     expect(sent(cleared.dialogRef).accountId).toBeNull();
   });
 
-  it('CA26: sends no accountId with the flag off, so the account is kept', async () => {
+  it('sends no accountId with the flag off, so the account is kept', async () => {
     const { component, dialogRef } = await open(
       createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
       false,
@@ -583,7 +611,7 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
   });
 });
 
-describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
+describe('EditBudgetLineDialog — counterpart account', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const open = async (line: BudgetLine, assets: Asset[]) => {
@@ -596,7 +624,6 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -617,7 +644,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
   const stored = (overrides: Partial<BudgetLine>) =>
     createMockBudgetLine({ accountId: COMPTE_COURANT.id, ...overrides });
 
-  it('CA14: shows a counterpart the list no longer offers, and does not bring it back once changed', async () => {
+  it('shows a counterpart the list no longer offers, and does not bring it back once changed', async () => {
     const { fixture, component } = await open(
       stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
       [
@@ -647,7 +674,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     ).toBeNull();
   });
 
-  it('CA9: a Dépense kept as an Épargne keeps its account, and back to the stored nature restores it', async () => {
+  it('a Dépense kept as an Épargne keeps its account, and back to the stored nature restores it', async () => {
     const { component } = await open(
       stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
       everything,
@@ -662,7 +689,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
   });
 
-  it('CA9: a Dépense on Crédit auto turned Épargne goes back to « Aucun »', async () => {
+  it('a Dépense on Crédit auto turned Épargne goes back to « Aucun »', async () => {
     const { component } = await open(
       stored({ kind: 'expense', assetId: CREDIT_AUTO.id }),
       everything,
@@ -673,7 +700,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBeNull();
   });
 
-  it('CA3: a stored Revenu « Tiré de » keeps its origin line, and its « Compte » offers no separated account', async () => {
+  it('a stored Revenu « Tiré de » keeps its origin line, and its « Compte » offers no separated account', async () => {
     const { fixture } = await open(
       stored({ kind: 'income', assetId: LIVRET.id }),
       everything,
@@ -718,7 +745,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(dialogRef.close.mock.calls[0][0].assetId).toBe(archived.id);
   });
 
-  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+  it('moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
     const { component } = await open(
       stored({ kind: 'saving', assetId: LIVRET.id }),
       everything,
@@ -730,7 +757,7 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
   });
 });
 
-describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
+describe('EditBudgetLineDialog — movement effect', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const CHECKED_AT = '2026-11-02T08:00:00.000Z';
@@ -759,7 +786,6 @@ describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of(
                 netWorthResponse([
@@ -800,7 +826,7 @@ describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
       (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
     );
 
-  it('CA27: shows nothing until the account changes, then only that change', async () => {
+  it('shows nothing until the account changes, then only that change', async () => {
     const { fixture, component } = await open();
     expect(lines(fixture, 'movement-effect-verdict')).toEqual([]);
 

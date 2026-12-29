@@ -1,15 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
-import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
-import type {
-  TemplateLine,
-  TemplateLineRpcInput,
-  TemplateWithLines,
+  toTemplateLineCreateInput,
+  type TemplateWithLines,
 } from '../domain/budget-template.entity';
 
 /**
@@ -20,9 +16,8 @@ import type {
 @Injectable()
 export class DuplicateTemplateUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
-    @InjectInfoLogger(DuplicateTemplateUseCase.name)
+    private readonly repo: SupabaseBudgetTemplateRepository,
+    @InjectPinoLogger(DuplicateTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -34,49 +29,35 @@ export class DuplicateTemplateUseCase {
     const startTime = Date.now();
 
     const source = await this.repo.validateAccess(sourceId, user.id);
-    BudgetTemplateInvariants.validateTemplateLimit(
-      await this.repo.countForUser(user.id),
-    );
     const sourceLines = await this.repo.findLinesByTemplateId(sourceId);
 
-    const template = await this.repo.createTemplateWithLines({
+    const created = await this.repo.createTemplateWithLines({
       userId: user.id,
       name,
-      description: source.description ?? undefined,
+      description: source.description,
       isDefault: false,
-      lines: sourceLines.map((line) => this.toRpcInput(line)),
+      lines: sourceLines.map(
+        ({
+          id: _id,
+          templateId: _templateId,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          ...line
+        }) => toTemplateLineCreateInput(line),
+      ),
     });
-    const lines = await this.repo.findLinesByTemplateId(template.id);
 
     this.logger.info(
       {
         operation: 'duplicate',
         userId: user.id,
-        entityId: template.id,
+        entityId: created.template.id,
         sourceId,
         duration: Date.now() - startTime,
       },
       'Template duplicated successfully',
     );
 
-    return { template, lines };
-  }
-
-  private toRpcInput(line: TemplateLine): TemplateLineRpcInput {
-    return {
-      name: line.name,
-      amount: line.amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      savingsGoalId: line.savingsGoalId,
-      assetId: line.assetId,
-      accountId: line.accountId,
-      tagIds: line.tagIds,
-      description: line.description ?? '',
-      originalAmount: line.originalAmount,
-      originalCurrency: line.originalCurrency,
-      targetCurrency: line.targetCurrency,
-      exchangeRate: line.exchangeRate,
-    };
+    return created;
   }
 }

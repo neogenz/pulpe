@@ -36,9 +36,7 @@ export default function PostOnboardingScreen() {
   }
 
   return (
-    <SafeAreaView
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView style={styles.screen}>
       {/* A handoff, not a destination: it has one CTA and no way back. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
 

@@ -13,7 +13,7 @@ import {
   type SideAccount,
 } from './account-sides.js';
 
-// The transfer data set of PUL-393, the same in AccountSidesTransferTests.swift.
+// The transfer data set, the same in AccountSidesTransferTests.swift.
 type Account = SideAccount & { name: string };
 
 function account(
@@ -61,7 +61,7 @@ const without = (...removed: Account[]) =>
   ACCOUNTS.filter((account) => !removed.includes(account));
 
 describe('offersTransfer', () => {
-  it('CA1, CA7: offered on an active own with another active own in its currency', () => {
+  it('offered on an active own with another active own in its currency', () => {
     const offered = ACCOUNTS.filter(({ id }) => offersTransfer(ACCOUNTS, id));
 
     expect(ids(offered)).toEqual([
@@ -72,7 +72,7 @@ describe('offersTransfer', () => {
     ]);
   });
 
-  it('CA5: either side counts, so the budget and the separated CHF accounts offer it', () => {
+  it('either side counts, so the budget and the separated CHF accounts offer it', () => {
     const accounts = without(REVOLUT, CHANTIER_MARTIN);
 
     expect(offersTransfer(accounts, 'compte-courant')).toBe(true);
@@ -104,7 +104,7 @@ describe('accountChoices: transferFrom', () => {
 });
 
 describe('accountChoices: transferTo', () => {
-  it('CA4: from the budget lists the budget accounts of its currency only', () => {
+  it('from the budget lists the budget accounts of its currency only', () => {
     const request = { list: 'transferTo', fromId: 'compte-courant' } as const;
     const choices = accountChoices(ACCOUNTS, request);
 
@@ -115,7 +115,7 @@ describe('accountChoices: transferTo', () => {
     });
   });
 
-  it('CA5: with no other budget account, nothing is offered', () => {
+  it('with no other budget account, nothing is offered', () => {
     const accounts = without(REVOLUT);
     const choices = accountChoices(accounts, {
       list: 'transferTo',
@@ -128,7 +128,7 @@ describe('accountChoices: transferTo', () => {
     });
   });
 
-  it('CA6: from a separated account lists the other separated ones', () => {
+  it('from a separated account lists the other separated ones', () => {
     const choices = accountChoices(ACCOUNTS, {
       list: 'transferTo',
       fromId: 'chantier-dupont',
@@ -141,7 +141,7 @@ describe('accountChoices: transferTo', () => {
     });
   });
 
-  it('CA7: never crosses currencies', () => {
+  it('never crosses currencies', () => {
     const fromLyon = accountChoices(ACCOUNTS, {
       list: 'transferTo',
       fromId: 'chantier-lyon',
@@ -191,7 +191,7 @@ describe('accountChoices: transferTo', () => {
     expect(offered(ACCOUNTS, 'compte-courant', 'chantier-lyon')).toBe(false);
     expect(offered(ACCOUNTS, 'compte-courant', 'compte-courant')).toBe(false);
   });
-  it('PUL-396: allowCrossSide offers active own accounts of the same currency on both sides', () => {
+  it('allowCrossSide offers active own accounts of the same currency on both sides', () => {
     const fromBudget = accountChoices(ACCOUNTS, {
       list: 'transferTo',
       fromId: 'compte-courant',
@@ -221,7 +221,7 @@ describe('accountChoices: transferTo', () => {
     });
   });
 
-  it('PUL-396: allowCrossSide keeps cross-side destination and swaps across sides', () => {
+  it('allowCrossSide keeps cross-side destination and swaps across sides', () => {
     expect(
       keptTransferTo(ACCOUNTS, {
         fromId: 'chantier-dupont',
@@ -260,15 +260,15 @@ describe('keptTransferTo', () => {
     accounts: readonly Account[] = ACCOUNTS,
   ) => keptTransferTo(accounts, { fromId, toId, previousFromId, stored });
 
-  it('CA2: the only account offered is prefilled', () => {
+  it('the only account offered is prefilled', () => {
     expect(kept('compte-courant', null)).toBe('revolut');
   });
 
-  it('CA4: choosing the « Vers » as « De » swaps the two', () => {
+  it('choosing the « Vers » as « De » swaps the two', () => {
     expect(kept('revolut', 'revolut', 'compte-courant')).toBe('compte-courant');
   });
 
-  it('CA4: the swap picks the previous « De » even when other accounts are offered', () => {
+  it('the swap picks the previous « De » even when other accounts are offered', () => {
     const livret = account('livret', 'own', false);
 
     expect(
@@ -284,7 +284,7 @@ describe('keptTransferTo', () => {
     expect(kept('chantier-lyon', 'revolut')).toBeNull();
   });
 
-  it('CA8: the stored « Vers » counts as a choice only while « De » is the stored one', () => {
+  it('the stored « Vers » counts as a choice only while « De » is the stored one', () => {
     const separated = ACCOUNTS.map((account) =>
       account.id === 'revolut'
         ? { ...account, separatedFromBudget: true }
@@ -310,7 +310,7 @@ describe('accountChoices: creationSource', () => {
     value: 3000,
   } as const;
 
-  it('CA13: a separated own account with money lists the active budget accounts of its currency', () => {
+  it('a separated own account with money lists the active budget accounts of its currency', () => {
     const choices = accountChoices(ACCOUNTS, request);
 
     expect(ids(choices.own)).toEqual(['compte-courant', 'revolut']);
@@ -323,14 +323,14 @@ describe('accountChoices: creationSource', () => {
     ['a debt', { direction: 'owe' }],
     ['an account of the budget', { separatedFromBudget: false }],
     ['another currency', { currency: 'EUR' }],
-  ] as const)('CA13: offers nothing for %s', (_, change) => {
+  ] as const)('offers nothing for %s', (_, change) => {
     const choices = accountChoices(ACCOUNTS, { ...request, ...change });
 
     expect([choices.own, choices.owe, choices.separated]).toEqual([[], [], []]);
   });
 });
 
-describe('offersBudgetFunding (PUL-388)', () => {
+describe('offersBudgetFunding', () => {
   const offers = (
     fundedFromAssetId: string | null | undefined,
     currency: SupportedCurrency = 'CHF',

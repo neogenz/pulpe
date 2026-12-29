@@ -1,32 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TransactionUpdate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_WITHDRAWAL_POLICY,
-  type SavingsGoalWithdrawalPolicyPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { assertAccountsForUpdate, readOnce } from '@common/utils/side-accounts';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   Transaction,
@@ -34,7 +20,7 @@ import type {
   TransactionUpdatePatch,
 } from '../domain/transaction.entity';
 
-/** Absent keeps the account (CA26); an allocated movement stores none (CA4). */
+/** Absent keeps the account; an allocated movement stores none. */
 function accountPatch(
   accountId: string | null | undefined,
   context: TransactionMutationContext | null,
@@ -44,7 +30,7 @@ function accountPatch(
 }
 
 /**
- * PUL-396: absent keeps `assetId` (unless kind changed without an explicit
+ * Absent keeps `assetId` (unless kind changed without an explicit
  * replacement); allocated movements and savings-goal withdrawals never carry
  * one (the withdrawal RPC payload schema is strict and rejects `asset_id`).
  */
@@ -52,12 +38,7 @@ function assetPatch(
   dto: Pick<TransactionUpdate, 'kind' | 'assetId'>,
   context: TransactionMutationContext | null,
 ): Pick<TransactionUpdatePatch, 'assetId'> {
-  if (
-    !context ||
-    context.budgetLineId ||
-    context.sourceSavingsGoalId ||
-    context.sourceSavingsGoalName
-  ) {
+  if (!context || context.budgetLineId || context.sourceSavingsGoalName) {
     return {};
   }
   const ruledAssetId = assetIdPatchForKind(dto.kind, context.kind, dto.assetId);
@@ -67,125 +48,66 @@ function assetPatch(
 @Injectable()
 export class UpdateTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseTransactionRepository,
     private readonly currencyService: CurrencyService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
-    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(UpdateTransactionUseCase.name)
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyService,
+    private readonly userRepo: SupabaseUserRepository,
+    @InjectPinoLogger(UpdateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
-
-  /** An allocated movement follows its prévision's account: nothing to check. */
-  async #assertAccountChoice(
-    id: string,
-    requested: string | null | undefined,
-    context: TransactionMutationContext | null,
-    userId: string,
-  ): Promise<void> {
-    if (!context || context.budgetLineId) return;
-    await assertAccountChoice(
-      () => this.userRepo.findSideAccounts(),
-      requested,
-      context.accountId,
-      { operation: 'transaction.update', userId, entityId: id },
-    );
-  }
 
   async execute(
     id: string,
     dto: TransactionUpdate,
     user: AuthenticatedUser,
   ): Promise<Transaction> {
-    TransactionInvariants.validateUpdate(dto);
+    TransactionInvariants.validateAmountAndName(dto);
 
     const context = await this.repo.findMutationContext(id);
-    if (context?.sourceSavingsGoalId || context?.sourceSavingsGoalName) {
+    if (context?.sourceSavingsGoalName) {
       TransactionInvariants.validateWithdrawalUpdate(dto);
     }
 
-    await this.#assertKindKeepsForecast(dto, context, user.id);
+    await this.#assertKindKeepsForecast(dto, context);
 
-    await this.#assertAccountChoice(id, dto.accountId, context, user.id);
-
-    const withRate = await this.currencyService.overrideExchangeRate(dto);
-
-    const patch: TransactionUpdatePatch = {
-      ...accountPatch(withRate.accountId, context),
-      ...assetPatch(withRate, context),
-      ...(withRate.amount !== undefined && { amount: withRate.amount }),
-      ...(withRate.name !== undefined && { name: withRate.name }),
-      ...(withRate.kind !== undefined && { kind: withRate.kind }),
-      ...(withRate.transactionDate !== undefined && {
-        transactionDate: withRate.transactionDate,
-      }),
-      ...(withRate.tagIds !== undefined && { tagIds: withRate.tagIds }),
-      ...(withRate.originalAmount !== undefined && {
-        originalAmount: withRate.originalAmount,
-      }),
-      ...(withRate.originalCurrency !== undefined && {
-        originalCurrency: withRate.originalCurrency,
-      }),
-      ...(withRate.targetCurrency !== undefined && {
-        targetCurrency: withRate.targetCurrency,
-      }),
-      ...(withRate.exchangeRate !== undefined && {
-        exchangeRate: withRate.exchangeRate,
-      }),
-    };
-
-    if (
-      context &&
-      !context.budgetLineId &&
-      !context.sourceSavingsGoalId &&
-      !context.sourceSavingsGoalName
-    ) {
-      await assertCounterpartChoice(
-        () => this.userRepo.findSideAccounts(),
+    // An allocated movement follows its prévision's account: nothing to check.
+    if (context && !context.budgetLineId) {
+      await assertAccountsForUpdate(
+        readOnce(() => this.userRepo.findSideAccounts()),
         {
-          kind: patch.kind ?? context.kind,
-          accountId:
-            patch.accountId !== undefined ? patch.accountId : context.accountId,
-          assetId:
-            patch.assetId !== undefined ? patch.assetId : context.assetId,
+          kind: dto.kind,
+          accountId: dto.accountId,
+          ...assetPatch(dto, context),
         },
-        {
-          kind: context.kind,
-          accountId: context.accountId,
-          assetId: context.assetId,
-        },
-        { operation: 'transaction.update', userId: user.id, entityId: id },
+        // A withdrawal keeps the counterpart it holds: refusing it would block
+        // the edit, since no request can change it.
+        context.sourceSavingsGoalName ? { ...context, assetId: null } : context,
+        { operation: 'transaction.update', entityId: id },
       );
     }
+
+    const { accountId, assetId, ...fields } =
+      await this.currencyService.overrideExchangeRate(dto);
+    const patch: TransactionUpdatePatch = {
+      ...fields,
+      ...accountPatch(accountId, context),
+      ...assetPatch({ kind: fields.kind, assetId }, context),
+    };
 
     const entity = await this.updateUnderPolicy(id, patch, context, user);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale cached
-    // list won't be locked in as authoritative against the just-mutated row.
-    await this.cacheService.invalidateForUser(user.id);
-
-    try {
-      await this.budgetRecalculation.recalculate(entity.budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-        { id },
-        {
-          operation: 'transaction.update.recalcAfterUpdate',
-          severity: 'critical',
-          partialFailure: true,
-          transactionId: id,
-          budgetId: entity.budgetId,
-          userId: user.id,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [entity.budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+      {
+        operation: 'transaction.update.recalcAfterUpdate',
+        transactionId: id,
+        budgetId: entity.budgetId,
+      },
+      { id },
+    );
 
     this.logger.info(
       { transactionId: id, userId: user.id, operation: 'transaction.update' },
@@ -202,7 +124,6 @@ export class UpdateTransactionUseCase {
   async #assertKindKeepsForecast(
     dto: TransactionUpdate,
     context: TransactionMutationContext | null,
-    userId: string,
   ): Promise<void> {
     if (
       dto.kind === undefined ||
@@ -221,9 +142,7 @@ export class UpdateTransactionUseCase {
         { id: context.budgetLineId },
         {
           operation: 'transaction.update.assertKindKeepsForecast',
-          userId,
           entityId: context.budgetLineId,
-          entityType: 'budget_line',
         },
       );
     }

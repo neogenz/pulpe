@@ -40,12 +40,6 @@ extension MovementSheet {
         isEditing || (savingsOriginRule.isOffered && isFromSavings) || realization != nil
     }
 
-    var availableOnSelectedLine: Decimal? {
-        selectedLine.map {
-            BudgetFormulas.calculateConsumption(for: $0, transactions: context.allTransactions).available
-        }
-    }
-
     // MARK: - Question
 
     @ViewBuilder
@@ -230,7 +224,7 @@ extension MovementSheet {
         }
     }
 
-    /// What leaving the movement without a prévision does, by the block's own verdict (CA29): it
+    /// What leaving the movement without a prévision does, by the block's own verdict: it
     /// follows the account chosen at the time the list shows.
     private var unplannedSubtitle: String {
         guard let value = amountInAccountCurrency,

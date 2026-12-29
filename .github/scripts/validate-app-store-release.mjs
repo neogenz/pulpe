@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 const semver = /^(?:0|[1-9][0-9]{0,17})(?:\.(?:0|[1-9][0-9]{0,17})){2}$/;
 const buildNumber = /^[1-9][0-9]{0,17}$/;
@@ -52,25 +53,18 @@ export function validateAppStoreRelease(metadata, expected) {
   return metadata;
 }
 
-const parseArguments = (args) => {
-  const values = {};
-  for (let index = 0; index < args.length; index += 2) {
-    const flag = args[index];
-    const value = args[index + 1];
-    if (!flag?.startsWith("--") || value === undefined)
-      throw new Error(`Invalid argument: ${flag ?? "missing"}`);
-    values[flag.slice(2)] = value;
-  }
-  return values;
-};
-
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = parseArguments(process.argv.slice(2));
-  const metadata = JSON.parse(readFileSync(args.file, "utf8"));
-  validateAppStoreRelease(metadata, {
-    productVersion: args["product-version"],
-    marketingVersion: args["marketing-version"],
-    buildNumber: args["build-number"],
+  const { values } = parseArgs({
+    options: {
+      file: { type: "string" },
+      "product-version": { type: "string" },
+      "marketing-version": { type: "string" },
+      "build-number": { type: "string" },
+    },
   });
-  process.stdout.write(`${JSON.stringify(metadata)}\n`);
+  validateAppStoreRelease(JSON.parse(readFileSync(values.file, "utf8")), {
+    productVersion: values["product-version"],
+    marketingVersion: values["marketing-version"],
+    buildNumber: values["build-number"],
+  });
 }

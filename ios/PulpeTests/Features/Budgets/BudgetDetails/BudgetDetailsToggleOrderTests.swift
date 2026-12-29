@@ -39,8 +39,8 @@ struct BudgetDetailsToggleOrderTests {
         let service = MockTransactionService()
         service.toggleGate = { try await answers.hold($0) }
         let coord = BudgetDetailsCoordinator(budgetId: budgetId, transactionService: service)
-        await coord.dispatch(.addTransaction(first))
-        await coord.dispatch(.addTransaction(second))
+        coord.addTransaction(first)
+        coord.addTransaction(second)
 
         let tapFirst = Task { await coord.dispatch(.toggleTransaction(first)) }
         let tapSecond = Task { await coord.dispatch(.toggleTransaction(second)) }

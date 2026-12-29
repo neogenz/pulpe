@@ -1,15 +1,11 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { useOnboardingStore } from "../onboarding-store";
+import { createCustomTransaction } from "../onboarding-transaction";
 import { TransactionDialog } from "./transaction-dialog";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+jest.mock("@/core/i18n/locale-store");
 // A host element carrying the props, so the spec can see where the field sits
 // and how it is set without loading the real input.
 let mockTypeAmount: (amount: number | null) => void = () => undefined;
@@ -27,12 +23,6 @@ jest.mock("@/core/ui/amount-field", () => {
 });
 // The store reaches the notification scheduler through the session store,
 // which needs a native module no test can load.
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
 // Mints ids through the native crypto binding, which no test can load.
 jest.mock("../onboarding-transaction", () => ({
   createCustomTransaction: jest.fn(),
@@ -52,7 +42,6 @@ it("opens in the shared form modal with its action pinned in the footer", async 
         currency="CHF"
         editing={null}
         onDismiss={onDismiss}
-        onSubmit={jest.fn()}
       />
     </PaperProvider>,
   );
@@ -79,7 +68,6 @@ it("leads with the amount, focused, before the name", async () => {
         currency="CHF"
         editing={null}
         onDismiss={jest.fn()}
-        onSubmit={jest.fn()}
       />
     </PaperProvider>,
   );
@@ -107,6 +95,10 @@ const SAVED_LINE = {
   isRecurring: true,
 };
 
+beforeEach(() =>
+  useOnboardingStore.setState({ customTransactions: [SAVED_LINE] }),
+);
+
 function showDialog(props: Partial<Parameters<typeof TransactionDialog>[0]>) {
   return render(
     <PaperProvider>
@@ -115,30 +107,58 @@ function showDialog(props: Partial<Parameters<typeof TransactionDialog>[0]>) {
         currency="CHF"
         editing={null}
         onDismiss={jest.fn()}
-        onSubmit={jest.fn()}
         {...props}
       />
     </PaperProvider>,
   );
 }
 
+const lines = () => useOnboardingStore.getState().customTransactions;
+
+it("writes a new line, then an edit of a line under its own id", async () => {
+  const onDismiss = jest.fn();
+  jest
+    .mocked(createCustomTransaction)
+    .mockImplementation((line) => ({ id: "new-line", ...line }));
+
+  const adding = await showDialog({ onDismiss });
+  await act(async () => mockTypeAmount(85));
+  await fireEvent.changeText(
+    adding.getByPlaceholderText("onboarding.transaction.placeholder.expense"),
+    " Crèche ",
+  );
+  await fireEvent.press(adding.getByText("onboarding.transaction.add"));
+  await adding.unmount();
+
+  const added = {
+    ...SAVED_LINE,
+    id: "new-line",
+    name: "Crèche",
+    amount: 85,
+  };
+  expect(lines()).toEqual([SAVED_LINE, added]);
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+
+  const editing = await showDialog({ editing: SAVED_LINE, onDismiss });
+  await act(async () => mockTypeAmount(120));
+  await fireEvent.press(editing.getByText("onboarding.transaction.save"));
+
+  expect(lines()).toEqual([{ ...SAVED_LINE, amount: 120 }, added]);
+  expect(onDismiss).toHaveBeenCalledTimes(2);
+});
+
 /** It is the only way left to take a hand-entered line back out. */
 it("offers to delete only a line being edited, and closes after deleting it", async () => {
-  const onDelete = jest.fn();
   const onDismiss = jest.fn();
 
-  const adding = await showDialog({ onDelete });
+  const adding = await showDialog({});
   expect(adding.queryByText("onboarding.transaction.remove")).toBeNull();
   await adding.unmount();
 
-  const editing = await showDialog({
-    editing: SAVED_LINE,
-    onDelete,
-    onDismiss,
-  });
+  const editing = await showDialog({ editing: SAVED_LINE, onDismiss });
   await fireEvent.press(editing.getByText("onboarding.transaction.remove"));
 
-  expect(onDelete).toHaveBeenCalledWith("line-1");
+  expect(lines()).toEqual([]);
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 

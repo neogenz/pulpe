@@ -1,7 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "pulpe",
-  "version": "0.45.1",
   "description": "Le connecteur Pulpe pour Claude Code",
   "owner": {
     "name": "Pulpe",

@@ -3,11 +3,9 @@ import SwiftUI
 /// Tappable card row linking a detail screen to the larger set its subject
 /// belongs to — the occurrences of a lissage, the savings goal a prévision funds.
 ///
-/// The row owns its surface instead of inheriting one from its host. The same
-/// component sits in the `List` of `BudgetLineDetailPage` and in the `ScrollView`
-/// of `MovementSheet`; a host-provided surface is what rendered it as a
-/// full-bleed system band in the former and as a bare, surface-less line in the
-/// latter.
+/// The row owns its surface instead of inheriting one from its host: in a `List` a
+/// host-provided surface rendered it as a full-bleed system band, in a `ScrollView` as
+/// a bare, surface-less line.
 struct ContextLinkRow: View {
     let icon: String
     let iconTint: Color
@@ -18,7 +16,7 @@ struct ContextLinkRow: View {
     var accessibilityLabel: String?
     var accessibilityHint: String?
     /// `nil` turns the row into a statement instead of a link: no button, no
-    /// chevron, no tap. A dead end must not look navigable (PUL-329).
+    /// chevron, no tap. A dead end must not look navigable.
     var action: (() -> Void)?
 
     @ViewBuilder

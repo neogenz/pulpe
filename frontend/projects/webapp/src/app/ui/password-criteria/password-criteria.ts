@@ -1,11 +1,7 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 export interface PasswordCriterion {
   readonly labelKey: string;
@@ -13,22 +9,16 @@ export interface PasswordCriterion {
 }
 
 // Source unique des règles de mot de passe côté web (parité iOS
-// `PasswordValidator`). `signup-form.schema.ts` les importe d'ici — ui/ ne
-// peut pas importer feature/, donc la règle vit dans la couche la plus basse.
+// `PasswordValidator`). `signup.ts` les importe d'ici — ui/ ne peut pas
+// importer feature/, donc la règle vit dans la couche la plus basse.
 export const PASSWORD_HAS_NUMBER = /\p{N}/u;
 export const PASSWORD_HAS_LETTER = /\p{L}/u;
 
-/// Pure et exportée : la checklist visuelle et ses tests partagent ce calcul —
-/// l'env vitest JIT ne liant pas les inputs après la première instanciation,
-/// la logique doit rester testable hors TestBed.
-export function passwordCriteria(
-  value: string,
-  minLength: number,
-): PasswordCriterion[] {
+export function passwordCriteria(value: string): PasswordCriterion[] {
   return [
     {
       labelKey: 'form.passwordCriteria.minLength',
-      isMet: value.length >= minLength,
+      isMet: value.length >= PASSWORD_MIN_LENGTH,
     },
     {
       labelKey: 'form.passwordCriteria.hasNumber',
@@ -43,13 +33,12 @@ export function passwordCriteria(
 
 /**
  * Live password criteria checklist — web analog of the iOS `PasswordCriteriaList`.
- * Same three rules as `signupFormSchema` / iOS `PasswordValidator`.
+ * Same three rules as the signup form / iOS `PasswordValidator`.
  */
 @Component({
   selector: 'pulpe-password-criteria',
   host: { class: 'block' },
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Zone live séparée : un lecteur d'écran entend l'évolution globale
          pendant la saisie, sans annonce par critère (verbosité). -->
@@ -78,7 +67,7 @@ export function passwordCriteria(
           </mat-icon>
           <!-- count ne sert qu'au label minLength ; les autres clés l'ignorent. -->
           <span>{{
-            criterion.labelKey | transloco: { count: minLength() }
+            criterion.labelKey | transloco: { count: minLength }
           }}</span>
           <span class="sr-only">
             {{
@@ -95,14 +84,14 @@ export function passwordCriteria(
 })
 export class PasswordCriteria {
   readonly password = input.required<string>();
-  // ui/ layer cannot import @core — the caller passes PASSWORD_MIN_LENGTH.
-  readonly minLength = input(8);
+
+  protected readonly minLength = PASSWORD_MIN_LENGTH;
 
   protected readonly remainingCount = computed(
     () => this.criteria().filter((criterion) => !criterion.isMet).length,
   );
 
-  protected readonly criteria = computed<PasswordCriterion[]>(() =>
-    passwordCriteria(this.password(), this.minLength()),
+  protected readonly criteria = computed(() =>
+    passwordCriteria(this.password()),
   );
 }

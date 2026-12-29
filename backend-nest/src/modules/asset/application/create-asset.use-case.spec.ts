@@ -7,15 +7,14 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
-import type { CacheService } from '@modules/cache/cache.service';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset } from '../domain/asset.entity';
 import { CreateAssetUseCase } from './create-asset.use-case';
+import { anAsset } from '@/test/builders';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 
@@ -30,20 +29,19 @@ function build(accounts: Asset[] = []) {
   const findBudgetId = mock(async (month: number, year: number) =>
     month === 11 && year === 2026 ? 'nov' : null,
   );
-  const findSettings = mock(async () => ({ currency: 'CHF' }));
-  const recalculate = mock(async (budgetId: string) => {
-    calls.push(`recalculate ${budgetId}`);
+  const recalculate = mock(async (budgetIds: readonly string[]) => {
+    calls.push(`recalculate ${budgetIds.join()}`);
+    return [];
   });
-  const invalidateForUser = mock(async () => {
-    calls.push('invalidate');
-  });
-  const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
+  const logger = createMockPinoLogger();
   const useCase = new CreateAssetUseCase(
-    { insertAsset, findAll, findBudgetId } as unknown as AssetRepositoryPort,
-    { findSettings } as unknown as UserRepositoryPort,
-    { recalculate } as unknown as BudgetRecalculationPort,
-    { invalidateForUser } as unknown as CacheService,
-    logger as never,
+    {
+      insertAsset,
+      findAll,
+      findBudgetId,
+    } as unknown as SupabaseAssetRepository,
+    doubleOf<RecalculateBudgetBalancesUseCase>({ recalculate }),
+    logger,
   );
   return {
     useCase,
@@ -51,16 +49,14 @@ function build(accounts: Asset[] = []) {
     insertAsset,
     findAll,
     findBudgetId,
-    findSettings,
     recalculate,
-    invalidateForUser,
     logger,
   };
 }
 
 describe('CreateAssetUseCase', () => {
   it('passes the separation choice to the repository', async () => {
-    const { useCase, insertAsset, findSettings } = build();
+    const { useCase, insertAsset } = build();
 
     await useCase.execute(
       {
@@ -78,10 +74,9 @@ describe('CreateAssetUseCase', () => {
     expect(insertAsset).toHaveBeenCalledWith(
       expect.objectContaining({ separatedFromBudget: true }),
     );
-    expect(findSettings).not.toHaveBeenCalled();
   });
 
-  it('refuses a separated account followed by the comparison and creates nothing (PUL-391 CA1)', async () => {
+  it('refuses a separated account followed by the comparison and creates nothing', async () => {
     const { useCase, insertAsset } = build();
 
     await expect(
@@ -98,23 +93,14 @@ describe('CreateAssetUseCase', () => {
         user,
       ),
     ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      code: 'ERR_BUSINESS_RULE_VIOLATION',
     });
     expect(insertAsset).not.toHaveBeenCalled();
   });
 
-  describe('funded from a budget account (PUL-393 CA11, CA13)', () => {
-    const account = (id: string, overrides: Partial<Asset> = {}): Asset => ({
-      id,
-      categoryId: 'cat-1',
-      name: id,
-      currency: 'CHF',
-      direction: 'own',
-      inPulpe: false,
-      archivedAt: null,
-      separatedFromBudget: false,
-      ...overrides,
-    });
+  describe('funded from a budget account', () => {
+    const account = (id: string, overrides: Partial<Asset> = {}): Asset =>
+      anAsset({ id, categoryId: 'cat-1', name: id, ...overrides });
     const accounts = [
       account('compte-courant'),
       account('compte-pro'),
@@ -135,7 +121,7 @@ describe('CreateAssetUseCase', () => {
     const setup = () => build(accounts);
     afterEach(() => setSystemTime());
 
-    it('CA11: hands the funding to the repository with the value as its amount', async () => {
+    it('hands the funding to the repository with the value as its amount', async () => {
       const { useCase, insertAsset } = setup();
 
       await useCase.execute(chantierMartin, user);
@@ -148,7 +134,7 @@ describe('CreateAssetUseCase', () => {
       );
     });
 
-    it('CA12: reads no account and funds nothing without the choice', async () => {
+    it('reads no account and funds nothing without the choice', async () => {
       const { useCase, insertAsset, findAll } = setup();
 
       await useCase.execute(
@@ -175,23 +161,23 @@ describe('CreateAssetUseCase', () => {
         { currency: 'EUR' as const, fundedFromBudget: undefined },
       ],
       ['from a separated account', { fundedFromAssetId: 'chantier-dupont' }],
-    ])('CA13: refuses funding %s and creates nothing', async (_, overrides) => {
+    ])('refuses funding %s and creates nothing', async (_, overrides) => {
       const { useCase, insertAsset } = setup();
 
       await expect(
         useCase.execute({ ...chantierMartin, ...overrides }, user),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        code: 'ERR_BUSINESS_RULE_VIOLATION',
       });
       expect(insertAsset).not.toHaveBeenCalled();
     });
 
-    describe('« Cet argent compte-t-il déjà dans ton budget ? » (PUL-393 decision B)', () => {
+    describe('« Cet argent compte-t-il déjà dans ton budget ? »', () => {
       const yes = { ...chantierMartin, fundedFromBudget: true };
       // November has a budget: a refusal below comes from its own rule.
       beforeEach(() => setSystemTime(new Date('2026-11-12T10:00:00+01:00')));
 
-      it('« Oui »: writes the Dépense into the current budget, then recalculates it and clears the cache', async () => {
+      it('« Oui »: writes the Dépense into the current budget, then recalculates it', async () => {
         const { useCase, calls, insertAsset, findBudgetId } = setup();
 
         await useCase.execute(yes, user);
@@ -203,10 +189,10 @@ describe('CreateAssetUseCase', () => {
             funding: { fromAssetId: 'compte-courant', budgetId: 'nov' },
           }),
         );
-        expect(calls).toEqual(['insert', 'recalculate nov', 'invalidate']);
+        expect(calls).toEqual(['insert', 'recalculate nov']);
       });
 
-      it('« Non »: keeps the creation line, with no budget read, recalculation nor cache clear', async () => {
+      it('« Non »: keeps the creation line, with no budget read nor recalculation', async () => {
         const { useCase, calls, insertAsset, findBudgetId } = setup();
 
         await useCase.execute(chantierMartin, user);
@@ -237,17 +223,18 @@ describe('CreateAssetUseCase', () => {
         const { useCase, insertAsset } = setup();
 
         await expect(useCase.execute(dto, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
 
-      it('asks the answer in the currency of the user, read from the settings', async () => {
-        const { useCase, insertAsset, findSettings } = setup();
-        findSettings.mockImplementation(async () => ({ currency: 'EUR' }));
+      it('asks the answer in the currency of the signed-in user', async () => {
+        const { useCase, insertAsset } = setup();
 
-        await expect(useCase.execute(yes, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        await expect(
+          useCase.execute(yes, { ...user, currency: 'EUR' }),
+        ).rejects.toMatchObject({
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
@@ -257,13 +244,13 @@ describe('CreateAssetUseCase', () => {
         const { useCase, insertAsset } = setup();
 
         await expect(useCase.execute(yes, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.ASSET_FUNDING_NEEDS_BUDGET.code,
+          code: 'ERR_ASSET_FUNDING_NEEDS_BUDGET',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });
 
       it('returns the created account when the recalculation fails, so a retry never creates it twice', async () => {
-        const { useCase, recalculate, invalidateForUser, logger } = setup();
+        const { useCase, recalculate, logger } = setup();
         recalculate.mockImplementation(async () => {
           throw new Error('down');
         });
@@ -278,11 +265,10 @@ describe('CreateAssetUseCase', () => {
           }),
           expect.any(String),
         );
-        expect(invalidateForUser).toHaveBeenCalledWith('user-1');
       });
     });
 
-    describe('« Son argent est sur » at creation (PUL-391 decision A)', () => {
+    describe('« Son argent est sur » at creation', () => {
       it('passes a holding account the list offers, never derived from the source', async () => {
         const { useCase, insertAsset } = setup();
 
@@ -315,7 +301,7 @@ describe('CreateAssetUseCase', () => {
         await expect(
           useCase.execute({ ...chantierMartin, ...overrides }, user),
         ).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: 'ERR_BUSINESS_RULE_VIOLATION',
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });

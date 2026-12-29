@@ -1,24 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { getBudgetPeriodForDate } from 'pulpe-shared';
 import { YearCalendar } from './year-calendar';
-import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
-
-const labels: MonthTileLabels = {
-  current: 'Actuel',
-  available: 'Disponible',
-  deficit: 'Déficit',
-  create: 'Créer',
-  availableSuffixAriaLabel: 'disponible',
-  createBudgetAriaLabel: 'créer un budget',
-};
+import { type CalendarMonth } from './calendar-types';
 
 function createCalendar(
   months: CalendarMonth[],
   currentDate: { month: number; year: number },
 ) {
   const fixture = TestBed.createComponent(YearCalendar);
-  fixture.componentRef.setInput('labels', labels);
+  fixture.componentRef.setInput('currency', 'CHF');
   fixture.componentRef.setInput('currentDate', currentDate);
   fixture.componentRef.setInput('calendarYear', {
     year: months[0].year,
@@ -35,6 +25,7 @@ function monthFor(year: number, month: number): CalendarMonth {
     displayName: `Month ${month}`,
     hasContent: true,
     value: 100,
+    status: 'positive',
   };
 }
 
@@ -42,7 +33,6 @@ describe('YearCalendar budget period classification', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
       imports: [YearCalendar],
-      providers: [...provideTranslocoForTest()],
     }),
   );
   afterEach(() => vi.useRealTimers());

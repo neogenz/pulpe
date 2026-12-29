@@ -34,7 +34,7 @@ compiler-extracted but never translated — that is how to tell which of two ide
 literals was the extraction source.
 
 Wrapping is only for arguments typed `String` (most Pulpe component params:
-`OnboardingSectionHeader.title`, `CurrencyField.label`, `AuthTextField.prompt`,
+`OnboardingSectionHeader.title`, `AuthTextField.prompt`,
 `SheetFormContainer.title`, `ToastManager.show`, `APIError.serverError(message:)`,
 `LoadingView(message:)`), since `Text(String)` does not localize.
 
@@ -53,5 +53,3 @@ tree, and the bare one is the smaller diff.
 
 Probe with:
 `python3 -c "import json;s=json.load(open('Pulpe/Resources/Localizable.xcstrings'))['strings'];print('clé' in s)"`
-
-Related: [[applocale-not-string-localized]]

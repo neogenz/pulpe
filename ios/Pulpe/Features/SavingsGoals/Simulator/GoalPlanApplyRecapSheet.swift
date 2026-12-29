@@ -9,7 +9,7 @@ enum GoalPlanApplyRecapMode: Equatable {
     case creation
 }
 
-/// « On met ton plan à jour ? » (PUL-12+, pilier C) — the apply-on-confirm recap.
+/// « On met ton plan à jour ? » — the apply-on-confirm recap.
 ///
 /// A medium-detent sheet summarising the edited months, the destination of every
 /// planned withdrawal, the projection verdict, and a loading confirm button doing
@@ -152,10 +152,6 @@ struct GoalPlanApplyRecapSheet: View {
     }
 
     private var hasWithdrawal: Bool { changes.contains { $0.simulatedAmount < 0 } }
-
-    private var hasWithdrawalChange: Bool {
-        changes.contains { $0.simulatedAmount < 0 || $0.replacesExistingPlanWithdrawal }
-    }
 
     nonisolated static func conversionMessage(
         from existing: SavingsGoalPlanApply.PlanWithdrawalAdjustment.Destination?,

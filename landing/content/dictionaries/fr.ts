@@ -1,10 +1,8 @@
-// Catalogue source. Les trois autres langues sont typées contre celui-ci.
+// Source catalogue: the three other languages are typed against it.
 //
-// Ce fichier porte deux espaces invisibles, reprises telles quelles du markup
-// d’origine : une insécable fine U+202F devant les `?` des questions de la page
-// support, et une insécable pleine U+00A0 dans les titres qui portaient un
-// `&nbsp;`. Elles ne se voient pas dans un diff, donc un test les compte.
-// Aucune des trois autres langues n’en met.
+// It is the only one that holds non-breaking spaces, which a diff does not
+// show: U+202F or U+00A0 before `?`, U+00A0 before `:` and `;` and inside « ».
+// `every-page.test.tsx` fails when a page shows an ordinary space there instead.
 
 interface Testimonial {
   lead: string;
@@ -190,12 +188,6 @@ const fr = {
 
     whyFree: {
       portraitAlt: "Maxime, créateur de Pulpe",
-      eyebrow: "Une note du créateur",
-      paragraphs: [
-        "J’ai créé Pulpe après avoir passé trop de temps à tenir mes tableurs à jour. Je voulais savoir ce qu’une décision changerait dans les mois suivants, pas seulement comprendre où mon argent était parti.",
-        "Le projet est gratuit aujourd’hui, sans publicité ni abonnement. Son code reste public pour que tu puisses vérifier son fonctionnement.",
-      ],
-      sourceLink: "Voir le code source",
       heading: "Pourquoi j’ai créé Pulpe",
       intro:
         "Je m’appelle Maxime. Je voulais voir ce qui me resterait les mois suivants sans passer autant de temps sur mes tableurs. L’app est gratuite, sans pub ni abonnement, et",
@@ -372,13 +364,6 @@ const fr = {
   },
 
   assistant: {
-    promo: {
-      status: "Connexion en préparation",
-      heading: "Ton budget, dans la conversation.",
-      intro:
-        "Avec ChatGPT ou Claude, pose une question sur ton mois, retrouve une dépense ou demande à l’assistant de la noter dans Pulpe.",
-      cta: "Découvrir la connexion",
-    },
     dataSharing:
       "Tu choisis ce que l’assistant peut consulter ou modifier. Les données utilisées lui sont envoyées et sont traitées par son fournisseur. Tu peux couper l’accès à tout moment.",
     metaTitle: "Connecter Pulpe à un assistant IA",
@@ -472,8 +457,6 @@ const fr = {
       "Toutes les nouveautés et corrections de Pulpe. Suis les mises à jour de l’app web, iOS et Android.",
     heading: "Nouveautés",
     intro: "Les dernières mises à jour de Pulpe.",
-    // Le corps des notes de version reste en français dans les quatre langues :
-    // `data/releases.json` est lu verbatim par un test de parité du backend.
     sections: {
       features: "Nouveautés",
       fixes: "Corrections",

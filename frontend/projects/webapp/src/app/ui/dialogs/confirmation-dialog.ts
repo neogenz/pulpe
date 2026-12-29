@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
+  type MatDialog,
+  type MatDialogConfig,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 
 export interface ConfirmationDialogData {
   title: string;
@@ -13,6 +16,8 @@ export interface ConfirmationDialogData {
   confirmText?: string;
   cancelText?: string;
   confirmColor?: 'primary' | 'accent' | 'warn';
+  /** A second way out, between the two others: the dialog closes with `'alternative'`. */
+  alternativeText?: string;
 }
 
 @Component({
@@ -23,7 +28,9 @@ export interface ConfirmationDialogData {
     <h2 mat-dialog-title class="ph-no-capture">{{ data.title }}</h2>
 
     <mat-dialog-content>
-      <p class="ph-no-capture text-body-large text-on-surface">
+      <p
+        class="ph-no-capture text-body-large text-on-surface whitespace-pre-line"
+      >
         {{ data.message }}
       </p>
     </mat-dialog-content>
@@ -36,6 +43,15 @@ export interface ConfirmationDialogData {
       >
         {{ data.cancelText || ('common.cancel' | transloco) }}
       </button>
+      @if (data.alternativeText) {
+        <button
+          matButton="outlined"
+          (click)="onAlternative()"
+          data-testid="confirmation-alternative-button"
+        >
+          {{ data.alternativeText }}
+        </button>
+      }
       <button
         matButton="filled"
         [class.warn-theme]="data.confirmColor === 'warn'"
@@ -51,7 +67,6 @@ export interface ConfirmationDialogData {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmationDialog {
   readonly #dialogRef = inject(MatDialogRef<ConfirmationDialog>);
@@ -61,7 +76,25 @@ export class ConfirmationDialog {
     this.#dialogRef.close(true);
   }
 
+  protected onAlternative(): void {
+    this.#dialogRef.close('alternative');
+  }
+
   protected onCancel(): void {
     this.#dialogRef.close(false);
   }
+}
+
+/** True only on the confirm button: Escape and a click outside mean no. */
+export async function confirm(
+  dialog: MatDialog,
+  data: ConfirmationDialogData,
+  config?: Omit<MatDialogConfig, 'data'>,
+): Promise<boolean> {
+  const dialogRef = dialog.open(ConfirmationDialog, {
+    width: '400px',
+    ...config,
+    data,
+  });
+  return (await firstValueFrom(dialogRef.afterClosed())) === true;
 }

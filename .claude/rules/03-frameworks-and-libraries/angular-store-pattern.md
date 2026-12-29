@@ -1,249 +1,116 @@
 ---
-description: "Angular signal-based store patterns for state management"
+description: "How a web store reads the server through the shared cache, and how it writes"
 paths:
   - "frontend/**/*-store.ts"
   - "frontend/**/*-api.ts"
+  - "frontend/**/*-resources.ts"
   - "frontend/**/*state*.ts"
+  - "frontend/**/*cache*.ts"
+  - "frontend/**/*preload*.ts"
 ---
 
-# Store & API Pattern
+# Stores, cache and writes
 
-> **Signal API Reference**: See `angular-signals.md` for `signal()`, `computed()`, `resource()` details.
-
-## Architecture: 3 Layers
+> `ngx-ziflux` adds a stale-while-revalidate cache to Angular `resource()`. Its API: `/ziflux-expert`.
+> Signals and resources: `angular-signals.md`.
 
 ```
-Component → Store → Feature API → ApiClient
-             ↑           ↑            ↑
-         signals    Observables   Zod + HTTP
+Component → Store → Feature API → ApiClient → HTTP
+              └────→ MoneyCache
 ```
 
 | Layer | Responsibility | Returns |
-|-------|---------------|---------|
-| `ApiClient` (core) | HTTP + Zod parse + error normalization | `Observable<T>` |
-| Feature API | Domain endpoints, cache sync | `Observable<T>` |
-| Store | State, resource, selectors, mutations | Signals |
-| Component | Read signals, call mutations | — |
+|-------|----------------|---------|
+| `ApiClient` (core) | HTTP, Zod parse, error normalization to `ApiError` | `Observable<T>` |
+| Feature API (`@Service()`) | One method per endpoint over `ApiClient`, never `HttpClient`, always with its schema | `Observable<T>` |
+| Store | Resources, `computed()` selectors, writes | Signals, promises |
 
-## ApiClient Usage
+## Where the cache lives
 
-Every HTTP call goes through `ApiClient`, never `HttpClient` directly. A `@Service()` feature
-API exposes one method per endpoint over `api.get$(path, schema)` / `post$` / `deleteVoid$`.
-Zod validation is enforced by the signature — no schema, no call.
+`MoneyCache` (`core/cache/money-cache.ts`) holds months, templates, goals and accounts: the server
+computes each from the others, so one write ages them all. Data nothing else depends on (tags,
+settings, exchange rates, connections) keeps a `DataCache` in its own root API. A store never creates one.
 
-## Store Anatomy (5 sections)
+Keys: `['domain', 'scope', ...ids]`. One key has one resource function, next to its API
+(`core/budget/budget-resources.ts`), so two pages cannot store two shapes under it. `invalidate(['budget'])`
+reaches every key that starts with `'budget'`, never `['budgets']`; `invalidate([])` does nothing.
+
+## Read
 
 ```typescript
-@Service({ autoProvided: false })
-export class FeatureStore {
-  // ── 1. Dependencies ──
-  readonly #api = inject(FeatureApi);
-  readonly #logger = inject(Logger);
+readonly #progress = cachedResource({
+  cache: inject(MoneyCache),
+  cacheKey: ({ goalId }: { goalId: string }) => ['savings-goals', 'progress', goalId],
+  // `undefined` = not ready: nothing is asked.
+  params: () => {
+    const goalId = this.#goalId();
+    return goalId ? { goalId } : undefined;
+  },
+  // Hand over the Observable: awaited, a request the page left can no longer be cancelled.
+  loader: ({ params }) => this.#api.getProgress$(params.goalId),
+});
+```
 
-  // ── 2. State ──
-  readonly #budgetId = signal<string | null>(null);
+- Spinner on `isInitialLoading()` only. With a value on screen, a refresh shows on the page's top bar.
+- A list page calls `cache.opened(LIST_KEY)` in its constructor: another device may have written since the list was read. One read less than a second ago, by the preload, is not asked for twice.
+- `error` means one thing: could not be loaded. Pages replace the whole screen with it, so a refused write never goes there.
+- `resource()` and `rxResource()` are for data one component reads and drops.
 
-  // ── 3. Resource (data loading) ──
-  readonly #resource = cachedResource<Feature, { id: string }>({
-    cache: this.#api.cache,
-    cacheKey: (params) => ['feature', params.id],
-    params: () => {
-      const id = this.#budgetId();
-      return id ? { id } : undefined;
-    },
-    // Hand the Observable over rather than awaiting it — only that form lets
-    // the resource unsubscribe on `abortSignal` and cancel the request it left.
-    loader: ({ params }) => this.#api.getById$(params.id),
-  });
+Three things the library does that surprise:
 
-  // ── 4. Selectors (computed) ──
-  readonly data = computed(() => this.#resource.value() ?? null);
-  readonly isLoading = computed(() => this.#resource.isLoading());
-  readonly error = this.#resource.error;
+- An invalidation reruns the loader of **every** mounted resource of that cache. It refetches only what is stale.
+- An entry older than `expireTime` is dropped, even while a page shows it.
+- `cache.get()` also returns stale entries. An answer that allows a deletion is asked to the server each time (`BudgetTemplatesStore.checkUsage`).
 
-  // ── 5. Mutations (public methods) ──
-  // `null` = it went through; a string = the reason the caller must surface.
-  async createItem(data: ItemCreate): Promise<string | null> { /* ... */ }
-  async deleteItem(id: string): Promise<string | null> { /* ... */ }
+## Write
+
+An `async` method that throws. The page says why, where the user is looking.
+
+```typescript
+// Store
+async deleteTemplate(id: string): Promise<void> {
+  await firstValueFrom(this.#api.delete$(id));
+  this.budgetTemplates.update((templates) => (templates ?? []).filter((template) => template.id !== id));
+  this.#cache.written();
 }
+
+// Page: `attempt` shows the refusal in a toast and tells whether the write went through
+const isArchived = await this.#toasts.attempt(() => this.store.setArchived(asset.id, true));
+if (!isArchived) return;
 ```
 
-### Where a failure lands
+- `cache.written()` after any accepted write, and after a failure the server may have committed (`*_RECALCULATION_FAILED`, a plan apply). `cache.checked()` after a check: no amount moves, so lists and charts stay.
+- What only runs after a success stays out of the `try`: a failure there must not read as a refusal.
+- A form shows the refusal inside: it catches and calls `ApiErrorLocalizer.localizeApiError(error)`.
+- A check answers with a `CheckOutcome` instead: "nothing to do" is an answer, not an error.
+- Leave a page before invalidating what it shows, or it refetches the row it just deleted.
 
-A store's `error` signal says **one thing: the resource could not be loaded**.
-Pages render it as a card that replaces the whole screen, so anything else
-written there blanks the page. A refused mutation is not an unloadable
-resource — it travels back through the mutation's own return value, and the
-caller decides how to surface it (a toast, an inline message).
+### Shown before the answer
 
-## Store Variants
+A month (`core/budget/budget-month.ts`): pass `edit` to `write()`. The edit is applied over what the
+server last sent and dropped with the answer, so there is nothing to roll back and a refetch cannot erase it.
 
-**Signals-only** — local or synced UI state, no async loading: `signal()` + `computed()` +
-synchronous methods. Example: `CompleteProfileStore` (form steps and validation state).
+Elsewhere, `update()` the resource and put back only the row you touched
+(`SavingsGoalStore.editGoal`), or reload (`TemplateDetailsStore`).
 
-**Resource-backed** — API data, async loading, mutations, cache. Example:
-`BudgetDetailsStore`.
+**Temporary id.** When the server chooses the id, replace the temporary one **before** any
+invalidation or dependent call: others would reload with `temp-…`, or send an id the server never knew.
+When it accepts one, send a client uuid and skip the problem.
 
-## Data Loading
+## Scope
 
-A store loads through `cachedResource()` — twelve files do, and it is what makes a
-second visit render instantly instead of re-fetching. `params` returning `undefined`
-is how you say "not ready yet"; the loader then never runs.
+`@Service({ autoProvided: false })` in the route's `providers`: the store lives as long as its route
+(`withAutoCleanupInjectors`). `@Service()` for APIs, caches and stores several features share.
 
-Bare `resource()` and `rxResource()` stay available for the cases the cache does not
-serve: a one-shot lookup inside a component (`search-transactions-dialog.ts`,
-`live-conversion-preview.ts`) or an Observable chain that must re-subscribe
-(`tag-history-dialog.ts`). Neither belongs in a store.
+A routed page, and the components in its `imports`, must not import `MatDialogModule` or
+`MatSnackBarModule`: the route then gets its own `MatDialog`, destroyed with it, and opening a dialog
+after leaving fails with NG0205. A component opened as a dialog may.
 
-## Mutations: async/await
+## Good examples
 
-```typescript
-async createItem(data: ItemCreate): Promise<string | null> {
-  const tempId = `temp-${uuidv4()}`;
-
-  // 1. Optimistic update
-  this.#resource.update((current) => {
-    if (!current) return current;
-    return { ...current, items: [...current.items, { ...data, id: tempId }] };
-  });
-
-  try {
-    // 2. Persist
-    const response = await firstValueFrom(this.#api.create$(data));
-
-    // 3. Replace temp with real
-    this.#resource.update((current) => {
-      if (!current) return current;
-      return {
-        ...current,
-        items: current.items.map((item) =>
-          item.id === tempId ? response.data : item,
-        ),
-      };
-    });
-    return null;
-  } catch {
-    // 4. Rollback, then hand the reason back to the caller
-    this.#resource.reload();
-    return "Erreur lors de l'ajout";
-  }
-}
-```
-
-### Temp ID Rule (DR-005)
-
-Step 3 is not optional and cannot move. **Replace the temp id with the real one BEFORE any
-cascade** — invalidation, or any dependent API call. Cascade first and other stores reload
-and read `temp-xxx`; call `toggleCheck$(tempId)` and the server 404s on an id it never knew.
-
-## Cache Invalidation
-
-Cross-store reloads go through the cache, by key prefix — `invalidate(['budget'])`
-drops every entry under it, so the next `cachedResource()` reading `['budget', …]`
-refetches. There is no version signal and no invalidation service.
-
-```typescript
-// Inside a cachedMutation — the write touched budget data, so say so
-onSuccess: (_result, input) => {
-  if (input.monthlyContribution != null) {
-    this.#budgetApi.cache.invalidate(['budget']);
-    this.#budgetTemplatesApi.cache.invalidate(['templates']);
-  }
-},
-```
-
-A mutation whose own keys are enough declares them as `invalidateKeys` instead of
-calling `invalidate()` by hand. See `angular-cache-swr.md`.
-
-## SWR (Stale-While-Revalidate)
-
-```typescript
-readonly isInitialLoading = computed(
-  () => this.#resource.status() === 'loading',
-);
-// Use isInitialLoading for spinner — on 'reloading', show stale data
-```
-
-## DataCache (Shared SWR Cache)
-
-See `angular-cache-swr.md` — cache placement, `staleTime` / `expireTime`, freshness
-states, cache keys, `cachedResource()` and `cachedMutation()` are documented there.
-
-A store never instantiates `DataCache`; it reads `this.#api.cache`.
-
-### Cache-First Read in an Imperative Store Method
-
-Store resources go through `cachedResource()`, which does the cache wiring itself.
-Only a one-shot read triggered by a user action still touches the cache by hand —
-`deduplicate()` keeps concurrent callers on a single request. When the answer gates
-an action (here: deleting or propagating a template), a stale entry is never served,
-because `invalidate()` only marks it stale:
-
-```typescript
-async checkUsage(templateId: string): Promise<TemplateUsageResponse['data']> {
-  const cacheKey: string[] = ['templates', 'usage', templateId];
-  const cached = this.#api.cache.get<TemplateUsageResponse['data']>(cacheKey);
-
-  if (cached?.fresh) return cached.data;
-
-  return this.#api.cache.deduplicate(cacheKey, async () => {
-    const response = await firstValueFrom(this.#api.checkUsage$(templateId));
-    this.#api.cache.set(cacheKey, response.data);
-    return response.data;
-  });
-}
-```
-
-Each feature API owns its own `DataCache`, so a mutation's `invalidateKeys` never
-reaches another API's keys. Creating a budget invalidates `['templates', 'usage']`
-from `onSuccess` on `BudgetTemplatesApi.cache` for that reason.
-
-## Scoping
-
-| Scope | Usage | Example |
-|-------|-------|---------|
-| `@Service({ autoProvided: false })` | Feature stores (route-scoped) | `BudgetDetailsStore` |
-| `@Service()` | Shared services, APIs, caches | `BudgetApi`, `HasBudgetCache` |
-
-Feature stores go in the route's `providers: [FeatureApi, FeatureStore]`, so their lifetime
-is the route's — leaving the feature disposes the store rather than leaking its state into
-the next visit.
-
-## Error Handling
-
-All `ApiClient` errors are `ApiError` instances:
-
-```typescript
-import { isApiError } from '@core/api/api-error';
-
-catch (error) {
-  this.#logger.error('Operation failed', error);
-  return isApiError(error) && error.code === 'ERR_NOT_FOUND'
-    ? 'Élément introuvable'
-    : 'Erreur inattendue';
-}
-```
-
-## Anti-Patterns
-
-| Don't | Do |
-|-------|-----|
-| `inject(HttpClient)` in API service | `inject(ApiClient)` |
-| `http.get<T>()` without validation | `api.get$(path, zodSchema)` |
-| Manual `catchError` in API service | Let `ApiClient` normalize errors |
-| `@Service()` on feature store | `@Service({ autoProvided: false })` + route providers |
-| `subscribe()` in mutations | `async/await` + `firstValueFrom()` |
-| `effect()` for derived state | `computed()` or `linkedSignal()` |
-| Mutate signal arrays in place | Spread: `[...items, newItem]` |
-| `#staleData` signal in store | `cachedResource()` already serves the stale value while it refetches |
-| `error` mixing resource and mutation failures | `error = this.#resource.error`; mutations return their reason |
-| Reading success from `response !== undefined` | A `void` mutation resolves `undefined` on success too — read the returned reason |
-
-## Reference Implementations
-
-| Store | File | Pattern |
-|-------|------|---------|
-| `BudgetDetailsStore` | `feature/budget/budget-details/store/budget-details-store.ts` | `cachedResource()`, optimistic updates with per-call rollback, prefetch of adjacent budgets, mutation reasons returned to the caller |
-| `DashboardStore` | `feature/current-month/services/dashboard-store.ts` | `cachedResource()`, SWR, `cachedMutation()` with `invalidateKeys` |
-| `TemplateLineStore` | `feature/budget-templates/details/services/template-line-store.ts` | Optimistic creates with temp IDs (`TEMP_ID_PREFIX`) |
-| `BudgetListStore` | `feature/budget/budget-list/budget-list-store.ts` | `cachedResource()`, `linkedSignal` |
+| Case | File |
+|------|------|
+| Read, write, refusal | `core/tag/tag-store.ts` |
+| One month, optimistic | `core/budget/budget-month.ts`, `feature/current-month/services/dashboard-store.ts` |
+| Optimistic row, one goal put back | `feature/savings-goals/services/savings-goals-store.ts` |
+| One write at a time | `feature/net-worth/services/net-worth-store.ts` |

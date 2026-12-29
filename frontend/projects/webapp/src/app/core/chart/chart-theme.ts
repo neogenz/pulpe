@@ -1,3 +1,5 @@
+import { DOCUMENT } from '@angular/common';
+import { afterRenderEffect, inject, signal, type Signal } from '@angular/core';
 import {
   Chart,
   BarController,
@@ -10,10 +12,16 @@ import {
   Filler,
   Legend,
   Tooltip,
+  type ChartConfiguration,
+  type TooltipItem,
 } from 'chart.js';
-import { hasCents, type SupportedCurrency } from 'pulpe-shared';
+import {
+  CURRENCY_METADATA,
+  formatAmount,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 
-import { CURRENCY_CONFIG, formatAppCurrency } from '@core/currency';
+import { ThemeService } from '@core/theme';
 
 // Register Chart.js at module load — BEFORE ng2-charts creates any Chart
 // instance. Doing this lazily from a component's afterNextRender can lose the
@@ -53,22 +61,9 @@ export const CHART_FONT_FAMILY = 'DM Sans, sans-serif';
 // created. `undefined` leaves Chart.js on its own default, and the optional
 // call guards jsdom, which ships no `matchMedia`.
 export function resolveChartAnimation(): false | undefined {
-  if (typeof window === 'undefined') return undefined;
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ? false
     : undefined;
-}
-
-export function resolveColor(cssValue: string, doc: Document): string {
-  const el = doc.createElement('div');
-  el.style.color = cssValue;
-  el.style.display = 'none';
-  doc.body.appendChild(el);
-  try {
-    return getComputedStyle(el).color;
-  } finally {
-    doc.body.removeChild(el);
-  }
 }
 
 export function resolveColors<K extends string>(
@@ -114,7 +109,7 @@ export interface ChartThemeColors {
   tooltipBg: string;
 }
 
-export function resolveChartThemeColors(doc: Document): ChartThemeColors {
+function resolveChartThemeColors(doc: Document): ChartThemeColors {
   const resolved = resolveColors(
     {
       income: 'var(--pulpe-financial-income)',
@@ -137,6 +132,27 @@ export function resolveChartThemeColors(doc: Document): ChartThemeColors {
   };
 }
 
+/**
+ * What `resolve` reads from the page: once it is rendered, then again when the
+ * OS theme flips the class on <html>. A canvas cannot read CSS variables.
+ */
+export function injectThemeColors<T>(
+  resolve: (doc: Document) => T,
+): Signal<T | null> {
+  const doc = inject(DOCUMENT);
+  const themeService = inject(ThemeService);
+  const colors = signal<T | null>(null);
+  afterRenderEffect(() => {
+    themeService.isDark();
+    colors.set(resolve(doc));
+  });
+  return colors.asReadonly();
+}
+
+export function injectChartTheme(): Signal<ChartThemeColors | null> {
+  return injectThemeColors(resolveChartThemeColors);
+}
+
 const monthFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
 export function formatShortMonth(monthNumber: number, locale: string): string {
@@ -150,42 +166,10 @@ export function formatShortMonth(monthNumber: number, locale: string): string {
   return month.charAt(0).toUpperCase() + month.slice(1);
 }
 
-export function formatCurrency(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  return formatAppCurrency(value, currency);
-}
-
-const ariaFormatterCache = new Map<string, Intl.NumberFormat>();
-
-// The accessibility spelling of an amount: same digits as `formatCurrency`, ISO
-// code where the visible label carries the symbol. Screen readers pronounce
-// "EUR" reliably while `€` is voice-dependent and sometimes skipped outright.
-// CHF users hear no difference — their symbol already *is* the ISO code, which
-// is why the gap only ever showed up for EUR.
-export function formatCurrencyForAria(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  const locale = CURRENCY_CONFIG[currency].numberLocale;
-  const digits = hasCents(value) ? 2 : 0;
-  const key = `${locale}_${digits}`;
-  let formatter = ariaFormatterCache.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
-    ariaFormatterCache.set(key, formatter);
-  }
-  return `${formatter.format(value)} ${currency}`;
-}
-
 const AXIS_ABBREVIATION_THRESHOLD = 1000;
 const axisFormatterCache = new Map<string, Intl.NumberFormat>();
 
-// A y-axis label. Both charts abbreviated on the raw value rather than its
+// A y-axis label. The charts abbreviated on the raw value rather than its
 // magnitude, so a projection dipping under zero — which the fill gradient
 // splits at zero precisely to show — printed "4k, 2k, 0, -2000, -4000", half
 // the axis in one unit and half in another. And both divided and concatenated,
@@ -195,7 +179,7 @@ export function formatAxisTick(
   value: number,
   currency: SupportedCurrency,
 ): string {
-  const locale = CURRENCY_CONFIG[currency].numberLocale;
+  const locale = CURRENCY_METADATA[currency].numberLocale;
   let formatter = axisFormatterCache.get(locale);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -204,4 +188,72 @@ export function formatAxisTick(
   return Math.abs(value) < AXIS_ABBREVIATION_THRESHOLD
     ? formatter.format(value)
     : `${formatter.format(value / AXIS_ABBREVIATION_THRESHOLD)}k`;
+}
+
+export const MASKED_VALUE = '•••••';
+
+export interface MoneyChartStyle {
+  theme: ChartThemeColors | null;
+  amountsHidden: boolean;
+  currency: SupportedCurrency;
+}
+
+/** What every chart of amounts by month shares. Each chart spreads it and adds what is its own. */
+export function moneyChartOptions({
+  theme,
+  amountsHidden,
+  currency,
+  tickSize = 11,
+  hasLargeTooltip = false,
+}: MoneyChartStyle & { tickSize?: number; hasLargeTooltip?: boolean }) {
+  const family = CHART_FONT_FAMILY;
+  const ticks = { color: theme?.tickColor, font: { family, size: tickSize } };
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: resolveChartAnimation(),
+    plugins: {
+      legend: {
+        position: 'top',
+        align: 'end',
+        labels: {
+          usePointStyle: true,
+          boxWidth: 8,
+          boxHeight: 8,
+          color: theme?.tickColor,
+          font: { family },
+        },
+      },
+      tooltip: {
+        backgroundColor: theme?.tooltipBg,
+        ...(hasLargeTooltip
+          ? {
+              padding: 12,
+              titleFont: { family, size: 14 },
+              bodyFont: { family, size: 14, weight: 'bold' },
+            }
+          : { titleFont: { family }, bodyFont: { family } }),
+        callbacks: {
+          label: ({ dataset, parsed }: TooltipItem<'bar' | 'line'>) => {
+            const prefix = dataset.label ? `${dataset.label}: ` : '';
+            if (parsed.y === null) return prefix;
+            return `${prefix}${
+              amountsHidden ? MASKED_VALUE : formatAmount(parsed.y, currency)
+            }`;
+          },
+        },
+      },
+    },
+    scales: {
+      x: { grid: { display: false }, ticks },
+      y: {
+        grid: { color: theme?.gridColor },
+        ticks: {
+          ...ticks,
+          callback: (value: string | number) =>
+            amountsHidden ? '•' : formatAxisTick(Number(value), currency),
+        },
+      },
+    },
+  } satisfies ChartConfiguration<'bar' | 'line'>['options'];
 }

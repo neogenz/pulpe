@@ -8,7 +8,7 @@ metadata:
 In `PulpeUITests`, app copy and system-control copy follow **different** languages.
 
 `PulpeApp` applies `.environment(\.locale, AppLocale.uiLocale(for:))`, but the UI-test
-harnesses (`SavingsGoalIntervalUITestHarness`, `BudgetLongPressUITestHarness`, …) host their
+harnesses (`SavingsGoalIntervalUITestHarness`, …) host their
 scenario views directly and never set `\.locale`. So inside a harness:
 
 - App copy resolves through `AppLocale.string(...)` → the value persisted in the app-group

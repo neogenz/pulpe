@@ -1,13 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { registerLocaleData } from '@angular/common';
@@ -28,6 +21,11 @@ import {
   type SavingsGoalWithdrawal,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import {
+  createMockPlanMonth,
+  createMockSavingsGoal,
+  createMockSavingsGoalProgress,
+} from '@app/testing/mock-factories';
 import { ApiError } from '@core/api/api-error';
 import SavingsGoalDetailPage from './savings-goal-detail-page';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -40,46 +38,14 @@ import { GoalMonthTimeline } from './components/goal-month-timeline';
 import { GoalPlanSimulatorToolbar } from './components/goal-plan-simulator-toolbar';
 import { GoalPlanRepairCallout } from './components/goal-plan-repair-callout';
 import { GoalDeletionDialog } from './components/goal-deletion-dialog';
-import { setTestInput } from '../../../testing/signal-test-utils';
-import { provideTranslocoForTest } from '../../../testing/transloco-testing';
 
 registerLocaleData(localeDE);
 
-// Stub the state containers so a required-input + transloco binding does not
-// throw NG0950 on the first synchronous change detection (project convention).
-@Component({
-  selector: 'pulpe-state-card',
-  template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class StubStateCard {
-  readonly variant = input<string>('error');
-  readonly title = input<string>('');
-  readonly message = input<string>('');
-  readonly actionLabel = input<string | null>(null);
-  readonly actionDisabled = input(false);
-  readonly testId = input('state-card');
-  readonly action = output<void>();
-}
-
-@Component({
-  selector: 'pulpe-base-loading',
-  template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class StubBaseLoading {
-  readonly message = input<string>('');
-  readonly size = input<string>('medium');
-  readonly testId = input<string>('loading-container');
-}
-
 // The plan sub-components have their own specs; stub them here so the page test
-// stays focused on page logic (view states, D-blocks, simulation plumbing) and
-// avoids the canvas / required-input+computed test friction (Angular #54039).
+// stays focused on page logic (view states, D-blocks, simulation plumbing).
 @Component({
   selector: 'pulpe-goal-projection-chart',
   template: '<div data-testid="stub-chart"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalProjectionChart {
   readonly months = input<unknown>();
@@ -93,7 +59,6 @@ class StubGoalProjectionChart {
 @Component({
   selector: 'pulpe-goal-month-timeline',
   template: '<div data-testid="stub-timeline"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalMonthTimeline {
   readonly months = input<unknown>();
@@ -118,7 +83,6 @@ class StubGoalMonthTimeline {
 @Component({
   selector: 'pulpe-goal-plan-simulator-toolbar',
   template: '<div data-testid="stub-toolbar"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalPlanSimulatorToolbar {
   readonly currency = input<string>('CHF');
@@ -130,7 +94,6 @@ class StubGoalPlanSimulatorToolbar {
 @Component({
   selector: 'pulpe-goal-plan-repair-callout',
   template: '<div data-testid="stub-repair-callout"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalPlanRepairCallout {
   readonly count = input(0);
@@ -138,79 +101,23 @@ class StubGoalPlanRepairCallout {
   readonly previewRequested = output<void>();
 }
 
-function makeGoal(overrides: Partial<SavingsGoal> = {}): SavingsGoal {
-  return {
-    id: 'goal-1',
-    userId: 'user-1',
-    name: 'Vacances été 2027',
-    startDate: null,
-    targetAmount: 3000,
-    targetDate: '2027-08-01',
-    status: 'ACTIVE',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    ...overrides,
-  } as SavingsGoal;
-}
-
-function makeProgress(
-  overrides: Partial<SavingsGoalProgress> = {},
-): SavingsGoalProgress {
-  return {
-    goalId: 'goal-1',
-    status: 'ACTIVE',
-    startDate: null,
-    targetAmount: 3000,
-    targetDate: '2027-08-01',
-    plannedCumulative: 1200,
-    plannedProjection: 1200,
-    confirmed: 900,
-    initialAmount: 0,
-    achievementPercent: 30,
-    monthsElapsed: 3,
-    monthsRemaining: 12,
-    isOverdue: false,
-    pace: 400,
-    confirmedPace: 300,
-    required: 175,
-    projected: 4500,
-    paceStatus: 'on_track',
-    suggestCompletion: false,
-    linkedLineCount: 2,
-    cumulativeGap: 300,
-    estimatedCompletion: { month: 6, year: 2027 },
-    months: [],
-    originalTargetAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    ...overrides,
-  };
-}
-
 /**
  * Defaults to a *repairable* month (`hasBudget` and `isProvisionable` both true,
  * no linked line). Override them explicitly to exercise any other state.
  */
-function makePlanMonth(
-  overrides: Partial<SavingsGoalPlanMonth> = {},
-): SavingsGoalPlanMonth {
-  return {
+const makePlanMonth = (overrides: Partial<SavingsGoalPlanMonth> = {}) =>
+  createMockPlanMonth({
     month: 8,
-    year: 2026,
     state: 'gap',
-    isLocked: false,
     isContributionEligible: true,
     hasBudget: true,
     isProvisionable: true,
     plannedAmount: 0,
-    confirmedAmount: 0,
     plannedCumulative: 1200,
     confirmedCumulative: 900,
     lines: [],
     ...overrides,
-  };
-}
+  });
 
 const futureLine: SavingsGoalFutureLine = {
   budgetLineId: 'line-1',
@@ -232,8 +139,10 @@ describe('SavingsGoalDetailPage', () => {
   let fixture: ComponentFixture<SavingsGoalDetailPage>;
   let component: SavingsGoalDetailPage;
 
-  const goalSig = signal<SavingsGoal | null>(makeGoal());
-  const progressSig = signal<SavingsGoalProgress | null>(makeProgress());
+  const goalSig = signal<SavingsGoal | null>(createMockSavingsGoal());
+  const progressSig = signal<SavingsGoalProgress | null>(
+    createMockSavingsGoalProgress(),
+  );
   const contributionsSig = signal<SavingsGoalContribution[]>([]);
   const progressErrorSig = signal<unknown>(null);
   const isProgressLoadingSig = signal(false);
@@ -246,8 +155,6 @@ describe('SavingsGoalDetailPage', () => {
   const isWithdrawalsLoadingSig = signal(false);
   const withdrawalsErrorSig = signal<unknown>(null);
 
-  const completeGoal = vi.fn().mockResolvedValue(makeGoal());
-  const reopenGoal = vi.fn().mockResolvedValue(makeGoal());
   const reloadProgress = vi.fn();
   const reloadWithdrawals = vi.fn();
   const refresh = vi.fn();
@@ -285,9 +192,7 @@ describe('SavingsGoalDetailPage', () => {
     reloadProgress,
     reloadWithdrawals,
     refresh,
-    completeGoal,
-    reopenGoal,
-    editGoal: vi.fn().mockResolvedValue(makeGoal()),
+    editGoal: vi.fn().mockResolvedValue(createMockSavingsGoal()),
     deleteGoal: vi.fn().mockResolvedValue(undefined),
     fetchFutureLines: vi.fn().mockResolvedValue([]),
     applyGenerationStop: vi.fn().mockResolvedValue({ affectedCount: 0 }),
@@ -302,8 +207,8 @@ describe('SavingsGoalDetailPage', () => {
   };
 
   beforeEach(async () => {
-    goalSig.set(makeGoal());
-    progressSig.set(makeProgress());
+    goalSig.set(createMockSavingsGoal());
+    progressSig.set(createMockSavingsGoalProgress());
     contributionsSig.set([]);
     progressErrorSig.set(null);
     isProgressLoadingSig.set(false);
@@ -320,7 +225,7 @@ describe('SavingsGoalDetailPage', () => {
     currencySig.set('CHF');
     deletionDialogResult = undefined;
     vi.clearAllMocks();
-    mockStore.editGoal.mockReset().mockResolvedValue(makeGoal());
+    mockStore.editGoal.mockReset().mockResolvedValue(createMockSavingsGoal());
     mockStore.fetchFutureLines.mockReset().mockResolvedValue([]);
     mockStore.applyGenerationStop
       .mockReset()
@@ -334,8 +239,6 @@ describe('SavingsGoalDetailPage', () => {
     await TestBed.configureTestingModule({
       imports: [SavingsGoalDetailPage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: SavingsGoalStore, useValue: mockStore },
         { provide: SavingsGoalsDialogService, useValue: mockDialogs },
         { provide: MatDialog, useValue: mockDialog },
@@ -353,8 +256,6 @@ describe('SavingsGoalDetailPage', () => {
       .overrideComponent(SavingsGoalDetailPage, {
         remove: {
           imports: [
-            StateCard,
-            BaseLoading,
             GoalProjectionChart,
             GoalMonthTimeline,
             GoalPlanSimulatorToolbar,
@@ -363,8 +264,6 @@ describe('SavingsGoalDetailPage', () => {
         },
         add: {
           imports: [
-            StubStateCard,
-            StubBaseLoading,
             StubGoalProjectionChart,
             StubGoalMonthTimeline,
             StubGoalPlanSimulatorToolbar,
@@ -376,21 +275,13 @@ describe('SavingsGoalDetailPage', () => {
 
     fixture = TestBed.createComponent(SavingsGoalDetailPage);
     component = fixture.componentInstance;
-    setTestInput(component.id, 'goal-1');
+    fixture.componentRef.setInput('id', 'goal-1');
   });
 
   function query(testId: string) {
     return fixture.debugElement.query(By.css(`[data-testid="${testId}"]`));
   }
 
-  // The callout is stubbed — same isolation pattern as every other child
-  // above — so the preview button doesn't exist in the page's own DOM:
-  // simulate the child emitting its output instead of clicking through to
-  // it. (Not Angular #54039: probed and ruled out, see the notes on
-  // "offers a preview only for budgets that exist without a linked
-  // forecast" below — the actual cause is a signal input on a
-  // JIT-compiled child staying at its default under a parent template
-  // binding, unrelated to a classic `@Input()`.)
   async function clickDelete() {
     query('savings-goal-actions-button').nativeElement.click();
     await fixture.whenStable();
@@ -415,7 +306,7 @@ describe('SavingsGoalDetailPage', () => {
     // 3600/3000 clamped to 100%. iOS mirror:
     // `SavingsGoalProgress.displayedProjection`.
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetDate: null,
         projected: null,
         plannedProjection: 3600,
@@ -433,7 +324,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('renders the projected balance and confirmed layers from the progress response', () => {
-    progressSig.set(makeProgress({ projected: 2400 }));
+    progressSig.set(createMockSavingsGoalProgress({ projected: 2400 }));
     fixture.detectChanges();
 
     const confirmed = query('progress-confirmed-layer');
@@ -462,14 +353,14 @@ describe('SavingsGoalDetailPage', () => {
 
   it('renders only applicable metrics for a name-only objective', () => {
     goalSig.set(
-      makeGoal({
+      createMockSavingsGoal({
         startDate: null,
         targetAmount: null,
         targetDate: null,
       }),
     );
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         startDate: null,
         targetAmount: null,
         targetDate: null,
@@ -503,9 +394,9 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('shows an estimated completion for a target without a deadline', () => {
-    goalSig.set(makeGoal({ targetDate: null }));
+    goalSig.set(createMockSavingsGoal({ targetDate: null }));
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetDate: null,
         monthsRemaining: null,
         required: null,
@@ -531,13 +422,13 @@ describe('SavingsGoalDetailPage', () => {
 
   it('renders start and deadline independently when present', () => {
     goalSig.set(
-      makeGoal({
+      createMockSavingsGoal({
         startDate: '2026-06-01',
         targetAmount: null,
       }),
     );
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         startDate: '2026-06-01',
         targetAmount: null,
         achievementPercent: null,
@@ -555,11 +446,11 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('savings-goal-progress-bar')).toBeFalsy();
   });
 
-  it('shows the "Montant de départ" stat only when initialAmount > 0 (PUL-293)', () => {
+  it('shows the "Montant de départ" stat only when initialAmount > 0', () => {
     fixture.detectChanges();
     expect(query('stat-initial-amount')).toBeFalsy();
 
-    progressSig.set(makeProgress({ initialAmount: 5000 }));
+    progressSig.set(createMockSavingsGoalProgress({ initialAmount: 5000 }));
     fixture.detectChanges();
 
     const stat = query('stat-initial-amount');
@@ -568,9 +459,9 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('shows the cents of the target and of the initial amount', () => {
-    goalSig.set(makeGoal({ targetAmount: 12_345.6 }));
+    goalSig.set(createMockSavingsGoal({ targetAmount: 12_345.6 }));
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetAmount: 12_345.6,
         initialAmount: 5000.6,
         achievementPercent: 30,
@@ -583,9 +474,13 @@ describe('SavingsGoalDetailPage', () => {
     expect(stat.nativeElement.textContent).toContain('5’000.60 CHF');
   });
 
-  it('shows the D1 overdue block + postpone CTA when isOverdue', () => {
+  it('shows the overdue block + postpone CTA when isOverdue', () => {
     progressSig.set(
-      makeProgress({ isOverdue: true, monthsRemaining: -1, required: null }),
+      createMockSavingsGoalProgress({
+        isOverdue: true,
+        monthsRemaining: -1,
+        required: null,
+      }),
     );
     fixture.detectChanges();
 
@@ -595,10 +490,10 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('stat-required')).toBeFalsy();
   });
 
-  it('hides the D1 overdue block when the goal is completed', () => {
-    goalSig.set(makeGoal({ status: 'COMPLETED' }));
+  it('hides the overdue block when the goal is completed', () => {
+    goalSig.set(createMockSavingsGoal({ status: 'COMPLETED' }));
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         status: 'COMPLETED',
         isOverdue: true,
         monthsRemaining: -1,
@@ -610,20 +505,22 @@ describe('SavingsGoalDetailPage', () => {
     expect(query('savings-goal-overdue-block')).toBeFalsy();
   });
 
-  it('shows the D2 suggestion and PATCHes COMPLETED on confirm', async () => {
-    progressSig.set(makeProgress({ suggestCompletion: true }));
+  it('shows the completion suggestion and PATCHes COMPLETED on confirm', async () => {
+    progressSig.set(createMockSavingsGoalProgress({ suggestCompletion: true }));
     fixture.detectChanges();
 
     expect(query('savings-goal-suggest-completion')).toBeTruthy();
     query('savings-goal-mark-completed-button').nativeElement.click();
     await Promise.resolve();
 
-    expect(completeGoal).toHaveBeenCalledWith('goal-1');
+    expect(mockStore.editGoal).toHaveBeenCalledWith('goal-1', {
+      status: 'COMPLETED',
+    });
   });
 
   it('shows « Ré-ouvrir » for a COMPLETED goal and reopens on click', async () => {
-    goalSig.set(makeGoal({ status: 'COMPLETED' }));
-    progressSig.set(makeProgress({ status: 'COMPLETED' }));
+    goalSig.set(createMockSavingsGoal({ status: 'COMPLETED' }));
+    progressSig.set(createMockSavingsGoalProgress({ status: 'COMPLETED' }));
     fixture.detectChanges();
 
     const reopen = query('savings-goal-reopen-button');
@@ -631,24 +528,26 @@ describe('SavingsGoalDetailPage', () => {
     reopen.nativeElement.click();
     await Promise.resolve();
 
-    expect(reopenGoal).toHaveBeenCalledWith('goal-1');
+    expect(mockStore.editGoal).toHaveBeenCalledWith('goal-1', {
+      status: 'ACTIVE',
+    });
   });
 
   it.each([
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT',
       status: 409,
       expected:
         'Ces prévisions ont changé entre-temps — recharge la liste et réessaie',
     },
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID',
       status: 422,
       expected:
         'Certaines prévisions ne sont plus liées à cet objectif — recharge la liste',
     },
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED',
       status: 500,
       expected:
         "La décision a bien été enregistrée, mais les soldes n'ont pas pu être actualisés — recharge la page sans réessayer",
@@ -656,8 +555,8 @@ describe('SavingsGoalDetailPage', () => {
   ])(
     'localizes generation-stop $status errors instead of exposing the server message',
     async ({ code, status, expected }) => {
-      goalSig.set(makeGoal({ status: 'PAUSED' }));
-      progressSig.set(makeProgress({ status: 'PAUSED' }));
+      goalSig.set(createMockSavingsGoal({ status: 'PAUSED' }));
+      progressSig.set(createMockSavingsGoalProgress({ status: 'PAUSED' }));
       futureLinesSig.set([futureLine]);
       mockStore.fetchFutureLines.mockResolvedValueOnce([futureLine]);
       mockDialogs.openGenerationStop.mockResolvedValueOnce('freeze');
@@ -683,8 +582,8 @@ describe('SavingsGoalDetailPage', () => {
   );
 
   it('shows a localized fallback when loading future lines fails', async () => {
-    goalSig.set(makeGoal({ status: 'PAUSED' }));
-    progressSig.set(makeProgress({ status: 'PAUSED' }));
+    goalSig.set(createMockSavingsGoal({ status: 'PAUSED' }));
+    progressSig.set(createMockSavingsGoalProgress({ status: 'PAUSED' }));
     futureLinesSig.set([futureLine]);
     mockStore.fetchFutureLines.mockRejectedValueOnce(
       new ApiError('Server unavailable', undefined, 500, null),
@@ -702,8 +601,8 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('keeps applying a generation-stop decision with the displayed line ids', async () => {
-    goalSig.set(makeGoal({ status: 'PAUSED' }));
-    progressSig.set(makeProgress({ status: 'PAUSED' }));
+    goalSig.set(createMockSavingsGoal({ status: 'PAUSED' }));
+    progressSig.set(createMockSavingsGoalProgress({ status: 'PAUSED' }));
     futureLinesSig.set([futureLine]);
     mockStore.fetchFutureLines.mockResolvedValueOnce([futureLine]);
     mockDialogs.openGenerationStop.mockResolvedValueOnce('freeze');
@@ -720,11 +619,12 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       '1 prévision(s) conservée(s) sans objectif.',
       'Fermer',
+      {},
     );
   });
 
   it('updates directly when an earlier ISO date stays in the same budget period', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     mockDialogs.openEdit.mockResolvedValueOnce({
       name: 'Même cycle',
       targetDate: '2027-08-25',
@@ -740,7 +640,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('cancels a deadline reconciliation without any write', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     mockDialogs.openEdit.mockResolvedValueOnce({
       name: 'Nom conservé',
       targetDate: '2027-08-24',
@@ -768,7 +668,7 @@ describe('SavingsGoalDetailPage', () => {
     'applies deadline %s, then uses the remaining status candidates',
     async (mode) => {
       const remainingLine = { ...futureLine, budgetLineId: 'line-2' };
-      goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+      goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
       const patch = {
         name: 'Vacances avancées',
         startDate: '2027-01-01',
@@ -813,7 +713,7 @@ describe('SavingsGoalDetailPage', () => {
   );
 
   it('keeps the applied deadline patch when the status decision is dismissed', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     const patch = {
       targetDate: '2027-08-24',
       status: 'COMPLETED' as const,
@@ -834,7 +734,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('does not open a status dialog when no future line remains', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     mockDialogs.openEdit.mockResolvedValueOnce({
       targetDate: '2027-08-24',
       status: 'PAUSED',
@@ -853,7 +753,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('stops before any write or status decision when deadline preview fails', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     mockDialogs.openEdit.mockResolvedValueOnce({
       targetDate: '2027-08-24',
       status: 'PAUSED',
@@ -871,7 +771,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('applies an earlier deadline directly when the preview is empty', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     const patch = { targetDate: '2027-08-24' };
     mockDialogs.openEdit.mockResolvedValueOnce(patch);
     mockStore.fetchFutureLines.mockResolvedValueOnce([]);
@@ -899,7 +799,7 @@ describe('SavingsGoalDetailPage', () => {
       label: 'moves a deadline later',
     },
   ])('$label without preview', async ({ current, update }) => {
-    goalSig.set(makeGoal({ targetDate: current }));
+    goalSig.set(createMockSavingsGoal({ targetDate: current }));
     mockDialogs.openEdit.mockResolvedValueOnce({ targetDate: update });
 
     await component['onEdit']();
@@ -923,7 +823,7 @@ describe('SavingsGoalDetailPage', () => {
     'reloads, reopens, then sends one new PATCH after %s',
     async (code, localizedMessage) => {
       const refreshedLine = { ...futureLine, budgetLineId: 'line-2' };
-      goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+      goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
       mockDialogs.openEdit.mockResolvedValueOnce({
         targetDate: '2027-08-24',
       });
@@ -962,7 +862,7 @@ describe('SavingsGoalDetailPage', () => {
   );
 
   it('does not retry without a fresh reconciliation decision', async () => {
-    goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+    goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
     mockDialogs.openEdit.mockResolvedValueOnce({
       targetDate: '2027-08-24',
     });
@@ -989,7 +889,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it.each([
     [
-      API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_FAILED,
+      'ERR_SAVINGS_GOAL_RECONCILIATION_FAILED',
       "La mise à jour de l'échéance a échoué — réessaie",
     ],
     [
@@ -999,7 +899,7 @@ describe('SavingsGoalDetailPage', () => {
   ])(
     'localizes %s without retry or false success',
     async (code, localizedMessage) => {
-      goalSig.set(makeGoal({ targetDate: '2027-08-26' }));
+      goalSig.set(createMockSavingsGoal({ targetDate: '2027-08-26' }));
       mockDialogs.openEdit.mockResolvedValueOnce({
         targetDate: '2027-08-24',
       });
@@ -1025,13 +925,13 @@ describe('SavingsGoalDetailPage', () => {
   );
 
   it('hides the pace chip when paceStatus is null', () => {
-    progressSig.set(makeProgress({ paceStatus: null }));
+    progressSig.set(createMockSavingsGoalProgress({ paceStatus: null }));
     fixture.detectChanges();
     expect(query('savings-goal-pace-chip')).toBeFalsy();
   });
 
   it('renders a neutral plan status with its projected amount when behind', () => {
-    progressSig.set(makeProgress({ paceStatus: 'behind' }));
+    progressSig.set(createMockSavingsGoalProgress({ paceStatus: 'behind' }));
     fixture.detectChanges();
     const chip = query('savings-goal-pace-chip');
     expect(chip).toBeTruthy();
@@ -1046,7 +946,7 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('shows the empty state when linkedLineCount is 0', () => {
-    progressSig.set(makeProgress({ linkedLineCount: 0 }));
+    progressSig.set(createMockSavingsGoalProgress({ linkedLineCount: 0 }));
     fixture.detectChanges();
     // Flat guidance complements the applicable metrics and keeps edit available.
     expect(query('savings-goal-empty-lines')).toBeTruthy();
@@ -1057,7 +957,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it('offers a preview only for budgets that exist without a linked forecast', () => {
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         required: 175.345,
         months: [
           makePlanMonth({
@@ -1086,34 +986,15 @@ describe('SavingsGoalDetailPage', () => {
 
     fixture.detectChanges();
 
-    // The stub's bound `count` input can't be read here. Verified on a
-    // throwaway probe: a plain input(0) signal on a JIT-compiled child
-    // stays at its default when set via a parent's [prop]="expr", with or
-    // without .overrideComponent() on the host and with both a literal and
-    // a property-reference binding — so it is NOT .overrideComponent()
-    // recompiling the parent (both reproduce identically without it), and
-    // NOT Angular #54039 (that's about a *required* input + computed()
-    // evaluated before bindings apply; this child has neither). The same
-    // probe with a classic @Input() decorator in place of input() DOES
-    // receive the bound value, so the failure is specific to signal inputs
-    // under JIT compilation; the deeper Angular-internals cause is not
-    // identified beyond that. So the page-owned repairableMonths()
-    // filtering (hasBudget / isProvisionable / existing line) is asserted
-    // directly here, while the singular/plural wording driven by that count
-    // is covered separately by GoalPlanRepairCallout's own spec
-    // (goal-plan-repair-callout.spec.ts), which sets `count` directly via
-    // setTestInput instead of a parent template binding.
-    expect(component['repairableMonths']()).toHaveLength(1);
-    // The host itself still renders — the DOM-observable half of the
-    // guard (the page's `@if` lets the callout through when count > 0).
-    expect(
-      fixture.debugElement.query(By.directive(StubGoalPlanRepairCallout)),
-    ).toBeTruthy();
+    const callout = fixture.debugElement.query(
+      By.directive(StubGoalPlanRepairCallout),
+    );
+    expect(callout.componentInstance.count()).toBe(1);
   });
 
   it('does not offer recovery when every gap still lacks a budget', () => {
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         months: [makePlanMonth({ hasBudget: false })],
       }),
     );
@@ -1126,7 +1007,9 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('does not offer recovery when the goal is already covered', () => {
-    progressSig.set(makeProgress({ required: 0, months: [makePlanMonth()] }));
+    progressSig.set(
+      createMockSavingsGoalProgress({ required: 0, months: [makePlanMonth()] }),
+    );
 
     fixture.detectChanges();
 
@@ -1137,7 +1020,10 @@ describe('SavingsGoalDetailPage', () => {
 
   it('still offers recovery when not a single forecast is linked', () => {
     progressSig.set(
-      makeProgress({ linkedLineCount: 0, months: [makePlanMonth()] }),
+      createMockSavingsGoalProgress({
+        linkedLineCount: 0,
+        months: [makePlanMonth()],
+      }),
     );
 
     fixture.detectChanges();
@@ -1150,15 +1036,21 @@ describe('SavingsGoalDetailPage', () => {
     ).toBeTruthy();
   });
 
-  it('previews and sends a positive sub-cent recovery as one cent', async () => {
+  it.each([
+    ['one cent for less than a cent', 0.004, 0.01],
+    ['the amount itself when it is exact', 1.1, 1.1],
+  ])('previews and sends %s', async (_, required, amount) => {
     progressSig.set(
-      makeProgress({ required: 0.004, months: [makePlanMonth()] }),
+      createMockSavingsGoalProgress({
+        required,
+        months: [makePlanMonth()],
+      }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     expect(query('stat-required').nativeElement.textContent).toContain(
-      '0.01 CHF',
+      `${amount.toFixed(2)} CHF`,
     );
 
     triggerRepairPreview();
@@ -1171,22 +1063,25 @@ describe('SavingsGoalDetailPage', () => {
             month: 8,
             year: 2026,
             before: 0,
-            after: 0.01,
+            after: amount,
           },
         ],
       }),
     );
     expect(mockStore.applyPlan).toHaveBeenCalledWith('goal-1', {
       monthAdjustments: [],
-      missingMonthAdjustments: [{ month: 8, year: 2026, amount: 0.01 }],
+      missingMonthAdjustments: [{ month: 8, year: 2026, amount }],
     });
   });
 
   it('previews the rounded required amount and cancels without writing', async () => {
     progressSig.set(
-      makeProgress({ required: 175.345, months: [makePlanMonth()] }),
+      createMockSavingsGoalProgress({
+        required: 175.345,
+        months: [makePlanMonth()],
+      }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     triggerRepairPreview();
@@ -1208,30 +1103,15 @@ describe('SavingsGoalDetailPage', () => {
     expect(mockStore.applyPlan).not.toHaveBeenCalled();
   });
 
-  it('formats the recovery projection in CHF with actionable cents', async () => {
-    progressSig.set(
-      makeProgress({ required: 175.345, months: [makePlanMonth()] }),
-    );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
-    fixture.detectChanges();
-
-    triggerRepairPreview();
-    await fixture.whenStable();
-
-    expect(mockDialogs.openApplyPlan).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mode: 'creation',
-        verdict: 'Projection après création : 4’675.35 CHF',
-      }),
-    );
-  });
-
   it('formats the recovery projection in EUR with actionable cents', async () => {
     currencySig.set('EUR');
     progressSig.set(
-      makeProgress({ required: 175.345, months: [makePlanMonth()] }),
+      createMockSavingsGoalProgress({
+        required: 175.345,
+        months: [makePlanMonth()],
+      }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     triggerRepairPreview();
@@ -1247,12 +1127,15 @@ describe('SavingsGoalDetailPage', () => {
 
   it('creates all previewed forecasts then hides recovery after authoritative reload', async () => {
     progressSig.set(
-      makeProgress({ required: 175.345, months: [makePlanMonth()] }),
+      createMockSavingsGoalProgress({
+        required: 175.345,
+        months: [makePlanMonth()],
+      }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     mockStore.applyPlan.mockImplementationOnce(async () => {
       progressSig.set(
-        makeProgress({
+        createMockSavingsGoalProgress({
           required: 175.345,
           months: [
             makePlanMonth({
@@ -1290,7 +1173,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it('does not open a confirmation or announce success when the only simulated change is a zero-valued gap creation', async () => {
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetAmount: 500,
         initialAmount: 500,
         months: [makePlanMonth({ month: 7, plannedCumulative: 0 })],
@@ -1309,7 +1192,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it('keeps a one-cent shortfall unreached when the visual percentage rounds to 100', () => {
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetAmount: 800.01,
         plannedProjection: 800,
         projected: 800,
@@ -1344,7 +1227,7 @@ describe('SavingsGoalDetailPage', () => {
   it('previews and applies only the valid adjustment when a zero-valued gap creation is mixed in', async () => {
     const lineId = '11111111-1111-4111-8111-111111111111';
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         targetAmount: 500,
         initialAmount: 0,
         months: [
@@ -1367,7 +1250,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1398,7 +1281,7 @@ describe('SavingsGoalDetailPage', () => {
   it('uses the reloaded withdrawal as the before value in the recap', async () => {
     const lineId = '11111111-1111-4111-8111-111111111111';
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         months: [
           makePlanMonth({
             month: 6,
@@ -1422,7 +1305,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1447,7 +1330,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it('applies a zero withdrawal deletion on a provisionable month without a saving line', async () => {
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         months: [
           makePlanMonth({
             month: 6,
@@ -1465,7 +1348,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1501,7 +1384,7 @@ describe('SavingsGoalDetailPage', () => {
   it('applies the withdrawal destination returned for its period', async () => {
     const lineId = '11111111-1111-4111-8111-111111111111';
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         months: [
           makePlanMonth({
             month: 6,
@@ -1547,7 +1430,7 @@ describe('SavingsGoalDetailPage', () => {
   it('rebases on an exact plan conflict without allowing a stale retry', async () => {
     const lineId = '11111111-1111-4111-8111-111111111111';
     progressSig.set(
-      makeProgress({
+      createMockSavingsGoalProgress({
         months: [
           makePlanMonth({
             month: 6,
@@ -1566,16 +1449,17 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
-    mockStore.applyPlan.mockRejectedValueOnce(
-      new ApiError(
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
+    // The store reads the goal again after a refused plan.
+    mockStore.applyPlan.mockImplementationOnce(async () => {
+      isProgressLoadingSig.set(true);
+      throw new ApiError(
         'Stale plan',
         API_ERROR_CODES.SAVINGS_GOAL_PLAN_CONFLICT,
         409,
         null,
-      ),
-    );
-    reloadProgress.mockImplementationOnce(() => isProgressLoadingSig.set(true));
+      );
+    });
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1587,11 +1471,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(component['simulator'].hasChanges()).toBe(false);
     fixture.detectChanges();
     expect(query('goal-plan-adjust-button')).toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
-    expect(reloadProgress).toHaveBeenCalledOnce();
-    expect(reloadWithdrawals).toHaveBeenCalledOnce();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Le plan a changé entre-temps. Actualisation en cours — relance la simulation.',
       'Fermer',
@@ -1617,17 +1497,10 @@ describe('SavingsGoalDetailPage', () => {
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledWith(GoalDeletionDialog, {
-      data: {
-        goalId: 'goal-1',
-        goalName: 'Vacances été 2027',
-        currency: 'CHF',
-        locale: 'en-US',
-        payDayOfMonth: 25,
-      },
+      data: { goalId: 'goal-1', goalName: 'Vacances été 2027' },
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',
-      injector: expect.anything(),
     });
     expect(mockDialog.open.mock.calls[0][1]).not.toHaveProperty('height');
     expect(mockStore.deleteGoal).toHaveBeenCalledWith(
@@ -1719,18 +1592,14 @@ describe('SavingsGoalDetailPage', () => {
   it('shows the loading state while progress is loading', () => {
     isProgressLoadingSig.set(true);
     fixture.detectChanges();
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
   });
 
   it('shows the loading state while contributions are loading', () => {
     isContributionsLoadingSig.set(true);
     fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
     expect(query('savings-goal-plan')).toBeFalsy();
   });
 
@@ -1738,9 +1607,7 @@ describe('SavingsGoalDetailPage', () => {
     progressErrorSig.set(new Error('boom'));
     fixture.detectChanges();
     // Whole progress body is replaced — no header card, no bar.
-    expect(
-      fixture.debugElement.query(By.directive(StubStateCard)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(StateCard))).toBeTruthy();
     expect(query('savings-goal-progress-bar')).toBeFalsy();
     expect(query('edit-savings-goal-button')).toBeFalsy();
   });
@@ -1752,7 +1619,7 @@ describe('SavingsGoalDetailPage', () => {
 
     fixture.detectChanges();
 
-    const stateCard = fixture.debugElement.query(By.directive(StubStateCard));
+    const stateCard = fixture.debugElement.query(By.directive(StateCard));
     expect(stateCard.componentInstance.variant()).toBe('error');
   });
 
@@ -1760,7 +1627,7 @@ describe('SavingsGoalDetailPage', () => {
     listErrorSig.set(new Error('list failed'));
     fixture.detectChanges();
 
-    const errorCard = fixture.debugElement.query(By.directive(StubStateCard));
+    const errorCard = fixture.debugElement.query(By.directive(StateCard));
     errorCard.triggerEventHandler('action');
 
     expect(refresh).toHaveBeenCalledOnce();
@@ -1773,7 +1640,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/', 'savings-goals']);
   });
 
-  describe('withdrawals section (PUL-329)', () => {
+  describe('withdrawals section', () => {
     const withdrawal: SavingsGoalWithdrawal = {
       transactionId: '00000000-0000-4000-8000-000000000200',
       budgetId: '00000000-0000-4000-8000-000000000100',
@@ -1839,7 +1706,9 @@ describe('SavingsGoalDetailPage', () => {
   });
 
   it('headlines the month list with the count of pointed months', () => {
-    progressSig.set(makeProgress({ months: [makePlanMonth()] }));
+    progressSig.set(
+      createMockSavingsGoalProgress({ months: [makePlanMonth()] }),
+    );
     contributionsSig.set([
       makeContributionStub('2026-06-15T10:00:00.000Z'),
       makeContributionStub(null),

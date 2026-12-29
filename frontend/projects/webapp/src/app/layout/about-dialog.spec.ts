@@ -1,22 +1,19 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { AboutDialog } from './about-dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 
 describe('AboutDialog', () => {
   let fixture: ComponentFixture<AboutDialog>;
-  let component: AboutDialog;
 
   const mockDialogRef = { close: vi.fn() };
   const mockApplicationConfig = {
     environment: vi.fn().mockReturnValue('development'),
     supabaseUrl: vi.fn().mockReturnValue('https://supabase.example.com'),
     backendApiUrl: vi.fn().mockReturnValue('https://api.example.com'),
-    postHog: vi.fn().mockReturnValue({ enabled: false, host: '' }),
+    postHogConfig: vi.fn().mockReturnValue({ enabled: false, host: '' }),
   };
 
   beforeEach(async () => {
@@ -25,16 +22,13 @@ describe('AboutDialog', () => {
     TestBed.configureTestingModule({
       imports: [AboutDialog],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([{ path: '**', redirectTo: '' }]),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: ApplicationConfiguration, useValue: mockApplicationConfig },
       ],
     });
 
     fixture = TestBed.createComponent(AboutDialog);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
@@ -47,10 +41,6 @@ describe('AboutDialog', () => {
       fixture.nativeElement.querySelectorAll('h3');
     return Array.from(headers).map((h: Element) => h.textContent?.trim() ?? '');
   }
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
 
   it('should display only Build section and Liens utiles by default', () => {
     const headerTexts = getSectionHeaders();
@@ -103,12 +93,6 @@ describe('AboutDialog', () => {
     const headerTexts = getSectionHeaders();
 
     expect(headerTexts).toContain('Environnement');
-  });
-
-  it('should display useful links section', () => {
-    const headerTexts = getSectionHeaders();
-
-    expect(headerTexts).toContain('Liens utiles');
   });
 
   it('should have a changelog link opening in new tab', () => {

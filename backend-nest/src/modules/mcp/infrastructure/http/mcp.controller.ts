@@ -2,7 +2,6 @@ import {
   All,
   Body,
   Controller,
-  Inject,
   Req,
   Res,
   UseGuards,
@@ -17,21 +16,19 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { accountCurrency } from '@common/utils/account-currency';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import { CallToolUseCase } from '../../application/call-tool.use-case';
-import type { McpTool } from '../../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../../domain/ports/mcp-connection-repository.port';
+import { annotationsOf, type McpTool } from '../../domain/mcp-tool.entity';
 import { McpTokenGuard, type McpRequest } from '../auth/mcp-token.guard';
 import { describeToolError } from './describe-tool-error';
 
 /**
  * Streamable HTTP endpoint, stateless: one `McpServer` per request, no
- * session id. The guard already put `user`, `supabase` and `clientKey` in
- * CLS, so the tools call Pulpe use cases in process.
+ * session id. The tools call Pulpe use cases in process, as the user the guard
+ * attached to the request.
  */
 @ApiExcludeController()
 @Controller({ path: 'mcp', version: VERSION_NEUTRAL })
@@ -41,8 +38,8 @@ export class McpController {
     private readonly listTools: ListToolsUseCase,
     private readonly callTool: CallToolUseCase,
     private readonly cls: ClsService,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    @InjectPinoLogger(McpController.name)
+    private readonly logger: InfoLogger,
   ) {}
 
   @All()
@@ -51,8 +48,7 @@ export class McpController {
     @Res() response: Response,
     @Body() body: unknown,
   ): Promise<void> {
-    const connection = request.mcpConnection!;
-    const server = this.#buildServer(connection, request.user!.id);
+    const server = this.#buildServer(request);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -70,35 +66,27 @@ export class McpController {
     );
   }
 
-  #buildServer(connection: ActiveMcpConnection, userId: string): McpServer {
+  #buildServer(request: McpRequest): McpServer {
     const server = new McpServer({ name: 'pulpe', version: '1' });
-    for (const tool of this.listTools.execute(connection.mode)) {
-      this.#register(server, connection, userId, tool);
+    for (const tool of this.listTools.execute(request.mcpConnection!.mode)) {
+      this.#register(server, request, tool);
     }
     return server;
   }
 
-  #register(
-    server: McpServer,
-    connection: ActiveMcpConnection,
-    userId: string,
-    tool: McpTool,
-  ): void {
+  #register(server: McpServer, request: McpRequest, tool: McpTool): void {
     const callback: ToolCallback<ZodRawShapeCompat> = async (args) => {
       try {
-        // Resolve before execution: a settings failure must not hide a completed write.
-        const { currency } = await this.users.findSettings();
         const { text } = await this.callTool.execute(
-          connection,
-          userId,
-          tool.name,
+          request.mcpConnection!,
+          tool,
           args,
         );
         return {
           content: [
             {
               type: 'text',
-              text: `Devise des montants : ${currency}.\n${text}`,
+              text: `Devise des montants : ${accountCurrency(request.user!.currency, this.logger)}.\n${text}`,
             },
           ],
         };
@@ -115,7 +103,7 @@ export class McpController {
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema as ZodRawShapeCompat,
-        annotations: tool.annotations,
+        annotations: annotationsOf(tool),
       },
       callback,
     );

@@ -1,4 +1,3 @@
-import type { TranslateOptions } from "i18n-js";
 import type {
   BudgetLine,
   Consumption,
@@ -7,18 +6,12 @@ import type {
   TransactionKind,
 } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatAmount } from "@/core/ui/amount-format";
 import { formatRelativeDay } from "@/core/ui/date-format";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 
 import type { PeriodProgress } from "./current-month-view-model";
-
-/**
- * The words of the home and its two pages, kept apart from how they are drawn.
- * Port of `HomeTodoPresentation`, `HomePresentation` and `ToPointPresentation`
- * in Swift.
- */
-type Translate = (key: string, options?: TranslateOptions) => string;
 
 /** « Jour 10 sur 31 »: under the month's name, in the bar. */
 export function periodCaption(t: Translate, progress: PeriodProgress): string {

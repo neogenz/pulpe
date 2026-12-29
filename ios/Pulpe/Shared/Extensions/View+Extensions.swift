@@ -277,21 +277,6 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
     }
 }
 
-// MARK: - List Row Styling
-
-extension View {
-    /// Modifier for self-styled cards in List context.
-    /// Use this when a card applies its own glass/background and shouldn't get List section styling.
-    func listRowCustomStyled(
-        insets: EdgeInsets = EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16)
-    ) -> some View {
-        self
-            .listRowInsets(insets)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-    }
-}
-
 // MARK: - Card Modifiers
 
 /// Flat card surface — depth via color contrast, not shadows (Liquid Glass era)
@@ -308,18 +293,12 @@ private struct CardBackgroundModifier: ViewModifier {
 
 /// Liquid Glass for navigation-layer elements (tab bar, floating buttons, toasts)
 private struct GlassEffectModifier: ViewModifier {
-    let cornerRadius: CGFloat
-
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
+            content.glassEffect(.regular, in: .rect(cornerRadius: DesignTokens.CornerRadius.lg))
         } else {
-            content.background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius))
+            content.background(.ultraThinMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.lg))
         }
-        #else
-        content.background(.ultraThinMaterial, in: .rect(cornerRadius: cornerRadius))
-        #endif
     }
 }
 
@@ -351,8 +330,8 @@ extension View {
     /// are each half a boundary, and the call sites shouldn't have to remember both.
     /// The shadow carries the separation in light mode; it renders on nothing over
     /// `appBackground`'s dark tone, where the card background's own border takes over.
-    func pulpeRowCard(cornerRadius: CGFloat = DesignTokens.CornerRadius.card) -> some View {
-        pulpeCardBackground(cornerRadius: cornerRadius)
+    func pulpeRowCard() -> some View {
+        pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
             .shadow(DesignTokens.Shadow.subtle)
     }
 
@@ -374,7 +353,7 @@ extension View {
     func pulpeStatusBarBlur() -> some View {
         overlay(alignment: .top) {
             GeometryReader { proxy in
-                ProgressiveBlurEdge(edge: .top, height: proxy.safeAreaInsets.top)
+                ProgressiveBlurEdge(height: proxy.safeAreaInsets.top)
             }
             .ignoresSafeArea(edges: .top)
         }
@@ -393,8 +372,8 @@ extension View {
     }
 
     /// Glass effect for floating navigation elements (toasts, overlays)
-    func pulpeFloatingGlass(cornerRadius: CGFloat = DesignTokens.CornerRadius.md) -> some View {
-        modifier(GlassEffectModifier(cornerRadius: cornerRadius))
+    func pulpeFloatingGlass() -> some View {
+        modifier(GlassEffectModifier())
     }
 }
 
@@ -403,13 +382,8 @@ extension View {
 extension View {
     /// Apply subtle opacity pulse animation for skeleton loading states.
     /// Mimics the standard iOS skeleton pattern (gentle fade in/out).
-    @ViewBuilder
-    func shimmering(active: Bool = true) -> some View {
-        if active {
-            self.modifier(ShimmerModifier())
-        } else {
-            self
-        }
+    func shimmering() -> some View {
+        modifier(ShimmerModifier())
     }
 }
 
@@ -490,7 +464,7 @@ extension View {
     /// It goes on the screen at its **call site** — where the destination or the stack
     /// root is declared — so it wraps that screen's whole modifier chain, overlays
     /// included. Written inside a body it can land above an `.overlay` and silently
-    /// exempt it, which is exactly how PUL-284 shipped a fix that fixed nothing.
+    /// exempt it: the fix then fixes nothing.
     func ignoresForeignKeyboardInset() -> some View {
         ignoresSafeArea(.keyboard, edges: .bottom)
     }

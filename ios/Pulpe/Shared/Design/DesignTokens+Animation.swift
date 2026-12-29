@@ -13,7 +13,6 @@ extension DesignTokens {
         static let swipeCommitDistance: CGFloat = 72
         static let quickSnap: Double = 0.25
         static let normal: Double = 0.3
-        static let slow: Double = 0.5
 
         // MARK: - Stagger
 
@@ -75,10 +74,6 @@ extension DesignTokens {
 
         static var stepTransition: SwiftUI.Animation {
             .spring(response: 0.5, dampingFraction: 0.85)
-        }
-
-        static var iconEntrance: SwiftUI.Animation {
-            .spring(response: 0.5, dampingFraction: 0.7)
         }
 
         // MARK: - Toast

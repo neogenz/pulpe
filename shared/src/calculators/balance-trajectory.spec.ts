@@ -13,7 +13,7 @@ import {
   PRIOR_WARMUP_DAYS,
 } from './balance-trajectory.js';
 import type { DriftHistory } from '../../schemas.js';
-import type { TransactionKind } from '../types.js';
+import type { TransactionKind } from '../../schemas.js';
 import type { BalanceTrajectory } from './balance-trajectory.js';
 
 interface Line {

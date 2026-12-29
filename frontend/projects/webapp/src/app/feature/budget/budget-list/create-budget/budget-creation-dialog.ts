@@ -1,15 +1,16 @@
+import { Component, computed, inject, signal } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  computed,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  readonly,
+  required,
+  submit,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
-  MatDialog,
   MatDialogModule,
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -17,32 +18,24 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
-import { startOfMonth, setMonth, setYear } from 'date-fns';
+import { startOfMonth } from 'date-fns';
 import { TemplatesList } from './templates-list';
-import { type TemplateViewModel } from './template-view-model';
-import { TemplateDetailsDialog } from './template-details-dialog';
 import { TemplateStore } from './services/template-store';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   getDateDisplayFormats,
   getMonthYearDateFormats,
 } from '@core/date/date-display-formats';
 import { UserSettingsStore } from '@core/user-settings';
-import {
-  BUDGET_DESCRIPTION_MAX_LENGTH,
-  budgetCreationFormSchema,
-} from './budget-creation-dialog.schema';
 
 interface BudgetCreationDialogData {
   month?: number;
   year?: number;
 }
 
-const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
+const DESCRIPTION_MAX_LENGTH = 100;
 
 @Component({
   selector: 'pulpe-create-budget-dialog',
@@ -53,7 +46,8 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
     MatInputModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     TemplatesList,
     TranslocoPipe,
   ],
@@ -69,10 +63,7 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
     <h2 mat-dialog-title>{{ 'budget.createTitle' | transloco }}</h2>
 
     <mat-dialog-content>
-      <form
-        [formGroup]="budgetForm"
-        class="py-2 md:py-4 space-y-3 md:space-y-6"
-      >
+      <form [formRoot]="budgetForm" class="py-2 md:py-4 space-y-3 md:space-y-6">
         <section class="space-y-2 md:space-y-4">
           <!-- General Information Section -->
           <h3 class="text-title-medium text-primary mb-2 md:mb-4">
@@ -85,8 +76,7 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
             <input
               matInput
               [matDatepicker]="monthYearPicker"
-              formControlName="monthYear"
-              readonly
+              [formField]="budgetForm.monthYear"
             />
             <mat-datepicker-toggle
               matSuffix
@@ -102,14 +92,6 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
               'budget.monthYearHint'
                 | transloco: { separator: monthYearHintSeparator() }
             }}</mat-hint>
-            @if (
-              budgetForm.get('monthYear')?.invalid &&
-              budgetForm.get('monthYear')?.touched
-            ) {
-              <mat-error>{{
-                'budget.monthYearRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           <!-- Description Field -->
@@ -117,18 +99,14 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
             <mat-label>{{ 'budget.descriptionLabel' | transloco }}</mat-label>
             <input
               matInput
-              formControlName="description"
-              [maxlength]="maxDescriptionLength"
+              [formField]="budgetForm.description"
               [placeholder]="'budget.descriptionPlaceholder' | transloco"
             />
             <mat-hint align="end"
-              >{{ descriptionLength() }}/{{ maxDescriptionLength }}</mat-hint
+              >{{ budgetForm.description().value().length }}/{{
+                maxDescriptionLength
+              }}</mat-hint
             >
-            @if (budgetForm.get('description')?.errors?.['maxlength']) {
-              <mat-error>
-                {{ 'budget.descriptionTooLong' | transloco }}
-              </mat-error>
-            }
           </mat-form-field>
         </section>
         <section>
@@ -137,17 +115,7 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
             {{ 'budget.modelSelection' | transloco }}
           </h3>
 
-          <!-- Templates List Component -->
-          <pulpe-templates-list
-            [templates]="templateViewModels()"
-            [selectedTemplateId]="templateStore.selectedTemplateId()"
-            [isLoading]="templateStore.isLoading()"
-            [hasError]="!!templateStore.error()"
-            [currency]="currency()"
-            (templateSelected)="onTemplateSelect($event)"
-            (templateDetailsRequested)="showTemplateDetails($event)"
-            (retryRequested)="templateStore.reloadTemplates()"
-          />
+          <pulpe-templates-list />
         </section>
       </form>
     </mat-dialog-content>
@@ -165,17 +133,16 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
       </button>
       <button
         matButton="filled"
-        color="primary"
         [disabled]="
-          budgetForm.invalid ||
-          !templateStore.selectedTemplate() ||
-          templateStore.isCreatingBudget()
+          budgetForm().invalid() ||
+          !templateStore.selectedTemplateId() ||
+          budgetForm().submitting()
         "
         (click)="onCreateBudget()"
         class="w-full md:w-auto min-h-[44px]"
         data-testid="create-budget-button"
       >
-        @if (templateStore.isCreatingBudget()) {
+        @if (budgetForm().submitting()) {
           <mat-progress-spinner
             mode="indeterminate"
             [diameter]="24"
@@ -190,20 +157,15 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CreateBudgetDialogComponent {
-  readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialogComponent>);
-  readonly #formBuilder = inject(FormBuilder);
-  readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
-  readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
+export class CreateBudgetDialog {
+  readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialog>);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
-  protected readonly currency = this.#userSettingsStore.currency;
   protected readonly monthYearHintSeparator = computed(
-    () => getDateDisplayFormats(this.currency()).separator,
+    () => getDateDisplayFormats(this.#userSettingsStore.currency()).separator,
   );
   readonly #data = inject<BudgetCreationDialogData | null>(MAT_DIALOG_DATA, {
     optional: true,
@@ -211,44 +173,13 @@ export class CreateBudgetDialogComponent {
 
   protected readonly maxDescriptionLength = DESCRIPTION_MAX_LENGTH;
 
-  // Computed template view models for UI
-  readonly templateViewModels = computed((): TemplateViewModel[] => {
-    const templates = this.templateStore.templates();
-    const totalsMap = this.templateStore.templateTotalsMap();
-
-    // Transform templates to view models
-    const viewModels = templates.map((template): TemplateViewModel => {
-      const totals = totalsMap[template.id];
-      return {
-        template,
-        income: totals?.income || 0,
-        expenses: (totals?.expenses || 0) + (totals?.savings || 0), // Combine for display as per SPECS
-        netBalance: totals?.netBalance || 0,
-        loading: !totals,
-      };
-    });
-
-    // Sort to put default template first
-    return viewModels.toSorted((a, b) => {
-      if (a.template.isDefault && !b.template.isDefault) return -1;
-      if (!a.template.isDefault && b.template.isDefault) return 1;
-      return 0;
-    });
-  });
-
-  budgetForm = this.#formBuilder.nonNullable.group({
-    monthYear: [this.#getInitialDate(), Validators.required],
-    description: ['', [Validators.maxLength(DESCRIPTION_MAX_LENGTH)]],
-  });
-
-  readonly #descriptionFormValue = toSignal(
-    this.budgetForm.controls.description.valueChanges,
-    {
-      initialValue: this.budgetForm.controls.description.value ?? '',
+  readonly budgetForm = form(
+    signal({ monthYear: this.#getInitialDate(), description: '' }),
+    (path) => {
+      required(path.monthYear);
+      readonly(path.monthYear);
+      maxLength(path.description, DESCRIPTION_MAX_LENGTH);
     },
-  );
-  readonly descriptionLength = computed(
-    () => this.#descriptionFormValue()?.length ?? 0,
   );
 
   #getInitialDate(): Date {
@@ -265,81 +196,33 @@ export class CreateBudgetDialogComponent {
     normalizedMonthAndYear: Date,
     datePicker: { close: () => void },
   ): void {
-    const currentValue = this.budgetForm.get('monthYear')?.value || new Date();
-    const newDate = startOfMonth(
-      setYear(
-        setMonth(currentValue, normalizedMonthAndYear.getMonth()),
-        normalizedMonthAndYear.getFullYear(),
-      ),
-    );
-
-    this.budgetForm.get('monthYear')?.setValue(newDate);
-    this.budgetForm.get('monthYear')?.markAsTouched();
+    this.budgetForm.monthYear().value.set(startOfMonth(normalizedMonthAndYear));
     datePicker.close();
   }
 
-  onTemplateSelect(templateId: string): void {
-    this.templateStore.selectTemplate(templateId);
-  }
-
-  async showTemplateDetails(
-    templateViewModel: TemplateViewModel,
-  ): Promise<void> {
-    const template = templateViewModel.template;
-    const templateLines = await this.templateStore.loadTemplateLines(
-      template.id,
-    );
-
-    this.#dialog.open(TemplateDetailsDialog, {
-      data: {
-        template,
-        templateLines,
-      },
-      width: '600px',
-      maxWidth: '95vw',
-      maxHeight: '85vh',
-      autoFocus: 'first-tabbable',
-    });
-  }
-
   async onCreateBudget(): Promise<void> {
-    const selectedId = this.templateStore.selectedTemplateId();
-    if (!this.budgetForm.valid || !selectedId) {
+    const templateId = this.templateStore.selectedTemplateId();
+    if (!templateId) return;
+    await submit(this.budgetForm, () => this.#createBudget(templateId));
+  }
+
+  async #createBudget(templateId: string): Promise<void> {
+    const { monthYear, description } = this.budgetForm().value();
+    try {
+      await this.templateStore.createBudget({
+        month: monthYear.getMonth() + 1,
+        year: monthYear.getFullYear(),
+        description: description.trim(),
+        templateId,
+      });
+    } catch (error) {
+      this.#toasts.error(error, { duration: 8000 });
       return;
     }
+    this.#dialogRef.close({ success: true, data: { monthYear } });
 
-    const formData = {
-      ...this.budgetForm.getRawValue(),
-      templateId: selectedId,
-    };
-    const budgetData = budgetCreationFormSchema.parse(formData);
-
-    const result = await this.templateStore.createBudget(budgetData);
-
-    if (result !== undefined) {
-      this.#dialogRef.close({ success: true, data: formData });
-
-      this.#snackBar.open(
-        this.#transloco.translate('budget.created'),
-        this.#transloco.translate('common.close'),
-        {
-          panelClass: ['!bg-primary', '!text-on-primary'],
-        },
-      );
-    } else {
-      const error = this.templateStore.createBudgetError();
-      const errorMessage = isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : this.#transloco.translate('budget.createError');
-
-      this.#snackBar.open(
-        errorMessage,
-        this.#transloco.translate('common.close'),
-        {
-          duration: 8000,
-          panelClass: ['pulpe-snackbar-error'],
-        },
-      );
-    }
+    this.#toasts.show(this.#transloco.translate('budget.created'), {
+      panelClass: ['!bg-primary', '!text-on-primary'],
+    });
   }
 }

@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialogModule } from '@angular/material/dialog';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,9 +30,6 @@ describe('DialogScrollEdges', () => {
         disconnect = disconnect;
       },
     );
-    TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
-    });
   });
 
   afterEach(() => vi.unstubAllGlobals());

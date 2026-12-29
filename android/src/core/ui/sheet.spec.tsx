@@ -16,13 +16,7 @@ import { SheetShownContext } from "./keyboard-scroll";
 import { FormModal } from "./sheet";
 import { BRAND_TYPE, TOUCH_TARGET } from "./theme";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 /** Native modals are centralized here, except for the notification primer. */
 const ALLOWED = [
@@ -509,7 +503,7 @@ describe("sheets", () => {
   });
 });
 
-describe("the scroll lines of a form sheet (PUL-409)", () => {
+describe("the scroll lines of a form sheet", () => {
   async function scrolled(contentHeight: number, offset: number) {
     const view = await render(
       <PaperProvider>

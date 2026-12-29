@@ -16,7 +16,7 @@ struct AddBudgetLineSheetTests {
         #expect(!AddBudgetLineSheet.showsSavingsGoalPicker(kind: .income))
     }
 
-    // PUL-313 — a spread writes every selected month, so a goal whose deadline
+    // A spread writes every selected month, so a goal whose deadline
     // covers the anchor but precedes a later month must still be refused: the
     // server rejects the whole fan-out, not just the offending tranche.
     @Test("The savings-goal horizon binds on the last spread month, not the anchor")

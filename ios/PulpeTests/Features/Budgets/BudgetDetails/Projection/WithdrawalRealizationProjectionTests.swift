@@ -27,7 +27,6 @@ struct WithdrawalRealizationProjectionTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1",
             sourceSavingsGoalName: "Voyage"
         )
@@ -42,8 +41,7 @@ struct WithdrawalRealizationProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: dataStore,
             filtersStore: filtersStore,
-            syncStore: SyncStateStore(),
-            searchText: ""
+            syncStore: SyncStateStore()
         )
 
         #expect(state.sections.isEmpty)
@@ -73,7 +71,6 @@ struct WithdrawalRealizationProjectionTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1",
             sourceSavingsGoalName: "Voyage"
         )
@@ -88,8 +85,7 @@ struct WithdrawalRealizationProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: dataStore,
             filtersStore: filtersStore,
-            syncStore: SyncStateStore(),
-            searchText: ""
+            syncStore: SyncStateStore()
         )
 
         #expect(state.sections.flatMap(\.items).map(\.line.id) == [line.id])

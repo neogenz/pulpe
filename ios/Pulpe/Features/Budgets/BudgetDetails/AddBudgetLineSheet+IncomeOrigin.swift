@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where an income forecast says its money will come from (PUL-329 v2). The three
+/// Where an income forecast says its money will come from. The three
 /// are mutually exclusive by construction: the previous UI offered a goal picker
 /// and a "je remets le mois prochain" toggle side by side, which could be armed
 /// together and meant two contradictory things at once.
@@ -10,7 +10,7 @@ enum IncomeOrigin: String, CaseIterable, Identifiable {
     /// Announced withdrawal from a savings goal. Nothing leaves the pot until the
     /// real income is created.
     case savingsGoal
-    /// "Piocher dans son épargne" (PUL-292): an advance repaid by a saving in M+1.
+    /// "Piocher dans son épargne": an advance repaid by a saving in M+1.
     case repayNextMonth
     /// Drawn from an own asset (Mon patrimoine); pointed like a regular income.
     case asset
@@ -40,7 +40,7 @@ enum IncomeOrigin: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Origine du revenu (PUL-292 / PUL-329 v2)
+// MARK: - Origine du revenu
 
 /// The origin half of `AddBudgetLineSheet`: which mode an origin puts the sheet
 /// in, what a change of origin drops, and the picker itself. Split out to keep
@@ -48,13 +48,13 @@ enum IncomeOrigin: String, CaseIterable, Identifiable {
 /// `AddBudgetLineSheet+Submit`), which is also why the state it reads is declared
 /// non-private on the sheet.
 extension AddBudgetLineSheet {
-    /// PUL-292 — an advance repaid next month. The sheet only routes to it.
+    /// An advance repaid next month. The sheet only routes to it.
     static func isSavingsWithdrawal(kind: TransactionKind, origin: IncomeOrigin) -> Bool {
         kind == .income && origin == .repayNextMonth
     }
 
-    /// PUL-329 v2 — an announced withdrawal from a goal. Never the same origin as
-    /// the PUL-292 advance above: the sheet holds one `IncomeOrigin` at a time.
+    /// An announced withdrawal from a goal. Never the same origin as
+    /// the advance above: the sheet holds one `IncomeOrigin` at a time.
     static func isPlannedWithdrawal(kind: TransactionKind, origin: IncomeOrigin) -> Bool {
         kind == .income && origin == .savingsGoal
     }

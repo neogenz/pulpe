@@ -1,21 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { computeSavingsGoalProgress, moneyDifference } from 'pulpe-shared';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import {
+  computeSavingsGoalProgress,
+  moneyDifference,
+  type SavingsGoalWithdrawalOption,
+} from 'pulpe-shared';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoalBalanceInputs,
-  SavingsGoalWithdrawalOptionResult,
-} from '../domain/savings-goal.entity';
+import { accountCurrency } from '@common/utils/account-currency';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /**
- * Les objectifs proposables comme origine d'un revenu (PUL-329).
+ * Les objectifs proposables comme origine d'un revenu.
  *
  * Le filtre est ici, pas dans le client : un objectif vide n'est pas une
  * origine, et le client n'a aucun moyen honnête de le savoir — le solde se
@@ -26,48 +23,31 @@ import type {
 @Injectable()
 export class GetSavingsGoalWithdrawalOptionsUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly repo: SupabaseSavingsGoalRepository,
+    @InjectPinoLogger(GetSavingsGoalWithdrawalOptionsUseCase.name)
+    private readonly logger: InfoLogger,
   ) {}
 
   async execute(
     user: AuthenticatedUser,
-  ): Promise<SavingsGoalWithdrawalOptionResult[]> {
-    const [inputs, settings] = await Promise.all([
-      this.repo.findAllBalanceInputs(),
-      this.userRepo.findSettings(),
-    ]);
+  ): Promise<SavingsGoalWithdrawalOption[]> {
+    const ledgers = await this.repo.findLedgers();
+    const currency = accountCurrency(user.currency, this.logger);
 
-    return inputs
-      .map((entry) => ({
-        goalId: entry.goal.id,
-        name: entry.goal.name,
-        status: entry.goal.status,
-        availableAmount: this.confirmedBalance(entry, user),
-        currency: settings.currency,
+    return ledgers
+      .map((ledger) => ({
+        goalId: ledger.goal.id,
+        name: ledger.goal.name,
+        status: ledger.goal.status,
+        availableAmount: moneyDifference(
+          computeSavingsGoalProgress(
+            toProgressInput(ledger, user.payDayOfMonth),
+          ).confirmed,
+          0,
+        ),
+        currency,
       }))
       .filter((option) => option.availableAmount > 0)
       .sort((a, b) => b.availableAmount - a.availableAmount);
-  }
-
-  private confirmedBalance(
-    entry: SavingsGoalBalanceInputs,
-    user: AuthenticatedUser,
-  ): number {
-    const { confirmed } = computeSavingsGoalProgress({
-      targetAmount: entry.goal.targetAmount,
-      status: entry.goal.status,
-      createdAt: entry.goal.createdAt,
-      startDate: entry.goal.startDate,
-      targetDate: entry.goal.targetDate,
-      payDayOfMonth: user.payDayOfMonth ?? null,
-      initialAmount: entry.goal.initialAmount ?? 0,
-      lines: entry.lines,
-      transactions: entry.transactions,
-      withdrawals: entry.withdrawals,
-    });
-    return moneyDifference(confirmed, 0);
   }
 }

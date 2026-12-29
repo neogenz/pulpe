@@ -1,10 +1,4 @@
-import {
-  Component,
-  inject,
-  signal,
-  computed,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   MAT_BOTTOM_SHEET_DATA,
@@ -14,26 +8,21 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { calculateBudgetLineConsumption } from '@core/budget/budget-line-consumption';
 import { ROUTES } from '@core/routing';
 import { type Transaction } from 'pulpe-shared';
-import {
-  AppCurrencyPipe,
-  CURRENCY_CONFIG,
-  FormatConversionPipe,
-} from '@core/currency';
+import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
 import { OriginalAmountLine } from '@ui/original-amount-line';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
+import { SpreadOccurrencesSection } from '../../spread-occurrences/spread-occurrences-section';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
 import type {
@@ -50,13 +39,12 @@ import { Amount } from '@ui/amount/amount';
     MatDividerModule,
     MatIconModule,
     MatProgressBarModule,
-    MatProgressSpinnerModule,
     MatSlideToggleModule,
     AppCurrencyPipe,
     FormatConversionPipe,
     CurrencyConversionBadge,
     OriginalAmountLine,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
     TagIndicator,
     TranslocoPipe,
     CheckRewardDirective,
@@ -253,7 +241,6 @@ import { Amount } from '@ui/amount/amount';
                   <pulpe-currency-conversion-badge
                     [originalAmount]="tx.originalAmount"
                     [originalCurrency]="tx.originalCurrency"
-                    [exchangeRate]="tx.exchangeRate"
                     [tooltipText]="tx | formatConversion"
                   />
                 </div>
@@ -269,7 +256,7 @@ import { Amount } from '@ui/amount/amount';
         }
       </div>
 
-      <!-- PUL-17 — spread occurrences (when this line is part of a spread) -->
+      <!-- Spread occurrences, when this line is part of a spread -->
       @if (data.budgetLine.spreadGroupId) {
         <mat-divider class="my-1" />
         <div class="flex items-center gap-2">
@@ -281,24 +268,7 @@ import { Amount } from '@ui/amount/amount';
             }}
           </h3>
         </div>
-        @if (store.isSpreadOccurrencesLoading()) {
-          <div class="flex justify-center py-4">
-            <mat-spinner diameter="28" />
-          </div>
-        } @else if (store.spreadOccurrencesError()) {
-          <p class="text-body-small text-on-surface-variant">
-            {{ 'budgetLine.spread.loadError' | transloco }}
-          </p>
-        } @else {
-          <pulpe-spread-occurrences-list
-            [occurrences]="spreadOccurrences()"
-            [tracker]="spreadTracker()"
-            [currency]="currency()"
-            [locale]="locale()"
-            [isCurrentPeriod]="isCurrentPeriod()"
-            density="compact"
-          />
-        }
+        <pulpe-spread-occurrences-section />
       }
 
       <!-- Action button -->
@@ -319,7 +289,6 @@ import { Amount } from '@ui/amount/amount';
       --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllocatedTransactionsBottomSheet {
   readonly #userSettings = inject(UserSettingsStore);
@@ -327,11 +296,6 @@ export class AllocatedTransactionsBottomSheet {
   readonly #router = inject(Router);
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for spread month names — NOT numberLocale
-  // (de-CH), which would render the months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
-  );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
@@ -357,13 +321,6 @@ export class AllocatedTransactionsBottomSheet {
     calculateBudgetLineConsumption(this.data.budgetLine, this.transactions()),
   );
 
-  // PUL-17 — spread occurrences/tracker derived once in the store (single source
-  // for every detail surface); thin aliases for the template. The caller
-  // (budget-items-container) sets the spreadGroupId on open so the resource loads.
-  protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
-  protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
-
   protected readonly consumptionPercentage = computed(() =>
     this.data.budgetLine.amount > 0
       ? Math.round(
@@ -380,7 +337,7 @@ export class AllocatedTransactionsBottomSheet {
     ),
   );
 
-  // PUL-12 — the savings goal this envelope is linked to, resolved from the
+  // The savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.
   protected readonly linkedGoal = computed<{ id: string; name: string } | null>(
     () => {

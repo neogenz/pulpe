@@ -16,7 +16,7 @@ import { ActionButton } from "./action-button";
 import { FieldError } from "./field-error";
 import { useV2Colors } from "./scheme-colors";
 import { useKeyboardHeight } from "./keyboard-inset";
-import { ACTION_HEIGHT, ALERT, LEGEND_LABEL, RADIUS } from "./theme";
+import { ACTION_HEIGHT, ALERT, RADIUS } from "./theme";
 
 interface ConfirmAlertProps {
   isVisible: boolean;
@@ -24,8 +24,6 @@ interface ConfirmAlertProps {
   title: string;
   /** One line break = one paragraph. */
   message?: string;
-  /** One quieter line under the message. */
-  note?: string;
   /** A block under the text: what the act does to a figure. */
   children?: ReactNode;
   confirmLabel: string;
@@ -61,7 +59,6 @@ export function ConfirmAlert({
   onDismiss,
   title,
   message,
-  note,
   children,
   confirmLabel,
   onConfirm,
@@ -135,17 +132,6 @@ export function ConfirmAlert({
                   {paragraph}
                 </Text>
               ))}
-              {note !== undefined && (
-                <Text
-                  style={[
-                    LEGEND_LABEL,
-                    styles.note,
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
-                  {note}
-                </Text>
-              )}
               {children !== undefined && (
                 <View style={styles.slot}>{children}</View>
               )}
@@ -212,7 +198,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   message: { fontSize: 15, lineHeight: 20, textAlign: "center" },
-  note: { textAlign: "center" },
   actions: { gap: ALERT.actionsGap, marginTop: ALERT.actionsTop },
   buttonContent: { minHeight: ACTION_HEIGHT.text },
 });

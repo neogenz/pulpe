@@ -2,15 +2,13 @@ import type {
   BalanceTrajectoryPoint as Point,
   SupportedCurrency,
 } from "pulpe-shared";
-import type { TranslateOptions } from "i18n-js";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
 
 import { chartPlan, chartProjection } from "./balance-chart-scale";
 import type { TrendedTrajectory } from "./current-month-view-model";
-
-type Translate = (key: string, options?: TranslateOptions) => string;
 
 /**
  * What the plot knows about one day: what the plan expected, what was really

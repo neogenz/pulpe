@@ -1,17 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import {
-  DEMO_CREDENTIALS_PORT,
-  type DemoCredentialsPort,
-} from '../domain/ports/demo-credentials.port';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
 import { DEMO_RETENTION_HOURS } from '../domain/demo.constants';
 
 @Injectable()
 export class CleanupExpiredDemoUsersUseCase {
   constructor(
-    @Inject(DEMO_CREDENTIALS_PORT)
-    private readonly creds: DemoCredentialsPort,
-    @InjectInfoLogger(CleanupExpiredDemoUsersUseCase.name)
+    private readonly creds: SupabaseDemoCredentialsAdapter,
+    @InjectPinoLogger(CleanupExpiredDemoUsersUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -28,10 +25,7 @@ export class CleanupExpiredDemoUsersUseCase {
         'Cutoff time calculated',
       );
 
-      const expiredUsers = await this.creds.listExpiredDemoUsers(
-        cutoffTime,
-        false,
-      );
+      const expiredUsers = await this.creds.listExpiredDemoUsers(cutoffTime);
 
       if (expiredUsers.length === 0) {
         this.logger.info('No expired demo users to cleanup');
@@ -39,13 +33,13 @@ export class CleanupExpiredDemoUsersUseCase {
       }
 
       const userIds = expiredUsers.map((u) => u.id);
-      const { fulfilled, rejected } = await this.creds.bulkDeleteUsers(userIds);
+      const succeeded = await this.creds.bulkDeleteUsers(userIds);
 
       this.logger.info(
         {
-          total: expiredUsers.length,
-          succeeded: fulfilled.length,
-          failed: rejected.length,
+          total: userIds.length,
+          succeeded,
+          failed: userIds.length - succeeded,
           duration: Date.now() - startTime,
         },
         'Demo users cleanup job completed',

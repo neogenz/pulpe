@@ -1,6 +1,6 @@
 import type { Asset } from "pulpe-shared";
 
-/** The jeu d'essai of PUL-378: the elements a movement can be attached to. */
+/** The data set of the account-link specs: the elements a movement can be attached to. */
 export const COMPTE_COURANT = "00000000-0000-4000-8000-0000000000c1";
 export const REVOLUT = "00000000-0000-4000-8000-0000000000c2";
 export const LIVRET = "00000000-0000-4000-8000-0000000000c3";
@@ -9,7 +9,7 @@ export const CARTE = "00000000-0000-4000-8000-0000000000d2";
 
 const CATEGORY = "00000000-0000-4000-8000-0000000000aa";
 
-function element(
+export function element(
   id: string,
   name: string,
   direction: Asset["direction"],
@@ -29,7 +29,6 @@ function element(
     recordedValue: value,
     latestRecordedAt: "2026-11-01T10:00:00.000Z",
     convertedValue: value,
-    suggestion: null,
     ...overrides,
   };
 }
@@ -48,7 +47,7 @@ export function contractAssets(overrides: Partial<Asset>[] = []): Asset[] {
 export const DUPONT = "00000000-0000-4000-8000-0000000000e1";
 
 /**
- * The jeu d'essai of PUL-389: « Compte courant » 5 000 in the budget and
+ * Accounts on both sides of the budget: « Compte courant » 5 000 in the budget and
  * « Chantier Dupont » 20 000 set apart from it; the month's disponible is 6 000.
  */
 export function separatedAccounts(overrides: Partial<Asset>[] = []): Asset[] {
@@ -72,7 +71,7 @@ export const COMPTE_COMMUN = "00000000-0000-4000-8000-0000000000e2";
 export const CREDIT_AUTO = "00000000-0000-4000-8000-0000000000d3";
 
 /**
- * The jeu d'essai of PUL-392: Compte courant 5 000 and Livret 10 000 and
+ * The accounts a movement can be paid to or drawn from: Compte courant 5 000 and Livret 10 000 and
  * Crédit auto 12 000 in the budget, Chantier Dupont 20 000 and Compte commun
  * 4 000 set apart from it.
  */
@@ -108,7 +107,7 @@ export const LYON = "00000000-0000-4000-8000-0000000000e4";
 export const ANCIEN = "00000000-0000-4000-8000-0000000000c4";
 
 /**
- * The jeu d'essai of PUL-393, base CHF and rate EUR 0.94: Compte courant
+ * The data set of the transfer specs, base CHF and rate EUR 0.94: Compte courant
  * 5 000 and Revolut 200 in the budget, Chantier Dupont 20 000, Chantier
  * Martin 3 000 and Chantier Lyon 1 000 EUR set apart, Crédit auto owed and
  * Ancien archived.

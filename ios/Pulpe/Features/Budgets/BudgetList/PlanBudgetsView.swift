@@ -250,9 +250,7 @@ final class PlanBudgetsViewModel {
     var start: BudgetPeriod
     /// Follows the start, a year in all, until it is chosen.
     var end: BudgetPeriod {
-        get {
-            chosenEnd ?? BudgetPeriodCalculator.periodFromIndex(BudgetPeriodCalculator.periodIndex(start) + 11)
-        }
+        get { chosenEnd ?? BudgetPeriodCalculator.addMonths(start, 11) }
         set { chosenEnd = newValue }
     }
     private var chosenEnd: BudgetPeriod?
@@ -307,10 +305,7 @@ final class PlanBudgetsViewModel {
     }
 
     var endYearRange: ClosedRange<Int> {
-        let maximumEnd = BudgetPeriodCalculator.periodFromIndex(
-            BudgetPeriodCalculator.periodIndex(start) + Self.maximumCount - 1
-        )
-        return start.year...maximumEnd.year
+        start.year...BudgetPeriodCalculator.addMonths(start, Self.maximumCount - 1).year
     }
 
     var validationMessage: String? {
@@ -321,10 +316,6 @@ final class PlanBudgetsViewModel {
             return AppLocale.string("Choisis au maximum 36 périodes.")
         }
         return nil
-    }
-
-    var showsPeriodCount: Bool {
-        validationMessage == nil
     }
 
     struct PlannedMonth: Equatable {

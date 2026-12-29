@@ -1,64 +1,62 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { CreateTemplateUseCase } from '@modules/budget-template/application/create-template.use-case';
 import { CreateTemplateTool } from './create-template.tool';
 
+const user = createMockAuthenticatedUser();
+
 function setup() {
-  const port = {
-    create: mock(async () => ({
+  const useCase = {
+    execute: mock(async () => ({
       template: { id: 'template-9', name: 'Mois vide' },
       lines: [],
     })),
-    update: mock(async () => ({})),
-    remove: mock(async () => {}),
-    duplicate: mock(async () => ({})),
-    editLines: mock(async () => ({})),
-  } as unknown as BudgetTemplateWritePort & { create: ReturnType<typeof mock> };
-  return { port, tool: new CreateTemplateTool(port) };
+  };
+  return {
+    useCase,
+    tool: new CreateTemplateTool(useCase as unknown as CreateTemplateUseCase),
+  };
 }
 
 describe('CreateTemplateTool', () => {
   it('should create an empty, non-default template when isDefault is omitted', async () => {
-    const { port, tool } = setup();
+    const { useCase, tool } = setup();
 
-    const result = await tool.execute({ name: 'Mois vide' });
+    const result = await tool.execute({ name: 'Mois vide' }, user);
 
-    expect(port.create).toHaveBeenCalledWith({
-      name: 'Mois vide',
-      description: undefined,
-      isDefault: false,
-      lines: [],
-    });
+    expect(useCase.execute).toHaveBeenCalledWith(
+      {
+        name: 'Mois vide',
+        description: undefined,
+        isDefault: false,
+        lines: [],
+      },
+      user,
+    );
     expect(result.text).toContain('id template-9');
     expect(result.text).toContain('edit_template_lines');
   });
 
   it('should make the template the default only when asked', async () => {
-    const { port, tool } = setup();
+    const { useCase, tool } = setup();
 
-    await tool.execute({
-      name: 'Mois vide',
-      description: 'x',
-      isDefault: true,
-    });
+    await tool.execute(
+      {
+        name: 'Mois vide',
+        description: 'x',
+        isDefault: true,
+      },
+      user,
+    );
 
-    expect(port.create).toHaveBeenCalledWith({
-      name: 'Mois vide',
-      description: 'x',
-      isDefault: true,
-      lines: [],
-    });
-  });
-
-  it('should be a destructive write tool, since isDefault unsets the current default', () => {
-    const { tool } = setup();
-
-    expect(tool.name).toBe('create_template');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
+    expect(useCase.execute).toHaveBeenCalledWith(
+      {
+        name: 'Mois vide',
+        description: 'x',
+        isDefault: true,
+        lines: [],
+      },
+      user,
+    );
   });
 });

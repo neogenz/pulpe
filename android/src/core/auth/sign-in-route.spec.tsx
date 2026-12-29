@@ -26,7 +26,7 @@ jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }));
-jest.mock("@/core/config/env", () => ({ ENV: {}, isProduction: false }));
+jest.mock("@/core/config/env", () => ({ ENV: {} }));
 const mockSignIn = jest.fn();
 jest.mock("@/core/auth/supabase", () => ({
   supabase: {
@@ -44,9 +44,7 @@ jest.mock("@/core/observability/product-events", () => ({
   captureLoginCompleted: jest.fn(),
   captureLoginFailed: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const page = () => (
   <PaperProvider>

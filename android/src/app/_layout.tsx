@@ -16,10 +16,10 @@ import { DeepLinkRouter } from "@/core/linking/deep-link-router";
 import { useLandingPreference } from "@/core/navigation/landing-preference";
 import { openGroups } from "@/core/navigation/route-gates";
 import {
-  captureException,
   startAnalytics,
   useScreenTracking,
 } from "@/core/observability/analytics";
+import { captureException } from "@/core/observability/analytics-client";
 import { queryClient } from "@/core/query/query-client";
 import { ForegroundRefresh } from "@/core/system/foreground-refresh";
 import { RouteStatusBar } from "@/core/system/route-status-bar";

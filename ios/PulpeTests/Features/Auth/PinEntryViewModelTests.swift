@@ -27,14 +27,6 @@ struct PinEntryViewModelTests {
         #expect(sut.digits == [5])
     }
 
-    @Test func appendDigit_multipleDigits() {
-        let sut = makeSUT()
-        sut.appendDigit(1)
-        sut.appendDigit(2)
-        sut.appendDigit(3)
-        #expect(sut.digits == [1, 2, 3])
-    }
-
     @Test func appendDigit_respectsMaxDigits() {
         let sut = makeSUT()
         for i in 0..<sut.pinLength {
@@ -60,16 +52,6 @@ struct PinEntryViewModelTests {
         #expect(sut.digits.isEmpty)
     }
 
-    @Test func deleteLastDigit_clearsErrorState() {
-        let sut = makeSUT()
-        // Simulate error state by accessing internal state indirectly:
-        // append digits then delete to verify error fields are cleared
-        sut.appendDigit(1)
-        sut.deleteLastDigit()
-        #expect(sut.isError == false)
-        #expect(sut.errorMessage == nil)
-    }
-
     // MARK: - Auto-Submit Sets isValidating
 
     @Test func appendDigit_atPinLength_setsIsValidatingSynchronously() {
@@ -78,13 +60,6 @@ struct PinEntryViewModelTests {
             sut.appendDigit(1)
         }
         #expect(sut.isValidating == true)
-    }
-
-    // MARK: - Constants
-
-    @Test func constants() {
-        let sut = makeSUT()
-        #expect(sut.pinLength == 4)
     }
 }
 
@@ -111,8 +86,7 @@ struct PinEntryValidationFlowTests {
         deriveError: (any Error)? = nil,
         saltResponse: EncryptionSaltResponse = EncryptionSaltResponse(
             salt: validSalt,
-            kdfIterations: 1,
-            hasRecoveryKey: false
+            kdfIterations: 1
         ),
         validateKeyError: APIError? = nil
     ) -> PinEntryViewModel {
@@ -137,8 +111,7 @@ struct PinEntryValidationFlowTests {
         derivedKey: String = validKey,
         saltResponse: EncryptionSaltResponse = EncryptionSaltResponse(
             salt: validSalt,
-            kdfIterations: 1,
-            hasRecoveryKey: false
+            kdfIterations: 1
         ),
         validateKeyError: APIError? = nil
     ) -> SUTComponents {

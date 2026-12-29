@@ -35,12 +35,7 @@ struct AppStateCharacterizationTests {
             defaults: StubBiometricDefaults(initial: false)
         )
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
-            keychainManager: KeychainManager.shared,
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(destination: destination),
-            biometricService: .shared,
             biometricPreferenceStore: store,
             biometricCapability: { capability },
             biometricAuthenticate: onAuthenticate ?? { },
@@ -75,7 +70,7 @@ struct AppStateCharacterizationTests {
         // entered `.authenticated` regardless of bootstrap success, leaving users with no template
         // or budget on the server.
         let sut = makeSUT(destination: .needsPinSetup)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .needsPinSetup)
@@ -94,8 +89,8 @@ struct AppStateCharacterizationTests {
         #expect(sut.authState == .authenticated)
         #expect(sut.recoveryFlowState == .idle)
     }
-    @Test("enrollment policy resets on each authenticated transition")
-    func enrollmentPolicy_resetsOnEachTransition() async {
+    @Test("Automatic enrollment is offered again on each authenticated transition")
+    func automaticEnrollment_isOfferedOnEachTransition() async {
         struct DenialError: Error {}
         let spy = CharAuthSpy()
         let sut = makeSUT(
@@ -116,8 +111,7 @@ struct AppStateCharacterizationTests {
         await sut.resolvePostAuth(user: user)
         await sut.completePinEntry()
 
-        // Per-transition policy resets, so enrollment retries
-        #expect(await spy.callCount() == 2, "Enrollment policy must reset on each new transition")
+        #expect(await spy.callCount() == 2, "A refusal must not block the next transition")
     }
     // MARK: - Section 2: Recovery Flow State Machine Characterization
     @Test("acceptRecoveryKeyRepairConsent transitions consentPrompt to presentingKey on success")
@@ -308,7 +302,7 @@ struct AppStateCharacterizationTests {
         #expect(sut.showPostAuthError == true)
         #expect(sut.pendingOnboardingData != nil, "pending data must be retained for the retry path")
     }
-    @Test("resolvePostAuth needsPinSetup without pending data redirects to onboarding (PUL-102)")
+    @Test("resolvePostAuth needsPinSetup without pending data redirects to onboarding")
     func resolvePostAuth_needsPinSetup_noPendingData_redirectsToOnboarding() async {
         let sut = makeSUT(destination: .needsPinSetup)
 
@@ -318,7 +312,7 @@ struct AppStateCharacterizationTests {
         #expect(sut.pendingOnboardingUser == .social(user))
         #expect(sut.hasReturningUser == false)
     }
-    @Test("resolvePostAuth needsPinSetup redirects even when hasReturningUser is true (PUL-102 regression guard)")
+    @Test("resolvePostAuth needsPinSetup redirects even when hasReturningUser is true")
     func resolvePostAuth_needsPinSetup_returningUserFlag_stillRedirects() async {
         let sut = makeSUT(destination: .needsPinSetup)
         sut.hasReturningUser = true
@@ -476,29 +470,6 @@ struct AppStateCharacterizationTests {
 
     // MARK: - Section 5: DI Validation (no .shared singletons)
 
-    @Test("checkMaintenanceStatus uses injected maintenanceChecking, not MaintenanceService.shared")
-    func checkMaintenanceStatus_usesInjectedChecker() async {
-        let spy = AtomicFlag()
-        let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
-            keychainManager: KeychainManager.shared,
-            encryptionAPI: .shared,
-            biometricService: .shared,
-            biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
-            maintenanceChecking: {
-                spy.set()
-                return false
-            }
-        )
-        let sut = AppState(dependencies: deps)
-
-        await sut.checkMaintenanceStatus()
-
-        #expect(spy.value == true, "checkMaintenanceStatus must call injected maintenanceChecking closure")
-        #expect(sut.isInMaintenance == false)
-    }
-
     @Test("start routes to network unavailable when maintenance check has URLError")
     func start_networkMaintenanceError_showsNetworkUnavailable() async {
         let sut = makeSUT(
@@ -549,14 +520,10 @@ struct AppStateCharacterizationTests {
     func logout_usesInjectedWidgetSync() async {
         let mockWidget = MockWidgetSync()
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
             keychainManager: MockKeychainStore(),
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(
                 destination: .authenticated(needsRecoveryKeyConsent: false)
             ),
-            biometricService: .shared,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             widgetSyncing: mockWidget
         )
@@ -583,14 +550,10 @@ struct AppStateCharacterizationTests {
         for scope in scopes {
             let mockWidget = MockWidgetSync()
             let deps = AppStateDependencies(
-                authService: .shared,
-                clientKeyManager: .shared,
                 keychainManager: MockKeychainStore(),
-                encryptionAPI: .shared,
                 postAuthResolver: CharStubResolver(
                     destination: .authenticated(needsRecoveryKeyConsent: false)
                 ),
-                biometricService: .shared,
                 biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
                 widgetSyncing: mockWidget
             )
@@ -610,16 +573,11 @@ struct AppStateCharacterizationTests {
         let templateSpy = AtomicFlag()
         let budgetSpy = AtomicFlag()
         let stubTemplate = BudgetTemplate(
-            id: "tpl-1", name: "Test", description: nil, userId: nil,
-            isDefault: true, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: "tpl-1", name: "Test", description: nil, isDefault: true
         )
         let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
             keychainManager: MockKeychainStore(),
-            encryptionAPI: .shared,
             postAuthResolver: CharStubResolver(destination: .needsPinSetup),
-            biometricService: .shared,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             createTemplate: { _ in
                 templateSpy.set()
@@ -631,7 +589,7 @@ struct AppStateCharacterizationTests {
             }
         )
         let sut = AppState(dependencies: deps)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
         #expect(sut.authState == .needsPinSetup)
@@ -639,6 +597,7 @@ struct AppStateCharacterizationTests {
         await sut.completePinSetup()
 
         #expect(sut.authState == .authenticated)
+        #expect(sut.justCompletedOnboarding, "The one-time post-onboarding handoff must be armed")
         #expect(templateSpy.value == true, "completePinSetup must use injected createTemplate closure")
         #expect(budgetSpy.value == true, "completePinSetup must use injected createBudget closure")
     }
@@ -653,12 +612,12 @@ struct AppStateCharacterizationTests {
             onGetEmail: { keychainReadCount.increment() }
         )
 
-        // Use the convenience init directly so we can inject the spy keychain
-        let sut = AppState(
+        // Built directly, not through `makeSUT`, to inject the spy keychain
+        let sut = AppState(dependencies: .init(
             keychainManager: spyKeychain,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { nil }
-        )
+        ))
 
         // First bootstrap: loads returning user flag from spy keychain
         await sut.bootstrap()

@@ -1,5 +1,6 @@
 import {
   BudgetFormulas,
+  type BudgetTemplate,
   compareBudgetPeriods,
   getBudgetPeriodForDate,
   type TemplateLine,
@@ -29,6 +30,22 @@ export function templateLineCount(view: {
   return view.separatedAccounts.reduce(
     (total, account) => total + account.lines.length,
     view.lines.length,
+  );
+}
+
+/** The template new months start from: the default one, else the first. */
+export function defaultTemplate(
+  templates: BudgetTemplate[],
+): BudgetTemplate | undefined {
+  return (
+    templates.find((template) => template.isDefault === true) ?? templates[0]
+  );
+}
+
+/** The default template leads; the others keep the server's order. */
+export function defaultFirst(templates: BudgetTemplate[]): BudgetTemplate[] {
+  return [...templates].sort(
+    (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
   );
 }
 

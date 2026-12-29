@@ -1,5 +1,8 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
+
 import {
   catchUpImpact,
   catchUpPlan,
@@ -7,43 +10,14 @@ import {
   updatesFor,
 } from "./catch-up-plan";
 
-function expense(
+const expense = (
   id: string,
   amount: number,
   overrides: Partial<BudgetLine> = {},
-): BudgetLine {
-  return {
-    id,
-    budgetId: "b",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: id,
-    amount,
-    kind: "expense",
-    recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-11-01T00:00:00.000Z",
-    updatedAt: "2026-11-01T00:00:00.000Z",
-    ...overrides,
-  };
-}
+) => budgetLine({ id, budgetId: "b", name: id, amount, ...overrides });
 
-function spent(budgetLineId: string, amount: number): Transaction {
-  return {
-    id: `${budgetLineId}-${amount}`,
-    budgetId: "b",
-    budgetLineId,
-    name: "t",
-    amount,
-    kind: "expense",
-    transactionDate: "2026-11-05T10:00:00.000Z",
-    checkedAt: null,
-    createdAt: "2026-11-05T10:00:00.000Z",
-    updatedAt: "2026-11-05T10:00:00.000Z",
-  };
-}
+const spent = (budgetLineId: string, amount: number) =>
+  movement({ id: `${budgetLineId}-${amount}`, budgetLineId, amount });
 
 const salary: BudgetLine = { ...expense("salaire", 3000), kind: "income" };
 
@@ -152,7 +126,7 @@ describe("catchUpPlan", () => {
   });
 });
 
-describe("catchUpPlan with a separated prévision (PUL-389)", () => {
+describe("catchUpPlan with a separated prévision", () => {
   it("ignores an overrun on a separated account: nothing to take back", () => {
     const plan = catchUpPlan(
       {

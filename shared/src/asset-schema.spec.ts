@@ -15,6 +15,7 @@ import {
   budgetWithDetailsSchema,
   templateLinesResponseSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const CATEGORY_ID = '550e8400-e29b-41d4-a716-446655440001';
 const ASSET_ID = '550e8400-e29b-41d4-a716-446655440002';
@@ -30,12 +31,12 @@ const validCreate = {
 
 describe('assetCreateSchema', () => {
   it('should reject an unknown key (strict contract)', () => {
-    const result = assetCreateSchema.safeParse({
-      ...validCreate,
-      color: 'red',
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(assetCreateSchema, {
+        ...validCreate,
+        color: 'red',
+      }),
+    ).toEqual(['unrecognized_keys color']);
   });
 
   it('should default inPulpe to false', () => {
@@ -51,39 +52,42 @@ describe('assetCreateSchema', () => {
   });
 
   it('should reject a currency outside CHF and EUR', () => {
-    const result = assetCreateSchema.safeParse({
-      ...validCreate,
-      currency: 'USD',
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(assetCreateSchema, {
+        ...validCreate,
+        currency: 'USD',
+      }),
+    ).toEqual(['currency invalid_value']);
   });
 
   it('should reject a whitespace-only name and one past 100 characters', () => {
     expect(
-      assetCreateSchema.safeParse({ ...validCreate, name: '   ' }).success,
-    ).toBe(false);
+      refusals(assetCreateSchema, { ...validCreate, name: '   ' }),
+    ).toEqual(['name too_small']);
     expect(
-      assetCreateSchema.safeParse({ ...validCreate, name: 'a'.repeat(101) })
-        .success,
-    ).toBe(false);
+      refusals(assetCreateSchema, { ...validCreate, name: 'a'.repeat(101) }),
+    ).toEqual(['name too_big']);
   });
 
   it('should require the first value', () => {
     const { value: _value, ...withoutValue } = validCreate;
 
-    expect(assetCreateSchema.safeParse(withoutValue).success).toBe(false);
+    expect(refusals(assetCreateSchema, withoutValue)).toEqual([
+      'value invalid_type',
+    ]);
   });
 });
 
 describe('assetUpdateSchema', () => {
   it('should refuse to change the currency or the direction after creation', () => {
-    expect(assetUpdateSchema.safeParse({ currency: 'EUR' }).success).toBe(
-      false,
-    );
-    expect(assetUpdateSchema.safeParse({ direction: 'owe' }).success).toBe(
-      false,
-    );
+    expect(refusals(assetUpdateSchema, { currency: 'EUR' })).toEqual([
+      'unrecognized_keys currency',
+      'custom Au moins un champ à modifier est requis.',
+    ]);
+    expect(refusals(assetUpdateSchema, { direction: 'owe' })).toEqual([
+      'unrecognized_keys direction',
+      'custom Au moins un champ à modifier est requis.',
+    ]);
   });
 
   it('should accept a partial patch', () => {
@@ -91,26 +95,30 @@ describe('assetUpdateSchema', () => {
   });
 
   it('should reject an empty patch', () => {
-    expect(assetUpdateSchema.safeParse({}).success).toBe(false);
+    expect(refusals(assetUpdateSchema, {})).toEqual([
+      'custom Au moins un champ à modifier est requis.',
+    ]);
   });
 });
 
 describe('assetSnapshotsCreateSchema', () => {
   it('should reject an empty batch', () => {
-    expect(assetSnapshotsCreateSchema.safeParse({ items: [] }).success).toBe(
-      false,
-    );
+    expect(refusals(assetSnapshotsCreateSchema, { items: [] })).toEqual([
+      'items too_small',
+    ]);
   });
 
   it('should reject the same asset twice in one batch', () => {
-    const result = assetSnapshotsCreateSchema.safeParse({
-      items: [
-        { assetId: ASSET_ID, value: 1 },
-        { assetId: ASSET_ID, value: 2 },
-      ],
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(assetSnapshotsCreateSchema, {
+        items: [
+          { assetId: ASSET_ID, value: 1 },
+          { assetId: ASSET_ID, value: 2 },
+        ],
+      }),
+    ).toEqual([
+      'items custom Un avoir ne peut apparaître qu’une fois dans le lot.',
+    ]);
   });
 
   it('should accept two distinct assets', () => {
@@ -128,8 +136,8 @@ describe('assetSnapshotsCreateSchema', () => {
 describe('assetCategoryCreateSchema', () => {
   it('should reject a name past 30 characters after trim', () => {
     expect(
-      assetCategoryCreateSchema.safeParse({ name: 'a'.repeat(31) }).success,
-    ).toBe(false);
+      refusals(assetCategoryCreateSchema, { name: 'a'.repeat(31) }),
+    ).toEqual(['name too_big']);
   });
 
   it('should trim before validating length', () => {
@@ -179,8 +187,8 @@ describe('asset link on read schemas', () => {
   });
 });
 
-describe('net worth read contract (PUL-377)', () => {
-  // CA1: Livret saisi à 10 000, Épargne mensuelle de 500 pointée depuis.
+describe('net worth read contract', () => {
+  // Livret saisi à 10 000, Épargne mensuelle de 500 pointée depuis.
   const livret = {
     id: '11111111-1111-4111-8111-111111111111',
     categoryId: '22222222-2222-4222-8222-222222222222',
@@ -218,7 +226,13 @@ describe('net worth read contract (PUL-377)', () => {
     expect(asset.suggestion).toBeNull();
   });
 
-  it('should still read for an installed app that knows no recordedValue (CA18)', () => {
+  it('should read an asset without the deprecated suggestion key', () => {
+    const { suggestion: _, ...withoutSuggestion } = livret;
+
+    expect(assetSchema.safeParse(withoutSuggestion).success).toBe(true);
+  });
+
+  it('should still read for an installed app that knows no recordedValue', () => {
     // The shape iOS 1.14.x and Android parse: no `recordedValue`, loose object.
     const installedAssetSchema = assetSchema.omit({ recordedValue: true });
     const asset = installedAssetSchema.parse(livret);
@@ -228,7 +242,7 @@ describe('net worth read contract (PUL-377)', () => {
   });
 });
 
-describe('separated accounts read contract (PUL-389)', () => {
+describe('separated accounts read contract', () => {
   // What a v0.67.0 server sends: no flag, no rates, no sections.
   const olderPayload = {
     success: true,
@@ -268,15 +282,20 @@ describe('separated accounts read contract (PUL-389)', () => {
   });
 
   it('should read the rates and refuse a rate that is not positive', () => {
-    const withRates = (rates: unknown) =>
-      netWorthResponseSchema.safeParse({
-        ...olderPayload,
-        data: { ...olderPayload.data, rates },
-      });
+    const withRates = (rates: unknown) => ({
+      ...olderPayload,
+      data: { ...olderPayload.data, rates },
+    });
 
-    expect(withRates({ EUR: 0.95 }).data?.data.rates).toEqual({ EUR: 0.95 });
-    expect(withRates({ EUR: 0 }).success).toBe(false);
-    expect(withRates({ USD: 1.1 }).success).toBe(false);
+    expect(
+      netWorthResponseSchema.parse(withRates({ EUR: 0.95 })).data.rates,
+    ).toEqual({ EUR: 0.95 });
+    expect(refusals(netWorthResponseSchema, withRates({ EUR: 0 }))).toEqual([
+      'data.rates.EUR too_small',
+    ]);
+    expect(refusals(netWorthResponseSchema, withRates({ USD: 1.1 }))).toEqual([
+      'data.rates unrecognized_keys USD',
+    ]);
   });
 
   it('should read details, export and template lines without sections as none', () => {
@@ -306,7 +325,7 @@ describe('separated accounts read contract (PUL-389)', () => {
   });
 });
 
-describe('asset budget impact contract (PUL-390)', () => {
+describe('asset budget impact contract', () => {
   const october = { month: 10, year: 2026 };
   const november = { month: 11, year: 2026 };
   const ca1 = {
@@ -320,7 +339,7 @@ describe('asset budget impact contract (PUL-390)', () => {
     },
   };
 
-  it('should read the CA1 payload as is', () => {
+  it('should read the payload as is', () => {
     expect(assetBudgetImpactResponseSchema.parse(ca1)).toEqual(ca1);
   });
 
@@ -332,7 +351,7 @@ describe('asset budget impact contract (PUL-390)', () => {
     );
   });
 
-  it('should read the CA8 payload of an account without movement', () => {
+  it('should read the payload of an account without movement', () => {
     const ca8 = {
       success: true,
       data: {
@@ -348,14 +367,18 @@ describe('asset budget impact contract (PUL-390)', () => {
   });
 
   it('should refuse a negative count and a month out of range', () => {
-    const withData = (patch: object) =>
-      assetBudgetImpactResponseSchema.safeParse({
+    const reasons = (patch: object) =>
+      refusals(assetBudgetImpactResponseSchema, {
         ...ca1,
         data: { ...ca1.data, ...patch },
-      }).success;
+      });
 
-    expect(withData({ movementCount: -1 })).toBe(false);
-    expect(withData({ firstMonth: { month: 13, year: 2026 } })).toBe(false);
+    expect(reasons({ movementCount: -1 })).toEqual([
+      'data.movementCount too_small',
+    ]);
+    expect(reasons({ firstMonth: { month: 13, year: 2026 } })).toEqual([
+      'data.firstMonth.month too_big',
+    ]);
   });
 
   it('should accept only true or false as the requested setting', () => {
@@ -366,15 +389,16 @@ describe('asset budget impact contract (PUL-390)', () => {
       assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'false' })
         .success,
     ).toBe(true);
-    expect(assetBudgetImpactQuerySchema.safeParse({}).success).toBe(false);
+    expect(refusals(assetBudgetImpactQuerySchema, {})).toEqual([
+      'separatedFromBudget invalid_value',
+    ]);
     expect(
-      assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'oui' })
-        .success,
-    ).toBe(false);
+      refusals(assetBudgetImpactQuerySchema, { separatedFromBudget: 'oui' }),
+    ).toEqual(['separatedFromBudget invalid_value']);
   });
 });
 
-describe('creation with « Son argent est sur » and the budget answer (PUL-388)', () => {
+describe('creation with « Son argent est sur » and the budget answer', () => {
   const separated = {
     ...validCreate,
     name: 'Chantier Dupont',
@@ -412,13 +436,11 @@ describe('creation with « Son argent est sur » and the budget answer (PUL-388)
 
   it('should refuse a holding account that is not a uuid and an answer that is not a boolean', () => {
     expect(
-      assetCreateSchema.safeParse({ ...separated, holdingAccountId: 'abc' })
-        .success,
-    ).toBe(false);
+      refusals(assetCreateSchema, { ...separated, holdingAccountId: 'abc' }),
+    ).toEqual(['holdingAccountId invalid_format']);
     expect(
-      assetCreateSchema.safeParse({ ...separated, fundedFromBudget: 'oui' })
-        .success,
-    ).toBe(false);
+      refusals(assetCreateSchema, { ...separated, fundedFromBudget: 'oui' }),
+    ).toEqual(['fundedFromBudget invalid_type']);
   });
 });
 
@@ -447,12 +469,11 @@ describe('holdingAccountId (« Son argent est sur »)', () => {
 
   it('should refuse a holding account that is not a uuid', () => {
     expect(
-      assetRecordSchema.safeParse({ ...record, holdingAccountId: 'abc' })
-        .success,
-    ).toBe(false);
-    expect(
-      assetUpdateSchema.safeParse({ holdingAccountId: 'abc' }).success,
-    ).toBe(false);
+      refusals(assetRecordSchema, { ...record, holdingAccountId: 'abc' }),
+    ).toEqual(['holdingAccountId invalid_format']);
+    expect(refusals(assetUpdateSchema, { holdingAccountId: 'abc' })).toEqual([
+      'holdingAccountId invalid_format',
+    ]);
   });
 
   it('should let a patch clear the link', () => {

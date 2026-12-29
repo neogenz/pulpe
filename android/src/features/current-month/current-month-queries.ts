@@ -2,6 +2,7 @@ import { getBudgetPeriodForDate, type SupportedCurrency } from "pulpe-shared";
 import { useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import {
   invalidateUserSettings,
   useUserSettings,
@@ -35,8 +36,6 @@ export interface CurrentMonthQuery {
   payDayOfMonth: number | null;
   refresh: () => Promise<void>;
 }
-
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 
 export function currentBudgetPeriod(
   payDayOfMonth: number | null,

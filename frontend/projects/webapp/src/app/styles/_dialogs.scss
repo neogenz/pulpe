@@ -5,17 +5,7 @@
 
 @use "@angular/material" as mat;
 
-// In responsive mode, the dialog can be full screen.
-// usage example:
-// const options: MatDialogConfig = {
-//   maxWidth: isHandset ? '100dvw' : '1024px',
-//   panelClass: 'full-screen-dialog',
-// };
-// if (isHandset) {
-//   options.minWidth = '100dvw';
-//   options.minHeight = '100dvh';
-// }
-// this.dialog.open(AddApplicationDialogComponent, options);
+// Opened with `dialogFrame()` from `@ui/dialogs/dialog-frame`.
 .full-screen-dialog {
   @include mat.dialog-overrides(
     (
@@ -26,6 +16,18 @@
   .mat-mdc-dialog-content {
     // device height - header height -actions height
     max-height: calc(100dvh - 68px);
+  }
+
+  // The content takes the height left, so the actions stay at the bottom of the phone.
+  .dialog-fills-phone {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    .mat-mdc-dialog-content {
+      flex: 1;
+      max-height: none;
+    }
   }
 }
 

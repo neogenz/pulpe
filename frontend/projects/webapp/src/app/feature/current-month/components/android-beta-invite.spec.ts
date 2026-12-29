@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockPostHogService } from '@app/testing/mock-posthog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 
@@ -32,11 +30,7 @@ describe('AndroidBetaInvite', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
     await TestBed.configureTestingModule({
       imports: [AndroidBetaInvite],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: PostHogService, useValue: postHog },
-      ],
+      providers: [{ provide: PostHogService, useValue: postHog }],
     }).compileComponents();
     if (wasDismissed) {
       TestBed.inject(StorageService).set(
@@ -83,7 +77,7 @@ describe('AndroidBetaInvite', () => {
 
     expect(find('android-beta-invite-section')).toBeNull();
     expect(
-      TestBed.inject(StorageService).get<boolean>(
+      TestBed.inject(StorageService).get(
         STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED,
       ),
     ).toBe(true);

@@ -1,7 +1,7 @@
 import { type Routes } from '@angular/router';
 import { ROUTES, PAGE_TITLES } from '@core/routing';
 
-export const legalRoutes: Routes = [
+export default [
   {
     path: ROUTES.LEGAL_TERMS,
     title: PAGE_TITLES.LEGAL_TERMS,
@@ -17,5 +17,4 @@ export const legalRoutes: Routes = [
     redirectTo: ROUTES.LEGAL_TERMS,
     pathMatch: 'full',
   },
-];
-export default legalRoutes;
+] satisfies Routes;

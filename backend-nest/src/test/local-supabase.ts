@@ -99,13 +99,19 @@ function parseSupabaseStatus(raw: string): SupabaseEnv {
   return { apiUrl, anonKey, serviceRoleKey };
 }
 
+let statusEnv: SupabaseEnv | null | undefined;
+
+/** Asks the CLI once for all the suites of a run. */
 function tryGetSupabaseEnv(): SupabaseEnv | null {
+  if (statusEnv !== undefined) return statusEnv;
   try {
-    const raw = runSupabase(['status', '--output', 'json']);
-    return parseSupabaseStatus(raw);
+    statusEnv = parseSupabaseStatus(
+      runSupabase(['status', '--output', 'json']),
+    );
   } catch {
-    return null;
+    statusEnv = null;
   }
+  return statusEnv;
 }
 
 function isLocalSupabaseUrl(value: string): boolean {

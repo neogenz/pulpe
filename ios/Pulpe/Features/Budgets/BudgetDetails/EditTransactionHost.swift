@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Hosts an operation's « Modifier » sheet on its own, for the accueil. The sheet is written
 /// against the budget feature's stores, so the host owns a coordinator and a projector exactly
-/// like the budget page does, and binds them to the app stores (rule 11): every mutation made
-/// here reaches the accueil, the list and the dashboard. The budget opens from the cache the
-/// accueil already primed.
+/// like the budget page does, and binds them to the app stores: every mutation made
+/// here reaches the accueil and the list. The budget opens from the cache the accueil already
+/// primed.
 ///
 /// A tapped row is always in the entry or the entry is absent: the accueil mirrors its
 /// own row changes into it (`CurrentMonthStore.applyLocalRowChange`).
@@ -13,7 +13,6 @@ struct EditTransactionHost: View {
     let transactionId: String
     @Environment(BudgetDetailsRouter.self) private var router
     @Environment(BudgetListStore.self) private var budgetListStore
-    @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(AssetStore.self) private var assetStore
@@ -76,7 +75,6 @@ struct EditTransactionHost: View {
         .task(id: budgetId) {
             coordinator.bind(
                 budgetListStore: budgetListStore,
-                dashboardStore: dashboardStore,
                 currentMonthStore: currentMonthStore,
                 savingsGoalStore: savingsGoalStore,
                 assetStore: assetStore

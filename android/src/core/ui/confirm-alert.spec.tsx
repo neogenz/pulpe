@@ -31,7 +31,6 @@ async function alertOf(
         message={
           "Ses 7 mouvements deviennent des imprévus.\nSeul novembre est concerné."
         }
-        note="Tu auras quelques secondes pour annuler."
         confirmLabel="Supprimer la prévision"
         isDestructive
         {...props}

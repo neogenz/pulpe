@@ -1,20 +1,15 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { computed, LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import type {
-  Asset,
-  AssetHistoryTransfer,
-  Budget,
-  BudgetDetailsResponse,
-} from 'pulpe-shared';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import type { Asset, AssetHistoryTransfer, Budget } from 'pulpe-shared';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMockBudget,
+  createMockBudgetLine,
+} from '@app/testing/mock-factories';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   buildAsset,
@@ -27,62 +22,46 @@ import {
   REVOLUT_TRANSFER,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
-import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
+import { injectNetWorthResource } from '@core/asset/net-worth';
+import { BudgetApi, type BudgetDetailsViewModel } from '@core/budget';
+import { CurrencyConverterService } from '@core/currency';
+import { MoneyCache } from '@core/cache/money-cache';
 import { UserSettingsStore } from '@core/user-settings';
+import { NetWorthStore } from '../services/net-worth-store';
 import {
   TransferFormDialog,
   type TransferFormDialogData,
 } from './transfer-form-dialog';
 
 const NOW = new Date('2026-11-12T09:00:00.000Z');
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const TRANSFER_ID = '00000000-0000-4000-8000-0000000000f9';
 const NOVEMBER_BUDGET_ID = '00000000-0000-4000-8000-000000000b11';
 
-const NOVEMBER_BUDGET: Budget = {
+const NOVEMBER_BUDGET = createMockBudget({
   id: NOVEMBER_BUDGET_ID,
   month: 11,
   year: 2026,
   description: 'Novembre 2026',
-  userId: 'user-1',
-  templateId: 'template-1',
   endingBalance: 3_000,
   rollover: 0,
-  createdAt: NOW.toISOString(),
-  updatedAt: NOW.toISOString(),
-};
+});
 
-const NOVEMBER_DETAILS: BudgetDetailsResponse = {
-  success: true,
-  data: {
-    budget: NOVEMBER_BUDGET,
-    budgetLines: [
-      {
-        id: 'line-income',
-        budgetId: NOVEMBER_BUDGET_ID,
-        templateLineId: null,
-        savingsGoalId: null,
-        name: 'Salaire',
-        amount: 6_000,
-        kind: 'income',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-        checkedAt: null,
-        accountId: COMPTE_COURANT.id,
-        assetId: null,
-        createdAt: NOW.toISOString(),
-        updatedAt: NOW.toISOString(),
-      },
-    ],
-    transactions: [],
-    separatedAccounts: [],
-    history: null,
-  },
+const NOVEMBER_DETAILS: BudgetDetailsViewModel = {
+  ...NOVEMBER_BUDGET,
+  budgetLines: [
+    createMockBudgetLine({
+      id: 'line-income',
+      budgetId: NOVEMBER_BUDGET_ID,
+      name: 'Salaire',
+      amount: 6_000,
+      kind: 'income',
+      accountId: COMPTE_COURANT.id,
+    }),
+  ],
+  transactions: [],
+  separatedAccounts: [],
 };
 
 const TWO_BUDGET_CHF_ACCOUNTS = [COMPTE_COURANT, REVOLUT_TRANSFER];
@@ -102,24 +81,32 @@ const stored = (
 
 describe('TransferFormDialog', () => {
   const close = vi.fn();
-  const save = vi.fn();
+  const store = {
+    addTransfer: vi.fn(),
+    addCrossSideTransfer: vi.fn(),
+    updateTransfer: vi.fn(),
+    removeTransfer: vi.fn(),
+  };
+  const openSnackBar = vi.fn();
+  const refused = new Error('refused');
+  /** Every write asked, whichever it is. */
+  const writes = () => Object.values(store).flatMap(({ mock }) => mock.calls);
   const getNetWorth$ = vi.fn();
   const getAllBudgets$ = vi.fn();
   const getBudgetWithDetails$ = vi.fn();
   const fetchRate = vi.fn();
   const convertWithMetadata = vi.fn();
-  const notifyStaleRate = vi.fn();
   const postHog = createMockPostHogService();
   const payDayOfMonth = signal(1);
-  let budgetCache = createMockDataCache();
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     TestBed.resetTestingModule();
     close.mockClear();
-    save.mockReset();
-    save.mockResolvedValue(true);
+    openSnackBar.mockReset();
+    for (const write of Object.values(store))
+      write.mockReset().mockResolvedValue(undefined);
     getNetWorth$.mockReset();
     getAllBudgets$.mockReset();
     getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
@@ -129,22 +116,23 @@ describe('TransferFormDialog', () => {
     fetchRate.mockResolvedValue({ rate: 0.94, cachedDate: '2026-11-12' });
     convertWithMetadata.mockReset();
     convertWithMetadata.mockImplementation(
-      async (amount: number, from: string, to: string) => ({
-        convertedAmount: Number((amount * 0.94).toFixed(2)),
-        metadata: {
-          originalAmount: amount,
-          originalCurrency: from,
-          targetCurrency: to,
-          exchangeRate: 0.94,
-        },
-        cachedDate: '2026-11-12',
-        fromFallback: false,
-      }),
+      async (amount: number, from: string, to: string) =>
+        from === to
+          ? { convertedAmount: amount, metadata: null }
+          : {
+              convertedAmount: Number((amount * 0.94).toFixed(2)),
+              metadata: {
+                originalAmount: amount,
+                originalCurrency: from,
+                targetCurrency: to,
+                exchangeRate: 0.94,
+              },
+              cachedDate: '2026-11-12',
+              fromFallback: false,
+            },
     );
-    notifyStaleRate.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
     payDayOfMonth.set(1);
-    budgetCache = createMockDataCache();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -162,25 +150,33 @@ describe('TransferFormDialog', () => {
     TestBed.configureTestingModule({
       imports: [TransferFormDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideNativeDateAdapter(),
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { ...data, save } satisfies TransferFormDialogData,
+          useValue: data satisfies TransferFormDialogData,
         },
+        {
+          provide: NetWorthStore,
+          useFactory: () => {
+            const netWorth = injectNetWorthResource();
+            return {
+              ...store,
+              netWorth,
+              assets: computed(() => netWorth.value()?.assets ?? []),
+            };
+          },
+        },
+        { provide: MatSnackBar, useValue: { open: openSnackBar } },
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
         {
           provide: BudgetApi,
           useValue: {
-            cache: budgetCache,
             getAllBudgets$,
             getBudgetWithDetails$,
           },
@@ -194,10 +190,6 @@ describe('TransferFormDialog', () => {
           },
         },
         {
-          provide: StaleRateNotifier,
-          useValue: { notify: notifyStaleRate },
-        },
-        {
           provide: UserSettingsStore,
           useValue: {
             currency: signal('CHF' as const),
@@ -209,7 +201,7 @@ describe('TransferFormDialog', () => {
     });
     const fixture = TestBed.createComponent(TransferFormDialog);
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   }
@@ -247,7 +239,7 @@ describe('TransferFormDialog', () => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -260,21 +252,21 @@ describe('TransferFormDialog', () => {
       .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
       .click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     document
       .querySelector<HTMLElement>(
         `[data-testid="transfer-${field}-option-${accountId}"]`,
       )!
       .click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
   async function swap(fixture: ComponentFixture<unknown>): Promise<void> {
     byTestId(fixture, 'transfer-swap-button')!.click();
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -298,7 +290,7 @@ describe('TransferFormDialog', () => {
   }
 
   describe('noting a transfer', () => {
-    it('CA2: starts on the account, prefills « Vers » when only one other account exists, announces the figures and sends without a date', async () => {
+    it('starts on the account, prefills « Vers » when only one other account exists, announces the figures and sends without a date', async () => {
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -322,18 +314,15 @@ describe('TransferFormDialog', () => {
         'Revolut +600 200 → 800',
       ]);
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'create',
-        transfer: {
-          fromAssetId: COMPTE_COURANT.id,
-          toAssetId: REVOLUT_TRANSFER.id,
-          amount: 600,
-        },
+      expect(store.addTransfer).toHaveBeenCalledWith({
+        fromAssetId: COMPTE_COURANT.id,
+        toAssetId: REVOLUT_TRANSFER.id,
+        amount: 600,
       });
     });
 
     it('stays open with what was typed when the write is refused, and closes once it goes through', async () => {
-      save.mockResolvedValueOnce(false);
+      store.addTransfer.mockRejectedValueOnce(refused);
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -345,25 +334,25 @@ describe('TransferFormDialog', () => {
       fixture.detectChanges();
 
       expect(close).not.toHaveBeenCalled();
+      expect(openSnackBar).toHaveBeenCalledOnce();
 
       submit(fixture).click();
       await fixture.whenStable();
 
-      const write = {
-        kind: 'create',
-        transfer: {
-          fromAssetId: COMPTE_COURANT.id,
-          toAssetId: REVOLUT_TRANSFER.id,
-          amount: 600,
-        },
+      const transfer = {
+        fromAssetId: COMPTE_COURANT.id,
+        toAssetId: REVOLUT_TRANSFER.id,
+        amount: 600,
       };
-      expect(save.mock.calls).toEqual([[write], [write]]);
+      expect(store.addTransfer.mock.calls).toEqual([[transfer], [transfer]]);
       expect(close).toHaveBeenCalledWith();
     });
 
     it('shows « Noter le virement » disabled and writes once while the write is pending', async () => {
-      let answer!: (isSaved: boolean) => void;
-      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      let answer!: () => void;
+      store.addTransfer.mockReturnValueOnce(
+        new Promise<void>((resolve) => (answer = resolve)),
+      );
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -375,10 +364,10 @@ describe('TransferFormDialog', () => {
 
       expect(isDisabled(submit(fixture))).toBe(true);
       submit(fixture).click();
-      answer(true);
+      answer();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledOnce();
+      expect(writes()).toHaveLength(1);
       expect(close).toHaveBeenCalledOnce();
     });
 
@@ -394,10 +383,10 @@ describe('TransferFormDialog', () => {
       submit(fixture).click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledOnce();
+      expect(writes()).toHaveLength(1);
     });
 
-    it('CA4: offers both sides on creation without a side-restriction hint, and swaps when « De » takes the account of « Vers »', async () => {
+    it('offers both sides on creation without a side-restriction hint, and swaps when « De » takes the account of « Vers »', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
       expect(byTestId(fixture, 'transfer-hint')).toBeNull();
@@ -415,7 +404,7 @@ describe('TransferFormDialog', () => {
         .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
         .click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       const options = plain(
         document.querySelector('.cdk-overlay-container')?.textContent,
       );
@@ -425,7 +414,7 @@ describe('TransferFormDialog', () => {
       expect(options).toContain('Chantier Lyon');
     });
 
-    it('CA5: with no other account in the same currency, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
+    it('with no other account in the same currency, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id }, [
         COMPTE_COURANT,
         CHANTIER_LYON_TRANSFER,
@@ -437,7 +426,7 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('CA6: from a separated account, offers the other separated ones and announces both figures', async () => {
+    it('from a separated account, offers the other separated ones and announces both figures', async () => {
       const fixture = await render({ fromId: CHANTIER_DUPONT.id });
 
       await pick(fixture, 'to', CHANTIER_MARTIN.id);
@@ -448,7 +437,7 @@ describe('TransferFormDialog', () => {
       ]);
     });
 
-    it('CA7: from an account with no other in its currency, says so and offers nothing', async () => {
+    it('from an account with no other in its currency, says so and offers nothing', async () => {
       const fixture = await render({ fromId: CHANTIER_LYON_TRANSFER.id });
 
       expect(select(fixture, 'to')).toBe('Aucun compte possible');
@@ -456,7 +445,7 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('CA10: a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
+    it('a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -464,7 +453,7 @@ describe('TransferFormDialog', () => {
       await type(fixture, 'transfer-amount-input', '600');
       const tenth = new Date(2026, 10, 10);
       setDate(fixture, tenth);
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(effectLines(fixture)).toEqual([
@@ -472,18 +461,15 @@ describe('TransferFormDialog', () => {
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       ]);
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'create',
-        transfer: {
-          fromAssetId: COMPTE_COURANT.id,
-          toAssetId: REVOLUT_TRANSFER.id,
-          amount: 600,
-          transferredAt: tenth.toISOString(),
-        },
+      expect(store.addTransfer).toHaveBeenCalledWith({
+        fromAssetId: COMPTE_COURANT.id,
+        toAssetId: REVOLUT_TRANSFER.id,
+        amount: 600,
+        transferredAt: tenth.toISOString(),
       });
     });
 
-    it('CA10: the date cannot be after today', async () => {
+    it('the date cannot be after today', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
       expect(
@@ -539,19 +525,16 @@ describe('TransferFormDialog', () => {
       submit(fixture).click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledWith({
-        kind: 'createCrossSide',
-        transaction: {
-          id: expect.any(String),
-          budgetId: NOVEMBER_BUDGET_ID,
-          name: 'Versement 3ème pilier',
-          amount: 4500,
-          kind: 'expense',
-          accountId: COMPTE_COURANT.id,
-          assetId: CHANTIER_DUPONT.id,
-          transactionDate: NOW.toISOString(),
-          checkedAt: NOW.toISOString(),
-        },
+      expect(store.addCrossSideTransfer).toHaveBeenCalledWith({
+        id: expect.any(String),
+        budgetId: NOVEMBER_BUDGET_ID,
+        name: 'Versement 3ème pilier',
+        amount: 4500,
+        kind: 'expense',
+        accountId: COMPTE_COURANT.id,
+        assetId: CHANTIER_DUPONT.id,
+        transactionDate: NOW.toISOString(),
+        checkedAt: NOW.toISOString(),
       });
     });
 
@@ -618,25 +601,22 @@ describe('TransferFormDialog', () => {
 
       const past = new Date(2026, 10, 5);
       setDate(fixture, past);
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       submit(fixture).click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledWith({
-        kind: 'createCrossSide',
-        transaction: {
-          id: expect.any(String),
-          budgetId: NOVEMBER_BUDGET_ID,
-          name: "Virement d'Épargne projet",
-          amount: 2000,
-          kind: 'income',
-          accountId: COMPTE_COURANT.id,
-          assetId: epargne.id,
-          transactionDate: past.toISOString(),
-          checkedAt: past.toISOString(),
-        },
+      expect(store.addCrossSideTransfer).toHaveBeenCalledWith({
+        id: expect.any(String),
+        budgetId: NOVEMBER_BUDGET_ID,
+        name: "Virement d'Épargne projet",
+        amount: 2000,
+        kind: 'income',
+        accountId: COMPTE_COURANT.id,
+        assetId: epargne.id,
+        transactionDate: past.toISOString(),
+        checkedAt: past.toISOString(),
       });
     });
 
@@ -654,28 +634,63 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('converts EUR cross-side transfers to CHF and blocks when FX rate is unavailable', async () => {
-      const budgetEur = buildAsset({
-        id: '00000000-0000-4000-8000-0000000000e2',
-        name: 'Compte EUR',
-        currency: 'EUR',
-        separatedFromBudget: false,
-        latestValue: 2_000,
-        recordedValue: 2_000,
-        latestRecordedAt: '2026-11-01T10:00:00.000Z',
-      });
-      const fixture = await render({ fromId: budgetEur.id }, [
+    const budgetEur = buildAsset({
+      id: '00000000-0000-4000-8000-0000000000e2',
+      name: 'Compte EUR',
+      currency: 'EUR',
+      separatedFromBudget: false,
+      latestValue: 2_000,
+      recordedValue: 2_000,
+      latestRecordedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+    const renderEur = (others: (typeof CHANTIER_LYON_TRANSFER)[] = []) =>
+      render({ fromId: budgetEur.id }, [
         budgetEur,
         CHANTIER_LYON_TRANSFER,
+        ...others,
       ]);
+
+    it('should keep the submitted accounts while the rate loads', async () => {
+      const other = {
+        ...CHANTIER_LYON_TRANSFER,
+        id: '00000000-0000-4000-8000-0000000000e3',
+        name: 'Autre compte EUR',
+      };
+      const fixture = await renderEur([other]);
+      await pick(fixture, 'to', CHANTIER_LYON_TRANSFER.id);
+      await type(fixture, 'transfer-amount-input', '100');
+      let answerRate!: () => void;
+      convertWithMetadata.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerRate = () => resolve({ convertedAmount: 94, metadata: null });
+        }),
+      );
+
+      submit(fixture).click();
+      await pick(fixture, 'to', other.id);
+      answerRate();
+
+      await vi.waitFor(() =>
+        expect(store.addCrossSideTransfer).toHaveBeenCalledWith(
+          expect.objectContaining({
+            assetId: CHANTIER_LYON_TRANSFER.id,
+            accountId: budgetEur.id,
+            amount: 94,
+          }),
+        ),
+      );
+    });
+
+    it('converts EUR cross-side transfers to CHF and blocks when FX rate is unavailable', async () => {
+      const fixture = await renderEur();
       await type(fixture, 'transfer-amount-input', '100');
 
       submit(fixture).click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledWith({
-        kind: 'createCrossSide',
-        transaction: expect.objectContaining({
+      expect(store.addCrossSideTransfer).toHaveBeenCalledWith(
+        expect.objectContaining({
           budgetId: NOVEMBER_BUDGET_ID,
           amount: 94,
           kind: 'saving',
@@ -686,37 +701,39 @@ describe('TransferFormDialog', () => {
           targetCurrency: 'CHF',
           exchangeRate: 0.94,
         }),
-      });
+      );
+    });
+
+    it('stays open and writes nothing when the rate is refused at the moment of sending', async () => {
+      convertWithMetadata.mockRejectedValueOnce(new Error('offline'));
+      const fixture = await renderEur();
+      await type(fixture, 'transfer-amount-input', '100');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(writes()).toEqual([]);
+      expect(close).not.toHaveBeenCalled();
+      expect(text(fixture, 'transfer-fx-error')).toContain('EUR');
+      expect(isDisabled(submit(fixture))).toBe(false);
     });
 
     it('displays an explicit FX error and disables submit when EUR rate cannot be fetched', async () => {
       fetchRate.mockRejectedValue(new Error('offline'));
-      const budgetEur = buildAsset({
-        id: '00000000-0000-4000-8000-0000000000e3',
-        name: 'Compte EUR',
-        currency: 'EUR',
-        separatedFromBudget: false,
-        latestValue: 2_000,
-        recordedValue: 2_000,
-        latestRecordedAt: '2026-11-01T10:00:00.000Z',
-      });
-      const fixture = await render({ fromId: budgetEur.id }, [
-        budgetEur,
-        CHANTIER_LYON_TRANSFER,
-      ]);
+      const fixture = await renderEur();
       await type(fixture, 'transfer-amount-input', '100');
 
       expect(text(fixture, 'transfer-fx-error')).toContain('EUR');
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('previews the target month from the budget page cache entry, the same shape every reader of that key stores', async () => {
-      budgetCache.get.mockImplementation((key: string[]) =>
-        key[1] === 'details'
-          ? { data: toBudgetDetailsViewModel(NOVEMBER_DETAILS), fresh: true }
-          : null,
-      );
+    it('previews the target month from the entry the budget page cached', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
+      TestBed.inject(MoneyCache).set(
+        ['budget', 'details', NOVEMBER_BUDGET_ID],
+        NOVEMBER_DETAILS,
+      );
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '4500');
 
@@ -738,7 +755,7 @@ describe('TransferFormDialog', () => {
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '100');
       setDate(fixture, new Date(2026, 9, 28));
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(text(fixture, 'movement-effect-month')).toBe(
@@ -746,10 +763,9 @@ describe('TransferFormDialog', () => {
       );
       submit(fixture).click();
       await fixture.whenStable();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'createCrossSide',
-        transaction: expect.objectContaining({ budgetId: NOVEMBER_BUDGET_ID }),
-      });
+      expect(store.addCrossSideTransfer).toHaveBeenCalledWith(
+        expect.objectContaining({ budgetId: NOVEMBER_BUDGET_ID }),
+      );
     });
 
     it('says the budgets could not be read and reads them again on « Réessayer »', async () => {
@@ -766,7 +782,7 @@ describe('TransferFormDialog', () => {
 
       getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
       byTestId(fixture, 'transfer-budgets-retry-button')!.click();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'transfer-budgets-load-error')).toBeNull();
@@ -796,7 +812,7 @@ describe('TransferFormDialog', () => {
     });
 
     it('sends the same id again when the first write did not answer, so the transfer lands once', async () => {
-      save.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      store.addCrossSideTransfer.mockRejectedValueOnce(refused);
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '4500');
@@ -807,10 +823,8 @@ describe('TransferFormDialog', () => {
       submit(fixture).click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledTimes(2);
-      const ids = save.mock.calls.map(
-        ([write]) => (write as { transaction: { id: string } }).transaction.id,
-      );
+      expect(store.addCrossSideTransfer).toHaveBeenCalledTimes(2);
+      const ids = store.addCrossSideTransfer.mock.calls.map(([{ id }]) => id);
       expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
       expect(ids[1]).toBe(ids[0]);
     });
@@ -847,7 +861,7 @@ describe('TransferFormDialog', () => {
     });
 
     it('should be disabled while the write is pending', async () => {
-      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      store.addTransfer.mockReturnValueOnce(new Promise(() => undefined));
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
         TWO_BUDGET_CHF_ACCOUNTS,
@@ -945,7 +959,7 @@ describe('TransferFormDialog', () => {
       ...TRANSFER_ASSETS.slice(2),
     ];
 
-    it('CA8: opens filled, stays same-side with the side hint, announces the new amount and patches the amount only', async () => {
+    it('opens filled, stays same-side with the side hint, announces the new amount and patches the amount only', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
 
       expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
@@ -968,10 +982,8 @@ describe('TransferFormDialog', () => {
         'Revolut +100 800 → 900',
       ]);
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'update',
-        id: TRANSFER_ID,
-        updates: { amount: 700 },
+      expect(store.updateTransfer).toHaveBeenCalledWith(TRANSFER_ID, {
+        amount: 700,
       });
     });
 
@@ -1001,7 +1013,7 @@ describe('TransferFormDialog', () => {
 
       submit(fixture).click();
 
-      expect(save).not.toHaveBeenCalled();
+      expect(writes()).toEqual([]);
       expect(close).toHaveBeenCalledWith();
     });
 
@@ -1016,10 +1028,8 @@ describe('TransferFormDialog', () => {
       expect(select(fixture, 'from')).toBe('Livret');
       expect(select(fixture, 'to')).toBe('Revolut');
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'update',
-        id: TRANSFER_ID,
-        updates: { fromAssetId: 'e1' },
+      expect(store.updateTransfer).toHaveBeenCalledWith(TRANSFER_ID, {
+        fromAssetId: 'e1',
       });
     });
 
@@ -1033,14 +1043,12 @@ describe('TransferFormDialog', () => {
       setDate(fixture, NOW);
       submit(fixture).click();
 
-      expect(save).toHaveBeenCalledWith({
-        kind: 'update',
-        id: TRANSFER_ID,
-        updates: { transferredAt: null },
+      expect(store.updateTransfer).toHaveBeenCalledWith(TRANSFER_ID, {
+        transferredAt: null,
       });
     });
 
-    it('CA9: deleting asks first, with both accounts coming back, then deletes', async () => {
+    it('deleting asks first, with both accounts coming back, then deletes', async () => {
       const fixture = await render({ transfer: stored({ amount: 700 }) }, [
         { ...COMPTE_COURANT, latestValue: 4_300 },
         { ...REVOLUT_TRANSFER, latestValue: 900 },
@@ -1058,12 +1066,14 @@ describe('TransferFormDialog', () => {
       ]);
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
-      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+      expect(store.removeTransfer).toHaveBeenCalledWith(TRANSFER_ID);
     });
 
     it('cannot be left, even by an untouched submit, while the write is pending, and can again once it is refused', async () => {
-      let answer!: (isSaved: boolean) => void;
-      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      let refuse!: (error: Error) => void;
+      store.updateTransfer.mockReturnValueOnce(
+        new Promise((_, reject) => (refuse = reject)),
+      );
       const fixture = await render(
         { transfer: stored(), isFullScreen: true },
         afterTransfer,
@@ -1085,7 +1095,7 @@ describe('TransferFormDialog', () => {
       );
       expect(isDisabled(byTestId(fixture, 'transfer-close-button'))).toBe(true);
 
-      answer(false);
+      refuse(refused);
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1095,7 +1105,7 @@ describe('TransferFormDialog', () => {
     });
 
     it('stays on the delete confirmation while the deletion is pending', async () => {
-      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      store.removeTransfer.mockReturnValueOnce(new Promise(() => undefined));
       const fixture = await render({ transfer: stored() }, afterTransfer);
       byTestId(fixture, 'transfer-delete-button')!.click();
       fixture.detectChanges();
@@ -1111,7 +1121,7 @@ describe('TransferFormDialog', () => {
     });
 
     it('does not open the delete confirmation while an edit is pending', async () => {
-      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      store.updateTransfer.mockReturnValueOnce(new Promise(() => undefined));
       const fixture = await render({ transfer: stored() }, afterTransfer);
       await type(fixture, 'transfer-amount-input', '700');
 
@@ -1126,7 +1136,7 @@ describe('TransferFormDialog', () => {
     });
 
     it('stays on the delete confirmation once the deletion is refused, and deletes on the next press', async () => {
-      save.mockResolvedValueOnce(false);
+      store.removeTransfer.mockRejectedValueOnce(refused);
       const fixture = await render({ transfer: stored() }, afterTransfer);
       const dialogRef = TestBed.inject(MatDialogRef);
       byTestId(fixture, 'transfer-delete-button')!.click();
@@ -1148,11 +1158,8 @@ describe('TransferFormDialog', () => {
       confirm.click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledTimes(2);
-      expect(save).toHaveBeenLastCalledWith({
-        kind: 'delete',
-        id: TRANSFER_ID,
-      });
+      expect(store.removeTransfer).toHaveBeenCalledTimes(2);
+      expect(store.removeTransfer).toHaveBeenLastCalledWith(TRANSFER_ID);
     });
 
     it('deletes once when the confirmation is pressed again as the sheet closes', async () => {
@@ -1168,8 +1175,8 @@ describe('TransferFormDialog', () => {
       confirm.click();
       await fixture.whenStable();
 
-      expect(save).toHaveBeenCalledOnce();
-      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+      expect(writes()).toHaveLength(1);
+      expect(store.removeTransfer).toHaveBeenCalledWith(TRANSFER_ID);
     });
 
     it('moves the focus to the confirm button, then back to the delete button', async () => {
@@ -1229,10 +1236,8 @@ describe('TransferFormDialog', () => {
       expect(byTestId(fixture, 'transfer-delete-button')).not.toBeNull();
       await type(fixture, 'transfer-amount-input', '700');
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'update',
-        id: TRANSFER_ID,
-        updates: { amount: 700 },
+      expect(store.updateTransfer).toHaveBeenCalledWith(TRANSFER_ID, {
+        amount: 700,
       });
     });
   });
@@ -1254,7 +1259,7 @@ describe('TransferFormDialog', () => {
       ...TRANSFER_ASSETS.slice(1),
     ];
 
-    it('CA14: is titled by its label, edits the amount only and announces both accounts', async () => {
+    it('is titled by its label, edits the amount only and announces both accounts', async () => {
       const fixture = await render({ transfer: line }, accounts);
 
       expect(text(fixture, 'transfer-title')).toBe(
@@ -1276,14 +1281,12 @@ describe('TransferFormDialog', () => {
         'Chantier Martin +500 3’000 → 3’500',
       ]);
       submit(fixture).click();
-      expect(save).toHaveBeenCalledWith({
-        kind: 'update',
-        id: TRANSFER_ID,
-        updates: { amount: 3500 },
+      expect(store.updateTransfer).toHaveBeenCalledWith(TRANSFER_ID, {
+        amount: 3500,
       });
     });
 
-    it('CA15: « Supprimer la ligne » asks « Supprimer cette ligne ? » with the accounts going back', async () => {
+    it('« Supprimer la ligne » asks « Supprimer cette ligne ? » with the accounts going back', async () => {
       const fixture = await render({ transfer: line }, accounts);
 
       expect(text(fixture, 'transfer-delete-button')).toBe(

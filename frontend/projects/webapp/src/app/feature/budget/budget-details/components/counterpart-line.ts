@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { LinkedCounterpart } from '../view-models/table-items.view-model';
@@ -6,7 +6,6 @@ import type { LinkedCounterpart } from '../view-models/table-items.view-model';
 @Component({
   selector: 'pulpe-counterpart-line',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'inline-flex items-center gap-1 min-w-0 text-on-surface-variant',
     'data-testid': 'counterpart-line',

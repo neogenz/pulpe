@@ -1,29 +1,21 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { RecordAssetSnapshotsUseCase } from './record-asset-snapshots.use-case';
+import { anAsset } from '@/test/builders';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
-const account: Asset = {
+const account: Asset = anAsset({
   id: 'own-1',
   categoryId: 'cat-1',
   name: 'Compte UBS',
-  currency: 'CHF',
-  direction: 'own',
   inPulpe: true,
-  separatedFromBudget: false,
-  archivedAt: null,
-};
+});
 const leasing: Asset = {
   ...account,
   id: 'owe-1',
@@ -32,17 +24,20 @@ const leasing: Asset = {
 };
 
 describe('RecordAssetSnapshotsUseCase', () => {
-  let repo: { findAll: jest.Mock; insertSnapshots: jest.Mock };
+  let repo: {
+    findAll: ReturnType<typeof mock>;
+    insertSnapshots: ReturnType<typeof mock>;
+  };
   let useCase: RecordAssetSnapshotsUseCase;
 
   beforeEach(() => {
     repo = {
-      findAll: jest.fn(async () => [account, leasing]),
-      insertSnapshots: jest.fn(async () => '2026-11-03T10:00:00.000Z'),
+      findAll: mock(async () => [account, leasing]),
+      insertSnapshots: mock(async () => '2026-11-03T10:00:00.000Z'),
     };
     useCase = new RecordAssetSnapshotsUseCase(
-      repo as unknown as AssetRepositoryPort,
-      { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), trace: jest.fn() },
+      repo as unknown as SupabaseAssetRepository,
+      createMockPinoLogger(),
     );
   });
 
@@ -87,9 +82,8 @@ describe('RecordAssetSnapshotsUseCase', () => {
       user,
     );
 
-    await expect(result).rejects.toBeInstanceOf(BusinessException);
     await expect(result).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_VALUE_INVALID.code,
+      code: 'ERR_ASSET_VALUE_INVALID',
     });
     expect(repo.insertSnapshots).not.toHaveBeenCalled();
   });
@@ -106,7 +100,7 @@ describe('RecordAssetSnapshotsUseCase', () => {
     );
 
     await expect(result).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(repo.insertSnapshots).not.toHaveBeenCalled();
   });

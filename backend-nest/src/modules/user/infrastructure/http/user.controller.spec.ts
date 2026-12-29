@@ -3,9 +3,9 @@ import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { UserController } from './user.controller';
 import type { GetUserProfileUseCase } from '../../application/get-user-profile.use-case';
 import type { UpdateUserProfileUseCase } from '../../application/update-user-profile.use-case';
-import type { GetUserSettingsUseCase } from '../../application/get-user-settings.use-case';
 import type { UpdateUserSettingsUseCase } from '../../application/update-user-settings.use-case';
 import type { ScheduleAccountDeletionUseCase } from '../../application/schedule-account-deletion.use-case';
+import type { SupabaseUserRepository } from '../persistence/supabase-user.repository';
 
 function buildController() {
   const getProfile = {
@@ -24,8 +24,8 @@ function buildController() {
       lastName: 'Doe',
     })),
   };
-  const getSettings = {
-    execute: mock(async () => ({
+  const users = {
+    findSettings: mock(async () => ({
       payDayOfMonth: 15,
       currency: 'EUR' as const,
       showCurrencySelector: true,
@@ -42,25 +42,21 @@ function buildController() {
     })),
   };
   const scheduleDeletion = {
-    execute: mock(async () => ({
-      scheduledDeletionAt: '2026-05-08T12:00:00.000Z',
-      alreadyScheduled: false,
-    })),
+    execute: mock(async () => '2026-05-08T12:00:00.000Z'),
   };
 
   const controller = new UserController(
     getProfile as unknown as GetUserProfileUseCase,
     updateProfile as unknown as UpdateUserProfileUseCase,
-    getSettings as unknown as GetUserSettingsUseCase,
     updateSettings as unknown as UpdateUserSettingsUseCase,
     scheduleDeletion as unknown as ScheduleAccountDeletionUseCase,
+    users as unknown as SupabaseUserRepository,
   );
 
   return {
     controller,
     getProfile,
     updateProfile,
-    getSettings,
     updateSettings,
     scheduleDeletion,
   };
@@ -153,30 +149,16 @@ describe('UserController (HTTP wiring)', () => {
   });
 
   describe('DELETE /users/account', () => {
-    it('returns the not-yet-scheduled French message when alreadyScheduled=false', async () => {
+    it('answers the date of the deletion', async () => {
       const response = await helpers.controller.deleteAccount(
         createMockAuthenticatedUser(),
       );
 
-      expect(response.success).toBe(true);
-      expect(response.message).toBe('Ton compte sera supprimé dans 3 jours');
-      expect(response.scheduledDeletionAt).toBe('2026-05-08T12:00:00.000Z');
-    });
-
-    it('returns the already-scheduled French message when alreadyScheduled=true', async () => {
-      helpers.scheduleDeletion.execute = mock(async () => ({
-        scheduledDeletionAt: '2026-04-01T00:00:00.000Z',
-        alreadyScheduled: true,
-      }));
-
-      const response = await helpers.controller.deleteAccount(
-        createMockAuthenticatedUser(),
-      );
-
-      expect(response.message).toBe(
-        'Ton compte est déjà programmé pour suppression',
-      );
-      expect(response.scheduledDeletionAt).toBe('2026-04-01T00:00:00.000Z');
+      expect(response).toEqual({
+        success: true,
+        message: 'Ton compte sera supprimé dans 3 jours',
+        scheduledDeletionAt: '2026-05-08T12:00:00.000Z',
+      });
     });
   });
 });

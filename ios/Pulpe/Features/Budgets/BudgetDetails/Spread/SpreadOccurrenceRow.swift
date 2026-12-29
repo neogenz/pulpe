@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PUL-17 — one occurrence row in the "Dépense lissée" timeline.
+/// One occurrence row in the "Dépense lissée" timeline.
 ///
 /// Month label + amount, OR — when the month has real sub-transactions
 /// (`transactionCount > 0`) — the realized composite "consommé / prévu barré"

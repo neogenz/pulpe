@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// State of one "Comparer avec mes comptes" presentation (PUL-351). Owned by
+/// State of one "Comparer avec mes comptes" presentation. Owned by
 /// `ReconcileAccountsSheet` through `@State`: closing it by hand discards every account typed
 /// here, only a sheet lost to a lock hands its `draft` to the next one. Foundation-only so
 /// its rules run without UIKit.
@@ -42,7 +42,7 @@ final class ReconcileAccountsFlow {
     private(set) var step = Step.accounts
 
     /// What finishing writes to « Mon patrimoine »: the accounts I finish with are the ones
-    /// followed, with no balance (PUL-391 CA9). The twin of the web `planAccountLinks`.
+    /// followed, with no balance. The twin of the web `planAccountLinks`.
     struct LinkPlan: Equatable {
         /// Accounts picked here that were not followed yet.
         var links: [String] = []
@@ -69,7 +69,7 @@ final class ReconcileAccountsFlow {
     /// « Mon patrimoine » off or unread.
     private(set) var separatedAccounts: [Asset]
     /// What the user chose by hand in « Choisir » or « Oui, le retirer », per account: it wins over the rows
-    /// until the account holding it starts or stops being compared (PUL-388).
+    /// until the account holding it starts or stops being compared.
     private var manualChoice: [String: Bool] = [:]
     /// The accounts compared at the last change, to see which ones entered or left.
     @ObservationIgnored private var comparedHolders: Set<String> = []
@@ -82,7 +82,7 @@ final class ReconcileAccountsFlow {
     }
     /// The year of the compared month: an earlier month of another year says its year.
     @ObservationIgnored let comparedYear: Int?
-    /// What is left to point on the separated accounts before the compared month, newest first (PUL-388).
+    /// What is left to point on the separated accounts before the compared month, newest first.
     private(set) var earlier: [EarlierSeparatedMonth] = []
 
     init(
@@ -425,8 +425,8 @@ final class ReconcileAccountsFlow {
 }
 
 extension ReconcileAccountsFlow {
-    /// The ones chosen in this comparison: those held on an account compared by a row with a valid amount
-    /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
+    /// The ones chosen in this comparison: those held on an account compared by a row with a valid amount,
+    /// unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else.
     var chosenSeparatedIds: Set<String> {
         let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
         return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })

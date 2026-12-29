@@ -24,7 +24,7 @@ export class BudgetDetailsPage {
   }
 
   /**
-   * PUL-329 v2 — annoncer un retrait, c'est créer une prévision `income` dont
+   * Annoncer un retrait, c'est créer une prévision `income` dont
    * l'origine est un objectif. L'objectif se choisit après le montant : c'est
    * lui que l'aperçu de projection retranche.
    */
@@ -119,7 +119,7 @@ export class BudgetDetailsPage {
     return this.page.getByTestId('edit-transaction-source-broken');
   }
 
-  async goto(budgetId = 'test-budget-123'): Promise<void> {
+  async goto(budgetId: string): Promise<void> {
     // Navigate and wait for the API response to ensure data is loaded
     await Promise.all([
       this.page.waitForResponse(
@@ -136,57 +136,13 @@ export class BudgetDetailsPage {
     await expect(this.page.getByTestId('budget-detail-page')).toBeVisible();
   }
 
+  /** The switch only shows on a wide screen; a phone always shows cards. */
   async switchToTableView(): Promise<void> {
-    const tableChip = this.page.getByTestId('table-mode-chip');
-    // Only click if visible (desktop view has the toggle, mobile doesn't)
-    if (await tableChip.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await tableChip.click();
-      // Wait for the table to be visible
-      await expect(this.page.locator('table[mat-table]')).toBeVisible();
-    }
-  }
-
-  async expectBudgetLineVisible(lineName: string): Promise<void> {
-    await expect(
-      this.page.getByTestId(`budget-line-${lineName}`),
-    ).toBeVisible();
-  }
-
-  async clickDeleteBudgetLine(lineName: string): Promise<void> {
-    // Find the row with the budget line
-    const row = this.page.getByTestId(`budget-line-${lineName}`);
-
-    // The delete action is inside a menu - first open the menu
-    const menuButton = row.locator('[data-testid^="actions-menu-"]');
-    await menuButton.click();
-
-    // Then click the delete menu item
-    const deleteMenuItem = this.page
-      .locator('button[mat-menu-item]')
-      .filter({ hasText: 'Supprimer' });
-    await deleteMenuItem.click();
-  }
-
-  async clickEditBudgetLine(lineName: string): Promise<void> {
-    // Find the row with the budget line
-    const row = this.page.getByTestId(`budget-line-${lineName}`);
-
-    // The edit action is inside a menu - first open the menu
-    const menuButton = row.locator('[data-testid^="actions-menu-"]');
-    await menuButton.click();
-
-    // Then click the edit menu item
-    const editMenuItem = this.page
-      .locator('button[mat-menu-item]')
-      .filter({ hasText: 'Modifier' });
-    await editMenuItem.click();
+    await this.page.getByTestId('table-mode-chip').click();
+    await expect(this.page.locator('table[mat-table]')).toBeVisible();
   }
 
   async confirmDelete(): Promise<void> {
     await this.page.getByTestId('confirmation-confirm-button').click();
-  }
-
-  async cancelDelete(): Promise<void> {
-    await this.page.getByTestId('confirmation-cancel-button').click();
   }
 }

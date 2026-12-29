@@ -7,8 +7,8 @@ import Testing
 struct SpreadOccurrencesViewModelTests {
     private func occurrence(month: Int) -> SpreadOccurrence {
         SpreadOccurrence(
-            budgetLineId: "l\(month)", budgetId: "b\(month)", month: month, year: 2026, name: "Vélo",
-            amount: 100, kind: .expense, checkedAt: nil, originalAmount: nil, consumed: 0, transactionCount: 0
+            budgetLineId: "l\(month)", month: month, year: 2026,
+            amount: 100, checkedAt: nil, consumed: 0, transactionCount: 0
         )
     }
 

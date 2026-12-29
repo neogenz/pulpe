@@ -4,6 +4,7 @@ import {
   type BudgetLine,
 } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import {
   COMPTE_COMMUN,
   DUPONT,
@@ -21,24 +22,15 @@ import {
 
 const BUDGET_ID = "3f1a9c2e-5b6d-4f8a-9c1e-2d3b4a5c6d7e";
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     id: "9a8b7c6d-5e4f-4a3b-8c9d-0e1f2a3b4c5d",
     budgetId: BUDGET_ID,
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: "Loyer",
     amount: 1650,
-    kind: "expense",
     recurrence: "fixed",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 describe("buildBudgetLineCreate", () => {
   it("produces a payload the shared schema accepts", () => {
@@ -58,7 +50,7 @@ describe("buildBudgetLineCreate", () => {
     expect(payload).not.toHaveProperty("assetId");
   });
 
-  it("CA13 carries the counterpart once chosen", () => {
+  it("carries the counterpart once chosen", () => {
     const payload = buildBudgetLineCreate(
       {
         ...emptyBudgetLineDraft(),
@@ -140,10 +132,10 @@ describe("buildBudgetLineUpdate", () => {
   });
 });
 
-describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
+describe("buildBudgetLineUpdate counterpart", () => {
   const paid = line({ assetId: COMPTE_COMMUN });
 
-  it("CA14 sends no counterpart for an amount alone", () => {
+  it("sends no counterpart for an amount alone", () => {
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(paid), amount: 1700 },
       paid,
@@ -152,7 +144,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(payload).toEqual({ id: paid.id, amount: 1700 });
   });
 
-  it("CA9 states the kept counterpart when the nature changes", () => {
+  it("states the kept counterpart when the nature changes", () => {
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(paid), kind: "saving" },
       paid,
@@ -166,7 +158,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(budgetLineUpdateSchema.safeParse(payload).success).toBe(true);
   });
 
-  it("CA9 states the clearing when the nature changes and the link goes", () => {
+  it("states the clearing when the nature changes and the link goes", () => {
     const saving = line({ kind: "saving", assetId: LIVRET });
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(saving), kind: "income", assetId: null },
@@ -185,7 +177,7 @@ describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
     expect(payload).toEqual({ id: paid.id, assetId: null });
   });
 
-  it("CA13 never sends the origin of a Revenu that stays one", () => {
+  it("never sends the origin of a Revenu that stays one", () => {
     const income = line({ kind: "income", assetId: DUPONT });
     const payload = buildBudgetLineUpdate(
       { ...budgetLineDraftFrom(income), amount: 100, assetId: null },

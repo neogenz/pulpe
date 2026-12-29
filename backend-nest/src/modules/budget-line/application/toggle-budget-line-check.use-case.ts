@@ -1,13 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type {
   BudgetLine,
   BudgetLineAccess,
@@ -16,19 +13,15 @@ import type {
 @Injectable()
 export class ToggleBudgetLineCheckUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(ToggleBudgetLineCheckUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    @InjectPinoLogger(ToggleBudgetLineCheckUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(id: string, user: AuthenticatedUser): Promise<BudgetLine> {
     const access = await this.repo.validateAccess(id, user.id);
-    this.assertNotAFakeRealization(access, id, user.id);
+    this.assertNotAFakeRealization(access, id);
     const entity = await this.repo.toggleCheckRpc(id);
-
-    await this.cacheService.invalidateForUser(user.id);
 
     this.logger.info(
       {
@@ -65,7 +58,6 @@ export class ToggleBudgetLineCheckUseCase {
   private assertNotAFakeRealization(
     line: BudgetLineAccess,
     budgetLineId: string,
-    userId: string,
   ): void {
     if (!line.sourceSavingsGoalId || line.checkedAt) return;
 
@@ -75,12 +67,7 @@ export class ToggleBudgetLineCheckUseCase {
         reason:
           'a planned withdrawal is realized by creating its real income, not by checking it',
       },
-      {
-        operation: 'budgetLine.toggleCheck',
-        userId,
-        entityId: budgetLineId,
-        entityType: 'budget_line',
-      },
+      { operation: 'budgetLine.toggleCheck', entityId: budgetLineId },
     );
   }
 }

@@ -7,9 +7,6 @@ import { queryClient } from "@/core/query/query-client";
 import { isVaultKeyRejected } from "./key-rejection";
 import { lockVault, useVaultStore } from "./vault-store";
 
-// A leaf module, so `vault-store` can ask the same question without a cycle.
-export { isVaultKeyRejected } from "./key-rejection";
-
 /**
  * Relocks the vault the first time a read or a write comes back with a key the
  * server will not accept — the webapp's auth interceptor does the same on its

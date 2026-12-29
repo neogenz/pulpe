@@ -90,12 +90,12 @@ extension MovementSheet {
         }
     }
 
-    /// What the creation states as account: nothing until the field has shown (CA2).
+    /// What the creation states as account: nothing until the field has shown.
     private var createdAccountId: String?? {
         AccountLink.onCreate(lineId: selectedLineId, account: accountId, didPrefill: didPrefillAccount)
     }
 
-    /// Counterpart (`assetId`) on free non-income creation (PUL-396).
+    /// Counterpart (`assetId`) on free non-income creation.
     private var createdAssetId: String? {
         AccountLink.onCreateAsset(
             lineId: selectedLineId, kind: kind, asset: assetId, flagEnabled: featureFlags.isNetWorthEnabled
@@ -129,10 +129,7 @@ extension MovementSheet {
         error = nil
 
         do {
-            let isAlternateCurrency = EditTransactionLogic.shouldShowAlternateCurrency(
-                for: tx,
-                userCurrency: userSettingsStore.currency
-            )
+            let isAlternateCurrency = tx.isInAlternateCurrency(for: userSettingsStore.currency)
             let conversion = isAlternateCurrency
                 ? try await conversionService.convert(
                     amount: amount,

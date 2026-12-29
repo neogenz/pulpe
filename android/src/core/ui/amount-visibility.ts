@@ -21,20 +21,8 @@ export function toggleAmountVisibility(): void {
 
 /**
  * Read by the formatters, which are plain functions called mid-render and so
- * cannot subscribe to anything. Screens subscribe on their behalf — see
- * `useAmountMasking`.
+ * cannot subscribe to anything: `AmountMaskBoundary` remounts the screens.
  */
 export function areAmountsHidden(): boolean {
   return useAmountVisibility.getState().areAmountsHidden;
-}
-
-/**
- * **Every screen that prints an amount must call this.** The masking itself
- * lives in `amount-format.ts`, where one change covers every call site; what
- * it cannot do from there is ask React to repaint. This hook is that
- * subscription, and a screen missing it keeps showing figures after the
- * toggle — the one failure mode of putting the mask at the bottom.
- */
-export function useAmountMasking(): void {
-  useAmountVisibility((state) => state.areAmountsHidden);
 }

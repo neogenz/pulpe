@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -10,20 +9,18 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics/posthog';
-import { CURRENCY_CONFIG } from '@core/currency';
-import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
-import { StepGuide } from '@ui/step-guide';
 import {
-  GUIDE_SAMPLE,
-  GUIDE_SCENES,
-  guideAction,
-  guideFigures,
-  type GuideOutcome,
+  ANALYTICS_EVENTS,
+  formatAmountNumber,
   type GuideSource,
-} from './reconcile-guide.model';
+  RECONCILE_GUIDE_SAMPLE,
+  RECONCILE_GUIDE_SCENES,
+  reconcileGuideFigures,
+  type ReconcileGuideOutcome,
+} from 'pulpe-shared';
+import { PostHogService } from '@core/analytics/posthog';
+import { UserSettingsStore } from '@core/user-settings';
+import { StepGuide } from '@ui/step-guide';
 import {
   GuideCardScene,
   GuideGapScene,
@@ -44,12 +41,11 @@ import {
     GuideCardScene,
   ],
   host: { 'data-testid': 'reconcile-guide' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-step-guide
       [(step)]="step"
       [count]="scenes.length"
-      [primaryLabel]="'currentMonth.reconcile.guide.' + action() | transloco"
+      [doneLabel]="'currentMonth.reconcile.guide.start' | transloco"
       [skipLabel]="'currentMonth.reconcile.guide.skip' | transloco"
       [description]="
         'currentMonth.reconcile.guide.scenes.' + scenes[step()] + '.example'
@@ -103,25 +99,24 @@ import {
 })
 export class ReconcileGuide implements OnInit {
   readonly source = input.required<GuideSource>();
-  readonly finished = output<GuideOutcome>();
+  readonly finished = output<ReconcileGuideOutcome>();
 
   readonly #postHog = inject(PostHogService);
   readonly #currency = inject(UserSettingsStore).currency;
-  #outcome: GuideOutcome | null = null;
+  #outcome: ReconcileGuideOutcome | null = null;
 
-  protected readonly scenes = GUIDE_SCENES;
+  protected readonly scenes = RECONCILE_GUIDE_SCENES;
   protected readonly step = signal(0);
-  protected readonly action = computed(() => guideAction(this.step()));
 
   /** Screen readers get each drawing as one sentence with its amounts. */
   protected readonly sceneParams = computed(() => {
-    const { numberLocale } = CURRENCY_CONFIG[this.#currency()];
-    const money = (value: number) => formatAmountNumber(value, numberLocale);
-    const figures = guideFigures(GUIDE_SAMPLE);
+    const money = (value: number) =>
+      formatAmountNumber(value, this.#currency());
+    const figures = reconcileGuideFigures(RECONCILE_GUIDE_SAMPLE);
     return {
-      start: money(GUIDE_SAMPLE.start),
-      essence: money(GUIDE_SAMPLE.essence),
-      restaurant: money(GUIDE_SAMPLE.restaurant),
+      start: money(RECONCILE_GUIDE_SAMPLE.start),
+      essence: money(RECONCILE_GUIDE_SAMPLE.essence),
+      restaurant: money(RECONCILE_GUIDE_SAMPLE.restaurant),
       afterEssence: money(figures.afterEssence),
       afterRestaurant: money(figures.afterRestaurant),
     };
@@ -139,12 +134,12 @@ export class ReconcileGuide implements OnInit {
     );
   }
 
-  protected finish(outcome: GuideOutcome): void {
+  protected finish(outcome: ReconcileGuideOutcome): void {
     this.#end(outcome);
     this.finished.emit(outcome);
   }
 
-  #end(outcome: GuideOutcome): void {
+  #end(outcome: ReconcileGuideOutcome): void {
     if (this.#outcome) return;
     this.#outcome = outcome;
     this.#postHog.captureEvent(

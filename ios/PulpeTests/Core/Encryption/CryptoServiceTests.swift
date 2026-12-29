@@ -9,9 +9,6 @@ struct CryptoServiceTests {
     /// Valid iteration count within bounds (uses minimum for faster tests)
     private let validIterations = CryptoService.minIterations
 
-    /// Test-only demo client key for validation tests
-    private static let demoClientKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
     // MARK: - deriveClientKey
 
     @Test func deriveClientKey_validInputs_returns64CharHex() async throws {
@@ -80,15 +77,6 @@ struct CryptoServiceTests {
         }
     }
 
-    @Test func deriveClientKey_iterationsAtMinimum_succeeds() async throws {
-        let key = try await sut.deriveClientKey(
-            pin: "1234",
-            saltHex: validSalt,
-            iterations: CryptoService.minIterations
-        )
-        #expect(key.count == 64)
-    }
-
     @Test func deriveClientKey_iterationsAboveMaximum_throwsInvalidIterations() async {
         await #expect(throws: CryptoServiceError.invalidIterations) {
             try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: CryptoService.maxIterations + 1)
@@ -105,92 +93,11 @@ struct CryptoServiceTests {
         #expect(key.count == 64)
     }
 
-    @Test func deriveClientKey_zeroIterations_throwsInvalidIterations() async {
-        await #expect(throws: CryptoServiceError.invalidIterations) {
-            try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: 0)
-        }
-    }
-
-    @Test func deriveClientKey_negativeIterations_throwsInvalidIterations() async {
-        await #expect(throws: CryptoServiceError.invalidIterations) {
-            try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: -1)
-        }
-    }
-
     @Test func deriveClientKey_typicalProductionIterations_succeeds() async throws {
         // 600k is the typical production value
         let productionIterations = 600_000
         let key = try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: productionIterations)
         #expect(key.count == 64)
-    }
-
-    // MARK: - isValidClientKeyHex
-
-    @Test func isValidClientKeyHex_valid64CharLowercaseHex_returnsTrue() async {
-        let hex = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
-        let result = await sut.isValidClientKeyHex(hex)
-        #expect(result == true)
-    }
-
-    @Test func isValidClientKeyHex_validMixedCaseHex_returnsTrue() async {
-        let hex = "AbCdEf0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789"
-        let result = await sut.isValidClientKeyHex(hex)
-        #expect(result == true)
-    }
-
-    @Test func isValidClientKeyHex_tooShort_returnsFalse() async {
-        let result = await sut.isValidClientKeyHex("abcdef")
-        #expect(result == false)
-    }
-
-    @Test func isValidClientKeyHex_tooLong_returnsFalse() async {
-        let hex = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567890"
-        let result = await sut.isValidClientKeyHex(hex)
-        #expect(result == false)
-    }
-
-    @Test func isValidClientKeyHex_empty_returnsFalse() async {
-        let result = await sut.isValidClientKeyHex("")
-        #expect(result == false)
-    }
-
-    @Test func isValidClientKeyHex_allZeros_returnsFalse() async {
-        let hex = String(repeating: "0", count: 64)
-        let result = await sut.isValidClientKeyHex(hex)
-        #expect(result == false)
-    }
-
-    @Test func isValidClientKeyHex_nonHexChars_returnsFalse() async {
-        let hex = "zzzzzz0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
-        let result = await sut.isValidClientKeyHex(hex)
-        #expect(result == false)
-    }
-
-    @Test func isValidClientKeyHex_demoClientKey_returnsTrue() async {
-        let result = await sut.isValidClientKeyHex(Self.demoClientKey)
-        #expect(result == true)
-    }
-
-    // MARK: - Performance (Manual Validation)
-
-    /// Validates real-world PBKDF2 performance with production iteration count.
-    /// Disabled by default - run manually to verify crypto performance on target devices.
-    /// Expected: ~200-500ms on modern iOS devices with 600k iterations.
-    @Test(.disabled("Manual performance validation - run locally when needed"))
-    func deriveClientKey_productionIterations_completesInReasonableTime() async throws {
-        let productionIterations = 600_000
-        let start = ContinuousClock().now
-
-        let key = try await sut.deriveClientKey(
-            pin: "1234",
-            saltHex: validSalt,
-            iterations: productionIterations
-        )
-
-        let elapsed = ContinuousClock().now - start
-
-        #expect(key.count == 64)
-        #expect(elapsed < .seconds(2), "PBKDF2 with \(productionIterations) iterations took \(elapsed), expected < 2s")
     }
 }
 

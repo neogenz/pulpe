@@ -1,21 +1,15 @@
-import {
-  computed,
-  provideZonelessChangeDetection,
-  signal,
-  type WritableSignal,
-} from '@angular/core';
+import { computed, signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type BudgetLine,
+  flattenSections,
   type SeparatedAccountMovements,
   type Transaction,
 } from 'pulpe-shared';
-import { flattenSections } from '@core/budget';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
@@ -26,8 +20,7 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { createBudgetLineTableItem } from '../../view-models/budget-item-data-builder';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import {
@@ -64,17 +57,8 @@ async function setup(
     amount: 234,
     tagIds,
   });
-  const item: BudgetLineTableItem = {
-    data: budgetLine,
-    metadata: {
-      itemType: 'budget_line',
-      cumulativeBalance: 0,
-      kindIcon: 'payments',
-      allocationLabel: 'Ajouter une dépense',
-      displayName: budgetLine.name,
-      ...metadataOverrides,
-    },
-  };
+  const item = createBudgetLineTableItem({ budgetLine, transactions: [] });
+  Object.assign(item.metadata, metadataOverrides);
   const data: BudgetDetailPanelData = {
     item,
     onAddTransaction: vi.fn(),
@@ -96,9 +80,6 @@ async function setup(
   await TestBed.configureTestingModule({
     imports: [BudgetDetailPanel],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close: vi.fn() } },
       { provide: Router, useValue: { navigate: vi.fn() } },
@@ -130,7 +111,7 @@ async function setup(
           savingsWithdrawalOriginLabel: signal('juillet 2026'),
           linkedAssets: signal(new Map()),
           savingsGoalNameById: signal(new Map()),
-          spreadOccurrenceViewModels: signal([]),
+          spreadOccurrenceItems: signal([]),
           spreadTracker: signal(null),
           isViewingCurrentPeriod: signal(false),
           isSpreadOccurrencesLoading: signal(false),
@@ -367,21 +348,15 @@ describe('BudgetDetailPanel transaction tags', () => {
     const transaction = fixture.componentInstance['allocatedTransactions']()[0];
 
     expect(transaction?.tagIds).toEqual(['tag-assurance', 'tag-bureau']);
-    const resolvedTagNames = fixture.componentInstance['tagNamesFor'](
-      transaction?.tagIds,
-    );
-    expect(resolvedTagNames).toEqual(['Assurance', 'Bureau']);
+    expect(
+      fixture.componentInstance['tagNamesFor'](transaction?.tagIds),
+    ).toEqual(['Assurance', 'Bureau']);
 
     const transactionRow = fixture.debugElement.query(
       By.css('[data-testid="detail-transaction-transaction-1"]'),
     );
     const indicator = transactionRow.query(By.directive(TagIndicator));
     expect(indicator).not.toBeNull();
-    setTestInput(
-      indicator.injector.get(TagIndicator).tagNames,
-      resolvedTagNames,
-    );
-    fixture.detectChanges();
 
     const pill: HTMLSpanElement | null =
       indicator.nativeElement.querySelector('span[aria-label]');
@@ -420,17 +395,8 @@ describe('BudgetDetailPanel forecast tags', () => {
     const indicator = fixture.debugElement.query(
       By.css('[data-testid="detail-forecast-tags"]'),
     );
-    const resolvedTagNames = fixture.componentInstance['tagNamesFor']([
-      'tag-assurance',
-      'tag-bureau',
-    ]);
 
     expect(indicator).not.toBeNull();
-    setTestInput(
-      indicator.injector.get(TagIndicator).tagNames,
-      resolvedTagNames,
-    );
-    fixture.detectChanges();
 
     const pill: HTMLSpanElement | null =
       indicator.nativeElement.querySelector('span[aria-label]');
@@ -440,11 +406,8 @@ describe('BudgetDetailPanel forecast tags', () => {
   });
 });
 
-// PUL-329 v2 — the panel is the surface that says where the money comes from.
+// The panel is the surface that says where the money comes from.
 // A deleted goal keeps its snapshot name, so the line survives it as history.
-// The assertions stop at the shared line being rendered: signal inputs do not
-// travel from a parent template in this test environment (hence `setTestInput`
-// above), so the two visual states belong to `savings-goal-source-line.spec.ts`.
 describe('BudgetDetailPanel announced withdrawal source', () => {
   const GOAL_NAME = "Fonds d'urgence";
 
@@ -460,6 +423,8 @@ describe('BudgetDetailPanel announced withdrawal source', () => {
     expect(source.nativeElement.getAttribute('data-testid')).toBe(
       'detail-panel-source-goal-line-1',
     );
+    expect(source.nativeElement.textContent).toContain('Pris sur');
+    expect(source.nativeElement.textContent).toContain(GOAL_NAME);
   });
 
   it('should keep showing the source once its goal is deleted', async () => {
@@ -468,9 +433,11 @@ describe('BudgetDetailPanel announced withdrawal source', () => {
       sourceSavingsGoalName: GOAL_NAME,
     });
 
-    expect(
-      fixture.debugElement.query(By.directive(SavingsGoalSourceLine)),
-    ).not.toBeNull();
+    const source = fixture.debugElement.query(
+      By.directive(SavingsGoalSourceLine),
+    );
+    expect(source.nativeElement.textContent).toContain('Objectif supprimé');
+    expect(source.nativeElement.textContent).toContain(GOAL_NAME);
   });
 
   it('should render no source line for a forecast without a source', async () => {

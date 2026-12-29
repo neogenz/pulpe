@@ -7,11 +7,9 @@ import Testing
 /// which is what the decoder actually has to swallow.
 @Suite("MCPConnectionsService contract", .serialized)
 struct MCPConnectionsServiceTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test
     func getAll_decodesBothModesFromTheRealPayload() async throws {
-        let recorder = MCPRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             let json = """
@@ -37,7 +35,7 @@ struct MCPConnectionsServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let connections = try await MCPConnectionsService(apiClient: makeAPIClient()).getAll()
+        let connections = try await MCPConnectionsService(apiClient: makeInterceptedAPIClient()).getAll()
 
         #expect(recorder.method == "GET")
         #expect(recorder.path == "/mcp/connections")
@@ -48,7 +46,7 @@ struct MCPConnectionsServiceTests {
 
     @Test
     func getActivity_sendsTheLimit_andDecodesMicrosecondTimestamps() async throws {
-        let recorder = MCPRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             let json = """
@@ -65,7 +63,7 @@ struct MCPConnectionsServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let activity = try await MCPConnectionsService(apiClient: makeAPIClient())
+        let activity = try await MCPConnectionsService(apiClient: makeInterceptedAPIClient())
             .getActivity(connectionId: "conn-1", limit: 50)
 
         #expect(recorder.method == "GET")
@@ -83,47 +81,16 @@ struct MCPConnectionsServiceTests {
 
     @Test
     func revoke_deletesTheConnection() async throws {
-        let recorder = MCPRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 204), Data())
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        try await MCPConnectionsService(apiClient: makeAPIClient()).revoke(connectionId: "conn-1")
+        try await MCPConnectionsService(apiClient: makeInterceptedAPIClient()).revoke(connectionId: "conn-1")
 
         #expect(recorder.method == "DELETE")
         #expect(recorder.path == "/mcp/connections/conn-1")
     }
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-}
-
-private final class MCPRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedMethod: String?
-    private var storedQuery: String?
-
-    func record(_ request: URLRequest) {
-        lock.withLock {
-            storedPath = request.url?.path
-            storedMethod = request.httpMethod
-            storedQuery = request.url?.query
-        }
-    }
-
-    var path: String? { lock.withLock { storedPath } }
-    var method: String? { lock.withLock { storedMethod } }
-    var query: String? { lock.withLock { storedQuery } }
 }

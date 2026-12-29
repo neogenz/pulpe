@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
 const DEFAULT_LIMIT = 12;
@@ -25,27 +26,21 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class ListMonthsTool implements McpTool<Args> {
+export class ListMonthsTool implements McpReadTool<Args> {
   readonly name = 'list_months';
   readonly title = 'Mois budgétés';
   readonly description =
     'Liste les mois budgétés du plus récent au plus ancien, avec leurs totaux (revenus, dépenses, épargne, report, disponible). Sert à situer un mois avant de le lire en détail.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly budgets: BudgetMonthReadPort,
-  ) {}
+  constructor(private readonly budgets: ReadBudgetMonthUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const months = await this.budgets.listMonths(args.limit ?? DEFAULT_LIMIT);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const months = await this.budgets.listMonths(
+      args.limit ?? DEFAULT_LIMIT,
+      user,
+    );
     if (months.length === 0) {
       return { text: 'Aucun mois budgété.' };
     }

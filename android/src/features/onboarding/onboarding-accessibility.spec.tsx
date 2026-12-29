@@ -14,9 +14,7 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: jest.fn() }),
 }));
 jest.mock("@/core/ui/confirm-alert", () => ({ ConfirmAlert: () => null }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/onboarding/onboarding-analytics", () => ({
   captureOnboardingAbandoned: jest.fn(),
   captureOnboardingPaused: jest.fn(),

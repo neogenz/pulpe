@@ -113,16 +113,12 @@ struct PinSetupFlowTests {
     private static let validSalt = String(repeating: "aa", count: 32)
     private static let validKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-    private func makeSUT(
-        mode: PinSetupMode,
-        hasRecoveryKey: Bool = false
-    ) -> PinSetupTestSUT {
+    private func makeSUT(mode: PinSetupMode) -> PinSetupTestSUT {
         let storage = StubClientKeyStorage()
         let encryptionAPI = StubEncryptionSetup(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: hasRecoveryKey
+                kdfIterations: 1
             ),
             beforeSetupRecovery: {
                 #expect(await storage.storeCallCount == 1)
@@ -203,8 +199,7 @@ struct PinSetupFlowTests {
         let encryptionAPI = StubEncryptionSetup(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: false
+                kdfIterations: 1
             ),
             setupRecoveryError: APIError.clientKeyInvalid
         )
@@ -233,8 +228,7 @@ struct PinSetupFlowTests {
         let encryptionAPI = StubEncryptionSetup(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: false
+                kdfIterations: 1
             ),
             setupRecoveryError: APIError.serverError(message: "Internal Server Error")
         )

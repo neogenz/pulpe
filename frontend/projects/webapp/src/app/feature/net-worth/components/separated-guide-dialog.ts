@@ -1,30 +1,23 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import { take } from 'rxjs';
-import { AnalyticsService } from '@core/analytics';
-import { CURRENCY_CONFIG } from '@core/currency';
-import { UserSettingsStore } from '@core/user-settings';
-import { StepGuide } from '@ui/step-guide';
 import {
-  guideAction,
+  ANALYTICS_EVENTS,
+  formatAmountNumber,
+  type GuideSource,
   SEPARATED_GUIDE_SAMPLE,
-  SEPARATED_GUIDE_SCENES,
+  SEPARATED_GUIDE_STEPS,
   separatedGuideFigures,
-  type SeparatedGuideSource,
-} from './separated-guide.model';
-import { formatAmountNumber } from '@ui/amount/amount';
+} from 'pulpe-shared';
+import { take } from 'rxjs';
+import { PostHogService } from '@core/analytics';
+import { UserSettingsStore } from '@core/user-settings';
+import { FigureSwap, StepGuide } from '@ui/step-guide';
 
 export interface SeparatedGuideDialogData {
-  source: SeparatedGuideSource;
+  source: GuideSource;
 }
 
 /** `'completed'`: « Compris » on the last scene. Anything else (« Passer », Escape, backdrop): `undefined`. */
@@ -36,17 +29,19 @@ export type SeparatedGuideResult = 'completed' | undefined;
  */
 @Component({
   selector: 'pulpe-separated-guide-dialog',
-  imports: [StepGuide, MatIconModule, TranslocoPipe],
+  imports: [
+    FigureSwap,
+    StepGuide,
+    MatIconModule,
+    NgTemplateOutlet,
+    TranslocoPipe,
+  ],
   host: { 'data-testid': 'separated-guide-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-step-guide
       [(step)]="step"
       [count]="scenes.length"
-      [primaryLabel]="
-        'netWorth.separatedGuide.' + (action() === 'next' ? 'next' : 'done')
-          | transloco
-      "
+      [doneLabel]="'netWorth.separatedGuide.done' | transloco"
       [skipLabel]="'netWorth.separatedGuide.skip' | transloco"
       [description]="
         'netWorth.separatedGuide.scenes.' + sceneName() + '.example'
@@ -70,11 +65,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
               <div class="card account rise" style="--i: 1">
                 <span class="label">
                   {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                  <span
-                    class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
-                    data-testid="separated-guide-badge"
-                    >{{ 'budget.separatedAccount.badge' | transloco }}</span
-                  >
+                  <ng-container [ngTemplateOutlet]="badge" />
                 </span>
                 <span class="figure">{{ format(sample.account) }}</span>
               </div>
@@ -92,23 +83,14 @@ export type SeparatedGuideResult = 'completed' | undefined;
               <div class="card account">
                 <span class="label">
                   {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                  <span
-                    class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
-                    data-testid="separated-guide-badge"
-                    >{{ 'budget.separatedAccount.badge' | transloco }}</span
-                  >
+                  <ng-container [ngTemplateOutlet]="badge" />
                 </span>
                 <span class="figure">
-                  <span class="flash" style="--i: 4"
-                    ><span class="swap"
-                      ><span class="out" style="--i: 4">{{
-                        format(sample.account)
-                      }}</span
-                      ><span class="in" style="--i: 4">{{
-                        format(figures.accountAfterRent)
-                      }}</span></span
-                    ></span
-                  >
+                  <pulpe-figure-swap
+                    [from]="format(sample.account)"
+                    [to]="format(figures.accountAfterRent)"
+                    [beat]="4"
+                  />
                 </span>
                 <div class="rent rise" style="--i: 2">
                   <span class="flex min-w-0 flex-1 items-center gap-1"
@@ -127,16 +109,11 @@ export type SeparatedGuideResult = 'completed' | undefined;
                   'dashboard.availableToSpend' | transloco
                 }}</span>
                 <span class="figure">
-                  <span class="flash" style="--i: 3"
-                    ><span class="swap"
-                      ><span class="out" style="--i: 3">{{
-                        format(sample.available)
-                      }}</span
-                      ><span class="in" style="--i: 3">{{
-                        format(figures.availableAfterShare)
-                      }}</span></span
-                    ></span
-                  >
+                  <pulpe-figure-swap
+                    [from]="format(sample.available)"
+                    [to]="format(figures.availableAfterShare)"
+                    [beat]="3"
+                  />
                 </span>
               </div>
               <div class="flow rise" style="--i: 1">
@@ -149,28 +126,26 @@ export type SeparatedGuideResult = 'completed' | undefined;
               <div class="card account">
                 <span class="label">
                   {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                  <span
-                    class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
-                    data-testid="separated-guide-badge"
-                    >{{ 'budget.separatedAccount.badge' | transloco }}</span
-                  >
+                  <ng-container [ngTemplateOutlet]="badge" />
                 </span>
                 <span class="figure">
-                  <span class="flash" style="--i: 5"
-                    ><span class="swap"
-                      ><span class="out" style="--i: 5">{{
-                        format(figures.accountAfterRent)
-                      }}</span
-                      ><span class="in" style="--i: 5">{{
-                        format(figures.accountAfterShare)
-                      }}</span></span
-                    ></span
-                  >
+                  <pulpe-figure-swap
+                    [from]="format(figures.accountAfterRent)"
+                    [to]="format(figures.accountAfterShare)"
+                    [beat]="5"
+                  />
                 </span>
               </div>
             }
           }
         </div>
+      </ng-template>
+      <ng-template #badge>
+        <span
+          class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
+          data-testid="separated-guide-badge"
+          >{{ 'budget.separatedAccount.badge' | transloco }}</span
+        >
       </ng-template>
       <ng-template #title let-index>
         {{
@@ -258,29 +233,9 @@ export type SeparatedGuideResult = 'completed' | undefined;
     .rent mat-icon {
       color: var(--mat-sys-on-surface-variant);
     }
-    .swap {
-      display: inline-grid;
-      justify-items: start;
-    }
-    .swap > * {
-      grid-area: 1 / 1;
-    }
-    .flash {
-      display: inline-block;
-      margin: 0 -0.25rem;
-      padding: 0 0.25rem;
-      border-radius: 6px;
-      animation: flash 900ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
     /* Delays are --i beats of the shared guide frame; the final frame is the element's own style. */
     .rise {
       animation: rise 420ms var(--ease) calc(var(--i, 0) * var(--beat)) both;
-    }
-    .in {
-      animation: fade-in 300ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
-    .out {
-      animation: fade-out 300ms ease calc(var(--i, 0) * var(--beat)) forwards;
     }
     @keyframes rise {
       from {
@@ -288,34 +243,9 @@ export type SeparatedGuideResult = 'completed' | undefined;
         transform: translateY(0.5rem);
       }
     }
-    @keyframes fade-in {
-      from {
-        opacity: 0;
-      }
-    }
-    @keyframes fade-out {
-      to {
-        opacity: 0;
-      }
-    }
-    @keyframes flash {
-      0%,
-      100% {
-        background: transparent;
-      }
-      30% {
-        background: color-mix(in srgb, var(--mat-sys-primary) 22%, transparent);
-      }
-    }
     @media (prefers-reduced-motion: reduce) {
-      .rise,
-      .in,
-      .out,
-      .flash {
+      .rise {
         animation: none;
-      }
-      .out {
-        opacity: 0;
       }
     }
   `,
@@ -326,25 +256,21 @@ export class SeparatedGuideDialog {
       MatDialogRef,
     );
   readonly #data = inject<SeparatedGuideDialogData>(MAT_DIALOG_DATA);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #currency = inject(UserSettingsStore).currency;
 
-  protected readonly scenes = SEPARATED_GUIDE_SCENES;
+  protected readonly scenes = SEPARATED_GUIDE_STEPS;
   protected readonly sample = SEPARATED_GUIDE_SAMPLE;
   protected readonly figures = separatedGuideFigures(SEPARATED_GUIDE_SAMPLE);
 
   protected readonly step = signal(0);
   protected readonly sceneName = computed(
-    () => SEPARATED_GUIDE_SCENES[this.step()],
+    () => SEPARATED_GUIDE_STEPS[this.step()],
   );
-  protected readonly action = computed(() => guideAction(this.step()));
 
   /** The sample is not the user's money: whole numbers in the currency's format, never masked. */
   protected format(value: number): string {
-    return formatAmountNumber(
-      value,
-      CURRENCY_CONFIG[this.#currency()].numberLocale,
-    );
+    return formatAmountNumber(value, this.#currency());
   }
 
   protected readonly sceneParams = computed(() => {
@@ -367,7 +293,7 @@ export class SeparatedGuideDialog {
 
   constructor() {
     const { source } = this.#data;
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_VIEWED,
       { source },
     );
@@ -376,7 +302,7 @@ export class SeparatedGuideDialog {
       .afterClosed()
       .pipe(take(1))
       .subscribe((result) =>
-        this.#analytics.captureEvent(
+        this.#postHog.captureEvent(
           result === 'completed'
             ? ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_COMPLETED
             : ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_SKIPPED,

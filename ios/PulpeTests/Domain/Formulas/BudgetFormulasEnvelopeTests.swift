@@ -66,15 +66,15 @@ struct BudgetFormulasEnvelopeTests {
         #expect(result == 3000) // Not 3500 — transaction covered by envelope
     }
 
-    @Test func calculateTotalSavings_withAllocatedSavingTransaction_doesNotDoubleCount() {
+    @Test func totalSavings_withAllocatedSavingTransaction_doesNotDoubleCount() {
         let lines = [
             TestDataFactory.createBudgetLine(id: "1", amount: 400, kind: .saving)
         ]
         let transactions = [
             TestDataFactory.createTransaction(id: "tx-1", budgetLineId: "1", amount: 150, kind: .saving)
         ]
-        let result = BudgetFormulas.calculateTotalSavings(budgetLines: lines, transactions: transactions)
-        #expect(result == 400) // Not 550 — transaction covered by envelope
+        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines, transactions: transactions)
+        #expect(metrics.totalSavings == 400) // Not 550 — transaction covered by envelope
     }
 
     // MARK: - Metrics with Envelopes

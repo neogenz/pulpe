@@ -1,11 +1,12 @@
 import Foundation
 
 @Observable @MainActor
-final class TagStore: StoreProtocol {
+final class TagStore {
     private(set) var tags: [Tag] = []
-    private(set) var isLoading = false
-    private(set) var error: APIError?
-    private(set) var hasLoadedOnce = false
+
+    var isLoading: Bool { loader.isLoading }
+    var error: APIError? { loader.error }
+    var hasLoadedOnce: Bool { loader.hasLoadedOnce }
 
     var hasError: Bool {
         error != nil && tags.isEmpty
@@ -15,9 +16,7 @@ final class TagStore: StoreProtocol {
         Dictionary(uniqueKeysWithValues: tags.map { ($0.id, $0.name) })
     }
 
-    private var lastLoadTime: Date?
-    private var loadTask: Task<Void, Never>?
-    private var loadGeneration = 0
+    private let loader = CachedLoader(taskName: "Tags.load")
     private var sessionGeneration = 0
     private let service: any TagServicing
 
@@ -26,10 +25,7 @@ final class TagStore: StoreProtocol {
     }
 
     func loadIfNeeded() async {
-        if let lastLoadTime,
-           Date().timeIntervalSince(lastLoadTime) < AppConfiguration.shortCacheValidity {
-            return
-        }
+        guard !loader.isFresh else { return }
         await forceRefresh()
     }
 
@@ -41,37 +37,11 @@ final class TagStore: StoreProtocol {
     }
 
     func forceRefresh() async {
-        loadTask?.cancel()
-        loadGeneration += 1
-        let generation = loadGeneration
-
-        let task = Task(name: "Tags.load") {
-            guard loadGeneration == generation else { return }
-            isLoading = true
-            error = nil
-            defer {
-                if loadGeneration == generation { isLoading = false }
-            }
-
-            do {
-                let fetched = try await service.getAll()
-                try Task.checkCancellation()
-                guard loadGeneration == generation else { return }
-                tags = fetched.sortedForDisplay()
-                lastLoadTime = Date()
-                hasLoadedOnce = true
-            } catch where error.isCancellationOrURLCancellation {
-                // Keep the current catalog when a newer load or logout cancels this one.
-            } catch let apiError as APIError {
-                if loadGeneration == generation { self.error = apiError }
-            } catch {
-                if loadGeneration == generation { self.error = .networkError(error) }
-            }
+        await loader.refresh {
+            try await self.service.getAll()
+        } apply: {
+            self.tags = $0.sortedForDisplay()
         }
-
-        loadTask = task
-        await task.value
-        if loadGeneration == generation { loadTask = nil }
     }
 
     @discardableResult
@@ -79,28 +49,19 @@ final class TagStore: StoreProtocol {
         let generation = sessionGeneration
         let created = try await service.create(TagCreate(name: name))
         guard sessionGeneration == generation else { throw CancellationError() }
-        loadTask?.cancel()
-        loadTask = nil
-        loadGeneration += 1
-        isLoading = false
+        loader.cancel()
         tags = (tags.filter { $0.id != created.id } + [created]).sortedForDisplay()
         return created
     }
 
     func invalidateCache() {
-        lastLoadTime = nil
+        loader.invalidate()
     }
 
     func reset() {
-        loadTask?.cancel()
-        loadTask = nil
-        loadGeneration += 1
+        loader.reset()
         sessionGeneration += 1
         tags = []
-        isLoading = false
-        error = nil
-        hasLoadedOnce = false
-        lastLoadTime = nil
     }
 }
 

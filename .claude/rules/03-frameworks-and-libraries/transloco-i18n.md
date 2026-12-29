@@ -40,7 +40,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     <h1>{{ 'auth.login.title' | transloco }}</h1>
     <button>{{ 'common.save' | transloco }}</button>
     <!-- With parameters -->
-    <p>{{ 'budget.payDayHint' | transloco: { day: selectedDay() } }}</p>
+    <p>{{ 'settings.payDayHintStandard' | transloco: { day: selectedDay() } }}</p>
   `,
 })
 ```
@@ -61,24 +61,15 @@ export class MyService {
   }
 
   getMessageWithParam(name: string): string {
-    return this.#transloco.translate('budget.checkLabel', { name });
+    return this.#transloco.translate('settings.tags.deleteMessage', { name });
   }
 }
 ```
 
 ## Test Setup
 
-Always include `...provideTranslocoForTest()` in TestBed providers:
-
-```typescript
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
-TestBed.configureTestingModule({
-  providers: [
-    ...provideTranslocoForTest(),
-  ],
-});
-```
+Every spec already has the French catalogue, from `src/test-providers.ts`. Declare
+`...provideTranslocoForTest({ de })` only to test another language.
 
 ## JSON Structure
 
@@ -92,8 +83,7 @@ TestBed.configureTestingModule({
     "signup": { "title": "...", "submit": "..." }
   },
   "budget": { "loadError": "..." },
-  "form": { "emailRequired": "..." },
-  "errors": { "generic": "..." }
+  "form": { "emailRequired": "..." }
 }
 ```
 
@@ -132,8 +122,8 @@ the plural mechanism:
 
 - **NEVER** hardcode strings in templates or TS files — always use transloco keys
 - **NEVER** hardcode a locale — inject `LOCALE_ID`, per *Dates and Plurals* above
-- **ALWAYS** add a new key to all four catalogs, `fr.json` first — a key present only in
-  `fr.json` renders the French text inside the German app, in production, silently
+- **ALWAYS** add a new key to all four catalogs, `fr.json` first — `catalog-parity.spec.ts`
+  fails on a key that one of them lacks
 - Four catalogs (`fr`, `en`, `de`, `it`); `fr.json` is the source and the fallback
 - Keys must be camelCase and descriptive
 - Group by domain, not by component

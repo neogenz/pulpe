@@ -1,21 +1,21 @@
 /**
- * The two budget lists run on the real repository over in-memory tables: the
- * number of reads must not grow with the number of budgets, and grouping them
- * must not change an amount.
+ * The readers of the months run on the real repository over in-memory tables:
+ * the number of reads must not grow with the number of budgets, and grouping
+ * them must not change an amount.
  */
 import { Buffer } from 'node:buffer';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { ListBudgetsQuery } from 'pulpe-shared';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { BusinessException } from '@common/exceptions/business.exception';
 import type { InfoLogger } from '@common/logger';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import type { CacheService } from '@modules/cache/cache.service';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';
-import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
+import { toSparseApi } from './infrastructure/mappers/budget.mapper';
+import type { MonthFilter } from './domain/budget.entity';
+import { isClosedMonth } from './domain/drift-history';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 
 type Row = Record<string, unknown>;
@@ -23,20 +23,11 @@ type Table = 'monthly_budget' | 'budget_line' | 'transaction' | 'asset';
 
 const ALL_FIELDS =
   'month,year,rollover,totalExpenses,totalSavings,totalIncome,remaining';
-const ROLLOVER_COLUMNS = 'id, month, year, ending_balance';
 const UNREADABLE = 'enc:bad';
 
 const user = createMockAuthenticatedUser();
 const warn = mock((_context: Row, _message: string) => {});
 const logger = { info: () => {}, warn } as unknown as InfoLogger;
-const cache = {
-  getOrSet: (
-    _user: string,
-    _key: string,
-    _ttl: number,
-    fetcher: () => unknown,
-  ) => fetcher(),
-} as unknown as CacheService;
 
 const decryptAmount = (ciphertext: string) => {
   if (ciphertext === UNREADABLE) throw new Error('unable to authenticate data');
@@ -45,13 +36,16 @@ const decryptAmount = (ciphertext: string) => {
 const encryption = {
   getDekFor: async () => Buffer.alloc(32),
   decryptAmount,
-  tryDecryptAmount: (ciphertext: string, _dek: Buffer, fallback: number) =>
-    ciphertext === UNREADABLE ? fallback : decryptAmount(ciphertext),
+  tryDecryptAmount: (
+    ciphertext: string,
+    _dek: Buffer,
+    fallback: number | null,
+  ) => (ciphertext === UNREADABLE ? fallback : decryptAmount(ciphertext)),
 } as unknown as EncryptionPort;
 
 let tables: Record<Table, Row[]>;
 let reads: Table[];
-let isFailing: (table: Table, columns: string) => boolean;
+let isFailing: (table: Table) => boolean;
 
 beforeEach(() => {
   tables = { monthly_budget: [], budget_line: [], transaction: [], asset: [] };
@@ -60,28 +54,64 @@ beforeEach(() => {
   warn.mockClear();
 });
 
-/** One PostgREST query: filters, orders and cuts at `max_rows` like the real one. */
+type Order = { column: string; ascending: boolean };
+
+function sortedBy(rows: Row[], orders: Order[]): Row[] {
+  return [...rows].sort((a, b) => {
+    for (const { column, ascending } of orders) {
+      if (a[column] === b[column]) continue;
+      const isBefore = (a[column] as string) < (b[column] as string);
+      return isBefore === ascending ? -1 : 1;
+    }
+    return 0;
+  });
+}
+
+/** `accountId:account_id` answers the column `account_id` as `accountId`. */
+function selected(row: Row, columns: string): Row {
+  return Object.fromEntries(
+    columns.split(', ').map((column) => {
+      const [name, source = name] = column.split(':');
+      return [name, row[source]];
+    }),
+  );
+}
+
+/**
+ * One PostgREST query: filters, orders and cuts at `max_rows` like the real
+ * one, on the table and on the one embedded as `rows` in each of its rows.
+ */
 function query(table: Table) {
   let rows = tables[table];
-  let columns = '';
-  const orders: { column: string; ascending: boolean }[] = [];
+  let embed: { table: Table; columns: string } | null = null;
+  const orders: Order[] = [];
+  const embeddedOrders: Order[] = [];
   let window = [0, POSTGREST_PAGE_SIZE];
+  let embeddedWindow = [0, POSTGREST_PAGE_SIZE];
   const settle = () => {
-    if (isFailing(table, columns))
-      return { data: null, error: new Error(`${table} is down`) };
-    const sorted = [...rows].sort((a, b) => {
-      for (const { column, ascending } of orders) {
-        if (a[column] === b[column]) continue;
-        const isBefore = (a[column] as string) < (b[column] as string);
-        return isBefore === ascending ? -1 : 1;
-      }
-      return 0;
-    });
-    return { data: sorted.slice(...window), error: null };
+    const read = embed?.table ?? table;
+    if (isFailing(read))
+      return { data: null, error: new Error(`${read} is down`) };
+    const page = sortedBy(rows, orders).slice(...window);
+    if (!embed) return { data: page, error: null };
+    const { table: embeddedTable, columns } = embed;
+    const data = page.map(({ id }) => ({
+      id,
+      rows: sortedBy(
+        tables[embeddedTable].filter((row) => row.budget_id === id),
+        embeddedOrders,
+      )
+        .slice(...embeddedWindow)
+        .map((row) => selected(row, columns)),
+    }));
+    return { data, error: null };
   };
   const builder = {
-    select: (selected: string) => {
-      columns = selected;
+    select: (columns: string) => {
+      const [, name, embeddedColumns] =
+        /^id, rows:(\w+)!\w+\((.*)\)$/.exec(columns) ?? [];
+      if (name) embed = { table: name as Table, columns: embeddedColumns };
+      reads.push(embed?.table ?? table);
       return builder;
     },
     eq: (column: string, value: unknown) => {
@@ -92,58 +122,51 @@ function query(table: Table) {
       rows = rows.filter((row) => values.includes(row[column]));
       return builder;
     },
-    order: (column: string, { ascending }: { ascending: boolean }) => {
-      orders.push({ column, ascending });
+    order: (
+      column: string,
+      { ascending = true, referencedTable }: Partial<Order> & Embedded,
+    ) => {
+      (referencedTable ? embeddedOrders : orders).push({ column, ascending });
       return builder;
     },
-    range: (from: number, to: number) => {
-      const isPagedToTheEnd =
-        table === 'budget_line' || table === 'transaction';
-      if (isPagedToTheEnd && !orders.some(({ column }) => column === 'id'))
-        throw new Error(`${table} is paged without a stable order`);
-      window = [from, to + 1];
+    range: (from: number, to: number, { referencedTable }: Embedded = {}) => {
+      if (referencedTable) {
+        if (!embeddedOrders.some(({ column }) => column === 'id'))
+          throw new Error(`${embed?.table} is paged without a stable order`);
+        embeddedWindow = [from, to + 1];
+      } else window = [from, to + 1];
       return builder;
     },
     then: (resolve: (result: unknown) => void) => resolve(settle()),
   };
   return builder;
 }
+type Embedded = { referencedTable?: string };
 
 const provider = {
   user,
   client: {
-    from: (table: Table) => {
-      reads.push(table);
-      return query(table);
-    },
+    from: query,
   },
 } as unknown as AuthenticatedSupabaseProvider;
 
-function fullListUseCase(): FindAllBudgetsUseCase {
-  const repo = new SupabaseBudgetRepository(provider, encryption);
-  return new FindAllBudgetsUseCase(
-    repo,
-    cache,
-    new FindAllSparseBudgetsUseCase(repo, logger),
-    logger,
-  );
-}
+const repository = () => new SupabaseBudgetRepository(provider, encryption);
 
 /** What GET /budgets answers without `fields`, oldest month first. */
 async function fullList() {
-  const result = await fullListUseCase().execute(user);
-  if (result.kind !== 'list') throw new Error('expected the full list');
-  return result.budgets.reverse();
+  const useCase = new FindAllBudgetsUseCase(repository(), logger);
+  return (await useCase.execute(user)).reverse();
 }
 
 /** What GET /budgets answers with `fields`, oldest month first. */
-async function sparseList(query: Partial<ListBudgetsQuery> = {}) {
-  const result = await fullListUseCase().execute(user, {
-    fields: ALL_FIELDS,
-    ...query,
-  });
-  if (result.kind !== 'sparse') throw new Error('expected the sparse list');
-  return new BudgetMapper().toSparseApiList(result.items).reverse();
+async function sparseList({
+  fields = ALL_FIELDS,
+  ...filter
+}: Partial<ListBudgetsQuery> = {}) {
+  const requested = fields.split(',');
+  const useCase = new FindAllSparseBudgetsUseCase(repository(), logger);
+  const months = await useCase.execute(user, requested, filter);
+  return months.map((month) => toSparseApi(month, requested)).reverse();
 }
 
 const cents = (amount: number | undefined) => Math.round((amount ?? NaN) * 100);
@@ -239,6 +262,94 @@ function addSeparatedMovements(budgetId: string): void {
   });
 }
 
+describe('fetchBudgets', () => {
+  const idsOf = async (filter: MonthFilter) =>
+    (await repository().fetchBudgets(filter)).map(({ id }) => id);
+
+  it('answers the months of the session user only, newest first, page by page', async () => {
+    addMonths(24);
+    tables.monthly_budget.push({
+      id: 'foreign',
+      user_id: 'someone',
+      year: 2030,
+    });
+
+    expect(await idsOf({ limit: 2, offset: 0 })).toEqual([
+      '2027-12',
+      '2027-11',
+    ]);
+    expect(await idsOf({ limit: 3, offset: 11 })).toEqual([
+      '2027-01',
+      '2026-12',
+      '2026-11',
+    ]);
+    expect(await idsOf({ ids: ['2026-03', 'foreign', '2026-05'] })).toEqual([
+      '2026-05',
+      '2026-03',
+    ]);
+  });
+});
+
+describe('fetchMonthMovements', () => {
+  // Whatever moved on a separated account stays out of the month.
+  it('leaves out a separated account, the reals of its prévisions included', async () => {
+    const november = addBudget(2026, 11, null);
+    const salary = addLine(november, {
+      kind: 'income',
+      amount: 'enc:6000',
+      account_id: 'courant',
+      checked_at: '2026-11-28T10:00:00Z',
+    });
+    addSeparatedMovements(november);
+    addTransaction(november, {
+      kind: 'expense',
+      amount: UNREADABLE,
+      account_id: 'chantier',
+    });
+    addTransaction(november, {
+      kind: 'expense',
+      amount: null,
+      account_id: 'courant',
+    });
+
+    const movements = await repository().fetchMonthMovements({
+      ids: [november],
+    });
+
+    const month = movements.get(november);
+    expect(month?.budgetLines).toMatchObject([
+      { id: salary, kind: 'income', amount: 6000, accountId: 'courant' },
+    ]);
+    expect(month?.transactions).toMatchObject([
+      { kind: 'expense', amount: 0, budgetLineId: null },
+    ]);
+    expect(month?.hasUnreadableAmount).toBe(false);
+    // Its only unchecked prévision is separated: the month still closes.
+    expect(
+      isClosedMonth(
+        { month: 11, year: 2026, ...month! },
+        1,
+        new Date('2026-12-12T00:00:00Z'),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['BUDGET', 'budget_line'],
+    ['TRANSACTION', 'transaction'],
+  ])(
+    'answers %s_FETCH_FAILED instead of zeros when %s cannot be read',
+    async (code, down) => {
+      addMonths(1);
+      isFailing = (table) => table === down;
+
+      await expect(repository().fetchMonthMovements()).rejects.toMatchObject({
+        code: `ERR_${code}_FETCH_FAILED`,
+      });
+    },
+  );
+});
+
 describe('full budget list', () => {
   /** Tells a stored balance (10) from the one the movements give (60). */
   function addMonthsStoredAt10(count: number): void {
@@ -271,11 +382,23 @@ describe('full budget list', () => {
     ]);
   });
 
+  it('gives the same totals as the sparse list', async () => {
+    addWinterMonths();
+    addSeparatedMovements('2026-02');
+    addLine('2026-01', { kind: 'saving', amount: 'enc:7' });
+    const totals = (
+      await sparseList({ fields: 'totalIncome,totalExpenses,totalSavings' })
+    ).map(({ id: _id, ...month }) => month);
+
+    expect(totals[0].totalSavings).toBe(7);
+    expect(await fullList()).toMatchObject(totals);
+  });
+
   it.each([
     ['prévision', addLine],
     ['movement', addTransaction],
   ])(
-    'keeps the stored balance of the only month holding an unreadable %s',
+    'keeps the stored balance and counts 0 in the totals of the only month holding an unreadable %s',
     async (_case, add) => {
       addMonthsStoredAt10(3);
       add('2026-02', { kind: 'expense', amount: UNREADABLE });
@@ -290,24 +413,34 @@ describe('full budget list', () => {
       expect(warn.mock.calls.map(([context]) => context.budgetId)).toEqual([
         '2026-02',
       ]);
+      expect(
+        budgets.map(({ totalIncome, totalExpenses, totalSavings }) => [
+          cents(totalIncome),
+          cents(totalExpenses),
+          cents(totalSavings),
+        ]),
+      ).toEqual(Array(3).fill([10000, 4000, 0]));
     },
   );
 
-  it('counts the movements past the first page', async () => {
+  it.each([
+    ['prévisions', 'budget_line', addLine],
+    ['movements', 'transaction', addTransaction],
+  ])('counts the %s past the first page', async (_case, table, add) => {
     const january = addBudget(2026, 1, 'enc:0');
-    for (let i = 0; i < POSTGREST_PAGE_SIZE; i++)
-      addTransaction(january, { kind: 'expense', amount: 'enc:1' });
+    for (let i = 0; i < POSTGREST_PAGE_SIZE + 1; i++)
+      add(january, { kind: 'expense', amount: 'enc:1' });
     const february = addBudget(2026, 2, 'enc:0');
     addTransaction(february, { kind: 'expense', amount: 'enc:25.50' });
 
     const budgets = await fullList();
 
     expect(budgets.map((b) => cents(b.remaining))).toEqual([
-      -POSTGREST_PAGE_SIZE * 100,
+      -(POSTGREST_PAGE_SIZE + 1) * 100,
       -2550,
     ]);
-    // Page 1, then pages 2 to 5 at the same time.
-    expect(reads.filter((table) => table === 'transaction')).toHaveLength(5);
+    // Both months, then January again: page 1, and pages 2 to 5 at the same time.
+    expect(reads.filter((read) => read === table)).toHaveLength(6);
   });
 
   it('answers every month with its stored balance when the movements cannot be read', async () => {
@@ -317,6 +450,7 @@ describe('full budget list', () => {
     const budgets = await fullList();
 
     expect(budgets.map((b) => cents(b.remaining))).toEqual([1000, 2000, 3000]);
+    expect(budgets[0]).not.toHaveProperty('totalIncome');
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });
@@ -326,9 +460,11 @@ it.each([
   ['sparse', sparseList],
 ])('refuses the %s list when the budgets cannot be read', async (_, list) => {
   addMonths(1);
-  isFailing = (table, columns) => table === 'monthly_budget' && columns === '*';
+  isFailing = (table) => table === 'monthly_budget';
 
-  await expect(list()).rejects.toThrow(BusinessException);
+  await expect(list()).rejects.toMatchObject({
+    code: 'ERR_BUDGET_FETCH_FAILED',
+  });
 });
 
 describe('sparse budget list', () => {
@@ -381,7 +517,9 @@ describe('sparse budget list', () => {
 
   it('answers a rollover of 0 when the stored balances cannot be read', async () => {
     addMonths(3);
-    isFailing = (_table, columns) => columns === ROLLOVER_COLUMNS;
+    let monthReads = 0;
+    // The page itself is the first read of the months, the rollover the second.
+    isFailing = (table) => table === 'monthly_budget' && ++monthReads === 2;
 
     const budgets = await sparseList();
 
@@ -390,11 +528,47 @@ describe('sparse budget list', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('does not read the balances for an empty page', async () => {
+  it('keeps the last month’s amounts when a newer budget shifts the page', async () => {
+    addMonths(36);
+    const repo = repository();
+    const read = repo.fetchMonthMovements.bind(repo);
+    repo.fetchMonthMovements = (filter) => {
+      addBudget(2029, 1, 'enc:0');
+      return read(filter);
+    };
+    const months = await new FindAllSparseBudgetsUseCase(repo, logger).execute(
+      user,
+      ALL_FIELDS.split(','),
+      { limit: 36, offset: 0 },
+    );
+    expect(months.at(-1)).toMatchObject({
+      id: '2026-01',
+      totalIncome: 100,
+      totalExpenses: 40,
+      remaining: 60,
+    });
+  });
+
+  it('answers an empty page', async () => {
     addMonths(2);
 
     expect(await sparseList({ year: 2030 })).toEqual([]);
+  });
 
-    expect(reads).toEqual(['monthly_budget']);
+  it.each([
+    ['month,year', ['monthly_budget'], ['id', 'month', 'year']],
+    ['rollover', ['monthly_budget', 'monthly_budget'], ['id', 'rollover']],
+    [
+      'totalExpenses',
+      ['monthly_budget', 'budget_line', 'transaction', 'asset'],
+      ['id', 'totalExpenses'],
+    ],
+  ])('reads and answers only what %s needs', async (fields, tables, answer) => {
+    addMonths(1);
+
+    const [month] = await sparseList({ fields });
+
+    expect(reads).toEqual(tables as Table[]);
+    expect(Object.keys(month)).toEqual(answer);
   });
 });

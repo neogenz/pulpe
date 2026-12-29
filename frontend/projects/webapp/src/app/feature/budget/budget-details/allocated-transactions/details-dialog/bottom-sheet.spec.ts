@@ -1,7 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { signal } from '@angular/core';
 import {
   MAT_BOTTOM_SHEET_DATA,
   MatBottomSheetRef,
@@ -10,50 +9,35 @@ import { Router } from '@angular/router';
 import { describe, it, expect, vi } from 'vitest';
 import type { BudgetLine, Transaction } from 'pulpe-shared';
 import {
+  createMockBudgetLine,
+  createMockTransaction,
+} from '@app/testing/mock-factories';
+import {
   calculateBudgetLineConsumption,
   type BudgetLineConsumption,
 } from '@core/budget';
 import type { AllocatedTransactionsDialogData } from './dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AllocatedTransactionsBottomSheet } from './bottom-sheet';
 
-function buildTransaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
-    id: 'tx-1',
-    budgetId: 'budget-1',
+const buildTransaction = (overrides: Partial<Transaction> = {}) =>
+  createMockTransaction({
     budgetLineId: 'bl-1',
     name: 'Courses',
     amount: 50,
-    kind: 'expense',
     transactionDate: '2025-01-15T00:00:00+01:00',
-    tagIds: [],
-    createdAt: '2025-01-15T00:00:00+01:00',
-    updatedAt: '2025-01-15T00:00:00+01:00',
-    checkedAt: null,
     ...overrides,
-  };
-}
+  });
 
-function buildBudgetLine(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
+const buildBudgetLine = (overrides: Partial<BudgetLine> = {}) =>
+  createMockBudgetLine({
     id: 'bl-1',
-    budgetId: 'budget-1',
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
     name: 'Alimentation',
     amount: 200,
-    kind: 'expense',
     recurrence: 'one_off',
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: '2025-01-01T00:00:00+01:00',
-    updatedAt: '2025-01-01T00:00:00+01:00',
     ...overrides,
-  };
-}
+  });
 
 function buildDialogData(
   overrides: {
@@ -104,9 +88,6 @@ describe('AllocatedTransactionsBottomSheet', () => {
     TestBed.configureTestingModule({
       imports: [AllocatedTransactionsBottomSheet],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
         { provide: MatBottomSheetRef, useValue: mockBottomSheetRef },
         { provide: Router, useValue: mockRouter },

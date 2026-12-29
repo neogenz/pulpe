@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -14,11 +8,11 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import {
   FeedbackPrompt,
   type FeedbackDetails,
@@ -238,13 +232,12 @@ export interface FeedbackDialogData {
       </mat-dialog-actions>
     </form>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FeedbackDialog {
   readonly #dialogRef = inject(MatDialogRef<FeedbackDialog>);
   readonly #feedbackPrompt = inject(FeedbackPrompt);
-  readonly #analytics = inject(AnalyticsService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #postHog = inject(PostHogService);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #properties = {
     source: 'automatic',
@@ -279,7 +272,7 @@ export class FeedbackDialog {
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.FEEDBACK_VIEWED,
       this.#properties,
     );
@@ -289,7 +282,7 @@ export class FeedbackDialog {
     // the event. afterClosed completes on its own.
     this.#dialogRef.afterClosed().subscribe(() => {
       if (this.#isSubmitted) return;
-      this.#analytics.captureEvent(
+      this.#postHog.captureEvent(
         ANALYTICS_EVENTS.FEEDBACK_CANCELLED,
         this.#properties,
       );
@@ -332,7 +325,7 @@ export class FeedbackDialog {
     }
 
     this.#isSubmitted = true;
-    this.#analytics.captureEvent(ANALYTICS_EVENTS.FEEDBACK_SUBMITTED, {
+    this.#postHog.captureEvent(ANALYTICS_EVENTS.FEEDBACK_SUBMITTED, {
       ...this.#properties,
       rating,
       has_comment: this.comment().trim().length > 0,
@@ -341,7 +334,8 @@ export class FeedbackDialog {
       ),
     });
     this.#dialogRef.close();
-    this.#snackBar.open(this.#transloco.translate('feedback.thanks'), 'OK', {
+    this.#toasts.show(this.#transloco.translate('feedback.thanks'), {
+      action: 'OK',
       duration: 4000,
     });
   }

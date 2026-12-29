@@ -1,4 +1,4 @@
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_BOTTOM_SHEET_DATA,
@@ -7,7 +7,6 @@ import {
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { money } from './reconcile-compare-step';
 import {
   ReconcileReasonsSheet,
@@ -31,8 +30,6 @@ async function setup(
   const value = { ...DATA, ...data };
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: LOCALE_ID, useValue: 'fr-CH' },
       ...(frame === 'dialog'
         ? [

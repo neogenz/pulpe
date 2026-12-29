@@ -39,7 +39,7 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$GITHUB_SHA"
-          node .github/scripts/validate-release-manifest.mjs --file .release/manifest.json --product-version "$VERSION" >/dev/null
+          node .github/scripts/validate-release-manifest.mjs --file .release/manifest.json --product-version "$VERSION"
           ios=null
           if [ -f ios/app-store-release.json ] && [ "$(jq -r .productVersion ios/app-store-release.json)" = "$VERSION" ]; then
             ios=$(jq -c . ios/app-store-release.json)
@@ -47,7 +47,6 @@ jobs:
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
 
       - name: Verify exact Vercel deployments and public services
-        id: providers
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -69,8 +68,6 @@ jobs:
           test "$frontend_state $landing_state" = "success success"
           curl --fail --silent --show-error --location --max-time 20 https://app.pulpe.app/ >/dev/null
           curl --fail --silent --show-error --location --max-time 20 https://pulpe.app/ >/dev/null
-          echo "frontend_deployment_id=$frontend_id" >> "$GITHUB_OUTPUT"
-          echo "landing_deployment_id=$landing_id" >> "$GITHUB_OUTPUT"
 
   publish:
     name: ✅ Publish proven production
@@ -104,7 +101,6 @@ jobs:
           echo "$bin_dir" >> "$GITHUB_PATH"
 
       - name: Verify active Railway production deployment
-        id: railway
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_PRODUCTION_TOKEN }}
         run: |
@@ -139,11 +135,9 @@ jobs:
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
-          notes="$RUNNER_TEMP/release-notes.md"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$PRODUCTION_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$PRODUCTION_SHA"
-          node .github/scripts/validate-release-manifest.mjs --file .release/manifest.json --product-version "$VERSION" >/dev/null
-          jq -r .githubReleaseNotes .release/manifest.json > "$notes"
+          node .github/scripts/validate-release-manifest.mjs --file .release/manifest.json --product-version "$VERSION"
           encoded_tag=$(jq -rn --arg value "v$VERSION" '$value | @uri')
 
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$encoded_tag" > "$RUNNER_TEMP/tags.json"

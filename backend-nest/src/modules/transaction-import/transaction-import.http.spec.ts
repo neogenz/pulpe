@@ -7,21 +7,10 @@ import {
   it,
   mock,
 } from 'bun:test';
-import {
-  type CanActivate,
-  type ExecutionContext,
-  type INestApplication,
-  VersioningType,
-} from '@nestjs/common';
-import { APP_FILTER, APP_PIPE, Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { PinoLogger } from 'nestjs-pino';
-import { ZodValidationPipe } from 'nestjs-zod';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { TRANSACTION_IMPORT_MAX_FILE_BYTES } from 'pulpe-shared';
-import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { TransactionImportController } from './infrastructure/http/transaction-import.controller';
 import { PreviewTransactionImportUseCase } from './application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './application/confirm-transaction-import.use-case';
@@ -36,26 +25,10 @@ const PREVIEW = {
   budgetLines: [],
 };
 
-class MockAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest();
-    req.user = { id: 'user-1', clientKey: Buffer.alloc(32, 1) };
-    return true;
-  }
-}
-
-const noop = () => {};
-const logger = {
-  info: noop,
-  error: noop,
-  warn: noop,
-  debug: noop,
-  trace: noop,
-  fatal: noop,
-  setContext: noop,
-} as unknown as PinoLogger;
-
-const previewUseCase = { execute: mock(async () => PREVIEW) };
+// The analysis carries what the confirmation needs; the preview must not leak it.
+const previewUseCase = {
+  execute: mock(async () => ({ preview: PREVIEW, candidates: [] })),
+};
 const confirmUseCase = {
   execute: mock(async () => ({
     createdCount: 3,
@@ -67,29 +40,10 @@ const confirmUseCase = {
 let app: INestApplication;
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({
-    imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 1000 }])],
-    controllers: [TransactionImportController],
-    providers: [
-      { provide: PreviewTransactionImportUseCase, useValue: previewUseCase },
-      { provide: ConfirmTransactionImportUseCase, useValue: confirmUseCase },
-      { provide: APP_PIPE, useClass: ZodValidationPipe },
-      {
-        provide: APP_FILTER,
-        useFactory: () => new GlobalExceptionFilter(logger),
-      },
-      { provide: PinoLogger, useValue: logger },
-      Reflector,
-    ],
-  })
-    .overrideGuard(AuthGuard)
-    .useClass(MockAuthGuard)
-    .compile();
-
-  app = moduleRef.createNestApplication();
-  app.enableVersioning({ type: VersioningType.URI });
-  app.setGlobalPrefix('api');
-  await app.init();
+  app = await httpApp(TransactionImportController, [
+    { provide: PreviewTransactionImportUseCase, useValue: previewUseCase },
+    { provide: ConfirmTransactionImportUseCase, useValue: confirmUseCase },
+  ]);
 });
 
 afterAll(async () => {
@@ -116,6 +70,7 @@ describe('Transaction import HTTP pipeline', () => {
     expect(previewUseCase.execute).toHaveBeenCalledWith(
       '<Document>é</Document>',
       BUDGET_ID,
+      expect.objectContaining({ id: HTTP_USER_ID }),
     );
   });
 
@@ -135,7 +90,7 @@ describe('Transaction import HTTP pipeline', () => {
       '<Document/>',
       BUDGET_ID,
       [],
-      expect.objectContaining({ id: 'user-1' }),
+      expect.objectContaining({ id: HTTP_USER_ID }),
     );
   });
 
@@ -155,7 +110,7 @@ describe('Transaction import HTTP pipeline', () => {
       '<Document/>',
       BUDGET_ID,
       decisions,
-      expect.objectContaining({ id: 'user-1' }),
+      expect.objectContaining({ id: HTTP_USER_ID }),
     );
   });
 

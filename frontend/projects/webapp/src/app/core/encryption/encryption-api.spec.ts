@@ -1,121 +1,62 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { firstValueFrom, of } from 'rxjs';
+import { provideApiForTest, testRoutes } from '@app/testing/api-testing';
+import { firstValueFrom } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { EncryptionApi } from './encryption-api';
-import { ApiClient } from '@core/api/api-client';
-import {
-  encryptionSaltResponseSchema,
-  encryptionSetupRecoveryResponseSchema,
-  encryptionRecoverRequestSchema,
-  encryptionRecoverResponseSchema,
-  encryptionValidateKeyRequestSchema,
-} from 'pulpe-shared';
+
+const CLIENT_KEY = 'ab'.repeat(32);
+const RECOVERY_KEY = 'ABCD-EFGH-IJKL-MNOP';
 
 describe('EncryptionApi', () => {
-  let service: EncryptionApi;
-
-  const mockApi = {
-    get$: vi.fn(),
-    post$: vi.fn(),
-    postVoid$: vi.fn(),
-  };
+  let api: EncryptionApi;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        EncryptionApi,
-        { provide: ApiClient, useValue: mockApi },
-      ],
-    });
-
-    service = TestBed.inject(EncryptionApi);
+    TestBed.configureTestingModule({ providers: [provideApiForTest()] });
+    api = TestBed.inject(EncryptionApi);
   });
 
-  describe('getSalt$()', () => {
-    it('should call api.get$ with correct path and schema', async () => {
-      const response = {
-        salt: 'hex-encoded-salt',
+  testRoutes([
+    {
+      call: () => api.getSalt$(),
+      sends: 'GET /encryption/salt',
+      answer: {
+        salt: 'c0ffee',
         kdfIterations: 600000,
         hasRecoveryKey: false,
-      };
-      mockApi.get$.mockReturnValue(of(response));
+      },
+    },
+    {
+      call: () => api.validateKey$(CLIENT_KEY),
+      sends: 'POST /encryption/validate-key',
+      body: { clientKey: CLIENT_KEY },
+      answer: null,
+    },
+    {
+      call: () => api.setupRecoveryKey$(),
+      sends: 'POST /encryption/setup-recovery',
+      body: {},
+      answer: { recoveryKey: RECOVERY_KEY },
+    },
+    {
+      call: () => api.regenerateRecoveryKey$(),
+      sends: 'POST /encryption/regenerate-recovery',
+      body: {},
+      answer: { recoveryKey: RECOVERY_KEY },
+    },
+    {
+      call: () => api.recover$(RECOVERY_KEY, CLIENT_KEY),
+      sends: 'POST /encryption/recover',
+      body: { recoveryKey: RECOVERY_KEY, newClientKey: CLIENT_KEY },
+      answer: { success: true },
+    },
+  ]);
 
-      const result = await firstValueFrom(service.getSalt$());
-
-      expect(mockApi.get$).toHaveBeenCalledWith(
-        '/encryption/salt',
-        encryptionSaltResponseSchema,
-      );
-      expect(result).toEqual(response);
-    });
-  });
-
-  describe('validateKey$()', () => {
-    it('should call api.postVoid$ with correct path, body and request schema', async () => {
-      mockApi.postVoid$.mockReturnValue(of(undefined));
-
-      await firstValueFrom(service.validateKey$('a'.repeat(64)));
-
-      expect(mockApi.postVoid$).toHaveBeenCalledWith(
-        '/encryption/validate-key',
-        { clientKey: 'a'.repeat(64) },
-        encryptionValidateKeyRequestSchema,
-      );
-    });
-  });
-
-  describe('setupRecoveryKey$()', () => {
-    it('should call api.post$ with correct path and schema', async () => {
-      const response = { recoveryKey: 'ABCD-EFGH-IJKL-MNOP' };
-      mockApi.post$.mockReturnValue(of(response));
-
-      const result = await firstValueFrom(service.setupRecoveryKey$());
-
-      expect(mockApi.post$).toHaveBeenCalledWith(
-        '/encryption/setup-recovery',
-        {},
-        encryptionSetupRecoveryResponseSchema,
-      );
-      expect(result.recoveryKey).toBe('ABCD-EFGH-IJKL-MNOP');
-    });
-  });
-
-  describe('regenerateRecoveryKey$()', () => {
-    it('should call api.post$ with correct path and schema', async () => {
-      const response = { recoveryKey: 'ABCD-EFGH-IJKL-MNOP' };
-      mockApi.post$.mockReturnValue(of(response));
-
-      const result = await firstValueFrom(service.regenerateRecoveryKey$());
-
-      expect(mockApi.post$).toHaveBeenCalledWith(
-        '/encryption/regenerate-recovery',
-        {},
-        encryptionSetupRecoveryResponseSchema,
-      );
-      expect(result.recoveryKey).toBe('ABCD-EFGH-IJKL-MNOP');
-    });
-  });
-
-  describe('recover$()', () => {
-    it('should call api.post$ with correct path, body and schema', async () => {
-      const response = { success: true as const };
-      mockApi.post$.mockReturnValue(of(response));
-
-      const result = await firstValueFrom(
-        service.recover$('ABCD-EFGH-IJKL-MNOP', 'new-key-hex'),
-      );
-
-      expect(mockApi.post$).toHaveBeenCalledWith(
-        '/encryption/recover',
-        { recoveryKey: 'ABCD-EFGH-IJKL-MNOP', newClientKey: 'new-key-hex' },
-        encryptionRecoverResponseSchema,
-        encryptionRecoverRequestSchema,
-      );
-      expect(result.success).toBe(true);
+  it.each([
+    ['validateKey$', () => api.validateKey$('not-a-key')],
+    ['recover$', () => api.recover$(RECOVERY_KEY, 'not-a-key')],
+  ])('%s refuses a malformed key before any request', async (_, call) => {
+    await expect(firstValueFrom<unknown>(call())).rejects.toMatchObject({
+      code: 'ZOD_PARSE_ERROR',
     });
   });
 });

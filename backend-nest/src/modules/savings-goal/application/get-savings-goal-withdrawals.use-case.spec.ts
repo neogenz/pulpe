@@ -1,30 +1,11 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { GetSavingsGoalWithdrawalsUseCase } from './get-savings-goal-withdrawals.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoal,
-  SavingsGoalWithdrawalRecord,
-} from '../domain/savings-goal.entity';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SavingsGoalWithdrawal } from 'pulpe-shared';
+import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
+import type { SavingsGoalLedger } from '../domain/savings-goal.entity';
 
-const goal: SavingsGoal = {
-  id: 'goal-1',
-  userId: 'user-1',
-  name: 'Maison',
-  startDate: null,
-  targetAmount: 20_000,
-  targetDate: '2099-12-15',
-  status: 'ACTIVE',
-  createdAt: '2026-01-10T08:00:00Z',
-  updatedAt: '2026-01-10T08:00:00Z',
-  originalTargetAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  initialAmount: null,
-};
-
-const withdrawal: SavingsGoalWithdrawalRecord = {
+const withdrawal: SavingsGoalWithdrawal = {
   transactionId: '123e4567-e89b-12d3-a456-426614174000',
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
   name: 'Apport travaux',
@@ -32,44 +13,43 @@ const withdrawal: SavingsGoalWithdrawalRecord = {
   amount: 4_500,
 };
 
+/** The ledger places each withdrawal on the period of its budget. */
+const july = { month: 7, year: 2026 };
+
+const planned = (
+  overrides: Partial<SavingsGoalLedger['plannedWithdrawals'][number]> = {},
+): SavingsGoalLedger['plannedWithdrawals'][number] => ({
+  id: '223e4567-e89b-12d3-a456-426614174010',
+  budgetId: '123e4567-e89b-12d3-a456-426614174001',
+  name: 'Apport travaux',
+  month: 9,
+  year: 2026,
+  amount: 4_500,
+  ...overrides,
+});
+
+function build() {
+  const mockRepo = { findLedger: mock() };
+  const givenLedger = (overrides: Partial<Omit<SavingsGoalLedger, 'goal'>>) =>
+    mockRepo.findLedger.mockResolvedValue(
+      savingsGoalLedger({
+        withdrawals: [{ ...withdrawal, ...july }],
+        plannedWithdrawals: [planned()],
+        ...overrides,
+      }),
+    );
+  givenLedger({});
+  const useCase = new GetSavingsGoalWithdrawalsUseCase(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+  );
+  return { mockRepo, useCase, givenLedger };
+}
+
 describe('GetSavingsGoalWithdrawalsUseCase', () => {
-  let useCase: GetSavingsGoalWithdrawalsUseCase;
-  let mockRepo: {
-    findById: ReturnType<typeof jest.fn>;
-    findWithdrawals: ReturnType<typeof jest.fn>;
-    findPlannedWithdrawalRecords: ReturnType<typeof jest.fn>;
-    findPlanWithdrawals: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      findById: jest.fn().mockResolvedValue(goal),
-      findWithdrawals: jest.fn().mockResolvedValue([withdrawal]),
-      findPlannedWithdrawalRecords: jest.fn().mockResolvedValue([
-        {
-          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-          budgetId: '123e4567-e89b-12d3-a456-426614174001',
-          name: 'Apport travaux',
-          month: 9,
-          year: 2026,
-          amount: 4_500,
-        },
-      ]),
-      findPlanWithdrawals: jest.fn().mockResolvedValue([]),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalWithdrawalsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
-      ],
-    }).compile();
-
-    useCase = module.get(GetSavingsGoalWithdrawalsUseCase);
-  });
-
   it('returns the planned withdrawal immediately, before any realization', async () => {
-    mockRepo.findWithdrawals.mockResolvedValueOnce([]);
+    const { mockRepo, useCase, givenLedger } = build();
+
+    givenLedger({ withdrawals: [] });
 
     const result = await useCase.execute('goal-1');
 
@@ -90,32 +70,24 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
       ],
       planOnly: [],
     });
-    expect(mockRepo.findPlannedWithdrawalRecords).toHaveBeenCalledWith(
-      'goal-1',
-    );
+    expect(mockRepo.findLedger).toHaveBeenCalledWith('goal-1');
   });
 
   it('exposes only plan-created linked incomes as plan_linked', async () => {
-    mockRepo.findWithdrawals.mockResolvedValueOnce([]);
-    mockRepo.findPlannedWithdrawalRecords.mockResolvedValueOnce([
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Apport travaux',
-        month: 9,
-        year: 2026,
-        amount: 4_500,
-        origin: 'plan_linked',
-      },
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174011',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Revenu lié ordinaire',
-        month: 10,
-        year: 2026,
-        amount: 800,
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      withdrawals: [],
+      plannedWithdrawals: [
+        planned({ origin: 'plan_linked' }),
+        planned({
+          id: '223e4567-e89b-12d3-a456-426614174011',
+          name: 'Revenu lié ordinaire',
+          month: 10,
+          amount: 800,
+        }),
+      ],
+    });
 
     const result = await useCase.execute('goal-1');
 
@@ -124,15 +96,19 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('includes direct plan withdrawals as non-actionable out-of-budget rows', async () => {
-    mockRepo.findPlanWithdrawals.mockResolvedValueOnce([
-      {
-        id: '323e4567-e89b-12d3-a456-426614174099',
-        month: 9,
-        year: 2026,
-        amount: 4_500,
-        origin: 'plan',
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      planWithdrawals: [
+        {
+          id: '323e4567-e89b-12d3-a456-426614174099',
+          month: 9,
+          year: 2026,
+          amount: 4_500,
+          origin: 'plan',
+        },
+      ],
+    });
 
     const result = await useCase.execute('goal-1');
 
@@ -149,44 +125,42 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('derives partial and total realization from allocated Reals only', async () => {
-    mockRepo.findPlannedWithdrawalRecords.mockResolvedValueOnce([
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Partiel',
-        month: 9,
-        year: 2026,
-        amount: 4_500,
-      },
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174011',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Total',
-        month: 10,
-        year: 2026,
-        amount: 800,
-      },
-    ]);
-    mockRepo.findWithdrawals.mockResolvedValueOnce([
-      {
-        ...withdrawal,
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        amount: 1_500,
-      },
-      {
-        ...withdrawal,
-        transactionId: '123e4567-e89b-12d3-a456-426614174020',
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174011',
-        amount: 800,
-        checkedAt: null,
-      },
-      {
-        ...withdrawal,
-        transactionId: '123e4567-e89b-12d3-a456-426614174021',
-        budgetLineId: null,
-        amount: 200,
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      plannedWithdrawals: [
+        planned({ name: 'Partiel' }),
+        planned({
+          id: '223e4567-e89b-12d3-a456-426614174011',
+          name: 'Total',
+          month: 10,
+          amount: 800,
+        }),
+      ],
+      withdrawals: [
+        {
+          ...withdrawal,
+          ...july,
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
+          amount: 1_500,
+        },
+        {
+          ...withdrawal,
+          ...july,
+          transactionId: '123e4567-e89b-12d3-a456-426614174020',
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174011',
+          amount: 800,
+          checkedAt: null,
+        },
+        {
+          ...withdrawal,
+          ...july,
+          transactionId: '123e4567-e89b-12d3-a456-426614174021',
+          budgetLineId: null,
+          amount: 200,
+        },
+      ],
+    });
 
     const result = await useCase.execute('goal-1');
 
@@ -208,29 +182,26 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('normalizes floating-point residue as fully realized', async () => {
-    mockRepo.findPlannedWithdrawalRecords.mockResolvedValueOnce([
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Total décimal',
-        month: 9,
-        year: 2026,
-        amount: 10.05,
-      },
-    ]);
-    mockRepo.findWithdrawals.mockResolvedValueOnce([
-      {
-        ...withdrawal,
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        amount: 0.01,
-      },
-      {
-        ...withdrawal,
-        transactionId: '123e4567-e89b-12d3-a456-426614174020',
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        amount: 10.04,
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      plannedWithdrawals: [planned({ amount: 10.05 })],
+      withdrawals: [
+        {
+          ...withdrawal,
+          ...july,
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
+          amount: 0.01,
+        },
+        {
+          ...withdrawal,
+          ...july,
+          transactionId: '123e4567-e89b-12d3-a456-426614174020',
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
+          amount: 10.04,
+        },
+      ],
+    });
 
     const result = await useCase.execute('goal-1');
 
@@ -244,23 +215,19 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('keeps a real one-cent planned remainder', async () => {
-    mockRepo.findPlannedWithdrawalRecords.mockResolvedValueOnce([
-      {
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Un centime',
-        month: 9,
-        year: 2026,
-        amount: 10.05,
-      },
-    ]);
-    mockRepo.findWithdrawals.mockResolvedValueOnce([
-      {
-        ...withdrawal,
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        amount: 10.04,
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      plannedWithdrawals: [planned({ amount: 10.05 })],
+      withdrawals: [
+        {
+          ...withdrawal,
+          ...july,
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
+          amount: 10.04,
+        },
+      ],
+    });
 
     const result = await useCase.execute('goal-1');
 
@@ -273,14 +240,19 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
   });
 
   it('recomputes after an edit or deletion and ignores pointing state', async () => {
-    mockRepo.findWithdrawals.mockResolvedValueOnce([
-      {
-        ...withdrawal,
-        budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
-        amount: 2_000,
-        checkedAt: null,
-      },
-    ]);
+    const { useCase, givenLedger } = build();
+
+    givenLedger({
+      withdrawals: [
+        {
+          ...withdrawal,
+          ...july,
+          budgetLineId: '223e4567-e89b-12d3-a456-426614174010',
+          amount: 2_000,
+          checkedAt: null,
+        },
+      ],
+    });
 
     const edited = await useCase.execute('goal-1');
     expect(edited.planned[0]).toEqual(
@@ -290,7 +262,7 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
       }),
     );
 
-    mockRepo.findWithdrawals.mockResolvedValueOnce([]);
+    givenLedger({ withdrawals: [] });
     const deleted = await useCase.execute('goal-1');
     expect(deleted.planned[0]).toEqual(
       expect.objectContaining({
@@ -300,19 +272,32 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
     );
   });
 
-  it('keeps the backward-compatible Real history', async () => {
+  it('answers the Real history newest first, without the period of the budget', async () => {
+    const { useCase, givenLedger } = build();
+
+    const older = {
+      ...withdrawal,
+      transactionId: '123e4567-e89b-12d3-a456-426614174020',
+      transactionDate: '2026-07-01T10:00:00Z',
+    };
+    givenLedger({
+      withdrawals: [
+        { ...older, ...july },
+        { ...withdrawal, ...july },
+      ],
+    });
+
     const result = await useCase.execute('goal-1');
 
-    expect(result.withdrawals).toEqual([withdrawal]);
-    expect(mockRepo.findWithdrawals).toHaveBeenCalledWith('goal-1');
+    expect(result.withdrawals).toEqual([withdrawal, older]);
   });
 
   it('answers NOT_FOUND rather than an empty history for a foreign goal', async () => {
+    const { mockRepo, useCase } = build();
+
     const error = new Error('SAVINGS_GOAL_NOT_FOUND');
-    mockRepo.findById.mockRejectedValueOnce(error);
+    mockRepo.findLedger.mockRejectedValueOnce(error);
 
     await expect(useCase.execute('foreign')).rejects.toThrow(error);
-    expect(mockRepo.findWithdrawals).not.toHaveBeenCalled();
-    expect(mockRepo.findPlannedWithdrawalRecords).not.toHaveBeenCalled();
   });
 });

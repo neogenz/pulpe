@@ -43,7 +43,7 @@ struct CurrencySettingView: View {
             converterDisclosure
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
-        // PUL-205: alert (not action sheet) confirming the flip before it
+        // Alert (not action sheet) confirming the flip before it
         // persists — the copy makes explicit that amounts are not converted.
         .alert(
             "Afficher tes montants en \(pendingCurrency?.rawValue ?? "") ?",
@@ -85,7 +85,7 @@ struct CurrencySettingView: View {
                     get: { viewModel.selectedCurrency },
                     set: { newValue in
                         guard newValue != viewModel.selectedCurrency else { return }
-                        // Stage the flip behind the PUL-205 confirmation alert.
+                        // Stage the flip behind the confirmation alert.
                         // Cancelling leaves the picker on the current currency
                         // since this binding's `get` was never changed.
                         pendingCurrency = newValue
@@ -128,7 +128,7 @@ struct CurrencySettingView: View {
         )
     }
 
-    // MARK: - Currency Change Confirmation (PUL-205)
+    // MARK: - Currency Change Confirmation
 
     /// Bridges the `SupportedCurrency?` pending state to the `Bool` binding the
     /// alert needs: present while a value is staged, clear it on dismissal.

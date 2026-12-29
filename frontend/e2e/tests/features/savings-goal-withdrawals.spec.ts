@@ -21,7 +21,7 @@ import {
 } from '../../helpers/api-mocks';
 
 /**
- * PUL-329 — utiliser un objectif d'épargne comme source d'un revenu.
+ * Utiliser un objectif d'épargne comme source d'un revenu.
  *
  * One franc is followed end to end: it leaves a goal, lands in a budget as an
  * income, and every screen that mentions it must agree on where it came from.
@@ -105,12 +105,7 @@ async function installGoalWorld(
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
-    const json = (body: unknown) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+    const json = (body: unknown) => route.fulfill({ json: body });
 
     if (path.endsWith('/users/settings') && method === 'GET') {
       return json({
@@ -505,7 +500,7 @@ test.describe('Savings goal as the source of an income', () => {
 });
 
 /**
- * PUL-329 v2 — annoncer un retrait, puis le réaliser.
+ * Annoncer un retrait, puis le réaliser.
  *
  * Une prévision source ne sort rien du pot : elle abaisse la projection et
  * laisse le confirmé intact. Seul le revenu réel débite. Les deux stocks se
@@ -585,12 +580,7 @@ async function installPlannedGoalWorld(
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
-    const json = (body: unknown) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+    const json = (body: unknown) => route.fulfill({ json: body });
 
     if (path.endsWith('/users/settings') && method === 'GET') {
       return json({
@@ -772,14 +762,13 @@ async function installPlannedGoalWorld(
       if (payload.amount > confirmedOf(world)) {
         return route.fulfill({
           status: 400,
-          contentType: 'application/json',
-          body: JSON.stringify({
+          json: {
             success: false,
             statusCode: 400,
             error: 'BadRequest',
             code: API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
             message: 'Insufficient balance',
-          }),
+          },
         });
       }
       const income = createTransactionMock(payload.id, CURRENT_BUDGET.id, {

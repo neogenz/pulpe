@@ -1,7 +1,7 @@
 @testable import Pulpe
 import Testing
 
-/// When the month offers « Couvrir avec mon épargne » (PUL-292). Pure so it locks without a
+/// When the month offers « Couvrir avec mon épargne ». Pure so it locks without a
 /// view. An existing pioche is deliberately NOT an input: the offer returns whenever the
 /// current/future month dips back into deficit.
 struct SavingsWithdrawalGateTests {

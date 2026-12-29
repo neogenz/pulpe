@@ -2,17 +2,14 @@ import type { ChartConfiguration } from 'chart.js';
 import type {
   SavingsGoalPlanMonth,
   SavingsPlanSimulationResult,
-  SupportedCurrency,
 } from 'pulpe-shared';
 import {
   type ChartThemeColors,
   colorWithAlpha,
   formatShortMonth,
-  formatCurrency,
-  CHART_FONT_FAMILY,
+  moneyChartOptions,
+  type MoneyChartStyle,
 } from '@core/chart/chart-theme';
-
-export const MASKED_VALUE = '•••••';
 
 export interface GoalProjectionChartLabels {
   target: string;
@@ -33,76 +30,30 @@ export interface GoalProjectionChartInput {
 }
 
 export function buildGoalProjectionChartOptions(
-  theme: ChartThemeColors | null,
-  amountsHidden = false,
-  currency: SupportedCurrency = 'CHF',
-  reducedMotion = false,
+  style: MoneyChartStyle,
 ): ChartConfiguration['options'] {
-  const tickColor = theme?.tickColor || undefined;
-  const tooltipBg = theme?.tooltipBg || undefined;
-
+  const options = moneyChartOptions({ ...style, hasLargeTooltip: true });
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: reducedMotion ? false : undefined,
+    ...options,
     interaction: { mode: 'index', intersect: false },
     layout: { padding: { top: 8, right: 16, left: 4 } },
     elements: {
       line: { cubicInterpolationMode: 'monotone', borderWidth: 2 },
       point: { radius: 0, hoverRadius: 4 },
     },
-    plugins: {
-      legend: {
-        display: false,
-        position: 'top',
-        align: 'end',
-        labels: {
-          usePointStyle: true,
-          boxWidth: 8,
-          boxHeight: 8,
-          font: { family: CHART_FONT_FAMILY },
-          color: tickColor,
-        },
-      },
-      tooltip: {
-        backgroundColor: tooltipBg,
-        padding: 12,
-        titleFont: { size: 14, family: CHART_FONT_FAMILY },
-        bodyFont: { size: 14, family: CHART_FONT_FAMILY, weight: 'bold' },
-        displayColors: true,
-        callbacks: {
-          label: function (context: {
-            dataset: { label?: string };
-            parsed: { y: number | null };
-          }) {
-            let label = context.dataset.label || '';
-            if (label) label += ': ';
-            if (context.parsed.y !== null) {
-              label += amountsHidden
-                ? MASKED_VALUE
-                : formatCurrency(context.parsed.y, currency);
-            }
-            return label;
-          },
-        },
-      },
-    },
+    plugins: { ...options.plugins, legend: { display: false } },
     scales: {
       x: {
         border: { display: false },
         grid: { display: false, drawTicks: false },
         ticks: {
-          font: { family: CHART_FONT_FAMILY, size: 11 },
-          color: tickColor,
+          ...options.scales.x.ticks,
           maxRotation: 0,
           autoSkipPadding: 12,
           padding: 8,
         },
       },
-      y: {
-        display: false,
-        grid: { display: false },
-      },
+      y: { display: false },
     },
   };
 }
@@ -119,47 +70,23 @@ function currentMonthIndex(months: readonly SavingsGoalPlanMonth[]): number {
   return lastLocked;
 }
 
+/**
+ * `balances` are the end-of-month ones, withdrawals already subtracted, so the
+ * line dips on the month of a withdrawal. `projected` only closes a plan whose
+ * current month is the last one: without a target amount or a deadline it
+ * ignores withdrawals, and a net line must not end on it.
+ */
 function buildPlannedProjection(
-  months: readonly SavingsGoalPlanMonth[],
+  balances: readonly number[],
   currentIndex: number,
   confirmed: number,
   projected: number,
-  /**
-   * The authoritative end-of-month balance, one per month: `projectedCumulative`
-   * (server) in read mode, `simulatedCumulative` (calculator) in simulation.
-   * Both already subtract real and announced withdrawals — which the fallback
-   * running sum, adding contributions only, cannot see: a month carrying a
-   * withdrawal kept climbing, and only the last point, rewritten below, came
-   * back down.
-   */
-  cumulatives?: readonly (number | undefined)[],
 ): (number | null)[] {
-  const data: (number | null)[] = months.map(() => null);
-  if (currentIndex < 0) return data;
-
-  const lastIndex = months.length - 1;
-  if (currentIndex === lastIndex) {
-    data[currentIndex] = projected;
-    return data;
-  }
-
-  data[currentIndex] = confirmed;
-  let cumulative = confirmed;
-  for (let index = currentIndex; index <= lastIndex; index++) {
-    const month = months[index];
-    cumulative += Math.max(0, month.plannedAmount - month.confirmedAmount);
-    if (index > currentIndex) data[index] = cumulatives?.[index] ?? cumulative;
-  }
-  // The endpoint stays in the same net family as every other point: the net
-  // balance wins whenever there is one. `projected` collapses to
-  // `plannedProjection` on a goal with no target amount or no deadline, and
-  // that figure ignores withdrawals by design — closing a net curve with it
-  // made the line dip on the withdrawal month then climb back on the last one
-  // with no money moving. It now only closes a legacy curve, which carries no
-  // net balance; there the server still owns the endpoint and absorbs float
-  // rounding.
-  data[lastIndex] = cumulatives?.[lastIndex] ?? projected;
-  return data;
+  return balances.map((balance, index) => {
+    if (currentIndex < 0 || index < currentIndex) return null;
+    if (index > currentIndex) return balance;
+    return index === balances.length - 1 ? projected : confirmed;
+  });
 }
 
 function terminalPointRadii(data: readonly (number | null)[]): number[] {
@@ -190,26 +117,19 @@ export function buildGoalProjectionChartData(
     labels,
   } = input;
 
-  if (months.length === 0 || !theme) {
+  if (!theme) {
     return { datasets: [], labels: [] };
   }
 
   const currentIndex = currentMonthIndex(months);
-  const projectionData = draft
-    ? buildPlannedProjection(
-        months,
-        currentIndex,
-        confirmed,
-        draft.simulatedFinal,
-        draft.months.map((month) => month.simulatedCumulative),
-      )
-    : buildPlannedProjection(
-        months,
-        currentIndex,
-        confirmed,
-        projected,
-        months.map((month) => month.projectedCumulative),
-      );
+  const projectionData = buildPlannedProjection(
+    draft
+      ? draft.months.map((month) => month.simulatedCumulative)
+      : months.map((month) => month.projectedCumulative),
+    currentIndex,
+    confirmed,
+    projected,
+  );
 
   // Reality stops at the current month — a null tail keeps the line from
   // implying pointé data exists in the future.

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   DEFAULT_LOCALE,
@@ -7,35 +8,22 @@ import {
   type BudgetTemplateCreateFromOnboarding,
   type SupportedLocale,
   type TemplateLineCreateWithoutTemplateId,
-  budgetTemplateCreateFromOnboardingSchema,
 } from 'pulpe-shared';
 import type { TemplateWithLines } from '../domain/budget-template.entity';
 import { CreateTemplateUseCase } from './create-template.use-case';
 
-type FixedField =
-  | 'monthlyIncome'
-  | 'housingCosts'
-  | 'healthInsurance'
-  | 'phonePlan'
-  | 'internetPlan'
-  | 'transportCosts'
-  | 'leasingCredit';
-
-const ONBOARDING_FIELD_MAPPINGS: readonly {
-  field: FixedField;
-  kind: 'income' | 'expense';
-}[] = [
-  { field: 'monthlyIncome', kind: 'income' },
-  { field: 'housingCosts', kind: 'expense' },
-  { field: 'healthInsurance', kind: 'expense' },
-  { field: 'phonePlan', kind: 'expense' },
-  { field: 'internetPlan', kind: 'expense' },
-  { field: 'transportCosts', kind: 'expense' },
-  { field: 'leasingCredit', kind: 'expense' },
-];
+const FIXED_FIELDS = [
+  'monthlyIncome',
+  'housingCosts',
+  'healthInsurance',
+  'phonePlan',
+  'internetPlan',
+  'transportCosts',
+  'leasingCredit',
+] as const;
 
 type LineCopy = Record<
-  FixedField,
+  (typeof FIXED_FIELDS)[number],
   readonly [name: string, description: string]
 >;
 const ONBOARDING_LINE_COPY: Record<SupportedLocale, LineCopy> = {
@@ -81,7 +69,7 @@ const ONBOARDING_LINE_COPY: Record<SupportedLocale, LineCopy> = {
 export class CreateTemplateFromOnboardingUseCase {
   constructor(
     private readonly createTemplateUseCase: CreateTemplateUseCase,
-    @InjectInfoLogger(CreateTemplateFromOnboardingUseCase.name)
+    @InjectPinoLogger(CreateTemplateFromOnboardingUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -89,25 +77,15 @@ export class CreateTemplateFromOnboardingUseCase {
     onboardingData: BudgetTemplateCreateFromOnboarding,
     user: AuthenticatedUser,
   ): Promise<TemplateWithLines> {
-    const startTime = Date.now();
-
-    const validated =
-      budgetTemplateCreateFromOnboardingSchema.parse(onboardingData);
-
-    const lines = this.buildOnboardingTemplateLines(validated);
     const templateCreateDto: BudgetTemplateCreate = {
-      name: validated.name || 'Mois Standard',
-      description: validated.description,
-      isDefault: validated.isDefault,
-      lines,
+      name: onboardingData.name,
+      description: onboardingData.description,
+      isDefault: onboardingData.isDefault,
+      lines: this.buildOnboardingTemplateLines(onboardingData),
     };
 
     this.logger.info(
-      {
-        operation: 'createFromOnboarding',
-        userId: user.id,
-        duration: Date.now() - startTime,
-      },
+      { operation: 'createFromOnboarding', userId: user.id },
       'Creating template from onboarding',
     );
 
@@ -115,35 +93,33 @@ export class CreateTemplateFromOnboardingUseCase {
   }
 
   private buildOnboardingTemplateLines(
-    validated: BudgetTemplateCreateFromOnboarding,
+    onboardingData: BudgetTemplateCreateFromOnboarding,
   ): TemplateLineCreateWithoutTemplateId[] {
     const lines: TemplateLineCreateWithoutTemplateId[] = [];
-    const copy = ONBOARDING_LINE_COPY[validated.locale ?? DEFAULT_LOCALE];
+    const copy = ONBOARDING_LINE_COPY[onboardingData.locale ?? DEFAULT_LOCALE];
 
-    for (const mapping of ONBOARDING_FIELD_MAPPINGS) {
-      const amount = validated[mapping.field] ?? 0;
+    for (const field of FIXED_FIELDS) {
+      const amount = onboardingData[field] ?? 0;
       if (amount > 0) {
-        const [name, description] = copy[mapping.field];
+        const [name, description] = copy[field];
         lines.push({
           name,
           amount,
-          kind: mapping.kind,
+          kind: field === 'monthlyIncome' ? 'income' : 'expense',
           recurrence: 'fixed',
           description,
         });
       }
     }
 
-    if (validated.customTransactions) {
-      lines.push(
-        ...validated.customTransactions.map((t) => ({
-          name: t.name,
-          amount: t.amount,
-          kind: t.type,
-          recurrence: t.expenseType,
-          description: t.description || '',
-        })),
-      );
+    for (const custom of onboardingData.customTransactions) {
+      lines.push({
+        name: custom.name,
+        amount: custom.amount,
+        kind: custom.type,
+        recurrence: custom.expenseType,
+        description: custom.description ?? '',
+      });
     }
 
     return lines;

@@ -21,10 +21,3 @@ export function shouldOfferWithdrawal(input: {
 
   return input.available < 0 && isCurrentOrFuture;
 }
-
-/** The month that repays a withdrawal taken on `period` — always the next one. */
-export function repaymentPeriod(period: BudgetPeriod): BudgetPeriod {
-  return period.month === 12
-    ? { year: period.year + 1, month: 1 }
-    : { year: period.year, month: period.month + 1 };
-}

@@ -41,7 +41,6 @@ DEK is never stored — recalculated per request (with 5-min memory cache).
 | `monthly_budget` | `ending_balance` |
 | `savings_goal_plan_withdrawal` | `amount` |
 | `asset_snapshot` | `value` |
-| `user_reconciliation` | `starting_amount` |
 | `asset_transfer` | `amount` |
 
 `original_amount` / `original_target_amount` hold the multi-currency source amount; `exchange_rate`
@@ -51,7 +50,7 @@ Each column stores AES-256-GCM ciphertext encoded in base64, or `null`.
 
 ## Write Rule
 
-All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and call `prepareAmountData(amount, userId, clientKey)`, which returns `{ amount: encryptedCiphertext }`.
+All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and write through `src/common/utils/row-encoders.ts`: `encryptMoneyColumns(encryption, input, dek)` for a line or a movement (both amounts and the currency columns), `encryptAmounts(encryption, { column: amount }, dek)` for other columns. `null` clears a column, `undefined` leaves it out. Call `ensureDekFor(user)` once per write, a list included, then encrypt every amount without awaiting in between.
 
 Demo mode uses `DEMO_CLIENT_KEY_BUFFER` — same encryption pipeline as real users.
 
@@ -66,31 +65,31 @@ base64(IV[12 bytes] || authTag[16 bytes] || ciphertext)
 | File | Role |
 |------|------|
 | `encryption/infrastructure/crypto/aes-gcm.crypto-service.ts` | DEK derivation, AES-GCM encrypt/decrypt, wrap/unwrap, rekey RPC, cache. Implements `ENCRYPTION_PORT` (read-only primitives) + exposes wrap/unwrap/recovery for in-module use cases |
-| `encryption/infrastructure/persistence/supabase-encryption-key.repository.ts` | CRUD `user_encryption_key` table. Implements `ENCRYPTION_KEY_REPOSITORY` port |
-| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery`, `/recover`, `/change-pin` — controller injects use cases only |
-| `encryption/application/*.use-case.ts` | 8 use cases per high-level flow (validate-user-key, setup-recovery-key, regenerate-recovery-key, verify-recovery-key, recover-with-recovery-key, change-pin, get-vault-status, get-user-salt) |
+| `encryption/infrastructure/persistence/supabase-encryption-key.repository.ts` | Reads and writes the `user_encryption_key` table, on the service role |
+| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery-key`, `/recover`, `/change-pin`. Reads the vault status from the key repository, the salt and the recovery key check from the crypto service |
+| `encryption/application/*.use-case.ts` | The flows that have a rule or a log line (validate-user-key, setup-recovery-key, regenerate-recovery-key, recover-with-recovery-key, change-pin) |
 | `client-key-cleanup.interceptor.ts` | Wipes clientKey from memory after request (`buffer.fill(0)`) |
 
 See [ADR-0008](../../../docs/adr/0008-encryption-service-decomposition.md) for the decomposition rationale.
 
 ## Patterns
 
-Repositories own the encryption boundary post-Tier-3. Use cases work with plain numbers and never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
+Repositories own the encryption boundary. Use cases work with plain numbers and never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
 
 ### Reading encrypted data (inside the repository)
 
 ```typescript
 @Injectable()
-export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
+export class SupabaseBudgetLineRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
-  async findByBudgetId(budgetId: string): Promise<BudgetLine[]> {
+  async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const { data } = await this.supabaseProvider.client
-      .from('budget_line').select('*').eq('budget_id', budgetId);
-    const dek = await this.getDek();
+      .from('budget_line').select('*').eq('savings_withdrawal_group_id', groupId);
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return data.map(row => this.toEntity(row, dek));  // returns plain-number entities
   }
 }
@@ -101,12 +100,16 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
 ```typescript
 async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
   const user = this.supabaseProvider.user;
-  const { amount: encryptedAmount } = await this.encryption.prepareAmountData(
-    input.amount, user.id, user.clientKey,
-  );
+  const encryptionKey = await this.encryption.ensureDekFor(user);
   const { data } = await this.supabaseProvider.client.from('budget_line')
-    .insert({ ...this.toRow(input), amount: encryptedAmount }).select().single();
-  const dek = await this.getDek();
+    .insert({
+      budget_id: input.budgetId,
+      name: input.name,
+      // …the other columns, listed by hand
+      ...encryptMoneyColumns(this.encryption, input, encryptionKey),
+    })
+    .select().single();
+  const dek = await this.encryption.getDekFor(user);
   return this.toEntity(data, dek);
 }
 ```
@@ -115,9 +118,9 @@ async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
 
 ```typescript
 async execute(input: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {
-  BudgetLineInvariants.validateCreate(input);
+  assertNameNotBlank(input.name);
   const entity = await this.repo.insert(input);  // plain numbers in, decrypted entity out
-  await this.budgetRecalculation.recalculate(entity.budgetId);
+  await this.budgetRecalculation.recalculate([entity.budgetId]);
   return entity;
 }
 ```
@@ -128,5 +131,5 @@ async execute(input: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetL
 - **Never** store DEK — always derive from clientKey + masterKey + salt
 - **Always** use `{ cause: error }` when catching encryption errors
 - **Always** wipe clientKey from memory after use (`buffer.fill(0)`)
-- `user_encryption_key` table: `authenticated` and `anon` are fully revoked. Since migration `20260804130000`, all table access and rekey entry points use the explicit `service_role` repository path. Never restore grants to unblock a flow; see `docs/ENCRYPTION.md`
+- `user_encryption_key` table: `authenticated` and `anon` are fully revoked. All table access and rekey entry points use the explicit `service_role` repository path. Never restore grants to unblock a flow; see `docs/ENCRYPTION.md`
 - Rate limiting: `/validate-key` (5/min), `/recover` (5/hour)

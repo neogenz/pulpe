@@ -1,30 +1,26 @@
 import {
-  type DeleteAccountResponse,
   deleteAccountResponseSchema,
   type UpdateProfile,
   updateProfileSchema,
-  type UserProfile,
   userProfileResponseSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function fetchUserProfile(): Promise<UserProfile> {
-  return api
-    .get(ENDPOINTS.userProfile, userProfileResponseSchema)
-    .then((response) => response.user);
+export async function fetchUserProfile() {
+  return (await api.get(ENDPOINTS.userProfile, userProfileResponseSchema)).user;
 }
 
-export function updateUserProfile(
-  changes: UpdateProfile,
-): Promise<UserProfile> {
-  return api
-    .put<
-      { user: UserProfile },
-      UpdateProfile
-    >(ENDPOINTS.userProfileUpdate, changes, userProfileResponseSchema, updateProfileSchema)
-    .then((response) => response.user);
+export async function updateUserProfile(changes: UpdateProfile) {
+  return (
+    await api.put(
+      ENDPOINTS.userProfileUpdate,
+      changes,
+      userProfileResponseSchema,
+      updateProfileSchema,
+    )
+  ).user;
 }
 
 /**
@@ -32,6 +28,6 @@ export function updateUserProfile(
  * carries the date it becomes irreversible, which is what the confirmation
  * has to state.
  */
-export function deleteAccount(): Promise<DeleteAccountResponse> {
+export function deleteAccount() {
   return api.delete(ENDPOINTS.userAccount, deleteAccountResponseSchema);
 }

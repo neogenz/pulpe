@@ -1,8 +1,4 @@
-import { DOCUMENT } from '@angular/common';
 import {
-  afterNextRender,
-  afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -10,21 +6,17 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { Plugin } from 'chart.js';
 import { TranslocoService } from '@jsverse/transloco';
 import {
+  formatAmount,
   type SavingsGoalPlanMonth,
   type SavingsPlanSimulationResult,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import {
-  type ChartThemeColors,
-  formatCurrency,
-  resolveChartThemeColors,
-} from '@core/chart/chart-theme';
+import { injectChartTheme } from '@core/chart/chart-theme';
 import {
   buildGoalProjectionChartData,
   buildGoalProjectionChartOptions,
@@ -44,7 +36,6 @@ import {
 @Component({
   selector: 'pulpe-goal-projection-chart',
   imports: [BaseChartDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="min-w-0 rounded-2xl bg-surface-container-low p-3 sm:p-4"
@@ -123,22 +114,9 @@ import {
       display: block;
       min-width: 0;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
 })
 export class GoalProjectionChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #transloco = inject(TranslocoService);
@@ -148,10 +126,10 @@ export class GoalProjectionChart {
   readonly targetAmount = input.required<number | null>();
   readonly currency = input.required<SupportedCurrency>();
   readonly confirmed = input.required<number>();
+  /** The simulated end while `draft` is set. */
   readonly projected = input.required<number>();
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-  readonly #reducedMotion = signal(false);
+  readonly #theme = injectChartTheme();
   protected readonly isThemeResolved = computed(() => this.#theme() !== null);
   readonly #hiddenSeries = signal<ReadonlySet<GoalProjectionSeries>>(new Set());
 
@@ -169,28 +147,12 @@ export class GoalProjectionChart {
     'savingsGoals.plan.chartCurrentPeriod',
   );
 
-  constructor() {
-    afterNextRender(() => {
-      this.#reducedMotion.set(
-        this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
-          .matches ?? false,
-      );
-    });
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
-
   readonly chartOptions = computed(() =>
-    buildGoalProjectionChartOptions(
-      this.#theme(),
-      this.#amountsVisibility.amountsHidden(),
-      this.currency(),
-      this.#reducedMotion(),
-    ),
+    buildGoalProjectionChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.currency(),
+    }),
   );
 
   readonly chartData = computed(() => {
@@ -268,11 +230,6 @@ export class GoalProjectionChart {
   }
 
   protected toggleSeries(series: GoalProjectionSeries): void {
-    const hasDataset = this.chartData().datasets.some(
-      (dataset) => dataset.label === this.#labels[series],
-    );
-    if (!hasDataset) return;
-
     const hidden = !this.isSeriesHidden(series);
     const next = new Set(this.#hiddenSeries());
     if (hidden) {
@@ -284,26 +241,21 @@ export class GoalProjectionChart {
   }
 
   protected readonly ariaSentence = computed(() => {
-    const months = this.months();
-    if (months.length === 0) return '';
     if (this.#amountsVisibility.amountsHidden()) {
       return this.#transloco.translate('savingsGoals.plan.chartAriaHidden');
     }
-    const draft = this.draft();
     const currency = this.currency();
-    const projectedFinal = draft?.simulatedFinal ?? this.projected();
-
     const targetAmount = this.targetAmount();
     const key =
       targetAmount == null
         ? 'savingsGoals.plan.chartAriaWithoutTarget'
         : 'savingsGoals.plan.chartAria';
     return this.#transloco.translate(key, {
-      confirmed: formatCurrency(this.confirmed(), currency),
-      projected: formatCurrency(projectedFinal, currency),
+      confirmed: formatAmount(this.confirmed(), currency),
+      projected: formatAmount(this.projected(), currency),
       ...(targetAmount == null
         ? {}
-        : { target: formatCurrency(targetAmount, currency) }),
+        : { target: formatAmount(targetAmount, currency) }),
     });
   });
 }

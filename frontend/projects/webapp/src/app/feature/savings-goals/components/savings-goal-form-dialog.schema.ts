@@ -27,12 +27,15 @@ export interface SavingsGoalFormValue {
   status: SavingsGoalCreate['status'];
 }
 
-function optionalNumber(value: string): number | undefined {
-  return value.trim() === '' ? undefined : Number(value);
+/** What a number field holds: null while it is empty or not a number yet. */
+export function inputNumber(value: string): number | null {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /**
- * `monthlyContribution` (PUL-285 CA6) : montant mensuel choisi quand l'option
+ * `monthlyContribution` : montant mensuel choisi quand l'option
  * « décomposer en mensualités » est active — présence = opt-in serveur (la
  * mensualité est matérialisée en prévisions `one_off` liées dans les budgets
  * déjà existants, jusqu'à l'échéance ; le Mois Type reste intact).
@@ -45,20 +48,18 @@ export function buildSavingsGoalCreate(
   value: SavingsGoalFormValue,
   monthlyContribution?: number | null,
 ): SavingsGoalCreate {
-  const targetAmount = optionalNumber(value.targetAmount);
-  const initialAmount = optionalNumber(value.initialAmount);
+  const targetAmount = inputNumber(value.targetAmount);
+  const initialAmount = inputNumber(value.initialAmount);
   return savingsGoalCreateSchema.parse({
     name: value.name,
     ...(value.startDate ? { startDate: value.startDate } : {}),
-    ...(targetAmount !== undefined ? { targetAmount } : {}),
+    ...(targetAmount !== null ? { targetAmount } : {}),
     ...(value.targetDate ? { targetDate: value.targetDate } : {}),
     status: value.status,
     ...(monthlyContribution != null && monthlyContribution > 0
       ? { monthlyContribution }
       : {}),
-    ...(initialAmount !== undefined && initialAmount > 0
-      ? { initialAmount }
-      : {}),
+    ...(initialAmount !== null && initialAmount > 0 ? { initialAmount } : {}),
   });
 }
 
@@ -66,43 +67,28 @@ export function buildSavingsGoalCreate(
  * Builds a PATCH payload containing ONLY the fields the user changed.
  *
  * `savingsGoalUpdateSchema.targetDate` carries no past-date refine (unlike
- * create) — an overdue goal stays editable, and D1's "repousser la date" CTA
+ * create) — an overdue goal stays editable, and the "repousser la date" CTA
  * can move a goal's deadline in either direction. Diffing against `original`
  * is purely a payload-size optimization (skip unchanged fields), not a
- * correctness requirement. When `original` is absent every field is sent
- * (and re-validated).
+ * correctness requirement.
  */
 export function buildSavingsGoalUpdate(
   value: SavingsGoalFormValue,
-  original?: SavingsGoal,
+  original: SavingsGoal,
 ): SavingsGoalUpdate {
   const startDate = value.startDate || null;
-  const targetAmount = optionalNumber(value.targetAmount) ?? null;
+  const targetAmount = inputNumber(value.targetAmount);
   const targetDate = value.targetDate || null;
-  const initialAmount = optionalNumber(value.initialAmount) ?? 0;
-
-  // A PATCH is sparse, but the form always holds the complete candidate.
-  // Validate the interval before diffing so changing only one bound cannot
-  // bypass the shared cross-field rule.
-  if (startDate != null && targetDate != null && startDate > targetDate) {
-    savingsGoalUpdateSchema.parse({ startDate, targetDate });
-  }
+  const initialAmount = inputNumber(value.initialAmount) ?? 0;
 
   const patch: Partial<SavingsGoalUpdate> = {};
-  if (!original || value.name !== original.name) patch.name = value.name;
-  if (!original || targetAmount !== (original.targetAmount ?? null)) {
-    patch.targetAmount = targetAmount;
-  }
-  if (!original || initialAmount !== (original.initialAmount ?? 0)) {
+  if (value.name !== original.name) patch.name = value.name;
+  if (targetAmount !== original.targetAmount) patch.targetAmount = targetAmount;
+  if (initialAmount !== (original.initialAmount ?? 0)) {
     patch.initialAmount = initialAmount;
   }
-  if (!original || startDate !== (original.startDate ?? null)) {
-    patch.startDate = startDate;
-  }
-  if (!original || targetDate !== (original.targetDate ?? null)) {
-    patch.targetDate = targetDate;
-  }
-  if (!original || value.status !== original.status)
-    patch.status = value.status;
+  if (startDate !== original.startDate) patch.startDate = startDate;
+  if (targetDate !== original.targetDate) patch.targetDate = targetDate;
+  if (value.status !== original.status) patch.status = value.status;
   return savingsGoalUpdateSchema.parse(patch);
 }

@@ -1,12 +1,18 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   linkedSignal,
+  LOCALE_ID,
   signal,
 } from '@angular/core';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -23,7 +29,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   accountChoices,
   FEATURE_FLAGS,
+  formatMonth,
+  NAME_MAX_LENGTH,
   splitTotalPreserving,
+  type BudgetLineCreate,
+  type BudgetLineSpreadCreate,
   type BudgetPeriod,
   type TransactionKind,
   type TransactionRecurrence,
@@ -31,24 +41,18 @@ import {
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import {
-  injectKeptCounterpart,
-  injectNetWorthResource,
-} from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   AccountPickerField,
   injectInitialAccountId,
@@ -59,7 +63,6 @@ import {
   TransactionIconPipe,
   TransactionLabelPipe,
 } from '@ui/transaction-display';
-import { formatDate } from 'date-fns';
 
 import {
   injectBaseAmount,
@@ -69,18 +72,9 @@ import {
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import { budgetLineCreateFromFormSchema } from './dialog.schema';
-import { budgetLineSpreadCreateFromFormSchema } from './spread.schema';
-import {
-  defaultSpreadEnd,
-  enumerateMonths,
-  MAX_SPREAD_MONTHS,
-  monthKey,
-  monthSpan,
-  offsetMonth,
-  parseMonthKey,
-  type SpreadMonth,
-} from './spread.utils';
+import { SpreadMonthChips } from '../spread-month-chips';
+import { injectSpreadMonths } from '../spread-months';
+import { MAX_SPREAD_MONTHS, monthKey } from '../spread.utils';
 import type { AddBudgetLineDialogResult } from './dialog-result';
 import { Amount } from '@ui/amount/amount';
 
@@ -94,8 +88,8 @@ type EntryMode = 'single' | 'spread';
 type AmountMode = 'total' | 'perMonth';
 
 /**
- * PUL-329 v2 — d'où vient un revenu, en un seul contrôle exclusif. Les deux
- * bascules qui coexistaient (PUL-292 « je rembourse le mois prochain » et le
+ * D'où vient un revenu, en un seul contrôle exclusif. Les deux
+ * bascules qui coexistaient (« je rembourse le mois prochain » et le
  * retrait d'objectif) pouvaient être armées ensemble alors qu'elles décrivent
  * deux provenances incompatibles. `asset` est « Tiré de mon patrimoine » :
  * derrière le flag, et seulement s'il existe un élément à débiter.
@@ -133,6 +127,7 @@ interface AddBudgetLineModel {
     TransactionLabelPipe,
     FormField,
     AmountInput,
+    SpreadMonthChips,
     TagPicker,
     SavingsGoalPickerField,
     ExpenseSuggestion,
@@ -207,11 +202,6 @@ interface AddBudgetLineModel {
                 <span>{{ 'saving' | transactionLabel }}</span>
               </mat-option>
             </mat-select>
-            @if (kindErrors().required) {
-              <mat-error>{{
-                'budget.forecastTypeRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           @if (isSpreadAvailable()) {
@@ -385,11 +375,11 @@ interface AddBudgetLineModel {
                     'budget.spreadFromLabel' | transloco
                   }}</mat-label>
                   <mat-select
-                    [value]="startKey()"
-                    (selectionChange)="setStart($event.value)"
+                    [value]="spreadMonths.startKey()"
+                    (selectionChange)="spreadMonths.setStart($event.value)"
                     data-testid="spread-from"
                   >
-                    @for (m of monthOptions(); track m.key) {
+                    @for (m of spreadMonths.options(); track m.key) {
                       <mat-option [value]="m.key">{{ m.label }}</mat-option>
                     }
                   </mat-select>
@@ -404,11 +394,11 @@ interface AddBudgetLineModel {
                     'budget.spreadToLabel' | transloco
                   }}</mat-label>
                   <mat-select
-                    [value]="endKey()"
-                    (selectionChange)="setEnd($event.value)"
+                    [value]="spreadMonths.endKey()"
+                    (selectionChange)="spreadMonths.setEnd($event.value)"
                     data-testid="spread-to"
                   >
-                    @for (m of monthOptions(); track m.key) {
+                    @for (m of spreadMonths.options(); track m.key) {
                       <mat-option [value]="m.key">{{ m.label }}</mat-option>
                     }
                   </mat-select>
@@ -419,27 +409,11 @@ interface AddBudgetLineModel {
                 {{ 'budget.spreadHelp' | transloco }}
               </p>
 
-              @if (rangeMonths().length > 0) {
-                <div
-                  role="group"
-                  [attr.aria-label]="'budget.spreadMonthsLabel' | transloco"
-                  class="flex flex-wrap gap-2"
-                  data-testid="spread-months-grid"
-                >
-                  @for (m of rangeMonths(); track m.key) {
-                    <button
-                      type="button"
-                      class="spread-month-chip"
-                      [class.is-selected]="isSelected(m.key)"
-                      [attr.aria-pressed]="isSelected(m.key)"
-                      (click)="toggleMonth(m.key)"
-                      [attr.data-testid]="'spread-month-' + m.key"
-                    >
-                      {{ m.shortLabel }}
-                    </button>
-                  }
-                </div>
-              }
+              <pulpe-spread-month-chips
+                testIdPrefix="spread"
+                [months]="spreadMonths.chips()"
+                (toggled)="spreadMonths.toggle($event)"
+              />
 
               @if (spreadError(); as errorKey) {
                 <p
@@ -539,7 +513,6 @@ interface AddBudgetLineModel {
       </button>
       <button
         matButton="filled"
-        color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
         [attr.aria-describedby]="effectBlockId"
@@ -550,42 +523,6 @@ interface AddBudgetLineModel {
       </button>
     </mat-dialog-actions>
   `,
-  styles: `
-    .spread-month-chip {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 4.5rem;
-      min-height: 2.75rem;
-      padding: 0.375rem 0.75rem;
-      border-radius: var(--mat-sys-corner-full);
-      border: 1px solid var(--mat-sys-outline);
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-large);
-      cursor: pointer;
-      transition:
-        background-color 150ms var(--pulpe-ease-standard),
-        color 150ms var(--pulpe-ease-standard),
-        border-color 150ms var(--pulpe-ease-standard);
-
-      &.is-selected {
-        background-color: var(--mat-sys-primary);
-        border-color: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        text-decoration: none;
-      }
-
-      &:not(.is-selected) {
-        text-decoration: line-through;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
-      }
-    }
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddBudgetLineDialog {
   readonly #dialogRef =
@@ -594,17 +531,14 @@ export class AddBudgetLineDialog {
     );
   readonly #data = inject<BudgetLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #locale = inject(LOCALE_ID);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
 
   protected readonly currency = this.#settings.currency;
-
-  #previousKind: TransactionKind = 'expense';
 
   protected readonly model = signal<AddBudgetLineModel>({
     name: '',
@@ -620,10 +554,11 @@ export class AddBudgetLineDialog {
   });
 
   protected readonly addForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
-    required(path.kind, { message: 'budget.forecastTypeRequired' });
+    required(path.kind);
   });
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
@@ -652,14 +587,11 @@ export class AddBudgetLineDialog {
   });
 
   // Same cached read as the picker: nothing to fetch with the flag off.
-  readonly #netWorth = this.#isAssetLinkEnabled
-    ? injectNetWorthResource()
-    : null;
-  readonly #keptCounterpart = injectKeptCounterpart();
+  readonly #netWorth = injectNetWorthResource();
 
   #isIncomeOriginOffered(accountId: string | null): boolean {
     const { own, owe, separated } = accountChoices(
-      this.#netWorth?.value()?.assets ?? [],
+      this.#netWorth.value()?.assets ?? [],
       { list: 'counterpart', kind: 'income', accountId },
     );
     return own.length + owe.length + separated.length > 0;
@@ -674,12 +606,8 @@ export class AddBudgetLineDialog {
     'required',
     'minLength',
   );
-  protected readonly kindErrors = touchedFieldErrors(
-    () => this.addForm.kind,
-    'required',
-  );
 
-  // ── Spread (PUL-17) state ──
+  // ── Spread state ──
   readonly #mode = linkedSignal<TransactionKind, EntryMode>({
     source: () => this.model().kind,
     // Income can't be spread (V1): force single on income, preserve the user's
@@ -696,15 +624,15 @@ export class AddBudgetLineDialog {
   readonly #amountMode = signal<AmountMode>('total');
   protected readonly amountMode = this.#amountMode.asReadonly();
 
-  // Idempotency key for THIS create intent (PUL-17). Minted ONCE per dialog
+  // Idempotency key for THIS create intent. Minted ONCE per dialog
   // instance and reused across submit retries, so a double-tap or a retry after a
   // post-commit failure replays the same spread group server-side instead of
   // creating a duplicate. A new dialog = a new intent = a new key.
   readonly #spreadGroupId = crypto.randomUUID();
 
-  // Income-only, exclusive. `repayNextMonth` (PUL-292) hands a
+  // Income-only, exclusive. `repayNextMonth` hands a
   // `savingsWithdrawal` prefill back so the caller opens the two-month flow;
-  // `savingsGoal` (PUL-329 v2) creates a plain forecast carrying its source.
+  // `savingsGoal` creates a plain forecast carrying its source.
   // Ignored for non-income kinds.
   readonly #incomeOrigin = signal<IncomeOrigin>('regular');
   protected readonly incomeOrigin = this.#incomeOrigin.asReadonly();
@@ -715,21 +643,14 @@ export class AddBudgetLineDialog {
     () => this.model().money,
   );
 
-  readonly #start = signal<SpreadMonth>({
+  protected readonly spreadMonths = injectSpreadMonths({
     year: this.#data.budgetYear,
     month: this.#data.budgetMonth,
   });
-  readonly #end = signal<SpreadMonth>(
-    defaultSpreadEnd({
-      year: this.#data.budgetYear,
-      month: this.#data.budgetMonth,
-    }),
+  protected readonly selectedMonths = this.spreadMonths.selected;
+  protected readonly selectedCount = computed(
+    () => this.selectedMonths().length,
   );
-  // Months explicitly deselected by the user (a month not in this set is selected).
-  readonly #deselected = signal<ReadonlySet<string>>(new Set());
-
-  protected readonly startKey = computed(() => monthKey(this.#start()));
-  protected readonly endKey = computed(() => monthKey(this.#end()));
 
   // Spread is offered for expense/saving only — revenu lissé is out of scope (V1).
   protected readonly isSpreadAvailable = computed(
@@ -742,39 +663,6 @@ export class AddBudgetLineDialog {
       ? 'budget.spreadAmountTotalLabel'
       : 'budget.spreadAmountPerMonthLabel';
   });
-
-  readonly #dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
-  );
-
-  // 36-month horizon from the start budget month for the De/À pickers.
-  protected readonly monthOptions = computed(() => {
-    const base = { year: this.#data.budgetYear, month: this.#data.budgetMonth };
-    const last = offsetMonth(base, MAX_SPREAD_MONTHS - 1);
-    return enumerateMonths(base, last).map((m) => ({
-      key: monthKey(m),
-      label: this.#formatMonth(m, 'MMMM yyyy'),
-      shortLabel: this.#formatMonth(m, 'MMM yy'),
-    }));
-  });
-
-  protected readonly rangeMonths = computed(() =>
-    enumerateMonths(this.#start(), this.#end()).map((m) => ({
-      key: monthKey(m),
-      shortLabel: this.#formatMonth(m, 'MMM yy'),
-    })),
-  );
-
-  protected readonly selectedMonths = computed<SpreadMonth[]>(() => {
-    const deselected = this.#deselected();
-    return enumerateMonths(this.#start(), this.#end()).filter(
-      (m) => !deselected.has(monthKey(m)),
-    );
-  });
-
-  protected readonly selectedCount = computed(
-    () => this.selectedMonths().length,
-  );
 
   // The period a created line lands in — bounds which savings goals it can link.
   // A spread fans the line out over `selectedMonths()`, and the server refuses
@@ -811,57 +699,41 @@ export class AddBudgetLineDialog {
     const tranches = splitTotalPreserving(total, months.length);
     return months.map((m, index) => ({
       key: monthKey(m),
-      label: this.#formatMonth(m, 'MMMM yyyy'),
+      label: formatMonth(m, this.#locale),
       amount: tranches[index],
     }));
   });
 
   protected readonly spreadError = computed<string | null>(() => {
-    const span = monthSpan(this.#start(), this.#end());
+    const span = this.spreadMonths.span();
     if (span < 1) return 'budget.spreadErrorEndBeforeStart';
     if (span > MAX_SPREAD_MONTHS) return 'budget.spreadErrorTooManyMonths';
     if (this.selectedCount() === 0) return 'budget.spreadErrorNoMonths';
     return null;
   });
 
-  protected isSelected(key: string): boolean {
-    return !this.#deselected().has(key);
-  }
-
   protected setMode(mode: EntryMode): void {
     this.#mode.set(mode);
   }
 
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    if (kind !== 'saving') {
-      this.model.update((model) => ({ ...model, savingsGoalId: null }));
-    }
-    const counterpartId = this.#keptCounterpart({
-      from: { kind: from, counterpartId: this.model().assetId },
-      to: { kind, accountId: this.model().accountId },
-      stored: null,
-    });
-    if (kind !== 'income') this.setIncomeOrigin('regular');
-    this.model.update((model) => ({ ...model, assetId: counterpartId }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    afterKindChange: (kind) => {
+      // « regular » clears the counterpart that was just kept.
+      const { assetId } = this.model();
+      if (kind !== 'income') this.setIncomeOrigin('regular');
+      this.model.update((model) => ({
+        ...model,
+        assetId,
+        savingsGoalId: kind === 'saving' ? model.savingsGoalId : null,
+      }));
+    },
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
 
   protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: null,
-      }),
-    }));
+    this.#accounts.setAccount(accountId);
     if (
       this.#incomeOrigin() === 'asset' &&
       !this.#isIncomeOriginOffered(accountId)
@@ -885,30 +757,9 @@ export class AddBudgetLineDialog {
     this.#amountMode.set(mode);
   }
 
-  protected setStart(key: string): void {
-    this.#start.set(parseMonthKey(key));
-  }
-
-  protected setEnd(key: string): void {
-    this.#end.set(parseMonthKey(key));
-  }
-
-  protected toggleMonth(key: string): void {
-    this.#deselected.update((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  }
-
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(() => {
-    if (this.isSubmitting()) return false;
+    if (this.addForm().submitting()) return false;
     if (this.#mode() === 'spread') {
       return this.addForm().valid() && this.spreadError() === null;
     }
@@ -946,7 +797,7 @@ export class AddBudgetLineDialog {
     await this.#submitSingle();
   }
 
-  // PUL-292 — saving-kind shortcut into the two-month withdrawal flow. Bypasses
+  // Saving-kind shortcut into the two-month withdrawal flow. Bypasses
   // form validation on purpose: it redirects instead of submitting, and only
   // hands over a prefill when an amount was actually typed (the withdrawal
   // dialog otherwise starts at its amount step with the deficit chip).
@@ -968,92 +819,77 @@ export class AddBudgetLineDialog {
   }
 
   async #submitSingle(): Promise<void> {
-    await runFormSubmit({
+    const lineDraft = this.model();
+    const isPlannedWithdrawal = this.#isPlannedWithdrawal();
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: lineDraft.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const lineDraft = this.model();
-        return {
-          amountSlice: lineDraft.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineCreateFromFormSchema.parse({
-              budgetId: this.#data.budgetId,
-              name: lineDraft.name.trim(),
-              amount,
-              kind: lineDraft.kind,
-              recurrence: lineDraft.recurrence,
-              isChecked: this.#isPlannedWithdrawal()
-                ? false
-                : lineDraft.isChecked,
-              tagIds: lineDraft.tagIds,
-              savingsGoalId:
-                lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-              sourceSavingsGoalId: this.#isPlannedWithdrawal()
-                ? lineDraft.sourceSavingsGoalId
-                : null,
-              assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled
-                ? lineDraft.accountId
-                : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close({ mode: 'single', value });
-      },
+      build: (amount, fx): BudgetLineCreate => ({
+        budgetId: this.#data.budgetId,
+        name: lineDraft.name.trim(),
+        amount,
+        kind: lineDraft.kind,
+        recurrence: lineDraft.recurrence,
+        isManuallyAdjusted: true,
+        checkedAt:
+          lineDraft.isChecked && !isPlannedWithdrawal
+            ? new Date().toISOString()
+            : null,
+        tagIds: lineDraft.tagIds,
+        savingsGoalId:
+          lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
+        // The request refuses null here: no source means no key.
+        ...(isPlannedWithdrawal &&
+          lineDraft.sourceSavingsGoalId && {
+            sourceSavingsGoalId: lineDraft.sourceSavingsGoalId,
+          }),
+        ...(this.#isAssetLinkEnabled && {
+          assetId: lineDraft.assetId,
+          accountId: lineDraft.accountId,
+        }),
+        ...fx,
+      }),
+      onSuccess: (value) => this.#dialogRef.close({ mode: 'single', value }),
     });
   }
 
   async #submitSpread(): Promise<void> {
-    await runFormSubmit({
+    const lineDraft = this.model();
+    const { kind } = lineDraft;
+    if (kind === 'income') return;
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: lineDraft.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const lineDraft = this.model();
+      build: (amount, fx): BudgetLineSpreadCreate => {
+        const { originalAmount, ...rate } = fx ?? { originalAmount: undefined };
+        const mode = this.#amountMode();
         return {
-          amountSlice: lineDraft.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineSpreadCreateFromFormSchema.parse({
-              name: lineDraft.name.trim(),
-              kind: lineDraft.kind,
-              mode: this.#amountMode(),
-              amount,
-              months: this.selectedMonths(),
-              conversion: metadata,
-              savingsGoalId:
-                lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-              assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled
-                ? lineDraft.accountId
-                : undefined,
-              spreadGroupId: this.#spreadGroupId,
-            }),
+          name: lineDraft.name.trim(),
+          kind,
+          mode,
+          months: this.selectedMonths(),
+          spreadGroupId: this.#spreadGroupId,
+          savingsGoalId: kind === 'saving' ? lineDraft.savingsGoalId : null,
+          ...(mode === 'total'
+            ? { totalAmount: amount, totalOriginalAmount: originalAmount }
+            : {
+                perMonthAmount: amount,
+                perMonthOriginalAmount: originalAmount,
+              }),
+          ...(this.#isAssetLinkEnabled && {
+            assetId: lineDraft.assetId,
+            accountId: lineDraft.accountId,
+          }),
+          ...rate,
         };
       },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close({ mode: 'spread', value });
-      },
+      onSuccess: (value) => this.#dialogRef.close({ mode: 'spread', value }),
     });
   }
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #formatMonth(period: SpreadMonth, pattern: string): string {
-    return formatDate(new Date(period.year, period.month - 1, 1), pattern, {
-      locale: this.#dateFnsLocale(),
-    });
   }
 }

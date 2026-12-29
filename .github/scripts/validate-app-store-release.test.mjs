@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { validateAppStoreRelease } from "./validate-app-store-release.mjs";
+
+const script = fileURLToPath(
+  new URL("./validate-app-store-release.mjs", import.meta.url),
+);
 
 const valid = {
   productVersion: "0.49.0",
@@ -23,7 +32,7 @@ test("accepts exact approved App Store metadata", () => {
   );
 });
 
-test("version components are canonical and bounded like the Ruby validator", () => {
+test("version components are canonical and bounded", () => {
   for (const field of ["productVersion", "marketingVersion"]) {
     for (const version of [
       "01.2.3",
@@ -115,4 +124,24 @@ test("rejects unknown top-level fields and locale keys", () => {
       ),
     /exact locale keys/,
   );
+});
+
+test("the command exits 0 only for the approved identity", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "pulpe-app-store-release-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "input.json");
+  writeFileSync(file, JSON.stringify(valid));
+  const run = (...args) =>
+    spawnSync(process.execPath, [script, "--file", file, ...args]).status;
+
+  const identity = (productVersion) => [
+    "--product-version",
+    productVersion,
+    "--marketing-version",
+    "1.6.0",
+    "--build-number",
+  ];
+  assert.equal(run(...identity("0.49.0"), "1"), 0);
+  assert.notEqual(run(...identity("0.49.1"), "1"), 0);
+  assert.notEqual(run(...identity("0.49.0")), 0);
 });

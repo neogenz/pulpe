@@ -1,8 +1,7 @@
 import * as SecureStore from "expo-secure-store";
+import { isValidClientKeyHex } from "pulpe-shared";
 
 import { translate } from "@/core/i18n/i18n";
-
-import { isValidClientKeyHex } from "./client-key-format";
 
 /**
  * Owns the client key's lifetime, mirroring `ClientKeyManager.swift`.
@@ -63,12 +62,6 @@ async function readSlot(
   return stored;
 }
 
-/** Cold-start migration: a legacy ungated key must never unlock the vault. */
-export async function clearLegacyClientKey(): Promise<void> {
-  cachedClientKeyHex = null;
-  await SecureStore.deleteItemAsync(STANDARD_KEY_SLOT);
-}
-
 /**
  * Whether biometric unlock is confirmed enabled, answered without prompting.
  */
@@ -127,16 +120,9 @@ export async function resolveViaBiometric(): Promise<string | null> {
   return hex;
 }
 
-/** Stores the key after the server has validated it. */
-export async function storeClientKey(
-  clientKeyHex: string,
-  { enableBiometric }: { enableBiometric: boolean },
-): Promise<void> {
+/** In memory only: `enableBiometricUnlock` is the one way the key reaches disk. */
+export function storeClientKey(clientKeyHex: string): void {
   cachedClientKeyHex = clientKeyHex;
-
-  if (enableBiometric) {
-    await enableBiometricUnlock();
-  }
 }
 
 /**
@@ -182,7 +168,10 @@ async function completeKeyCleanup(
   if (failure) throw failure.reason;
 }
 
-/** Locks the vault, keeping biometric unlock available. */
+/**
+ * Locks the vault, keeping biometric unlock available. Also run at cold start:
+ * an ungated key left by an early preview build must never unlock the vault.
+ */
 export async function clearSessionKey(): Promise<void> {
   cachedClientKeyHex = null;
   await SecureStore.deleteItemAsync(STANDARD_KEY_SLOT);

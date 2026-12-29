@@ -25,7 +25,7 @@ Review every target screen against these 15 dimensions. Miss nothing.
 ### 4. Color
 - Is color used with restraint and purpose? Does it guide attention or scatter it?
 - Is contrast sufficient for accessibility (WCAG AA minimum)?
-- Are financial semantics correct? (`--pulpe-financial-income`, `--pulpe-financial-expense`, `--pulpe-financial-saving`)
+- Are financial semantics correct? (`--pulpe-financial-income`, `--pulpe-financial-expense`, `--pulpe-financial-savings`)
 - No hardcoded hex values — everything through tokens?
 
 ### 5. Alignment & Grid
@@ -58,7 +58,6 @@ Review every target screen against these 15 dimensions. Miss nothing.
 ### 10. Loading States
 - Are skeleton screens, spinners, or placeholders consistent?
 - Does the app feel alive while waiting or frozen?
-- Using `pulpe-state-card` with `variant='loading'`?
 
 ### 11. Error States
 - Are error messages styled consistently?
@@ -75,7 +74,7 @@ Review every target screen against these 15 dimensions. Miss nothing.
 - Can anything be removed without losing meaning?
 - Are there redundant elements saying the same thing twice?
 - Is every element earning its place on screen?
-- Material density classes available: `.density-1` through `.density-5`.
+- One Material density class is available: `.density-1`.
 
 ### 14. Responsiveness
 - Does the screen work at mobile (375px), tablet (768px), and desktop (1024px+)?
@@ -126,7 +125,7 @@ Review: Reasoning and expected cumulative impact.
 
 ### Token Updates Required
 Any new tokens, colors, spacing values, typography changes, or component additions needed in:
-- `.claude/rules/06-templates-and-models/design-system.md`
+- `.claude/rules/03-frameworks-and-libraries/web-styling.md`
 - `styles/vendors/_tailwind.css`
 - Global SCSS files
 

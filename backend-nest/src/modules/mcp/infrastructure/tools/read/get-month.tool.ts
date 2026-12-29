@@ -1,15 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetSchema } from 'pulpe-shared';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { renderMonth, tagNames } from './month-report';
 
 const inputSchema = {
@@ -22,31 +20,23 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class GetMonthTool implements McpTool<Args> {
+export class GetMonthTool implements McpReadTool<Args> {
   readonly name = 'get_month';
   readonly title = 'Budget d’un mois donné';
   readonly description =
     'Rend le budget d’un mois précis : prévisions, mouvements réels et totaux (revenus, dépenses, épargne, disponible). Les montants sont dans la devise de l’utilisateur.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly budgets: BudgetMonthReadPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly budgets: ReadBudgetMonthUseCase,
+    private readonly findTags: FindAllTagsUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const [details, tags] = await Promise.all([
-      this.budgets.readMonth(args.month, args.year),
-      this.tags.list(),
+      this.budgets.readMonth(args.month, args.year, user),
+      this.findTags.execute(user),
     ]);
     if (!details) {
       return { text: `Aucun budget pour ${args.month}/${args.year}.` };

@@ -4,18 +4,18 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import type {
-  BudgetLine,
-  BudgetLineSavingsWithdrawalCreate,
-  BudgetLineUpdate,
-  BudgetPeriod,
-  SupportedCurrency,
-  Transaction,
-  TransactionCreate,
-  TransactionUpdate,
+import {
+  type BudgetLine,
+  type BudgetLineSavingsWithdrawalCreate,
+  type BudgetLineUpdate,
+  type BudgetPeriod,
+  formatAmount,
+  type SupportedCurrency,
+  type Transaction,
+  type TransactionCreate,
+  type TransactionUpdate,
 } from 'pulpe-shared';
 import type { BudgetLineConsumption } from '@core/budget';
-import { formatAppCurrency } from '@core/currency';
 import {
   ProcessingDialog,
   type ProcessingDialogData,
@@ -33,7 +33,7 @@ import {
   LinkedDeletionChoiceDialog,
   type LinkedDeletionChoice,
   type LinkedDeletionChoiceDialogData,
-} from './ui/linked-deletion-choice-dialog';
+} from './budget-line/savings-withdrawal/linked-deletion-choice-dialog';
 import {
   AllocatedTransactionsDialog,
   type AllocatedTransactionsDialogData,
@@ -43,15 +43,15 @@ import { AllocatedTransactionsBottomSheet } from './allocated-transactions/detai
 import {
   AMOUNT_FIELD_SELECTOR,
   CreateAllocatedTransactionDialog,
-  type CreateAllocatedTransactionDialogData,
 } from './allocated-transactions/create-dialog/dialog';
-import { type WithdrawalRealizationContext } from './allocated-transactions/create-dialog/form';
+import type {
+  CreateAllocatedTransactionData,
+  WithdrawalRealizationContext,
+} from './allocated-transactions/create-dialog/form';
 import { computeBudgetPeriodDateConstraints } from './allocated-transactions/create-dialog/budget-period-date-constraints';
 import { CreateAllocatedTransactionBottomSheet } from './allocated-transactions/create-dialog/bottom-sheet';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { EditBudgetLineDialog } from './budget-line/edit/dialog';
 import {
   EditTransactionDialog,
@@ -82,7 +82,7 @@ export interface SpreadProcessingEcho {
 }
 
 /**
- * PUL-17 — minimum on-screen time for the spread processing dialog. A spread
+ * Minimum on-screen time for the spread processing dialog. A spread
  * over a few months resolves in well under a second; without a floor the dialog
  * would flash. The dialog stays at least this long, then closes as soon as the
  * (possibly multi-second) server fan-out resolves.
@@ -107,19 +107,13 @@ export class BudgetDetailsDialogService {
     });
   }
 
-  // Add and edit share one frame: full screen on a phone, 600px elsewhere.
+  #isMobile(): boolean {
+    return this.#breakpoints.isMatched(Breakpoints.Handset);
+  }
+
+  // Add and edit share one frame.
   #lineFormLayout(): MatDialogConfig {
-    if (!this.#breakpoints.isMatched(Breakpoints.Handset)) {
-      return { width: '600px', maxWidth: '90vw' };
-    }
-    return {
-      panelClass: 'full-screen-dialog',
-      width: '100dvw',
-      height: '100dvh',
-      minWidth: '100dvw',
-      maxWidth: '100dvw',
-      maxHeight: '100dvh',
-    };
+    return dialogFrame(this.#isMobile(), { width: '600px', maxWidth: '90vw' });
   }
 
   async openAddBudgetLineDialog(budget: {
@@ -141,7 +135,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-292 — "piocher dans son épargne". Returns the built (frozen-FX)
+   * "piocher dans son épargne". Returns the built (frozen-FX)
    * withdrawal DTO, or undefined if cancelled. The caller runs the store
    * mutation with a retry snackbar (mirrors the additive spread flow).
    */
@@ -157,7 +151,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-292 (CA9) — three-way choice when deleting a line linked to a pioche.
+   * Three-way choice when deleting a line linked to a pioche.
    * Returns the chosen scope (`pair` / `repayment`) or undefined if cancelled.
    */
   async openLinkedDeleteChoice(
@@ -176,7 +170,6 @@ export class BudgetDetailsDialogService {
       budgetLine: BudgetLine;
       consumption: BudgetLineConsumption;
     },
-    isMobile: boolean,
     callbacks?: { onToggleTransactionCheck?: (id: string) => void },
   ): Promise<AllocatedTransactionsDialogResult | undefined> {
     const data: AllocatedTransactionsDialogData = {
@@ -185,7 +178,7 @@ export class BudgetDetailsDialogService {
       onToggleTransactionCheck: callbacks?.onToggleTransactionCheck,
     };
 
-    if (isMobile) {
+    if (this.#isMobile()) {
       const bottomSheetRef = this.#bottomSheet.open(
         AllocatedTransactionsBottomSheet,
         { data, injector: this.#injector },
@@ -206,23 +199,22 @@ export class BudgetDetailsDialogService {
 
   async openCreateAllocatedTransactionDialog(
     budgetLine: BudgetLine,
-    isMobile: boolean,
     budgetPeriod: {
       budgetMonth: number;
       budgetYear: number;
       payDayOfMonth: number | null;
     },
-    submit: (transaction: TransactionCreate) => Promise<string | null>,
+    submit: (transaction: TransactionCreate) => Promise<void>,
     withdrawalRealization?: WithdrawalRealizationContext | null,
   ): Promise<TransactionCreate | undefined> {
-    const data: CreateAllocatedTransactionDialogData = {
+    const data: CreateAllocatedTransactionData = {
       budgetLine,
       ...budgetPeriod,
       submit,
       withdrawalRealization,
     };
 
-    if (isMobile) {
+    if (this.#isMobile()) {
       const bottomSheetRef = this.#bottomSheet.open(
         CreateAllocatedTransactionBottomSheet,
         { data, injector: this.#injector },
@@ -258,12 +250,8 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-329 QA fix — `submit` is the actual mutation (already the exact shape
-   * `BudgetDetailsStore.updateTransaction` returns: the localized error, or
-   * `null` on success). The dialog awaits it and closes only once it resolves
-   * `null`; a refusal keeps the dialog open with the typed values and shows the
-   * reason inline. This service only wires the plumbing — navigation and
-   * success toasts stay with the caller.
+   * The dialog runs `submit` itself and closes only once it
+   * went through; navigation and success toasts stay with the caller.
    */
   async openEditAllocatedTransactionDialog(
     transaction: Transaction,
@@ -272,7 +260,7 @@ export class BudgetDetailsDialogService {
       budgetYear: number;
       payDayOfMonth: number | null;
     },
-    submit: (update: TransactionUpdate) => Promise<string | null>,
+    submit: (update: TransactionUpdate) => Promise<void>,
   ): Promise<TransactionUpdate | undefined> {
     const { minDate, maxDate } = computeBudgetPeriodDateConstraints(
       budgetPeriod.budgetMonth,
@@ -283,7 +271,6 @@ export class BudgetDetailsDialogService {
     const dialogRef = this.#dialog.open(EditTransactionDialog, {
       data: {
         transaction,
-        hiddenFields: ['kind'],
         minDate,
         maxDate,
         submit,
@@ -309,8 +296,8 @@ export class BudgetDetailsDialogService {
     return firstValueFrom(dialogRef.afterClosed());
   }
 
-  openSpreadOccurrences(isMobile: boolean): void {
-    if (isMobile) {
+  openSpreadOccurrences(): void {
+    if (this.#isMobile()) {
       this.#bottomSheet.open(SpreadOccurrencesBottomSheet, {
         injector: this.#injector,
       });
@@ -326,7 +313,7 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-17 — wrap a slow spread mutation in a non-dismissable processing dialog.
+   * Wrap a slow spread mutation in a non-dismissable processing dialog.
    *
    * The input dialog closes before the server fan-out starts (it only returns a
    * DTO), so the spread runs with nothing on screen. This opens a blocking
@@ -345,7 +332,7 @@ export class BudgetDetailsDialogService {
         detail: this.#transloco.translate(
           'budgetLine.spread.processingDetail',
           {
-            amount: formatAppCurrency(Math.abs(echo.amount), echo.currency),
+            amount: formatAmount(Math.abs(echo.amount), echo.currency),
             count: echo.monthCount,
           },
         ),
@@ -375,78 +362,55 @@ export class BudgetDetailsDialogService {
   }
 
   async confirmDelete(options: ConfirmDeleteOptions): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: options.title,
-        message: options.message,
-        confirmText: this.#transloco.translate('common.delete'),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: options.title,
+      message: options.message,
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmPostpone(nextMonthLabel: string): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('budget.postponeTitle'),
-        message: this.#transloco.translate('budget.postponeMessage', {
-          month: nextMonthLabel,
-        }),
-        confirmText: this.#transloco.translate('budget.postponeConfirm'),
-        confirmColor: 'primary',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('budget.postponeTitle'),
+      message: this.#transloco.translate('budget.postponeMessage', {
+        month: nextMonthLabel,
+      }),
+      confirmText: this.#transloco.translate('budget.postponeConfirm'),
+      confirmColor: 'primary',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmUnrealizeWithdrawal(
     amount: string,
     goalName: string,
   ): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.title',
-        ),
-        message: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.message',
-          { amount, goal: goalName },
-        ),
-        confirmText: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.confirm',
-        ),
-        cancelText: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.keep',
-        ),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('budgetLine.unrealizeWithdrawal.title'),
+      message: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.message',
+        { amount, goal: goalName },
+      ),
+      confirmText: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.confirm',
+      ),
+      cancelText: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.keep',
+      ),
+      confirmColor: 'warn',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmCheckAllocatedTransactions(): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
+    return confirm(
+      this.#dialog,
+      {
         title: this.#transloco.translate('budget.checkTransactionsTitle'),
         message: this.#transloco.translate('budget.checkAllTransactions'),
         confirmText: this.#transloco.translate('budget.checkAllConfirm'),
         cancelText: this.#transloco.translate('budget.checkOnlyEnvelope'),
-      } satisfies ConfirmationDialogData,
-      width: '500px',
-      maxWidth: '90vw',
-    });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
+      },
+      { width: '500px', maxWidth: '90vw' },
+    );
   }
 }

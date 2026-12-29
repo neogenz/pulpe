@@ -14,6 +14,7 @@ import AssetDetailScreen from "@/app/(main)/(tabs)/(net-worth)/asset/[id]";
 import { api } from "@/core/api/api";
 import { ApiError } from "@/core/api/api-error";
 import { queryClient } from "@/core/query/query-client";
+import { AmountMaskBoundary } from "@/core/ui/amount-mask-boundary";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import {
   CARTE,
@@ -54,11 +55,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   invalidateUserSettings: jest.fn(),
   useUserSettings: () => ({ data: undefined }),
@@ -146,7 +142,7 @@ const movement = (
   supersededAt,
 });
 
-/** The jeu d'essai of PUL-379, newest first. */
+/** The movements of the account, newest first. */
 const SALAIRE = movement(1, "Salaire", "2026-11-10T09:00:00.000Z", 6000);
 const RESTAURANT = movement(2, "Restaurant", "2026-11-05T09:00:00.000Z", -80);
 const LOYER = movement(3, "Loyer", "2026-11-03T09:00:00.000Z", -1500);
@@ -191,7 +187,9 @@ async function open(assetId: string) {
   await render(
     <QueryClientProvider client={queryClient}>
       <PaperProvider>
-        <AssetDetailScreen />
+        <AmountMaskBoundary>
+          <AssetDetailScreen />
+        </AmountMaskBoundary>
       </PaperProvider>
     </QueryClientProvider>,
   );
@@ -232,8 +230,8 @@ const rowTitles = () =>
     )
     .map((node) => node.props.children as string);
 
-describe("the detail of an element (PUL-379)", () => {
-  it("CA2 shows the name, the type, the value today and my last entry", async () => {
+describe("the detail of an element", () => {
+  it("shows the name, the type, the value today and my last entry", async () => {
     await open(COMPTE_COURANT);
 
     expect(await screen.findByText("Compte courant")).toBeTruthy();
@@ -243,7 +241,7 @@ describe("the detail of an element (PUL-379)", () => {
     ).toBeTruthy();
   });
 
-  it("CA3 lists entries and movements in one list, newest first", async () => {
+  it("lists entries and movements in one list, newest first", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
@@ -257,7 +255,7 @@ describe("the detail of an element (PUL-379)", () => {
     ]);
   });
 
-  it("CA4 signs each movement's effect and shows each entry's value", async () => {
+  it("signs each movement's effect and shows each entry's value", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
@@ -273,7 +271,7 @@ describe("the detail of an element (PUL-379)", () => {
     }
   });
 
-  it("CA6 says Assurance no longer counts, and only Assurance", async () => {
+  it("says Assurance no longer counts, and only Assurance", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
@@ -282,7 +280,7 @@ describe("the detail of an element (PUL-379)", () => {
     ).toHaveLength(1);
   });
 
-  it("CA18 reads each entry as its name, its date, its amount and the legend", async () => {
+  it("reads each entry as its name, its date, its amount and the legend", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
@@ -302,7 +300,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.getByLabelText("Retour à Mon patrimoine")).toBeTruthy();
   });
 
-  it("CA18 reads no amount while amounts are hidden, nor one with no rate", async () => {
+  it("reads no amount while amounts are hidden, nor one with no rate", async () => {
     pages[`${COMPTE_COURANT}:`] = page(compteCourant, [
       movement(9, "Courses", "2026-11-12T09:00:00.000Z", null),
       ENTRY_NOV,
@@ -323,7 +321,7 @@ describe("the detail of an element (PUL-379)", () => {
     );
   });
 
-  it("CA8 drops an unchecked movement when the tab is shown again", async () => {
+  it("drops an unchecked movement when the tab is shown again", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Restaurant");
     pages[`${COMPTE_COURANT}:`] = page(
@@ -340,7 +338,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.queryByText("Restaurant")).toBeNull();
   });
 
-  it("CA9 puts a new entry on top and keeps the movements under it", async () => {
+  it("puts a new entry on top and keeps the movements under it", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
     pages[`${COMPTE_COURANT}:`] = page(
@@ -366,7 +364,7 @@ describe("the detail of an element (PUL-379)", () => {
     ]);
   });
 
-  it("CA10 says nothing was checked since the Livret's only entry", async () => {
+  it("says nothing was checked since the Livret's only entry", async () => {
     pages[`${LIVRET}:`] = page(livret, [snapshot(8, NOV_1, 10_000)]);
     await open(LIVRET);
 
@@ -382,14 +380,14 @@ describe("the detail of an element (PUL-379)", () => {
     ).toBeTruthy();
   });
 
-  it("CA10 stays silent while movements sit above the last entry", async () => {
+  it("stays silent while movements sit above the last entry", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
     expect(screen.queryByText(/Tu n'as rien pointé/)).toBeNull();
   });
 
-  it("CA11 opens on the newest page and loads the next one going down", async () => {
+  it("opens on the newest page and loads the next one going down", async () => {
     pages[`${COMPTE_COURANT}:`] = page(
       compteCourant,
       COMPTE_ENTRIES.slice(0, 2),
@@ -415,7 +413,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(rowTitles()).toHaveLength(6);
   });
 
-  it("CA12 opens the existing sheet from « Modifier »", async () => {
+  it("opens the existing sheet from « Modifier »", async () => {
     await open(COMPTE_COURANT);
     await screen.findByText("Salaire");
 
@@ -424,7 +422,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.getByText("sheet:Compte courant")).toBeTruthy();
   });
 
-  it("CA13 shows what a debt kept: −200 down to zero, 0 at zero, +100 after", async () => {
+  it("shows what a debt kept: −200 down to zero, 0 at zero, +100 after", async () => {
     // Carte de crédit 200: 300 repaid, a further repayment, then a purchase.
     pages[`${CARTE}:`] = page(carte, [
       movement(10, "Achat", "2026-11-05T09:00:00.000Z", 100),
@@ -446,7 +444,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.getByLabelText("Comptes 100 CHF")).toBeTruthy();
   });
 
-  it("CA14 shows each effect in the element's own currency", async () => {
+  it("shows each effect in the element's own currency", async () => {
     const euros = { ...compteCourant, currency: "EUR" as const };
     pages[`${COMPTE_COURANT}:`] = page(euros, [RESTAURANT, ENTRY_NOV]);
     await open(COMPTE_COURANT);
@@ -455,7 +453,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.getByText(/^5\s000\s€$/)).toBeTruthy();
   });
 
-  it("CA19 shows « Courses » once per period, both under the same id", async () => {
+  it("shows « Courses » once per period, both under the same id", async () => {
     const courses = (at: string, effect: number, supersededAt: string | null) =>
       movement(14, "Courses", at, effect, supersededAt);
     pages[`${COMPTE_COURANT}:`] = page(
@@ -485,7 +483,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(screen.getByLabelText("Comptes 9’140 CHF")).toBeTruthy();
   });
 
-  it("CA15 says an archived or unknown element is no longer there", async () => {
+  it("says an archived or unknown element is no longer there", async () => {
     pages[`${COMPTE_COURANT}:`] = new ApiError(
       "Not found",
       "ERR_ASSET_NOT_FOUND",
@@ -527,7 +525,7 @@ describe("the detail of an element (PUL-379)", () => {
       await act(() => jest.advanceTimersByTimeAsync(0));
     }
 
-    it("Q29 goes back after archiving without saying the element is gone", async () => {
+    it("goes back after archiving without saying the element is gone", async () => {
       await removeWith("sheet:archive");
 
       expect(
@@ -535,7 +533,7 @@ describe("the detail of an element (PUL-379)", () => {
       ).toBeNull();
     });
 
-    it("CA10 archives from the deletion confirmation, then goes back", async () => {
+    it("archives from the deletion confirmation, then goes back", async () => {
       await removeWith("sheet:delete", "dialog:archive");
 
       expect(api.patch).toHaveBeenCalledWith(
@@ -547,7 +545,7 @@ describe("the detail of an element (PUL-379)", () => {
       expect(api.delete).not.toHaveBeenCalled();
     });
 
-    it("Q29 goes back after deleting without saying the element is gone", async () => {
+    it("goes back after deleting without saying the element is gone", async () => {
       await removeWith("sheet:delete", "dialog:confirm");
 
       expect(
@@ -557,7 +555,7 @@ describe("the detail of an element (PUL-379)", () => {
   });
 });
 
-describe("« Noter un virement » in the detail (PUL-393 CA1, CA8)", () => {
+describe("« Noter un virement » in the detail", () => {
   const TRANSFER_ID = "00000000-0000-4000-8000-0000000000f1";
   const transferLine: AssetHistoryEntry = {
     type: "movement",
@@ -612,7 +610,7 @@ describe("« Noter un virement » in the detail (PUL-393 CA1, CA8)", () => {
   });
 });
 
-describe("the month-end projection in the detail (PUL-380)", () => {
+describe("the month-end projection in the detail", () => {
   // Compte courant 3 800 with Loyer 1 500, Assurance 300 and Salaire 6 000
   // still to come this November.
   const current = { ...compteCourant, latestValue: 3800 };
@@ -621,7 +619,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     monthEndProjection: AssetHistory["monthEndProjection"],
   ) => ({ ...page(current, [ENTRY_NOV]), monthEndProjection });
 
-  it("CA1 shows « Fin novembre : 8’000 CHF » beside the value", async () => {
+  it("shows « Fin novembre : 8’000 CHF » beside the value", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(NOVEMBER);
     await open(COMPTE_COURANT);
 
@@ -629,7 +627,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     expect(screen.getByLabelText("Comptes 3’800 CHF")).toBeTruthy();
   });
 
-  it("CA1 reads the line with what it assumes", async () => {
+  it("reads the line with what it assumes", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(NOVEMBER);
     await open(COMPTE_COURANT);
 
@@ -647,7 +645,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     expect(await screen.findByText(`Fin novembre : −250 CHF`)).toBeTruthy();
   });
 
-  it("CA6 CA7 shows no line when nothing is to come", async () => {
+  it("shows no line when nothing is to come", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(null);
     await open(COMPTE_COURANT);
     await screen.findByLabelText("Comptes 3’800 CHF");
@@ -713,7 +711,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
   });
 });
 
-it("PUL-396 renders AssetDetailSkeleton with progressbar role while initial history is pending", async () => {
+it("renders AssetDetailSkeleton with progressbar role while initial history is pending", async () => {
   let resolve!: (value: unknown) => void;
   jest.mocked(api.get).mockReturnValue(
     new Promise((r) => {

@@ -14,7 +14,6 @@
     "store:screenshots": "bash scripts/store-screenshots.sh",
     "update:production": "node scripts/eas-update.mjs production",
     "test": "jest --coverage --runInBand",
-    "test:coverage": "jest --coverage --runInBand",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "type-check": "tsc --noEmit",

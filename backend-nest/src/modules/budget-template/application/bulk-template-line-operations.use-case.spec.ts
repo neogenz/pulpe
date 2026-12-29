@@ -1,281 +1,213 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock, setSystemTime } from 'bun:test';
 import { BulkTemplateLineOperationsUseCase } from './bulk-template-line-operations.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_HORIZON_PORT } from '@modules/budget/domain/ports/savings-goal-horizon.port';
-import { CurrencyService } from '@modules/currency/currency.service';
-import { CacheService } from '@modules/cache/cache.service';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { TemplateLine } from '../domain/budget-template.entity';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import type { TemplateLinesBulkOperations } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aTemplateLine } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
-const makeTemplateLine = (id: string): TemplateLine => ({
-  id,
-  templateId: 'template-1',
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  name: 'Salaire',
-  amount: 5000,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  kind: 'income',
-  recurrence: 'fixed',
-  description: null,
-  tagIds: [],
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-});
+const makeTemplateLine = (id: string) =>
+  aTemplateLine({ id, name: 'Salaire', amount: 5000, kind: 'income' });
+
+function build(futureBudgets = [{ id: 'budget-1', month: 6, year: 2026 }]) {
+  const mockRepo = {
+    validateAccess: mock().mockResolvedValue(undefined),
+    fetchFutureBudgets: mock().mockResolvedValue(futureBudgets),
+    findLinesByTemplateId: mock().mockResolvedValue([
+      makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
+    ]),
+    bulkApplyTemplateLineOperations: mock().mockResolvedValue({
+      affectedBudgetIds: ['budget-1'],
+      updatedLines: [makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')],
+      createdLines: [makeTemplateLine('line-new-1')],
+    }),
+  };
+  const mockUserRepo = {
+    findSideAccounts: mock().mockResolvedValue([
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+        direction: 'owe',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-777777777777',
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: true,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-888888888888',
+        direction: 'own',
+        archivedAt: '2026-10-01T00:00:00.000Z',
+        separatedFromBudget: false,
+      },
+    ]),
+  };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) =>
+      Promise.resolve(dto),
+    ),
+  };
+  const mockBudgetRecalculation = {
+    recalculate: mock().mockResolvedValue(undefined),
+  };
+  const mockSavingsGoalHorizon = {
+    periodsOutsideInterval: mock().mockResolvedValue(new Map()),
+  };
+  const useCase = new BulkTemplateLineOperationsUseCase(
+    mockRepo as unknown as SupabaseBudgetTemplateRepository,
+    mockUserRepo as unknown as SupabaseUserRepository,
+    mockCurrency as unknown as CurrencyService,
+    mockBudgetRecalculation as unknown as RecalculateBudgetBalancesUseCase,
+    mockSavingsGoalHorizon as unknown as Pick<
+      SupabaseBudgetRepository,
+      'periodsOutsideInterval'
+    >,
+    createMockPinoLogger(),
+  );
+  const bulk = (
+    operations: Partial<TemplateLinesBulkOperations>,
+    range?: Parameters<BulkTemplateLineOperationsUseCase['execute']>[3],
+  ) =>
+    useCase.execute(
+      'template-1',
+      {
+        update: [],
+        create: [],
+        delete: [],
+        propagateToBudgets: false,
+        ...operations,
+      },
+      mockUser,
+      range,
+    );
+  const sentLines = () =>
+    mockRepo.bulkApplyTemplateLineOperations.mock.calls[0][0];
+  const run = async (
+    update: NonNullable<TemplateLinesBulkOperations['update']>[number],
+  ) => {
+    await bulk({ update: [update] });
+    return sentLines().updatedLines[0];
+  };
+  return {
+    mockRepo,
+    mockUserRepo,
+    mockCurrency,
+    mockBudgetRecalculation,
+    mockSavingsGoalHorizon,
+    useCase,
+    bulk,
+    sentLines,
+    run,
+  };
+}
 
 describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
-  let useCase: BulkTemplateLineOperationsUseCase;
-  let mockRepo: {
-    validateAccess: ReturnType<typeof jest.fn>;
-    validateLinesExist: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
-    findLinesByTemplateId: ReturnType<typeof jest.fn>;
-    findLineById: ReturnType<typeof jest.fn>;
-    updateLine: ReturnType<typeof jest.fn>;
-    insertLine: ReturnType<typeof jest.fn>;
-    fetchFutureBudgets: ReturnType<typeof jest.fn>;
-    bulkApplyTemplateLineOperations: ReturnType<typeof jest.fn>;
+  const payload: TemplateLinesBulkOperations = {
+    update: [
+      {
+        id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+        name: 'Updated Salaire',
+        amount: 5500,
+        kind: 'income',
+        recurrence: 'fixed',
+        description: '',
+      },
+    ],
+    create: [
+      {
+        name: 'New Ligne',
+        amount: 200,
+        kind: 'expense',
+        recurrence: 'one_off',
+        description: '',
+      },
+    ],
+    delete: [],
+    propagateToBudgets: true,
   };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
-  let mockBudgetRecalculation: { recalculate: ReturnType<typeof jest.fn> };
-  let mockSavingsGoalHorizon: {
-    periodsOutsideInterval: ReturnType<typeof jest.fn>;
-  };
 
-  beforeEach(async () => {
-    mockRepo = {
-      validateAccess: jest.fn().mockResolvedValue(undefined),
-      validateLinesExist: jest
-        .fn()
-        .mockResolvedValue(['a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d']),
-      findLineById: jest.fn().mockResolvedValue({
-        line: makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        templateUserId: mockUser.id,
-      }),
-      updateLine: jest
-        .fn()
-        .mockResolvedValue(
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ),
-      insertLine: jest.fn().mockResolvedValue(makeTemplateLine('line-new-1')),
-      fetchFutureBudgets: jest
-        .fn()
-        .mockResolvedValue([{ id: 'budget-1', month: 6, year: 2026 }]),
-      findSideAccounts: jest.fn().mockResolvedValue([
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
-          direction: 'owe',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-777777777777',
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: true,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-888888888888',
-          direction: 'own',
-          archivedAt: '2026-10-01T00:00:00.000Z',
-          separatedFromBudget: false,
-        },
-      ]),
-      findLinesByTemplateId: jest
-        .fn()
-        .mockResolvedValue([
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ]),
-      bulkApplyTemplateLineOperations: jest.fn().mockResolvedValue({
-        affectedBudgetIds: ['budget-1'],
-        updatedLines: [
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ],
-        createdLines: [makeTemplateLine('line-new-1')],
-      }),
-    };
-    mockCurrency = {
-      overrideExchangeRate: jest
-        .fn()
-        .mockImplementation((dto) => Promise.resolve(dto)),
-    };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
-    mockBudgetRecalculation = {
-      recalculate: jest.fn().mockResolvedValue(undefined),
-    };
-    mockSavingsGoalHorizon = {
-      periodsOutsideInterval: jest.fn().mockResolvedValue(new Map()),
-    };
+  it('writes every update and creation in one RPC', async () => {
+    const { mockRepo, mockCurrency, bulk } = build();
 
-    const module = await Test.createTestingModule({
-      providers: [
-        BulkTemplateLineOperationsUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
-        { provide: CurrencyService, useValue: mockCurrency },
-        { provide: CacheService, useValue: mockCache },
-        {
-          provide: BUDGET_RECALCULATION_PORT,
-          useValue: mockBudgetRecalculation,
-        },
-        {
-          provide: SAVINGS_GOAL_HORIZON_PORT,
-          useValue: mockSavingsGoalHorizon,
-        },
-        {
-          provide: `INFO_LOGGER:${BulkTemplateLineOperationsUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(BulkTemplateLineOperationsUseCase);
-  });
-
-  /**
-   * ATOMICITY REGRESSION
-   *
-   * Post-fix: the use case calls a single atomic repo method
-   * (`bulkApplyTemplateLineOperations`) that wraps all template-line UPDATE,
-   * INSERT, DELETE, and budget propagation inside one Postgres function
-   * (SECURITY DEFINER, single transaction).
-   *
-   * The use case must NOT fall back to the per-line `updateLine` / `insertLine`
-   * paths for the bulk flow — if it does, the atomicity guarantee is lost
-   * because those individual REST calls each commit independently.
-   */
-  it('uses only the atomic bulk RPC — never per-line updateLine / insertLine', async () => {
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
-
-    await useCase.execute('template-1', payload, mockUser);
+    await bulk(payload);
 
     expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledTimes(1);
-    expect(mockRepo.updateLine).not.toHaveBeenCalled();
-    expect(mockRepo.insertLine).not.toHaveBeenCalled();
+    expect(mockCurrency.overrideExchangeRate).toHaveBeenCalledTimes(2);
   });
 
-  it('propagates a failure of the atomic bulk RPC to the caller without partial commits', async () => {
-    const rpcError = new Error('RPC apply_template_line_operations failed');
+  it('propagates a failure of the bulk RPC to the caller', async () => {
+    const { mockRepo, mockBudgetRecalculation, bulk } = build();
+
+    const rpcError = new Error(
+      'RPC apply_template_line_operations_with_tags failed',
+    );
     mockRepo.bulkApplyTemplateLineOperations.mockRejectedValueOnce(rpcError);
 
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
-
-    await expect(
-      useCase.execute('template-1', payload, mockUser),
-    ).rejects.toThrow('RPC apply_template_line_operations failed');
-
-    // Per-line write methods are never called — all template writes live
-    // inside the atomic RPC, so failure rolls back at the SQL level.
-    expect(mockRepo.updateLine).not.toHaveBeenCalled();
-    expect(mockRepo.insertLine).not.toHaveBeenCalled();
+    await expect(bulk(payload)).rejects.toThrow(
+      'RPC apply_template_line_operations_with_tags failed',
+    );
+    expect(mockBudgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 
   it('returns updated and created entities from the atomic bulk RPC result', async () => {
-    const payload: TemplateLinesBulkOperations = {
-      update: [
-        {
-          id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-          name: 'Updated Salaire',
-          amount: 5500,
-          kind: 'income',
-          recurrence: 'fixed',
-          description: '',
-        },
-      ],
-      create: [
-        {
-          name: 'New Ligne',
-          amount: 200,
-          kind: 'expense',
-          recurrence: 'one_off',
-          description: '',
-        },
-      ],
-      delete: [],
-      propagateToBudgets: true,
-    };
+    const { bulk } = build();
 
-    const result = await useCase.execute('template-1', payload, mockUser);
+    const result = await bulk(payload);
 
-    expect(result.updatedLines).toHaveLength(1);
-    expect(result.updatedLines[0].id).toBe(
-      'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-    );
-    expect(result.createdLines).toHaveLength(1);
-    expect(result.createdLines[0].id).toBe('line-new-1');
+    expect(result.updated).toHaveLength(1);
+    expect(result.updated[0].id).toBe('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
+    expect(result.created).toHaveLength(1);
+    expect(result.created[0].id).toBe('line-new-1');
     expect(result.propagation.affectedBudgetIds).toEqual(['budget-1']);
   });
 
+  it('writes nothing in a template the caller cannot access', async () => {
+    const { mockRepo, useCase } = build();
+
+    mockRepo.validateAccess.mockRejectedValueOnce(new Error('Access denied'));
+
+    await expect(
+      useCase.execute(
+        'template-99',
+        {
+          update: [],
+          create: [
+            {
+              name: 'Loyer',
+              amount: 1200,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+            },
+          ],
+          delete: [],
+          propagateToBudgets: false,
+        },
+        mockUser,
+      ),
+    ).rejects.toThrow('Access denied');
+    expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
+  });
+
   it('uses the current kind to reject link-only savings goal patches on non-saving lines', async () => {
+    const { mockRepo, bulk } = build();
+
     const payload: TemplateLinesBulkOperations = {
       update: [
         {
@@ -288,11 +220,8 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       propagateToBudgets: false,
     };
 
-    await useCase.execute('template-1', payload, mockUser);
+    await bulk(payload);
 
-    expect(mockRepo.findLineById).toHaveBeenCalledWith(
-      'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-    );
     expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledWith(
       expect.objectContaining({
         updatedLines: [
@@ -305,7 +234,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
   });
 
-  it('untags without fetching the current line or resolving a horizon', async () => {
+  it('untags without resolving a horizon', async () => {
+    const { mockRepo, mockSavingsGoalHorizon, bulk } = build();
+
     const payload: TemplateLinesBulkOperations = {
       update: [
         {
@@ -318,9 +249,8 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       propagateToBudgets: true,
     };
 
-    await useCase.execute('template-1', payload, mockUser);
+    await bulk(payload);
 
-    expect(mockRepo.findLineById).not.toHaveBeenCalled();
     expect(
       mockSavingsGoalHorizon.periodsOutsideInterval,
     ).not.toHaveBeenCalled();
@@ -336,112 +266,150 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
   });
 
+  describe('lines of the template', () => {
+    const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const unknownId = '8a0f6c80-1234-4e5f-89ab-999999999999';
+
+    it('matches PostgreSQL UUIDs for both edits and deletions', async () => {
+      const id = lineId.toUpperCase();
+      const { bulk, sentLines } = build();
+      await bulk({ update: [{ id, name: 'Rent' }] });
+      expect(sentLines().updatedLines[0].id).toBe(lineId);
+      expect((await bulk({ delete: [id] })).deleted).toEqual([lineId]);
+    });
+
+    it.each<[string, Partial<TemplateLinesBulkOperations>]>([
+      ['an unknown line to update', { update: [{ id: unknownId }] }],
+      ['an unknown line to delete', { delete: [lineId, unknownId] }],
+      [
+        'the same line to update twice',
+        { update: [{ id: lineId }, { id: lineId }] },
+      ],
+      ['the same line to delete twice', { delete: [lineId, lineId] }],
+    ])(
+      'refuses %s before reading the accounts or writing',
+      async (_, operations) => {
+        const { mockRepo, mockUserRepo, bulk } = build();
+
+        await expect(
+          bulk({ propagateToBudgets: true, ...operations }),
+        ).rejects.toMatchObject({
+          code: 'ERR_TEMPLATE_LINE_NOT_FOUND',
+        });
+        expect(mockUserRepo.findSideAccounts).not.toHaveBeenCalled();
+        expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reads them once for several updates and deletes, and not at all for a creation', async () => {
+      const { mockRepo, bulk } = build();
+
+      const others = ['line-2', 'line-3', 'line-4'];
+      mockRepo.findLinesByTemplateId.mockResolvedValue(
+        [lineId, ...others].map(makeTemplateLine),
+      );
+
+      await bulk({
+        update: [lineId, 'line-2'].map((id) => ({ id, kind: 'expense' })),
+        delete: ['line-3', 'line-4'],
+      });
+      expect(mockRepo.findLinesByTemplateId).toHaveBeenCalledTimes(1);
+
+      await bulk({
+        create: [
+          {
+            name: 'Loyer',
+            amount: 1,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+          },
+        ],
+      });
+      expect(mockRepo.findLinesByTemplateId).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('asset link', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
 
-    const run = async (
-      update: NonNullable<TemplateLinesBulkOperations['update']>[number],
-    ) => {
-      await useCase.execute(
-        'template-1',
-        { update: [update], create: [], delete: [], propagateToBudgets: false },
-        mockUser,
-      );
-      return mockRepo.bulkApplyTemplateLineOperations.mock.calls[0][0]
-        .updatedLines[0];
-    };
+    it('keeps the asset of an update without assetId or kind', async () => {
+      const { run } = build();
 
-    it('keeps the asset of an update without assetId or kind, without fetching the line', async () => {
       const sent = await run({ id: lineId, name: 'Paie' });
 
       expect(sent.assetId).toBeUndefined();
-      expect(mockRepo.findLineById).not.toHaveBeenCalled();
     });
 
     it('keeps the asset when the line current kind is sent again', async () => {
+      const { run } = build();
+
       const sent = await run({ id: lineId, kind: 'income' });
 
-      expect(mockRepo.findLineById).toHaveBeenCalledWith(lineId);
       expect(sent.assetId).toBeUndefined();
     });
 
     it('clears the asset on a kind change without a new asset', async () => {
+      const { run } = build();
+
       const sent = await run({ id: lineId, kind: 'expense' });
 
       expect(sent.assetId).toBeNull();
     });
 
-    it('writes the new asset on a kind change without fetching the line', async () => {
+    it('writes the new asset on a kind change', async () => {
+      const { run } = build();
+
       const sent = await run({ id: lineId, kind: 'expense', assetId });
 
       expect(sent.assetId).toBe(assetId);
-      expect(mockRepo.findLineById).not.toHaveBeenCalled();
+    });
+
+    it('unlinks on an explicit null', async () => {
+      const { run } = build();
+
+      const sent = await run({ id: lineId, assetId: null });
+
+      expect(sent.assetId).toBeNull();
     });
 
     it('passes the asset of a created line through', async () => {
-      await useCase.execute(
-        'template-1',
-        {
-          update: [],
-          create: [
-            {
-              name: 'Prêt auto',
-              amount: 300,
-              kind: 'expense',
-              recurrence: 'fixed',
-              description: '',
-              assetId,
-            },
-          ],
-          delete: [],
-          propagateToBudgets: false,
-        },
-        mockUser,
-      );
+      const { bulk, sentLines } = build();
 
-      expect(
-        mockRepo.bulkApplyTemplateLineOperations.mock.calls[0][0]
-          .createdLines[0].assetId,
-      ).toBe(assetId);
+      await bulk({
+        create: [
+          {
+            name: 'Prêt auto',
+            amount: 300,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            assetId,
+          },
+        ],
+      });
+
+      expect(sentLines().createdLines[0].assetId).toBe(assetId);
     });
   });
 
-  describe('account (PUL-378)', () => {
+  describe('account', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    const sentLines = () =>
-      mockRepo.bulkApplyTemplateLineOperations.mock.calls[0][0];
 
-    it('CA22: hands a changed account to the propagating RPC, kept across a kind change', async () => {
-      await useCase.execute(
-        'template-1',
-        {
-          update: [{ id: lineId, accountId: compteCourantId }],
-          create: [],
-          delete: [],
-          propagateToBudgets: false,
-        },
-        mockUser,
-      );
+    it('hands a changed account to the propagating RPC, kept across a kind change', async () => {
+      const { bulk, sentLines } = build();
+
+      await bulk({ update: [{ id: lineId, accountId: compteCourantId }] });
 
       expect(sentLines().updatedLines[0].accountId).toBe(compteCourantId);
     });
 
-    it('PUL-388: refuses an archived account, in an update or a creation, before any write', async () => {
+    it('refuses an archived account, in an update or a creation, before any write', async () => {
+      const { mockRepo, bulk } = build();
+
       const archivedId = '8a0f6c80-1234-4e5f-89ab-888888888888';
-      const bulk = (operations: object) =>
-        useCase.execute(
-          'template-1',
-          {
-            update: [],
-            create: [],
-            delete: [],
-            propagateToBudgets: false,
-            ...operations,
-          },
-          mockUser,
-        );
 
       await expect(
         bulk({ update: [{ id: lineId, accountId: archivedId }] }),
@@ -463,7 +431,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
-    it('PUL-392: refuses to clear the account of a line whose « Versée sur » is no longer offered', async () => {
+    it('refuses to clear the account of a line whose « Versée sur » is no longer offered', async () => {
+      const { mockRepo, bulk } = build();
+
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         {
           ...makeTemplateLine(lineId),
@@ -474,75 +444,78 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       ]);
 
       await expect(
-        useCase.execute(
-          'template-1',
-          {
-            update: [{ id: lineId, accountId: null }],
-            create: [],
-            delete: [],
-            propagateToBudgets: false,
-          },
-          mockUser,
-        ),
+        bulk({ update: [{ id: lineId, accountId: null }] }),
       ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
-    it('PUL-388: keeps the archived account a line already holds', async () => {
+    it('keeps the archived account a line already holds', async () => {
+      const { mockRepo, bulk, sentLines } = build();
+
       const archivedId = '8a0f6c80-1234-4e5f-89ab-888888888888';
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         { ...makeTemplateLine(lineId), accountId: archivedId },
       ]);
 
-      await useCase.execute(
-        'template-1',
-        {
-          update: [{ id: lineId, accountId: archivedId }],
-          create: [],
-          delete: [],
-          propagateToBudgets: false,
-        },
-        mockUser,
-      );
+      await bulk({ update: [{ id: lineId, accountId: archivedId }] });
 
       expect(sentLines().updatedLines[0].accountId).toBe(archivedId);
     });
 
-    it('CA26: an update without the account leaves the key out', async () => {
-      await useCase.execute(
-        'template-1',
-        {
-          update: [{ id: lineId, kind: 'expense' }],
-          create: [],
-          delete: [],
-          propagateToBudgets: false,
-        },
-        mockUser,
-      );
+    it('clears the account on an explicit null', async () => {
+      const { bulk, sentLines } = build();
+
+      await bulk({ update: [{ id: lineId, accountId: null }] });
+
+      expect(sentLines().updatedLines[0].accountId).toBeNull();
+    });
+
+    it('accepts a separated account, in an update or a creation', async () => {
+      const { bulk, sentLines } = build();
+
+      const separatedId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+      await bulk({
+        update: [{ id: lineId, accountId: separatedId }],
+        create: [
+          {
+            name: 'Carreleur',
+            amount: 3000,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            accountId: separatedId,
+          },
+        ],
+      });
+
+      expect(sentLines().updatedLines[0].accountId).toBe(separatedId);
+      expect(sentLines().createdLines[0].accountId).toBe(separatedId);
+    });
+
+    it('an update without the account leaves the key out', async () => {
+      const { bulk, sentLines } = build();
+
+      await bulk({ update: [{ id: lineId, kind: 'expense' }] });
 
       expect(sentLines().updatedLines[0]).not.toHaveProperty('accountId');
     });
 
     it('passes the account of a created line through', async () => {
-      await useCase.execute(
-        'template-1',
-        {
-          update: [],
-          create: [
-            {
-              name: 'Loyer',
-              amount: 1500,
-              kind: 'expense',
-              recurrence: 'fixed',
-              description: '',
-              accountId: compteCourantId,
-            },
-          ],
-          delete: [],
-          propagateToBudgets: false,
-        },
-        mockUser,
-      );
+      const { bulk, sentLines } = build();
+
+      await bulk({
+        create: [
+          {
+            name: 'Loyer',
+            amount: 1500,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            accountId: compteCourantId,
+          },
+        ],
+      });
 
       expect(sentLines().createdLines[0].accountId).toBe(compteCourantId);
     });
@@ -564,17 +537,17 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       propagateToBudgets: true,
     };
 
-    beforeEach(() => {
-      mockRepo.fetchFutureBudgets.mockResolvedValue([
-        { id: 'budget-07-2026', month: 7, year: 2026 },
-        { id: 'budget-10-2026', month: 10, year: 2026 },
-        { id: 'budget-11-2026', month: 11, year: 2026 },
-        { id: 'budget-01-2027', month: 1, year: 2027 },
-      ]);
-    });
+    const futureBudgets = [
+      { id: 'budget-07-2026', month: 7, year: 2026 },
+      { id: 'budget-10-2026', month: 10, year: 2026 },
+      { id: 'budget-11-2026', month: 11, year: 2026 },
+      { id: 'budget-01-2027', month: 1, year: 2027 },
+    ];
 
     it('should propagate to every future budget', async () => {
-      await useCase.execute('template-1', createPayload, mockUser);
+      const { mockRepo, bulk } = build(futureBudgets);
+
+      await bulk(createPayload);
 
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -595,7 +568,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       };
 
       it('should propagate only to the budgets inside the range', async () => {
-        await useCase.execute('template-1', createPayload, mockUser, range);
+        const { mockRepo, bulk } = build(futureBudgets);
+
+        await bulk(createPayload, range);
 
         expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -605,15 +580,15 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       });
 
       it('should resolve savings-goal exclusions against the ranged budgets only', async () => {
+        const { mockSavingsGoalHorizon, bulk } = build(futureBudgets);
+
         const goalId = '8a0f6c80-1234-4e5f-89ab-111111111111';
 
-        await useCase.execute(
-          'template-1',
+        await bulk(
           {
             ...createPayload,
             create: [{ ...createPayload.create![0], savingsGoalId: goalId }],
           },
-          mockUser,
           range,
         );
 
@@ -629,12 +604,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       });
 
       it('should send no budget when propagation is disabled', async () => {
-        await useCase.execute(
-          'template-1',
-          { ...createPayload, propagateToBudgets: false },
-          mockUser,
-          range,
-        );
+        const { mockRepo, bulk } = build(futureBudgets);
+
+        await bulk({ ...createPayload, propagateToBudgets: false }, range);
 
         expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledWith(
           expect.objectContaining({ budgetIds: [] }),
@@ -643,8 +615,10 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     });
 
     it('starts propagation at the active pay-day period before payday', async () => {
+      const { mockRepo, useCase } = build(futureBudgets);
+
       const realNow = new Date();
-      jest.setSystemTime(new Date(2026, 6, 4, 12));
+      setSystemTime(new Date(2026, 6, 4, 12));
 
       try {
         await useCase.execute('template-1', createPayload, {
@@ -652,7 +626,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
           payDayOfMonth: 5,
         });
       } finally {
-        jest.setSystemTime(realNow);
+        setSystemTime(realNow);
       }
 
       expect(mockRepo.fetchFutureBudgets).toHaveBeenCalledWith(
@@ -663,6 +637,8 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     });
 
     it('resolves distinct horizons once and attaches exclusions per linked line', async () => {
+      const { mockRepo, mockSavingsGoalHorizon, bulk } = build(futureBudgets);
+
       const goalA = '8a0f6c80-1234-4e5f-89ab-111111111111';
       const goalB = '8a0f6c80-1234-4e5f-89ab-222222222222';
       mockSavingsGoalHorizon.periodsOutsideInterval.mockResolvedValue(
@@ -672,41 +648,35 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         ]),
       );
 
-      await useCase.execute(
-        'template-1',
-        {
-          update: [],
-          create: [
-            {
-              name: 'Objectif A',
-              amount: 100,
-              kind: 'saving',
-              recurrence: 'fixed',
-              description: '',
-              savingsGoalId: goalA,
-            },
-            {
-              name: 'Objectif B',
-              amount: 200,
-              kind: 'saving',
-              recurrence: 'fixed',
-              description: '',
-              savingsGoalId: goalB,
-            },
-            {
-              name: 'Objectif A bis',
-              amount: 300,
-              kind: 'saving',
-              recurrence: 'fixed',
-              description: '',
-              savingsGoalId: goalA,
-            },
-          ],
-          delete: [],
-          propagateToBudgets: true,
-        },
-        mockUser,
-      );
+      await bulk({
+        create: [
+          {
+            name: 'Objectif A',
+            amount: 100,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: goalA,
+          },
+          {
+            name: 'Objectif B',
+            amount: 200,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: goalB,
+          },
+          {
+            name: 'Objectif A bis',
+            amount: 300,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: goalA,
+          },
+        ],
+        propagateToBudgets: true,
+      });
 
       expect(
         mockSavingsGoalHorizon.periodsOutsideInterval,
@@ -778,16 +748,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     ])(
       'does not resolve horizons when $label',
       async ({ line, propagateToBudgets }) => {
-        await useCase.execute(
-          'template-1',
-          {
-            update: [],
-            create: [line],
-            delete: [],
-            propagateToBudgets,
-          },
-          mockUser,
-        );
+        const { mockSavingsGoalHorizon, bulk } = build(futureBudgets);
+
+        await bulk({ create: [line], propagateToBudgets });
 
         expect(
           mockSavingsGoalHorizon.periodsOutsideInterval,
@@ -796,7 +759,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
   });
 
-  describe('cache invalidation ordering (R1)', () => {
+  describe('failed recalculation', () => {
     const buildPropagationPayload = (): TemplateLinesBulkOperations => ({
       update: [
         {
@@ -813,61 +776,26 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       propagateToBudgets: true,
     });
 
-    it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-      const callOrder: string[] = [];
-      mockCache.invalidateForUser.mockImplementationOnce(async () => {
-        callOrder.push('invalidate');
-      });
-      mockBudgetRecalculation.recalculate.mockImplementationOnce(async () => {
-        callOrder.push('recalculate');
-      });
+    it('reports a recalculation that fails after the write', async () => {
+      const { mockBudgetRecalculation, bulk } = build();
 
-      await useCase.execute('template-1', buildPropagationPayload(), mockUser);
-
-      expect(callOrder.indexOf('invalidate')).toBeLessThan(
-        callOrder.indexOf('recalculate'),
-      );
-    });
-
-    it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
       mockBudgetRecalculation.recalculate.mockRejectedValueOnce(
         new Error('DB unreachable'),
       );
 
-      try {
-        await useCase.execute(
-          'template-1',
-          buildPropagationPayload(),
-          mockUser,
-        );
-        throw new Error('expected to throw');
-      } catch (error) {
-        expect((error as { code?: string }).code).toBe(
-          'ERR_TEMPLATE_UPDATE_FAILED',
-        );
-      }
-
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+      await expect(bulk(buildPropagationPayload())).rejects.toMatchObject({
+        code: 'ERR_TEMPLATE_UPDATE_FAILED',
+      });
     });
   });
 
-  describe('counterpart (PUL-392)', () => {
+  describe('counterpart', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
-    const bulk = (operations: object) =>
-      useCase.execute(
-        'template-1',
-        {
-          update: [],
-          create: [],
-          delete: [],
-          propagateToBudgets: false,
-          ...operations,
-        },
-        mockUser,
-      );
 
     it('refuses a creation or an update the list does not offer, before any write, even without any account', async () => {
+      const { mockRepo, bulk } = build();
+
       await expect(
         bulk({
           create: [
@@ -888,7 +816,30 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
+    it('accepts a creation « Versée sur » a separated account', async () => {
+      const { mockRepo, bulk } = build();
+
+      const separatedId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+      await bulk({
+        create: [
+          {
+            name: 'Courses',
+            amount: 100,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            assetId: separatedId,
+          },
+        ],
+      });
+
+      expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
+    });
+
     it('accepts « Aucun » with a counterpart that only « Aucun » offers', async () => {
+      const { mockRepo, bulk } = build();
+
       const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         { ...makeTemplateLine(lineId), kind: 'expense', accountId: chantierId },
@@ -901,7 +852,9 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
     });
 
-    it('keeps a stored choice the list no longer offers', async () => {
+    it('keeps a stored choice the list no longer offers, without reading any account', async () => {
+      const { mockRepo, mockUserRepo, bulk } = build();
+
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         { ...makeTemplateLine(lineId), kind: 'expense', assetId: livretId },
       ]);
@@ -911,6 +864,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       });
 
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
+      expect(mockUserRepo.findSideAccounts).not.toHaveBeenCalled();
     });
   });
 });

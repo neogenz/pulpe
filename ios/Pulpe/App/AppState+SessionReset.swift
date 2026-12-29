@@ -33,7 +33,7 @@ extension AppState {
             lastLockReason = .backgroundTimeout
         }
 
-        // PUL-337: probe once, before unlocking. Under maintenance every route answers 503:
+        // Probe once, before unlocking. Under maintenance every route answers 503:
         // `validateKey` reads that as a stale key and wipes Face ID, and an unlocked user lands
         // on empty screens. Probing first also spares a pointless Face ID prompt.
         if sessionLifecycleCoordinator.backgroundLockApplies(authState: authState),
@@ -43,10 +43,10 @@ extension AppState {
             // background timestamp, so consume it here: a leftover date re-locks on the next
             // `.inactive` → `.active` bounce once maintenance lifts and the user has unlocked.
             sessionLifecycleCoordinator.clearBackgroundDate()
-            // `.needsPinEntry` first: the reducer promotes maintenance from `.locked`, never
-            // from `.authenticated`. No await separates the two, so the PIN screen never renders.
+            // `.needsPinEntry` first: maintenance replaces the unlock screens, never the home of an
+            // authenticated user. No await separates the two, so the PIN screen never renders.
             authState = .needsPinEntry
-            send(.maintenanceChecked(isInMaintenance: true))
+            send(.maintenanceDetected)
             return
         }
         // A foreground bounce cancels this run and starts another (AppRuntimeCoordinator):
@@ -92,7 +92,7 @@ extension AppState {
             } catch let error as URLError {
                 // Keep the session: this URLError is either a transient connectivity blip on a
                 // freshly-resumed radio (the session is still valid server-side — logging out
-                // would server-revoke a live session and wipe Face ID, the PUL-265 root cause)
+                // would server-revoke a live session and wipe Face ID)
                 // or a deliberate cancellation from a concurrent logout. Either way, do NOT log
                 // out; the next successful network call / SDK auto-refresh refreshes the token.
                 if error.code == .cancelled {
@@ -109,10 +109,6 @@ extension AppState {
                 )
             }
         }
-    }
-
-    func resetTips() {
-        ProductTips.resetAllTips()
     }
 
     // MARK: - Stale Client Key
@@ -212,7 +208,7 @@ extension AppState {
     }
 
     /// Run the sign-out side-effect; on throw, log + show a warning toast but continue
-    /// the local cleanup. PUL-208: a `.global` revoke that fails leaves the access token
+    /// the local cleanup. A `.global` revoke that fails leaves the access token
     /// valid server-side for up to ~1h. Surfacing the failure lets the user change their
     /// password again or pre-empt session theft. Local SDK storage is already cleared by
     /// supabase-swift before the HTTP call, so state reset MUST proceed regardless.
@@ -301,7 +297,6 @@ extension AppState {
         case startupRetryAbandoned = "startup_retry_abandoned"
         case accountDeleted = "account_deleted"
         case signupAbandoned = "signup_abandoned"
-        case sessionRefreshFailed = "session_refresh_failed"
 
         var diagnosticOutcome: String { rawValue }
 
@@ -310,13 +305,10 @@ extension AppState {
             case .userLogout, .passwordReset, .startupRetryAbandoned,
                  .accountDeleted, .signupAbandoned:
                 true
-            case .systemLogout, .sessionExpiry, .recoverySessionExpiry,
-                 .backgroundSessionMissing, .sessionRefreshFailed:
+            case .systemLogout, .sessionExpiry, .recoverySessionExpiry, .backgroundSessionMissing:
                 false
             }
         }
-
-        var clearsUIState: Bool { true }
 
         var clearsNavigation: Bool {
             switch self {
@@ -344,7 +336,7 @@ extension AppState {
     }
 
     func resetSession(_ scope: SessionResetScope) {
-        let diagnostic = AnalyticsService.makeAuthSessionDiagnosticSnapshot(
+        let diagnostic = AuthSessionDiagnosticSnapshot(
             source: "session_reset",
             outcome: scope.diagnosticOutcome,
             isExpectedUserAction: scope.isExpectedUserAction
@@ -352,7 +344,7 @@ extension AppState {
         AnalyticsService.shared.captureAuthSessionDiagnostic(diagnostic)
         authDebug(
             "AUTH_RESET_SESSION",
-            "scope=\(scope) clearsNav=\(scope.clearsNavigation) clearsUI=\(scope.clearsUIState)"
+            "scope=\(scope) clearsNav=\(scope.clearsNavigation)"
         )
         currentUser = nil
         authState = .unauthenticated
@@ -364,10 +356,7 @@ extension AppState {
         // Reset feature stores atomically with session state
         sessionDataResetter?.resetStores()
 
-        if scope.clearsUIState {
-            recoveryFlowCoordinator.reset()
-            enrollmentPolicy.resetForNewTransition()
-        }
+        recoveryFlowCoordinator.reset()
         if scope.clearsPostAuthError { showPostAuthError = false }
         if scope.clearsNavigation {
             currentMonthPath = NavigationPath()

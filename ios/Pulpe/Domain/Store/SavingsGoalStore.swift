@@ -1,24 +1,26 @@
 import Foundation
 
-/// Caches the user's savings goals (PUL-12). Backs both the goals list/form and
+/// Caches the user's savings goals. Backs both the goals list/form and
 /// the "Objectif" picker in the prévision editors, so it is injected at app root.
 ///
 /// Editing a goal only changes its metadata. Deleting one applies the explicit
 /// scope accepted from a fresh impact preview, creating one with
-/// `monthlyContribution` generates a linked baseline across budgets (PUL-285),
+/// `monthlyContribution` generates a linked baseline across budgets,
 /// and a generation-stop decision freezes or removes future lines —
-/// `onBudgetDataMutation` states that ONE fact (PUL-270 seam) so the app
+/// `onBudgetDataMutation` states that ONE fact so the app
 /// invalidates every store exposing budget data.
 @Observable @MainActor
-final class SavingsGoalStore: StoreProtocol {
+final class SavingsGoalStore {
     // MARK: - State
 
     private(set) var goals: [SavingsGoal] = []
     /// Each goal's progression, for the list's figures and facts. A goal never read is
     /// simply absent: its row falls back to the target alone.
     private(set) var progressById: [String: SavingsGoalProgress] = [:]
-    private(set) var isLoading = false
-    private(set) var error: APIError?
+
+    var isLoading: Bool { loader.isLoading }
+    var error: APIError? { loader.error }
+    var hasLoadedOnce: Bool { loader.hasLoadedOnce }
 
     var hasError: Bool {
         error != nil && goals.isEmpty
@@ -31,15 +33,12 @@ final class SavingsGoalStore: StoreProtocol {
 
     // MARK: - Cache Metadata
 
-    private(set) var hasLoadedOnce = false
-    private var lastLoadTime: Date?
-    private var loadTask: Task<Void, Never>?
-    private var loadGeneration = 0
+    private let loader = CachedLoader(taskName: "SavingsGoals.load")
     private(set) var templateDataVersion = 0
     private(set) var budgetMutationVersion = 0
     @ObservationIgnored var onBudgetDataMutation: (@MainActor () -> Void)?
 
-    /// Withdrawal options (PUL-329) carry a balance, so they go stale faster than
+    /// Withdrawal options carry a balance, so they go stale faster than
     /// the goals themselves. Same short TTL, separate timestamp — opening the add
     /// sheet twice in a row must not re-hit the network, but any mutation must.
     private var cachedWithdrawalOptions: [SavingsGoalWithdrawalOption] = []
@@ -53,50 +52,19 @@ final class SavingsGoalStore: StoreProtocol {
         self.service = service
     }
 
-    // MARK: - Smart Loading (StoreProtocol)
+    // MARK: - Smart Loading
 
     func loadIfNeeded() async {
-        if let lastLoad = lastLoadTime,
-           Date().timeIntervalSince(lastLoad) < AppConfiguration.shortCacheValidity {
-            return
-        }
+        guard !loader.isFresh else { return }
         await forceRefresh()
     }
 
     func forceRefresh() async {
-        loadTask?.cancel()
-        loadGeneration += 1
-        let currentGeneration = loadGeneration
-
-        let task = Task(name: "SavingsGoals.load") {
-            guard loadGeneration == currentGeneration else { return }
-            isLoading = true
-            error = nil
-            defer {
-                if loadGeneration == currentGeneration { isLoading = false }
-            }
-
-            do {
-                let fetched = try await service.getAll()
-                try Task.checkCancellation()
-                guard loadGeneration == currentGeneration else { return }
-                goals = fetched.sortedForDisplay()
-                lastLoadTime = Date()
-                hasLoadedOnce = true
-            } catch where error.isCancellationOrURLCancellation {
-                // Cancelled — keep existing state.
-            } catch let apiError as APIError {
-                if loadGeneration == currentGeneration { self.error = apiError }
-            } catch {
-                if loadGeneration == currentGeneration {
-                    self.error = .networkError(error)
-                }
-            }
+        await loader.refresh {
+            try await self.service.getAll()
+        } apply: {
+            self.goals = $0.sortedForDisplay()
         }
-
-        loadTask = task
-        await task.value
-        if loadGeneration == currentGeneration { loadTask = nil }
     }
 
     /// Loads every goal's progression for the list. Only the list asks for it, so the
@@ -134,7 +102,7 @@ final class SavingsGoalStore: StoreProtocol {
     // MARK: - Mutations
 
     /// Creates a goal and inserts it into the cached list on success. With
-    /// `monthlyContribution` set (PUL-285 auto-décomposition), the server also
+    /// `monthlyContribution` set (auto-décomposition), the server also
     /// creates linked one-off lines in existing budgets → budget data changed.
     @discardableResult
     func create(_ data: SavingsGoalCreate) async throws -> SavingsGoal {
@@ -217,7 +185,7 @@ final class SavingsGoalStore: StoreProtocol {
         notifyBudgetDataMutation()
     }
 
-    /// Applies the advisory freeze/remove decision (PUL-285 CA8). Budget lines
+    /// Applies the advisory freeze/remove decision. Budget lines
     /// are frozen or deleted server-side → budget data changed.
     @discardableResult
     func applyGenerationStop(
@@ -251,12 +219,8 @@ final class SavingsGoalStore: StoreProtocol {
         return options
     }
 
-    func getWithdrawals(id: String) async throws -> SavingsGoalWithdrawalsReadModel {
-        try await service.getWithdrawals(id: id)
-    }
-
     /// Server-computed progression, incl. the monthly plan a planned withdrawal
-    /// reads its projection from (PUL-329 v2). Passthrough on purpose: the
+    /// reads its projection from. Passthrough on purpose: the
     /// figures move with every budget write, and caching them here would hand
     /// the picker a balance the user just changed.
     func getProgress(id: String) async throws -> SavingsGoalProgress {
@@ -272,7 +236,7 @@ final class SavingsGoalStore: StoreProtocol {
     }
 
     func invalidateCache() {
-        lastLoadTime = nil
+        loader.invalidate()
         lastWithdrawalOptionsLoadTime = nil
     }
 
@@ -284,15 +248,9 @@ final class SavingsGoalStore: StoreProtocol {
     }
 
     func reset() {
-        loadTask?.cancel()
-        loadTask = nil
-        loadGeneration += 1
+        loader.reset()
         goals = []
         progressById = [:]
-        isLoading = false
-        hasLoadedOnce = false
-        lastLoadTime = nil
-        error = nil
         templateDataVersion = 0
         budgetMutationVersion = 0
         cachedWithdrawalOptions = []

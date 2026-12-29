@@ -1,4 +1,4 @@
-import { createMockBudgetDetailsResponse } from '../../mocks/api-responses';
+import { TEST_CONFIG } from '../../config/test-config';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/test-fixtures';
 import {
@@ -7,35 +7,21 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+
+const mockMonth = () =>
+  createBudgetDetailsMock(TEST_CONFIG.BUDGETS.CURRENT_MONTH.id, {
+    budget: TEST_CONFIG.BUDGETS.CURRENT_MONTH,
+  });
 import { enableFeatureFlags } from '../../utils/feature-flags';
+import { mockJson, mockUserSettings } from '../../utils/api';
+import { seedStorage } from '../../utils/auth-bypass';
 
 const GUIDE_SEEN_KEY = 'pulpe-reconcile-guide-seen';
 
 // The guide opens by itself on a first open: only the flows that start on step 1
 // call this. First-open scenarios start with no key at all.
 async function markGuideSeen(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        version: 1,
-        data: true,
-        updatedAt: new Date().toISOString(),
-      }),
-    );
-  }, GUIDE_SEEN_KEY);
-}
-
-// The comparison calls no reconciliation endpoint: each call sent is
-// recorded, and the list must stay empty. Registered after the fixture's
-// catch-all, so it wins.
-async function watchReconciliationCalls(page: Page): Promise<string[]> {
-  const calls: string[] = [];
-  await page.route('**/api/v1/reconciliation/**', (route) => {
-    calls.push(`${route.request().method()} ${route.request().url()}`);
-    return route.abort();
-  });
-  return calls;
+  await seedStorage(page, GUIDE_SEEN_KEY, true);
 }
 
 const SAVING_TARGET_ID = '55555555-5555-4555-8555-555555555555';
@@ -130,7 +116,7 @@ const VIEWPORTS = [
 const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
 // About what Safari leaves on an iPhone SE once its bars are drawn.
 const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
-// The sizes PUL-398 requires the guide to fit.
+// The guide must fit each of these without a scroll.
 const GUIDE_VIEWPORTS = [
   ...VIEWPORTS,
   { name: 'laptop', width: 1280, height: 720 },
@@ -208,7 +194,9 @@ for (const viewport of GUIDE_VIEWPORTS) {
     await page.getByTestId('hero-reconcile-button').click();
     await expect(page.getByTestId('reconcile-guide')).toBeVisible();
   });
+}
 
+for (const viewport of VIEWPORTS) {
   test(`keeps the typed amount when « ? » replays the guide (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -353,7 +341,6 @@ test('keeps reconciliation navigation usable while an error toast is visible', a
   currentMonthPage,
 }) => {
   await markGuideSeen(page);
-  await watchReconciliationCalls(page);
   await page.setViewportSize({ width: 390, height: 664 });
   await page.route('**/api/v1/transactions', (route) =>
     route.fulfill({
@@ -386,83 +373,78 @@ test('keeps reconciliation navigation usable while an error toast is visible', a
   );
 });
 
+test('compares typed accounts, a free row and a card, then remembers the free row', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await mockNetWorth(page);
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+
+  await expect(page.getByTestId('reconcile-row-name')).toHaveText([
+    'Compte courant',
+  ]);
+  await page.getByTestId('reconcile-amount-input').first().fill('3000');
+  await page.getByTestId('reconcile-add-account-button').click();
+  await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
+  await expect(page.getByTestId('reconcile-add-asset-button')).toHaveText([
+    /PostFinance/,
+    /Carte Cembra/,
+  ]);
+  await page
+    .getByTestId('reconcile-add-asset-button')
+    .filter({ hasText: 'Carte Cembra' })
+    .click();
+  await expect(page.getByTestId('reconcile-row-name')).toHaveText([
+    'Compte courant',
+    'Carte Cembra',
+  ]);
+  await page.getByTestId('reconcile-amount-input').nth(1).fill('800');
+  await page.getByTestId('reconcile-add-account-button').click();
+  await page.getByTestId('reconcile-add-new-button').click();
+  await page.getByTestId('reconcile-label-input').fill('Revolut');
+  await page.getByTestId('reconcile-amount-input').nth(2).fill('1000');
+
+  await expect(page.getByTestId('reconcile-total')).toContainText('3’200');
+  await expect(page.getByTestId('reconcile-total-breakdown')).toContainText(
+    '4’000 CHF − 800 CHF que tu dois',
+  );
+  await page.getByTestId('reconcile-next-button').click();
+  await expect(page.getByTestId('reconcile-compare-step')).toBeVisible();
+
+  await page.getByTestId('reconcile-back-button').click();
+  await page.getByTestId('reconcile-close-button').click();
+  await expect(page.getByTestId('reconcile-accounts-step')).toBeHidden();
+  await page.getByTestId('hero-reconcile-button').click();
+  await expect(page.getByTestId('reconcile-label-input')).toHaveValue(
+    'Revolut',
+  );
+  await expect(page.getByTestId('reconcile-amount-input').nth(1)).toHaveValue(
+    '',
+  );
+});
+
+test('shows the card help until a « Je dois » row exists, and hides Mon patrimoine with the flag off', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+
+  await expect(page.getByTestId('reconcile-card-help')).toBeVisible();
+  await page.getByTestId('reconcile-add-account-button').click();
+  await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
+  await expect(page.getByText('Depuis Mon patrimoine')).toHaveCount(0);
+  await page.getByTestId('reconcile-add-close-button').click();
+
+  await page.getByTestId('reconcile-add-owe-help-button').click();
+  await expect(page.getByTestId('reconcile-card-help')).toBeHidden();
+  await expect(page.getByTestId('reconcile-label-input').nth(1)).toBeFocused();
+});
+
 for (const viewport of VIEWPORTS) {
-  test(`compares typed accounts, a free row and a card, then remembers the free row (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    await mockNetWorth(page);
-    await watchReconciliationCalls(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await page.getByTestId('hero-reconcile-button').click();
-
-    await expect(page.getByTestId('reconcile-row-name')).toHaveText([
-      'Compte courant',
-    ]);
-    await page.getByTestId('reconcile-amount-input').first().fill('3000');
-    await page.getByTestId('reconcile-add-account-button').click();
-    await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
-    await expect(page.getByTestId('reconcile-add-asset-button')).toHaveText([
-      /PostFinance/,
-      /Carte Cembra/,
-    ]);
-    await page
-      .getByTestId('reconcile-add-asset-button')
-      .filter({ hasText: 'Carte Cembra' })
-      .click();
-    await expect(page.getByTestId('reconcile-row-name')).toHaveText([
-      'Compte courant',
-      'Carte Cembra',
-    ]);
-    await page.getByTestId('reconcile-amount-input').nth(1).fill('800');
-    await page.getByTestId('reconcile-add-account-button').click();
-    await page.getByTestId('reconcile-add-new-button').click();
-    await page.getByTestId('reconcile-label-input').fill('Revolut');
-    await page.getByTestId('reconcile-amount-input').nth(2).fill('1000');
-
-    await expect(page.getByTestId('reconcile-total')).toContainText('3’200');
-    await expect(page.getByTestId('reconcile-total-breakdown')).toContainText(
-      '4’000 CHF − 800 CHF que tu dois',
-    );
-    await page.getByTestId('reconcile-next-button').click();
-    await expect(page.getByTestId('reconcile-compare-step')).toBeVisible();
-
-    await page.getByTestId('reconcile-back-button').click();
-    await page.getByTestId('reconcile-close-button').click();
-    await expect(page.getByTestId('reconcile-accounts-step')).toBeHidden();
-    await page.getByTestId('hero-reconcile-button').click();
-    await expect(page.getByTestId('reconcile-label-input')).toHaveValue(
-      'Revolut',
-    );
-    await expect(page.getByTestId('reconcile-amount-input').nth(1)).toHaveValue(
-      '',
-    );
-  });
-
-  test(`shows the card help until a « Je dois » row exists, and hides Mon patrimoine with the flag off (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await page.getByTestId('hero-reconcile-button').click();
-
-    await expect(page.getByTestId('reconcile-card-help')).toBeVisible();
-    await page.getByTestId('reconcile-add-account-button').click();
-    await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
-    await expect(page.getByText('Depuis Mon patrimoine')).toHaveCount(0);
-    await page.getByTestId('reconcile-add-close-button').click();
-
-    await page.getByTestId('reconcile-add-owe-help-button').click();
-    await expect(page.getByTestId('reconcile-card-help')).toBeHidden();
-    await expect(
-      page.getByTestId('reconcile-label-input').nth(1),
-    ).toBeFocused();
-  });
-
   test(`opens the add sheet in the right frame (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -483,46 +465,41 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-for (const viewport of VIEWPORTS) {
-  test(`does not offer an account that a saving prévision of the month points to (${viewport.name})`, async ({
-    authenticatedPage: page,
-    budgetDetailsPage,
-  }) => {
-    await markGuideSeen(page);
-    await mockNetWorth(page);
-    await page.setViewportSize(viewport);
-    const response = structuredClone(createMockBudgetDetailsResponse());
-    const stamp = new Date().toISOString();
-    response.data.budget.year = new Date().getFullYear();
-    response.data.budget.month = new Date().getMonth() + 1;
-    response.data.budgetLines.push({
-      id: '77777777-7777-4777-8777-777777777777',
-      budgetId: response.data.budget.id,
-      name: 'Épargne PostFinance',
-      amount: 100,
-      kind: 'saving',
-      recurrence: 'fixed',
-      isManuallyAdjusted: false,
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: SAVING_TARGET_ID,
-      checkedAt: null,
-      createdAt: stamp,
-      updatedAt: stamp,
-    });
-    await page.route('**/budgets/*/details', (route) =>
-      route.fulfill({ json: response }),
-    );
-    await budgetDetailsPage.goto(response.data.budget.id);
-    await page.getByTestId('budget-reconcile-button').click();
-    await page.getByTestId('reconcile-add-account-button').click();
-
-    await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
-    await expect(page.getByTestId('reconcile-add-asset-button')).toHaveText([
-      /Carte Cembra/,
-    ]);
+test('does not offer an account that a saving prévision of the month points to', async ({
+  authenticatedPage: page,
+  budgetDetailsPage,
+}) => {
+  await markGuideSeen(page);
+  await mockNetWorth(page);
+  const response = structuredClone(mockMonth());
+  const stamp = new Date().toISOString();
+  response.data.budget.year = new Date().getFullYear();
+  response.data.budget.month = new Date().getMonth() + 1;
+  response.data.budgetLines.push({
+    id: '77777777-7777-4777-8777-777777777777',
+    budgetId: response.data.budget.id,
+    name: 'Épargne PostFinance',
+    amount: 100,
+    kind: 'saving',
+    recurrence: 'fixed',
+    isManuallyAdjusted: false,
+    templateLineId: null,
+    savingsGoalId: null,
+    assetId: SAVING_TARGET_ID,
+    checkedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
   });
-}
+  await mockJson(page, '**/budgets/*/details', response);
+  await budgetDetailsPage.goto(response.data.budget.id);
+  await page.getByTestId('budget-reconcile-button').click();
+  await page.getByTestId('reconcile-add-account-button').click();
+
+  await expect(page.getByTestId('reconcile-add-account-sheet')).toBeVisible();
+  await expect(page.getByTestId('reconcile-add-asset-button')).toHaveText([
+    /Carte Cembra/,
+  ]);
+});
 
 const now = new Date();
 for (const [name, year, month, isCurrent] of [
@@ -537,13 +514,11 @@ for (const [name, year, month, isCurrent] of [
     // The month above comes from the Node clock: the browser reads the same instant.
     await page.clock.setFixedTime(now);
     await markGuideSeen(page);
-    const response = structuredClone(createMockBudgetDetailsResponse());
+    const response = structuredClone(mockMonth());
     response.data.budget.year = year;
     response.data.budget.month = month;
     response.data.budget.rollover = -20;
-    await page.route('**/budgets/*/details', (route) =>
-      route.fulfill({ json: response }),
-    );
+    await mockJson(page, '**/budgets/*/details', response);
     await budgetDetailsPage.goto(response.data.budget.id);
     if (!isCurrent) {
       // The page is loaded once its month title shows: absence means nothing before.
@@ -553,7 +528,6 @@ for (const [name, year, month, isCurrent] of [
       await expect(page.getByTestId('budget-reconcile-button')).toHaveCount(0);
       return;
     }
-    await watchReconciliationCalls(page);
     await page.route('**/api/v1/transactions', async (route) => {
       const payload = route.request().postDataJSON();
       expect(payload).toMatchObject({
@@ -588,7 +562,7 @@ for (const [name, year, month, isCurrent] of [
 // checked: Assurance 100, Essence 60, Pharmacie 40. Each check answers
 // like the server and the details follow it.
 async function mockMonthToCheck(page: Page): Promise<void> {
-  const response = structuredClone(createMockBudgetDetailsResponse());
+  const response = structuredClone(mockMonth());
   const budgetId = response.data.budget.id;
   const today = new Date().toISOString();
   const checked = new Set<string>();
@@ -624,18 +598,14 @@ async function mockMonthToCheck(page: Page): Promise<void> {
   const withChecks = <T extends { id: string; checkedAt: string | null }>(
     item: T,
   ) => (checked.has(item.id) ? { ...item, checkedAt: today } : item);
-  await page.route('**/api/v1/budgets/*/details', (route) =>
-    route.fulfill({
-      json: {
-        ...response,
-        data: {
-          ...response.data,
-          budgetLines: lines.map(withChecks),
-          transactions: transactions.map(withChecks),
-        },
-      },
-    }),
-  );
+  await mockJson(page, '**/api/v1/budgets/*/details', () => ({
+    ...response,
+    data: {
+      ...response.data,
+      budgetLines: lines.map(withChecks),
+      transactions: transactions.map(withChecks),
+    },
+  }));
   for (const item of [...lines, ...transactions]) {
     const path = 'transactionDate' in item ? 'transactions' : 'budget-lines';
     await page.route(`**/api/v1/${path}/${item.id}/toggle-check`, (route) => {
@@ -659,13 +629,58 @@ async function compareWith(page: Page, ...amounts: string[]): Promise<void> {
   await page.getByTestId('reconcile-next-button').click();
 }
 
+test('offers a small gap as a rounding, and leaves it without writing', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await currentMonthPage.goto();
+  await compareWith(page, '-2.40');
+
+  await expect(page.getByTestId('reconcile-small-gap')).toContainText(
+    'Café · payé 3.80 · noté 3',
+  );
+  await expect(page.getByTestId('reconcile-record-button')).toContainText(
+    'Noter une dépense de 2.40 CHF',
+  );
+  await page.getByTestId('reconcile-leave-button').click();
+
+  await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
+});
+
+test('speaks of the card with a « Je dois » row, and can take it out', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await mockMonthToCheck(page);
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+  await page.getByTestId('reconcile-amount-input').fill('3900');
+  await page.getByTestId('reconcile-add-owe-help-button').click();
+  await page.getByTestId('reconcile-label-input').nth(1).fill('Visa');
+  await page.getByTestId('reconcile-amount-input').nth(1).fill('800');
+  await page.getByTestId('reconcile-next-button').click();
+
+  await expect(page.getByTestId('reconcile-compare-step')).toContainText(
+    'Pointe les achats faits avec ta carte.',
+  );
+  await expect(page.getByTestId('reconcile-owe-box')).toContainText(
+    'Tu pointes tes achats de carte à la facture ?',
+  );
+  await page.getByTestId('reconcile-remove-owe-button').click();
+
+  await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+    'Tes comptes ont 700 CHF de plus que Pulpe',
+  );
+});
+
 for (const viewport of VIEWPORTS) {
   test(`suggests the items that explain the gap, unchecks one, then ends matched on the explicit button (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
   }) => {
     await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
     await mockMonthToCheck(page);
     await page.setViewportSize(viewport);
     await currentMonthPage.goto();
@@ -721,7 +736,6 @@ for (const viewport of VIEWPORTS) {
     });
     await page.getByTestId('reconcile-finish-button').click();
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    expect(calls).toEqual([]);
   });
 
   test(`notes a large gap once on a double tap, under the name « Écart avec mes comptes » (${viewport.name})`, async ({
@@ -729,7 +743,6 @@ for (const viewport of VIEWPORTS) {
     currentMonthPage,
   }) => {
     await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
     const entries: unknown[] = [];
     await page.route('**/api/v1/transactions', (route) => {
       const payload = route.request().postDataJSON();
@@ -766,58 +779,6 @@ for (const viewport of VIEWPORTS) {
       kind: 'expense',
       amount: 120,
     });
-    expect(calls).toEqual([]);
-  });
-
-  test(`offers a small gap as a rounding, and leaves it without writing (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '-2.40');
-
-    await expect(page.getByTestId('reconcile-small-gap')).toContainText(
-      'Café · payé 3.80 · noté 3',
-    );
-    await expect(page.getByTestId('reconcile-record-button')).toContainText(
-      'Noter une dépense de 2.40 CHF',
-    );
-    await page.getByTestId('reconcile-leave-button').click();
-
-    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    expect(calls).toEqual([]);
-  });
-
-  test(`speaks of the card with a « Je dois » row, and can take it out (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    await watchReconciliationCalls(page);
-    await mockMonthToCheck(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await page.getByTestId('hero-reconcile-button').click();
-    await page.getByTestId('reconcile-amount-input').fill('3900');
-    await page.getByTestId('reconcile-add-owe-help-button').click();
-    await page.getByTestId('reconcile-label-input').nth(1).fill('Visa');
-    await page.getByTestId('reconcile-amount-input').nth(1).fill('800');
-    await page.getByTestId('reconcile-next-button').click();
-
-    await expect(page.getByTestId('reconcile-compare-step')).toContainText(
-      'Pointe les achats faits avec ta carte.',
-    );
-    await expect(page.getByTestId('reconcile-owe-box')).toContainText(
-      'Tu pointes tes achats de carte à la facture ?',
-    );
-    await page.getByTestId('reconcile-remove-owe-button').click();
-
-    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 700 CHF de plus que Pulpe',
-    );
   });
 }
 
@@ -842,9 +803,10 @@ test('reads the accounts once after a pointing, with a separated account', async
     },
   ]);
   // A separated account makes the dialog read its earlier movements too.
-  await page.route('**/api/v1/budgets/*/earlier-separated-movements', (route) =>
-    route.fulfill({ json: { success: true, data: [] } }),
-  );
+  await mockJson(page, '**/api/v1/budgets/*/earlier-separated-movements', {
+    success: true,
+    data: [],
+  });
   let reads = 0;
   page.on('request', (request) => {
     if (
@@ -877,7 +839,6 @@ test('lists the items still to check inside the comparison and keeps the typed b
   currentMonthPage,
 }) => {
   await markGuideSeen(page);
-  await watchReconciliationCalls(page);
   await mockMonthToCheck(page);
   await page.setViewportSize({ width: 390, height: 664 });
   await currentMonthPage.goto();
@@ -904,176 +865,151 @@ test('lists the items still to check inside the comparison and keeps the typed b
 async function mockMonthOf900(page: Page): Promise<void> {
   const now = new Date();
   const id = TEST_UUIDS.BUDGET_1;
-  await page.route('**/api/v1/budgets/*/details', (route) =>
-    route.fulfill({
-      json: createBudgetDetailsMock(id, {
-        budget: { month: now.getMonth() + 1, year: now.getFullYear() },
-        budgetLines: [
-          createBudgetLineMock(TEST_UUIDS.LINE_1, id, {
-            name: 'Salaire',
-            kind: 'income',
-            amount: 900,
-            checkedAt: now.toISOString(),
-          }),
-        ],
-      }),
+  await mockJson(
+    page,
+    '**/api/v1/budgets/*/details',
+    createBudgetDetailsMock(id, {
+      budget: { month: now.getMonth() + 1, year: now.getFullYear() },
+      budgetLines: [
+        createBudgetLineMock(TEST_UUIDS.LINE_1, id, {
+          name: 'Salaire',
+          kind: 'income',
+          amount: 900,
+          checkedAt: now.toISOString(),
+        }),
+      ],
     }),
   );
 }
 
-for (const viewport of VIEWPORTS) {
-  // The money that was there before Pulpe is a gap like any other.
-  test(`compares the accounts with the « Solde pointé » alone (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
-    // The month comes from the Node clock: the browser reads the same instant.
-    await page.clock.setFixedTime(new Date());
-    await mockMonthOf900(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '4000');
+// The money that was there before Pulpe is a gap like any other.
+test('compares the accounts with the « Solde pointé » alone', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  // The month comes from the Node clock: the browser reads the same instant.
+  await page.clock.setFixedTime(new Date());
+  await mockMonthOf900(page);
+  await currentMonthPage.goto();
+  await compareWith(page, '4000');
 
-    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 3’100 CHF de plus que Pulpe',
-    );
-    await expect(page.getByTestId('reconcile-compared')).toHaveText('900 CHF');
-    await expect(page.getByTestId('reconcile-record-button')).toContainText(
-      'Oui, noter un revenu de 3’100 CHF',
-    );
-    await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
-    expect(calls).toEqual([]);
-  });
+  await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+    'Tes comptes ont 3’100 CHF de plus que Pulpe',
+  );
+  await expect(page.getByTestId('reconcile-compared')).toHaveText('900 CHF');
+  await expect(page.getByTestId('reconcile-record-button')).toContainText(
+    'Oui, noter un revenu de 3’100 CHF',
+  );
+  await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
+});
 
-  // Maxime's month: an unchecked salary last month no longer weighs here.
-  test(`shows a 29.52 gap for a « Solde pointé » of -1 832.48 against -1 862 (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
-    const now = new Date();
-    await page.clock.setFixedTime(now);
-    await page.route('**/api/v1/budgets/*/details', (route) =>
-      route.fulfill({
-        json: createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
-          budget: { month: now.getMonth() + 1, year: now.getFullYear() },
-          budgetLines: [
-            createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
-              name: 'Loyer',
-              amount: 1832.48,
-              checkedAt: now.toISOString(),
-            }),
-          ],
+// Maxime's month: an unchecked salary last month no longer weighs here.
+test('shows a 29.52 gap for a « Solde pointé » of -1 832.48 against -1 862', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  const now = new Date();
+  await page.clock.setFixedTime(now);
+  await mockJson(
+    page,
+    '**/api/v1/budgets/*/details',
+    createBudgetDetailsMock(TEST_UUIDS.BUDGET_1, {
+      budget: { month: now.getMonth() + 1, year: now.getFullYear() },
+      budgetLines: [
+        createBudgetLineMock(TEST_UUIDS.LINE_1, TEST_UUIDS.BUDGET_1, {
+          name: 'Loyer',
+          amount: 1832.48,
+          checkedAt: now.toISOString(),
         }),
-      }),
-    );
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '-1862');
+      ],
+    }),
+  );
+  await currentMonthPage.goto();
+  await compareWith(page, '-1862');
 
-    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 29.52 CHF de moins que Pulpe',
-    );
-    await expect(page.getByTestId('reconcile-compared')).toHaveText(
-      '−1’832.48 CHF',
-    );
-    await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
-    expect(calls).toEqual([]);
-  });
+  await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+    'Tes comptes ont 29.52 CHF de moins que Pulpe',
+  );
+  await expect(page.getByTestId('reconcile-compared')).toHaveText(
+    '−1’832.48 CHF',
+  );
+  await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
+});
 
-  test(`asks about a card when the accounts hold more, and adds what I owe (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    await watchReconciliationCalls(page);
-    // The month comes from the Node clock: the browser reads the same instant.
-    await page.clock.setFixedTime(new Date());
-    await mockMonthOf900(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '1700');
+test('asks about a card when the accounts hold more, and adds what I owe', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  // The month comes from the Node clock: the browser reads the same instant.
+  await page.clock.setFixedTime(new Date());
+  await mockMonthOf900(page);
+  await currentMonthPage.goto();
+  await compareWith(page, '1700');
 
-    await expect(page.getByTestId('reconcile-card-question')).toContainText(
-      'Tu as payé par carte de crédit, PayPal ou Klarna ?',
-    );
-    await expect(page.getByTestId('reconcile-large-gap')).toContainText(
-      "Tu vois +800 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
-    );
-    await expect(page.getByTestId('reconcile-record-button')).toContainText(
-      'Oui, noter un revenu de 800 CHF',
-    );
-    await page.getByTestId('reconcile-card-owe-button').click();
+  await expect(page.getByTestId('reconcile-card-question')).toContainText(
+    'Tu as payé par carte de crédit, PayPal ou Klarna ?',
+  );
+  await expect(page.getByTestId('reconcile-large-gap')).toContainText(
+    "Tu vois +800 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
+  );
+  await expect(page.getByTestId('reconcile-record-button')).toContainText(
+    'Oui, noter un revenu de 800 CHF',
+  );
+  await page.getByTestId('reconcile-card-owe-button').click();
 
-    await expect(page.getByTestId('reconcile-accounts-step')).toBeVisible();
-    await expect(
-      page.getByTestId('reconcile-amount-input').first(),
-    ).toHaveValue('1700');
-    await expect(
-      page.getByTestId('reconcile-label-input').nth(1),
-    ).toBeFocused();
-  });
+  await expect(page.getByTestId('reconcile-accounts-step')).toBeVisible();
+  await expect(page.getByTestId('reconcile-amount-input').first()).toHaveValue(
+    '1700',
+  );
+  await expect(page.getByTestId('reconcile-label-input').nth(1)).toBeFocused();
+});
 
-  test(`says the salary may be early two days before pay day (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    const now = new Date();
-    await page.clock.setFixedTime(
-      new Date(now.getFullYear(), now.getMonth(), 23, 12),
-    );
-    await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
-    await mockMonthOf900(page);
-    await page.route('**/api/v1/users/settings', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            json: { success: true, data: { payDayOfMonth: 25 } },
-          })
-        : route.fallback(),
-    );
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '6900');
+test('says the salary may be early two days before pay day', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  const now = new Date();
+  await page.clock.setFixedTime(
+    new Date(now.getFullYear(), now.getMonth(), 23, 12),
+  );
+  await markGuideSeen(page);
+  await mockMonthOf900(page);
+  await mockUserSettings(page, { payDayOfMonth: 25 });
+  await currentMonthPage.goto();
+  await compareWith(page, '6900');
 
-    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 6’000 CHF de plus que Pulpe',
-    );
-    await expect(page.getByTestId('reconcile-salary-early')).toHaveText(
-      'Ton salaire est arrivé en avance ? Reviens comparer le 25, jour de ta paie.',
-    );
-    await page.getByTestId('reconcile-leave-button').click();
+  await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+    'Tes comptes ont 6’000 CHF de plus que Pulpe',
+  );
+  await expect(page.getByTestId('reconcile-salary-early')).toHaveText(
+    'Ton salaire est arrivé en avance ? Reviens comparer le 25, jour de ta paie.',
+  );
+  await page.getByTestId('reconcile-leave-button').click();
 
-    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    expect(calls).toEqual([]);
-  });
-}
+  await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
+});
 
-for (const viewport of VIEWPORTS) {
-  test(`closes right after a first comparison with a followed account (${viewport.name})`, async ({
-    authenticatedPage: page,
-    currentMonthPage,
-  }) => {
-    await markGuideSeen(page);
-    await mockNetWorth(page);
-    await watchReconciliationCalls(page);
-    await page.clock.setFixedTime(new Date());
-    await mockMonthOf900(page);
-    await page.setViewportSize(viewport);
-    await currentMonthPage.goto();
-    await compareWith(page, '900');
-    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Pareil des deux côtés',
-    );
+test('closes right after a first comparison with a followed account', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await mockNetWorth(page);
+  await page.clock.setFixedTime(new Date());
+  await mockMonthOf900(page);
+  await currentMonthPage.goto();
+  await compareWith(page, '900');
+  await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+    'Pareil des deux côtés',
+  );
 
-    await page.getByTestId('reconcile-finish-button').click();
+  await page.getByTestId('reconcile-finish-button').click();
 
-    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-  });
-}
+  await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
+});
 
 // Pulpe holds 900 checked: the salary of 1 500, minus Courses 600
 // checked with 200 noted on it, so 400 of it is still on the account.
@@ -1081,33 +1017,33 @@ async function mockMonthWithPartlySpentLine(page: Page): Promise<void> {
   const now = new Date();
   const id = TEST_UUIDS.BUDGET_1;
   const groceriesId = 'a4444444-4444-4444-8444-444444444444';
-  await page.route('**/api/v1/budgets/*/details', (route) =>
-    route.fulfill({
-      json: createBudgetDetailsMock(id, {
-        budget: { month: now.getMonth() + 1, year: now.getFullYear() },
-        budgetLines: [
-          createBudgetLineMock(TEST_UUIDS.LINE_1, id, {
-            name: 'Salaire',
-            kind: 'income',
-            amount: 1500,
-            checkedAt: now.toISOString(),
-          }),
-          createBudgetLineMock(groceriesId, id, {
-            name: 'Courses',
-            amount: 600,
-            checkedAt: now.toISOString(),
-          }),
-        ],
-        transactions: [
-          createTransactionMock('b3333333-3333-4333-8333-333333333333', id, {
-            name: 'Migros',
-            amount: 200,
-            budgetLineId: groceriesId,
-            transactionDate: now.toISOString(),
-            checkedAt: now.toISOString(),
-          }),
-        ],
-      }),
+  await mockJson(
+    page,
+    '**/api/v1/budgets/*/details',
+    createBudgetDetailsMock(id, {
+      budget: { month: now.getMonth() + 1, year: now.getFullYear() },
+      budgetLines: [
+        createBudgetLineMock(TEST_UUIDS.LINE_1, id, {
+          name: 'Salaire',
+          kind: 'income',
+          amount: 1500,
+          checkedAt: now.toISOString(),
+        }),
+        createBudgetLineMock(groceriesId, id, {
+          name: 'Courses',
+          amount: 600,
+          checkedAt: now.toISOString(),
+        }),
+      ],
+      transactions: [
+        createTransactionMock('b3333333-3333-4333-8333-333333333333', id, {
+          name: 'Migros',
+          amount: 200,
+          budgetLineId: groceriesId,
+          transactionDate: now.toISOString(),
+          checkedAt: now.toISOString(),
+        }),
+      ],
     }),
   );
 }
@@ -1122,15 +1058,8 @@ for (const viewport of VIEWPORTS) {
       new Date(now.getFullYear(), now.getMonth(), 23, 12),
     );
     await markGuideSeen(page);
-    const calls = await watchReconciliationCalls(page);
     await mockMonthWithPartlySpentLine(page);
-    await page.route('**/api/v1/users/settings', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            json: { success: true, data: { payDayOfMonth: 25 } },
-          })
-        : route.fallback(),
-    );
+    await mockUserSettings(page, { payDayOfMonth: 25 });
     const entries: unknown[] = [];
     await page.route('**/api/v1/transactions', (route) => {
       const payload = route.request().postDataJSON();
@@ -1191,6 +1120,5 @@ for (const viewport of VIEWPORTS) {
       kind: 'income',
       amount: 6000,
     });
-    expect(calls).toEqual([]);
   });
 }

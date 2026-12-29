@@ -16,8 +16,6 @@
           "style": "scss",
           "displayBlock": true,
           "skipTests": true,
-          "standalone": true,
-          "changeDetection": "OnPush",
           "flat": true
         },
         "@schematics/angular:class": {
@@ -55,7 +53,7 @@
             "browser": "projects/webapp/src/main.ts",
             "tsConfig": "projects/webapp/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "allowedCommonJsDependencies": ["ws", "zod", "lottie-web"],
+            "allowedCommonJsDependencies": ["lottie-web"],
             "assets": [
               {
                 "glob": "**/*",
@@ -95,32 +93,12 @@
                 "hidden": true,
                 "vendor": false
               },
-              "outputHashing": "all",
-              "assets": [
-                {
-                  "glob": "**/*",
-                  "input": "projects/webapp/public",
-                  "output": "/"
-                }
-              ]
+              "outputHashing": "all"
             },
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "projects/webapp/src/environments/environment.ts",
-                  "with": "projects/webapp/src/environments/environment.development.ts"
-                }
-              ],
-              "assets": [
-                {
-                  "glob": "**/*",
-                  "input": "projects/webapp/public",
-                  "output": "/"
-                }
-              ]
+              "sourceMap": true
             }
           },
           "defaultConfiguration": "production"
@@ -132,14 +110,10 @@
               "buildTarget": "webapp:build:production"
             },
             "development": {
-              "buildTarget": "webapp:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "buildTarget": "webapp:build:development"
             }
           },
           "defaultConfiguration": "development"
-        },
-        "extract-i18n": {
-          "builder": "@angular/build:extract-i18n"
         },
         "test": {
           "builder": "@angular/build:unit-test",
@@ -149,6 +123,7 @@
             "runner": "vitest",
             "runnerConfig": "vitest-base.config.ts",
             "setupFiles": ["projects/webapp/src/test-setup.ts"],
+            "providersFile": "projects/webapp/src/test-providers.ts",
             "coverageInclude": ["projects/webapp/src/**/*.ts"],
             "coverageExclude": [
               "projects/webapp/src/**/*.spec.ts",

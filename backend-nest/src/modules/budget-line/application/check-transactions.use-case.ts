@@ -1,32 +1,24 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
-import type { BudgetLineCheckTransactionsPort } from '../domain/ports/budget-line-allocation.port';
-import type { BudgetLineCheckedTransaction } from '../domain/budget-line.entity';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 
 @Injectable()
-export class CheckTransactionsUseCase implements BudgetLineCheckTransactionsPort {
+export class CheckTransactionsUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(CheckTransactionsUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    @InjectPinoLogger(CheckTransactionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(
     id: string,
     user: AuthenticatedUser,
-  ): Promise<BudgetLineCheckedTransaction[]> {
+  ): Promise<Omit<Transaction, 'tagIds'>[]> {
     await this.repo.validateAccess(id, user.id);
     const entities = await this.repo.checkUncheckedTransactionsRpc(id);
-
-    await this.cacheService.invalidateForUser(user.id);
 
     this.logger.info(
       {

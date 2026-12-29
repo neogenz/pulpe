@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  LOCALE_ID,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form, maxLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -26,66 +19,62 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
-  accountsHeldOn,
-  bankBalance,
-  bankBreakdown,
-  FEATURE_FLAGS,
+  asksBudgetFunding,
+  assetDraftFrom,
+  budgetShare,
+  CATEGORY_NAME_MAX_LENGTH,
+  creationSourceRequest,
+  defaultChoice,
+  emptyAssetDraft,
+  type GuideSource,
+  heldBy,
+  holdingAccountRequest,
   isAccountOffered,
-  toCents,
+  isAssetDraftValid,
+  NAME_MAX_LENGTH,
+  needsBudgetFundingAnswer,
+  signedValue,
   transferEffect,
+  typeOptions,
+  withCountsInBudget,
+  withFundingSource,
   type Asset,
   type AssetBudgetImpact,
-  type AssetCategory,
   type AssetDirection,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { injectNetWorthResource } from '@core/asset/net-worth';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { Toasts } from '@core/toasts/toasts';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
+import { injectDialogSave } from '@ui/dialogs/dialog-save';
 import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
-import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
-import { budgetImpactMessage } from './budget-impact-message';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
+import { injectBudgetImpactMessage } from './budget-impact-message';
+import { injectLastEntryMessage } from './last-entry-message';
 import {
   buildAssetCreate,
   buildAssetEdit,
-  creationSourceRequest,
-  defaultCategoryKey,
-  holdingAccountRequest,
-  needsBudgetFundingAnswer,
-  asksBudgetFunding,
-  signedValue,
-  MAX_TYPE_NAME_LENGTH,
+  categoryKeyOf,
+  draftOf,
   NEW_CATEGORY_PREFIX,
   OTHER_TYPE_KEY,
   STARTER_TYPE_KEYS,
-  typeOptionsFor,
-  type AssetFormValue,
+  type AssetFormModel,
 } from './asset-form-dialog.schema';
-import { formatEntryDate } from '@core/date/entry-date';
 import { SeparatedGuideDialog } from './separated-guide-dialog';
-import type {
-  AssetCreateRequest,
-  AssetEditRequest,
-} from '../services/net-worth-store';
-import type { SeparatedGuideSource } from './separated-guide.model';
+import { NetWorthStore } from '../services/net-worth-store';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface AssetFormDialogData {
-  categories: AssetCategory[];
-  /** Every element, archived ones included: they tell which Types a direction uses. */
-  assets: Asset[];
   /** Present when editing: direction and currency then stay read-only. */
   asset?: Asset;
   isFullScreen?: boolean;
-  /** Writes the request; the form stays open, with what was typed, until it answers `true`. */
-  save: (request: AssetCreateRequest | AssetEditRequest) => Promise<boolean>;
 }
 
 /** One sheet for an element: its name, its Type and its value of today. */
@@ -109,9 +98,7 @@ export interface AssetFormDialogData {
     AccountPickerField,
     Amount,
   ],
-  providers: [AppCurrencyPipe],
-  host: { 'data-testid': 'asset-form-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'dialog-fills-phone', 'data-testid': 'asset-form-dialog' },
   template: `
     <header class="flex items-start justify-between gap-2">
       <h2 mat-dialog-title class="text-headline-small">
@@ -232,13 +219,12 @@ export interface AssetFormDialogData {
               : 'netWorth.form.value'
             ) | transloco
           "
-          [value]="model().value"
-          (valueChange)="setValue($event)"
+          [value]="model().amount"
+          (valueChange)="setAmount($event)"
           [currency]="model().currency"
           [showCurrencySelector]="!isEdit()"
           (currencyChange)="setCurrency($event)"
           [hint]="lastValueHint()"
-          [autoFocus]="false"
           testId="asset-value-input"
         />
 
@@ -271,7 +257,7 @@ export interface AssetFormDialogData {
                 </dd>
               </div>
             }
-            @if (model().value !== null) {
+            @if (model().amount !== null) {
               <div
                 class="flex items-baseline justify-between gap-4 font-semibold"
               >
@@ -293,48 +279,45 @@ export interface AssetFormDialogData {
           </dl>
         }
 
-        @if (isNetWorthEnabled) {
-          <div class="flex flex-col gap-1">
-            <mat-slide-toggle
-              [checked]="model().countedInBudget"
-              (change)="setCountedInBudget($event.checked)"
-              data-testid="asset-counted-in-budget-toggle"
+        <div class="flex flex-col gap-1">
+          <mat-slide-toggle
+            [checked]="model().countsInBudget"
+            (change)="setCountsInBudget($event.checked)"
+            data-testid="asset-counted-in-budget-toggle"
+          >
+            {{ 'netWorth.form.countedInBudget' | transloco }}
+          </mat-slide-toggle>
+          @if (!model().countsInBudget) {
+            <p
+              class="text-body-small text-on-surface-variant"
+              data-testid="asset-separated-hint"
             >
-              {{ 'netWorth.form.countedInBudget' | transloco }}
-            </mat-slide-toggle>
-            @if (!model().countedInBudget) {
-              <p
-                class="text-body-small text-on-surface-variant"
-                data-testid="asset-separated-hint"
-              >
-                {{ 'netWorth.form.separatedHint' | transloco }}
-              </p>
-            }
-            @if (losesDefault()) {
-              <p
-                class="ph-no-capture text-body-small text-on-surface-variant"
-                role="status"
-                data-testid="asset-default-lost-hint"
-              >
-                {{
-                  'netWorth.form.defaultLost'
-                    | transloco: { name: model().name }
-                }}
-              </p>
-            }
-            <button
-              matButton
-              type="button"
-              class="self-start"
-              (click)="openGuide('help')"
-              data-testid="separated-guide-link"
+              {{ 'netWorth.form.separatedHint' | transloco }}
+            </p>
+          }
+          @if (losesDefault()) {
+            <p
+              class="ph-no-capture text-body-small text-on-surface-variant"
+              role="status"
+              data-testid="asset-default-lost-hint"
             >
-              {{ 'netWorth.separatedGuide.help' | transloco }}
-            </button>
-          </div>
-        }
+              {{
+                'netWorth.form.defaultLost' | transloco: { name: model().name }
+              }}
+            </p>
+          }
+          <button
+            matButton
+            type="button"
+            class="self-start"
+            (click)="openGuide('help')"
+            data-testid="separated-guide-link"
+          >
+            {{ 'netWorth.separatedGuide.help' | transloco }}
+          </button>
+        </div>
 
-        @if (isNetWorthEnabled && !isEdit()) {
+        @if (!isEdit()) {
           <div class="flex flex-col gap-1">
             <pulpe-account-picker-field
               [value]="model().fundedFromAssetId"
@@ -436,36 +419,28 @@ export interface AssetFormDialogData {
         (click)="submit()"
         data-testid="asset-submit-button"
       >
-        {{ (isEdit() ? 'common.save' : 'netWorth.form.add') | transloco }}
+        {{ (isEdit() ? 'common.save' : 'common.add') | transloco }}
       </button>
     </mat-dialog-actions>
-  `,
-  styles: `
-    :host-context(.full-screen-dialog) {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      mat-dialog-content {
-        flex: 1;
-        max-height: none;
-      }
-    }
   `,
 })
 export class AssetFormDialog {
   readonly #dialogRef = inject(MatDialogRef<AssetFormDialog>);
   readonly #data = inject<AssetFormDialogData>(MAT_DIALOG_DATA);
+  readonly #store = inject(NetWorthStore);
+  // Read once: a refetch while the form is open must not move what it compares with.
+  readonly #categories = this.#store.categories();
+  /** Every element, archived ones included: they tell which Types a direction uses. */
+  readonly #assets = this.#store.assets();
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #settings = inject(UserSettingsStore);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
-  readonly #locale = inject(LOCALE_ID);
+  readonly #budgetImpactMessage = injectBudgetImpactMessage();
+  readonly #lastEntryMessage = injectLastEntryMessage();
   readonly #assetApi = inject(AssetApi);
   readonly #dialog = inject(MatDialog);
   readonly #storage = inject(StorageService);
   #isGuideOpen = false;
-  protected readonly isNetWorthEnabled = inject(
-    PostHogService,
-  ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
   protected readonly abs = Math.abs;
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
@@ -474,12 +449,11 @@ export class AssetFormDialog {
   protected readonly asset = computed(() => this.#data.asset ?? null);
   protected readonly isEdit = computed(() => this.asset() !== null);
 
-  protected readonly model = signal<AssetFormValue>(this.#initialValue());
+  protected readonly model = signal<AssetFormModel>(this.#initialModel());
   protected readonly impactFailed = signal(false);
-  protected readonly isSaving = signal(false);
+  readonly #dialogSave = injectDialogSave();
+  protected readonly isSaving = this.#dialogSave.isSaving;
   #checking = false;
-
-  readonly #netWorth = this.isNetWorthEnabled ? injectNetWorthResource() : null;
 
   protected readonly creationSourceRequest = computed(() =>
     creationSourceRequest(this.model()),
@@ -489,7 +463,7 @@ export class AssetFormDialog {
   protected readonly fundedFromSentence = computed(() => {
     const model = this.model();
     const { fundedFromAssetId } = model;
-    const worth = this.#netWorth?.value();
+    const worth = this.#store.netWorth.value();
     const amount = signedValue(model);
     if (
       fundedFromAssetId === null ||
@@ -529,26 +503,20 @@ export class AssetFormDialog {
   /** « Son argent est sur »: only on the form of an account of mine set apart from the budget. */
   protected readonly holdingRequest = computed(() => {
     const model = this.model();
-    return this.isNetWorthEnabled &&
-      model.direction === 'own' &&
-      !model.countedInBudget
+    return model.direction === 'own' && !model.countsInBudget
       ? holdingAccountRequest(model, this.asset())
       : null;
   });
 
   /** « Cet argent compte-t-il déjà dans ton budget ? »: only for a source in the budget's currency. */
   protected readonly asksFundedFromBudget = computed(() =>
-    asksBudgetFunding(
-      this.model(),
-      this.#data.assets,
-      this.#settings.currency(),
-    ),
+    asksBudgetFunding(this.#assets, this.model(), this.#settings.currency()),
   );
 
   protected readonly fundedFromBudgetYesEffect = computed(() =>
     this.#transloco.translate('netWorth.form.fundedFromBudgetYesEffect', {
       amount: formatEffectFigure(
-        this.model().value ?? 0,
+        this.model().amount ?? 0,
         this.model().currency,
         this.#settings.currency(),
       ),
@@ -557,17 +525,12 @@ export class AssetFormDialog {
 
   /** The accounts set apart whose money is on this one, while it stays in the budget. */
   protected readonly heldAccounts = computed(() =>
-    this.model().countedInBudget ? this.#held() : [],
+    this.model().countsInBudget ? this.#held() : [],
   );
 
   /** « Pour ton budget »: what I type is the bank's, minus what the held accounts hold. */
   protected readonly forBudget = computed(
-    () =>
-      bankBreakdown({
-        totalCents: toCents(signedValue(this.model())),
-        realizedBalance: 0,
-        chosen: this.heldAccounts(),
-      }).forBudget,
+    () => budgetShare(this.model(), this.heldAccounts()) ?? 0,
   );
 
   protected readonly typeOptions = computed(() =>
@@ -576,11 +539,11 @@ export class AssetFormDialog {
 
   protected readonly assetForm = form(this.model, (path) => {
     required(path.name);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     required(path.typeName, {
       when: ({ valueOf }) => valueOf(path.categoryKey) === OTHER_TYPE_KEY,
     });
-    maxLength(path.typeName, MAX_TYPE_NAME_LENGTH);
+    maxLength(path.typeName, CATEGORY_NAME_MAX_LENGTH);
   });
   protected readonly nameErrors = touchedFieldErrors(
     () => this.assetForm.name,
@@ -597,38 +560,23 @@ export class AssetFormDialog {
   );
   protected readonly lastValueHint = computed(() => {
     const asset = this.asset();
-    if (!asset) return undefined;
-    return this.#transloco.translate('netWorth.value.lastValue', {
-      // The entry keeps its own sign: the overdraft box follows the value
-      // today, which checked lines may have moved past zero since.
-      amount: `${asset.recordedValue < 0 ? '−' : ''}${this.#currencyPipe.transform(
-        Math.abs(asset.recordedValue),
-        asset.currency,
-      )}`,
-      date: formatEntryDate(asset.latestRecordedAt, this.#locale),
-    });
+    return asset ? this.#lastEntryMessage(asset) : undefined;
   });
-  /** Setting the default account apart clears the default (CA6). */
+  /** Setting the default account apart clears the default. */
   protected readonly losesDefault = computed(() => {
     const asset = this.asset();
     return (
       asset !== null &&
-      !this.model().countedInBudget &&
+      !this.model().countsInBudget &&
       this.#settings.defaultAccountId() === asset.id
     );
   });
   protected readonly canSubmit = computed(() => {
-    const { name, typeName, value } = this.model();
+    const model = this.model();
     return (
-      name.trim() !== '' &&
-      (!this.isOtherType() || typeName.trim() !== '') &&
-      value !== null &&
-      value >= 0 &&
-      !needsBudgetFundingAnswer(
-        this.model(),
-        this.#data.assets,
-        this.#settings.currency(),
-      )
+      isAssetDraftValid(draftOf(model)) &&
+      (model.amount ?? 0) >= 0 &&
+      !needsBudgetFundingAnswer(this.#assets, model, this.#settings.currency())
     );
   });
 
@@ -637,7 +585,7 @@ export class AssetFormDialog {
     this.model.update((m) => ({
       ...m,
       direction,
-      categoryKey: defaultCategoryKey(this.#typeOptions(direction)),
+      categoryKey: this.#defaultCategoryKey(direction),
     }));
   }
 
@@ -649,35 +597,27 @@ export class AssetFormDialog {
     this.model.update((m) => ({ ...m, currency }));
   }
 
-  protected setValue(value: number | null): void {
-    this.model.update((m) => ({ ...m, value }));
+  protected setAmount(amount: number | null): void {
+    this.model.update((m) => ({ ...m, amount }));
   }
 
-  protected setCountedInBudget(countedInBudget: boolean): void {
-    this.model.update((m) => {
-      const next = { ...m, countedInBudget };
-      const asset = this.#data.asset;
-      const held = this.#held();
-      if (!asset || held.length === 0) return next;
-      // The untouched field follows the switch: the bank's total with the
-      // held accounts in the budget, the account's own value apart from it.
-      const [from, to] = countedInBudget
-        ? [asset.latestValue, bankBalance(asset, held)]
-        : [bankBalance(asset, held), asset.latestValue];
-      return signedValue(m) === from
-        ? { ...next, value: Math.abs(to), isOverdraft: to < 0 }
-        : next;
-    });
+  protected setCountsInBudget(countsInBudget: boolean): void {
+    const asset = this.#data.asset;
+    this.model.update((m) =>
+      asset
+        ? withCountsInBudget(m, countsInBudget, asset, this.#held())
+        : { ...m, countsInBudget },
+    );
     if (
-      !countedInBudget &&
-      !this.#storage.get<boolean>(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
+      !countsInBudget &&
+      !this.#storage.get(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
     ) {
       void this.openGuide('auto');
     }
   }
 
   /** Opens over the form, which stays as it is: the guide saves nothing. */
-  protected async openGuide(source: SeparatedGuideSource): Promise<void> {
+  protected async openGuide(source: GuideSource): Promise<void> {
     if (this.#isGuideOpen) return;
     this.#isGuideOpen = true;
     this.#storage.set(STORAGE_KEYS.SEPARATED_GUIDE_SEEN, true);
@@ -685,15 +625,10 @@ export class AssetFormDialog {
       const dialogRef = this.#dialog.open(SeparatedGuideDialog, {
         data: { source },
         ariaLabelledBy: 'separated-guide-title',
-        ...(this.isFullScreen
-          ? {
-              panelClass: 'full-screen-dialog',
-              width: '100dvw',
-              maxWidth: '100dvw',
-              height: '100dvh',
-              maxHeight: '100dvh',
-            }
-          : { width: '560px', maxWidth: 'calc(100vw - 48px)' }),
+        ...dialogFrame(this.isFullScreen, {
+          width: '560px',
+          maxWidth: 'calc(100vw - 48px)',
+        }),
       });
       await firstValueFrom(dialogRef.afterClosed());
     } finally {
@@ -701,15 +636,8 @@ export class AssetFormDialog {
     }
   }
 
-  // The money is on that account at the bank: « Son argent est sur » follows
-  // it, and the answer to the question about it starts again.
   protected setFundedFrom(fundedFromAssetId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      fundedFromAssetId,
-      fundedFromBudget: null,
-      holdingAccountId: fundedFromAssetId ?? m.holdingAccountId,
-    }));
+    this.model.update((m) => withFundingSource(m, fundedFromAssetId));
   }
 
   protected setFundedFromBudget(fundedFromBudget: boolean): void {
@@ -728,13 +656,12 @@ export class AssetFormDialog {
     if (!this.canSubmit() || this.#checking || this.isSaving()) return;
     const asset = this.asset();
     if (!asset) {
-      await this.#save(
-        buildAssetCreate(
-          this.model(),
-          this.#data.assets,
-          this.#settings.currency(),
-        ),
+      const request = buildAssetCreate(
+        this.model(),
+        this.#assets,
+        this.#settings.currency(),
       );
+      if (request) await this.#save(() => this.#store.addAsset(request));
       return;
     }
     const edit = buildAssetEdit(this.model(), asset, this.#held());
@@ -747,26 +674,16 @@ export class AssetFormDialog {
     }
     // An untouched sheet closes like a cancel: nothing to send.
     if (Object.keys(edit).length === 0) this.#dialogRef.close();
-    else await this.#save(edit);
+    else await this.#save(() => this.#store.saveAsset(asset.id, edit));
   }
 
-  // Stays saving once saved: the sheet still takes clicks while it fades out. Leaving
-  // is blocked meanwhile (Annuler, Échap, the backdrop): the write would land after the
-  // user thought it cancelled.
-  async #save(request: AssetCreateRequest | AssetEditRequest): Promise<void> {
-    this.isSaving.set(true);
-    this.#dialogRef.disableClose = true;
-    let isSaved = false;
-    try {
-      isSaved = await this.#data.save(request);
-    } finally {
-      this.isSaving.set(isSaved);
-      this.#dialogRef.disableClose = isSaved;
+  async #save(write: () => Promise<void>): Promise<void> {
+    if (await this.#dialogSave.run(() => this.#toasts.attempt(write))) {
+      this.#dialogRef.close(true);
     }
-    if (isSaved) this.#dialogRef.close(true);
   }
 
-  /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
+  /** Announces what the side change does to the budget; nothing to announce without movements. */
   async #confirmSideChange(asset: Asset, separated: boolean): Promise<boolean> {
     this.#checking = true;
     this.impactFailed.set(false);
@@ -784,77 +701,56 @@ export class AssetFormDialog {
     // Annuler, Escape or a backdrop click closed the form while the read was in flight.
     if (this.#dialogRef.getState() !== MatDialogState.OPEN) return false;
     if (impact.movementCount === 0) return true;
-    const translate = (key: string, params?: Record<string, unknown>) =>
-      this.#transloco.translate(key, params);
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: translate(
+    return confirm(
+      this.#dialog,
+      {
+        title: this.#transloco.translate(
           separated ? 'netWorth.separateTitle' : 'netWorth.returnTitle',
           { name: asset.name },
         ),
-        message: budgetImpactMessage(impact, {
+        message: this.#budgetImpactMessage(impact, {
           leaving: separated,
           defaultAccountName: this.losesDefault() ? asset.name : undefined,
-          translate,
-          locale: this.#locale,
-          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
         }),
       },
-      width: '440px',
-      maxWidth: '90vw',
-    });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true;
+      { width: '440px', maxWidth: '90vw' },
+    );
   }
 
   protected cancel(): void {
     if (!this.isSaving()) this.#dialogRef.close();
   }
 
-  #initialValue(): AssetFormValue {
+  #initialModel(): AssetFormModel {
     const asset = this.#data.asset;
-    if (asset) {
-      const shown = bankBalance(asset, this.#held());
-      return {
-        name: asset.name,
-        direction: asset.direction,
-        categoryKey: asset.categoryId,
-        typeName: '',
-        currency: asset.currency,
-        value: Math.abs(shown),
-        isOverdraft: shown < 0,
-        countedInBudget: !asset.separatedFromBudget,
-        fundedFromAssetId: null,
-        holdingAccountId: asset.holdingAccountId ?? null,
-        fundedFromBudget: null,
-      };
-    }
+    const { category, ...fields } = asset
+      ? assetDraftFrom(asset, this.#held())
+      : emptyAssetDraft(this.#settings.currency());
     return {
-      name: '',
-      direction: 'own',
-      categoryKey: defaultCategoryKey(this.#typeOptions('own')),
+      ...fields,
+      categoryKey: category
+        ? categoryKeyOf(category)
+        : this.#defaultCategoryKey(fields.direction),
       typeName: '',
-      currency: this.#settings.currency(),
-      value: null,
-      isOverdraft: false,
-      countedInBudget: true,
-      fundedFromAssetId: null,
-      holdingAccountId: null,
-      fundedFromBudget: null,
     };
   }
 
   #held(): Asset[] {
     const asset = this.#data.asset;
     return asset?.direction === 'own' && !asset.separatedFromBudget
-      ? accountsHeldOn(this.#data.assets, [asset.id])
+      ? heldBy(this.#assets, asset)
       : [];
   }
 
+  #defaultCategoryKey(direction: AssetDirection): string {
+    return categoryKeyOf(defaultChoice(this.#typeOptions(direction)));
+  }
+
   #typeOptions(direction: AssetDirection) {
-    return typeOptionsFor(
+    return typeOptions(
       direction,
-      this.#data.categories,
-      this.#data.assets,
+      this.#categories,
+      this.#assets,
       STARTER_TYPE_KEYS[direction].map((key) => this.#transloco.translate(key)),
     );
   }

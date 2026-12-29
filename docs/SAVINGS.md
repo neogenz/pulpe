@@ -17,7 +17,7 @@ La fonctionnalité reste volontairement minimale afin de préserver le parcours 
 - Une **contribution** = le rattachement manuel d'une Prévision Épargne existante à cet objectif. Pas de nouveau geste de saisie, de priorité ni de sollicitation.
 - Une **progression** dérivée des Prévisions liées et de leur pointage, exprimée en deux couches (prévu / confirmé).
 
-Sur iOS, **Objectifs** est un onglet principal permanent. La **carte Épargne du dashboard** reste un résumé mensuel indépendant des objectifs et propose l'action explicite « Voir mes objectifs ». Elle n'affiche pas de pourcentage global vers les objectifs : son pourcentage décrit le mois courant, pas la progression d'un objectif.
+Sur iOS, **Objectifs** est un onglet principal permanent.
 
 ---
 
@@ -25,20 +25,17 @@ Sur iOS, **Objectifs** est un onglet principal permanent. La **carte Épargne du
 
 ### 2.1 `savings_goal`
 
-| Colonne          | Type                          | Note                                                                                                                                                                                                                                       |
-| ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`             | uuid                          | PK                                                                                                                                                                                                                                         |
-| `user_id`        | uuid                          | RLS par user                                                                                                                                                                                                                               |
-| `name`           | text                          | libellé objectif                                                                                                                                                                                                                           |
-| `start_date`     | date (nullable)               | début explicite de l'intervalle ; s'il est absent, l'ancrage historique reste le cycle de création                                                                                                                                         |
-| `target_amount`  | text (nullable)               | **chiffré AES-256-GCM** (cf. `docs/ENCRYPTION.md`) ; une cible absente reste SQL `NULL`, jamais un zéro chiffré                                                                                                                            |
-| `target_date`    | date (nullable)               | échéance ; si présente à la création, `z.iso.date()` + `.refine(d => d >= today)` (**pas** `.min()` — en Zod 4, `.min()` sur une string ISO mesure la **longueur**, pas la date) ; au plus la **120e période**, mois courant inclus        |
-| `status`         | enum                          | `ACTIVE` / `COMPLETED` / `PAUSED` (cf. §6)                                                                                                                                                                                                 |
-| `initial_amount` | text (nullable)               | **chiffré AES-256-GCM** — montant de départ déjà épargné avant le suivi. `null ≡ 0`. Devise du compte, **hors** contrainte `fx_metadata_coherent` (pas de FX v1). Stock one-shot : compte dans le confirmé, jamais dans le rythme (cf. §4) |
-| `priority`       | enum (nullable, **dormante**) | **retirée du produit** — voir ci-dessous                                                                                                                                                                                                   |
-| colonnes FX      | text/null                     | métadonnées de devise, nulles dans la devise du compte (cf. §8)                                                                                                                                                                            |
-
-**Priorité** : le produit n'expose aucune notion de priorité sur l'épargne. `priority` est absente du formulaire et des schémas `create`/`response`. La colonne nullable reste dormante pour préserver la compatibilité du schéma.
+| Colonne          | Type            | Note                                                                                                                                                                                                                                       |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | uuid            | PK                                                                                                                                                                                                                                         |
+| `user_id`        | uuid            | RLS par user                                                                                                                                                                                                                               |
+| `name`           | text            | libellé objectif                                                                                                                                                                                                                           |
+| `start_date`     | date (nullable) | début explicite de l'intervalle ; s'il est absent, l'ancrage historique reste le cycle de création                                                                                                                                         |
+| `target_amount`  | text (nullable) | **chiffré AES-256-GCM** (cf. `docs/ENCRYPTION.md`) ; une cible absente reste SQL `NULL`, jamais un zéro chiffré                                                                                                                            |
+| `target_date`    | date (nullable) | échéance ; si présente à la création, `z.iso.date()` + `.refine(d => d >= today)` (**pas** `.min()` — en Zod 4, `.min()` sur une string ISO mesure la **longueur**, pas la date) ; au plus la **120e période**, mois courant inclus        |
+| `status`         | enum            | `ACTIVE` / `COMPLETED` / `PAUSED` (cf. §6)                                                                                                                                                                                                 |
+| `initial_amount` | text (nullable) | **chiffré AES-256-GCM** — montant de départ déjà épargné avant le suivi. `null ≡ 0`. Devise du compte, **hors** contrainte `fx_metadata_coherent` (pas de FX v1). Stock one-shot : compte dans le confirmé, jamais dans le rythme (cf. §4) |
+| colonnes FX      | text/null       | métadonnées de devise, nulles dans la devise du compte (cf. §8)                                                                                                                                                                            |
 
 **Contrat d'intervalle** : `POST` exige seulement `name`. `startDate`,
 `targetAmount` et `targetDate` peuvent être fournis indépendamment. Sur `PATCH`,
@@ -95,7 +92,7 @@ Si une Prévision passe de `saving` à un autre `kind`, `savingsGoalId` est forc
 - **Formule** : même base que la formule 5 (`required` avec confirmé = 0) — `cible / monthsRemaining`, payDay-aware, mois courant ET mois d'échéance inclus. Arrondi au **centime supérieur** pour que `mensualité × mois ≥ cible` (jamais de shortfall d'arrondi). Helper partagé `suggestedMonthlyContribution` (`shared/src/calculators/savings-goal-progress.ts`), miroir Swift dans `SavingsPlanCalculator`.
 - **Contrat** : le client pré-remplit la suggestion, l'utilisateur garde la main sur le montant. `POST /v1/savings-goals` porte `monthlyContribution` (optionnel, positif) — présence = opt-in ; le serveur écrit le montant reçu tel quel.
 - **Le contenant épouse l'horizon (PUL-316)** : un objectif daté est un engagement **borné**, donc il se matérialise en Prévisions `one_off` liées — une par période, du mois courant à l'échéance incluse — et **ne pose rien sur le Mois Type**. Y poser une récurrence signifierait « tous les mois, indéfiniment » : le modèle porterait l'objectif à vie et son solde net serait faux dès le mois suivant l'échéance. C'est la cause racine que PUL-311 n'avait pu que contenir côté génération.
-- **Écriture** : le serveur passe par le lissage (`BUDGET_LINE_SPREAD_PORT`, cf. `docs/SPREAD.md`) — insertion ensembliste atomique, groupée par `spread_group_id`, recalcul des budgets touchés et invalidation de cache incluses. L'identifiant de l'objectif **est** la clé d'idempotence du groupe : un objectif, un groupe. Best-effort : si le lissage échoue, l'objectif est créé sans prévision (log warn, jamais d'échec de création) ; s'il a committé mais que le recalcul échoue, un code dédié demande au client de rafraîchir sans recréer.
+- **Écriture** : le serveur passe par le lissage (`CreateBudgetLineSpreadUseCase.fanOut`, cf. `docs/SPREAD.md`) — insertion ensembliste atomique, groupée par `spread_group_id`, recalcul des budgets touchés inclus. L'identifiant de l'objectif **est** la clé d'idempotence du groupe : un objectif, un groupe. Best-effort : si le lissage échoue, l'objectif est créé sans prévision (log warn, jamais d'échec de création) ; s'il a committé mais que le recalcul échoue, un code dédié demande au client de rafraîchir sans recréer.
 - **Aucun budget créé au passage** : seules les périodes **déjà budgétées** reçoivent leur prévision. Créer un objectif ne matérialise jamais de budget — un objectif à dix ans n'a pas à faire apparaître dix ans de budgets. Les périodes plus lointaines restent des **trous du plan**, que le simulateur comble à la demande (§10).
 - **Pourquoi le lien survit sans `template_line`** : §3.2 protège un lien qui doit traverser la régénération mensuelle. Une `one_off` n'est jamais régénérée — il n'y a rien à quoi survivre. La progression (§4.1) ne filtre d'ailleurs aucune récurrence : une `one_off` liée compte exactement comme une récurrente.
 - **Maintenance** : les prévisions générées sont ensuite des Prévisions comme les autres, modifiables et supprimables une par une. Le nom de l'objectif ne leur sert que de **valeur initiale**. Pulpe ne recalcule **jamais** leur montant en silence (« Redistribution jamais silencieuse ») : la dérive se gère via le simulateur (§10).
@@ -126,7 +123,6 @@ linkedSavingLines =
   budget_line
   WHERE kind = 'saving'
     AND savingsGoalId = goal.id
-    AND isRollover ≠ true        // exclut les lignes de report
   (tous budgets, tous mois)
 ```
 
@@ -177,7 +173,7 @@ projected = confirmed + Σ remaining(period)
 //   = null sans cible ou sans échéance ; = confirmed si monthsRemaining ≤ 0
 
 // 7. Statut de rythme (tolérance ±5 %, projected vs targetAmount)
-paceStatus = behind | on_track | ahead          // via paceStatus(projected, targetAmount, PACE_TOLERANCE_PERCENT)
+paceStatus = behind | on_track | ahead          // via calculatePaceStatus(projected, targetAmount)
 //   PAUSED          → pas de status (null)
 //   échéance dépassée → état dédié (cf. §6), PAS « behind » générique
 ```
@@ -281,11 +277,11 @@ Le rouge est **réservé au hero card en déficit global** (DA §3.7) — il n'a
 
 ## 8. Devise et métadonnées FX
 
-Les objectifs utilisent la **devise du compte**. Les champs FX sont retournés à `null` lorsqu'aucune conversion n'est nécessaire.
+Les objectifs utilisent la **devise du compte**. Sans conversion, les champs FX sont absents de l'objectif et valent `null` dans son suivi (`/progress`).
 
 Deux gardes préservent la cohérence des métadonnées :
 
-- **Mapper** `mapSavingsGoalCurrencyMetadataToApi` : `savings_goal` stocke `original_target_amount`, contrairement au champ `original_amount` des autres tables. Le mapper dédié sérialise correctement ces métadonnées, qui restent `null` dans la devise du compte.
+- **Nom du montant d'origine** : `savings_goal` stocke `original_target_amount`, contrairement au champ `original_amount` des autres tables. L'API l'expose donc sous `originalTargetAmount`.
 - **Contrainte DB** `fx_metadata_coherent` : les colonnes FX sont soit toutes nulles, soit toutes renseignées.
 
 ---
@@ -395,7 +391,7 @@ sont exclusives par période et la transition est atomique. Une contribution
 positive existante peut donc coexister avec le retrait, sans écrasement ni
 double comptage. La destination budget exige que le budget du mois existe.
 
-Pour une récupération, les clients arrondissent `required` au **centime supérieur** puis réutilisent exactement ce montant positif dans la preview, sa projection et chaque `missingMonthAdjustment`. Un `required` nul ne propose aucune récupération.
+Pour une récupération, les clients arrondissent `required` au **centime supérieur** puis réutilisent exactement ce montant positif dans la preview, sa projection et chaque entrée de `missingMonthAdjustments`. Un `required` nul ne propose aucune récupération.
 
 Le flux valide toutes les préconditions avant mutation. Il provisionne d'abord
 les budgets absents ou réutilise les budgets existants. Un nouvel essai
@@ -407,7 +403,7 @@ n'est jamais modifié.
 
 Depuis PUL-316, un mois manquant reçoit sa Prévision liée **directement**, par le même lissage que la création (§3.5) : le budget est matérialisé s'il manque, sinon il est réutilisé, puis la ligne y est insérée — exactement le geste d'un ajout manuel dans le budget du mois. Exiger au préalable une ligne du Mois Type à recopier rendrait le comblement impossible pour un objectif daté, qui n'en pose plus.
 
-Les montants sont chiffrés via `ENCRYPTION_PORT`. Une application dans la devise du compte remet les métadonnées FX source de la Prévision à `null`. Après succès ou provisioning partiel suivi d'un échec, les caches objectifs et budgets sont invalidés avant relecture.
+Les montants sont chiffrés via `ENCRYPTION_PORT`. Une application dans la devise du compte remet les métadonnées FX source de la Prévision à `null`. Après succès ou provisioning partiel suivi d'un échec, les caches objectifs et budgets du web sont invalidés avant relecture.
 
 ### 10.5 Conflits et reprise
 
@@ -427,22 +423,16 @@ dans la même transaction.
 
 Deux garanties se cumulent, et toutes deux comptent :
 
-- **Le verrou.** La RPC de plan prend le même verrou par objectif et le même
-  verrou de ligne qu'une réalisation de retrait. Un Réel ne peut donc pas
-  s'intercaler entre les suppressions et la recréation.
-- **La révision.** Le backend certifie `balance_revision` avant de déchiffrer et
-  de valider le stock projeté, et la RPC la recompare une fois le verrou obtenu.
+- **Le verrou.** La RPC de plan verrouille d'abord la ligne de l'objectif, comme
+  une réalisation de retrait, une suppression ou un changement d'échéance. Un Réel
+  ne peut donc pas s'intercaler entre les suppressions et la recréation.
+- **La révision.** Le backend lit `balance_revision` dans la même requête SQL que
+  les lignes dont il calcule le stock projeté (`findLedger`), et la RPC la
+  recompare une fois le verrou obtenu.
   Sérialiser ne suffit pas : sans cette comparaison, un plan calculé sur un solde
   déjà déplacé s'appliquerait quand même. La RPC à destinations exige donc la
   révision, et c'est son unique point d'entrée — aucune variante ne permet de
   l'omettre. Preuve : `supabase/tests/savings_goal_plan_concurrency.sql`.
-
-`apply_savings_goal_plan` subsiste comme wrapper legacy interne. Il prend le même
-verrou de réalisation, mais ne compare aucune révision et rejette donc tout
-retrait de plan. Son exécution n'est pas exposée aux clients API (`anon` et
-`authenticated`). Le seul point d'entrée utilisateur est la RPC à destinations
-à cinq arguments : elle exige la révision certifiée et la recompare une fois le
-verrou obtenu avant toute écriture.
 
 Le provisioning n'est pas sérialisé entre deux demandes indépendantes. Deux
 appareils ou onglets qui confirment au même instant sortent donc de cette
@@ -542,6 +532,5 @@ Symétriquement, au bord des 120 périodes du plan : seuls les retraits **réels
 
 ## Références
 
-- Workflows modélisés : `docs/diagrams/savings-goals.c4`.
 - Formules : `shared/src/calculators/budget-formulas.ts`, `shared/src/calculators/budget-period.ts`, `shared/src/calculators/savings-goal-progress.ts` et `shared/src/calculators/savings-goal-plan.ts`.
 - Chiffrement : `docs/ENCRYPTION.md`. Couleurs : `DESIGN.md`. Sync template↔budget : `docs/BUSINESS_RULES.md` § Propagation du Mois Type.

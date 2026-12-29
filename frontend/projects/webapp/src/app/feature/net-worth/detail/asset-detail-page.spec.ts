@@ -1,10 +1,5 @@
-import {
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import type { AssetHistoryResponse } from 'pulpe-shared';
@@ -12,8 +7,6 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
-import { UserSettingsStore } from '@core/user-settings';
 import {
   buildAsset,
   DEBTS_CATEGORY_ID,
@@ -37,8 +30,6 @@ import { NetWorthDialogService } from '../services/net-worth-dialog.service';
 import { NetWorthStore } from '../services/net-worth-store';
 import AssetDetailPage from './asset-detail-page';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-
 describe('AssetDetailPage', () => {
   let fixture: ComponentFixture<AssetDetailPage>;
   const getHistory$ = vi.fn();
@@ -51,11 +42,8 @@ describe('AssetDetailPage', () => {
     categories: signal(categories),
     assets: signal([HISTORY_ACCOUNT]),
     isSaving: signal(false),
-    saveAsset: vi.fn(),
-    saveTransfer: vi.fn(),
   };
   const dialogs = { openEdit: vi.fn(), openTransfer: vi.fn() };
-  const settings = { reload: vi.fn() };
 
   const byTestId = (id: string) =>
     fixture.nativeElement.querySelector(
@@ -86,38 +74,33 @@ describe('AssetDetailPage', () => {
     fixture = TestBed.createComponent(AssetDetailPage);
     fixture.componentRef.setInput('id', id);
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    netWorth.saveAsset.mockResolvedValue(undefined);
     dialogs.openEdit.mockResolvedValue(undefined);
     dialogs.openTransfer.mockResolvedValue(undefined);
-    netWorth.saveTransfer.mockResolvedValue(undefined);
     netWorth.assets.set([HISTORY_ACCOUNT]);
 
     await TestBed.configureTestingModule({
       imports: [AssetDetailPage],
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([]),
         ...provideTranslocoForTest({ de, en }),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getHistory$ },
+          useValue: { getHistory$ },
         },
         { provide: NetWorthStore, useValue: netWorth },
-        { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
     }).compileComponents();
   });
 
-  it('CA2: shows the name, the type, the value today and my last entry', async () => {
+  it('shows the name, the type, the value today and my last entry', async () => {
     await render();
 
     expect(getHistory$).toHaveBeenCalledWith(HISTORY_ACCOUNT.id);
@@ -129,7 +112,7 @@ describe('AssetDetailPage', () => {
     );
   });
 
-  it('CA3, CA7: lists entries and checked movements newest first, down to the first entry', async () => {
+  it('lists entries and checked movements newest first, down to the first entry', async () => {
     await render();
 
     expect(column('asset-history-label')).toEqual([
@@ -142,7 +125,7 @@ describe('AssetDetailPage', () => {
     ]);
   });
 
-  it('CA4: gives each movement its check date and signed effect, each entry its value', async () => {
+  it('gives each movement its check date and signed effect, each entry its value', async () => {
     await render();
 
     expect(column('asset-history-amount')).toEqual([
@@ -163,7 +146,7 @@ describe('AssetDetailPage', () => {
     ]);
   });
 
-  it('CA5: keeps the movements above my last entry as the ones that make up the value', async () => {
+  it('keeps the movements above my last entry as the ones that make up the value', async () => {
     await render();
     const lastEntry = column('asset-history-label').indexOf(
       'Valeur enregistrée',
@@ -180,7 +163,7 @@ describe('AssetDetailPage', () => {
     ).toBe(HISTORY_ACCOUNT.latestValue - HISTORY_ACCOUNT.recordedValue);
   });
 
-  it('CA6: mutes a movement placed under an entry and says that entry takes over', async () => {
+  it('mutes a movement placed under an entry and says that entry takes over', async () => {
     await render();
     const assurance = rows()[4];
 
@@ -191,7 +174,7 @@ describe('AssetDetailPage', () => {
     expect(rows().filter(isSuperseded)).toHaveLength(1);
   });
 
-  it('CA9: shows a new entry on top, with the earlier movements kept under it', async () => {
+  it('shows a new entry on top, with the earlier movements kept under it', async () => {
     await render(
       historyResponse({
         asset: {
@@ -222,7 +205,7 @@ describe('AssetDetailPage', () => {
     expect(byTestId('asset-detail-nothing-since')).not.toBeNull();
   });
 
-  it('CA10: says nothing was checked since the only entry of the Livret', async () => {
+  it('says nothing was checked since the only entry of the Livret', async () => {
     await render(
       historyResponse({
         asset: LIVRET,
@@ -242,7 +225,7 @@ describe('AssetDetailPage', () => {
     expect(byTestId('asset-detail-nothing-since')).toBeNull();
   });
 
-  it('CA11: waits at the end of the list for the next page while there is one', async () => {
+  it('waits at the end of the list for the next page while there is one', async () => {
     await render(historyResponse({ nextCursor: 'cursor-1' }));
 
     expect(rows()).toHaveLength(6);
@@ -251,53 +234,16 @@ describe('AssetDetailPage', () => {
     ).not.toBeNull();
   });
 
-  it('CA12: « Modifier » opens the existing sheet and saves what changed', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({ value: 9_000 });
-    });
+  it('« Modifier » opens the sheet of the account', async () => {
     await render();
 
     byTestId('asset-detail-edit-button')!.click();
-    await settle();
+    await fixture.whenStable();
 
-    expect(dialogs.openEdit).toHaveBeenCalledWith(
-      HISTORY_ACCOUNT,
-      categories,
-      [HISTORY_ACCOUNT],
-      expect.any(Function),
-    );
-    expect(netWorth.saveAsset).toHaveBeenCalledWith(HISTORY_ACCOUNT.id, {
-      value: 9_000,
-    });
+    expect(dialogs.openEdit).toHaveBeenCalledWith(HISTORY_ACCOUNT);
   });
 
-  it('CA5: setting the account apart reloads the settings the server may have cleared', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({
-        updates: { separatedFromBudget: true },
-      });
-    });
-    await render();
-
-    byTestId('asset-detail-edit-button')!.click();
-    await settle();
-
-    expect(settings.reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reload the settings for another edit', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({ value: 9_000 });
-    });
-    await render();
-
-    byTestId('asset-detail-edit-button')!.click();
-    await settle();
-
-    expect(settings.reload).not.toHaveBeenCalled();
-  });
-
-  it('CA13: shows a debt in amber with the effects the server kept', async () => {
+  it('shows a debt in amber with the effects the server kept', async () => {
     await render(
       historyResponse({
         asset: buildAsset({
@@ -327,7 +273,7 @@ describe('AssetDetailPage', () => {
     ]);
   });
 
-  it('CA14: shows the effects of a EUR asset in euros, a dash when there was no rate', async () => {
+  it('shows the effects of a EUR asset in euros, a dash when there was no rate', async () => {
     await render(
       historyResponse({
         asset: { ...HISTORY_ACCOUNT, currency: 'EUR' },
@@ -370,7 +316,7 @@ describe('AssetDetailPage', () => {
     expect(label?.parentElement?.classList).toContain('min-w-[8ch]');
   });
 
-  it('CA19: shows each time a recurring prévision was checked, even with the same id', async () => {
+  it('shows each time a recurring prévision was checked, even with the same id', async () => {
     await render(
       historyResponse({
         entries: [
@@ -393,7 +339,7 @@ describe('AssetDetailPage', () => {
     ]);
   });
 
-  it('CA15: says an archived or unknown asset is no longer available, with a way back', async () => {
+  it('says an archived or unknown asset is no longer available, with a way back', async () => {
     await render(
       new ApiError('Not found', 'ERR_ASSET_NOT_FOUND', 404, undefined),
     );
@@ -427,13 +373,13 @@ describe('AssetDetailPage', () => {
     );
     getHistory$.mockReturnValue(of(historyResponse()));
     byTestId('asset-detail-error')!.querySelector('button')!.click();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(rows()).toHaveLength(6);
   });
 
-  describe('month-end projection (PUL-380)', () => {
+  describe('month-end projection', () => {
     // Contract data: 3 800 today, Loyer 1 500, Assurance 300 and Salaire 6 000 to come.
     const projected = (
       monthEndProjection: AssetHistoryResponse['data']['monthEndProjection'],
@@ -452,7 +398,7 @@ describe('AssetDetailPage', () => {
         ?.querySelector('.sr-only')
         ?.textContent?.trim() ?? null;
 
-    it('CA1: shows « Fin novembre : 8’000 CHF » between the value and my last entry', async () => {
+    it('shows « Fin novembre : 8’000 CHF » between the value and my last entry', async () => {
       await render(projected(NOVEMBER));
 
       expect(text('asset-detail-value')).toBe('3’800 CHF');
@@ -470,7 +416,7 @@ describe('AssetDetailPage', () => {
       ]);
     });
 
-    it('CA1: says the condition to a screen reader, not twice the visible line', async () => {
+    it('says the condition to a screen reader, not twice the visible line', async () => {
       await render(projected(NOVEMBER));
 
       expect(spoken()).toBe(
@@ -478,14 +424,8 @@ describe('AssetDetailPage', () => {
       );
     });
 
-    it('CA6, CA7: shows no line when nothing is to come this month', async () => {
+    it('shows no line when nothing is to come this month', async () => {
       await render(projected(null));
-
-      expect(byTestId('asset-detail-month-end')).toBeNull();
-    });
-
-    it('shows no line when the server does not send the projection yet', async () => {
-      await render();
 
       expect(byTestId('asset-detail-month-end')).toBeNull();
     });
@@ -520,7 +460,7 @@ describe('AssetDetailPage', () => {
     );
   });
 
-  describe('transfers (PUL-393)', () => {
+  describe('transfers', () => {
     const OTHER = COMPTE_COURANT.id;
     const label = { nameStartsWithVowel: false };
     const entries = [
@@ -539,7 +479,7 @@ describe('AssetDetailPage', () => {
         ),
       ] as HTMLElement[];
 
-    it('CA1: offers « Noter un virement » after « Modifier » when another account shares the currency', async () => {
+    it('offers « Noter un virement » after « Modifier » when another account shares the currency', async () => {
       netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
       await render();
 
@@ -552,30 +492,26 @@ describe('AssetDetailPage', () => {
       expect(byTestId('asset-detail-transfer-icon-button')).not.toBeNull();
     });
 
-    it('CA1: offers nothing on an account alone in its currency', async () => {
+    it('offers nothing on an account alone in its currency', async () => {
       await render();
 
       expect(byTestId('asset-detail-transfer-button')).toBeNull();
       expect(byTestId('asset-detail-transfer-icon-button')).toBeNull();
     });
 
-    it('CA2: opens the dialog on this account and writes what it confirms', async () => {
-      const write = { kind: 'delete', id: 'x' };
-      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
+    it('opens the dialog on this account', async () => {
       netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
       await render();
 
       byTestId('asset-detail-transfer-button')!.click();
-      await settle();
+      await fixture.whenStable();
 
-      expect(dialogs.openTransfer).toHaveBeenCalledWith(
-        { fromId: HISTORY_ACCOUNT.id },
-        expect.any(Function),
-      );
-      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        fromId: HISTORY_ACCOUNT.id,
+      });
     });
 
-    it('CA3, CA8: a transfer line is a button named from its label, a plain line is not', async () => {
+    it('a transfer line is a button named from its label, a plain line is not', async () => {
       await render(historyResponse({ entries }));
 
       expect(column('asset-history-label').slice(0, 2)).toEqual([
@@ -589,14 +525,14 @@ describe('AssetDetailPage', () => {
       expect(rows()[1].querySelector('button')).toBeNull();
     });
 
-    it('CA3: never shows the server name of a transfer', async () => {
+    it('never shows the server name of a transfer', async () => {
       await render(historyResponse({ entries }));
 
       expect(text('asset-detail-page')).not.toContain('Virement,');
       expect(column('asset-history-label')[0]).not.toBe('Virement');
     });
 
-    it('CA3: elides « de » before a vowel in French, on the flag only', async () => {
+    it('elides « de » before a vowel in French, on the flag only', async () => {
       await render(
         historyResponse({
           entries: [
@@ -650,7 +586,7 @@ describe('AssetDetailPage', () => {
       ]);
     });
 
-    it('CA3: names a deleted account with the fixed text', async () => {
+    it('names a deleted account with the fixed text', async () => {
       await render(
         historyResponse({
           entries: [
@@ -673,7 +609,7 @@ describe('AssetDetailPage', () => {
       ]);
     });
 
-    it('CA3: reads in English from the same label', async () => {
+    it('reads in English from the same label', async () => {
       TestBed.inject(TranslocoService).setActiveLang('en');
       await render(
         historyResponse({
@@ -705,7 +641,7 @@ describe('AssetDetailPage', () => {
       ]);
     });
 
-    it('CA10: a transfer an entry already holds stays grey with its legend, and still opens', async () => {
+    it('a transfer an entry already holds stays grey with its legend, and still opens', async () => {
       await render(
         historyResponse({
           entries: [
@@ -727,20 +663,16 @@ describe('AssetDetailPage', () => {
       expect(transferRows()).toHaveLength(1);
     });
 
-    it('CA8: a tap on the line opens the dialog on that transfer and writes what it confirms', async () => {
-      const write = { kind: 'update', id: 'x', updates: { amount: 700 } };
-      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
+    it('a tap on the line opens the dialog on that transfer', async () => {
       await render(historyResponse({ entries }));
 
       transferRows()[0].click();
-      await settle();
+      await fixture.whenStable();
 
       const entry = entries[0];
-      expect(dialogs.openTransfer).toHaveBeenCalledWith(
-        { transfer: entry.type === 'movement' ? entry.transfer : undefined },
-        expect.any(Function),
-      );
-      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        transfer: entry.type === 'movement' ? entry.transfer : undefined,
+      });
     });
   });
 

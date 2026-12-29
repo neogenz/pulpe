@@ -8,7 +8,7 @@ const ACCOUNT_LABEL_KEYS = {
   income: "netWorth.account.labelIncome",
 } as const;
 
-/** Directional label key for a movement's primary account (PUL-396). */
+/** Directional label key for a movement's primary account. */
 export function accountLabelKey(kind: TransactionKind) {
   return ACCOUNT_LABEL_KEYS[kind];
 }
@@ -36,7 +36,7 @@ export function startAccount(
 
 /**
  * What a PATCH sends: nothing while the field is untouched, so an edit keeps
- * the account (CA26); `null` is « Aucun ».
+ * the account; `null` is « Aucun ».
  */
 export function accountChange(
   initial: string | null,
@@ -60,13 +60,13 @@ export function assetChange(
     : {};
 }
 
-/** An archived element is never the default: archiving clears the setting (CA35). */
+/** An archived element is never the default: archiving clears the setting. */
 export function isDefaultAccount(asset: Asset, defaultId: string | null) {
   return asset.archivedAt === null && asset.id === defaultId;
 }
 
 /**
- * The setting the dialog writes, from the mode it opened in (CA47): a settings reload meanwhile
+ * The setting the dialog writes, from the mode it opened in: a settings reload meanwhile
  * must not turn « Utiliser par défaut » into its opposite.
  */
 export function defaultAfterConfirm(

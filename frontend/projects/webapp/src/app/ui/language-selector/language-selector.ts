@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -28,7 +23,6 @@ import {
  */
 @Component({
   selector: 'pulpe-language-selector',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatFormFieldModule, MatSelectModule, TranslocoPipe],
   template: `
     <mat-form-field
@@ -45,7 +39,7 @@ import {
       >
         @for (option of locales; track option) {
           <mat-option [value]="option">
-            {{ localeNames[option] }}
+            {{ localeMetadata[option].nativeName }}
           </mat-option>
         }
       </mat-select>
@@ -58,7 +52,5 @@ export class LanguageSelector {
   readonly localeChange = output<SupportedLocale>();
 
   protected readonly locales = SUPPORTED_LOCALES;
-  protected readonly localeNames = Object.fromEntries(
-    SUPPORTED_LOCALES.map((code) => [code, LOCALE_METADATA[code].nativeName]),
-  ) as Record<SupportedLocale, string>;
+  protected readonly localeMetadata = LOCALE_METADATA;
 }

@@ -1,31 +1,20 @@
-import { DOCUMENT } from '@angular/common';
-import {
-  afterNextRender,
-  afterRenderEffect,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  LOCALE_ID,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import {
-  CHART_FONT_FAMILY,
   colorWithAlpha,
-  formatCurrency,
   formatShortMonth,
-  resolveChartThemeColors,
+  injectChartTheme,
+  moneyChartOptions,
   type ChartThemeColors,
 } from '@core/chart/chart-theme';
 import type { ChartConfiguration, ChartType } from 'chart.js';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
-import type { SupportedCurrency, TagHistoryMonth } from 'pulpe-shared';
-
-const MASKED_VALUE = '•••••';
+import {
+  formatAmount,
+  type SupportedCurrency,
+  type TagHistoryMonth,
+} from 'pulpe-shared';
 
 interface TagHistoryChartLabels {
   planned: string;
@@ -64,81 +53,9 @@ export function buildTagHistoryChartData(
   };
 }
 
-export function buildTagHistoryChartOptions(
-  theme: ChartThemeColors | null,
-  amountsHidden: boolean,
-  currency: SupportedCurrency,
-  reducedMotion: boolean,
-): ChartConfiguration['options'] {
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: reducedMotion ? false : undefined,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: {
-        display: true,
-        position: 'top',
-        align: 'end',
-        labels: {
-          usePointStyle: true,
-          boxWidth: 8,
-          boxHeight: 8,
-          color: theme?.tickColor,
-          font: { family: CHART_FONT_FAMILY },
-        },
-      },
-      tooltip: {
-        backgroundColor: theme?.tooltipBg,
-        titleFont: { family: CHART_FONT_FAMILY },
-        bodyFont: { family: CHART_FONT_FAMILY },
-        callbacks: {
-          label: (context) => {
-            const prefix = context.dataset.label
-              ? `${context.dataset.label}: `
-              : '';
-            if (context.parsed.y === null) return prefix;
-            return `${prefix}${
-              amountsHidden
-                ? MASKED_VALUE
-                : formatCurrency(context.parsed.y, currency)
-            }`;
-          },
-        },
-      },
-    },
-    scales: {
-      x: {
-        grid: { display: false },
-        border: { display: false },
-        ticks: {
-          color: theme?.tickColor,
-          font: { family: CHART_FONT_FAMILY, size: 11 },
-          maxRotation: 0,
-          autoSkipPadding: 12,
-        },
-      },
-      y: {
-        grid: { color: theme?.gridColor },
-        border: { display: false, dash: [4, 4] },
-        ticks: {
-          color: theme?.tickColor,
-          font: { family: CHART_FONT_FAMILY, size: 11 },
-          callback: (value) => {
-            if (amountsHidden) return '•';
-            const amount = Number(value);
-            return amount >= 1000 ? `${amount / 1000}k` : amount;
-          },
-        },
-      },
-    },
-  };
-}
-
 @Component({
   selector: 'pulpe-tag-history-chart',
   imports: [BaseChartDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex min-w-0 flex-col gap-2">
       <div class="relative h-[260px] min-w-0 w-full">
@@ -164,22 +81,9 @@ export function buildTagHistoryChartOptions(
       display: block;
       min-width: 0;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
 })
 export class TagHistoryChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
@@ -190,28 +94,12 @@ export class TagHistoryChart {
   readonly totalActual = input.required<number>();
   readonly monthlyAverageActual = input.required<number>();
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-  readonly #reducedMotion = signal(false);
+  readonly #theme = injectChartTheme();
   readonly chartType: ChartType = 'bar';
   readonly #labels: TagHistoryChartLabels = {
     planned: this.#transloco.translate('tagHistory.plannedSeries'),
     actual: this.#transloco.translate('tagHistory.actualSeries'),
   };
-
-  constructor() {
-    afterNextRender(() => {
-      this.#reducedMotion.set(
-        this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
-          .matches ?? false,
-      );
-    });
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
 
   readonly chartData = computed(() =>
     buildTagHistoryChartData(
@@ -222,14 +110,26 @@ export class TagHistoryChart {
     ),
   );
 
-  readonly chartOptions = computed(() =>
-    buildTagHistoryChartOptions(
-      this.#theme(),
-      this.#amountsVisibility.amountsHidden(),
-      this.currency(),
-      this.#reducedMotion(),
-    ),
-  );
+  readonly chartOptions = computed<ChartConfiguration['options']>(() => {
+    const options = moneyChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.currency(),
+    });
+    const { x, y } = options.scales;
+    return {
+      ...options,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: {
+          ...x,
+          border: { display: false },
+          ticks: { ...x.ticks, maxRotation: 0, autoSkipPadding: 12 },
+        },
+        y: { ...y, border: { display: false, dash: [4, 4] } },
+      },
+    };
+  });
 
   readonly ariaSentence = computed(() => {
     const months = this.periods().length;
@@ -243,8 +143,8 @@ export class TagHistoryChart {
     return this.#transloco.translate('tagHistory.chartAria', {
       tag: this.selectedTagName(),
       months,
-      total: formatCurrency(this.totalActual(), this.currency()),
-      average: formatCurrency(this.monthlyAverageActual(), this.currency()),
+      total: formatAmount(this.totalActual(), this.currency()),
+      average: formatAmount(this.monthlyAverageActual(), this.currency()),
     });
   });
 }

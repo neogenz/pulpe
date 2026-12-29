@@ -1,10 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { SupabaseMcpOAuthRepository } from '../persistence/supabase-mcp-oauth.repository';
-import {
-  MCP_ACTIVITY_REPOSITORY,
-  type McpActivityRepositoryPort,
-} from '../../domain/ports/mcp-activity-repository.port';
+import { SupabaseMcpActivityRepository } from '../persistence/supabase-mcp-activity.repository';
 
 const RETENTION_MONTHS = 12;
 
@@ -12,8 +9,7 @@ const RETENTION_MONTHS = 12;
 @Injectable()
 export class McpActivityPurgeCron {
   constructor(
-    @Inject(MCP_ACTIVITY_REPOSITORY)
-    private readonly activity: McpActivityRepositoryPort,
+    private readonly activity: SupabaseMcpActivityRepository,
     private readonly oauth: SupabaseMcpOAuthRepository,
   ) {}
 

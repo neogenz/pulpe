@@ -3,57 +3,35 @@ import Foundation
 import OSLog
 
 @Observable @MainActor
-final class CurrentMonthStore: StoreProtocol {
+final class CurrentMonthStore {
     // MARK: - Types
 
     /// A checkable item in the "À pointer" dashboard card.
     /// Priority: free transactions → allocated transactions → budget lines.
     enum CheckableItem: Identifiable, Sendable {
-        case transaction(Transaction, consumption: BudgetFormulas.Consumption? = nil)
-        case budgetLine(BudgetLine, consumption: BudgetFormulas.Consumption? = nil)
+        case transaction(Transaction)
+        case budgetLine(BudgetLine)
 
         var id: String {
             switch self {
-            case .transaction(let tx, _): return "tx-\(tx.id)"
-            case .budgetLine(let line, _): return "bl-\(line.id)"
+            case .transaction(let tx): return "tx-\(tx.id)"
+            case .budgetLine(let line): return "bl-\(line.id)"
             }
         }
 
         var kind: TransactionKind {
             switch self {
-            case .transaction(let tx, _): return tx.kind
-            case .budgetLine(let line, _): return line.kind
+            case .transaction(let tx): return tx.kind
+            case .budgetLine(let line): return line.kind
             }
         }
 
         var name: String {
             switch self {
-            case .transaction(let tx, _): return tx.name
-            case .budgetLine(let line, _): return line.name
+            case .transaction(let tx): return tx.name
+            case .budgetLine(let line): return line.name
             }
         }
-
-        var consumption: BudgetFormulas.Consumption? {
-            switch self {
-            case .transaction(_, let consumption): return consumption
-            case .budgetLine(_, let consumption): return consumption
-            }
-        }
-    }
-
-    struct SavingsSummary: Sendable {
-        let totalPlanned: Decimal
-        let totalRealized: Decimal
-        let checkedCount: Int
-        let totalCount: Int
-
-        var progressPercentage: Double {
-            guard totalPlanned > 0 else { return 0 }
-            return max(0, min(Double(truncating: (totalRealized / totalPlanned * 100) as NSDecimalNumber), 100))
-        }
-
-        var isComplete: Bool { progressPercentage >= 100 && totalPlanned > 0 }
-        var hasSavings: Bool { totalPlanned > 0 || totalRealized > 0 }
     }
 
     /// Loading lifecycle — makes invalid UI states irrepresentable.
@@ -75,7 +53,7 @@ final class CurrentMonthStore: StoreProtocol {
 
     private(set) var contentState: ContentState = .idle
     private(set) var budget: Budget?
-    /// The month as stored, both sides of the budget (PUL-389).
+    /// The month as stored, both sides of the budget.
     private(set) var month = MonthMovements()
     /// The budget side: what every total of the accueil reads.
     var budgetLines: [BudgetLine] { month.budgetSide.budgetLines }
@@ -85,18 +63,7 @@ final class CurrentMonthStore: StoreProtocol {
     /// The server's reading of the user's closed months; `nil` until the details load.
     private(set) var history: DriftHistory?
     private var checkingDays: [String: Int] = [:]
-    /// A home mutation is in flight: the chart shimmers its projection, which is drawn from
-    /// an optimistic store until the server has settled the entry.
-    /// ponytail: one flag, so two overlapping mutations clear it on the first response;
-    /// a counter if that ever shows.
-    private(set) var isSettling = false
     private(set) var error: APIError?
-
-    /// Derived from `contentState` — satisfies `StoreProtocol.isLoading`
-    var isLoading: Bool { contentState == .loading }
-
-    /// Returns true if the store has an error and no budget data to display
-    var hasError: Bool { contentState == .failed }
 
     /// Custom pay day used for period resolution (set via loadBudgetSummary)
     private(set) var payDayOfMonth: Int?
@@ -115,17 +82,15 @@ final class CurrentMonthStore: StoreProtocol {
 
     private var lastLoadTime: Date?
 
-    /// Fired by every amount-changing mutation below (adds, updates, deletes —
-    /// not toggles). Lets the app invalidate sibling stores that project the
-    /// same budget aggregates (`BudgetListStore`, `DashboardStore`) without
-    /// this store knowing them — wired once in `PulpeApp.init` (PUL-270).
+    /// Fired by `addTransaction`, not by toggles, which change no aggregate. Lets the app
+    /// invalidate `BudgetListStore` without this store knowing it — wired once in
+    /// `PulpeApp.init`.
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
 
     // Cache for expensive computed properties
     private var cachedMetrics: BudgetFormulas.Metrics?
     private var cachedRealizedMetrics: BudgetFormulas.RealizedMetrics?
     private var cachedUncheckedItems: [CheckableItem]?
-    private var cachedSavingsSummary: SavingsSummary?
     private var cachedDriftLines: [(line: BudgetLine, consumption: BudgetFormulas.Consumption)]?
     private var cachedBalanceTrajectory: BudgetFormulas.BalanceTrajectory?
     private var cachedPlannedRemaining: Decimal?
@@ -296,7 +261,6 @@ final class CurrentMonthStore: StoreProtocol {
         cachedMetrics = nil
         cachedRealizedMetrics = nil
         cachedUncheckedItems = nil
-        cachedSavingsSummary = nil
         cachedDriftLines = nil
         cachedBalanceTrajectory = nil
         cachedPlannedRemaining = nil
@@ -551,48 +515,9 @@ extension CurrentMonthStore {
             rollover: budget?.rollover.orZero ?? 0
         )
         cachedUncheckedItems = computeUncheckedItems()
-        cachedSavingsSummary = computeSavingsSummary()
         cachedDriftLines = computeDriftLines()
         cachedBalanceTrajectory = computeBalanceTrajectory()
         cachedPlannedRemaining = computePlannedRemaining()
-    }
-
-    /// Days remaining in the current budget period, today included.
-    /// Both ends are normalized to `startOfDay` — diffing a timestamped now against a
-    /// midnight boundary makes `.day` truncate today away for most of the day, which
-    /// inflated the daily allowance (÷8 instead of ÷9 while the hero says "Jour 23/31").
-    func daysRemaining(now: Date = Date()) -> Int {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-
-        if let payDay = payDayOfMonth, payDay > 1, let budget {
-            let periodDates = BudgetPeriodCalculator.periodDates(
-                month: budget.month, year: budget.year, payDayOfMonth: payDay
-            )
-            let end = calendar.startOfDay(for: periodDates.endDate)
-            let remaining = calendar.dateComponents([.day], from: today, to: end).day ?? 0
-            return max(remaining + 1, 1)
-        }
-
-        // Standard calendar month
-        guard let range = calendar.range(of: .day, in: .month, for: now),
-              let lastDay = calendar.date(from: DateComponents(
-                year: calendar.component(.year, from: now),
-                month: calendar.component(.month, from: now),
-                day: range.count
-              )) else { return 0 }
-
-        let remaining = calendar.dateComponents(
-            [.day], from: today, to: calendar.startOfDay(for: lastDay)
-        ).day ?? 0
-        return max(remaining + 1, 1) // Include today
-    }
-
-    /// Daily budget available (remaining / days left)
-    func dailyBudget() -> Decimal {
-        let days = daysRemaining()
-        guard days > 0, metrics.remaining > 0 else { return 0 }
-        return metrics.remaining / Decimal(days)
     }
 
     /// Expense envelopes consumed beyond their plan ("Ça dérive"), biggest overrun first.
@@ -619,7 +544,7 @@ extension CurrentMonthStore {
     /// and sat irreconcilable next to the hero's "Engagé" — the count is the actionable part.
     var uncheckedCount: Int { month.uncheckedCount }
 
-    /// What is left to point on the separated accounts (CA30): counted with the rest, pointing it
+    /// What is left to point on the separated accounts: counted with the rest, pointing it
     /// moves the account and never the pointed balance.
     var separatedUncheckedCount: Int { month.separatedUncheckedCount }
 
@@ -659,10 +584,6 @@ extension CurrentMonthStore {
         cachedUncheckedItems ?? computeUncheckedItems()
     }
 
-    var savingsSummary: SavingsSummary {
-        cachedSavingsSummary ?? computeSavingsSummary()
-    }
-
     private func computeUncheckedItems() -> [CheckableItem] {
         Self.uncheckedItems(budgetLines: budgetLines, transactions: transactions,
                             checkingDays: checkingDays, today: periodDayProgress()?.day ?? 1)
@@ -679,16 +600,11 @@ extension CurrentMonthStore {
             .sorted { $0.transactionDate > $1.transactionDate }
             .map { .transaction($0) }
 
-        // 2. Allocated transactions (unchecked, newest first) — pre-compute consumption for linked budget line
+        // 2. Allocated transactions (unchecked, newest first)
         items += transactions
             .filter { $0.isAllocated && !$0.isChecked }
             .sorted { $0.transactionDate > $1.transactionDate }
-            .map { tx in
-                let consumption = tx.budgetLineId
-                    .flatMap { lineId in budgetLines.first { $0.id == lineId } }
-                    .map { BudgetFormulas.calculateConsumption(for: $0, transactions: transactions) }
-                return .transaction(tx, consumption: consumption)
-            }
+            .map { .transaction($0) }
 
         // 3. Learned due dates first; the existing kind/date order breaks ties.
         items += orderedForChecking(
@@ -696,10 +612,7 @@ extension CurrentMonthStore {
             checkingDays: checkingDays,
             today: today
         )
-        .map { line in
-            let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: transactions)
-            return .budgetLine(line, consumption: consumption)
-        }
+        .map { .budgetLine($0) }
 
         return items
     }
@@ -722,18 +635,6 @@ extension CurrentMonthStore {
             if lhs != rhs { return lhs < rhs }
             return $0.createdAt > $1.createdAt
         }
-    }
-
-    private func computeSavingsSummary() -> SavingsSummary {
-        let savingLines = budgetLines.filter { $0.kind == .saving && !($0.isRollover ?? false) }
-        let totalPlanned = savingLines.reduce(Decimal.zero) { $0 + $1.amount }
-        let checkedCount = savingLines.filter(\.isChecked).count
-        return SavingsSummary(
-            totalPlanned: totalPlanned,
-            totalRealized: realizedMetrics.checkedSavingsAmount,
-            checkedCount: checkedCount,
-            totalCount: savingLines.count
-        )
     }
 
     /// Read by the dashboard hero, so it is hit on every frame of a scroll.
@@ -871,63 +772,5 @@ extension CurrentMonthStore {
         applyLocalRowChange()
         syncWidgetAfterChange()
         onMutation?()
-    }
-
-    func deleteBudgetLine(_ line: BudgetLine) async {
-        // Skip virtual rollover lines
-        guard !(line.isRollover ?? false) else { return }
-        isSettling = true
-        defer { isSettling = false }
-
-        // Optimistic update
-        let removed = storedBudgetLines.firstIndex { $0.id == line.id }.map { ($0, storedBudgetLines[$0]) }
-        storedBudgetLines.removeAll { $0.id == line.id }
-        applyLocalRowChange()
-        onMutation?()
-
-        do {
-            try await budgetLineService.deleteBudgetLine(id: line.id)
-        } catch let apiError as APIError {
-            restore(removed)
-            self.error = apiError
-            applyLocalRowChange()
-        } catch {
-            restore(removed)
-            self.error = .networkError(error)
-            applyLocalRowChange()
-        }
-    }
-
-    private func restore(_ removed: (index: Int, line: BudgetLine)?) {
-        guard let removed, !storedBudgetLines.contains(where: { $0.id == removed.line.id }) else { return }
-        storedBudgetLines.insert(removed.line, at: min(removed.index, storedBudgetLines.count))
-    }
-
-    func updateBudgetLine(_ line: BudgetLine) async {
-        guard !(line.isRollover ?? false) else { return }
-        isSettling = true
-        defer { isSettling = false }
-
-        // Optimistic update
-        if let index = storedBudgetLines.firstIndex(where: { $0.id == line.id }) {
-            storedBudgetLines[index] = line
-            applyLocalRowChange()
-        }
-        onMutation?()
-
-        // Refresh to get server state (needed for recalculations)
-        await forceRefresh()
-    }
-
-    func updateTransaction(_ transaction: Transaction) async {
-        isSettling = true
-        defer { isSettling = false }
-        // Optimistic update
-        if let index = storedTransactions.firstIndex(where: { $0.id == transaction.id }) {
-            storedTransactions[index] = transaction
-            applyLocalRowChange()
-        }
-        onMutation?()
-        await forceRefresh()
     }
 }

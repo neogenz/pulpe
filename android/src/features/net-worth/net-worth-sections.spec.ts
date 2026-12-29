@@ -1,6 +1,8 @@
 import type { Asset, NetWorth } from "pulpe-shared";
 
 import { translateForLocale } from "@/core/i18n/i18n";
+import { element } from "@/core/testing/net-worth-accounts";
+
 import {
   allocationShares,
   assetAgeLabel,
@@ -8,31 +10,17 @@ import {
   buildNetWorthSections,
   entryCaption,
   formatEntryDate,
-  movedSinceEntry,
   signedAmount,
 } from "./net-worth-sections";
 
 const CATEGORY_OWN = "00000000-0000-4000-8000-000000000001";
 const CATEGORY_OWE = "00000000-0000-4000-8000-000000000002";
 
-function asset(overrides: Partial<Asset>): Asset {
-  return {
-    id: "00000000-0000-4000-8000-0000000000aa",
+const asset = (overrides: Partial<Asset>) =>
+  element("00000000-0000-4000-8000-0000000000aa", "Compte", "own", 100, {
     categoryId: CATEGORY_OWN,
-    name: "Compte",
-    currency: "CHF",
-    direction: "own",
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
-    latestValue: 100,
-    recordedValue: 100,
-    latestRecordedAt: "2026-11-01T10:00:00.000Z",
-    convertedValue: 100,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
 function netWorth(assets: Asset[]): NetWorth {
   return {
@@ -112,7 +100,7 @@ describe("row presentation", () => {
     ).toEqual([]);
   });
 
-  describe("entryCaption (PUL-377 CA9)", () => {
+  describe("entryCaption", () => {
     const now = new Date("2026-11-24T12:00:00.000Z");
     const t = (key: string, options?: Record<string, unknown>) =>
       translateForLocale("fr", key, options);
@@ -124,7 +112,6 @@ describe("row presentation", () => {
     };
 
     it("says what moved since the entry, signed, with its date", () => {
-      expect(movedSinceEntry(asset(livret))).toBe(500);
       expect(entryCaption(asset(livret), "fr", t, undefined, now)).toBe(
         "+500 CHF depuis ta saisie du 24\u00a0novembre",
       );
@@ -156,7 +143,6 @@ describe("row presentation", () => {
 
     it("falls back on the age when nothing moved", () => {
       const still = asset({ ...livret, latestValue: 10_000 });
-      expect(movedSinceEntry(still)).toBeNull();
       expect(entryCaption(still, "fr", t, undefined, now)).toBe(
         "Mis à jour aujourd'hui",
       );

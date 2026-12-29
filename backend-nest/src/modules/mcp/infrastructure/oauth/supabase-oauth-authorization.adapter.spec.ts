@@ -22,7 +22,7 @@ describe('SupabaseOAuthAuthorizationAdapter.getDetails', () => {
   it('returns the declared name with the host of the stored redirect URI, not its path, port or query', async () => {
     const details = await adapterFor(
       'https://attacker.example:8443/cb?x=1',
-    ).getDetails('auth-1', 'jwt');
+    ).getDetails('auth-1');
 
     expect(details).toEqual({
       clientId: 'c',
@@ -38,7 +38,7 @@ describe('SupabaseOAuthAuthorizationAdapter.getDetails', () => {
       ['http://127.0.0.1:53682/cb', '127.0.0.1'],
       ['http://[::1]:8080/cb', '[::1]'],
     ]) {
-      const details = await adapterFor(uri).getDetails('auth-1', 'jwt');
+      const details = await adapterFor(uri).getDetails('auth-1');
       expect(details.redirectHost).toBe(host);
     }
   });
@@ -46,7 +46,6 @@ describe('SupabaseOAuthAuthorizationAdapter.getDetails', () => {
   it('returns a look-alike internationalized host in its punycode form', async () => {
     const details = await adapterFor('https://clаude.ai/cb').getDetails(
       'auth-1',
-      'jwt',
     );
 
     // Cyrillic "а", not the latin one: it must not read as claude.ai.

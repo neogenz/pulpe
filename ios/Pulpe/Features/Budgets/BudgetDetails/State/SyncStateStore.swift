@@ -20,8 +20,8 @@ final class SyncStateStore {
     var showCheckAllTransactionsAlert = false
     private(set) var budgetLineToCheckAll: BudgetLine?
 
-    /// Explicit-choice alert for deleting a savings-withdrawal couple (PUL-292,
-    /// CA9). Raised by the coordinator when a linked line's delete is requested,
+    /// Explicit-choice alert for deleting a savings-withdrawal couple.
+    /// Raised by the coordinator when a linked line's delete is requested,
     /// so the income/saving pair can never be silently orphaned.
     var showSavingsWithdrawalDeleteChoice = false
     private(set) var budgetLineToDeleteWithdrawal: BudgetLine?

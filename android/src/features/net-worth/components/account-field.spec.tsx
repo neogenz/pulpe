@@ -2,6 +2,7 @@ import { render } from "@testing-library/react-native";
 import { accountChoices } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   contractAssets,
@@ -11,16 +12,9 @@ import {
 
 import { AccountField } from "./account-field";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
+
+beforeAll(() => setLocale("fr"));
 
 describe("AccountField for TalkBack", () => {
   it("is one button: the value and the arrow inside are not stops of their own", async () => {
@@ -44,7 +38,7 @@ describe("AccountField for TalkBack", () => {
   });
 });
 
-describe("AccountField label and testID (CA1, CA2)", () => {
+describe("AccountField label and testID", () => {
   it("names the field and its sheet after `label`, and tags it with `testID`", async () => {
     const view = await render(
       <PaperProvider>
@@ -66,7 +60,7 @@ describe("AccountField label and testID (CA1, CA2)", () => {
   });
 });
 
-describe("AccountField without « Aucun » (PUL-393 CA5)", () => {
+describe("AccountField without « Aucun »", () => {
   const none = accountChoices(transferAccounts(), {
     list: "transferTo",
     fromId: null,

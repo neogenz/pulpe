@@ -4,6 +4,7 @@ import {
   budgetLineSchema,
   budgetLineUpdateSchema,
 } from '../schemas.js';
+import { aBudgetLine, refusals } from './test-helpers.js';
 
 const GOAL_ID = '123e4567-e89b-12d3-a456-426614174000';
 const BUDGET_ID = '223e4567-e89b-12d3-a456-426614174000';
@@ -29,18 +30,25 @@ describe('budgetLineCreateSchema planned withdrawal', () => {
   });
 
   it.each([
-    ['an expense', { kind: 'expense' }],
-    ['a saving', { kind: 'saving' }],
-    ['a recurring line', { recurrence: 'fixed' }],
-    ['an already-checked line', { checkedAt: NOW }],
-    ['a contribution to another goal', { savingsGoalId: OTHER_GOAL_ID }],
-  ])('should reject %s as a planned withdrawal', (_label, overrides) => {
-    const result = budgetLineCreateSchema.safeParse(
-      buildCreatePayload(overrides),
-    );
-
-    expect(result.success).toBe(false);
-  });
+    ['an expense', { kind: 'expense' }, 'Seul un revenu'],
+    ['a saving', { kind: 'saving' }, 'Seul un revenu'],
+    ['a recurring line', { recurrence: 'fixed' }, 'ponctuel, jamais récurrent'],
+    ['an already-checked line', { checkedAt: NOW }, 'commence non pointé'],
+    [
+      'a contribution to another goal',
+      { savingsGoalId: OTHER_GOAL_ID },
+      'à la fois alimenter un objectif et y puiser',
+    ],
+  ])(
+    'should reject %s as a planned withdrawal',
+    (_label, overrides, reason) => {
+      expect(
+        refusals(budgetLineCreateSchema, buildCreatePayload(overrides)),
+      ).toEqual([
+        expect.stringMatching(`^sourceSavingsGoalId custom .*${reason}`),
+      ]);
+    },
+  );
 
   it('should leave an ordinary line untouched by the source rules', () => {
     const result = budgetLineCreateSchema.safeParse({
@@ -57,11 +65,12 @@ describe('budgetLineCreateSchema planned withdrawal', () => {
   // Le nom snapshot est figé par le serveur sous le verrou : un nom fourni par
   // le client serait déjà périmé, et le contrat strict le refuse.
   it('should refuse a client-supplied snapshot name', () => {
-    const result = budgetLineCreateSchema.safeParse(
-      buildCreatePayload({ sourceSavingsGoalName: 'Vacances' }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineCreateSchema,
+        buildCreatePayload({ sourceSavingsGoalName: 'Vacances' }),
+      ),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalName']);
   });
 });
 
@@ -69,12 +78,12 @@ describe('budgetLineUpdateSchema', () => {
   // Corriger la source, c'est supprimer puis recréer la prévision avant sa
   // réalisation : autoriser le patch ferait diverger le lien de sa transaction.
   it('should refuse to move a forecast to another goal', () => {
-    const result = budgetLineUpdateSchema.safeParse({
-      id: LINE_ID,
-      sourceSavingsGoalId: OTHER_GOAL_ID,
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(budgetLineUpdateSchema, {
+        id: LINE_ID,
+        sourceSavingsGoalId: OTHER_GOAL_ID,
+      }),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalId']);
   });
 
   // Ce schéma dérive de la base non raffinée, donc le refus de pointer un
@@ -82,12 +91,12 @@ describe('budgetLineUpdateSchema', () => {
   // ordinaire pointait la prévision sans qu'aucune transaction n'ait vidé
   // l'objectif — un revenu réalisé de plus, un solde d'objectif intact.
   it('should refuse to check a forecast through the ordinary update route', () => {
-    const result = budgetLineUpdateSchema.safeParse({
-      id: LINE_ID,
-      checkedAt: NOW,
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(budgetLineUpdateSchema, {
+        id: LINE_ID,
+        checkedAt: NOW,
+      }),
+    ).toEqual(['unrecognized_keys checkedAt']);
   });
 
   it('should still accept an ordinary partial update', () => {
@@ -102,23 +111,6 @@ describe('budgetLineUpdateSchema', () => {
 });
 
 describe('budgetLineSchema source states', () => {
-  const buildLine = (overrides: Record<string, unknown> = {}) => ({
-    id: LINE_ID,
-    budgetId: BUDGET_ID,
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: 'Retrait vacances',
-    amount: 500,
-    kind: 'income',
-    recurrence: 'one_off',
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: NOW,
-    updatedAt: NOW,
-    ...overrides,
-  });
-
   it.each([
     ['ordinary', { sourceSavingsGoalId: null, sourceSavingsGoalName: null }],
     [
@@ -130,7 +122,9 @@ describe('budgetLineSchema source states', () => {
       { sourceSavingsGoalId: null, sourceSavingsGoalName: 'Vacances' },
     ],
   ])('should read a %s source link', (_label, overrides) => {
-    const result = budgetLineSchema.safeParse(buildLine(overrides));
+    const result = budgetLineSchema.safeParse(
+      aBudgetLine({ kind: 'income', recurrence: 'one_off', ...overrides }),
+    );
 
     expect(result.success).toBe(true);
   });

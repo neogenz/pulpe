@@ -1,32 +1,17 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TransactionCreate, type TransactionKind } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { accountIdForCreate } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  SAVINGS_GOAL_WITHDRAWAL_POLICY,
-  type SavingsGoalWithdrawalPolicyPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   BudgetLineForAllocation,
@@ -37,17 +22,12 @@ import type {
 @Injectable()
 export class CreateTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseTransactionRepository,
     private readonly currencyService: CurrencyService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
-    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(CreateTransactionUseCase.name)
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyService,
+    private readonly userRepo: SupabaseUserRepository,
+    @InjectPinoLogger(CreateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -55,7 +35,7 @@ export class CreateTransactionUseCase {
     dto: TransactionCreate,
     user: AuthenticatedUser,
   ): Promise<Transaction> {
-    TransactionInvariants.validateCreate(dto);
+    TransactionInvariants.validateAmountAndName(dto);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
 
@@ -68,41 +48,21 @@ export class CreateTransactionUseCase {
       : null;
 
     const assetId = allocatedLine ? null : (withRate.assetId ?? null);
-    let accountId: string | null = null;
-    if (!allocatedLine) {
-      await assertAccountChoice(
-        () => this.userRepo.findSideAccounts(),
-        withRate.accountId,
-        null,
-        { operation: 'transaction.create', userId: user.id },
-      );
-      accountId = await accountIdForCreate(withRate.accountId, assetId, () =>
-        this.userRepo.findDefaultAccountId(),
-      );
-      await assertCounterpartChoice(
-        () => this.userRepo.findSideAccounts(),
-        { kind: withRate.kind, accountId, assetId },
-        null,
-        { operation: 'transaction.create', userId: user.id },
-      );
-    }
+    const accountId = allocatedLine
+      ? null
+      : await resolveAccountForCreate(
+          readOnce(() => this.userRepo.findSideAccounts()),
+          { kind: withRate.kind, accountId: withRate.accountId, assetId },
+          { operation: 'transaction.create' },
+          () => this.userRepo.findDefaultAccountId(),
+        );
 
     const input: TransactionCreateInput = {
-      id: withRate.id,
-      budgetId: withRate.budgetId,
-      budgetLineId: withRate.budgetLineId ?? null,
-      // CA4: an allocated movement follows its prévision's account, never the
+      ...withRate,
+      // An allocated movement follows its prévision's account, never the
       // default one, and carries no counterpart of its own.
       accountId,
       assetId,
-      name: withRate.name,
-      amount: withRate.amount,
-      originalAmount: withRate.originalAmount ?? null,
-      originalCurrency: withRate.originalCurrency ?? null,
-      targetCurrency: withRate.targetCurrency ?? null,
-      exchangeRate: withRate.exchangeRate ?? null,
-      kind: withRate.kind,
-      tagIds: withRate.tagIds,
       transactionDate: withRate.transactionDate || new Date().toISOString(),
       checkedAt:
         allocatedLine?.sourceSavingsGoalId != null
@@ -113,27 +73,16 @@ export class CreateTransactionUseCase {
 
     const entity = await this.insertUnderPolicy(input, user);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale list
-    // cache (missing the new transaction) won't survive the failed write.
-    await this.cacheService.invalidateForUser(user.id);
-
-    try {
-      await this.budgetRecalculation.recalculate(entity.budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'transaction.create.recalcAfterInsert',
-          severity: 'critical',
-          partialFailure: true,
-          transactionId: entity.id,
-          budgetId: entity.budgetId,
-          userId: user.id,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [entity.budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
+      {
+        operation: 'transaction.create.recalcAfterInsert',
+        transactionId: entity.id,
+        budgetId: entity.budgetId,
+      },
+    );
 
     this.logger.info(
       {
@@ -185,11 +134,7 @@ export class CreateTransactionUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id: budgetLineId },
-        {
-          operation: 'resolveBudgetLineForAllocation',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-        },
+        { operation: 'resolveBudgetLineForAllocation', entityId: budgetLineId },
       );
     }
 

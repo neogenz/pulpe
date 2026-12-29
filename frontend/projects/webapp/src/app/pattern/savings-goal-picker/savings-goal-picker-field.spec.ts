@@ -1,35 +1,24 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BudgetPeriod, SavingsGoal } from 'pulpe-shared';
+import { createMockSavingsGoal } from '@app/testing/mock-factories';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { SavingsGoalPickerField } from './savings-goal-picker-field';
-import { createMockDataCache } from '@core/testing';
 
-const mockCache = createMockDataCache();
-
-const goal = {
-  id: 'goal-1',
+const goal = createMockSavingsGoal({
   name: 'Vacances',
-  userId: 'user-1',
-  targetAmount: 3_000,
   targetDate: '2027-08-01',
-  status: 'ACTIVE',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-} as SavingsGoal;
+});
 
-const goalWithDeadline = (targetDate: string | null): SavingsGoal =>
-  ({ ...goal, targetDate }) as SavingsGoal;
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const goalWithDeadline = (targetDate: string | null): SavingsGoal => ({
+  ...goal,
+  targetDate,
+});
 
 /** Drives the very output the template listens to, so the pick counts as the user's. */
 const pickInSelect = (
@@ -53,23 +42,13 @@ describe('SavingsGoalPickerField', () => {
     getWithdrawalOptions$.mockReset();
     getProgress$.mockReset();
     payDayOfMonth.set(1);
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     await TestBed.configureTestingModule({
       imports: [SavingsGoalPickerField],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
         {
           provide: SavingsGoalApi,
           useValue: {
-            cache: mockCache,
             getAll$,
             getWithdrawalOptions$,
             getProgress$,
@@ -102,7 +81,7 @@ describe('SavingsGoalPickerField', () => {
     ).toBeTruthy();
 
     initialRequest.error(new Error('network'));
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(
@@ -113,7 +92,7 @@ describe('SavingsGoalPickerField', () => {
     fixture.debugElement
       .query(By.css('[data-testid="savings-goal-picker-retry"]'))
       .nativeElement.click();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(getAll$).toHaveBeenCalledTimes(2);
@@ -129,11 +108,11 @@ describe('SavingsGoalPickerField', () => {
       .mockReturnValueOnce(throwError(() => new Error('network')))
       .mockReturnValueOnce(of({ data: [goal], success: true }));
     const fixture = TestBed.createComponent(SavingsGoalPickerField);
-    setTestInput(fixture.componentInstance.value, 'deleted-goal');
+    fixture.componentRef.setInput('value', 'deleted-goal');
     const emitted = vi.spyOn(fixture.componentInstance.valueChanged, 'emit');
 
     fixture.detectChanges();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     TestBed.flushEffects();
     expect(emitted).not.toHaveBeenCalled();
@@ -141,7 +120,7 @@ describe('SavingsGoalPickerField', () => {
     fixture.debugElement
       .query(By.css('[data-testid="savings-goal-picker-retry"]'))
       .nativeElement.click();
-    await settle();
+    await fixture.whenStable();
     fixture.detectChanges();
     TestBed.flushEffects();
 
@@ -150,7 +129,7 @@ describe('SavingsGoalPickerField', () => {
     expect(emitted).toHaveBeenCalledWith(null);
   });
 
-  // PUL-313 — the picker must not offer a link the enforce_savings_goal_line_link
+  // The picker must not offer a link the enforce_savings_goal_line_link
   // trigger would reject with a 422.
   describe('goal horizon', () => {
     // Returns the rendered goal option (the "Aucun objectif" entry comes first).
@@ -160,10 +139,10 @@ describe('SavingsGoalPickerField', () => {
     ): Promise<HTMLElement> => {
       getAll$.mockReturnValue(of({ data: goals, success: true }));
       const fixture = TestBed.createComponent(SavingsGoalPickerField);
-      setTestInput(fixture.componentInstance.budgetPeriod, budgetPeriod);
+      fixture.componentRef.setInput('budgetPeriod', budgetPeriod);
 
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       const trigger = fixture.nativeElement.querySelector(
@@ -171,7 +150,7 @@ describe('SavingsGoalPickerField', () => {
       ) as HTMLElement;
       trigger.click();
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
 
       const option = document.querySelector(
         `.cdk-overlay-container [data-testid="savings-goal-picker-option-${goals[0].id}"]`,
@@ -242,26 +221,26 @@ describe('SavingsGoalPickerField', () => {
         of({ data: [goalWithDeadline('2026-06-15')], success: true }),
       );
       const fixture = TestBed.createComponent(SavingsGoalPickerField);
-      setTestInput(fixture.componentInstance.budgetPeriod, {
+      fixture.componentRef.setInput('budgetPeriod', {
         month: 6,
         year: 2026,
-      });
+      } satisfies BudgetPeriod);
       const emitted = vi.spyOn(fixture.componentInstance.valueChanged, 'emit');
 
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       pickInSelect(fixture, goal.id);
-      setTestInput(fixture.componentInstance.value, goal.id);
+      fixture.componentRef.setInput('value', goal.id);
       fixture.detectChanges();
       TestBed.flushEffects();
       expect(emitted).toHaveBeenCalledExactlyOnceWith(goal.id);
 
-      setTestInput(fixture.componentInstance.budgetPeriod, {
+      fixture.componentRef.setInput('budgetPeriod', {
         month: 11,
         year: 2026,
-      });
+      } satisfies BudgetPeriod);
       fixture.detectChanges();
       TestBed.flushEffects();
 
@@ -275,15 +254,15 @@ describe('SavingsGoalPickerField', () => {
         of({ data: [goalWithDeadline('2026-06-15')], success: true }),
       );
       const fixture = TestBed.createComponent(SavingsGoalPickerField);
-      setTestInput(fixture.componentInstance.value, goal.id);
-      setTestInput(fixture.componentInstance.budgetPeriod, {
+      fixture.componentRef.setInput('value', goal.id);
+      fixture.componentRef.setInput('budgetPeriod', {
         month: 11,
         year: 2026,
-      });
+      } satisfies BudgetPeriod);
       const emitted = vi.spyOn(fixture.componentInstance.valueChanged, 'emit');
 
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
       TestBed.flushEffects();
 
@@ -308,7 +287,7 @@ describe('SavingsGoalPickerField', () => {
     });
   });
 
-  // PUL-329 — both sides compare the same cent-rounded difference. The balance
+  // Both sides compare the same cent-rounded difference. The balance
   // arrives as a server-side sum, so emptying a goal can land a hair under zero.
   describe('withdrawal balance', () => {
     const withdrawalPicker = async (
@@ -330,15 +309,12 @@ describe('SavingsGoalPickerField', () => {
         }),
       );
       const fixture = TestBed.createComponent(SavingsGoalPickerField);
-      setTestInput(fixture.componentInstance.mode, 'withdrawal');
-      setTestInput(fixture.componentInstance.value, goal.id);
-      setTestInput(
-        fixture.componentInstance.withdrawalAmount,
-        withdrawalAmount,
-      );
+      fixture.componentRef.setInput('mode', 'withdrawal');
+      fixture.componentRef.setInput('value', goal.id);
+      fixture.componentRef.setInput('withdrawalAmount', withdrawalAmount);
 
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
       return fixture;
     };
@@ -377,7 +353,7 @@ describe('SavingsGoalPickerField', () => {
     // staring at a dead button.
     it('says why the submit is blocked while no goal is picked', async () => {
       const fixture = await withdrawalPicker(150, 100);
-      setTestInput(fixture.componentInstance.value, null);
+      fixture.componentRef.setInput('value', null);
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isWithdrawalBlocked()).toBe(true);
@@ -393,7 +369,7 @@ describe('SavingsGoalPickerField', () => {
     });
   });
 
-  // PUL-329 v2 — announcing a withdrawal takes nothing out yet. The pot is
+  // Announcing a withdrawal takes nothing out yet. The pot is
   // judged on the projection of the budget's own period, and a shortfall only
   // warns: money still has months to arrive.
   describe('planned withdrawal', () => {
@@ -414,16 +390,13 @@ describe('SavingsGoalPickerField', () => {
       getAll$.mockReturnValue(of({ data: [goal], success: true }));
       getProgress$.mockReturnValue(of(progress));
       const fixture = TestBed.createComponent(SavingsGoalPickerField);
-      setTestInput(fixture.componentInstance.mode, 'plannedWithdrawal');
-      setTestInput(fixture.componentInstance.value, goal.id);
-      setTestInput(fixture.componentInstance.budgetPeriod, AUGUST);
-      setTestInput(
-        fixture.componentInstance.withdrawalAmount,
-        withdrawalAmount,
-      );
+      fixture.componentRef.setInput('mode', 'plannedWithdrawal');
+      fixture.componentRef.setInput('value', goal.id);
+      fixture.componentRef.setInput('budgetPeriod', AUGUST);
+      fixture.componentRef.setInput('withdrawalAmount', withdrawalAmount);
 
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
       return fixture;
     };
@@ -516,7 +489,7 @@ describe('SavingsGoalPickerField', () => {
 
     it('blocks only while no goal is picked', async () => {
       const fixture = await plannedPicker(progressWith([], 800), 300);
-      setTestInput(fixture.componentInstance.value, null);
+      fixture.componentRef.setInput('value', null);
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isWithdrawalBlocked()).toBe(true);

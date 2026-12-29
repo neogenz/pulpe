@@ -1,7 +1,7 @@
 import Foundation
 
 extension MovementSheet {
-    /// The « Versée sur / Dette remboursée / Tiré de » counterpart of a free movement (PUL-396):
+    /// The « Versée sur / Dette remboursée / Tiré de » counterpart of a free movement:
     /// when the field applies, and which counterpart a change of nature or account keeps. A value
     /// type so the rule can be tested on its own.
     struct CounterpartRule {

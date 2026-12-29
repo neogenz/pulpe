@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-398 CA5 to CA12: a row tapped in the comparison keeps its place with its real state, unchecks the
+/// A row tapped in the comparison keeps its place with its real state, unchecks the
 /// way it checks, and the screen leaves the list only on a button. The web twin is `reconcile-accounts-dialog.spec.ts`.
 @MainActor
 struct ReconcileTouchedRowsTests {
@@ -48,7 +48,7 @@ struct ReconcileTouchedRowsTests {
         return await flow.check(row, checked: checked, realizedBalance: realized) { accepts }
     }
 
-    @Test("CA5: a checked row keeps the place it had at its first tap, shown checked")
+    @Test("a checked row keeps the place it had at its first tap, shown checked")
     func checkedRow_keepsItsPlace() async throws {
         let flow = makeFlow(accounts: "900")
         let opened = try #require(flow.comparison(
@@ -66,7 +66,7 @@ struct ReconcileTouchedRowsTests {
         #expect(after.suggestions.filter(\.isChecked).count == 1)
     }
 
-    @Test("CA6: tapping a checked row again unchecks it, in place, and the gap comes back")
+    @Test("tapping a checked row again unchecks it, in place, and the gap comes back")
     func uncheck_restoresTheRowAndTheGap() async throws {
         let flow = makeFlow()
         #expect(await tap(flow, essenceRow, checked: true, at: 0, realized: 1050))
@@ -80,7 +80,7 @@ struct ReconcileTouchedRowsTests {
         #expect(flow.touched.count == 1)
     }
 
-    @Test("CA10: a refused uncheck leaves the row checked, in place, and shows no new screen")
+    @Test("a refused uncheck leaves the row checked, in place, and shows no new screen")
     func refusedUncheck_keepsTheRowChecked() async throws {
         let flow = makeFlow()
         #expect(await tap(flow, essenceRow, checked: true, at: 0, realized: 1050))
@@ -96,7 +96,7 @@ struct ReconcileTouchedRowsTests {
         #expect(still.screen == .suggestions)
     }
 
-    @Test("CA10: a refused first tap touches nothing: the buttons stay the first ones")
+    @Test("a refused first tap touches nothing: the buttons stay the first ones")
     func refusedFirstTap_isNotTouched() async throws {
         let flow = makeFlow()
         let opened = try #require(flow.comparison(realizedBalance: 1050, lines: [], transactions: [essence, pharmacie]))
@@ -106,7 +106,7 @@ struct ReconcileTouchedRowsTests {
         #expect(!flow.hasTouched)
     }
 
-    @Test("CA8: the screen stays on the list at a gap of 0 and with nothing left to check, until a button")
+    @Test("the screen stays on the list at a gap of 0 and with nothing left to check, until a button")
     func screen_staysOnTheList_untilAButton() async throws {
         let flow = makeFlow()
         #expect(await tap(flow, essenceRow, checked: true, at: 0, realized: 1050))
@@ -123,7 +123,7 @@ struct ReconcileTouchedRowsTests {
         #expect(left?.screen == .matched)
     }
 
-    @Test("CA9: « Continuer » leaves the list for the screen the gap calls for")
+    @Test("« Continuer » leaves the list for the screen the gap calls for")
     func continueButton_leadsToTheComputedScreen() async throws {
         let flow = makeFlow(accounts: "800")
         let opened = try #require(flow.comparison(realizedBalance: 1050, lines: [], transactions: [pharmacie]))
@@ -204,7 +204,7 @@ struct ReconcileTouchedRowsTests {
         #expect(!flow.hasTouched)
     }
 
-    @Test("CA12: a row of an earlier month keeps the state of its last successful write")
+    @Test("a row of an earlier month keeps the state of its last successful write")
     func earlierMonthRow_followsItsLastWrite() async throws {
         let flow = makeFlow()
         var row = Suggestion(.transaction(essence))
@@ -228,7 +228,7 @@ struct ReconcileTouchedRowsTests {
             items: [], transactions: [checkedEssence], budgetLines: [],
             syncingTransactionIds: [], syncingBudgetLineIds: [],
             toggle: { item in
-                if case .transaction(let transaction, _) = item { received = transaction.isChecked }
+                if case .transaction(let transaction) = item { received = transaction.isChecked }
                 return true
             }
         )

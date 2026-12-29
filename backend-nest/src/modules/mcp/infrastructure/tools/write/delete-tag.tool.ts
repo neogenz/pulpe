@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  TAG_WRITE_PORT,
-  type TagWritePort,
-} from '@modules/tag/domain/ports/tag-write.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { RemoveTagUseCase } from '@modules/tag/application/remove-tag.use-case';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   tagId: z.uuid().describe('Identifiant du tag à supprimer'),
@@ -13,27 +14,20 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class DeleteTagTool implements McpTool<Args> {
+export class DeleteTagTool implements McpWriteTool<Args> {
   readonly name = 'delete_tag';
   readonly title = 'Supprimer un tag';
   readonly description =
     'Supprime définitivement un tag : il disparaît de toutes les prévisions, de tous les mouvements et des modèles qui le portent. À n’appeler qu’après confirmation explicite de l’utilisateur.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(TAG_WRITE_PORT)
-    private readonly tags: TagWritePort,
-  ) {}
+  constructor(private readonly removeTag: RemoveTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    await this.tags.remove(args.tagId);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    await this.removeTag.execute(args.tagId, user, { mustExist: true });
     return { text: `Tag supprimé (id ${args.tagId}).` };
   }
 }

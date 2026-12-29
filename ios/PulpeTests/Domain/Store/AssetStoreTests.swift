@@ -127,7 +127,7 @@ struct AssetStoreTests {
         #expect(service.lastCreate?.categoryId == "new-category")
     }
 
-    @Test("PUL-393: the funding account is copied into the body the service gets")
+    @Test("the funding account is copied into the body the service gets")
     func create_sendsFundedFromAssetId() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)
@@ -139,7 +139,7 @@ struct AssetStoreTests {
         #expect(service.lastCreate?.fundedFromAssetId == "compte-courant")
     }
 
-    @Test("PUL-393: the link and the answer reach the service, and only « Oui » tells the budget")
+    @Test("the link and the answer reach the service, and only « Oui » tells the budget")
     func create_budgetAnswer_notifiesOnlyOnYes() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)
@@ -161,7 +161,7 @@ struct AssetStoreTests {
         #expect(service.lastCreate?.fundedFromBudget == true)
     }
 
-    @Test("PUL-393: each transfer write is followed by a refetch")
+    @Test("each transfer write is followed by a refetch")
     func transferWrites_refetchTheAccounts() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)
@@ -176,7 +176,7 @@ struct AssetStoreTests {
         #expect(service.deletedTransferIds == ["t1"])
     }
 
-    @Test("PUL-393: a failed transfer write still refetches and throws")
+    @Test("a failed transfer write still refetches and throws")
     func transferWrite_failure_refetchesAndThrows() async {
         let service = MockAssetService()
         service.transferError = APIError.networkError(URLError(.notConnectedToInternet))
@@ -187,7 +187,7 @@ struct AssetStoreTests {
         #expect(service.calls == ["deleteTransfer", "get"])
     }
 
-    @Test("PUL-393: the store announces a transfer with its accounts and rates")
+    @Test("the store announces a transfer with its accounts and rates")
     func transferEffect_readsTheLoadedAccounts() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: TransferFixtures.book)
@@ -296,10 +296,9 @@ struct AssetStoreTests {
 
         #expect(store.netWorth == nil)
         #expect(store.hasLoadedOnce == false)
-        #expect(store.isLoading == false)
     }
 
-    @Test("CA7: the « Compte » list ends with the separated accounts, the default account list leaves them out")
+    @Test("the « Compte » list ends with the separated accounts, the default account list leaves them out")
     func accountChoices_groupsTheSeparatedAccounts() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
@@ -315,7 +314,7 @@ struct AssetStoreTests {
         #expect(store.accountChoices(.defaultAccount).separated.isEmpty)
     }
 
-    @Test func readHelpers_splitActiveArchivedAndInPulpeAccounts() async {
+    @Test func accountChoices_hideAnArchivedAccountUnlessSelected() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
             TestDataFactory.makeAsset(id: "own-chf", inPulpe: true),
@@ -327,7 +326,6 @@ struct AssetStoreTests {
         let store = AssetStore(service: service)
         await store.forceRefresh()
 
-        #expect(store.archivedAssets.map(\.id) == ["old"])
         #expect(store.accountChoices(.account(selectedId: nil)).own.map(\.id).contains("old") == false)
         #expect(store.accountChoices(.account(selectedId: "old")).own.map(\.id).contains("old"))
     }

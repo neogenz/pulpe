@@ -1,6 +1,6 @@
 import Foundation
 
-/// The effect of a movement before it is saved (PUL-389): on « Disponible à dépenser », and on each
+/// The effect of a movement before it is saved: on « Disponible à dépenser », and on each
 /// account it moves when it touches a separated account or carries an account « d'en face ». The
 /// disponible comes from `BudgetFormulas` on the budget side of the month; an account's value from
 /// the value rules at the bottom of this file.
@@ -294,22 +294,22 @@ extension MovementEffect {
         BudgetLine(
             id: id, budgetId: "", templateLineId: nil, savingsGoalId: nil, name: "", amount: item.amount,
             kind: item.kind, recurrence: .oneOff, isManuallyAdjusted: false, checkedAt: item.checkedAt,
-            createdAt: .distantPast, updatedAt: .distantPast, assetId: item.assetId, accountId: item.accountId
+            createdAt: .distantPast, assetId: item.assetId, accountId: item.accountId
         )
     }
 
     private static func transactionRow(id: String, item: Item) -> Transaction {
         Transaction(
             id: id, budgetId: "", budgetLineId: item.budgetLineId, name: "", amount: item.amount,
-            kind: item.kind, transactionDate: .distantPast, category: nil, checkedAt: item.checkedAt,
-            createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId, assetId: item.assetId
+            kind: item.kind, transactionDate: .distantPast, checkedAt: item.checkedAt,
+            createdAt: .distantPast, accountId: item.accountId, assetId: item.assetId
         )
     }
 
     private static func templateRow(id: String, item: TemplateItem) -> TemplateLine {
         TemplateLine(
             id: id, templateId: "", name: "", amount: item.amount, kind: item.kind, recurrence: .oneOff,
-            description: "", createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId
+            accountId: item.accountId
         )
     }
 

@@ -1,20 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TestBed } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal, type Provider } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, Subject } from 'rxjs';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { By } from '@angular/platform-browser';
@@ -30,6 +23,7 @@ import {
   LIVRET,
   REVOLUT,
   TICKET_ASSETS,
+  buildAsset,
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
 import type { Asset, SupportedCurrency, SupportedLocale } from 'pulpe-shared';
@@ -96,11 +90,8 @@ function configureDialog({
   TestBed.configureTestingModule({
     imports: [AddBudgetLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
       provideHttpClient(),
       provideHttpClientTesting(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       {
         provide: MAT_DIALOG_DATA,
         useValue: {
@@ -142,6 +133,25 @@ describe('AddBudgetLineDialog', () => {
   });
 
   describe('submit', () => {
+    it('should open its button once the name and the amount are filled', async () => {
+      const { fixture, component } = configureDialog();
+      const button = (): HTMLButtonElement =>
+        fixture.nativeElement.querySelector('[data-testid="add-new-line"]');
+      await fixture.whenStable();
+      expect(button().disabled).toBe(true);
+
+      component['model'].update((m) => ({ ...m, name: 'Loyer' }));
+      await fixture.whenStable();
+      expect(button().disabled).toBe(true);
+
+      component['model'].update((m) => ({
+        ...m,
+        money: { amount: 1200, inputCurrency: 'CHF' },
+      }));
+      await fixture.whenStable();
+      expect(button().disabled).toBe(false);
+    });
+
     it('should close with budget line data when form is valid', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
@@ -167,31 +177,50 @@ describe('AddBudgetLineDialog', () => {
       });
     });
 
-    it('should include selected tag ids in the single-line payload', async () => {
+    it('should send the whole saving, with its goal and its tags', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,
-        name: 'Loyer',
-        kind: 'expense',
+        name: 'Vacances',
+        kind: 'saving',
         recurrence: 'fixed',
         tagIds: [TAG_ID],
+        savingsGoalId: SAVINGS_GOAL_ID,
         money: { amount: 1200, inputCurrency: 'CHF' },
       }));
 
       await component['handleSubmit']();
 
-      expect(dialogRef.close).toHaveBeenCalledWith({
+      expect(dialogRef.close.mock.calls[0][0]).toEqual({
         mode: 'single',
-        value: expect.objectContaining({ tagIds: [TAG_ID] }),
+        value: {
+          budgetId: '00000000-0000-4000-8000-000000000123',
+          name: 'Vacances',
+          amount: 1200,
+          kind: 'saving',
+          recurrence: 'fixed',
+          isManuallyAdjusted: true,
+          checkedAt: null,
+          tagIds: [TAG_ID],
+          savingsGoalId: SAVINGS_GOAL_ID,
+        },
       });
     });
 
-    it('should not close when form is invalid', async () => {
+    it.each([
+      ['blank name', { name: '   ' }],
+      ['too long name', { name: 'a'.repeat(101) }],
+      [
+        'negative amount',
+        { money: { amount: -5, inputCurrency: 'CHF' as const } },
+      ],
+    ])('should not close on a %s', async (_case, change) => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: 'Loyer',
+        money: { amount: 1200, inputCurrency: 'CHF' },
+        ...change,
       }));
 
       await component['handleSubmit']();
@@ -351,7 +380,7 @@ describe('AddBudgetLineDialog', () => {
         money: { amount: 4000, inputCurrency: 'CHF' },
       }));
       component['setMode']('spread');
-      component['setEnd']('2026-8');
+      component['spreadMonths'].setEnd('2026-8');
 
       const amounts = component['breakdownRows']().map((row) => row.amount);
 
@@ -433,7 +462,6 @@ describe('AddBudgetLineDialog', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => new Subject(),
           },
         },
@@ -550,7 +578,7 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  describe('account field (PUL-378)', () => {
+  describe('account field', () => {
     const withTicketAssets = (isEnabled: boolean): Provider[] => {
       const postHog = createMockPostHogService();
       postHog.isFeatureEnabled.mockReturnValue(isEnabled);
@@ -559,7 +587,6 @@ describe('AddBudgetLineDialog', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
           },
         },
@@ -579,7 +606,7 @@ describe('AddBudgetLineDialog', () => {
       return dialogRef.close.mock.calls[0][0].value;
     };
 
-    it('CA1: shows the « Compte » field with the flag on', async () => {
+    it('shows the « Compte » field with the flag on', async () => {
       const { fixture } = configureDialog({
         providers: withTicketAssets(true),
       });
@@ -597,7 +624,7 @@ describe('AddBudgetLineDialog', () => {
       );
     });
 
-    it('CA3: starts on « Aucun » and sends an explicit null accountId', async () => {
+    it('starts on « Aucun » and sends an explicit null accountId', async () => {
       const { component, dialogRef } = configureDialog({
         providers: withTicketAssets(true),
       });
@@ -607,7 +634,7 @@ describe('AddBudgetLineDialog', () => {
       expect((await submitted(component, dialogRef)).accountId).toBeNull();
     });
 
-    it('CA29: starts on the default account, which can be changed or cleared', async () => {
+    it('starts on the default account, which can be changed or cleared', async () => {
       const { component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(true),
@@ -630,7 +657,7 @@ describe('AddBudgetLineDialog', () => {
       expect((await submitted(component, dialogRef)).accountId).toBeNull();
     });
 
-    it('CA29: a spread carries the account on every occurrence', async () => {
+    it('a spread carries the account on every occurrence', async () => {
       const { component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(true),
@@ -643,7 +670,7 @@ describe('AddBudgetLineDialog', () => {
       );
     });
 
-    it('CA2: with the flag off the field is absent and the payload has no accountId', async () => {
+    it('with the flag off the field is absent and the payload has no accountId', async () => {
       const { fixture, component, dialogRef } = configureDialog({
         defaultAccountId: COMPTE_COURANT.id,
         providers: withTicketAssets(false),
@@ -686,7 +713,7 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  describe('counterpart account (PUL-392)', () => {
+  describe('counterpart account', () => {
     const assets = [
       COMPTE_COURANT,
       LIVRET,
@@ -712,7 +739,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () => of(netWorthResponse(assets)),
             },
           },
@@ -743,7 +769,7 @@ describe('AddBudgetLineDialog', () => {
         .querySelector('[list="counterpart"] mat-label')
         ?.textContent.trim() ?? null;
 
-    it('CA9: a Dépense versée sur Compte commun keeps it as an Épargne, and back', async () => {
+    it('a Dépense versée sur Compte commun keeps it as an Épargne, and back', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -758,7 +784,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
     });
 
-    it('CA9: the counterpart the new nature does not offer is cleared, always across a Revenu', async () => {
+    it('the counterpart the new nature does not offer is cleared, always across a Revenu', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -778,7 +804,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA1, CA3: the field is named after its list, and a debt-only list reads « Dette remboursée »', async () => {
+    it('the field is named after its list, and a debt-only list reads « Dette remboursée »', async () => {
       const context = configure();
       await render(context);
       expect(label(context)).toBe('Versée sur');
@@ -795,7 +821,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () => of(netWorthResponse([CREDIT_AUTO])),
             },
           },
@@ -805,7 +830,7 @@ describe('AddBudgetLineDialog', () => {
       expect(label(onlyDebts)).toBe('Dette remboursée');
     });
 
-    it('CA2: « Compte » never offers the account chosen in « Versée sur »', async () => {
+    it('« Compte » never offers the account chosen in « Versée sur »', async () => {
       const context = configure();
       const { component, fixture } = context;
       await render(context);
@@ -820,7 +845,7 @@ describe('AddBudgetLineDialog', () => {
       expect(accountField?.linkedId()).toBe(COMPTE_COMMUN.id);
     });
 
-    it('CA3: moving « Compte » to a separated account clears what it no longer offers', async () => {
+    it('moving « Compte » to a separated account clears what it no longer offers', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -837,7 +862,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA3: the Revenu origin leaves with a separated « Compte », back on the regular one', async () => {
+    it('the Revenu origin leaves with a separated « Compte », back on the regular one', async () => {
       const context = configure();
       const { component } = context;
       await render(context);
@@ -853,7 +878,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().assetId).toBeNull();
     });
 
-    it('CA10: an Épargne without goal paid into Compte commun offers the Dépense, which keeps everything', async () => {
+    it('an Épargne without goal paid into Compte commun offers the Dépense, which keeps everything', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -885,7 +910,7 @@ describe('AddBudgetLineDialog', () => {
       expect(component['model']().money.amount).toBe(1500);
     });
 
-    it('CA10: nothing with a goal, nor on an account of the budget', async () => {
+    it('nothing with a goal, nor on an account of the budget', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -919,7 +944,7 @@ describe('AddBudgetLineDialog', () => {
       expect(shown()).toBe(false);
     });
 
-    it('CA4, CA11: the Dépense versée sur Compte commun announces both accounts, money first', async () => {
+    it('the Dépense versée sur Compte commun announces both accounts, money first', async () => {
       const context = configure();
       const { fixture, component } = context;
       await render(context);
@@ -993,6 +1018,46 @@ describe('AddBudgetLineDialog', () => {
       expect(dto.targetCurrency).toBe('CHF');
       expect(dto.exchangeRate).toBe(1.2);
     });
+
+    it.each([
+      ['total', { totalAmount: 180, totalOriginalAmount: 150 }],
+      ['perMonth', { perMonthAmount: 180, perMonthOriginalAmount: 150 }],
+    ] as const)(
+      'should name both amounts of a spread after its mode: %s',
+      async (mode, amounts) => {
+        const { component, dialogRef, converter } = configureDialog({
+          userCurrency: 'CHF',
+        });
+        converter.convertWithMetadata.mockResolvedValue({
+          convertedAmount: 180,
+          metadata: {
+            originalAmount: 150,
+            originalCurrency: 'EUR',
+            targetCurrency: 'CHF',
+            exchangeRate: 1.2,
+          },
+        });
+        component['model'].update((m) => ({
+          ...m,
+          name: 'Assurance',
+          kind: 'expense',
+          money: { amount: 150, inputCurrency: 'EUR' },
+        }));
+        component['setMode']('spread');
+        component['setAmountMode'](mode);
+
+        await component['handleSubmit']();
+
+        const { value } = dialogRef.close.mock.calls[0][0];
+        expect(value).toMatchObject({
+          ...amounts,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 1.2,
+        });
+        expect(value).not.toHaveProperty('originalAmount');
+      },
+    );
 
     it('should omit metadata fields from payload when inputCurrency equals userCurrency', async () => {
       const { component, dialogRef, converter } = configureDialog({
@@ -1077,10 +1142,10 @@ describe('AddBudgetLineDialog', () => {
     });
   });
 
-  // PUL-329 v2 — les trois origines d'un revenu sont exclusives : une prévision
-  // tirée d'un objectif n'est ni une pioche PUL-292 ni une ligne pointable, et
+  // Les trois origines d'un revenu sont exclusives : une prévision
+  // tirée d'un objectif n'est ni une pioche dans l'épargne ni une ligne pointable, et
   // rien ne doit pouvoir en soumettre deux à la fois.
-  describe('income origin (PUL-329 v2)', () => {
+  describe('income origin', () => {
     const asPlannedWithdrawal = () => {
       const context = configureDialog();
       context.component['model'].update((m) => ({
@@ -1163,7 +1228,7 @@ describe('AddBudgetLineDialog', () => {
       expect(dto).not.toHaveProperty('sourceSavingsGoalId');
     });
 
-    it('routes the PUL-292 origin to the savings-withdrawal flow, not to a line', async () => {
+    it('routes the « repaid next month » origin to the savings-withdrawal flow, not to a line', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,
@@ -1186,23 +1251,14 @@ describe('AddBudgetLineDialog', () => {
   // la place de l'origine objectif (jamais les deux dans la requête) et ne
   // s'offre que si le flag est actif et qu'il existe un élément à débiter.
   describe('income drawn from an asset', () => {
-    const buildAsset = (overrides: Partial<Asset> = {}): Asset => ({
-      id: ASSET_ID,
-      categoryId: '00000000-0000-4000-8000-0000000000c1',
-      name: 'Livret',
-      currency: 'CHF',
-      direction: 'own',
-      inPulpe: false,
-      separatedFromBudget: false,
-      archivedAt: null,
-      recordedValue: 3_000,
-      latestValue: 3_000,
-      latestRecordedAt: '2026-11-01T08:00:00.000Z',
-      convertedValue: 3_000,
-      suggestion: null,
-      ...overrides,
-    });
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const ownAsset = (overrides: Partial<Asset> = {}) =>
+      buildAsset({
+        id: ASSET_ID,
+        recordedValue: 3_000,
+        latestValue: 3_000,
+        convertedValue: 3_000,
+        ...overrides,
+      });
 
     const configureIncome = async (isEnabled: boolean, assets: Asset[]) => {
       const postHog = createMockPostHogService();
@@ -1213,7 +1269,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () =>
                 of({
                   success: true,
@@ -1241,31 +1296,28 @@ describe('AddBudgetLineDialog', () => {
         money: { amount: 1000, inputCurrency: 'CHF' },
       }));
       context.fixture.detectChanges();
-      await settle();
+      await context.fixture.whenStable();
       context.fixture.detectChanges();
       return context;
     };
 
-    const originOptions = async (fixture: {
-      nativeElement: HTMLElement;
-      detectChanges: () => void;
-    }): Promise<string[]> => {
+    const originOptions = async (
+      fixture: ComponentFixture<unknown>,
+    ): Promise<string[]> => {
       fixture.nativeElement
         .querySelector(
           '[data-testid="new-line-income-origin"] .mat-mdc-select-trigger',
         )!
         .dispatchEvent(new Event('click'));
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       return Array.from(
         document.querySelectorAll('.cdk-overlay-container mat-option'),
       ).map((option) => (option.textContent ?? '').trim());
     };
 
     it('is offered last when the flag is on and an own asset is active', async () => {
-      const { fixture, component } = await configureIncome(true, [
-        buildAsset(),
-      ]);
+      const { fixture, component } = await configureIncome(true, [ownAsset()]);
 
       expect(component['isAssetOriginOffered']()).toBe(true);
       expect((await originOptions(fixture)).at(-1)).toBe(
@@ -1274,9 +1326,7 @@ describe('AddBudgetLineDialog', () => {
     });
 
     it('is not offered with the flag off, even when assets exist', async () => {
-      const { fixture, component } = await configureIncome(false, [
-        buildAsset(),
-      ]);
+      const { fixture, component } = await configureIncome(false, [ownAsset()]);
 
       expect(component['isAssetOriginOffered']()).toBe(false);
       expect(await originOptions(fixture)).not.toContain(
@@ -1286,8 +1336,8 @@ describe('AddBudgetLineDialog', () => {
 
     it('is not offered without an active own asset', async () => {
       const { component } = await configureIncome(true, [
-        buildAsset({ archivedAt: '2026-10-01T08:00:00.000Z' }),
-        buildAsset({
+        ownAsset({ archivedAt: '2026-10-01T08:00:00.000Z' }),
+        ownAsset({
           id: '00000000-0000-4000-8000-0000000000f4',
           direction: 'owe',
         }),
@@ -1297,9 +1347,7 @@ describe('AddBudgetLineDialog', () => {
     });
 
     it('shows the « Tiré de » picker only for this origin', async () => {
-      const { fixture, component } = await configureIncome(true, [
-        buildAsset(),
-      ]);
+      const { fixture, component } = await configureIncome(true, [ownAsset()]);
       const picker = () =>
         fixture.nativeElement.querySelector('[list="counterpart"]');
 
@@ -1307,7 +1355,7 @@ describe('AddBudgetLineDialog', () => {
 
       component['setIncomeOrigin']('asset');
       fixture.detectChanges();
-      await settle();
+      await fixture.whenStable();
       fixture.detectChanges();
 
       expect(picker()).not.toBeNull();
@@ -1317,7 +1365,7 @@ describe('AddBudgetLineDialog', () => {
     });
 
     it('keeps only one origin when the user switches between asset and goal', async () => {
-      const { component } = await configureIncome(true, [buildAsset()]);
+      const { component } = await configureIncome(true, [ownAsset()]);
 
       component['setIncomeOrigin']('asset');
       component['model'].update((m) => ({ ...m, assetId: ASSET_ID }));
@@ -1333,7 +1381,7 @@ describe('AddBudgetLineDialog', () => {
     });
 
     it('drops the asset as soon as the kind stops being an income', async () => {
-      const { component } = await configureIncome(true, [buildAsset()]);
+      const { component } = await configureIncome(true, [ownAsset()]);
       component['setIncomeOrigin']('asset');
       component['model'].update((m) => ({ ...m, assetId: ASSET_ID }));
 
@@ -1345,7 +1393,7 @@ describe('AddBudgetLineDialog', () => {
 
     it('sends the asset, no goal source, and keeps the « Déjà pointé » toggle', async () => {
       const { component, dialogRef } = await configureIncome(true, [
-        buildAsset(),
+        ownAsset(),
       ]);
       component['setIncomeOrigin']('asset');
       component['model'].update((m) => ({
@@ -1364,7 +1412,7 @@ describe('AddBudgetLineDialog', () => {
 
     it('saves a plain Revenu when « Aucun » stays picked', async () => {
       const { component, dialogRef } = await configureIncome(true, [
-        buildAsset(),
+        ownAsset(),
       ]);
       component['setIncomeOrigin']('asset');
 

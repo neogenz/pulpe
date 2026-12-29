@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { FeedbackCreate } from 'pulpe-shared';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { FeedbackRepositoryPort } from '../../domain/ports/feedback-repository.port';
 
 @Injectable()
-export class SupabaseFeedbackRepository implements FeedbackRepositoryPort {
+export class SupabaseFeedbackRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
   ) {}
@@ -30,12 +29,9 @@ export class SupabaseFeedbackRepository implements FeedbackRepositoryPort {
       });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.FEEDBACK_SUBMIT_FAILED,
-        undefined,
-        { userId, operation: 'feedback.submit' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.FEEDBACK_SUBMIT_FAILED, error, {
+        operation: 'feedback.submit',
+      });
     }
   }
 
@@ -48,12 +44,9 @@ export class SupabaseFeedbackRepository implements FeedbackRepositoryPort {
       .limit(1);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.FEEDBACK_STATUS_FAILED,
-        undefined,
-        { userId, operation: 'feedback.status' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.FEEDBACK_STATUS_FAILED, error, {
+        operation: 'feedback.status',
+      });
     }
     return data.length > 0;
   }

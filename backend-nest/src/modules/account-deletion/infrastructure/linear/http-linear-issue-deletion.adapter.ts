@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
-  LinearIssueDeletionPort,
   LinearIssueDeletionResult,
   LinearIssueReference,
-} from '../../domain/ports/linear-issue-deletion.port';
+} from '../../domain/account-deletion.entity';
 
 const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql';
 const LINEAR_TIMEOUT_MS = 5000;
@@ -32,17 +32,21 @@ const isUnknownIssue = (body: IssueDeleteResponse | null): boolean =>
  * Without `LINEAR_API_KEY` the adapter is disabled and makes no HTTP call.
  */
 @Injectable()
-export class HttpLinearIssueDeletionAdapter implements LinearIssueDeletionPort {
+export class HttpLinearIssueDeletionAdapter {
   readonly #apiKey: string | undefined;
 
   constructor(
-    @InjectInfoLogger(HttpLinearIssueDeletionAdapter.name)
+    @InjectPinoLogger(HttpLinearIssueDeletionAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {
     this.#apiKey = configService.get<string>('LINEAR_API_KEY') || undefined;
   }
 
+  /**
+   * Never throws: the account is already gone when this runs.
+   * An unconfirmed issue that Linear does not know is not a failure.
+   */
   async deleteIssues(
     issues: LinearIssueReference[],
   ): Promise<LinearIssueDeletionResult> {

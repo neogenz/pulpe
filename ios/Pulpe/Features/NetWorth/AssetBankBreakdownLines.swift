@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the bank shows for an account that holds separated money, split as the comparison does:
-/// « Dont {nom} » for each held account, then « Pour ton budget », which is what saving records (PUL-388).
+/// « Dont {nom} » for each held account, then « Pour ton budget », which is what saving records.
 struct AssetBankBreakdownLines: View {
     let breakdown: AccountReconciliation.BankBreakdown
     let currency: SupportedCurrency

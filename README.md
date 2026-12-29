@@ -6,12 +6,12 @@
 
 **Tu sais ce qu'il te reste ? Pulpe, oui.**
 
-Planification budgétaire personnelle pour la Suisse, sur le web et iOS.
+Planification budgétaire personnelle pour la Suisse, sur le web et iOS, et sur Android en test fermé. En français, allemand, anglais et italien.
 
 [![Angular](https://img.shields.io/badge/Angular-22.0-dd0031?logo=angular&logoColor=white)](https://angular.dev)
 [![NestJS](https://img.shields.io/badge/NestJS-11.1-e0234e?logo=nestjs&logoColor=white)](https://nestjs.com)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e?logo=supabase&logoColor=white)](https://supabase.com)
-[![Bun](https://img.shields.io/badge/Bun-1.2-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
+[![Bun](https://img.shields.io/badge/Bun-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Zod](https://img.shields.io/badge/Zod-4-3068b7?logo=zod&logoColor=white)](https://zod.dev)
@@ -37,13 +37,14 @@ La stratégie produit et le vocabulaire de référence vivent dans [PRODUCT.md](
 | Web      | Angular 22, Signals, Material 22, Tailwind CSS v4 |
 | API      | NestJS 11, Bun, Supabase PostgreSQL/Auth/RLS      |
 | iOS      | SwiftUI, WidgetKit, iOS 18+                       |
-| Landing  | Next.js 16, React 19, static export               |
+| Android  | Expo, React Native (en test fermé)                |
+| Landing  | Next.js 16, React 19, prerendered                 |
 | Partagé  | TypeScript 6, Zod 4                               |
 | Monorepo | pnpm, Turborepo                                   |
 
 ## Démarrage local
 
-Prérequis : Node.js 24, pnpm 10, Bun 1.2, Docker et la CLI Supabase.
+Prérequis : Node.js 24, pnpm 10, Bun, Docker et la CLI Supabase.
 
 ```bash
 pnpm install
@@ -84,6 +85,7 @@ Les commandes ciblées et les contraintes critiques sont dans [AGENTS.md](AGENTS
 | [frontend](frontend/README.md)         | Application web Angular                      |
 | [backend-nest](backend-nest/README.md) | API NestJS et projet Supabase                |
 | [ios](ios/README.md)                   | Application SwiftUI et widget                |
+| [android](android/README.md)           | Application Android (Expo), en test fermé    |
 | [landing](landing/README.md)           | Site marketing Next.js                       |
 | [shared](shared/README.md)             | Contrats Zod et formules partagées           |
 | [aidd_docs](aidd_docs/README.md)       | Mémoire, spécifications et plans d'exécution |

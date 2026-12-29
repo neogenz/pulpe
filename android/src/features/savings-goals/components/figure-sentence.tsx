@@ -1,6 +1,5 @@
-import { Text } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { splitTagged, stripTags } from "@/core/ui/tagged-text";
 import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
 
@@ -16,13 +15,13 @@ export function FigureSentence({
   children,
   size = "caption",
 }: FigureSentenceProps) {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const base = size === "caption" ? CAPTION : BODY;
 
   return (
     <Text
       accessibilityLabel={stripTags(children)}
-      style={[base, TABULAR_DIGITS, { color: hero.support }]}
+      style={[base, TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
     >
       {splitTagged(children).map(({ tag, text }, index) =>
         tag === null ? (
@@ -34,7 +33,7 @@ export function FigureSentence({
               size === "caption"
                 ? BRAND_TYPE.legendFigure
                 : BRAND_TYPE.bodyFigure,
-              { color: hero.ink },
+              { color: theme.colors.onSurface },
             ]}
           >
             {text}

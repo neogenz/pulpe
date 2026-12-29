@@ -9,15 +9,7 @@ import { ApiError } from "@/core/api/api-error";
 const mockChangeVaultPin = jest.fn();
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticCommit: jest.fn(),
-  hapticFailure: jest.fn(),
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/vault/vault-store", () => ({
   changeVaultPin: (current: string, next: string) =>
     mockChangeVaultPin(current, next),

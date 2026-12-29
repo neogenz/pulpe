@@ -56,7 +56,7 @@ protocol PinEncryptionRecovery: PinEncryptionValidation {
 /// Extended encryption operations for PIN change flow.
 protocol PinEncryptionChangePin: PinEncryptionValidation {
     /// Changes the PIN by re-encrypting all data with a new client key.
-    /// Returns the new recovery key and key check.
+    /// Returns the new recovery key.
     func changePin(oldClientKeyHex: String, newClientKeyHex: String) async throws -> ChangePinResponse
 }
 

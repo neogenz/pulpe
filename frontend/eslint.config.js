@@ -132,20 +132,9 @@ module.exports = tseslint.config(
           baseCapture: ["app"],
         },
         {
-          type: "lib-api",
-          mode: "file",
-          pattern: "projects/**/src/public-api.ts",
-          capture: ["lib"],
-        },
-        {
-          type: "lib",
-          pattern: "projects/**/src/lib",
-          capture: ["lib"],
-        },
-        {
           type: "test-config",
           mode: "file",
-          pattern: ["vitest.config.ts", "projects/**/test-setup.ts"],
+          pattern: "projects/**/test-{setup,providers}.ts",
         },
         {
           type: "e2e-config",
@@ -185,7 +174,6 @@ module.exports = tseslint.config(
       ...angular.configs.templateRecommended,
       ...angular.configs.templateAccessibility,
     ],
-    rules: {},
   },
   {
     files: ["**/*.ts"],
@@ -219,7 +207,7 @@ module.exports = tseslint.config(
             {
               from: { type: "core" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["core", "env"],
@@ -231,7 +219,7 @@ module.exports = tseslint.config(
             {
               from: { type: "ui" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["ui", "env"],
@@ -243,7 +231,7 @@ module.exports = tseslint.config(
             {
               from: { type: "layout" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["core", "ui", "layout", "pattern", "env"],
@@ -255,7 +243,7 @@ module.exports = tseslint.config(
             {
               from: { type: "app" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: [
@@ -276,7 +264,7 @@ module.exports = tseslint.config(
             {
               from: { type: "pattern" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["core", "ui", "env"],
@@ -288,7 +276,7 @@ module.exports = tseslint.config(
             {
               from: { type: "feature" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["core", "ui", "pattern", "env"],
@@ -309,7 +297,7 @@ module.exports = tseslint.config(
             {
               from: { type: "feature-routes" },
               allow: [
-                { to: { type: ["shared", "lib-api"] } },
+                { to: { type: "shared" } },
                 {
                   to: {
                     type: ["core", "env"],
@@ -337,54 +325,30 @@ module.exports = tseslint.config(
               ],
             },
             {
-              from: { type: "lib-api" },
-              allow: [
-                {
-                  to: {
-                    type: "lib",
-                    captured: { lib: "{{ from.captured.lib }}" },
-                  },
-                },
-              ],
-            },
-            {
-              from: { type: "lib" },
-              allow: [
-                {
-                  to: {
-                    type: "lib",
-                    captured: { lib: "{{ from.captured.lib }}" },
-                  },
-                },
-              ],
-            },
-            {
               from: { type: "test-config" },
               // `testing` for the stubs the suite needs installed before any
               // spec runs — the pinned browser language, whose only other home
               // would be a copy of itself inside test-setup.ts.
-              allow: [{ to: { type: ["lib-api", "testing"] } }],
-            },
-            {
-              from: { type: "e2e-config" },
-              allow: [{ to: { type: "lib-api" } }],
+              // `core` for the Logger that the common providers replace.
+              allow: [{ to: { type: ["testing", "core"] } }],
             },
             {
               from: { type: "e2e" },
-              allow: [{ to: { type: ["e2e", "lib-api", "shared"] } }],
+              allow: [{ to: { type: ["e2e", "shared"] } }],
             },
             {
               from: { type: "testing" },
-              allow: [{ to: { type: "shared" } }],
+              // `core` for the configuration that `api-testing.ts` replaces.
+              allow: [{ to: { type: ["shared", "core"] } }],
             },
             {
               from: { type: "script" },
-              allow: [{ to: { type: ["shared", "core", "lib-api"] } }],
+              allow: [{ to: { type: ["shared", "core"] } }],
             },
             {
               from: { type: "test-spec" },
               allow: [
-                { to: { type: ["shared", "lib-api", "testing"] } },
+                { to: { type: ["shared", "testing"] } },
                 // e2e *.spec.ts files also classify as `test-spec`; they import
                 // their fixtures/helpers (type `e2e`). Permit it here rather than
                 // re-typing e2e specs (which destabilises unit-spec matching).

@@ -1,38 +1,28 @@
-import type { Asset, BudgetLine } from "pulpe-shared";
+import {
+  type AccountRow,
+  type Asset,
+  type BudgetLine,
+  planAccountLinks,
+} from "pulpe-shared";
+
+import { element } from "@/core/testing/net-worth-accounts";
 
 import {
   addableGroups,
-  type AccountRow,
   assetRow,
   freeAccountsToRemember,
   freeRow,
-  isEmptyPlan,
   nextRowId,
-  planAccountLinks,
   restoreRows,
   seedRows,
-  summarizeRows,
 } from "./reconcile-account-links";
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 
-function asset(id: string, overrides: Partial<Asset> = {}): Asset {
-  return {
-    id,
+const asset = (id: string, overrides: Partial<Asset> = {}) =>
+  element(id, `Compte ${id}`, "own", 100, {
     categoryId: "type",
-    name: `Compte ${id}`,
-    currency: "CHF",
-    direction: "own",
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
-    latestValue: 100,
-    recordedValue: 100,
-    latestRecordedAt: "2026-11-01T10:00:00.000Z",
-    convertedValue: 100,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
 function row(changes: Partial<AccountRow>): AccountRow {
   return { ...freeRow(0, "own"), ...changes };
@@ -63,76 +53,6 @@ describe("seedRows", () => {
 
   it("never reuses an id", () => {
     expect(nextRowId(seedRows([FOLLOWED, CARD], []))).toBe(2);
-  });
-});
-
-describe("summarizeRows", () => {
-  it("counts a « Je dois » row against me, whatever sign was typed", () => {
-    const summary = summarizeRows([
-      row({ amountText: "3000" }),
-      row({ id: 1, amountText: "1000" }),
-      row({ id: 2, side: "owe", amountText: "800" }),
-      row({ id: 3, side: "owe", amountText: "-50" }),
-    ]);
-    expect(summary).toEqual({
-      totalCents: 400_000 - 85_000,
-      haveCents: 400_000,
-      oweCents: 85_000,
-      hasOwe: true,
-    });
-  });
-
-  it.each(["800", "-800"])(
-    "gives 2200 for 3000 « J'ai » and %s « Je dois »",
-    (owed) => {
-      const summary = summarizeRows([
-        row({ amountText: "3000" }),
-        row({ id: 1, side: "owe", amountText: owed }),
-      ]);
-      expect(summary.totalCents).toBe(220_000);
-      expect(summary.oweCents).toBe(80_000);
-    },
-  );
-
-  it("keeps the sign of a « J'ai » row: an overdraft", () => {
-    expect(summarizeRows([row({ amountText: "-80" })]).totalCents).toBe(-8000);
-  });
-
-  it("withholds the total until something is typed and every amount reads", () => {
-    expect(summarizeRows([row({})]).totalCents).toBeNull();
-    expect(
-      summarizeRows([row({ amountText: "5" }), row({ amountText: "12ab" })])
-        .totalCents,
-    ).toBeNull();
-    expect(summarizeRows([row({})]).hasOwe).toBe(false);
-  });
-});
-
-describe("planAccountLinks", () => {
-  it("writes nothing for free rows", () => {
-    expect(
-      isEmptyPlan(
-        planAccountLinks([row({ label: "Neon", amountText: "10" })], []),
-      ),
-    ).toBe(true);
-  });
-
-  it("links new items, unlinks dropped ones, and plans no balance (CA9)", () => {
-    const plan = planAccountLinks(
-      [
-        { ...assetRow(0, IDLE), amountText: "-80,5" },
-        { ...assetRow(1, IDLE), amountText: "1" },
-        { ...assetRow(2, CARD), amountText: "800" },
-      ],
-      [FOLLOWED, IDLE, CARD],
-    );
-    expect(plan).toStrictEqual({ links: ["b"], unlinks: ["a"] });
-  });
-
-  it("keeps a followed account with no balance typed, so nothing is written", () => {
-    expect(
-      isEmptyPlan(planAccountLinks(seedRows([FOLLOWED], []), [FOLLOWED])),
-    ).toBe(true);
   });
 });
 
@@ -189,7 +109,7 @@ describe("restoreRows", () => {
       account: { kind: "free" },
     });
     // Nothing is left to follow on the gone item.
-    expect(planAccountLinks(rows, linked.assets)).toEqual({
+    expect(planAccountLinks(rows, [FOLLOWED.id])).toEqual({
       links: [],
       unlinks: [],
     });

@@ -120,9 +120,9 @@ struct BudgetDetailSheetContent: View {
         )
     }
 
-    /// Anchors the spread on the OPENED budget's period, not the device month
-    /// (PUL-17); the income toggle reroutes to the withdrawal preview via the same
-    /// `.sheet(item:)` slot (PUL-292).
+    /// Anchors the spread on the OPENED budget's period, not the device month;
+    /// the income toggle reroutes to the withdrawal preview via the same
+    /// `.sheet(item:)` slot.
     @ViewBuilder
     private func addBudgetLineSheet(kind: TransactionKind) -> some View {
         let openBudget = coordinator.dataStore.budget
@@ -146,7 +146,7 @@ struct BudgetDetailSheetContent: View {
     }
 
     /// The OPENED budget's period bounds which savings goals the line may be
-    /// tagged to (PUL-313) — a goal whose deadline precedes it is refused
+    /// tagged to — a goal whose deadline precedes it is refused
     /// server-side, so the picker disables it instead of offering the 422.
     @ViewBuilder
     private func editBudgetLineSheet(for line: BudgetLine) -> some View {

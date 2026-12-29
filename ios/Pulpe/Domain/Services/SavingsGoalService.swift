@@ -26,7 +26,7 @@ extension SavingsGoalServicing {
     }
 }
 
-/// Service for savings-goal API operations (PUL-12). The backend wraps responses
+/// Service for savings-goal API operations. The backend wraps responses
 /// in `{ success, data }`; `APIClient` unwraps that automatically.
 actor SavingsGoalService: SavingsGoalServicing {
     static let shared = SavingsGoalService()
@@ -45,19 +45,19 @@ actor SavingsGoalService: SavingsGoalServicing {
         try await apiClient.request(.savingsGoal(id: id), method: .get)
     }
 
-    /// Fetches the derived progression (PUL-8). The backend computes every figure.
+    /// Fetches the derived progression. The backend computes every figure.
     func getProgress(id: String) async throws -> SavingsGoalProgress {
         try await apiClient.request(.savingsGoalProgress(id: id), method: .get)
     }
 
-    /// Applies an edited plan (PUL-12+, `docs/SAVINGS.md` §10.4). Pessimistic,
+    /// Applies an edited plan (`docs/SAVINGS.md` §10.4). Pessimistic,
     /// atomic write; the backend re-encrypts amounts, recalculates touched budgets
     /// and returns the decrypted lines. Idempotent by construction (UPDATE-by-value).
     func applyPlan(id: String, _ payload: SavingsGoalPlanApply) async throws -> SavingsGoalPlanApplyResult {
         try await apiClient.request(.savingsGoalPlanApply(id: id), body: payload, method: .post)
     }
 
-    /// Advisory candidates at generation stop (PUL-285 CA5): linked, unchecked,
+    /// Advisory candidates at generation stop: linked, unchecked,
     /// non-manually-adjusted lines of the current payDay cycle and beyond.
     func getFutureLines(id: String, targetDate: String?) async throws -> [SavingsGoalFutureLine] {
         try await apiClient.request(
@@ -66,7 +66,7 @@ actor SavingsGoalService: SavingsGoalServicing {
         )
     }
 
-    /// Applies the explicit freeze/remove decision (PUL-285 CA8). Atomic —
+    /// Applies the explicit freeze/remove decision. Atomic —
     /// any ineligible line refuses the whole batch server-side.
     func applyGenerationStop(
         id: String,
@@ -83,7 +83,7 @@ actor SavingsGoalService: SavingsGoalServicing {
         try await apiClient.requestVoid(.savingsGoalDeletion(id: id), body: command, method: .post)
     }
 
-    /// Goals that can fund an income right now (PUL-329). The server filters on the
+    /// Goals that can fund an income right now. The server filters on the
     /// confirmed balance, so an empty array means "nothing available", not "no goal".
     func getWithdrawalOptions() async throws -> [SavingsGoalWithdrawalOption] {
         try await apiClient.request(.savingsGoalWithdrawalOptions, method: .get)

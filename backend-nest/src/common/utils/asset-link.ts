@@ -1,6 +1,10 @@
 import type { TransactionKind } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
+import { isRaised } from './postgres-conflict';
 
 /**
  * Update path — `undefined` = leave the link untouched. A kind change without a
@@ -19,9 +23,9 @@ export function assetIdPatchForKind(
 }
 
 /**
- * Create path (PUL-378, CA32): an account sent by the client wins, `null`
+ * Create path: an account sent by the client wins, `null`
  * included; absent, the default account applies, unless it is the asset the
- * line already feeds, draws from or repays (CA45, the CHECK would refuse it).
+ * line already feeds, draws from or repays (the CHECK would refuse it).
  * The default is read only when it may apply.
  */
 export async function accountIdForCreate(
@@ -35,28 +39,18 @@ export async function accountIdForCreate(
 }
 
 /**
- * Exact messages RAISEd (P0001) by the `enforce_asset_line_link` trigger
- * (migration 20261103130000): an `asset_id` that isn't an asset of the line's
- * owner (stale picker or foreign asset), then a debt linked to a line that is
- * not an expense.
+ * Exact messages RAISEd (P0001) by the `enforce_asset_line_link` trigger: an
+ * `asset_id` that isn't an asset of the line's owner (stale picker or foreign
+ * asset), then a debt linked to a line that is not an expense.
  */
 const ASSET_LINK_DENIED_MESSAGE = 'Asset access denied';
 const ASSET_LINK_DIRECTION_MESSAGE =
   'Asset direction does not match the line kind';
 
-function isP0001With(error: unknown, text: string): boolean {
-  const { code, message } = (error ?? {}) as {
-    code?: string;
-    message?: string;
-  };
-  return code === 'P0001' && Boolean(message?.includes(text));
-}
-
 /**
- * Refusals of the account link (migration 20261125120000): the
- * `enforce_account_link` trigger RAISEs this message for an account that isn't
- * the owner's, and the `*_account_not_asset` CHECKs refuse the same asset as
- * account and as `asset_id` (CA25).
+ * Refusals of the account link: the `enforce_account_link` trigger RAISEs this
+ * message for an account that isn't the owner's, and the `*_account_not_asset`
+ * CHECKs refuse the same asset as account and as `asset_id`.
  */
 const ACCOUNT_LINK_DENIED_MESSAGE = 'Account access denied';
 const ACCOUNT_NOT_ASSET_CONSTRAINT = '_account_not_asset';
@@ -68,28 +62,23 @@ const ACCOUNT_NOT_ASSET_CONSTRAINT = '_account_not_asset';
  */
 export function throwIfAccountLinkRefused(
   error: unknown,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
-  if (isP0001With(error, ACCOUNT_LINK_DENIED_MESSAGE)) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-      undefined,
-      loggingContext,
-      { cause: error ?? undefined },
-    );
+  if (isRaised(error, ACCOUNT_LINK_DENIED_MESSAGE)) {
+    throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
   const { code, message } = (error ?? {}) as {
     code?: string;
     message?: string;
   };
   if (code === '23514' && message?.includes(ACCOUNT_NOT_ASSET_CONSTRAINT)) {
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      error,
+      loggingContext,
       {
         rule: 'the account cannot be the asset the line feeds, draws from or repays',
       },
-      loggingContext,
-      { cause: error },
     );
   }
 }
@@ -103,25 +92,20 @@ export function throwIfAccountLinkRefused(
  */
 export function throwIfAssetLinkRefused(
   error: unknown,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   throwIfAccountLinkRefused(error, loggingContext);
-  if (isP0001With(error, ASSET_LINK_DENIED_MESSAGE)) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-      undefined,
-      loggingContext,
-      { cause: error ?? undefined },
-    );
+  if (isRaised(error, ASSET_LINK_DENIED_MESSAGE)) {
+    throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
-  if (isP0001With(error, ASSET_LINK_DIRECTION_MESSAGE)) {
-    throw new BusinessException(
+  if (isRaised(error, ASSET_LINK_DIRECTION_MESSAGE)) {
+    throw queryFailed(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      error,
+      loggingContext,
       {
         rule: 'a debt links to an expense only',
       },
-      loggingContext,
-      { cause: error ?? undefined },
     );
   }
 }

@@ -21,7 +21,7 @@ final class BudgetDataStore {
     // MARK: - Source state
 
     private(set) var budget: Budget?
-    /// The month as stored, both sides of the budget (PUL-389). Writes find their row here.
+    /// The month as stored, both sides of the budget. Writes find their row here.
     private(set) var month = MonthMovements()
     private(set) var allBudgets: [BudgetSparse] = []
     private(set) var previousBudgetId: String?
@@ -29,11 +29,12 @@ final class BudgetDataStore {
 
     // MARK: - Caches
 
-    @ObservationIgnored private var sortedBudgetsCache: [BudgetSparse] = []
+    /// Observed: the month menu reads it through `pagerMonths`.
+    private var sortedBudgetsCache: [BudgetSparse] = []
     @ObservationIgnored private var cachedMetrics: BudgetFormulas.Metrics?
     @ObservationIgnored private var cachedRealizedMetrics: BudgetFormulas.RealizedMetrics?
 
-    // MARK: - Optimistic-mutation generation (PUL-257)
+    // MARK: - Optimistic-mutation generation
 
     /// Monotonic counter bumped by every optimistic LOCAL source-state mutation
     /// (and by `prepareNavigation`). A reload captures this BEFORE its network
@@ -66,9 +67,6 @@ final class BudgetDataStore {
 
     // MARK: - Read-only derivations
 
-    var hasPreviousBudget: Bool { previousBudgetId != nil }
-    var hasNextBudget: Bool { nextBudgetId != nil }
-
     /// Pre-sorted, null-safe view of `allBudgets` shared by `pagerMonths` and
     /// `updateAdjacentBudgets`. Recomputed only when `allBudgets` changes —
     /// avoids re-sorting on every body re-eval of the sticky pager.
@@ -88,8 +86,7 @@ final class BudgetDataStore {
         )
     }
 
-    /// Lazy realized metrics — computed on first access and cached.
-    /// Invalidate via `invalidateRealizedMetrics()` after mutations.
+    /// Cached by `recomputeMetrics()`; computed on first access while nothing is cached.
     var realizedMetrics: BudgetFormulas.RealizedMetrics {
         if let cached = cachedRealizedMetrics { return cached }
         let computed = BudgetFormulas.calculateRealizedMetrics(
@@ -108,32 +105,16 @@ final class BudgetDataStore {
         return (amount: rollover, previousBudgetId: budget.previousBudgetId)
     }
 
-    /// Localized month name of the rollover source budget (e.g. "mars"). Nil
-    /// if there is no rollover source or the previous budget hasn't been
-    /// loaded yet.
-    var previousBudgetMonth: String? {
-        guard let previousId = budget?.previousBudgetId,
-              let previous = allBudgets.first(where: { $0.id == previousId }),
-              let month = previous.month else {
-            return nil
-        }
-        return Formatters.monthNameInText(for: month)
-    }
-
     var displayBudgetLines: [BudgetLine] {
         BudgetFormulas.displayBudgetLines(base: budgetLines, budget: budget)
     }
 
     // MARK: - Mutations (called by coordinator only)
 
-    func setBudgetId(_ id: String) {
-        budgetId = id
-    }
-
     /// Apply fetched details to local state, recompute metrics, and update cache.
     /// Private: external callers must go through `applyDetails(_:ifGenerationMatches:)`
     /// so a reload can never bypass the staleness guard and silently revert an
-    /// optimistic mutation (PUL-257).
+    /// optimistic mutation.
     private func applyDetails(_ details: BudgetDetails) {
         budget = details.budget
         month = MonthMovements(
@@ -173,7 +154,7 @@ final class BudgetDataStore {
     }
 
     /// Callers capture `mutationGeneration` before their fetch: a snapshot older than a local
-    /// mutation is dropped, `false`, or it would silently revert it (PUL-257). Its report still
+    /// mutation is dropped, `false`, or it would silently revert it. Its report still
     /// counts: the months before set it, never a tap on this one.
     @discardableResult
     func applyDetails(_ details: BudgetDetails, ifGenerationMatches generation: Int) -> Bool {
@@ -210,7 +191,7 @@ final class BudgetDataStore {
             cachedRealizedMetrics = nil
         }
         // Swapping the budget invalidates any in-flight reload of the previous
-        // month — bump so its stale snapshot is dropped on arrival (PUL-257).
+        // month — bump so its stale snapshot is dropped on arrival.
         bumpGeneration()
     }
 
@@ -251,11 +232,6 @@ final class BudgetDataStore {
         bumpGeneration()
     }
 
-    func setBudget(_ value: Budget?) {
-        budget = value
-        bumpGeneration()
-    }
-
     // MARK: - Cache + metric helpers
 
     func recomputeMetrics() {
@@ -272,19 +248,16 @@ final class BudgetDataStore {
         )
     }
 
-    func invalidateRealizedMetrics() {
-        cachedRealizedMetrics = nil
-    }
-
     /// Fired by every `syncCache()` and once the server has moved a row to the next month. Lets
-    /// the coordinator invalidate app-scoped stores without this layer knowing them (PUL-270).
+    /// the coordinator invalidate app-scoped stores without this layer knowing them.
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
     /// The budget list's last invalidation this month caused itself.
     @ObservationIgnored var ownInvalidation: Int?
 
-    /// Sync current in-memory state to the detail cache so popping back and
-    /// re-entering doesn't flash stale data after an optimistic mutation.
+    /// Every row change ends here: recompute the totals, then sync the month to the detail cache
+    /// so popping back and re-entering doesn't flash stale data after an optimistic mutation.
     func syncCache() {
+        recomputeMetrics()
         guard let budget else { return }
         cache.store(
             budgetId: budgetId, budget: budget, budgetLines: budgetLines, transactions: transactions,
@@ -303,15 +276,9 @@ final class BudgetDataStore {
     /// Wipe EVERY budget's detail cache. Used after a cross-month spread, which
     /// restructures N budgets this store doesn't own — each must refetch the
     /// server-authoritative state. Keeps the cache singleton behind the store so
-    /// the coordinator never reaches `BudgetDetailCache.shared` directly (Rule 11).
+    /// the coordinator never reaches `BudgetDetailCache.shared` directly.
     func invalidateAllCache() {
         cache.invalidateAll()
-    }
-
-    /// Drop the current budget id from the cache. Used when prefetched data
-    /// is known stale (e.g. after a server reload error path).
-    func clearCacheBudgetEntry() {
-        cache.invalidate(budgetId: budgetId)
     }
 
     // MARK: - Private helpers

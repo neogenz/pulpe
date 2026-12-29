@@ -9,7 +9,7 @@ final class GoalPlanSimulatorViewModel {
     private let baseline: [SavingsGoalPlanMonth]
     private let targetAmount: Decimal?
     private let confirmedAmount: Decimal
-    private let initialAmount: Decimal // PUL-293 seed for every simulate/redistribute call below
+    private let initialAmount: Decimal // seeds every simulate/redistribute call below
     private let service: any SavingsGoalServicing
 
     /// Deadline period for the early/on-time verdict — refined once payDay lands.
@@ -162,7 +162,8 @@ final class GoalPlanSimulatorViewModel {
         let result = redistributePreview
         guard result.isDistributable else { return }
         let redistributed = Dictionary(uniqueKeysWithValues: result.adjustments.map { adjustment in
-            (adjustment.year * 12 + adjustment.month, adjustment.amount)
+            let period = BudgetPeriod(month: adjustment.month, year: adjustment.year)
+            return (BudgetPeriodCalculator.periodIndex(period), adjustment.amount)
         })
         overrides.merge(redistributed) { _, redistributedAmount in redistributedAmount }
         globalAmount = nil

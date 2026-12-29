@@ -288,7 +288,6 @@ jest.mock("react-native-paper", () => {
 });
 
 const baseProps = {
-  isVisible: true,
   onDismiss: jest.fn(),
   templateId: "template-1",
   currency: "CHF" as const,
@@ -595,7 +594,7 @@ it("captions what « Quand ? » means for the model's months", async () => {
   ).toBeTruthy();
 });
 
-describe("« Compte » (PUL-378)", () => {
+describe("« Compte »", () => {
   beforeEach(() => {
     mockAccounts = {
       isFlagOn: true,
@@ -604,7 +603,7 @@ describe("« Compte » (PUL-378)", () => {
     };
   });
 
-  it("CA1 lists the elements, and CA2 drops the field with the flag off", async () => {
+  it("lists the elements, and drops the field with the flag off", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await openAccounts(view);
     for (const name of ["Compte courant", "Revolut", "Livret", "Leasing"]) {
@@ -616,7 +615,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(off.queryByTestId("account-field")).toBeNull();
   });
 
-  it("CA2 sends no account with the flag off", async () => {
+  it("sends no account with the flag off", async () => {
     mockAccounts = { ...mockAccounts, isFlagOn: false };
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await editFields(view);
@@ -625,7 +624,7 @@ describe("« Compte » (PUL-378)", () => {
     expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("accountId");
   });
 
-  it("CA29 prefills the default account on a new line, CA3 sends null without one", async () => {
+  it("prefills the default account on a new line, and sends null without one", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await editFields(view);
@@ -642,7 +641,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("CA26 omits the account of an edit that does not touch it", async () => {
+  it("omits the account of an edit that does not touch it", async () => {
     const view = await render(
       <TemplateLineSheet
         {...baseProps}
@@ -657,7 +656,7 @@ describe("« Compte » (PUL-378)", () => {
     );
   });
 
-  it("CA22 sends the new account to the model, and to the budgets it propagates to", async () => {
+  it("sends the new account to the model, and to the budgets it propagates to", async () => {
     const line = { ...existingLine, accountId: REVOLUT } as TemplateLine;
     const view = await render(
       <TemplateLineSheet {...baseProps} line={line} propagationCount={3} />,
@@ -678,7 +677,7 @@ describe("« Compte » (PUL-378)", () => {
     );
   });
 
-  it("PUL-392 CA2 the « Compte » list does not offer the element the line already feeds", async () => {
+  it("the « Compte » list does not offer the element the line already feeds", async () => {
     const savings = {
       ...existingLine,
       kind: "saving",
@@ -694,7 +693,7 @@ describe("« Compte » (PUL-378)", () => {
   });
 });
 
-describe("Compte d'en face (PUL-392)", () => {
+describe("Compte d'en face", () => {
   const FIELD = "counterpart-field";
   type View = Awaited<ReturnType<typeof render>>;
   const pickCounterpart = async (view: View, id: string | null) => {
@@ -715,7 +714,7 @@ describe("Compte d'en face (PUL-392)", () => {
     };
   });
 
-  it("CA5 creates a Dépense paid into Compte commun with its assetId", async () => {
+  it("creates a Dépense paid into Compte commun with its assetId", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await editFields(view);
     await pickCounterpart(view, COMPTE_COMMUN);
@@ -727,7 +726,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA5 sends the counterpart to the model, and to the budgets it propagates to", async () => {
+  it("sends the counterpart to the model, and to the budgets it propagates to", async () => {
     const line = { ...existingLine, assetId: null } as TemplateLine;
     const view = await render(
       <TemplateLineSheet {...baseProps} line={line} propagationCount={3} />,
@@ -763,7 +762,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expectAccountLine(view, COMPTE_COMMUN, /4.000/, /4.100/);
   });
 
-  it("CA2 the flag off drops the field and the assetId from a creation", async () => {
+  it("the flag off drops the field and the assetId from a creation", async () => {
     mockAccounts = { ...mockAccounts, isFlagOn: false };
     const view = await render(<TemplateLineSheet {...baseProps} />);
     expect(view.queryByTestId(FIELD)).toBeNull();
@@ -772,7 +771,7 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
   });
 
-  it("CA9 keeps the counterpart from Dépense to Épargne", async () => {
+  it("keeps the counterpart from Dépense to Épargne", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
     await fireEvent.press(view.getByText("kind:saving"));
     await fireEvent.press(view.getByText("templates.lines.save"));
@@ -783,7 +782,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA14 an edit of the name alone sends no assetId", async () => {
+  it("an edit of the name alone sends no assetId", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
     await editFields(view, "Nouveau nom");
     await fireEvent.press(view.getByText("templates.lines.save"));
@@ -793,7 +792,7 @@ describe("Compte d'en face (PUL-392)", () => {
     );
   });
 
-  it("CA3 a separated « Compte » clears the counterpart it no longer offers", async () => {
+  it("a separated « Compte » clears the counterpart it no longer offers", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
     await fireEvent.press(view.getByTestId("account-field"));
     await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
@@ -805,7 +804,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA10 offers to make a separated Épargne an Expense", async () => {
+  it("offers to make a separated Épargne an Expense", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await fireEvent.press(view.getByText("kind:saving"));
     await editFields(view);
@@ -820,7 +819,7 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("PUL-396 names the « Compte » by the way the money goes", async () => {
+  it("names the « Compte » by the way the money goes", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
@@ -836,7 +835,7 @@ describe("Compte d'en face (PUL-392)", () => {
     ).toBeTruthy();
   });
 
-  it("PUL-396 says « hors budget » once a separated account is the « Compte »", async () => {
+  it("says « hors budget » once a separated account is the « Compte »", async () => {
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await editFields(view);
     expect(view.queryByText(/^budgets\.impact\.separatedNoteOther/)).toBeNull();
@@ -849,7 +848,7 @@ describe("Compte d'en face (PUL-392)", () => {
     ).toBeTruthy();
   });
 
-  it("PUL-392 CA2 the counterpart list never offers the « Compte »", async () => {
+  it("the counterpart list never offers the « Compte »", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await fireEvent.press(view.getByText("kind:saving"));

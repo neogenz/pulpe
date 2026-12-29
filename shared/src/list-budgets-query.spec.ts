@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { listBudgetsQuerySchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 describe('listBudgetsQuerySchema', () => {
   it('coerces a bounded sparse page', () => {
@@ -14,44 +15,27 @@ describe('listBudgetsQuerySchema', () => {
   });
 
   it.each([
-    { fields: 'month,year', offset: '-1', limit: '36' },
-    { fields: 'month,year', offset: '36' },
-  ])('rejects an invalid offset contract: %o', (query) => {
-    expect(listBudgetsQuerySchema.safeParse(query).success).toBe(false);
-  });
-
-  it.each([
-    { limit: '36' },
-    { limit: '36', offset: '72' },
-    { year: '2026' },
-    { fields: '', limit: '36' },
-  ])('rejects sparse-only modifiers without fields: %o', (query) => {
-    expect(listBudgetsQuerySchema.safeParse(query).success).toBe(false);
-  });
-
-  it('reports only the invalid fields error for empty fields', () => {
-    const result = listBudgetsQuerySchema.safeParse({
-      fields: '',
-      limit: '36',
-    });
-
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error.issues).toHaveLength(1);
-    expect(result.error.issues[0]?.path).toEqual(['fields']);
-  });
-
-  it('reports the first missing prerequisite for an offset', () => {
-    const result = listBudgetsQuerySchema.safeParse({ offset: '5' });
-
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error.issues).toEqual([
-      expect.objectContaining({
-        message: 'offset requires limit',
-        path: ['offset'],
-      }),
-    ]);
+    [{ fields: 'month,year', offset: '-1', limit: '36' }, ['offset too_small']],
+    [
+      { fields: 'month,year', offset: '36' },
+      ['offset custom offset requires limit'],
+    ],
+    [{ offset: '5' }, ['offset custom offset requires limit']],
+    [{ limit: '36' }, ['limit custom limit requires fields']],
+    [
+      { limit: '36', offset: '72' },
+      [
+        'limit custom limit requires fields',
+        'offset custom offset requires fields',
+      ],
+    ],
+    [{ year: '2026' }, ['year custom year requires fields']],
+    [
+      { fields: '', limit: '36' },
+      [expect.stringContaining('fields custom Invalid fields.')],
+    ],
+  ])('rejects %o', (query, reasons) => {
+    expect(refusals(listBudgetsQuerySchema, query)).toEqual(reasons);
   });
 
   it('keeps existing queries valid without pagination', () => {

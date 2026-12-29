@@ -1,11 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { form } from '@angular/forms/signals';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import {
   applyAmountValidators,
   CurrencyConverterService,
@@ -54,9 +51,6 @@ function configure({
   TestBed.configureTestingModule({
     imports: [AmountInput],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
     ],
@@ -74,7 +68,7 @@ function configure({
 
   const fixture = TestBed.createComponent(AmountInput);
   const component = fixture.componentInstance;
-  setTestInput(component.control, testForm);
+  fixture.componentRef.setInput('control', testForm);
   fixture.detectChanges();
 
   return { fixture, component, model, testForm, settings, converter };
@@ -93,26 +87,23 @@ describe('AmountInput', () => {
     expect(input.getAttribute('type')).toBe('number');
   });
 
-  it('exposes control as a required signal input', () => {
-    const { component } = configure({
-      userCurrency: 'CHF',
-      initialAmount: 42,
-    });
+  it('shows the amount of the control it is bound to', () => {
+    const { fixture } = configure({ userCurrency: 'CHF', initialAmount: 42 });
 
-    // Reading the bound control returns the FieldTree without throwing.
-    // Before the fix, the input accepted `undefined`, so consumers could
-    // accidentally render the component without a form binding.
-    expect(() => component.control()).not.toThrow();
-    expect(component.control().amount().value()).toBe(42);
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="amount-input-value"]')
+        .value,
+    ).toBe('42');
   });
 
   it('exposes required + min(0.01) errors via field state', () => {
-    const { fixture, model, testForm } = configure({
+    const { fixture, component, model, testForm } = configure({
       userCurrency: 'CHF',
     });
 
     expect(testForm.amount().value()).toBeNull();
     expect(testForm.amount().invalid()).toBe(true);
+    expect(component['amountErrorKey']()).toBe('form.amountRequired');
 
     model.update((m) => ({ ...m, amount: 0 }));
     fixture.detectChanges();
@@ -124,58 +115,45 @@ describe('AmountInput', () => {
         .errors()
         .some((e) => e.kind === 'min'),
     ).toBe(true);
+    expect(component['amountErrorKey']()).toBe('form.amountTooLow');
   });
 
-  it('shows currency picker in mode=create when preference is ON', () => {
-    const { component } = configure({
-      userCurrency: 'CHF',
-      showCurrencyPref: true,
-    });
+  it.each([
+    [true, 'when creating', { showCurrencyPref: true }, {}],
+    [
+      false,
+      'when creating with the preference off',
+      { showCurrencyPref: false },
+      {},
+    ],
+    [
+      true,
+      'when editing an amount typed in another currency',
+      {},
+      { mode: 'edit', originalCurrency: 'EUR' },
+    ],
+    [
+      false,
+      'when editing an amount typed in the user currency',
+      {},
+      { mode: 'edit', originalCurrency: 'CHF' },
+    ],
+  ])('offers the currency picker: %s %s', (isOffered, _, setup, inputs) => {
+    const { fixture, component } = configure({ userCurrency: 'CHF', ...setup });
 
-    expect(component['showSelector']()).toBe(true);
-  });
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
 
-  it('hides currency picker in mode=create when showCurrencySelector pref is OFF', () => {
-    const { component } = configure({
-      userCurrency: 'CHF',
-      showCurrencyPref: false,
-    });
-
-    expect(component['showSelector']()).toBe(false);
-  });
-
-  it('shows currency picker in mode=edit when originalCurrency differs from user currency', () => {
-    const { fixture, component } = configure({
-      userCurrency: 'CHF',
-    });
-
-    setTestInput(component.mode, 'edit');
-    setTestInput(component.originalCurrency, 'EUR');
-    fixture.detectChanges();
-
-    expect(component['showSelector']()).toBe(true);
-  });
-
-  it('hides currency picker in mode=edit when originalCurrency equals user currency', () => {
-    const { fixture, component } = configure({
-      userCurrency: 'CHF',
-    });
-
-    setTestInput(component.mode, 'edit');
-    setTestInput(component.originalCurrency, 'CHF');
-    fixture.detectChanges();
-
-    expect(component['showSelector']()).toBe(false);
+    expect(component['showSelector']()).toBe(isOffered);
   });
 
   it('reports pickerDisabled=true in mode=edit', () => {
-    const { fixture, component } = configure({
-      userCurrency: 'CHF',
-    });
+    const { fixture, component } = configure({ userCurrency: 'CHF' });
+    expect(component['pickerDisabled']()).toBe(false);
 
-    setTestInput(component.mode, 'edit');
-    setTestInput(component.originalCurrency, 'EUR');
-    fixture.detectChanges();
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.componentRef.setInput('originalCurrency', 'EUR');
 
     expect(component['pickerDisabled']()).toBe(true);
   });

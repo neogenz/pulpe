@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { BudgetFormulas, type SupportedCurrency } from "pulpe-shared";
+import { addMonths, BudgetFormulas } from "pulpe-shared";
 import { useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
@@ -16,17 +16,13 @@ import { splitTagged } from "@/core/ui/tagged-text";
 
 import { useTags } from "@/features/tags/tag-queries";
 import { tagSummary } from "@/features/tags/tag-selection";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatAmount } from "@/core/ui/amount-format";
 import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import {
-  useFinancialColors,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -37,20 +33,16 @@ import {
   usePendingCheck,
   useToggleCheck,
 } from "@/features/budgets/toggle-check-mutation";
+import { selectBudgetIdForPeriod } from "@/features/current-month/current-month-view-model";
 import { monthOf } from "@/features/budget-details/month-impact";
 import { isOverrun } from "@/features/budget-details/budget-details-selectors";
-import {
-  hasBudgetForPeriod,
-  isPostponeEligible,
-  postponeTargetPeriod,
-} from "@/features/budget-details/postpone-gate";
+import { isPostponeEligible } from "@/features/budget-details/postpone-gate";
 import { TransactionRow } from "@/features/budget-details/components/transaction-row";
 import {
   BudgetLineDetailOverlays,
   type BudgetLineDetailOverlaysHandle,
 } from "@/features/budget-details/components/budget-line-detail-overlays";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 const PERCENT = 100;
 const PROGRESS_HEIGHT = 8;
 
@@ -60,21 +52,15 @@ const PROGRESS_HEIGHT = 8;
  * no room to.
  */
 export default function BudgetLineDetailScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const { id, lineId } = useLocalSearchParams<{ id: string; lineId: string }>();
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const financial = useFinancialColors();
-  const hero = useHeroColors();
   const v2 = useV2Colors();
   const settings = useUserSettings();
   const details = useBudgetDetails(id);
   const targetPeriods = useBudgetPeriods(
-    details.data === undefined
-      ? null
-      : postponeTargetPeriod(details.data.budget).year,
+    details.data === undefined ? null : addMonths(details.data.budget, 1).year,
   );
   const tags = useTags();
   const toggle = useToggleCheck(id);
@@ -87,9 +73,7 @@ export default function BudgetLineDetailScreen() {
 
   if (details.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.centered}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} />
       </View>
     );
@@ -100,9 +84,7 @@ export default function BudgetLineDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.centered}>
         <InlineQueryError
           message={t("budgets.actions.line.loadError")}
           onRetry={() =>
@@ -136,19 +118,18 @@ export default function BudgetLineDetailScreen() {
     (transaction) => transaction.budgetLineId === lineId,
   );
   const consumption = BudgetFormulas.calculateConsumption(line, transactions);
-  const postponeTarget = postponeTargetPeriod({
-    year: budget.year,
-    month: budget.month,
-  });
+  const postponeTarget = addMonths(budget, 1);
   // Only claim the month is missing once the period lookup has answered:
   // pending, the entry stays live and a real failure still speaks for itself.
   const isPostponeTargetMissing =
     targetPeriods.isSuccess &&
-    !hasBudgetForPeriod(targetPeriods.data, postponeTarget);
+    selectBudgetIdForPeriod(targetPeriods.data, postponeTarget) === null;
   // Nothing went through yet: the figure is what was planned, highlighted like the month's.
   const isUntouched = consumption.allocated === 0;
   const isOverrunLine = line.kind === "expense" && consumption.available < 0;
-  const barColor = isOverrunLine ? financial.overBudget : hero.ink;
+  const barColor = isOverrunLine
+    ? financial.overBudget
+    : theme.colors.onSurface;
   // The board's caption says what the figure counts: spent, for an expense.
   const caption = isUntouched
     ? t(`budgets.actions.line.untouched.${line.kind}`)
@@ -176,7 +157,7 @@ export default function BudgetLineDetailScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={line.name}
         caption={`${t(`vocabulary.kind.${line.kind}`)} · ${recurrenceLabel(t, line.recurrence).toLocaleLowerCase(locale)}`}
@@ -194,7 +175,10 @@ export default function BudgetLineDetailScreen() {
             size="balance"
             isHighlighted={isUntouched}
           />
-          <Text variant="bodyMedium" style={{ color: hero.support }}>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {caption}
           </Text>
           <View
@@ -221,7 +205,7 @@ export default function BudgetLineDetailScreen() {
           {isOverrunLine && (
             <Text
               variant="bodyLarge"
-              style={[styles.overrun, { color: hero.ink }]}
+              style={[styles.overrun, { color: theme.colors.onSurface }]}
             >
               {separatedName !== undefined
                 ? t("budgets.actions.line.overrunSeparated", {
@@ -256,7 +240,10 @@ export default function BudgetLineDetailScreen() {
             </Text>
           )}
           {!isUntouched && consumption.available > 0 && (
-            <Text variant="bodyMedium" style={{ color: hero.support }}>
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
               {t("budgets.detail.row.remaining", {
                 amount: formatAmount(consumption.available, currency),
               })}

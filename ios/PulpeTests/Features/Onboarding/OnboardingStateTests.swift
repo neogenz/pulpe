@@ -17,7 +17,7 @@ struct OnboardingStateTests {
 
     /// Combined charge + saving suggestions for tests that exercise toggle/identity
     /// behaviour independent of currency. Uses `.chf` as the canonical reference —
-    /// saving labels differ by currency (PUL-119) but UUID + amount (the only things
+    /// saving labels differ by currency but UUID + amount (the only things
     /// these tests assert on) are identical across variants.
     private static let allSuggestions: [OnboardingTransaction] =
         OnboardingState.chargeSuggestions + OnboardingState.savingSuggestions(for: .chf)
@@ -68,86 +68,60 @@ struct OnboardingStateTests {
         #expect(properties["resumed_at_step"] as? String == "charges")
     }
 
-    // MARK: - canProceed: Required Steps
+    // MARK: - Step rules
 
     @Test
-    func canProceed_welcomeStep_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .welcome))
-    }
-
-    @Test
-    func canProceed_firstName_falseWhenEmpty() {
+    func isFirstNameValid_falseWhenEmpty() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = ""
-        #expect(!state.canProceed(from: .firstName))
+        #expect(!state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_firstName_falseWhenWhitespaceOnly() {
+    func isFirstNameValid_falseWhenWhitespaceOnly() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = "   "
-        #expect(!state.canProceed(from: .firstName))
+        #expect(!state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_firstName_trueWhenValid() {
+    func isFirstNameValid_trueWhenValid() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.firstName = "Max"
-        #expect(state.canProceed(from: .firstName))
+        #expect(state.isFirstNameValid)
     }
 
     @Test
-    func canProceed_income_falseWhenNil() {
+    func isIncomeValid_falseWhenNil() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = nil
-        #expect(!state.canProceed(from: .income))
+        #expect(!state.isIncomeValid)
     }
 
     @Test
-    func canProceed_income_falseWhenZero() {
+    func isIncomeValid_falseWhenZero() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = 0
-        #expect(!state.canProceed(from: .income))
+        #expect(!state.isIncomeValid)
     }
 
     @Test
-    func canProceed_income_trueWhenPositive() {
+    func isIncomeValid_trueWhenPositive() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
 
         state.monthlyIncome = 3000
-        #expect(state.canProceed(from: .income))
-    }
-
-    // MARK: - canProceed: Optional Steps
-
-    @Test
-    func canProceed_charges_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .charges))
-    }
-
-    @Test
-    func canProceed_savings_alwaysTrue() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        #expect(state.canProceed(from: .savings))
+        #expect(state.isIncomeValid)
     }
 
     // MARK: - Navigation: Forward Blocked When Invalid
@@ -334,36 +308,6 @@ struct OnboardingStateTests {
         #expect(state.availableToSpend == -1500)
     }
 
-    // MARK: - Progress
-
-    @Test
-    func progressPercentage_welcomeIsZero() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        state.currentStep = .welcome
-        #expect(state.progressPercentage == 0)
-    }
-
-    @Test
-    func progressPercentage_budgetPreviewIs100() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        state.currentStep = .budgetPreview
-        #expect(state.progressPercentage == 100)
-    }
-
-    @Test
-    func progressPercentage_increasesMonotonically() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-        var previousPercentage: Double = -1
-        for step in OnboardingStep.allCases {
-            state.currentStep = step
-            #expect(state.progressPercentage >= previousPercentage)
-            previousPercentage = state.progressPercentage
-        }
-    }
-
     // MARK: - Persistence
 
     @Test
@@ -487,13 +431,13 @@ struct OnboardingStateTests {
     }
 
     @Test
-    func clearStorage_removesPersistedData() {
+    func clearPersistedData_removesTheDraft() {
         let state = makeSUT()
         defer { OnboardingState.clearPersistedData() }
         state.firstName = "Marie"
         state.currentStep = .charges
         state.saveToStorage()
-        state.clearStorage()
+        OnboardingState.clearPersistedData()
 
         let restored = OnboardingState()
         #expect(restored.firstName.isEmpty)
@@ -616,45 +560,6 @@ struct OnboardingStateTests {
         #expect(template.customTransactions[0].expenseType == .fixed)
     }
 
-    @Test
-    func updateCustomTransactionAmount_updatesCorrectIndex() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        let tx1 = OnboardingTransaction(
-            amount: 50, type: .expense, name: "Spotify",
-            description: nil
-        )
-        let tx2 = OnboardingTransaction(
-            amount: 30, type: .saving, name: "Épargne",
-            description: nil
-        )
-        state.addCustomTransaction(tx1)
-        state.addCustomTransaction(tx2)
-        state.updateCustomTransactionAmount(at: 1, amount: 100)
-
-        #expect(state.customTransactions[0].amount == 50)
-        #expect(state.customTransactions[1].amount == 100)
-        #expect(state.customTransactions[1].name == "Épargne")
-        #expect(state.customTransactions[1].type == .saving)
-    }
-
-    @Test
-    func updateCustomTransactionAmount_outOfBounds_doesNothing() {
-        let state = makeSUT()
-        defer { OnboardingState.clearPersistedData() }
-
-        let tx = OnboardingTransaction(
-            amount: 50, type: .expense, name: "Spotify",
-            description: nil
-        )
-        state.addCustomTransaction(tx)
-        state.updateCustomTransactionAmount(at: 5, amount: 100)
-
-        #expect(state.customTransactions.count == 1)
-        #expect(state.customTransactions[0].amount == 50)
-    }
-
     // MARK: - Suggestion Toggle
 
     @Test
@@ -760,7 +665,7 @@ struct OnboardingStateTests {
         #expect(properties["suggestion_name"] as? String == sent)
     }
 
-    /// PUL-119: the retirement-pillar saving suggestion is labelled per currency —
+    /// The retirement-pillar saving suggestion is labelled per currency —
     /// Swiss users see "3e pilier", others "Épargne retraite". UUID + amount are
     /// identical so chip identity stays currency-agnostic (see `isKnownSuggestion`).
     @Test
@@ -798,14 +703,14 @@ struct OnboardingStateTests {
         }
     }
 
-    // MARK: - T1.1 Regression: toggle → edit amount → re-toggle does not duplicate
+    // MARK: - Regression: toggle → edit amount → re-toggle does not duplicate
 
     /// Reproduction sequence for the original duplicate-entry bug:
     ///   1. Toggle chip ON (suggestion appended at its static amount)
     ///   2. User opens the edit sheet on the row, mutates the amount via `replaceCustomTransaction`
     ///   3. Triple-match identity USED to fail because the amount changed → chip rendered as unselected
     ///   4. Re-tap appended a duplicate → `availableToSpend` inflated
-    /// After the fix, identity is `name + type` only, so the chip stays selected after edit
+    /// Identity is now the stable suggestion UUID, so the chip stays selected after edit
     /// and re-tap removes (not duplicates) the entry. Iterates over every suggestion to
     /// guarantee both expense and saving paths are covered.
     @Test
@@ -833,7 +738,7 @@ struct OnboardingStateTests {
             #expect(state.customTransactions.count == 1)
             #expect(state.customTransactions[0].amount == original.amount + 200)
 
-            // Chip stays selected — identity is (name, type) only.
+            // Chip stays selected — identity is by id, not amount.
             #expect(state.isSuggestionSelected(suggestion))
 
             // Re-toggle removes the entry — does NOT append a duplicate.
@@ -867,15 +772,15 @@ struct OnboardingStateTests {
         #expect(state.availableToSpend == 5000)
     }
 
-    // MARK: - M1 Regression: suggestion chip must not clobber manual rows
+    // MARK: - Regression: suggestion chip must not clobber manual rows
 
-    /// Reproduction sequence for the M1 name-collision bug:
+    /// Reproduction sequence for the name-collision bug:
     ///   1. User manually adds a row named exactly "Courses" (800 CHF)
     ///   2. Under the old `name + type` identity, the Courses chip silently
     ///      flipped to "selected" on the next render.
     ///   3. Tapping the chip called `toggleSuggestion` which matched by
     ///      `name + type` and removed the user's 800 CHF row.
-    /// After the M1 fix, identity is the stable suggestion UUID. Manual rows
+    /// Identity is now the stable suggestion UUID. Manual rows
     /// use a fresh `UUID()` and are immune to the chip's toggle.
     @Test
     func toggleSuggestion_doesNotClobberManualRowWithSameName() {
@@ -907,7 +812,7 @@ struct OnboardingStateTests {
         #expect(state.customTransactions.first?.amount == 800)
     }
 
-    // MARK: - H2 Regression: budget_preview completion is idempotent
+    // MARK: - Regression: budget_preview completion is idempotent
 
     @Test
     func nextStep_budgetPreview_analyticsGuardIsIdempotent_completionReArms() {
@@ -932,7 +837,7 @@ struct OnboardingStateTests {
         #expect(state.readyToComplete)
     }
 
-    // MARK: - H3 Regression: custom-tx UUIDs survive cold-start
+    // MARK: - Regression: custom-tx UUIDs survive cold-start
 
     @Test
     func saveAndLoad_preservesCustomTransactionIds() {
@@ -1052,7 +957,7 @@ struct OnboardingStateTests {
         #expect(state.currency == .eur)
     }
 
-    /// PUL-100 parity with the webapp `onCurrencyChange`: health insurance is a
+    /// Parity with the webapp `onCurrencyChange`: health insurance is a
     /// CHF-only onboarding line. Switching to EUR must drop any entered amount so
     /// a value typed in CHF can't silently leak into a French budget where the
     /// field is hidden.

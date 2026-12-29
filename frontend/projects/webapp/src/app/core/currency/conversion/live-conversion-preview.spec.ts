@@ -1,8 +1,4 @@
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Signal,
-} from '@angular/core';
+import { signal, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -44,7 +40,6 @@ describe('injectLiveConversionPreview', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: CurrencyConverterService, useValue: { fetchRate, convert } },
       ],
     });

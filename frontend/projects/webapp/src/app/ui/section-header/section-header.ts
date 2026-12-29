@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'pulpe-section-header',
   imports: [MatIconModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // Below 360px the action takes its own line: a title and a 161px button do not share 288px.
   template: `
     <div

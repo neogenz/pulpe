@@ -26,13 +26,14 @@ Rules when touching either entry:
 
 ## Webapp init scripts
 
-3 bootstrap-time blocks live in `frontend/projects/webapp/public/init/`:
+4 bootstrap-time blocks live in `frontend/projects/webapp/public/init/`:
 
 - `theme.js` — applies `.dark-theme` class pre-paint based on `prefers-color-scheme`.
 - `splash.js` — braille animation on the splash element. Respects `prefers-reduced-motion`.
 - `fonts.js` — swaps Material Symbols `<link>` media attr from `print` → `all` after load.
+- `zod.js` — turns off the zod compiler, whose `new Function` the CSP blocks and reports.
 
-Loaded via `<script src="init/*.js">` in `index.html`. Synchronous (head) for `theme.js` + `fonts.js`; in `<body>` after splash DOM for `splash.js`.
+Loaded via `<script src="init/*.js">` in `index.html`. Synchronous (head) for `theme.js`; deferred (head) for `fonts.js` + `zod.js`, which still run before the app; in `<body>` after splash DOM for `splash.js`.
 
 ## Critical CSS + hash-based inline script CSP
 
@@ -57,8 +58,7 @@ A hash only allows that exact source; arbitrary inline JS and every inline event
 | ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Build-time scanner      | `frontend/scripts/check-no-inline-scripts.ts`                         | chained inside `pnpm build` (`ng build && tsx scripts/check-no-inline-scripts.ts`) so Turbo + Vercel both run it                                                                                             |
 | Subset invariant        | same scanner (`assertProductionIsSubsetOfFallback`)                   | fails the build if the production CSP grants any source absent from the fallback — the worst case Vercel can ever serve on a prod host is the fallback policy, never something more permissive than reviewed |
-| Playwright e2e          | `frontend/e2e/tests/smoke/csp-violations.spec.ts`                     | `pnpm test:e2e --grep CSP`                                                                                                                                                                                   |
-| Post-deploy conformance | `Verify production CSP headers` in `.github/workflows/production.yml` | after exact production deployments: polls `app.pulpe.app` + `pulpe-frontend.vercel.app` and fails if the served CSP differs byte-for-byte from the host-conditioned entry in `vercel.json`                   |
+| Playwright e2e          | `frontend/e2e/tests/features/csp-violations.spec.ts`                  | CI job `test-e2e`, or `pnpm test:e2e --grep CSP`                                                                                                                                                             |
 
 The scanner parses `dist/webapp/browser/index.html` with JSDOM, computes a `sha256-...` for every inline `<script>` and every `on*=` handler, and fails the build if any hash is missing from the corresponding directive of **any** CSP entry in `vercel.json` (`script-src-elem` for inline scripts, `script-src-attr` for handlers).
 
@@ -66,16 +66,16 @@ The e2e injects the production CSP (the `vercel.json` entry whose `has` host con
 
 ## Landing — `'unsafe-inline'` kept by design (PUL-254)
 
-The landing is a **static export** (`landing/next.config.ts` → `output: 'export'`). Each page ships framework-generated inline scripts — React streaming runtime (`$RC`/`$RB`/`$RV`) + RSC flight payload (`self.__next_f.push(...)`): ~30 on `/`, ~55 on `/changelog`, ~25 on `/support`. They carry the serialized page (hash changes on any content edit) and can't be extracted — the framework emits them.
+The landing's pages are **prerendered** by Next.js (home pages revalidated hourly). Each page ships framework-generated inline scripts — React streaming runtime (`$RC`/`$RB`/`$RV`) + RSC flight payload (`self.__next_f.push(...)`): ~30 on `/`, ~55 on `/changelog`, ~25 on `/support`. They carry the serialized page (hash changes on any content edit) and can't be extracted — the framework emits them.
 
 Neither removal path is worth it:
 
-- **Nonces** need a server to mint per-request values. Static export has none (no middleware runs) — impossible without dropping `output: 'export'` for SSR.
+- **Nonces** need per-request values. A prerendered page is served as built, so it cannot carry one — impossible without switching every page to SSR.
 - **Hashing** means a build scanner unioning ~120 content-coupled hashes across all pages into one CSP header every deploy — fragile, breaks prod silently on any copy edit.
 
 And the payoff is ~nil: the landing renders no user input (static marketing + `data/releases.json`), so no XSS injection vector exists, and the dangerous escalations are already blocked by `object-src 'none'` / `base-uri 'self'` / `form-action 'self'` / `frame-ancestors 'none'`. Different risk class from the webapp (auth'd financial data), where removal was worth it.
 
-`<script type="application/ld+json">` (structured data in `layout.tsx`, `support/page.tsx`) is a data block, not executable JS — `script-src` never governed it. PostHog loads via the `posthog-js` npm bundle (`'self'`), not an inline snippet, so `'unsafe-inline'` is unrelated to it.
+`<script type="application/ld+json">` (structured data, `components/JsonLd.tsx`) is a data block, not executable JS — `script-src` never governed it. PostHog loads via the `posthog-js` npm bundle (`'self'`), not an inline snippet, so `'unsafe-inline'` is unrelated to it.
 
 ## Links
 

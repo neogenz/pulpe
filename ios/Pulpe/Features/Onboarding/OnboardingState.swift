@@ -79,7 +79,7 @@ final class OnboardingState {
     /// Pre-fills firstName from provider metadata and clears persisted step
     /// so cold-start after app kill resets to welcome.
     func configureSocialUser(_ user: UserInfo) {
-        // PUL-196: `clearStorage()` alone leaves draft fields loaded by `init()` in
+        // `clearPersistedData()` alone leaves draft fields loaded by `init()` in
         // memory, so a prior email signup's data would bleed into the social form.
         resetDraftFields()
         authenticatedUser = user
@@ -90,7 +90,7 @@ final class OnboardingState {
         } else {
             socialProvidedName = false
         }
-        clearStorage()
+        Self.clearPersistedData()
     }
 
     func configureEmailUser(_ user: UserInfo) {
@@ -195,12 +195,6 @@ final class OnboardingState {
         return OnboardingStep.allCases[..<index].reversed().first { isStepNavigable($0) }
     }
 
-    var progressPercentage: Double {
-        let bar = progressBarSteps
-        guard let idx = bar.firstIndex(of: currentStep), bar.count > 1 else { return 0 }
-        return Double(idx) / Double(bar.count - 1) * 100
-    }
-
     var totalExpenses: Decimal {
         totalCharges + totalSavings
     }
@@ -231,31 +225,12 @@ final class OnboardingState {
 
     // MARK: - Navigation
 
-    func canProceed(from step: OnboardingStep) -> Bool {
-        switch step {
-        case .welcome:
-            return true
-        case .firstName:
-            return isFirstNameValid
-        case .income:
-            return isIncomeValid
-        case .charges:
-            return true
-        case .savings:
-            return true
-        case .budgetPreview:
-            return true
-        case .registration:
-            return canSubmitRegistration
-        }
-    }
-
     func nextStep() {
         // Edit round-trip: return to preview instead of advancing sequentially
         if let returnStep = editReturnStep {
             editReturnStep = nil
             isMovingForward = true
-            withAnimation(PulpeAnimations.stepTransition) {
+            withAnimation(DesignTokens.Animation.stepTransition) {
                 currentStep = returnStep
             }
             saveToStorage()
@@ -291,7 +266,7 @@ final class OnboardingState {
             // too would run two motions at once and tear the page mid-slide.
             currentStep = next
         } else {
-            withAnimation(PulpeAnimations.stepTransition) {
+            withAnimation(DesignTokens.Animation.stepTransition) {
                 currentStep = next
             }
         }
@@ -323,7 +298,7 @@ final class OnboardingState {
         if let returnStep = editReturnStep {
             editReturnStep = nil
             isMovingForward = true
-            withAnimation(PulpeAnimations.stepTransition) {
+            withAnimation(DesignTokens.Animation.stepTransition) {
                 currentStep = returnStep
             }
             saveToStorage()
@@ -337,7 +312,7 @@ final class OnboardingState {
 
         if reportsStepBack { captureStepBack(from: currentStep, to: prev, send: send) }
         isMovingForward = false
-        withAnimation(PulpeAnimations.stepTransition) {
+        withAnimation(DesignTokens.Animation.stepTransition) {
             currentStep = prev
         }
         saveToStorage()
@@ -364,11 +339,11 @@ final class OnboardingState {
     }
 
     /// Navigate to a specific step for editing, with a return bookmark.
-    /// Both nextStep() and previousStep() will return to `returnTo` instead of navigating sequentially.
-    func jumpToStepForEdit(_ step: OnboardingStep, returnTo: OnboardingStep = .budgetPreview) {
-        editReturnStep = returnTo
+    /// Both nextStep() and previousStep() will return to the budget preview instead of navigating sequentially.
+    func jumpToStepForEdit(_ step: OnboardingStep) {
+        editReturnStep = .budgetPreview
         isMovingForward = false
-        withAnimation(PulpeAnimations.stepTransition) {
+        withAnimation(DesignTokens.Animation.stepTransition) {
             currentStep = step
         }
     }
@@ -455,11 +430,6 @@ final class OnboardingState {
         guard customTransactions.indices.contains(index) else { return }
         let removed = customTransactions.remove(at: index)
         captureCustomTransactionRemoved(removed)
-    }
-
-    func updateCustomTransactionAmount(at index: Int, amount: Decimal) {
-        guard customTransactions.indices.contains(index) else { return }
-        customTransactions[index].amount = amount
     }
 
     /// Replace a custom transaction by ID with updated data

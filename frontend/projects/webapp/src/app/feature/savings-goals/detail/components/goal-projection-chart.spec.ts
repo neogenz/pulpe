@@ -1,21 +1,11 @@
-import {
-  Directive,
-  Input,
-  LOCALE_ID,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { Directive, Input, LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeDeCh from '@angular/common/locales/de-CH';
 import { TestBed } from '@angular/core/testing';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { BaseChartDirective } from 'ng2-charts';
-import type {
-  SavingsGoalPlanMonth,
-  SavingsPlanSimulationResult,
-} from 'pulpe-shared';
+import type { SavingsGoalPlanMonth } from 'pulpe-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { GoalProjectionChart } from './goal-projection-chart';
 
 registerLocaleData(localeDeCh, 'de-CH');
@@ -44,6 +34,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 100,
     plannedCumulative: 100,
     confirmedCumulative: 100,
+    projectedCumulative: 100,
     lines: [],
   },
   {
@@ -55,6 +46,7 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 20,
     plannedCumulative: 200,
     confirmedCumulative: 180,
+    projectedCumulative: 260,
     lines: [],
   },
   {
@@ -66,32 +58,16 @@ const months: SavingsGoalPlanMonth[] = [
     confirmedAmount: 0,
     plannedCumulative: 380,
     confirmedCumulative: 180,
+    projectedCumulative: 360,
     lines: [],
   },
 ];
-
-const draft: SavingsPlanSimulationResult = {
-  months: months.map((month, index) => ({
-    ...month,
-    simulatedAmount: [100, 100, 240][index],
-    simulatedCumulative: [100, 180, 420][index],
-    isAdjusted: index === 2,
-  })),
-  simulatedFinal: 420,
-  gapToTarget: -120,
-  isTargetMet: true,
-  attainedPeriod: { month: 3, year: 2026 },
-};
 
 describe('GoalProjectionChart', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [GoalProjectionChart],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     })
       .overrideComponent(GoalProjectionChart, {
         remove: { imports: [BaseChartDirective] },
@@ -104,15 +80,13 @@ describe('GoalProjectionChart', () => {
     document.body.classList.remove('amounts-hidden');
   });
 
-  function render(simulation: SavingsPlanSimulationResult | null = null) {
+  function render() {
     const fixture = TestBed.createComponent(GoalProjectionChart);
-    const component = fixture.componentInstance;
-    setTestInput(component.months, months);
-    setTestInput(component.draft, simulation);
-    setTestInput(component.targetAmount, 300);
-    setTestInput(component.currency, 'CHF');
-    setTestInput(component.confirmed, 180);
-    setTestInput(component.projected, 360);
+    fixture.componentRef.setInput('months', months);
+    fixture.componentRef.setInput('targetAmount', 300);
+    fixture.componentRef.setInput('currency', 'CHF');
+    fixture.componentRef.setInput('confirmed', 180);
+    fixture.componentRef.setInput('projected', 360);
     fixture.detectChanges();
     return fixture;
   }
@@ -167,7 +141,7 @@ describe('GoalProjectionChart', () => {
         .datasets.find((dataset) => dataset.label === 'Épargné')?.hidden,
     ).toBe(true);
 
-    setTestInput(fixture.componentInstance.targetAmount, null);
+    fixture.componentRef.setInput('targetAmount', null);
     fixture.detectChanges();
     expect(
       fixture.componentInstance
@@ -178,16 +152,6 @@ describe('GoalProjectionChart', () => {
     confirmed.click();
     fixture.detectChanges();
     expect(confirmed.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('uses the simulated endpoint in the accessible chart description', () => {
-    const fixture = render(draft);
-
-    expect(
-      fixture.nativeElement.querySelector(
-        '[data-testid="goal-projection-aria"]',
-      )?.textContent,
-    ).toContain('420');
   });
 
   it('hides amounts in the accessible chart description', () => {

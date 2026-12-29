@@ -9,7 +9,7 @@ import { queryClient } from "@/core/query/query-client";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 import { budgetKeys } from "@/features/budgets/budget-queries";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
+import { refreshAllMonths } from "@/features/budgets/refresh-after-write";
 import { templateKeys } from "@/features/templates/template-queries";
 import { createOnce } from "@/features/transactions/transaction-mutations";
 import type { TransactionCreate } from "pulpe-shared";
@@ -30,8 +30,6 @@ import {
 } from "./net-worth-api";
 import { assetHistoryQueryOptions } from "./asset-history-query";
 import { netWorthKeys } from "./net-worth-keys";
-
-export { netWorthKeys };
 
 /**
  * Silent when nothing went stale: a budget write only marks this read stale.
@@ -60,10 +58,6 @@ export function useNetWorth(isWanted = true) {
   });
 }
 
-/**
- * An element and its history, page by page. The element comes with every page;
- * the first one is the freshest, since a refetch reloads the pages in order.
- */
 export function useAssetHistory(assetId: string) {
   const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
@@ -74,16 +68,13 @@ export function useAssetHistory(assetId: string) {
 }
 
 /**
- * What a side change or a deletion moves, read fresh each time: a stale read
- * could announce figures the budget no longer has.
+ * What deleting an account brings back into the budget, read fresh each time: a
+ * stale read could announce figures the budget no longer has.
  */
-export function useAssetBudgetImpact(
-  assetId: string | null,
-  separatedFromBudget: boolean,
-) {
+export function useAssetBudgetImpact(assetId: string | null) {
   return useQuery({
-    queryKey: netWorthKeys.budgetImpact(assetId ?? "", separatedFromBudget),
-    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", separatedFromBudget),
+    queryKey: netWorthKeys.budgetImpact(assetId ?? "", false),
+    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", false),
     enabled: assetId !== null,
     staleTime: 0,
     gcTime: 0,
@@ -173,7 +164,7 @@ export function useCreateTransfer() {
 /**
  * A cross-side transfer (`Budget ↔ Séparé`) writes a checked free movement:
  * actively invalidates `netWorthKeys.all` (via `useNetWorthMutation`, no
- * `refetchType: "none"`) AND the budget/goal reads (PUL-396). The payload
+ * `refetchType: "none"`) AND the budget/goal reads. The payload
  * carries a client id, so a retry after a lost answer reads the row back
  * instead of moving the money twice; the reads are refreshed on a failure too,
  * since it may have landed.
@@ -183,11 +174,7 @@ export function useCreateCrossSideTransfer() {
     try {
       return await createOnce(payload);
     } finally {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: budgetKeys.details() }),
-        queryClient.invalidateQueries({ queryKey: budgetKeys.list() }),
-        queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-      ]);
+      await refreshAllMonths(queryClient);
     }
   });
 }

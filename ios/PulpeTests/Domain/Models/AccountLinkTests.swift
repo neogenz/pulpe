@@ -3,8 +3,8 @@ import Testing
 
 @testable import Pulpe
 
-/// The « Compte » of a movement (PUL-378, phase 7): decoding, the three-state wire value, the
-/// picker's content and the rules the forms apply. Amounts follow the contract's jeu d'essai:
+/// The « Compte » of a movement: decoding, the three-state wire value, the
+/// picker's content and the rules the forms apply. The data set:
 /// Compte courant 5 000, Revolut 400, Livret 10 000, Leasing 8 000, Carte de crédit 200.
 @Suite("Account on movements")
 @MainActor
@@ -39,34 +39,34 @@ struct AccountLinkTests {
         return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    // MARK: - CA1, CA2, CA3: the field
+    // MARK: - The field
 
-    @Test("CA2: the picker is absent with the flag off or no active element")
-    func ca2_absent() async {
+    @Test("the picker is absent with the flag off or no active element")
+    func fieldAbsentWithTheFlagOff() async {
         let store = await Self.loadedStore()
         #expect(AccountPickerField.isShown(flagEnabled: true, store: store))
         #expect(!AccountPickerField.isShown(flagEnabled: false, store: store))
         #expect(!AccountPickerField.isShown(flagEnabled: true, store: AssetStore(service: MockAssetService())))
     }
 
-    @Test("CA2: with the field absent a creation still states « Aucun », an explicit null")
-    func ca2_absentSendsNull() throws {
+    @Test("with the field absent a creation still states « Aucun », an explicit null")
+    func absentSendsNull() throws {
         let line = BudgetLineCreate(
             budgetId: "b", name: "n", amount: 1, kind: .expense, recurrence: .oneOff, accountId: .some(nil)
         )
         #expect(try json(line)["accountId"] is NSNull)
     }
 
-    @Test("CA3: without a default account the field starts on « Aucun »")
-    func ca3_noDefault() async {
+    @Test("without a default account the field starts on « Aucun »")
+    func noDefault() async {
         let store = await Self.loadedStore()
         #expect(AccountLink.start(defaultId: nil, store: store) == nil)
     }
 
-    // MARK: - CA4: a movement allocated to a prévision
+    // MARK: - A movement allocated to a prévision
 
-    @Test("CA4: an allocated movement shows no account and sends none")
-    func ca4_allocatedSendsNothing() throws {
+    @Test("an allocated movement shows no account and sends none")
+    func allocatedSendsNothing() throws {
         #expect(AccountLink.onCreate(lineId: "line-1", account: "checking", didPrefill: true) == nil)
         #expect(AccountLink.onUpdate(lineId: "line-1", initial: nil, account: "revolut") == nil)
         let tx = TransactionCreate(
@@ -89,8 +89,8 @@ struct AccountLinkTests {
         #expect(try json(TransactionCreate(budgetId: "b", name: "n", amount: 1, kind: .expense))["accountId"] == nil)
     }
 
-    @Test("CA2: with the flag off the field never shows, so a creation sends no account at all")
-    func ca2_flagOffSendsNoAccount() throws {
+    @Test("with the flag off the field never shows, so a creation sends no account at all")
+    func flagOffSendsNoAccount() throws {
         func body(_ account: String?, didPrefill: Bool) throws -> [String: Any] {
             try json(TransactionCreate(
                 budgetId: "b", name: "Restaurant", amount: 80, kind: .expense,
@@ -103,10 +103,10 @@ struct AccountLinkTests {
         #expect(AccountLink.onCreate(account: "checking", didPrefill: true) == .some("checking"))
     }
 
-    // MARK: - CA45: the « Compte » list skips the linked element
+    // MARK: - The « Compte » list skips the linked element
 
-    @Test("CA45: the Compte list does not offer the element the line already feeds")
-    func ca45_listSkipsLink() async {
+    @Test("the Compte list does not offer the element the line already feeds")
+    func listSkipsLink() async {
         let store = await Self.loadedStore()
         let offered = store.accountChoices(.account(selectedId: nil, linkedId: "savings"))
         let ids = (offered.own + offered.owe + offered.separated).map(\.id)
@@ -121,7 +121,7 @@ struct AccountLinkTests {
             BudgetLine(
                 id: "l", budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: "n", amount: 1,
                 kind: kind, recurrence: .fixed, isManuallyAdjusted: false, checkedAt: nil,
-                createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, assetId: "savings"
+                createdAt: TestDataFactory.fixedDate, assetId: "savings"
             )
         }
         #expect(EditBudgetLineSheet.linkedAssetId(line: line(.income), kind: .income, assetId: "savings") == "savings")
@@ -129,10 +129,10 @@ struct AccountLinkTests {
         #expect(EditBudgetLineSheet.linkedAssetId(line: line(.saving), kind: .saving, assetId: "savings") == "savings")
     }
 
-    // MARK: - CA29: the default account
+    // MARK: - The default account
 
-    @Test("CA29: with Compte courant as default a new movement starts on it, and it can change")
-    func ca29_prefill() async {
+    @Test("with Compte courant as default a new movement starts on it, and it can change")
+    func prefill() async {
         let store = await Self.loadedStore()
         var account = AccountLink.start(defaultId: "checking", store: store)
         #expect(account == "checking")
@@ -160,14 +160,14 @@ struct AccountLinkTests {
         #expect(AccountLink.start(defaultId: "checking", store: store) == nil)
     }
 
-    // MARK: - CA26: an edit that does not touch the field
+    // MARK: - An edit that does not touch the field
 
-    @Test("CA26: an untouched edit omits accountId, a change sends the id, a clear sends null")
-    func ca26_updateBodies() throws {
+    @Test("an untouched edit omits accountId, a change sends the id, a clear sends null")
+    func updateBodies() throws {
         let line = BudgetLine(
             id: "l", budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: "n", amount: 80,
             kind: .expense, recurrence: .oneOff, isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, accountId: "checking"
+            createdAt: TestDataFactory.fixedDate, accountId: "checking"
         )
         var untouched = BudgetLineUpdate(id: "l", name: "Renamed")
         untouched.accountId = EditBudgetLineSheet.accountChange(line: line, accountId: "checking")
@@ -182,11 +182,10 @@ struct AccountLinkTests {
         #expect(try json(cleared)["accountId"] is NSNull)
     }
 
-    @Test("CA26: a template line and a free movement follow the same three states")
-    func ca26_templateAndMovement() throws {
+    @Test("a template line and a free movement follow the same three states")
+    func templateAndMovement() throws {
         let templateLine = TemplateLine(
             id: "t", templateId: "tpl", name: "Loyer", amount: 1500, kind: .expense, recurrence: .fixed,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
             accountId: "checking"
         )
         var update = TemplateLineUpdate(name: "Loyer")
@@ -194,7 +193,7 @@ struct AccountLinkTests {
         #expect(try json(update)["accountId"] == nil)
         update.accountId = EditTemplateLineSheet.accountChange(line: templateLine, accountId: "revolut")
         #expect(try json(update)["accountId"] as? String == "revolut")
-        #expect(EditTemplateLineSheet.propagationUpdate(id: "t", data: update).accountId == .some("revolut"))
+        #expect(try json(TemplateLineUpdateWithId(id: "t", update: update))["accountId"] as? String == "revolut")
 
         var movement = TransactionUpdate(name: "Restaurant")
         movement.accountId = AccountLink.onUpdate(lineId: nil, initial: "checking", account: "checking")
@@ -203,10 +202,10 @@ struct AccountLinkTests {
         #expect(try json(movement)["accountId"] is NSNull)
     }
 
-    // MARK: - CA10: the reconciliation gap
+    // MARK: - The reconciliation gap
 
-    @Test("CA10: the gap noted by the reconciliation sends no account, the server puts the default one")
-    func ca10_adjustmentLeavesTheAccountOut() throws {
+    @Test("the gap noted by the reconciliation sends no account, the server puts the default one")
+    func adjustmentLeavesTheAccountOut() throws {
         let payload = try #require(AccountReconciliation.adjustmentPayload(
             budgetId: "b", label: "Écart avec mes comptes", verdict: .adjustment(kind: .expense, amount: 80),
             now: TestDataFactory.fixedDate
@@ -263,7 +262,7 @@ struct AccountLinkTests {
             )
         )
         #expect(try json(noAccount)["accountId"] is NSNull)
-        // Flag off: the field never showed, so the key stays out (CA2).
+        // Flag off: the field never showed, so the key stays out.
         let flagOff = AddBudgetLineSpreadLogic.buildCreate(
             calculator: calculator,
             input: .init(name: "n", kind: .expense, amount: 10, mode: .perMonth, conversion: nil, spreadGroupId: "g")

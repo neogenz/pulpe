@@ -1,25 +1,25 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { periodIndex, separatedAccountIds } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { Injectable } from '@nestjs/common';
 import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type { EarlierSeparatedMonth } from '../domain/budget.entity';
+  periodIndex,
+  separatedAccountIds,
+  type EarlierSeparatedMonth,
+} from 'pulpe-shared';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { earlierSeparatedMonths } from '../domain/separated-sections';
 
 /**
  * What is left to point on the separated accounts in the months before a
- * budget, for its comparison (PUL-391 decision D). Not cached: read when the
- * comparison opens and after each pointing.
+ * budget, for its comparison. Read when the comparison
+ * opens and after each pointing.
  */
 @Injectable()
 export class ListEarlierSeparatedMovementsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(ListEarlierSeparatedMovementsUseCase.name)
+    private readonly repo: SupabaseBudgetRepository,
+    @InjectPinoLogger(ListEarlierSeparatedMovementsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -27,16 +27,16 @@ export class ListEarlierSeparatedMovementsUseCase {
     budgetId: string,
     user: AuthenticatedUser,
   ): Promise<EarlierSeparatedMonth[]> {
-    const budget = await this.repo.validateBudgetExists(budgetId);
+    const budget = await this.repo.fetchBudgetById(budgetId, user.id);
     const accounts = await this.repo.fetchSideAccounts(
       'listEarlierSeparatedMovements',
     );
     const separatedIds = [...separatedAccountIds(accounts)];
     if (separatedIds.length === 0) return [];
 
-    const budgets = (
-      await this.repo.fetchAllBudgetsForRollover(user.id)
-    ).filter((earlier) => periodIndex(earlier) < periodIndex(budget));
+    const budgets = (await this.repo.fetchBudgets()).filter(
+      (earlier) => periodIndex(earlier) < periodIndex(budget),
+    );
     if (budgets.length === 0) return [];
     const { budgetLines, transactions } =
       await this.repo.fetchSeparatedMovements(
@@ -48,7 +48,6 @@ export class ListEarlierSeparatedMovementsUseCase {
       budgetLines,
       transactions,
       accounts,
-      budget,
     );
 
     this.logger.info(

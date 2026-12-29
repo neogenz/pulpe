@@ -1,23 +1,19 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { Logger } from '@core/logging/logger';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetDetailsStore } from './budget-details-store';
 
@@ -25,7 +21,7 @@ const BUDGET = 'budget-novembre';
 const DUPONT = '00000000-0000-4000-8000-000000000d01';
 const COMPTE = '00000000-0000-4000-8000-000000000b01';
 
-// The ticket's data set: a Salaire of 6 000 on the budget side; on Chantier
+// A Salaire of 6 000 on the budget side; on Chantier
 // Dupont a Menuisier 5 000 and an Acompte 10 000 (checked), a Carreleur 3 000
 // not checked.
 const salaire = createMockBudgetLine({
@@ -65,7 +61,7 @@ const acompte = createMockTransaction({
   checkedAt: '2026-11-12T09:00:00.000Z',
 });
 
-const response = createMockBudgetDetailsResponse({
+const response = createMockBudgetDetails({
   budget: { id: BUDGET },
   budgetLines: [salaire],
   transactions: [],
@@ -88,10 +84,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -101,34 +94,19 @@ describe('BudgetDetailsStore - separated accounts', () => {
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             toggleBudgetLineCheck$,
             deleteBudgetLine$,
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
         },
-        {
-          provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: vi.fn().mockReturnValue('http://x/api') },
-        },
-        {
-          provide: PostHogService,
-          useValue: {
-            captureException: vi.fn(),
-            isInitialized: vi.fn(() => ({ value: true })),
-            isEnabled: vi.fn(() => ({ value: true })),
-            isFeatureEnabled: vi.fn(() => false),
-          },
-        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
     store = TestBed.inject(BudgetDetailsStore);
@@ -144,14 +122,14 @@ describe('BudgetDetailsStore - separated accounts', () => {
     await createStore();
   });
 
-  it('CA11: a section totals its movements, a prévision counting its amount', () => {
+  it('a section totals its movements, a prévision counting its amount', () => {
     const [section] = store.separatedSections();
     expect(section.accountName).toBe('Chantier Dupont');
     expect(section.income).toBe(10000);
     expect(section.expenses).toBe(8000);
   });
 
-  it('CA8, CA9: the budget figures ignore the section', () => {
+  it('the budget figures ignore the section', () => {
     expect(store.financialTotals().remaining).toBe(6000);
     expect(store.filteredBudgetLines().map((line) => line.id)).toEqual([
       'salaire',
@@ -159,7 +137,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.filteredTransactions()).toEqual([]);
   });
 
-  it('CA30: the count to check includes the movements of the sections', async () => {
+  it('the count to check includes the movements of the sections', async () => {
     // Salaire and Carreleur are unchecked, Menuisier and Acompte checked.
     expect(store.totalItemsCount()).toBe(4);
     expect(store.checkedItemsCount()).toBe(2);
@@ -204,7 +182,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     }
   });
 
-  it('CA11: checking a line of a section works from the section', async () => {
+  it('checking a line of a section works from the section', async () => {
     toggleBudgetLineCheck$.mockReturnValue(
       of({ data: { ...carreleur, checkedAt: '2026-11-12T10:00:00.000Z' } }),
     );
@@ -218,7 +196,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.financialTotals().remaining).toBe(6000);
   });
 
-  it('CA29: deleting a separated prévision keeps its freed real on the account', async () => {
+  it('deleting a separated prévision keeps its freed real on the account', async () => {
     const real = createMockTransaction({
       id: 'carreleur-real',
       budgetId: BUDGET,
@@ -229,7 +207,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
       accountId: null,
     });
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [],
@@ -260,9 +238,47 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.financialTotals().remaining).toBe(6000);
   });
 
+  it('adds free movements to what is left, and leaves allocated ones to their envelope', async () => {
+    const movement = (
+      id: string,
+      kind: 'income' | 'expense' | 'saving',
+      amount: number,
+      budgetLineId: string | null = null,
+    ) =>
+      createMockTransaction({
+        id,
+        budgetId: BUDGET,
+        budgetLineId,
+        kind,
+        amount,
+      });
+    const courses = createMockBudgetLine({
+      id: 'courses',
+      budgetId: BUDGET,
+      amount: 500,
+      kind: 'expense',
+    });
+
+    await createStore(
+      createMockBudgetDetails({
+        budget: { id: BUDGET },
+        budgetLines: [salaire, courses],
+        transactions: [
+          movement('gift', 'income', 200),
+          movement('snack', 'expense', 50),
+          movement('pot', 'saving', 30),
+          movement('groceries', 'expense', 100, 'courses'),
+        ],
+      }),
+    );
+
+    // 6000 - 500 planned, then +200 - 50 - 30 free; the 100 fits in its envelope.
+    expect(store.financialTotals().remaining).toBe(5620);
+  });
+
   it('counts a Salaire received above its prévision at what was received', async () => {
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [

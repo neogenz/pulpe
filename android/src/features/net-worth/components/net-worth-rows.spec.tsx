@@ -2,23 +2,17 @@ import { fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   contractAssets,
+  LIVRET,
+  REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
 
 import { AssetGroupCard, AssetRows } from "./asset-group-card";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
 jest.mock("../net-worth-api", () => ({ fetchAssetHistory: jest.fn() }));
 const mockPrefetch = jest.fn();
 jest.mock("@/core/query/query-client", () => ({
@@ -71,10 +65,8 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
     fontScale: mockFontScale,
   }),
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+
+beforeAll(() => setLocale("fr"));
 
 const NOW = new Date("2026-11-24T12:00:00.000Z");
 const actions = {
@@ -110,7 +102,7 @@ function card(
   );
 }
 
-describe("what moved since my last entry (PUL-377)", () => {
+describe("what moved since my last entry", () => {
   beforeEach(() => jest.useFakeTimers({ now: NOW, advanceTimers: true }));
   afterEach(() => jest.useRealTimers());
 
@@ -120,7 +112,7 @@ describe("what moved since my last entry (PUL-377)", () => {
     latestRecordedAt: "2026-11-24T08:00:00.000Z",
   };
 
-  it("CA9 says +500 CHF since the entry of the day, signed", async () => {
+  it("says +500 CHF since the entry of the day, signed", async () => {
     const view = await card([{}, {}, livretMoved]);
     const hidden = { includeHiddenElements: true };
 
@@ -129,7 +121,7 @@ describe("what moved since my last entry (PUL-377)", () => {
     ).toBeTruthy();
   });
 
-  it("CA9 keeps the age when nothing was checked since the entry", async () => {
+  it("keeps the age when nothing was checked since the entry", async () => {
     const view = await card([
       {},
       {},
@@ -144,7 +136,7 @@ describe("what moved since my last entry (PUL-377)", () => {
     ).toBeNull();
   });
 
-  it("CA8 offers no proposal to apply or dismiss", async () => {
+  it("offers no proposal to apply or dismiss", async () => {
     const view = await card([
       {},
       {},
@@ -158,10 +150,10 @@ describe("what moved since my last entry (PUL-377)", () => {
   });
 });
 
-describe("a row opens the element's detail (PUL-379)", () => {
+describe("a row opens the element's detail", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("CA1 opens the detail on a tap, and says so to TalkBack", async () => {
+  it("opens the detail on a tap, and says so to TalkBack", async () => {
     const view = await card();
     const row = view.getByRole("button", { name: /^Compte courant, / });
 
@@ -195,7 +187,7 @@ describe("a row opens the element's detail (PUL-379)", () => {
     expect(options.initialPageParam).toBeNull();
   });
 
-  it("CA15 leaves an archived row inert", async () => {
+  it("leaves an archived row inert", async () => {
     const [, , livret] = contractAssets();
     const view = await render(
       <PaperProvider>
@@ -214,10 +206,102 @@ describe("a row opens the element's detail (PUL-379)", () => {
   });
 });
 
-describe("a separated account (PUL-389 CA3, CA5)", () => {
+describe("default account in the row", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("leaves « Utiliser par défaut… » off the menu of the default one", async () => {
+    const view = await card([], LIVRET);
+    await fireEvent.press(view.getByLabelText("Actions pour Livret"));
+
+    expect(view.queryByText("Utiliser par défaut…")).toBeNull();
+    expect(view.queryByText("Ne plus utiliser par défaut")).toBeNull();
+  });
+
+  it("offers « Utiliser par défaut… » on another element", async () => {
+    const view = await card([], COMPTE_COURANT);
+    await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
+    await fireEvent.press(view.getByText("Utiliser par défaut…"));
+
+    expect(actions.toggleDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ id: REVOLUT }),
+    );
+  });
+
+  it("neither badges nor offers the entry on an archived element", async () => {
+    const view = await card(
+      [{ archivedAt: "2026-11-02T00:00:00.000Z" }],
+      COMPTE_COURANT,
+    );
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+
+    expect(view.queryByText("Par défaut")).toBeNull();
+    expect(view.queryByText("Utiliser par défaut…")).toBeNull();
+  });
+
+  it("badges the default account and no other", async () => {
+    const view = await card([], COMPTE_COURANT);
+
+    expect(view.getAllByText("Par défaut")).toHaveLength(1);
+  });
+
+  it("makes the « Par défaut » badge its own button, which opens the dialog", async () => {
+    const view = await card([], LIVRET);
+
+    const badge = view.getByTestId("default-badge");
+    expect(badge.props.accessibilityRole).toBe("button");
+    expect(badge.props.accessibilityLabel).toBe("Compte par défaut, changer");
+    await fireEvent.press(badge);
+
+    expect(actions.toggleDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ id: LIVRET }),
+    );
+  });
+
+  it("sets the badge beside the name, outside the row's button", async () => {
+    const view = await card([], LIVRET);
+    const hidden = { includeHiddenElements: true };
+
+    const badge = view.getByTestId("default-badge");
+    // The nearest view holding both the badge and the name lays them out side by side.
+    let line = badge.parent;
+    while (line !== null && !within(line).queryByText("Livret", hidden)) {
+      line = line.parent;
+    }
+    expect(StyleSheet.flatten(line?.props.style)?.flexDirection).toBe("row");
+    const row = view.getByLabelText(/^Livret, /);
+    expect(within(row).queryByTestId("default-badge")).toBeNull();
+  });
+
+  it("keeps the badge out of the row's own label", async () => {
+    const view = await card([], LIVRET);
+
+    const row = view.getByLabelText(/^Livret, /);
+    expect(row.props.accessibilityLabel).not.toMatch(/Par défaut/);
+  });
+});
+
+describe("the row menu next to the detail", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("keeps Modifier, Archiver and Supprimer in the row's menu", async () => {
+    const view = await card();
+
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+    expect(view.getByText("Archiver")).toBeTruthy();
+    expect(view.getByText("Supprimer")).toBeTruthy();
+    await fireEvent.press(view.getByText("Modifier"));
+
+    expect(actions.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Compte courant" }),
+    );
+    expect(actions.open).not.toHaveBeenCalled();
+  });
+});
+
+describe("a separated account", () => {
   const separated = [{}, { separatedFromBudget: true }];
 
-  it("CA3 wears « Séparé du budget », said to TalkBack too", async () => {
+  it("wears « Séparé du budget », said to TalkBack too", async () => {
     const view = await card(separated);
 
     expect(
@@ -231,7 +315,7 @@ describe("a separated account (PUL-389 CA3, CA5)", () => {
     ).toHaveLength(1);
   });
 
-  it("CA5 offers « Utiliser par défaut… » to every account but it", async () => {
+  it("offers « Utiliser par défaut… » to every account but it", async () => {
     const view = await card(separated);
 
     await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
@@ -242,7 +326,7 @@ describe("a separated account (PUL-389 CA3, CA5)", () => {
   });
 });
 
-describe("« Noter un virement » in the menu (PUL-393 CA1)", () => {
+describe("« Noter un virement » in the menu", () => {
   const accounts = transferAccounts();
   const menuOf = async (name: string, all: typeof accounts = accounts) => {
     const view = await render(
@@ -272,7 +356,7 @@ describe("« Noter un virement » in the menu (PUL-393 CA1)", () => {
     ).toEqual(["Modifier", "Noter un virement", "Archiver", "Supprimer"]);
   });
 
-  it("says under « Archiver » and « Supprimer » what each does (PUL-398 CA31)", async () => {
+  it("says under « Archiver » and « Supprimer » what each does", async () => {
     const view = await menuOf("Compte courant");
 
     expect(

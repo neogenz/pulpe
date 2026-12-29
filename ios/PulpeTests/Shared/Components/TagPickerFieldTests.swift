@@ -9,10 +9,7 @@ struct TagPickerFieldTests {
     func nameValidation() {
         let tag = Tag(
             id: "tag-1",
-            userId: "user-1",
-            name: "Courses",
-            createdAt: .distantPast,
-            updatedAt: .distantPast
+            name: "Courses"
         )
 
         #expect(TagPickerField.normalizedName("  Courses \n") == "Courses")
@@ -26,7 +23,7 @@ struct TagPickerFieldTests {
     @Test("Typing narrows the list, case and accents aside, and an empty query keeps everything")
     func matching() {
         let tags = ["Courses", "Loisirs", "École"].map {
-            Tag(id: $0, userId: "user-1", name: $0, createdAt: .distantPast, updatedAt: .distantPast)
+            Tag(id: $0, name: $0)
         }
         #expect(TagPickerField.matching("  ", in: tags).map(\.id) == ["Courses", "Loisirs", "École"])
         #expect(TagPickerField.matching("OUR", in: tags).map(\.id) == ["Courses"])
@@ -68,10 +65,7 @@ struct TagPickerFieldTests {
     func creationSemantics() {
         let tag = Tag(
             id: "tag-2",
-            userId: "user-1",
-            name: "Vacances",
-            createdAt: .distantPast,
-            updatedAt: .distantPast
+            name: "Vacances"
         )
 
         #expect(TagPickerField.createdTagIds(from: []) == nil)
@@ -81,10 +75,7 @@ struct TagPickerFieldTests {
         let fullSelection = Set((0..<AppConfiguration.maxTagsPerTransaction).map { "tag-\($0)" })
         let eleventhTag = Tag(
             id: "tag-10",
-            userId: "user-1",
-            name: "Onzième",
-            createdAt: .distantPast,
-            updatedAt: .distantPast
+            name: "Onzième"
         )
         #expect(TagPickerField.selection(afterCreating: eleventhTag, current: fullSelection) == fullSelection)
     }

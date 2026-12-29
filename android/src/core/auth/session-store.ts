@@ -49,7 +49,6 @@ export type SessionStatus =
 
 interface SessionState {
   status: SessionStatus;
-  session: Session | null;
   user: User | null;
   retrySessionRestore: () => Promise<void>;
   /** `system` is a session the device lost, not one the user ended. */
@@ -63,7 +62,6 @@ interface AccountTeardownResult {
 function applySession(session: Session | null): Partial<SessionState> {
   return {
     status: session ? "authenticated" : "unauthenticated",
-    session,
     user: session?.user ?? null,
   };
 }
@@ -75,7 +73,6 @@ let authEventQueue = Promise.resolve();
 
 export const useSessionStore = create<SessionState>((set) => ({
   status: "loading",
-  session: null,
   user: null,
 
   retrySessionRestore: () => restorePersistedSession(false),
@@ -266,7 +263,7 @@ function withinRestoreTimeout<T>(operation: Promise<T>): Promise<T> {
 function restorePersistedSession(showLoading: boolean): Promise<void> {
   if (sessionRestore !== null) return sessionRestore;
   if (showLoading) {
-    useSessionStore.setState({ status: "loading", session: null, user: null });
+    useSessionStore.setState({ status: "loading", user: null });
   }
 
   const revision = authEventRevision;
@@ -302,11 +299,7 @@ function restorePersistedSession(showLoading: boolean): Promise<void> {
       }
     } catch {
       if (authEventRevision === revision) {
-        useSessionStore.setState({
-          status: "error",
-          session: null,
-          user: null,
-        });
+        useSessionStore.setState({ status: "error", user: null });
       }
     }
   })();

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Locks the PUL-329 read contracts. Amounts must land as `Decimal`: a `Double`
+/// Locks the read contracts of the withdrawals. Amounts must land as `Decimal`: a `Double`
 /// round-trip would turn a 0.55 franc withdrawal into 0.5500000000000001 and
 /// make the "disponible → restant" preview disagree with the server.
 struct SavingsGoalWithdrawalTests {
@@ -68,7 +68,8 @@ struct SavingsGoalWithdrawalTests {
             "remainingAmount": 3000,
             "status": "partially_realized",
             "origin": "plan_linked"
-          }]
+          }],
+          "planOnly": []
         }
         """.utf8)
 
@@ -99,14 +100,5 @@ struct SavingsGoalWithdrawalTests {
         let withdrawal = try decoder().decode(SavingsGoalPlannedWithdrawal.self, from: json)
 
         #expect(withdrawal.origin == nil)
-    }
-
-    @Test("an old server response remains readable with no planned tracking")
-    func readModel_defaultsPlannedForOldServers() throws {
-        let json = Data(#"{"success":true,"data":[]}"#.utf8)
-
-        let model = try decoder().decode(SavingsGoalWithdrawalsReadModel.self, from: json)
-
-        #expect(model.planned.isEmpty)
     }
 }

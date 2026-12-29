@@ -12,8 +12,7 @@ struct BudgetDetailsContentStateTests {
         BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         ).content
     }
 
@@ -32,7 +31,7 @@ struct BudgetDetailsContentStateTests {
 
     @Test func budgetPresent_projectsLoaded() {
         let stack = ProjectionTestStack.makeStores()
-        stack.data.setBudget(TestDataFactory.createBudget())
+        stack.data.load(TestDataFactory.createBudget())
 
         #expect(content(of: stack) == .loaded)
     }
@@ -46,7 +45,7 @@ struct BudgetDetailsContentStateTests {
 
     @Test func errorWithBudgetOnScreen_staysLoaded() {
         let stack = ProjectionTestStack.makeStores()
-        stack.data.setBudget(TestDataFactory.createBudget())
+        stack.data.load(TestDataFactory.createBudget())
         stack.sync.setError(APIError.notFound)
 
         #expect(content(of: stack) == .loaded)

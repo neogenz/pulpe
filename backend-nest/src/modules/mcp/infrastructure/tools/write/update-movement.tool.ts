@@ -1,28 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { supportedCurrencySchema, transactionKindSchema } from 'pulpe-shared';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
-import { askUser } from './elicitation';
+import { askAmountInCurrency, askUser } from './elicitation';
+import { newAmount, newCurrency, newKind, newName } from './input-fields';
 
 const inputSchema = {
   movementId: z.uuid().describe('Identifiant du mouvement à modifier'),
-  name: z.string().min(1).max(100).optional().describe('Nouvel intitulé'),
-  amount: z
-    .number()
-    .positive()
-    .optional()
-    .describe('Nouveau montant tel que l’utilisateur l’a dit'),
-  kind: transactionKindSchema.optional().describe('Nouvelle nature'),
-  currency: supportedCurrencySchema
-    .optional()
-    .describe(
-      'Devise du nouveau montant, seulement si l’utilisateur en nomme une',
-    ),
+  name: newName,
+  amount: newAmount,
+  kind: newKind,
+  currency: newCurrency,
   transactionDate: z.iso
     .datetime({ offset: true })
     .optional()
@@ -32,32 +25,25 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class UpdateMovementTool implements McpTool<Args> {
+export class UpdateMovementTool implements McpWriteTool<Args> {
   readonly name = 'update_movement';
   readonly title = 'Modifier un mouvement';
   readonly description =
     'Modifie un mouvement réel existant : intitulé, montant, nature ou date. Seuls les champs fournis changent. Un mouvement rattaché à une prévision (« Prévision [id] » dans get_month) garde la nature de cette prévision.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
+    private readonly updateMovement: UpdateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { movementId, currency, amount, ...rest } = args;
     if (currency !== undefined && amount === undefined) {
-      return askUser(
-        'le montant dans cette devise : une devise seule ne change rien. Rappelle update_movement avec amount et currency.',
-      );
+      return askAmountInCurrency(this.name);
     }
     // Written over `rest`, not a field list: a field added later counts as a change.
     if (
@@ -71,11 +57,12 @@ export class UpdateMovementTool implements McpTool<Args> {
     const money =
       amount == null
         ? {}
-        : await this.resolveCurrency.execute(amount, currency);
-    const updated = await this.movements.update(movementId, {
-      ...rest,
-      ...money,
-    });
+        : await this.resolveCurrency.execute(amount, currency, user);
+    const updated = await this.updateMovement.execute(
+      movementId,
+      { ...rest, ...money },
+      user,
+    );
     return {
       text: `Mouvement modifié (id ${updated.id}) : ${updated.name}, ${updated.amount}.`,
     };

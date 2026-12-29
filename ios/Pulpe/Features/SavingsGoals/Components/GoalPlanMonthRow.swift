@@ -2,23 +2,12 @@ import SwiftUI
 
 enum GoalPlanMonthAvailability: Equatable {
     case linkedForecast
-    case repairableForecast
     case noLinkedForecast
     case missingBudget
 
-    /// `canRepair` carries the half a month cannot know: repair is a
-    /// plan-level offer, gated on an ACTIVE goal with a required amount above
-    /// zero (`SavingsGoalDetailViewModel.canRepairPlan`). A goal whose initial
-    /// amount already covers its target floors `required` at 0 while its empty
-    /// future months stay provisionable — without this term the row would
-    /// promise « Épargne à ajouter » with no recap to act on. Surfaces that do
-    /// not offer the repair (intro, simulator) keep the default and fall back
-    /// to the honest « Aucune épargne prévue ».
-    init(month: SavingsGoalPlanMonth, canRepair: Bool = false) {
+    init(month: SavingsGoalPlanMonth) {
         if !month.lines.isEmpty {
             self = .linkedForecast
-        } else if canRepair, month.isRepairable {
-            self = .repairableForecast
         } else if month.hasBudget {
             self = .noLinkedForecast
         } else {
@@ -30,8 +19,6 @@ enum GoalPlanMonthAvailability: Equatable {
         switch self {
         case .linkedForecast:
             ""
-        case .repairableForecast:
-            AppLocale.string("Épargne à ajouter")
         case .noLinkedForecast:
             AppLocale.string("Aucune épargne prévue")
         case .missingBudget:
@@ -43,8 +30,6 @@ enum GoalPlanMonthAvailability: Equatable {
         switch self {
         case .linkedForecast:
             nil
-        case .repairableForecast:
-            "link"
         case .noLinkedForecast:
             "minus.circle"
         case .missingBudget:
@@ -53,7 +38,7 @@ enum GoalPlanMonthAvailability: Equatable {
     }
 }
 
-/// One month row of « Ton plan » (PUL-12+, pilier B). Cloned from
+/// One month row of « Ton plan ». Cloned from
 /// `SpreadOccurrenceRow`: same grammar as the lissage timeline so there is zero new
 /// language to learn (`docs/SAVINGS.md` §10.1).
 ///
@@ -82,12 +67,11 @@ struct GoalPlanMonthRow: View {
     /// parmi trois cartes voisines — le même poids qu'elles, sinon le chiffre le
     /// plus répétitif de l'écran en devient le plus gros.
     var emphasizesAmount: Bool = false
-    var canRepair: Bool = false
     var onOpenBudget: (() -> Void)?
 
     private var isCurrentPeriod: Bool { month.state == .current }
     private var availability: GoalPlanMonthAvailability {
-        GoalPlanMonthAvailability(month: month, canRepair: canRepair)
+        GoalPlanMonthAvailability(month: month)
     }
     private var hasLinkedForecast: Bool { availability == .linkedForecast }
     private var isBlockedByRealization: Bool {
@@ -114,7 +98,7 @@ struct GoalPlanMonthRow: View {
         return nil
     }
 
-    /// PUL-329 v2 — ce que le mois ANNONCE sortir. Somme brute, affichage seul :
+    /// Ce que le mois ANNONCE sortir. Somme brute, affichage seul :
     /// la part déjà réalisée vit dans le stock confirmé et le reliquat est ce que
     /// la projection retranche — la sous-ligne, elle, dit seulement « ce mois
     /// prévoit de sortir 500 ». Rien à éditer : le simulateur n'ajuste que les

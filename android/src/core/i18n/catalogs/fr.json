@@ -551,7 +551,6 @@
     "email": "Adresse e-mail",
     "emailExample": "ton@email.com",
     "edit": "Modifier",
-    "error": "Une erreur est survenue",
     "loading": "Chargement…",
     "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
     "moreOptions": "Plus d'options",
@@ -1333,7 +1332,6 @@
   },
   "netWorth": {
     "title": "Mon patrimoine",
-    "add": "Ajouter",
     "addAsset": "Ajouter un avoir",
     "addAccessibility": "Ajouter un avoir",
     "emptyTitle": "Ton patrimoine commence ici",

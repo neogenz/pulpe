@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-100: the amount-input prefill formatter follows the field's currency
+/// The amount-input prefill formatter follows the field's currency
 /// (CHF → fr_CH with the canonical apostrophe, EUR → fr_FR) instead of the
 /// device locale. The round-trip through `parsedAsAmount` must stay lossless,
 /// otherwise prefilled amounts would mutate on save.

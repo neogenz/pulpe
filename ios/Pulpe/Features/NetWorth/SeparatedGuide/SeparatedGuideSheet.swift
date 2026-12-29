@@ -9,16 +9,16 @@ struct SeparatedGuideSheet: View {
     let onClose: () -> Void
 
     @State private var stepIndex = 0
-    @State private var session: SeparatedGuideSession
+    @State private var session: StepGuideSession<SeparatedGuideOutcome>
 
     init(
-        source: SeparatedGuideSource,
+        source: StepGuideSource,
         currency: SupportedCurrency,
         onClose: @escaping () -> Void
     ) {
         self.currency = currency
         self.onClose = onClose
-        _session = State(initialValue: SeparatedGuideSession(source: source))
+        _session = State(initialValue: StepGuideSession(source: source))
     }
 
     var body: some View {
@@ -79,7 +79,7 @@ struct SeparatedGuideSheet: View {
     }
 
     private func finish(_ outcome: SeparatedGuideOutcome) {
-        guard session.finish(outcome) != nil else { return }
+        guard session.finish(outcome) else { return }
         onClose()
     }
 }

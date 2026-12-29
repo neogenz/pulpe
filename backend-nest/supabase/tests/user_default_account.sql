@@ -1,4 +1,4 @@
--- The default account (PUL-378): owner-only RLS, the composite foreign key
+-- The default account: owner-only RLS, the composite foreign key
 -- that keeps another user's asset out, choosing or changing it writing no
 -- movement, deleting or archiving the asset clearing it, unarchiving not
 -- bringing it back.
@@ -107,7 +107,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: another user''s asset must be refused as default account';
   END IF;
 
-  -- ---------- CA28, CA30: choosing Compte courant writes no movement ----------
+  -- ---------- choosing Compte courant writes no movement ----------
   INSERT INTO public.user_default_account (user_id, asset_id)
   VALUES (v_owner_id, v_compte_id);
   SELECT count(*) INTO v_count FROM public.user_default_account;
@@ -118,17 +118,17 @@ BEGIN
     OR EXISTS (SELECT 1 FROM public.template_line WHERE template_id = v_template_id AND account_id IS NOT NULL)
     OR EXISTS (SELECT 1 FROM public.transaction WHERE name = 'Restaurant' AND budget_id = v_budget_id AND account_id IS NOT NULL)
   THEN
-    RAISE EXCEPTION 'FAIL: CA30 choosing a default account must not attach existing movements';
+    RAISE EXCEPTION 'FAIL: choosing a default account must not attach existing movements';
   END IF;
 
-  -- ---------- CA33: switching to Revolut keeps Courses on Compte courant ----------
+  -- ---------- switching to Revolut keeps Courses on Compte courant ----------
   UPDATE public.user_default_account SET asset_id = v_revolut_id
   WHERE user_id = v_owner_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'FAIL: the owner must change their default account';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.transaction WHERE name = 'Courses' AND account_id = v_compte_id) THEN
-    RAISE EXCEPTION 'FAIL: CA33 a movement on Compte courant must keep it';
+    RAISE EXCEPTION 'FAIL: a movement on Compte courant must keep it';
   END IF;
   v_blocked := false;
   BEGIN
@@ -141,29 +141,29 @@ BEGIN
     RAISE EXCEPTION 'FAIL: switching onto another user''s asset must be refused';
   END IF;
 
-  -- ---------- CA35: archiving clears it; unarchiving does not bring it back ----------
+  -- ---------- archiving clears it; unarchiving does not bring it back ----------
   UPDATE public.asset SET archived_at = now() WHERE id = v_livret_id;
   IF NOT EXISTS (SELECT 1 FROM public.user_default_account WHERE asset_id = v_revolut_id) THEN
     RAISE EXCEPTION 'FAIL: archiving another asset must keep the default account';
   END IF;
   UPDATE public.asset SET archived_at = now() WHERE id = v_revolut_id;
   IF EXISTS (SELECT 1 FROM public.user_default_account) THEN
-    RAISE EXCEPTION 'FAIL: CA35 archiving the default account must clear the setting';
+    RAISE EXCEPTION 'FAIL: archiving the default account must clear the setting';
   END IF;
   UPDATE public.asset SET archived_at = NULL WHERE id = v_revolut_id;
   IF EXISTS (SELECT 1 FROM public.user_default_account) THEN
-    RAISE EXCEPTION 'FAIL: CA35 unarchiving must not restore the default account';
+    RAISE EXCEPTION 'FAIL: unarchiving must not restore the default account';
   END IF;
 
-  -- ---------- CA35: deleting it clears the setting ----------
+  -- ---------- deleting it clears the setting ----------
   INSERT INTO public.user_default_account (user_id, asset_id)
   VALUES (v_owner_id, v_leasing_id);
   DELETE FROM public.asset WHERE id = v_leasing_id;
   IF EXISTS (SELECT 1 FROM public.user_default_account) THEN
-    RAISE EXCEPTION 'FAIL: CA35 deleting the default account must clear the setting';
+    RAISE EXCEPTION 'FAIL: deleting the default account must clear the setting';
   END IF;
 
-  -- ---------- CA34: removing it changes no movement ----------
+  -- ---------- removing it changes no movement ----------
   INSERT INTO public.user_default_account (user_id, asset_id)
   VALUES (v_owner_id, v_compte_id);
   DELETE FROM public.user_default_account WHERE user_id = v_owner_id;
@@ -171,7 +171,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: the owner must remove their default account';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.transaction WHERE name = 'Courses' AND account_id = v_compte_id) THEN
-    RAISE EXCEPTION 'FAIL: CA34 removing the default must keep existing accounts';
+    RAISE EXCEPTION 'FAIL: removing the default must keep existing accounts';
   END IF;
 END $$;
 

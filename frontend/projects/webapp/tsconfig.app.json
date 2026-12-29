@@ -4,16 +4,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "outDir": "../../out-tsc/app",
-    "types": [],
-    "paths": {
-      "@core/*": ["./src/app/core/*"],
-      "@ui/*": ["./src/app/ui/*"],
-      "@features/*": ["./src/app/feature/*"],
-      "@env/*": ["./src/environments/*"],
-      "@layout/*": ["./src/app/layout/*"],
-      "@pattern/*": ["./src/app/pattern/*"],
-      "@app/*": ["./src/app/*"]
-    }
+    "types": []
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts"]

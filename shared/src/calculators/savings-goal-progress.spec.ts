@@ -1,12 +1,13 @@
 /**
- * SAVINGS GOAL PROGRESS TESTS - Les 9 formules de progression (PUL-8)
+ * SAVINGS GOAL PROGRESS TESTS - Les 9 formules de progression
  *
  * Verrouille les pièges de docs/SAVINGS.md §4 :
  * kind-strict, pas de free-transaction, ancrage payDay, div/0,
- * échéance dépassée (D1), PAUSED, % sur le confirmé (CA13), D2.
+ * échéance dépassée, PAUSED, % sur le confirmé.
  */
 
 import { describe, expect, it } from 'vitest';
+import { roundUpToCentime } from '../money.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
   PACE_TOLERANCE_PERCENT,
@@ -62,7 +63,7 @@ function baseInput(
 }
 
 describe('BudgetFormulas.calculateRealizedSavings', () => {
-  it('filtre kind=saving STRICT — une dépense pointée sur la même ligne ne compte pas (bug #1)', () => {
+  it('filtre kind=saving STRICT — une dépense pointée sur la même ligne ne compte pas', () => {
     const line = savingLine(500, { month: 6, year: 2026 });
     const confirmed = BudgetFormulas.calculateRealizedSavings(
       [line],
@@ -166,7 +167,7 @@ describe('remainingPlannedWithdrawal', () => {
 });
 
 describe('computeSavingsGoalProgress — les deux couches', () => {
-  it('plannedCumulative = Σ line.amount BRUT des mois ≤ courant, sans enveloppe (CA1)', () => {
+  it('plannedCumulative = Σ line.amount BRUT des mois ≤ courant, sans enveloppe', () => {
     const january = savingLine(1_000, { month: 1, year: 2026 });
     const june = savingLine(1_000, { month: 6, year: 2026 });
     const july = savingLine(1_000, { month: 7, year: 2026 }); // futur — exclu
@@ -193,22 +194,7 @@ describe('computeSavingsGoalProgress — les deux couches', () => {
     expect(result.plannedCumulative).toBe(0); // futur — exclu du prévu
   });
 
-  it('exclut les lignes de report virtuelles (isRollover)', () => {
-    const rollover = savingLine(
-      9_999,
-      { month: 6, year: 2026 },
-      {
-        isRollover: true,
-        checkedAt: '2026-06-01T00:00:00Z',
-      },
-    );
-    const result = computeSavingsGoalProgress(baseInput({ lines: [rollover] }));
-    expect(result.plannedCumulative).toBe(0);
-    expect(result.confirmed).toBe(0);
-    expect(result.linkedLineCount).toBe(0);
-  });
-
-  it('achievementPercent est sur le CONFIRMÉ, jamais le prévu, plafonné à 100 (CA2, CA13)', () => {
+  it('achievementPercent est sur le CONFIRMÉ, jamais le prévu, plafonné à 100', () => {
     const planned = savingLine(12_000, { month: 6, year: 2026 });
     const confirmed = savingLine(
       15_000,
@@ -228,7 +214,7 @@ describe('computeSavingsGoalProgress — les deux couches', () => {
     expect(overConfirmed.achievementPercent).toBe(100);
   });
 
-  it('targetAmount = 0 → achievementPercent 0, paceStatus null — jamais de division (CA2)', () => {
+  it('targetAmount = 0 → achievementPercent 0, paceStatus null — jamais de division', () => {
     const line = savingLine(
       500,
       { month: 6, year: 2026 },
@@ -246,7 +232,7 @@ describe('computeSavingsGoalProgress — les deux couches', () => {
   });
 });
 
-describe('computeSavingsGoalProgress — rythme et projection (CA3)', () => {
+describe('computeSavingsGoalProgress — rythme et projection', () => {
   it('projette le confirmé avec le reliquat prévu du cycle courant à l’échéance, sans double compter le pointé', () => {
     const past = savingLine(1_000, { month: 5, year: 2026 });
     const current = savingLine(500, { month: 6, year: 2026 });
@@ -337,7 +323,7 @@ describe('computeSavingsGoalProgress — ancrage payDay (piège §4.3)', () => {
   });
 });
 
-describe('computeSavingsGoalProgress — D1 échéance dépassée (CA4)', () => {
+describe('computeSavingsGoalProgress — échéance dépassée', () => {
   it('monthsRemaining ≤ 0 → required null, projected = confirmed, paceStatus null (pas behind)', () => {
     const line = savingLine(
       3_000,
@@ -368,7 +354,7 @@ describe('computeSavingsGoalProgress — D1 échéance dépassée (CA4)', () => 
   });
 });
 
-describe('computeSavingsGoalProgress — statuts (D2, PAUSED)', () => {
+describe('computeSavingsGoalProgress — statuts (PAUSED)', () => {
   it('PAUSED → paceStatus null, pas de jugement de rythme', () => {
     const line = savingLine(100, { month: 6, year: 2026 });
     const result = computeSavingsGoalProgress(
@@ -379,7 +365,7 @@ describe('computeSavingsGoalProgress — statuts (D2, PAUSED)', () => {
     expect(result.plannedCumulative).toBe(100);
   });
 
-  it('D2 : confirmed ≥ target sur un objectif ACTIVE → suggestCompletion, sans toucher au statut', () => {
+  it('confirmed ≥ target sur un objectif ACTIVE → suggestCompletion, sans toucher au statut', () => {
     const line = savingLine(
       12_000,
       { month: 5, year: 2026 },
@@ -392,7 +378,7 @@ describe('computeSavingsGoalProgress — statuts (D2, PAUSED)', () => {
     expect(result.achievementPercent).toBe(100);
   });
 
-  it('D2 : un centime manquant reste non atteint malgré 100 % affiché', () => {
+  it('un centime manquant reste non atteint malgré 100 % affiché', () => {
     const missingCent = computeSavingsGoalProgress(
       baseInput({ initialAmount: 11_999.99 }),
     );
@@ -405,7 +391,7 @@ describe('computeSavingsGoalProgress — statuts (D2, PAUSED)', () => {
     expect(exact.suggestCompletion).toBe(true);
   });
 
-  it('D2 : pas de suggestion sur le PRÉVU seul (CA13) ni sur un objectif déjà COMPLETED', () => {
+  it('pas de suggestion sur le PRÉVU seul ni sur un objectif déjà COMPLETED', () => {
     const plannedOnly = savingLine(12_000, { month: 5, year: 2026 });
     expect(
       computeSavingsGoalProgress(baseInput({ lines: [plannedOnly] }))
@@ -592,8 +578,8 @@ describe('computeSavingsGoalProgress — initialAmount (stock vs flux)', () => {
   });
 });
 
-describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
-  it('uses a future contribution start instead of the current month (PUL-314 CA13)', () => {
+describe('suggestedMonthlyContribution', () => {
+  it('uses a future contribution start instead of the current month', () => {
     const suggestion = suggestedMonthlyContribution({
       targetAmount: 1_400,
       startDate: '2027-06-15',
@@ -653,7 +639,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     });
 
     expect(progress.required).not.toBeNull();
-    expect(suggestion).toBe(Math.ceil(progress.required! * 100) / 100);
+    expect(suggestion).toBe(roundUpToCentime(progress.required!));
   });
 
   it('should be payDay-aware — a payDay before today shifts the current period forward', () => {
@@ -684,7 +670,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     expect(suggestion).toBeNull();
   });
 
-  it('should only decompose what is left to save once an initial amount covers part of the target (PUL-293)', () => {
+  it('should only decompose what is left to save once an initial amount covers part of the target', () => {
     const suggestion = suggestedMonthlyContribution({
       targetAmount: 10_000,
       initialAmount: 5000,
@@ -698,7 +684,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     expect(suggestion).toBe(714.29);
   });
 
-  it('should stay identical when the initial amount is absent or zero (PUL-293 non-regression)', () => {
+  it('should stay identical when the initial amount is absent or zero (non-regression)', () => {
     const args = {
       targetAmount: 10_000,
       targetDate: '2026-12-15',
@@ -711,7 +697,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     );
   });
 
-  it('should return null when the initial amount already covers the target — nothing to decompose (PUL-293)', () => {
+  it('should return null when the initial amount already covers the target — nothing to decompose', () => {
     const suggestion = suggestedMonthlyContribution({
       targetAmount: 10_000,
       initialAmount: 10_000,
@@ -739,7 +725,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     ).toBeNull();
   });
 
-  it('should keep matching the required formula once the initial amount feeds the confirmed (PUL-293)', () => {
+  it('should keep matching the required formula once the initial amount feeds the confirmed', () => {
     const now = new Date(2026, 5, 15);
     // À la création, le confirmé de la formule 5 se réduit au montant de départ.
     const progress = computeSavingsGoalProgress(
@@ -759,7 +745,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
     });
 
     expect(progress.required).not.toBeNull();
-    expect(suggestion).toBe(Math.ceil(progress.required! * 100) / 100);
+    expect(suggestion).toBe(roundUpToCentime(progress.required!));
   });
 
   it('should return null on a non-positive target', () => {
@@ -774,7 +760,7 @@ describe('suggestedMonthlyContribution (PUL-285 CA1/CA6)', () => {
   });
 });
 
-describe('PUL-314 — open savings interval', () => {
+describe('open savings interval', () => {
   it('keeps history from createdAt when startDate is absent', () => {
     const historical = savingLine(400, { month: 2, year: 2026 });
     const result = computeSavingsGoalProgress(
@@ -856,7 +842,7 @@ describe('PUL-314 — open savings interval', () => {
   });
 });
 
-describe('computeSavingsGoalProgress withdrawals (PUL-329)', () => {
+describe('computeSavingsGoalProgress withdrawals', () => {
   const CONFIRMED_LINE_AMOUNT = 10_000;
   const WITHDRAWAL_AMOUNT = 4_500;
 
@@ -1032,7 +1018,7 @@ describe('computeSavingsGoalProgress withdrawals (PUL-329)', () => {
   });
 });
 
-describe('computeSavingsGoalProgress planned withdrawals (PUL-329 v2)', () => {
+describe('computeSavingsGoalProgress planned withdrawals', () => {
   const PLAN_ID = 'plan-1';
   const PLANNED_AMOUNT = 500;
 

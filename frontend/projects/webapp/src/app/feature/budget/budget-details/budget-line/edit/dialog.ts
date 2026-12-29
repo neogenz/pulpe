@@ -1,10 +1,4 @@
-import {
-  Component,
-  inject,
-  ChangeDetectionStrategy,
-  computed,
-  signal,
-} from '@angular/core';
+import { Component, inject, computed, signal } from '@angular/core';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -15,12 +9,19 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   FEATURE_FLAGS,
   type BudgetLine,
   type BudgetLineUpdate,
   type BudgetPeriod,
+  NAME_MAX_LENGTH,
   type TransactionKind,
   type TransactionRecurrence,
 } from 'pulpe-shared';
@@ -28,24 +29,18 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { TransactionIconPipe } from '@ui/transaction-display';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createInitialAmountSlice,
-  CurrencyConverterService,
-  isCurrencyPickerVisible,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import {
-  injectKeptCounterpart,
-  injectNetWorthResource,
-} from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
@@ -58,7 +53,6 @@ import {
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import { budgetLineUpdateFromFormSchema } from './dialog.schema';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface EditBudgetLineDialogData {
@@ -168,11 +162,6 @@ interface EditBudgetLineModel {
                 <span>{{ 'saving' | transactionLabel }}</span>
               </mat-option>
             </mat-select>
-            @if (kindErrors().required) {
-              <mat-error>{{
-                'budget.forecastTypeRequired' | transloco
-              }}</mat-error>
-            }
           </mat-form-field>
 
           @if (model().kind === 'saving') {
@@ -261,7 +250,6 @@ interface EditBudgetLineModel {
       </button>
       <button
         matButton="filled"
-        color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
         [attr.aria-describedby]="effectBlockId"
@@ -272,15 +260,12 @@ interface EditBudgetLineModel {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditBudgetLineDialog {
   readonly #dialogRef = inject(MatDialogRef<EditBudgetLineDialog>);
   readonly #data = inject<EditBudgetLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
@@ -295,11 +280,10 @@ export class EditBudgetLineDialog {
   protected readonly sourceSavingsGoalName =
     this.#data.budgetLine.sourceSavingsGoalName ?? null;
 
-  protected readonly showCurrencySelector = computed(() =>
-    isCurrencyPickerVisible({
-      originalCurrency: this.originalCurrency,
-      userCurrency: this.#settings.currency(),
-    }),
+  protected readonly showCurrencySelector = computed(
+    () =>
+      this.originalCurrency !== null &&
+      this.originalCurrency !== this.#settings.currency(),
   );
 
   protected readonly model = signal<EditBudgetLineModel>({
@@ -314,17 +298,16 @@ export class EditBudgetLineDialog {
   });
 
   protected readonly editForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
-    required(path.kind, { message: 'budget.forecastTypeRequired' });
-    required(path.recurrence);
+    required(path.kind);
   });
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(
-    () => this.editForm().valid() && !this.isSubmitting(),
+    () => this.editForm().valid() && !this.editForm().submitting(),
   );
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
@@ -362,64 +345,28 @@ export class EditBudgetLineDialog {
     };
   });
 
-  readonly #netWorth = this.#isAssetLinkEnabled
-    ? injectNetWorthResource()
-    : null;
-  readonly #keptCounterpart = injectKeptCounterpart();
+  readonly #netWorth = injectNetWorthResource();
   protected readonly originAssetName = computed(() => {
     const { kind, assetId } = this.model();
     if (kind !== 'income') return null;
     return (
-      this.#netWorth?.value()?.assets.find((asset) => asset.id === assetId)
+      this.#netWorth.value()?.assets.find((asset) => asset.id === assetId)
         ?.name ?? null
     );
   });
 
-  #previousKind = this.#data.budgetLine.kind;
-
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.model.update((model) => ({
-      ...model,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: model.assetId },
-        to: { kind, accountId: model.accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  #stored() {
-    const { kind, accountId, assetId } = this.#data.budgetLine;
-    return { kind, accountId: accountId ?? null, counterpartId: assetId };
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: () => this.#data.budgetLine,
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly nameErrors = touchedFieldErrors(
     () => this.editForm.name,
     'required',
     'minLength',
-  );
-  protected readonly kindErrors = touchedFieldErrors(
-    () => this.editForm.kind,
-    'required',
   );
 
   #computeInitialSlice(): AmountFormSlice {
@@ -434,41 +381,28 @@ export class EditBudgetLineDialog {
   }
 
   async handleSubmit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.editForm,
-      isSubmitting: this.isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): BudgetLineUpdate => {
-            const formPart = budgetLineUpdateFromFormSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              recurrence: m.recurrence,
-              tagIds: m.tagIds,
-              savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
-              assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
-              conversion: metadata,
-            });
-            return {
-              id: this.#data.budgetLine.id,
-              templateLineId: this.#data.budgetLine.templateLineId,
-              ...formPart,
-            };
-          },
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close(value);
-      },
+      build: (amount, fx): BudgetLineUpdate => ({
+        id: this.#data.budgetLine.id,
+        templateLineId: this.#data.budgetLine.templateLineId,
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        recurrence: m.recurrence,
+        isManuallyAdjusted: true,
+        tagIds: m.tagIds,
+        savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
+        ...(this.#isAssetLinkEnabled && {
+          assetId: m.assetId,
+          accountId: m.accountId,
+        }),
+        ...fx,
+      }),
+      onSuccess: (value) => this.#dialogRef.close(value),
     });
   }
 

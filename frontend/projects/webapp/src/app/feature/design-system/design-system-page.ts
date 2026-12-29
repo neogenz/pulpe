@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -31,7 +26,6 @@ import { StateCard } from '@ui/state-card/state-card';
     LoadingButton,
     StateCard,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="py-6 space-y-12">
       <!-- Page Header -->
@@ -77,6 +71,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedExpenses]="1100"
               [realizedPercentage]="28"
               [elapsedDayOfPeriod]="15"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -93,6 +88,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedExpenses]="2900"
               [realizedPercentage]="73"
               [elapsedDayOfPeriod]="23"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -110,6 +106,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedPercentage]="90"
               [elapsedDayOfPeriod]="27"
               [paceStatus]="'tight'"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -127,6 +124,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [realizedPercentage]="0"
               [elapsedDayOfPeriod]="12"
               [planExceedsAvailable]="true"
+              [period]="{ month: 1, year: 2026 }"
               [periodDates]="mockPeriodDates"
             />
           </div>

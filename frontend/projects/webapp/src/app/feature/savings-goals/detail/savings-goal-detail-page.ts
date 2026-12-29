@@ -1,10 +1,9 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
-  Injector,
   input,
   LOCALE_ID,
   signal,
@@ -23,16 +22,19 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { Router } from '@angular/router';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   API_ERROR_CODES,
-  compareBudgetPeriods,
   currentPlanMovement,
+  formatAmount,
+  formatMonth,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  periodIndex,
+  roundUpToCentime,
   type SavingsGoalDeletionCommand,
   type SavingsGoalFutureLine,
   type SavingsGoalPaceStatus,
@@ -41,7 +43,6 @@ import {
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { isApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
@@ -59,8 +60,10 @@ import { type GoalGenerationStopDecision } from './components/goal-generation-st
 import { GoalPlanSimulatorStore } from './services/goal-plan-simulator-store';
 import { GoalProjectionChart } from './components/goal-projection-chart';
 import { GoalMonthTimeline } from './components/goal-month-timeline';
+import { isRepairableMonth } from './components/goal-month-timeline.view-model';
 import { GoalPlanSimulatorToolbar } from './components/goal-plan-simulator-toolbar';
 import { GoalPlanRepairCallout } from './components/goal-plan-repair-callout';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
 
@@ -83,7 +86,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     GoalPlanSimulatorToolbar,
     GoalPlanRepairCallout,
   ],
-  providers: [GoalPlanSimulatorStore, AppCurrencyPipe],
+  providers: [GoalPlanSimulatorStore],
   template: `
     <div
       class="flex flex-col gap-4 h-full min-w-0"
@@ -171,7 +174,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                 class="!h-6 !text-label-small bg-surface-container"
                 data-testid="savings-goal-status-chip"
               >
-                {{ statusLabelKey(g.status) | transloco }}
+                {{ statusLabelKeys[g.status] | transloco }}
               </mat-chip>
               @if (g.startDate) {
                 <span
@@ -199,7 +202,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="edit-savings-goal-button"
                 >
                   <mat-icon>edit</mat-icon>
-                  {{ 'savingsGoals.detail.edit' | transloco }}
+                  {{ 'common.edit' | transloco }}
                 </button>
               }
             </div>
@@ -421,7 +424,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             </div>
 
-            <!-- D1 — deadline passed (stays ACTIVE, neutral, actionable) -->
+            <!-- Deadline passed (stays ACTIVE, neutral, actionable) -->
             @if (
               p.targetDate !== null && p.isOverdue && g.status === 'ACTIVE'
             ) {
@@ -439,7 +442,8 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   {{ 'savingsGoals.detail.overdueMessage' | transloco }}
                 </p>
                 <!-- Outlined : un seul bouton primaire par écran (DA §3.5) —
-                         D1 et D2 peuvent coexister, le filled reste au CTA D2. -->
+                         ce bloc et la suggestion d'objectif atteint peuvent
+                         coexister, le filled reste à la suggestion. -->
                 <button
                   matButton="outlined"
                   class="w-fit"
@@ -452,7 +456,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             }
 
-            <!-- D2 — suggest completion (never auto-flipped) -->
+            <!-- Suggest completion (never auto-flipped) -->
             @if (
               p.targetAmount !== null &&
               p.suggestCompletion &&
@@ -510,7 +514,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               </div>
             }
 
-            <!-- PUL-285 CA8 — advisory: future linked lines of a stopped goal -->
+            <!-- Advisory: future linked lines of a stopped goal -->
             @if (g.status !== 'ACTIVE' && store.futureLines().length > 0) {
               <div
                 class="mt-2 flex flex-col gap-2 rounded-2xl bg-surface-container p-4"
@@ -743,32 +747,18 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
         animation: none;
       }
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SavingsGoalDetailPage {
+  protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;
   protected readonly store = inject(SavingsGoalStore);
   protected readonly simulator = inject(GoalPlanSimulatorStore);
   readonly #settings = inject(UserSettingsStore);
   readonly #dialogs = inject(SavingsGoalsDialogService);
   readonly #dialog = inject(MatDialog);
-  readonly #injector = inject(Injector);
   readonly #router = inject(Router);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
-  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   protected readonly locale = inject(LOCALE_ID);
   readonly #pageActionBar = inject(PageActionBar);
 
@@ -791,21 +781,19 @@ export default class SavingsGoalDetailPage {
   protected readonly chartMonths = computed(
     () => this.progress()?.months ?? [],
   );
-  protected readonly repairAmount = computed(
-    () => Math.ceil((this.progress()?.required ?? 0) * 100) / 100,
+  protected readonly repairAmount = computed(() =>
+    roundUpToCentime(this.progress()?.required ?? 0),
   );
   protected readonly repairableMonths = computed(() => {
     const progress = this.progress();
     if (!progress || progress.status !== 'ACTIVE' || this.repairAmount() <= 0) {
       return [];
     }
-    return progress.months.filter(
-      (month) => month.hasBudget === true && month.isProvisionable === true,
-    );
+    return progress.months.filter(isRepairableMonth);
   });
   protected readonly estimatedCompletionLabel = computed(() => {
     const period = this.progress()?.estimatedCompletion;
-    return period ? this.#formatMonthYear(period.month, period.year) : null;
+    return period ? formatMonth(period, this.locale) : null;
   });
 
   readonly #timelineExpanded = signal(false);
@@ -828,7 +816,7 @@ export default class SavingsGoalDetailPage {
       );
     }
     return this.#transloco.translate('savingsGoals.simulate.verdict', {
-      period: this.#formatMonthYear(attained.month, attained.year),
+      period: formatMonth(attained, this.locale),
     });
   });
 
@@ -882,9 +870,8 @@ export default class SavingsGoalDetailPage {
    * target amount or a deadline, and both are optional at creation — a goal
    * with neither is a supported path, not an edge case. The last
    * `projectedCumulative` closes the same curve the chart draws;
-   * `plannedProjection` only closes a payload that predates the field, and it
-   * sums contributions without ever subtracting a withdrawal, so on its own it
-   * made the sentence quote more than the curve ever reached. iOS mirror:
+   * `plannedProjection` only answers for a goal without any month, because it
+   * never subtracts a withdrawal. iOS mirror:
    * `SavingsGoalProgress.displayedProjection`.
    */
   protected readonly displayedProjection = computed(
@@ -914,15 +901,10 @@ export default class SavingsGoalDetailPage {
   });
 
   constructor() {
-    // Route id → store selection is an imperative store sync, not derived
-    // state — a signal-setting effect() is banned (angular-signals.md).
-    toObservable(this.id)
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.store.setSelectedGoalId(id));
+    effect(() => this.store.setSelectedGoalId(this.id()));
 
     // Project the plan action bar into the app-shell's bottom slot while
-    // simulating (same imperative-sync pattern, not an effect). Cleared on
-    // teardown so it never lingers on the next page.
+    // simulating. Cleared on teardown so it never lingers on the next page.
     toObservable(this.simulator.isSimulating)
       .pipe(takeUntilDestroyed())
       .subscribe((simulating) =>
@@ -931,17 +913,6 @@ export default class SavingsGoalDetailPage {
         ),
       );
     inject(DestroyRef).onDestroy(() => this.#pageActionBar.clear());
-  }
-
-  protected statusLabelKey(status: SavingsGoalStatus): string {
-    switch (status) {
-      case 'COMPLETED':
-        return 'savingsGoals.statusCompleted';
-      case 'PAUSED':
-        return 'savingsGoals.statusPaused';
-      default:
-        return 'savingsGoals.statusActive';
-    }
   }
 
   goBack(): void {
@@ -997,7 +968,7 @@ export default class SavingsGoalDetailPage {
     try {
       lines = await this.store.fetchFutureLines(goalId, targetDate);
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
       return false;
     }
 
@@ -1007,9 +978,6 @@ export default class SavingsGoalDetailPage {
         const decision = await this.#dialogs.openGenerationStop({
           lines,
           context: { kind: 'deadline', targetDate },
-          currency: this.currency(),
-          locale: this.locale,
-          payDayOfMonth: this.payDayOfMonth(),
         });
         if (!decision) return false;
         patch = {
@@ -1032,7 +1000,7 @@ export default class SavingsGoalDetailPage {
             error.code ===
               API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_REQUIRED);
         if (isApiError(error) && (patch.reconciliation || retryable)) {
-          this.#showLocalizedApiError(error);
+          this.#toasts.error(error);
         } else {
           this.#showError(error);
         }
@@ -1041,7 +1009,7 @@ export default class SavingsGoalDetailPage {
         try {
           lines = await this.store.fetchFutureLines(goalId, targetDate);
         } catch (previewError) {
-          this.#showLocalizedApiError(previewError);
+          this.#toasts.error(previewError);
           return false;
         }
         // The server no longer asks for a decision. Never reinterpret that as
@@ -1065,7 +1033,7 @@ export default class SavingsGoalDetailPage {
         this.goBack();
         return;
       } catch (error) {
-        this.#showLocalizedApiError(error);
+        this.#toasts.error(error);
         if (!isApiError(error)) return;
         if (
           error.code ===
@@ -1092,17 +1060,10 @@ export default class SavingsGoalDetailPage {
       GoalDeletionDialogData,
       SavingsGoalDeletionCommand
     >(GoalDeletionDialog, {
-      data: {
-        goalId: goal.id,
-        goalName: goal.name,
-        currency: this.currency(),
-        locale: this.locale,
-        payDayOfMonth: this.payDayOfMonth(),
-      },
+      data: { goalId: goal.id, goalName: goal.name },
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',
-      injector: this.#injector,
     });
     return firstValueFrom(dialogRef.afterClosed());
   }
@@ -1111,7 +1072,7 @@ export default class SavingsGoalDetailPage {
     const goal = this.goal();
     if (!goal) return;
     try {
-      await this.store.completeGoal(goal.id);
+      await this.store.editGoal(goal.id, { status: 'COMPLETED' });
     } catch {
       this.#showStatusError();
       return;
@@ -1126,7 +1087,7 @@ export default class SavingsGoalDetailPage {
   }
 
   /**
-   * PUL-285 CA8 — advisory après l'arrêt d'un objectif : liste les prévisions
+   * Advisory après l'arrêt d'un objectif : liste les prévisions
    * liées futures et applique la décision explicite (figer ou retirer).
    * Aucune écriture sans accord ; fermer le dialog ne change rien (la carte
    * dérivée de l'état serveur reste comme porte de ré-entrée).
@@ -1139,7 +1100,7 @@ export default class SavingsGoalDetailPage {
     try {
       lines = await this.store.fetchFutureLines(goalId);
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
       return;
     }
     if (lines.length === 0) return;
@@ -1147,9 +1108,6 @@ export default class SavingsGoalDetailPage {
     const decision = await this.#dialogs.openGenerationStop({
       lines,
       context: { kind: 'status', status },
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
     });
     if (!decision) return;
     await this.#applyGenerationStopDecision(goalId, decision, lines);
@@ -1165,17 +1123,16 @@ export default class SavingsGoalDetailPage {
         mode: decision,
         budgetLineIds: lines.map((line) => line.budgetLineId),
       });
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate(
           decision === 'freeze'
             ? 'savingsGoals.generationStop.successFreeze'
             : 'savingsGoals.generationStop.successRemove',
           { count: affectedCount },
         ),
-        this.#transloco.translate('common.close'),
       );
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     }
   }
 
@@ -1183,7 +1140,7 @@ export default class SavingsGoalDetailPage {
     const goal = this.goal();
     if (!goal) return;
     try {
-      await this.store.reopenGoal(goal.id);
+      await this.store.editGoal(goal.id, { status: 'ACTIVE' });
     } catch {
       this.#showStatusError();
     }
@@ -1203,7 +1160,7 @@ export default class SavingsGoalDetailPage {
       parseIsoDateLocal(update.targetDate),
       payDay,
     );
-    return compareBudgetPeriods(nextPeriod, currentPeriod) < 0;
+    return periodIndex(nextPeriod) < periodIndex(currentPeriod);
   }
 
   // ── Simulation (pilier C) ──
@@ -1233,49 +1190,29 @@ export default class SavingsGoalDetailPage {
   }
 
   protected async onApplyPlan(): Promise<void> {
-    const draft = this.simulator.draft();
-    if (!draft) return;
-    const changes = draft.months
-      .filter((month) => month.isAdjusted)
-      // Same zero-gap filter as GoalPlanSimulatorStore#buildApplyPayload — a
-      // confirmation must only list changes that will actually be sent.
-      .filter(
-        (month) =>
-          !(
-            month.isProvisionable &&
-            month.simulatedAmount === 0 &&
-            month.replacesExistingPlanWithdrawal !== true
-          ),
-      )
-      .map((month) => ({
-        month: month.month,
-        year: month.year,
-        before: currentPlanMovement(month),
-        after: month.simulatedAmount,
-        contributionAmount: Math.max(
-          month.plannedAmount,
-          month.confirmedAmount,
-        ),
-        hasBudget: month.hasBudget === true,
-        planWithdrawalDestination: month.planWithdrawalDestination,
-        planWithdrawalConsumedAmount: month.planWithdrawalConsumedAmount,
-      }));
+    const changes = this.simulator.changes().map((month) => ({
+      month: month.month,
+      year: month.year,
+      before: currentPlanMovement(month),
+      after: month.simulatedAmount,
+      contributionAmount: Math.max(month.plannedAmount, month.confirmedAmount),
+      hasBudget: month.hasBudget === true,
+      planWithdrawalDestination: month.planWithdrawalDestination,
+      planWithdrawalConsumedAmount: month.planWithdrawalConsumedAmount,
+    }));
     if (changes.length === 0) return;
 
     const decision = await this.#dialogs.openApplyPlan({
       changes,
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
       verdict: this.verdict(),
     });
     if (!decision) return;
 
     this.#isApplying.set(true);
     try {
-      await this.simulator.apply(decision === true ? [] : decision);
+      await this.simulator.apply(decision);
       this.#timelineExpanded.set(false);
-      this.#openSnackBar(
+      this.#toasts.error(
         this.#transloco.translate('savingsGoals.simulate.applySuccess'),
       );
     } catch (error) {
@@ -1285,10 +1222,8 @@ export default class SavingsGoalDetailPage {
         error.code === API_ERROR_CODES.SAVINGS_GOAL_PLAN_CONFLICT
       ) {
         this.simulator.exit();
-        this.store.reloadProgress();
-        this.store.reloadWithdrawals();
       }
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     } finally {
       this.#isApplying.set(false);
     }
@@ -1317,11 +1252,8 @@ export default class SavingsGoalDetailPage {
     const confirmed = await this.#dialogs.openApplyPlan({
       mode: 'creation',
       changes,
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
       verdict: this.#transloco.translate('savingsGoals.plan.repairProjection', {
-        amount: this.#currencyPipe.transform(projected, this.currency()),
+        amount: formatAmount(projected, this.currency()),
       }),
     });
     if (!confirmed) return;
@@ -1336,33 +1268,18 @@ export default class SavingsGoalDetailPage {
           amount: change.after,
         })),
       });
-      this.#openSnackBar(
+      this.#toasts.error(
         this.#transloco.translate('savingsGoals.simulate.applySuccess'),
       );
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     } finally {
       this.#isApplying.set(false);
     }
   }
 
-  #formatMonthYear(month: number, year: number): string {
-    return new Intl.DateTimeFormat(this.locale, {
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(year, month - 1, 1));
-  }
-
-  #showLocalizedApiError(error: unknown): void {
-    // Domain error codes are localized centrally in ApiErrorLocalizer.
-    const message = isApiError(error)
-      ? this.#errorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('common.error');
-    this.#openSnackBar(message);
-  }
-
   #showStatusError(): void {
-    this.#openSnackBar(
+    this.#toasts.error(
       this.#transloco.translate('savingsGoals.detail.statusChangeError'),
     );
   }
@@ -1372,13 +1289,7 @@ export default class SavingsGoalDetailPage {
       error instanceof Error
         ? error.message
         : this.#transloco.translate('common.error');
-    this.#openSnackBar(message);
-  }
-
-  #openSnackBar(message: string): void {
-    this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      panelClass: ['pulpe-snackbar-error'],
-    });
+    this.#toasts.error(message);
   }
 }
 

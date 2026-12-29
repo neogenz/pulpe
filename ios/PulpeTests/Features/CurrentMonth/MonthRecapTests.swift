@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Same rule as the webapp's `previousMonthRecap` (PUL-111): the two sides must name the
+/// Same rule as the webapp's `previousMonthRecap`: the two sides must name the
 /// same closed month with the same figures.
 @Suite("Month recap")
 struct MonthRecapTests {

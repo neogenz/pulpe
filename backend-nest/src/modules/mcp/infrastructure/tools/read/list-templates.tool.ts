@@ -1,32 +1,27 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  BUDGET_TEMPLATE_READ_PORT,
-  type BudgetTemplateReadPort,
-} from '@modules/budget-template/domain/ports/budget-template-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import { Injectable } from '@nestjs/common';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllTemplatesUseCase } from '@modules/budget-template/application/find-all-templates.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 @Injectable()
-export class ListTemplatesTool implements McpTool {
+export class ListTemplatesTool implements McpReadTool {
   readonly name = 'list_templates';
   readonly title = 'Modèles de mois';
   readonly description =
     'Liste les modèles de mois de l’utilisateur, en signalant celui par défaut. Sert à choisir le modèle avec lequel créer le budget d’un mois.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_READ_PORT)
-    private readonly templates: BudgetTemplateReadPort,
-  ) {}
+  constructor(private readonly findTemplates: FindAllTemplatesUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const templates = await this.templates.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const templates = await this.findTemplates.execute(user);
     if (templates.length === 0) {
       return { text: 'Aucun modèle de mois.' };
     }

@@ -10,7 +10,7 @@ import type {
 } from './table-items.view-model';
 
 /**
- * PUL-22 — postpone ("Reporter au mois suivant") visibility + disabled-reason
+ * Postpone ("Reporter au mois suivant") visibility + disabled-reason
  * precomputation in the view-model builder. Asserted against the REAL builder
  * (`buildViewData`) so the matrix stays coupled to the production rule.
  *
@@ -49,7 +49,7 @@ function findTransaction(
   ) as TransactionTableItem;
 }
 
-describe('budget-item-data-builder — postpone (PUL-22) — budget lines', () => {
+describe('budget-item-data-builder — postpone — budget lines', () => {
   it('should enable postpone for an unchecked one-off line when next month exists', () => {
     const line = createMockBudgetLine({
       id: 'enabled',
@@ -88,14 +88,14 @@ describe('budget-item-data-builder — postpone (PUL-22) — budget lines', () =
     expect(vm.metadata.postponeDisabledReason).toBe(CHECKED_KEY);
   });
 
-  it('should show an unchecked line disabled with the CA5 reason when next month is missing', () => {
+  it('should show an unchecked line disabled with its reason when the next month has no budget', () => {
     const line = createMockBudgetLine({
       id: 'no-next-month',
       recurrence: 'one_off',
       checkedAt: null,
     });
 
-    // No `postpone` arg → hasNextMonthBudget defaults to false (CA5).
+    // No `postpone` arg → hasNextMonthBudget defaults to false.
     const result = buildViewData({ budgetLines: [line], transactions: [] });
 
     const vm = findLine(result, 'no-next-month');
@@ -104,7 +104,7 @@ describe('budget-item-data-builder — postpone (PUL-22) — budget lines', () =
     expect(vm.metadata.postponeDisabledReason).toBe(NO_NEXT_MONTH_KEY);
   });
 
-  it('should prefer the "checked" reason over CA5 when a line is both pointed and has no next-month budget', () => {
+  it('should prefer the "checked" reason when a line is both pointed and has no next-month budget', () => {
     const line = createMockBudgetLine({
       id: 'pointed-no-next-month',
       recurrence: 'one_off',
@@ -174,7 +174,7 @@ describe('budget-item-data-builder — postpone (PUL-22) — budget lines', () =
   });
 });
 
-describe('budget-item-data-builder — postpone (PUL-22) — free transactions', () => {
+describe('budget-item-data-builder — postpone — free transactions', () => {
   it('should enable postpone for an unchecked free transaction when next month exists', () => {
     const transaction = createMockTransaction({
       id: 'free-enabled',
@@ -213,7 +213,7 @@ describe('budget-item-data-builder — postpone (PUL-22) — free transactions',
     expect(vm.metadata.postponeDisabledReason).toBe(CHECKED_KEY);
   });
 
-  it('should show an unchecked free transaction disabled with the CA5 reason when next month is missing', () => {
+  it('should show an unchecked free transaction disabled with its reason when the next month has no budget', () => {
     const transaction = createMockTransaction({
       id: 'free-no-next-month',
       budgetLineId: null,

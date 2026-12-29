@@ -1,31 +1,31 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  MCP_CONNECTION_REPOSITORY,
-  type McpConnectionRepositoryPort,
-} from '../domain/ports/mcp-connection-repository.port';
+import { SupabaseMcpConnectionRepository } from '../infrastructure/persistence/supabase-mcp-connection.repository';
 import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
 } from '../domain/ports/oauth-authorization.port';
-import type { RevokeAgentConnectionsPort } from '../domain/ports/revoke-agent-connections.port';
 
 /**
+ * Cuts one agent connection, or every one of a user: when the vault key changes
+ * (PIN change, recovery) or the account is scheduled for deletion, the wrapped
+ * copies of the old key would be dead weight.
+ *
  * The row dies first: once `revoked_at` is set and the wrapped key gone, the
  * guard refuses the agent's next call whatever the authorization server
  * still holds. Dropping the grant then stops token refresh; a failure there
  * is logged, not surfaced, because the access is already cut.
  */
 @Injectable()
-export class RevokeConnectionUseCase implements RevokeAgentConnectionsPort {
+export class RevokeConnectionUseCase {
   constructor(
-    @Inject(MCP_CONNECTION_REPOSITORY)
-    private readonly connections: McpConnectionRepositoryPort,
+    private readonly connections: SupabaseMcpConnectionRepository,
     @Inject(OAUTH_AUTHORIZATION_PORT)
     private readonly authorizations: OAuthAuthorizationPort,
-    @InjectInfoLogger(RevokeConnectionUseCase.name)
+    @InjectPinoLogger(RevokeConnectionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -11,6 +10,7 @@ import {
 } from '@angular/core';
 import {
   FormField,
+  FormRoot,
   form,
   required,
   minLength,
@@ -21,31 +21,26 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  CURRENCY_METADATA,
+  NAME_MAX_LENGTH,
   type Transaction,
   type TransactionKind,
   type TransactionUpdate,
   FEATURE_FLAGS,
 } from 'pulpe-shared';
-import { transactionUpdateFromFormSchema } from './edit-transaction-form.schema';
-import { startOfMonth, endOfMonth } from 'date-fns';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createInitialAmountSlice,
-  CURRENCY_CONFIG,
-  CurrencyConverterService,
-  isCurrencyPickerVisible,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import {
   injectBaseAmount,
@@ -53,18 +48,14 @@ import {
   injectSeparatedAccountName,
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
-import { TransactionLabelPipe } from '@ui/transaction-display';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { formatLocalDate } from '@core/date/format-local-date';
-import { Logger } from '@core/logging/logger';
-
-export type HideableField = 'kind' | 'tags';
 
 interface EditTransactionModel {
   name: string;
@@ -87,13 +78,12 @@ interface DateOutOfRangeError {
   imports: [
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatButtonModule,
     MatIconModule,
     MatDatepickerModule,
-    TransactionLabelPipe,
     TranslocoPipe,
     FormField,
+    FormRoot,
     RouterLink,
     AmountInput,
     SavingsGoalSourceLine,
@@ -105,13 +95,12 @@ interface DateOutOfRangeError {
 
   template: `
     <form
-      (ngSubmit)="onSubmit()"
+      [formRoot]="transactionForm"
       class="flex flex-col gap-6 min-w-0 px-1"
-      novalidate
       [attr.aria-label]="'transactionForm.formAriaLabel' | transloco"
     >
       <!--
-        PUL-329 — l'origine est un contexte, pas un champ : elle se lit, ne se
+        L'origine est un contexte, pas un champ : elle se lit, ne se
         modifie jamais. Le lien actif ouvre l'objectif (le dialog se ferme seul,
         MatDialog navigue avec closeOnNavigation) ; le lien cassé reste du texte.
       -->
@@ -174,31 +163,6 @@ interface DateOutOfRangeError {
         [originalCurrency]="originalCurrency()"
       />
 
-      <!-- Type Field -->
-      @if (!isFieldHidden('kind')) {
-        <mat-form-field class="w-full" subscriptSizing="dynamic">
-          <mat-label>{{ 'transactionForm.typeLabel' | transloco }}</mat-label>
-          <mat-select
-            [formField]="transactionForm.kind"
-            (selectionChange)="onKindChange($event.value)"
-            [attr.aria-label]="'transactionForm.typeLabel' | transloco"
-          >
-            <mat-option value="expense">
-              <mat-icon class="mr-2 icon-filled">remove_circle</mat-icon>
-              {{ 'expense' | transactionLabel }}
-            </mat-option>
-            <mat-option value="income">
-              <mat-icon class="mr-2 icon-filled">add_circle</mat-icon>
-              {{ 'income' | transactionLabel }}
-            </mat-option>
-            <mat-option value="saving">
-              <mat-icon class="mr-2 icon-filled">savings</mat-icon>
-              {{ 'saving' | transactionLabel }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-      }
-
       <!-- Date Field -->
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ 'transactionForm.dateLabel' | transloco }}</mat-label>
@@ -222,9 +186,7 @@ interface DateOutOfRangeError {
         ></mat-datepicker-toggle>
         <mat-datepicker #picker></mat-datepicker>
         <mat-hint id="date-hint">{{
-          minDateInput()
-            ? ('transactionForm.dateHintBudget' | transloco)
-            : ('transactionForm.dateHintMonth' | transloco)
+          'transactionForm.dateHintBudget' | transloco
         }}</mat-hint>
         @if (dateErrors().required) {
           <mat-error>
@@ -291,9 +253,7 @@ interface DateOutOfRangeError {
         />
       }
       <!-- Tags Field -->
-      @if (!isFieldHidden('tags')) {
-        <pulpe-tag-picker [control]="transactionForm.tagIds" />
-      }
+      <pulpe-tag-picker [control]="transactionForm.tagIds" />
     </form>
     @if (conversionError()) {
       <p role="alert" class="text-error text-body-small px-1 pt-2">
@@ -306,45 +266,32 @@ interface DateOutOfRangeError {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditTransactionForm {
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #isNetWorthEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
 
   readonly transaction = input.required<Transaction>();
 
-  readonly hiddenFields = input<HideableField[]>([]);
-  readonly minDateInput = input<Date>();
-  readonly maxDateInput = input<Date>();
+  readonly minDate = input.required<Date>();
+  readonly maxDate = input.required<Date>();
   readonly updateTransaction = output<TransactionUpdate>();
-  readonly cancelEdit = output<void>();
 
-  readonly #isUpdating = signal(false);
-  readonly isUpdating = this.#isUpdating.asReadonly();
+  readonly isUpdating = computed(() => this.transactionForm().submitting());
   readonly canSubmit = computed(
-    () => this.transactionForm().valid() && !this.#isUpdating(),
+    () => this.transactionForm().valid() && !this.isUpdating(),
   );
   protected readonly conversionError = signal(false);
 
   readonly #dateLocale = computed(
-    () => CURRENCY_CONFIG[this.#settings.currency()].locale,
+    () => CURRENCY_METADATA[this.#settings.currency()].locale,
   );
 
   protected readonly dateSeparator = computed(
     () => getDateDisplayFormats(this.#settings.currency()).separator,
-  );
-
-  protected readonly minDate = computed(
-    () => this.minDateInput() ?? startOfMonth(new Date()),
-  );
-  protected readonly maxDate = computed(
-    () => this.maxDateInput() ?? endOfMonth(new Date()),
   );
 
   protected readonly originalCurrency = computed(
@@ -355,11 +302,10 @@ export class EditTransactionForm {
     () => this.transaction().sourceSavingsGoalName ?? null,
   );
 
-  protected readonly showCurrencySelector = computed(() =>
-    isCurrencyPickerVisible({
-      originalCurrency: this.originalCurrency(),
-      userCurrency: this.#settings.currency(),
-    }),
+  protected readonly showCurrencySelector = computed(
+    () =>
+      this.originalCurrency() !== null &&
+      this.originalCurrency() !== this.#settings.currency(),
   );
 
   protected readonly model = linkedSignal({
@@ -376,12 +322,6 @@ export class EditTransactionForm {
       })),
   });
 
-  readonly #previousKind = linkedSignal({
-    source: this.transaction,
-    computation: (tx) => tx.kind,
-  });
-
-  readonly #keptCounterpart = injectKeptCounterpart();
   readonly #month = inject(BudgetDetailsStore, { optional: true });
   protected readonly baseAmount = injectBaseAmount(() => this.model().money);
   protected readonly separatedAccountName = injectSeparatedAccountName(
@@ -429,49 +369,13 @@ export class EditTransactionForm {
       this.transaction().sourceSavingsGoalName == null,
   );
 
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind();
-    this.#previousKind.set(kind);
-    if (!this.hasCounterpartField()) return;
-    this.model.update((m) => ({
-      ...m,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: m.assetId },
-        to: { kind, accountId: m.accountId },
-        stored: this.#storedCounterpart(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((m) => ({ ...m, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      accountId,
-      ...(this.hasCounterpartField()
-        ? {
-            assetId: this.#keptCounterpart({
-              from: { kind: m.kind, counterpartId: m.assetId },
-              to: { kind: m.kind, accountId },
-              stored: this.#storedCounterpart(),
-            }),
-          }
-        : {}),
-    }));
-  }
-
-  #storedCounterpart() {
-    const tx = this.transaction();
-    return {
-      kind: tx.kind,
-      accountId: tx.accountId ?? null,
-      counterpartId: tx.assetId ?? null,
-    };
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: this.transaction,
+    hasCounterpart: this.hasCounterpartField,
+  });
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   #initialMoneySlice(tx: Transaction): AmountFormSlice {
     return createInitialAmountSlice({
@@ -484,9 +388,9 @@ export class EditTransactionForm {
   }
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name);
+    requiredText(path.name);
     minLength(path.name, 2);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind);
     required(path.transactionDate);
@@ -531,40 +435,23 @@ export class EditTransactionForm {
     };
   });
 
-  protected isFieldHidden(field: HideableField): boolean {
-    return this.hiddenFields().includes(field);
-  }
-
   async onSubmit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isUpdating,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const { transactionDate, tagIds } = m;
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TransactionUpdate =>
-            transactionUpdateFromFormSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              transactionDate: formatLocalDate(transactionDate),
-              tagIds,
-              accountId: this.hasAccountField() ? m.accountId : undefined,
-              assetId: this.hasCounterpartField() ? m.assetId : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (dto, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.updateTransaction.emit(dto);
-      },
+      build: (amount, fx): TransactionUpdate => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        transactionDate: formatLocalDate(m.transactionDate),
+        tagIds: m.tagIds,
+        ...(this.hasAccountField() && { accountId: m.accountId }),
+        ...(this.hasCounterpartField() && { assetId: m.assetId }),
+        ...fx,
+      }),
+      onSuccess: (dto) => this.updateTransaction.emit(dto),
     });
   }
 }

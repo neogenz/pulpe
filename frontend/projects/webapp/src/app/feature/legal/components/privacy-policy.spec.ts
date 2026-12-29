@@ -1,10 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import PrivacyPolicyComponent from './privacy-policy';
+import PrivacyPolicy from './privacy-policy';
 
 /* eslint-disable boundaries/no-unknown -- JSON assets, not layer imports */
 import en from '../../../../../public/i18n/en.json';
@@ -110,7 +109,7 @@ const technicalInvariants = [
   'JSON',
 ];
 
-describe('PrivacyPolicyComponent', () => {
+describe('PrivacyPolicy', () => {
   it.each(cases)(
     'renders the complete %s document without changing legal invariants',
     async (
@@ -124,16 +123,15 @@ describe('PrivacyPolicyComponent', () => {
       feedbackStatements,
     ) => {
       TestBed.configureTestingModule({
-        imports: [PrivacyPolicyComponent],
+        imports: [PrivacyPolicy],
         providers: [
-          provideZonelessChangeDetection(),
           provideRouter([]),
           ...provideTranslocoForTest({ en, de, it: italian }),
         ],
       });
       TestBed.inject(TranslocoService).setActiveLang(lang);
 
-      const fixture = TestBed.createComponent(PrivacyPolicyComponent);
+      const fixture = TestBed.createComponent(PrivacyPolicy);
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -168,6 +166,10 @@ describe('PrivacyPolicyComponent', () => {
       expect(links).toContain('mailto:maxime.desogus@gmail.com');
       expect(links).toContain('https://github.com/neogenz/pulpe');
       expect(links).toContain('/legal/cgu');
+      expect(element.querySelector('section#ai-assistants')).not.toBeNull();
+      expect(
+        [...element.querySelectorAll('li strong')].map((e) => e.textContent),
+      ).toEqual(providers);
     },
   );
 });

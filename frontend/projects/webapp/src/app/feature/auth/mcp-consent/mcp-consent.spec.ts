@@ -1,6 +1,5 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -9,8 +8,6 @@ import {
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
-import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import McpConsent from './mcp-consent';
 import { McpConsentStore } from './mcp-consent-store';
 
@@ -44,23 +41,11 @@ describe('McpConsent', () => {
     await TestBed.configureTestingModule({
       imports: [McpConsent],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: { queryParamMap: convertToParamMap(queryParams) },
-          },
-        },
-        {
-          provide: Logger,
-          useValue: {
-            debug: vi.fn(),
-            info: vi.fn(),
-            warn: vi.fn(),
-            error: vi.fn(),
           },
         },
       ],
@@ -110,22 +95,6 @@ describe('McpConsent', () => {
     );
   });
 
-  it('drops the host lines but keeps the form when the API sends no host', async () => {
-    await setup({ authorization_id: 'auth-1' });
-    store.redirectHost.set(null);
-    await fixture.whenStable();
-
-    expect(
-      fixture.nativeElement.querySelector(
-        '[data-testid="mcp-consent-redirect-host"]',
-      ),
-    ).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Vérifie');
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="mcp-consent-pin"]'),
-    ).not.toBeNull();
-  });
-
   it('shows an error and no form when the request id is missing', async () => {
     await setup({});
     expect(store.load).not.toHaveBeenCalled();
@@ -159,12 +128,15 @@ describe('McpConsent', () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
 
-    const component = fixture.componentInstance as unknown as {
-      form: { setValue: (v: { vaultCode: string }) => void };
-      onApprove: () => Promise<void>;
-    };
-    component.form.setValue({ vaultCode: '1234' });
-    await component.onApprove();
+    const pin = fixture.nativeElement.querySelector(
+      '[data-testid="mcp-consent-pin"]',
+    ) as HTMLInputElement;
+    pin.value = '1234';
+    pin.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    fixture.nativeElement
+      .querySelector('[data-testid="mcp-consent-approve"]')
+      .click();
     await fixture.whenStable();
 
     expect(store.approve).toHaveBeenCalledWith('1234');

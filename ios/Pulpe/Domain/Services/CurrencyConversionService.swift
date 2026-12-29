@@ -37,7 +37,7 @@ actor CurrencyConversionService {
             cacheTimes[cacheKey] = Date()
             return rate
         } catch {
-            // PUL-99 fallback: API OK -> cache stale -> never block user input.
+            // Fallback: API OK -> cache stale -> never block user input.
             // When the fetch fails but we still have an (expired) cached rate,
             // return it instead of propagating the error.
             if let cached {
@@ -61,7 +61,7 @@ actor CurrencyConversionService {
         guard inputCurrency != baseCurrency else { return nil }
 
         let rate = try await getRate(base: inputCurrency, target: baseCurrency)
-        // PUL-99 / PUL-114 (PR #419 C2 fix): rate is now Decimal end-to-end —
+        // The rate is Decimal end-to-end:
         // Foundation parses JSON number directly into Decimal via its lexer,
         // no Double bridge, no IEEE-754 noise. The 2-decimal rounding stays
         // aligned with the webapp (`.toFixed(2)` in currency-converter.service.ts).

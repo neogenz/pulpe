@@ -1,27 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  budgetSchema,
-  periodIndex,
-  supportedCurrencySchema,
-  type BudgetPeriod,
-} from 'pulpe-shared';
+import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { agentError } from '../../../domain/agent-error';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import {
   AdjustOverMonthsUseCase,
   type AdjustOverMonthsResult,
 } from '../../../application/adjust-over-months.use-case';
 import { round } from '../read/month-report';
-import { askUser } from './elicitation';
+import { askAmountInCurrency, askUser } from './elicitation';
+import { newAmount, newCurrency, newName, period } from './input-fields';
 
 const MAX_MONTHS = 12;
-
-const period = z.object({
-  month: budgetSchema.shape.month.describe('Mois, 1 pour janvier'),
-  year: budgetSchema.shape.year.describe('Année'),
-});
 
 const inputSchema = {
   target: z
@@ -36,17 +31,9 @@ const inputSchema = {
     ),
   month: period.shape.month.describe('Mois de départ, celui de id'),
   year: period.shape.year.describe('Année du mois de départ'),
-  name: z.string().min(1).max(100).optional().describe('Nouvel intitulé'),
-  amount: z
-    .number()
-    .positive()
-    .optional()
-    .describe('Nouveau montant tel que l’utilisateur l’a dit'),
-  currency: supportedCurrencySchema
-    .optional()
-    .describe(
-      'Devise du nouveau montant, seulement si l’utilisateur en nomme une',
-    ),
+  name: newName,
+  amount: newAmount,
+  currency: newCurrency,
   months: z
     .number()
     .int()
@@ -71,7 +58,7 @@ const labels = (periods: BudgetPeriod[]): string =>
   periods.map(label).join(', ');
 
 @Injectable()
-export class AdjustOverMonthsTool implements McpTool<Args> {
+export class AdjustOverMonthsTool implements McpWriteTool<Args> {
   readonly name = 'adjust_over_months';
   readonly title = 'Ajuster sur plusieurs mois';
   readonly description =
@@ -79,17 +66,13 @@ export class AdjustOverMonthsTool implements McpTool<Args> {
   readonly mode = 'read_write' as const;
   // Months are matched on the first month's name, which a rename changes: a
   // repeat matches by the new name and may write an item the first call left alone.
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly adjust: AdjustOverMonthsUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const question = this.#missingInput(args);
     if (question) return question;
 
@@ -112,16 +95,10 @@ export class AdjustOverMonthsTool implements McpTool<Args> {
       );
     }
 
-    const result = await this.adjust.execute({
-      target,
-      id,
-      from,
-      count,
-      name,
-      amount,
-      currency,
-      chosenIds,
-    });
+    const result = await this.adjust.execute(
+      { target, id, from, count, name, amount, currency, chosenIds },
+      user,
+    );
     return result.status === 'ambiguous'
       ? this.#askWhich(result)
       : this.#report(target, result);
@@ -135,9 +112,7 @@ export class AdjustOverMonthsTool implements McpTool<Args> {
     until,
   }: Args): McpToolResult | undefined {
     if (currency !== undefined && amount === undefined) {
-      return askUser(
-        'le montant dans cette devise : une devise seule ne change rien. Rappelle adjust_over_months avec amount et currency.',
-      );
+      return askAmountInCurrency(this.name);
     }
     if (name === undefined && amount === undefined) {
       return askUser(

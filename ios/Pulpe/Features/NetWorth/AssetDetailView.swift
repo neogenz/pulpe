@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An element's detail (PUL-379), pushed from « Mon patrimoine »: its name, Type and value, the
+/// An element's detail, pushed from « Mon patrimoine »: its name, Type and value, the
 /// last entry, then its whole history, newest first, a page at a time. Nothing is computed
 /// here: values, effects and order come from `GET /v1/assets/:id/history`.
 struct AssetDetailView: View {
@@ -32,7 +32,7 @@ struct AssetDetailView: View {
         }
         .pageTitleInHeader(verbatim: model.asset?.name ?? "")
         .pulpeBackground()
-        // Runs on every appearance: a movement unchecked in the budget is gone on return (CA8).
+        // Runs on every appearance: a movement unchecked in the budget is gone on return.
         .task { await model.load() }
         .sheet(isPresented: $isEditing, onDismiss: editDismissed) {
             if let asset = model.asset {
@@ -86,7 +86,7 @@ struct AssetDetailView: View {
         }
     }
 
-    /// « Noter un virement » sits beside « Modifier » where the shared rule offers it (PUL-393).
+    /// « Noter un virement » sits beside « Modifier » where the shared rule offers it.
     private func actions(_ asset: Asset) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.md))
@@ -157,7 +157,7 @@ struct AssetDetailView: View {
         }
     }
 
-    /// A saved entry moves the value and the history (CA9).
+    /// A saved entry moves the value and the history.
     private func editDismissed() {
         Task { await model.load() }
     }
@@ -206,7 +206,7 @@ final class AssetHistoryModel {
         return error.map { .failed($0) } ?? .loading
     }
 
-    /// The last entry's date when nothing was checked since (CA10): the newest line is that entry.
+    /// The last entry's date when nothing was checked since: the newest line is that entry.
     var nothingCheckedSince: Date? {
         guard let first = entries.first, first.isSnapshot else { return nil }
         return first.at

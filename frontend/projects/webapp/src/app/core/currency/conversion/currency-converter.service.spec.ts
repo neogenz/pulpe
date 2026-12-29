@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,17 +16,12 @@ describe('CurrencyConverterService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         CurrencyConverterService,
         { provide: ApiClient, useValue: mockApi },
       ],
     });
 
     service = TestBed.inject(CurrencyConverterService);
-  });
-
-  it('should create', () => {
-    expect(service).toBeTruthy();
   });
 
   describe('fetchRate', () => {

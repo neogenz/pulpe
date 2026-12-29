@@ -14,7 +14,7 @@ import { formatAmount } from "@/core/ui/amount-format";
 import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 import { FormCard, FormRow } from "@/core/ui/sheet-parts";
-import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 
 import {
@@ -171,7 +171,7 @@ export function GoalGenerationStopSheet({
                     })
             }
             trailing={
-              <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+              <Text style={BRAND_TYPE.rowAmount}>
                 {formatAmount(run.total, currency)}
               </Text>
             }
@@ -181,7 +181,7 @@ export function GoalGenerationStopSheet({
           isBold
           label={t("goals.stop.total")}
           trailing={
-            <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+            <Text style={BRAND_TYPE.rowAmount}>
               {formatAmount(total, currency)}
             </Text>
           }

@@ -2,12 +2,10 @@ import {
   Controller,
   Get,
   Post,
-  Patch,
   Delete,
   Body,
   Param,
   Query,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -15,41 +13,28 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import {
   type BudgetListResponse,
-  type BudgetResponse,
-  type BudgetDeleteResponse,
-  type BudgetDeletionImpactResponse,
-  type BudgetDetailsResponse,
-  type BudgetGenerateResponse,
-  type BudgetSparseListResponse,
   type BudgetExportResponse,
-  type EarlierSeparatedMovementsResponse,
   type ListBudgetsQuery,
 } from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   BudgetCreateDto,
-  BudgetUpdateDto,
   BudgetGenerateDto,
   BudgetGenerateResponseDto,
   BudgetResponseDto,
-  BudgetDeleteResponseDto,
   BudgetDeleteQueryDto,
   BudgetDeletionImpactResponseDto,
   BudgetDetailsResponseDto,
@@ -59,44 +44,38 @@ import {
 } from './dto/budget-swagger.dto';
 import { HasBudgetsUseCase } from '../../application/has-budgets.use-case';
 import { FindAllBudgetsUseCase } from '../../application/find-all-budgets.use-case';
+import { FindAllSparseBudgetsUseCase } from '../../application/find-all-sparse-budgets.use-case';
 import { FindBudgetUseCase } from '../../application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from '../../application/find-budget-with-details.use-case';
 import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
-import { UpdateBudgetUseCase } from '../../application/update-budget.use-case';
 import { RemoveBudgetUseCase } from '../../application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-deletion-impact.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
-import { BudgetMapper } from '../mappers/budget.mapper';
+import {
+  toBudgetDetailsResponse,
+  toExportResponse,
+  toSparseApi,
+} from '../mappers/budget.mapper';
 
 @ApiTags('Budgets')
-@ApiBearerAuth()
 @Controller({ path: 'budgets', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class BudgetController {
   // eslint-disable-next-line max-params
   constructor(
     private readonly hasBudgetsUseCase: HasBudgetsUseCase,
     private readonly findAllBudgetsUseCase: FindAllBudgetsUseCase,
+    private readonly findAllSparseBudgetsUseCase: FindAllSparseBudgetsUseCase,
     private readonly findBudgetUseCase: FindBudgetUseCase,
     private readonly findBudgetWithDetailsUseCase: FindBudgetWithDetailsUseCase,
     private readonly createBudgetUseCase: CreateBudgetUseCase,
-    private readonly updateBudgetUseCase: UpdateBudgetUseCase,
     private readonly removeBudgetUseCase: RemoveBudgetUseCase,
     private readonly getBudgetDeletionImpactUseCase: GetBudgetDeletionImpactUseCase,
     private readonly generateBudgetsUseCase: GenerateBudgetsUseCase,
     private readonly exportAllBudgetsUseCase: ExportAllBudgetsUseCase,
     private readonly listEarlierSeparatedMovementsUseCase: ListEarlierSeparatedMovementsUseCase,
-    private readonly mapper: BudgetMapper,
   ) {}
 
   @Get()
@@ -142,22 +121,22 @@ export class BudgetController {
   async findAll(
     @Query() query: ListBudgetsQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetListResponse | BudgetSparseListResponse> {
-    const result = await this.findAllBudgetsUseCase.execute(
-      user,
-      query as ListBudgetsQuery,
-    );
-
-    if (result.kind === 'sparse') {
-      return {
-        success: true as const,
-        data: this.mapper.toSparseApiList(result.items),
-      };
+  ): Promise<BudgetListResponse | BudgetSparseListResponseDto> {
+    const { fields: fieldList, ...filter } = query as ListBudgetsQuery;
+    if (!fieldList) {
+      const budgets = await this.findAllBudgetsUseCase.execute(user);
+      return { success: true, data: budgets };
     }
 
+    const fields = fieldList.split(',').map((field) => field.trim());
+    const months = await this.findAllSparseBudgetsUseCase.execute(
+      user,
+      fields,
+      filter,
+    );
     return {
-      success: true as const,
-      data: this.mapper.toApiList(result.budgets),
+      success: true,
+      data: months.map((month) => toSparseApi(month, fields)),
     };
   }
 
@@ -178,12 +157,12 @@ export class BudgetController {
   async create(
     @Body() createBudgetDto: BudgetCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
+  ): Promise<BudgetResponseDto> {
     const entity = await this.createBudgetUseCase.execute(
       createBudgetDto,
       user,
     );
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post('generate')
@@ -202,14 +181,11 @@ export class BudgetController {
   async generate(
     @Body() dto: BudgetGenerateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetGenerateResponse> {
+  ): Promise<BudgetGenerateResponseDto> {
     const result = await this.generateBudgetsUseCase.execute(dto, user);
     return {
       success: true,
-      data: {
-        budgets: this.mapper.toApiList(result.budgets),
-        skippedMonths: result.skippedMonths,
-      },
+      data: result,
     };
   }
 
@@ -227,7 +203,7 @@ export class BudgetController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetExportResponse> {
     const composites = await this.exportAllBudgetsUseCase.execute(user);
-    return this.mapper.toExportResponse(composites);
+    return toExportResponse(composites);
   }
 
   @Get('exists')
@@ -253,17 +229,11 @@ export class BudgetController {
     return { hasBudget };
   }
 
+  // No current app calls it: delete once MIN_IOS_VERSION is above 1.0.0.
   @Get(':id')
   @ApiOperation({
     summary: 'Get budget by ID',
     description: 'Retrieves a specific budget by its unique identifier',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -277,9 +247,9 @@ export class BudgetController {
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
+  ): Promise<BudgetResponseDto> {
     const entity = await this.findBudgetUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Get(':id/details')
@@ -287,13 +257,6 @@ export class BudgetController {
     summary: 'Get budget with all related data',
     description:
       'Retrieves a budget with its associated transactions and budget lines. This endpoint aggregates all related data in a single response for better performance.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -307,9 +270,9 @@ export class BudgetController {
   async findOneWithDetails(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDetailsResponse> {
+  ): Promise<BudgetDetailsResponseDto> {
     const composite = await this.findBudgetWithDetailsUseCase.execute(id, user);
-    return this.mapper.toBudgetDetailsResponse(composite);
+    return toBudgetDetailsResponse(composite);
   }
 
   @Get(':id/earlier-separated-movements')
@@ -317,13 +280,6 @@ export class BudgetController {
     summary: 'List what is left to point on separated accounts before a month',
     description:
       'For the comparison of this budget: per earlier month, newest first, the unchecked movements of each separated account, and its prévisions unchecked or holding an unchecked movement with all their movements. Not cached.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -337,12 +293,12 @@ export class BudgetController {
   async listEarlierSeparatedMovements(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<EarlierSeparatedMovementsResponse> {
+  ): Promise<EarlierSeparatedMovementsResponseDto> {
     const months = await this.listEarlierSeparatedMovementsUseCase.execute(
       id,
       user,
     );
-    return this.mapper.toEarlierSeparatedMovementsResponse(months);
+    return { success: true, data: months };
   }
 
   @Get(':id/deletion-impact')
@@ -350,13 +306,6 @@ export class BudgetController {
     summary: 'Preview what deleting a future month removes',
     description:
       'Read-only. Counts the forecasts and movements of the month and the ones linked to other months (spread, savings goal, savings withdrawal). Only a month after the live pay-day-aware period can be deleted.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -375,49 +324,11 @@ export class BudgetController {
   async deletionImpact(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDeletionImpactResponse> {
+  ): Promise<BudgetDeletionImpactResponseDto> {
     return {
       success: true,
       data: await this.getBudgetDeletionImpactUseCase.execute(id, user),
     };
-  }
-
-  @Patch(':id')
-  @ApiOperation({
-    summary: 'Update existing budget',
-    description: 'Partially updates an existing budget with new information',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Budget updated successfully',
-    type: BudgetResponseDto,
-  })
-  @ApiBadRequestResponse({
-    description: 'Invalid input data',
-    type: ErrorResponseDto,
-  })
-  @ApiNotFoundResponse({
-    description: 'Budget not found',
-    type: ErrorResponseDto,
-  })
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateBudgetDto: BudgetUpdateDto,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
-    const entity = await this.updateBudgetUseCase.execute(
-      id,
-      updateBudgetDto,
-      user,
-    );
-    return { success: true, data: this.mapper.toApi(entity) };
   }
 
   @Delete(':id')
@@ -426,17 +337,10 @@ export class BudgetController {
     description:
       'Permanently deletes a future month and its forecasts, movements and tags. The current and past months are refused. A month linked to other months or to a savings goal is refused unless confirmLinks=true.',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
     status: 200,
     description: 'Budget deleted successfully',
-    type: BudgetDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiQuery({
     name: 'confirmLinks',
@@ -458,7 +362,7 @@ export class BudgetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BudgetDeleteQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeBudgetUseCase.execute(
       id,
       user,

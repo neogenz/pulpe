@@ -95,7 +95,7 @@ struct BudgetDetailsFreeTransactionRow: View {
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(dynamicTypeSize.rowLineLimit)
 
-                // Where an income drawn from a savings goal came from (PUL-329) —
+                // Where an income drawn from a savings goal came from —
                 // the same metadata line as the date and the tag count.
                 if let source = transaction.savingsGoalSource {
                     SavingsGoalSourceLabel(source: source, followsText: true)

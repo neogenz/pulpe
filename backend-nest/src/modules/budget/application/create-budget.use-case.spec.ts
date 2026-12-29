@@ -1,77 +1,36 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { CreateBudgetUseCase } from './create-budget.use-case';
-import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '../domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { Budget } from '../domain/budget.entity';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { BudgetCreate } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aBudget } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser({ id: 'user-1' });
 
-const mockBudget: Budget = {
-  id: 'budget-1',
-  userId: 'user-1',
-  templateId: 'template-1',
-  month: 6,
-  year: 2026,
-  description: 'Test',
-  endingBalance: null,
-  createdAt: '2026-06-01T00:00:00Z',
-  updatedAt: '2026-06-01T00:00:00Z',
-};
+const mockBudget = aBudget({ month: 6, description: 'Test' });
 
-describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
-  let useCase: CreateBudgetUseCase;
-  let mockRepo: {
-    fetchBudgetIdByPeriod: ReturnType<typeof jest.fn>;
-    createBudgetFromTemplateRpc: ReturnType<typeof jest.fn>;
-    fetchBudgetById: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    createBudgetsFromTemplate: mock().mockResolvedValue([mockBudget]),
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
-  let mockBudgetRecalc: { recalculate: ReturnType<typeof jest.fn> };
+  const mockBudgetRecalc = {
+    recalculate: mock().mockResolvedValue([
+      { budgetId: 'budget-1', endingBalance: 400 },
+    ]),
+  };
+  const useCase = new CreateBudgetUseCase(
+    mockRepo as unknown as SupabaseBudgetRepository,
+    mockBudgetRecalc as unknown as RecalculateBudgetBalancesUseCase,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockBudgetRecalc, useCase };
+}
 
-  beforeEach(async () => {
-    mockRepo = {
-      fetchBudgetIdByPeriod: jest.fn().mockResolvedValue(null),
-      createBudgetFromTemplateRpc: jest.fn().mockResolvedValue({
-        budget: mockBudget,
-        budget_lines_created: 5,
-        template_name: 'Standard',
-      }),
-      fetchBudgetById: jest.fn().mockResolvedValue(mockBudget),
-    };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
-    mockBudgetRecalc = { recalculate: jest.fn().mockResolvedValue(undefined) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateBudgetUseCase,
-        { provide: BUDGET_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudgetRecalc },
-        { provide: CacheService, useValue: mockCache },
-        {
-          provide: `INFO_LOGGER:${CreateBudgetUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateBudgetUseCase);
-  });
-
+describe('CreateBudgetUseCase', () => {
   const dto: BudgetCreate = {
     templateId: '11111111-1111-1111-1111-111111111111',
     month: 6,
@@ -79,35 +38,98 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
     description: 'Test',
   };
 
-  it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-    const callOrder: string[] = [];
-    mockCache.invalidateForUser.mockImplementationOnce(async () => {
-      callOrder.push('invalidate');
-    });
-    mockBudgetRecalc.recalculate.mockImplementationOnce(async () => {
-      callOrder.push('recalculate');
-    });
+  it('creates the one month and answers it with the balance just stored', async () => {
+    const { mockRepo, mockBudgetRecalc, useCase } = build();
 
-    await useCase.execute(dto, mockUser);
+    const budget = await useCase.execute(dto, mockUser);
 
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
+    expect(budget).toEqual({ ...mockBudget, endingBalance: 400 });
+    expect(mockRepo.createBudgetsFromTemplate.mock.calls).toEqual([
+      [
+        {
+          userId: 'user-1',
+          templateId: dto.templateId,
+          periods: [{ month: 6, year: 2026, description: 'Test' }],
+        },
+      ],
+    ]);
+    expect(mockBudgetRecalc.recalculate.mock.calls).toEqual([[['budget-1']]]);
   });
 
-  it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+  it('reports a recalculation that fails after the write', async () => {
+    const { mockBudgetRecalc, useCase } = build();
     mockBudgetRecalc.recalculate.mockRejectedValueOnce(
       new Error('DB unreachable'),
     );
 
-    try {
-      await useCase.execute(dto, mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe(
-        'ERR_BUDGET_CREATE_FAILED',
-      );
-    }
+    await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+      code: 'ERR_BUDGET_CREATE_FAILED',
+    });
+  });
 
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+  it.each([
+    [
+      '23505',
+      'duplicate key',
+      'ERR_BUDGET_ALREADY_EXISTS',
+      { month: 6, year: 2026 },
+    ],
+    [
+      'P0001',
+      'Budget already exists for this period',
+      'ERR_BUDGET_ALREADY_EXISTS',
+      { month: 6, year: 2026 },
+    ],
+    [
+      '23503',
+      'foreign key',
+      'ERR_TEMPLATE_NOT_FOUND',
+      { id: '11111111-1111-1111-1111-111111111111' },
+    ],
+    [
+      'P0001',
+      'Template not found or access denied',
+      'ERR_TEMPLATE_NOT_FOUND',
+      { id: '11111111-1111-1111-1111-111111111111' },
+    ],
+    ['P0001', 'another refusal', 'ERR_BUDGET_CREATE_FAILED', undefined],
+  ])(
+    'translates the refusal %s "%s" to %s and keeps it as the cause',
+    async (code, message, expected, details) => {
+      const { mockRepo, useCase } = build();
+
+      const refusal = { code, message };
+      mockRepo.createBudgetsFromTemplate.mockRejectedValueOnce(refusal);
+
+      await expect(useCase.execute(dto, mockUser)).rejects.toMatchObject({
+        code: expected,
+        loggingContext: {
+          operation: 'budget.create',
+          templateId: dto.templateId,
+        },
+        details,
+        cause: refusal,
+      });
+    },
+  );
+
+  it('should refuse a month more than 2 years ahead before writing', async () => {
+    const { mockRepo, useCase } = build();
+
+    const now = new Date();
+    const tooFar = new Date(now.getFullYear() + 2, now.getMonth() + 1);
+
+    await expect(
+      useCase.execute(
+        { ...dto, month: tooFar.getMonth() + 1, year: tooFar.getFullYear() },
+        mockUser,
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      details: {
+        reason: 'Budget date cannot be more than 2 years in the future',
+      },
+    });
+    expect(mockRepo.createBudgetsFromTemplate).not.toHaveBeenCalled();
   });
 });

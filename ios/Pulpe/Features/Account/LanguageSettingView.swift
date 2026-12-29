@@ -5,9 +5,8 @@ import UIKit
 
 /// The language section of Préférences.
 ///
-/// A `Menu`, not a `CapsulePicker`: that component lays every entry out in one
-/// `.frame(maxWidth: .infinity)` row, which holds for two currencies and does not hold
-/// for four languages on an iPhone SE.
+/// A `Menu`, not a `SegmentedPicker`: its row holds two currencies, but on an iPhone SE
+/// four languages would stack into four lines.
 struct LanguageSettingView: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.openURL) private var openURL

@@ -34,7 +34,7 @@ Before forming any opinion, read the relevant files:
 | Infrastructure and deployment | `aidd_docs/memory/deployment.md`, then `docs/DEPLOYMENT.md` when needed |
 | Current roadmap and status | Live Linear projects; recent GitHub releases for shipped state |
 | Encryption constraints | `docs/ENCRYPTION.md` |
-| E2E scenarios, expected behaviors | `docs/SCENARIOS.md` |
+| Expected behaviors | Web: `docs/SCENARIOS.md`; iPhone lock: `ios/docs/auth-manual-checklist.md` |
 
 Read only the sources relevant to the question. For roadmap or delivery status, query Linear and releases at the time of the request; never infer live status from a repository snapshot.
 
@@ -53,8 +53,8 @@ Use these French terms consistently:
 | Code | French (UI) |
 |------|-------------|
 | `budget_lines` | Previsions |
-| `fixed` | Recurrent |
-| `one_off` | Prevu |
+| `fixed` | Mensuel |
+| `one_off` | Ponctuel |
 | `transaction` | Reel |
 | `income` | Revenu |
 | `expense` | Depense |
@@ -97,7 +97,7 @@ Each feature must include:
 - **What it builds on** — existing feature/data/infra it leverages
 - **What it doesn't touch** — explicit scope boundaries
 - **Implementation context** — reference architecture layers, modules, relevant docs (enough to plan, not code)
-- **Encryption impact** — flag if touching `amount`, `target_amount`, `ending_balance` (must use EncryptionService, AES-256-GCM)
+- **Encryption impact** — flag if touching `amount`, `target_amount`, `ending_balance` (must use `ENCRYPTION_PORT`, AES-256-GCM)
 - **Platform considerations** — iOS-specific, web-specific, or cross-platform
 
 ## Constraints

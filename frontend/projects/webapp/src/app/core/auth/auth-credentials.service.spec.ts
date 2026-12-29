@@ -15,8 +15,7 @@ import {
   createMockSupabaseClient,
   type AuthSessionResult,
   type MockSupabaseClient,
-} from '../testing/test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+} from '@app/testing/mock-supabase-client';
 
 describe('AuthCredentialsService', () => {
   let service: AuthCredentialsService;
@@ -41,7 +40,6 @@ describe('AuthCredentialsService', () => {
     };
 
     mockErrorLocalizer = {
-      localizeError: vi.fn().mockReturnValue('Erreur localisée'),
       localizeAuthError: vi.fn().mockReturnValue('Erreur localisée'),
     };
 
@@ -57,7 +55,6 @@ describe('AuthCredentialsService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-CH' },
         AuthCredentialsService,
         { provide: AuthSessionService, useValue: mockSession },
@@ -150,10 +147,11 @@ describe('AuthCredentialsService', () => {
         'password',
       );
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBe(
-        "Ton compte est programmé pour suppression le 26.02.2026. Si c'est une erreur, contacte le support.",
-      );
+      expect(result).toEqual({
+        success: false,
+        error:
+          "Ton compte est programmé pour suppression le 26.02.2026. Si c'est une erreur, contacte le support.",
+      });
     });
 
     it('should ignore a client-owned scheduledDeletionAt value', async () => {

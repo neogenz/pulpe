@@ -7,35 +7,24 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetAvailablePreviewPort } from '@modules/budget/domain/ports/budget-available-preview.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+  doubleOf,
+} from '@/test/test-mocks';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { GetAssetBudgetImpactUseCase } from './get-asset-budget-impact.use-case';
+import { anAsset } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 const COURANT = 'courant';
 const CHANTIER = 'chantier';
 
-const asset = (id: string, overrides: Partial<Asset> = {}): Asset => ({
-  id,
-  categoryId: 'cat',
-  name: id,
-  currency: 'CHF',
-  direction: 'own',
-  inPulpe: true,
-  archivedAt: null,
-  separatedFromBudget: false,
-  ...overrides,
-});
+const asset = (id: string, overrides: Partial<Asset> = {}): Asset =>
+  anAsset({ id, categoryId: 'cat', name: id, inPulpe: true, ...overrides });
 
 const budgetOf = (month: number, year: number): MovementBudget => ({
   budgetId: `b-${year}-${month}`,
@@ -75,15 +64,15 @@ describe('GetAssetBudgetImpactUseCase', () => {
       ),
     };
     useCase = new GetAssetBudgetImpactUseCase(
-      repo as unknown as AssetRepositoryPort,
-      preview as unknown as BudgetAvailablePreviewPort,
-      { info: mock(() => {}) } as never,
+      repo as unknown as SupabaseAssetRepository,
+      doubleOf<RecalculateBudgetBalancesUseCase>(preview),
+      createMockPinoLogger(),
     );
   });
 
   afterEach(() => setSystemTime());
 
-  it('should announce 3 movements from October to November and 11 000 to 6 000 (CA1)', async () => {
+  it('should announce 3 movements from October to November and 11 000 to 6 000', async () => {
     const result = await useCase.execute(CHANTIER, true, user);
 
     expect(result).toEqual({
@@ -100,7 +89,6 @@ describe('GetAssetBudgetImpactUseCase', () => {
 
     const input = preview.previewAvailable.mock.calls[0][0];
     expect(input).toMatchObject({
-      userId: 'user-1',
       month: 11,
       year: 2026,
       budgetIds: ['b-2026-10', 'b-2026-11'],
@@ -113,7 +101,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
     ]);
   });
 
-  it('should announce the return of a separated account the same way (CA4, CA10)', async () => {
+  it('should announce the return of a separated account the same way', async () => {
     assets = [asset(COURANT), asset(CHANTIER, { separatedFromBudget: true })];
     preview.previewAvailable = mock(() =>
       Promise.resolve({ before: 6000, after: 11000 }),
@@ -128,7 +116,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
     ).toBe(false);
   });
 
-  it('should count nothing and ask no preview for an account without movement (CA8)', async () => {
+  it('should count nothing and ask no preview for an account without movement', async () => {
     movements = [];
 
     const result = await useCase.execute(CHANTIER, true, user);
@@ -185,7 +173,7 @@ describe('GetAssetBudgetImpactUseCase', () => {
 
   it('should fail with ASSET_NOT_FOUND for an unknown account', async () => {
     await expect(useCase.execute('other', true, user)).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
   });
 });

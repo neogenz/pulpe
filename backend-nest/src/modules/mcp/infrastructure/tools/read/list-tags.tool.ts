@@ -1,32 +1,27 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import { Injectable } from '@nestjs/common';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 @Injectable()
-export class ListTagsTool implements McpTool {
+export class ListTagsTool implements McpReadTool {
   readonly name = 'list_tags';
   readonly title = 'Mes tags';
   readonly description =
     'Liste les tags de l’utilisateur avec leur id. Sert à choisir les tags à poser avec tag_items, ou à filtrer search_movements.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
-  ) {}
+  constructor(private readonly findTags: FindAllTagsUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const tags = await this.tags.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const tags = await this.findTags.execute(user);
     if (tags.length === 0) {
       return { text: 'Aucun tag.' };
     }

@@ -1,29 +1,16 @@
-import type { BudgetLine, BudgetSparse } from "pulpe-shared";
+import type { BudgetLine } from "pulpe-shared";
 
-import {
-  hasBudgetForPeriod,
-  isPostponeEligible,
-  postponeTargetPeriod,
-} from "./postpone-gate";
+import { budgetLine } from "@/core/testing/budget-line";
 
-function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
-  return {
-    id: "line-1",
-    budgetId: "budget-1",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
+import { isPostponeEligible } from "./postpone-gate";
+
+const line = (overrides: Partial<BudgetLine> = {}) =>
+  budgetLine({
     name: "Assurance",
     amount: 120,
-    kind: "expense",
     recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-08-01T00:00:00.000Z",
-    updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,
-  };
-}
+  });
 
 describe("isPostponeEligible", () => {
   it("offers the move on an untouched one-off", () => {
@@ -70,41 +57,5 @@ describe("isPostponeEligible", () => {
 
   it("refuses a forecast money was already booked against", () => {
     expect(isPostponeEligible(line(), 1)).toBe(false);
-  });
-});
-
-describe("postponeTargetPeriod", () => {
-  it("takes the next month", () => {
-    expect(postponeTargetPeriod({ year: 2026, month: 8 })).toEqual({
-      year: 2026,
-      month: 9,
-    });
-  });
-
-  it("rolls over the year in December", () => {
-    expect(postponeTargetPeriod({ year: 2026, month: 12 })).toEqual({
-      year: 2027,
-      month: 1,
-    });
-  });
-});
-
-describe("hasBudgetForPeriod", () => {
-  const budgets: BudgetSparse[] = [
-    { id: "budget-8", year: 2026, month: 8 },
-    { id: "budget-9", year: 2026, month: 9 },
-  ];
-
-  it("finds the month that exists", () => {
-    expect(hasBudgetForPeriod(budgets, { year: 2026, month: 9 })).toBe(true);
-  });
-
-  it("reports the month that was never created", () => {
-    expect(hasBudgetForPeriod(budgets, { year: 2026, month: 10 })).toBe(false);
-  });
-
-  // Same month number, other year — the list is not searched by month alone.
-  it("does not match across years", () => {
-    expect(hasBudgetForPeriod(budgets, { year: 2027, month: 9 })).toBe(false);
   });
 });

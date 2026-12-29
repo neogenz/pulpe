@@ -11,7 +11,7 @@ struct ReconciliationChecking {
     /// The month's movements of each separated account: the ones of the accounts chosen in the comparison are offered.
     var separatedSections: [SeparatedAccountMovements] = []
     let toggle: @MainActor (CurrentMonthStore.CheckableItem) async -> Bool
-    /// Points an item of an earlier month, which no screen of the loaded month holds (PUL-388). Throws what
+    /// Points an item of an earlier month, which no screen of the loaded month holds. Throws what
     /// the server refused with.
     var toggleEarlier: @MainActor (ReconcileAccountsFlow.Suggestion.Target) async throws -> Void = Self.toggleOnServer
 
@@ -53,7 +53,7 @@ struct ReconciliationChecking {
     }
 }
 
-/// « Comparer avec mes comptes » (PUL-351, V2): one sheet. Step 1 takes the balances typed by the
+/// « Comparer avec mes comptes » (V2): one sheet. Step 1 takes the balances typed by the
 /// user (`ReconcileAccountsStepView`); step 2 compares them with Pulpe and walks the gap to a check,
 /// one noted « Écart avec mes comptes » or nothing (`ReconcileCompareStepView`). Every input lives in
 /// `flow`, owned here, so closing discards it and writes nothing. Whatever is left unfinished goes to
@@ -81,7 +81,7 @@ struct ReconcileAccountsSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var flow: ReconcileAccountsFlow
     /// The guide page, shown instead of the form while set; `nil` shows the form.
-    @State private var guideSource: ReconcileGuideSource?
+    @State private var guideSource: StepGuideSource?
     @AppStorage(ReconcileGuideGate.storageKey) private var hasSeenGuide = false
 
     init(

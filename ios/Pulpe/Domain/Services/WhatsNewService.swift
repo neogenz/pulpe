@@ -3,13 +3,8 @@ import Foundation
 /// Decoded shape of `GET /whats-new/ios` — the release notes published between
 /// the user's last-seen version and the running binary. `entries` is empty when
 /// there is nothing user-facing to show for that range.
-struct WhatsNewResponse: Decodable, Sendable {
-    let success: Bool
-    let data: WhatsNewData
-
-    struct WhatsNewData: Decodable, Sendable {
-        let entries: [WhatsNewEntry]
-    }
+struct WhatsNewData: Decodable, Sendable {
+    let entries: [WhatsNewEntry]
 }
 
 struct WhatsNewEntry: Decodable, Sendable, Identifiable {
@@ -26,7 +21,7 @@ protocol WhatsNewServiceProtocol: Sendable {
         currentVersion: String,
         lastSeenVersion: String,
         locale: SupportedLocale
-    ) async throws -> WhatsNewResponse
+    ) async throws -> WhatsNewData
 }
 
 /// Fetches the "what's new" release notes for the range between two app versions.
@@ -47,7 +42,7 @@ actor WhatsNewService: WhatsNewServiceProtocol {
         currentVersion: String,
         lastSeenVersion: String,
         locale: SupportedLocale
-    ) async throws -> WhatsNewResponse {
+    ) async throws -> WhatsNewData {
         try await apiClient.request(
             .whatsNewIos(
                 currentVersion: currentVersion,

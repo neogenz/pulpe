@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -10,7 +9,14 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import {
+  email,
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,34 +26,37 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   AuthCredentialsService,
   formatDeletionDate,
-  PASSWORD_MIN_LENGTH,
   SCHEDULED_DELETION_PARAMS,
+  SIGNED_OUT_REASON_KEYS,
 } from '@core/auth';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
+import { OAuthButtons } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
-import { Logger } from '@core/logging/logger';
+import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
+import { SecretField } from '@ui/secret-field';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-login',
 
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     MatIconModule,
     MatDividerModule,
     RouterLink,
-    OAuthProviderButton,
+    OAuthButtons,
     EntryHeader,
     ErrorAlert,
     LoadingButton,
+    SecretField,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pulpe-entry-card w-full max-w-md">
       <button
@@ -65,24 +74,13 @@ import { LoadingButton } from '@ui/loading-button';
         [subtitle]="'auth.login.subtitle' | transloco"
       />
 
-      <div class="flex flex-col gap-3">
-        <pulpe-oauth-provider-button
-          [provider]="'apple'"
-          testId="apple-login-button"
-          [returnUrl]="destination()"
-          [disabled]="isBusy()"
-          (authError)="errorMessage.set($event)"
-          (loadingChange)="isOAuthLoading.set($event)"
-        />
-        <pulpe-oauth-provider-button
-          [provider]="'google'"
-          testId="google-login-button"
-          [returnUrl]="destination()"
-          [disabled]="isBusy()"
-          (authError)="errorMessage.set($event)"
-          (loadingChange)="isOAuthLoading.set($event)"
-        />
-      </div>
+      <pulpe-oauth-buttons
+        testIdSuffix="login-button"
+        [returnUrl]="destination()"
+        [disabled]="isBusy()"
+        (authError)="errorMessage.set($event)"
+        (busyChange)="isOAuthLoading.set($event)"
+      />
 
       <div class="flex items-center gap-4 my-6">
         <mat-divider class="flex-1" />
@@ -92,75 +90,38 @@ import { LoadingButton } from '@ui/loading-button';
         <mat-divider class="flex-1" />
       </div>
 
-      <form
-        [formGroup]="loginForm"
-        (ngSubmit)="signIn()"
-        class="space-y-4"
-        data-testid="login-form"
-      >
+      <form [formRoot]="loginForm" class="space-y-4" data-testid="login-form">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>{{ 'form.emailLabel' | transloco }}</mat-label>
           <input
             #emailInput
             matInput
             type="email"
-            formControlName="email"
+            [formField]="loginForm.email"
             data-testid="email-input"
             (input)="clearMessages()"
             [placeholder]="'form.emailPlaceholder' | transloco"
-            [disabled]="isBusy()"
           />
           <mat-icon matPrefix>email</mat-icon>
-          @if (
-            loginForm.get('email')?.invalid && loginForm.get('email')?.touched
-          ) {
-            <mat-error>
-              @if (loginForm.get('email')?.hasError('required')) {
-                {{ 'form.emailRequired' | transloco }}
-              } @else if (loginForm.get('email')?.hasError('email')) {
-                {{ 'form.emailInvalid' | transloco }}
-              }
-            </mat-error>
+          @if (emailErrors().required) {
+            <mat-error>{{ 'form.emailRequired' | transloco }}</mat-error>
+          } @else if (emailErrors().email) {
+            <mat-error>{{ 'form.emailInvalid' | transloco }}</mat-error>
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>{{ 'form.passwordLabel' | transloco }}</mat-label>
-          <input
-            matInput
-            [type]="isPasswordHidden() ? 'password' : 'text'"
-            formControlName="password"
-            data-testid="password-input"
-            (input)="clearMessages()"
-            [placeholder]="'form.passwordPlaceholder' | transloco"
-            [disabled]="isBusy()"
-          />
-          <mat-icon matPrefix>lock</mat-icon>
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="'form.showPassword' | transloco"
-            [attr.aria-pressed]="!isPasswordHidden()"
-          >
-            <mat-icon>{{
-              isPasswordHidden() ? 'visibility_off' : 'visibility'
-            }}</mat-icon>
-          </button>
-          @if (
-            loginForm.get('password')?.invalid &&
-            loginForm.get('password')?.touched
-          ) {
-            <mat-error>
-              @if (loginForm.get('password')?.hasError('required')) {
-                {{ 'form.passwordRequired' | transloco }}
-              } @else if (loginForm.get('password')?.hasError('minlength')) {
-                {{ 'form.passwordMinLength' | transloco }}
-              }
-            </mat-error>
-          }
-        </mat-form-field>
+        <pulpe-secret-field
+          [field]="loginForm.password"
+          [label]="'form.passwordLabel' | transloco"
+          [placeholder]="'form.passwordPlaceholder' | transloco"
+          [toggleLabel]="'form.showPassword' | transloco"
+          [errors]="{
+            required: 'form.passwordRequired' | transloco,
+            minLength: 'form.passwordMinLength' | transloco,
+          }"
+          (input)="clearMessages()"
+          testId="password-input"
+        />
 
         <div class="flex justify-end -mt-4">
           <a
@@ -175,7 +136,7 @@ import { LoadingButton } from '@ui/loading-button';
         <pulpe-error-alert [message]="errorMessage()" />
 
         <pulpe-loading-button
-          [loading]="isSubmitting()"
+          [loading]="loginForm().submitting()"
           [disabled]="isBusy()"
           [loadingText]="'auth.login.submitting' | transloco"
           icon="login"
@@ -201,23 +162,19 @@ import { LoadingButton } from '@ui/loading-button';
 })
 export default class Login {
   readonly #authCredentials = inject(AuthCredentialsService);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #locale = inject(LOCALE_ID);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
-  readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly isPasswordHidden = signal(true);
-  protected readonly isSubmitting = signal(false);
   protected readonly isOAuthLoading = signal(false);
   protected readonly errorMessage = signal('');
-  // Disables inputs + submit when EITHER email submit or Google OAuth is in
+  // Disables submit when EITHER email submit or Google OAuth is in
   // flight — prevents double-submit without freezing the form just because
   // Google redirect is briefly loading.
   protected readonly isBusy = computed(
-    () => this.isSubmitting() || this.isOAuthLoading(),
+    () => this.loginForm().submitting() || this.isOAuthLoading(),
   );
 
   private readonly emailInput =
@@ -236,6 +193,12 @@ export default class Login {
           date: formatDeletionDate(date, this.#locale),
         }),
       );
+    } else if (reason && Object.hasOwn(SIGNED_OUT_REASON_KEYS, reason)) {
+      this.errorMessage.set(
+        this.#transloco.translate(
+          SIGNED_OUT_REASON_KEYS[reason as keyof typeof SIGNED_OUT_REASON_KEYS],
+        ),
+      );
     }
 
     afterNextRender(() => {
@@ -243,17 +206,27 @@ export default class Login {
     });
   }
 
-  protected readonly loginForm = this.#formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: [
-      '',
-      [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)],
-    ],
-  });
-
-  protected togglePasswordVisibility(): void {
-    this.isPasswordHidden.set(!this.isPasswordHidden());
-  }
+  protected readonly loginForm = form(
+    signal({ email: '', password: '' }),
+    (path) => {
+      required(path.email);
+      email(path.email);
+      required(path.password);
+      minLength(path.password, PASSWORD_MIN_LENGTH);
+    },
+    {
+      submission: {
+        action: () => this.#signIn(),
+        onInvalid: () =>
+          this.errorMessage.set(this.#transloco.translate('common.formErrors')),
+      },
+    },
+  );
+  protected readonly emailErrors = touchedFieldErrors(
+    () => this.loginForm.email,
+    'required',
+    'email',
+  );
 
   protected clearMessages(): void {
     this.errorMessage.set('');
@@ -271,38 +244,17 @@ export default class Login {
       : `/${ROUTES.DASHBOARD}`;
   }
 
-  protected async signIn(): Promise<void> {
-    if (!this.loginForm.valid) {
-      this.loginForm.markAllAsTouched();
-      this.errorMessage.set(this.#transloco.translate('common.formErrors'));
-      return;
-    }
-
-    this.isSubmitting.set(true);
+  async #signIn(): Promise<void> {
     this.clearMessages();
 
-    const { email, password } = this.loginForm.getRawValue();
+    const { email, password } = this.loginForm().value();
 
-    try {
-      const result = await this.#authCredentials.signInWithEmail(
-        email,
-        password,
-      );
+    const result = await this.#authCredentials.signInWithEmail(email, password);
 
-      if (result.success) {
-        this.#router.navigateByUrl(this.destination());
-      } else {
-        this.errorMessage.set(
-          result.error || this.#transloco.translate('auth.login.errorDefault'),
-        );
-      }
-    } catch (error) {
-      this.#logger.error('Erreur lors de la connexion:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
-    } finally {
-      this.isSubmitting.set(false);
+    if (result.success) {
+      this.#router.navigateByUrl(this.destination());
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

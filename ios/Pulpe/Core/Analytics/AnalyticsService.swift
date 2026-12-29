@@ -1,18 +1,19 @@
 import Foundation
 import PostHog
 
+/// Build it when the event happens, not when it is sent: signing out resets the PostHog identity in between.
 struct AuthSessionDiagnosticSnapshot: Sendable {
-    let distinctID: String
-    let timestamp: Date
+    var distinctID = PostHogSDK.shared.getDistinctId()
+    var timestamp = Date()
     let source: String
     let outcome: String
-    let status: Int?
-    let requestID: String?
-    let endpoint: String?
-    let isRetry: Bool?
-    let storageState: String?
-    let accessTokenExpiresInSeconds: Int?
-    let isExpectedUserAction: Bool?
+    var status: Int?
+    var requestID: String?
+    var endpoint: String?
+    var isRetry: Bool?
+    var storageState: String?
+    var accessTokenExpiresInSeconds: Int?
+    var isExpectedUserAction: Bool?
 }
 
 enum AnalyticsScreen {
@@ -167,7 +168,7 @@ final class AnalyticsService {
         accessTokenExpiresInSeconds: Int? = nil,
         isExpectedUserAction: Bool? = nil
     ) {
-        let snapshot = makeAuthSessionDiagnosticSnapshot(
+        let snapshot = AuthSessionDiagnosticSnapshot(
             source: source,
             outcome: outcome,
             status: status,
@@ -214,34 +215,6 @@ final class AnalyticsService {
             properties: properties,
             distinctID: snapshot.distinctID,
             timestamp: snapshot.timestamp
-        )
-    }
-
-    nonisolated static func makeAuthSessionDiagnosticSnapshot(
-        source: String,
-        outcome: String,
-        status: Int? = nil,
-        requestID: String? = nil,
-        endpoint: String? = nil,
-        isRetry: Bool? = nil,
-        storageState: String? = nil,
-        accessTokenExpiresInSeconds: Int? = nil,
-        isExpectedUserAction: Bool? = nil,
-        distinctIDProvider: () -> String = { PostHogSDK.shared.getDistinctId() },
-        now: () -> Date = { Date() }
-    ) -> AuthSessionDiagnosticSnapshot {
-        AuthSessionDiagnosticSnapshot(
-            distinctID: distinctIDProvider(),
-            timestamp: now(),
-            source: source,
-            outcome: outcome,
-            status: status,
-            requestID: requestID,
-            endpoint: endpoint,
-            isRetry: isRetry,
-            storageState: storageState,
-            accessTokenExpiresInSeconds: accessTokenExpiresInSeconds,
-            isExpectedUserAction: isExpectedUserAction
         )
     }
 
@@ -448,7 +421,6 @@ extension AnalyticsService {
     /// valid email identified earlier, so blank values are dropped (same as the webapp).
     func identify(user: UserInfo) {
         var properties: [String: Any] = [
-            Self.supabaseUserIdProperty: user.id,
             Self.earlyAdopterProperty: user.isEarlyAdopter
         ]
         let email = user.email.trimmingCharacters(in: .whitespacesAndNewlines)

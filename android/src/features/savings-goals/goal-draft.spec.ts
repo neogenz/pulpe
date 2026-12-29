@@ -2,6 +2,7 @@ import {
   savingsGoalCreateSchema,
   savingsGoalUpdateSchema,
   type SavingsGoal,
+  toIsoDate,
 } from "pulpe-shared";
 
 import {
@@ -20,7 +21,6 @@ import {
   usesManualMonthly,
   type SavingsGoalDraft,
 } from "./goal-draft";
-import { toIsoDate } from "@/core/ui/date-format";
 
 const NOW = new Date("2026-08-11T10:00:00.000Z");
 

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -66,18 +59,15 @@ import { CounterpartLine } from '../counterpart-line';
     CheckRewardDirective,
   ],
   template: `
-    @let consumed = item().consumption?.consumed ?? 0;
+    @let consumed = item().consumption.consumed;
     @let remaining = item().data.amount - consumed;
-    @let percentage = item().consumption?.percentage ?? 0;
+    @let percentage = item().consumption.percentage;
     @let progressMessage =
       consumptionProgressMessage(item().data.amount, consumed, percentage);
 
     <div
       class="budget-grid-card rounded-corner-large border border-outline-variant
              cursor-pointer h-full"
-      [class.ring-2]="isSelected()"
-      [class.ring-primary]="isSelected()"
-      [class.opacity-60]="item().metadata.isLoading"
       role="button"
       tabindex="0"
       (click)="cardClick.emit(item())"
@@ -90,7 +80,7 @@ import { CounterpartLine } from '../counterpart-line';
           <div class="flex items-center gap-2.5 min-w-0">
             <pulpe-financial-kind-indicator [kind]="item().data.kind" />
             <span class="text-title-small font-semibold truncate ph-no-capture">
-              {{ item().metadata.displayName }}
+              {{ item().data.name }}
             </span>
             @if (item().metadata.isSpread) {
               <pulpe-spread-badge />
@@ -182,9 +172,7 @@ import { CounterpartLine } from '../counterpart-line';
       <div class="flex flex-col justify-center min-w-0 mt-2">
         <pulpe-segmented-budget-progress
           [percentage]="percentage"
-          [segmentCount]="10"
-          [height]="6"
-          [consumptionState]="item().consumption?.consumptionState ?? 'healthy'"
+          [consumptionState]="item().consumption.consumptionState"
         />
         <p
           class="mt-1 ph-no-capture text-label-small text-on-surface-variant
@@ -305,14 +293,12 @@ import { CounterpartLine } from '../counterpart-line';
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetGridCard {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;
   readonly item = input.required<BudgetLineTableItem>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly isSelected = input<boolean>(false);
-  /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
+  /** Name of the linked savings goal, when this saving envelope targets one */
   readonly linkedGoalName = input<string | undefined>(undefined);
 
   readonly #tagStore = inject(TagStore);

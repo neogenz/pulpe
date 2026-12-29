@@ -16,7 +16,7 @@ DEK = HKDF-SHA256(clientKey + masterKey, salt, "pulpe-dek-{userId}")
 | Facteur     | Origine                                                     | Stockage                                                                                                                                                                                                                     |
 | ----------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clientKey` | Dérivé du **code PIN** (4 chiffres) côté frontend (PBKDF2). | Conservé en `sessionStorage` par défaut (ou `localStorage` via « Se souvenir de cet appareil »). Effacé au logout. Envoyé dans le header `X-Client-Key` à chaque requête. Voir section « Stockage du clientKey » ci-dessous. |
-| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. GitHub Secrets en prod, `.env` en local.                                                                                                                                                                 |
+| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. Variable Railway en prod, `.env` en local.                                                                                                                                                               |
 | `salt`      | Généré aléatoirement par utilisateur                        | Table `user_encryption_key` (accessible uniquement au `service_role`).                                                                                                                                                       |
 
 La DEK n'est jamais stockée. Un cache mémoire de 5 minutes évite de répéter la dérivation, mais chaque nouvelle requête de mutation revalide son entrée avec le `key_check` courant. Une lecture qui doit dériver la clé la contrôle aussi : une clé refusée répond `ERR_ENCRYPTION_KEY_CHECK_FAILED`, jamais des montants à 0.
@@ -51,12 +51,11 @@ Chaque table stocke les montants chiffrés dans une colonne texte (type `text`).
 | `monthly_budget`               | `ending_balance`                                            |
 | `savings_goal_plan_withdrawal` | `amount`                                                    |
 | `asset_snapshot`               | `value`                                                     |
-| `user_reconciliation`          | `starting_amount`                                           |
 | `asset_transfer`               | `amount`                                                    |
 
 ### Colonnes plaintext liées mathématiquement aux montants chiffrés
 
-Les tables multi-devises (`budget_line`, `transaction`, `template_line`) stockent aussi `exchange_rate` en `NUMERIC(18,8)` **non chiffré**, à côté de `amount` et `original_amount` (tous deux chiffrés AES-256-GCM). L'invariant métier est `original_amount ≈ amount × exchange_rate` (aux arrondis près).
+Les tables multi-devises (`budget_line`, `transaction`, `template_line`) stockent aussi `exchange_rate` en `NUMERIC(18,8)` **non chiffré**, à côté de `amount` et `original_amount` (tous deux chiffrés AES-256-GCM). L'invariant métier est `amount ≈ original_amount × exchange_rate` (aux arrondis près).
 
 Cela signifie que les deux colonnes de montants chiffrés sont mathématiquement liées via une colonne publique. Concrètement : une fuite du DEK d'un utilisateur donne accès aux deux montants ; mais aussi, si `amount` venait à fuiter via une voie latérale (mauvaise journalisation, requête `service_role` erronée, exfiltration de backup), `original_amount` devient dérivable gratuitement pour la même ligne. La défense en profondeur sur `amount` est donc aussi celle sur `original_amount` — garder le pipeline de chiffrement des montants étanche est la seule barrière.
 
@@ -75,7 +74,7 @@ Risque résiduel accepté : sans référence bancaire, le matériau de l'emprein
 Le mode démo utilise un `clientKey` déterministe (`DEMO_CLIENT_KEY_BUFFER`) pour emprunter le même chemin de code que les vrais utilisateurs. Ce n'est pas un secret — les données démo sont publiques.
 
 - **Frontend** : `DEMO_CLIENT_KEY` est défini dans `crypto.utils.ts` et injecté via `ClientKeyService.setDirectKey()` à l'activation du mode démo.
-- **Backend seed** : `DemoDataGeneratorService` bootstrap une DEK avec `DEMO_CLIENT_KEY_BUFFER` et chiffre tous les montants à l'insertion (même pipeline que les utilisateurs réels).
+- **Backend seed** : `GenerateDemoDataUseCase` et `SupabaseDemoRepository` bootstrappent une DEK avec `DEMO_CLIENT_KEY_BUFFER` et chiffrent tous les montants à l'insertion (même pipeline que les utilisateurs réels).
 - **Backend requêtes** : reçoit le clientKey via le header `X-Client-Key` comme n'importe quel utilisateur. La DEK est dérivée normalement.
 
 ## Flux requête typique
@@ -108,7 +107,7 @@ Le changement de code PIN re-chiffre toutes les données financières avec une n
 1. Frontend dérive oldClientKey (ancien PIN) et newClientKey (nouveau PIN) via PBKDF2
 2. Frontend appelle POST /v1/encryption/change-pin { oldClientKey, newClientKey }
 3. Backend vérifie oldClientKey via key_check (canary)
-4. Toutes les données sont re-chiffrées atomiquement (RPC rekey_user_encrypted_data_with_asset_transfers)
+4. Toutes les données sont re-chiffrées atomiquement (RPC rekey_user_encrypted_data)
 5. key_check est recalculé avec la nouvelle DEK
 6. Nouvelle recovery key générée et nouvelle DEK wrappée (inconditionnel)
 7. Réponse : { keyCheck: string, recoveryKey: string }
@@ -123,13 +122,17 @@ Si le re-wrapping échoue après un re-chiffrement réussi, le `wrapped_dek` est
 
 ### Atomicité et pagination du rekey
 
-Le backend lit d'abord toutes les lignes chiffrées, page par page avec un ordre stable sur `id`. Les filtres contenant des identifiants parents sont découpés pour rester sous les limites d'URL PostgREST. Il construit puis valide ensuite la totalité des payloads avant d'appeler une seule fois `rekey_user_encrypted_data_with_asset_transfers`.
+Le backend lit d'abord toutes les lignes chiffrées, page par page avec un ordre stable sur `id`. Les filtres contenant des identifiants parents sont découpés pour rester sous les limites d'URL PostgREST. Il construit puis valide ensuite la totalité du payload, une liste de lignes par table, avant d'appeler une seule fois `rekey_user_encrypted_data`.
 
 Ce RPC met à jour atomiquement les ciphertexts et le nouveau `key_check`. Une erreur de lecture, y compris sur une page après les 1 000 premières lignes, interrompt donc le flux avant toute mutation. Après succès, le canary est lisible avec la nouvelle DEK et rejeté avec l'ancienne.
 
-L'ordre d'écriture est ce qui rend le canary honnête : le cœur partagé re-chiffre les cinq tables historiques **sans** canary, puis `savings_goal_plan_withdrawal`, `asset_snapshot`, `user_reconciliation` et `asset_transfer` sont traitées, et `key_check` n'est écrit qu'en dernier. Deux assertions distinctes gardent chacune des deux premières, parce qu'elles n'attrapent pas la même chose. Le RPC compte d'abord les lignes de l'utilisateur sous le verrou de table : le backend a lu sa charge utile avant que ce verrou n'existe, donc une ligne validée entre-temps en serait simplement absente, et une vérification identifiant par identifiant passerait pendant que cette ligne garde son ancien chiffrement. Il vérifie ensuite que la mise à jour par identifiant a touché exactement autant de lignes que la charge en portait. Une ligne omise comme une ligne inconnue fait donc échouer toute la transaction avant que la nouvelle clé ne soit certifiée. `user_reconciliation` n'a qu'une ligne par personne, désignée par `p_user_id` : le RPC reçoit son montant de départ re-chiffré ou `NULL`, et seul le comptage sous verrou s'applique.
+L'ordre d'écriture est ce qui rend le canary honnête : `key_check` n'est écrit qu'en dernier, une fois toutes les tables traitées. Deux contrôles gardent chaque table, parce qu'ils n'attrapent pas la même chose. Le RPC compte d'abord toutes les lignes de l'utilisateur : le backend a lu ses données avant l'appel, donc une ligne créée entre-temps manque au payload et garderait son ancien chiffrement. Il vérifie ensuite que la mise à jour par identifiant a touché autant de lignes que le payload en porte, ce qui refuse une ligne inconnue ou celle d'une autre personne. Une table absente du payload alors que l'utilisateur y a des lignes, comme une table que le RPC ne connaît pas, fait aussi échouer toute la transaction.
 
-Les quatre signatures antérieures ne subsistent que pour un pod encore déployé pendant un rolling deploy, et échouent sans aucune mutation dès qu'elles laisseraient des lignes sous l'ancienne clé, sous verrou de table pour qu'une ligne ne puisse pas apparaître entre le contrôle et l'écriture. Les trois plus anciennes refusent d'abord une personne qui a un montant de départ (`rekey: starting amount requires v4`). `rekey_user_encrypted_data`, qui ignore aussi `savings_goal_plan_withdrawal` et `asset_snapshot`, refuse ensuite dès que l'utilisateur possède une ligne de l'une des deux (`rekey: asset snapshot requires v3`, ou `rekey: plan withdrawal requires v2`). `rekey_user_encrypted_data_with_plan_withdrawals`, qui ignore aussi `asset_snapshot`, refuse dès que l'utilisateur possède un snapshot (`rekey: asset snapshot requires v3`). Une fois ces contrôles passés, chacune transmet sa charge à `rekey_user_encrypted_data_with_starting_amount`, avec des tableaux vides pour les tables qu'elle ne lit pas. `rekey_user_encrypted_data_with_starting_amount`, qui ignore `asset_transfer`, refuse alors une personne qui a un virement (`rekey: asset transfers require v5`), puis transmet sa charge à `rekey_user_encrypted_data_with_asset_transfers` avec une liste de virements vide. Les cinq fonctions prennent leurs verrous dans le même ordre, plans, snapshots, `user_reconciliation` puis `asset_transfer`, pour ne pas s'interbloquer. Preuves : `supabase/tests/rekey_plan_withdrawal_rolling_deploy.sql`, `supabase/tests/rekey_asset_snapshot_rolling_deploy.sql`, `supabase/tests/rekey_user_reconciliation_rolling_deploy.sql` et `supabase/tests/rekey_asset_transfer_rolling_deploy.sql`.
+`savings_goal_plan_withdrawal`, `asset_snapshot` et `asset_transfer` sont verrouillées pendant le rekey. Les cinq autres tables ne le sont pas : tout le monde y écrit en permanence, et une écriture qui attendrait le verrou serait de toute façon chiffrée avec l'ancienne clé.
+
+Une nouvelle table chiffrée s'ajoute à deux listes : celle du RPC, dans une migration, et `ENCRYPTED_TABLES` dans `encryption/infrastructure/persistence/schemas/rpc-payload.schemas.ts`. Preuve : `supabase/tests/rekey_user_encrypted_data.sql`.
+
+`rekey_user_encrypted_data_with_starting_amount` et les deux fonctions qu'elle appelle, `rekey_user_encrypted_data_with_asset_transfers` et `rekey_user_encrypted_data_core`, ne servent qu'à la v0.67.0 si elle est remise en production. Preuves : `supabase/tests/rekey_user_reconciliation_rolling_deploy.sql` et `supabase/tests/rekey_asset_transfer_rolling_deploy.sql`.
 
 ### Rate limiting
 
@@ -167,7 +170,7 @@ Recovery (code PIN oublié) :
   3. Nouveau clientKey dérivé du code PIN avec le **salt existant**
   4. Re-chiffrer toutes les données avec la nouvelle DEK
   5. `wrapped_dek` est mis à jour avec la même recovery key
-  6. Le frontend génère ensuite une **nouvelle** recovery key (setup-recovery) et l’affiche
+  6. Le frontend génère ensuite une **nouvelle** recovery key (regenerate-recovery) et l’affiche
 ```
 
 ### Reprise après le setup
@@ -243,7 +246,7 @@ L'endpoint `validate-key` est limité à 5 tentatives par minute par utilisateur
 
 ## Brute-force du code PIN hors ligne (risque accepté)
 
-Le code PIN 4 chiffres comporte 10 000 combinaisons. Si la table `user_encryption_key` fuit (salt + key_check), un attaquant peut brute-forcer la clé client hors ligne en ~16ms avec PBKDF2-600K itérations.
+Le code PIN 4 chiffres comporte 10 000 combinaisons. Si la table `user_encryption_key` fuit (salt + key_check), un attaquant peut brute-forcer la clé client hors ligne : 600 000 itérations PBKDF2 ne protègent pas un espace de 10 000 valeurs (quelques minutes sur un cœur de processeur, bien moins sur une carte graphique).
 
 Cependant, l'architecture split-key atténue ce risque : DEK = HKDF(clientKey + masterKey, salt). La clé client seule est inutile — l'attaquant aurait aussi besoin de la `masterKey` (variable d'environnement serveur, jamais stockée en base de données). Une fuite simultanée de la base de données ET des variables d'environnement serveur représente un compromis catastrophique où même un code PIN 6–8 chiffres serait insuffisant.
 
@@ -261,19 +264,19 @@ Portée réelle de l'attaque, avant d'envisager une correction :
 
 | Variante de relocation                                                                                       | Déjà bloquée ?                                                                                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vers un **autre utilisateur**                                                                                | Oui. `DEK = HKDF(clientKey + masterKey, salt, "pulpe-dek-{userId}")` : le sel et l'`info` diffèrent par utilisateur, le tag GCM échoue (couvert par `cross-dek-budget-line.spec.ts`)                                                                    |
+| Vers un **autre utilisateur**                                                                                | Oui. `DEK = HKDF(clientKey + masterKey, salt, "pulpe-dek-{userId}")` : le sel et l'`info` diffèrent par utilisateur, le tag GCM échoue (couvert par `aes-gcm.crypto-service.spec.ts`)                                                                   |
 | **Ligne → ligne, même colonne** (`budget_line.amount` de A vers `budget_line.amount` de B, même utilisateur) | Non, et une AAD ne peut pas la bloquer ici : les RPC SQL propagent légitimement les ciphertexts `template_line.amount → budget_line.amount`, donc lier l'AAD à la table ou à l'identifiant de ligne casserait la provision d'un budget depuis un modèle |
 | **Champ → champ, même utilisateur** (`amount` vers `target_amount`)                                          | Non. C'est la seule variante qu'une AAD `{userId}:{champ}` fermerait                                                                                                                                                                                    |
 
 Une AAD par champ ne fermerait donc que la variante la moins probable, et son coût de mise en œuvre est disproportionné : le contexte `champ` devrait être propagé dans tous les chemins de chiffrement et de déchiffrement, et le déchiffrement devrait porter en permanence une branche v1/v2 pour rester compatible avec l'existant.
 
-Le facteur décisif est le mode de défaillance. Plusieurs chemins d'affichage passent par `tryDecryptAmount`, qui **ne lève jamais** : un échec de déchiffrement retourne le repli (`0` ou `null`) et n'émet qu'un `warn`. Les chemins sensibles de recalcul utilisent au contraire `decryptAmount` et échouent bruyamment. Une seule étiquette de champ erronée sur un chemin tolérant pourrait donc afficher silencieusement `0 €` à la place du montant réel — exactement le préjudice que la mesure prétend empêcher.
+Le facteur décisif est le mode de défaillance. Plusieurs chemins d'affichage passent par `tryDecryptAmount`, qui **ne lève jamais** : un échec de déchiffrement retourne le repli (`0` ou `null`) et n'émet qu'un `warn`. Le recalcul des soldes n'enregistre jamais ce repli : il repère le montant illisible, garde le solde déjà stocké et émet un `warn` (`balance.recalc.skipped_undecryptable`). Une seule étiquette de champ erronée sur un chemin tolérant pourrait donc afficher silencieusement `0 €` à la place du montant réel — exactement le préjudice que la mesure prétend empêcher.
 
 Décision : pas d'AAD pour l'instant. Si elle est implémentée un jour, la conception retenue est fixée — préfixe `v2:`, AAD `{userId}:{champ sémantique}`, jamais la table ni l'identifiant de ligne (à cause de la propagation `template_line → budget_line`), déchiffrement rétrocompatible v1 et migration paresseuse à la prochaine écriture. Prérequis à traiter d'abord : auditer les chemins tolérants et faire échouer bruyamment ceux où un repli à 0 masquerait une corruption. Voir [ADR-0015](adr/0015-defer-semantic-aad.md).
 
 ## Transport du client key via header HTTP (risque accepté)
 
-Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Seuls 4 endpoints utilisent `@SkipClientKey()` (vault-status, salt, validate-key, recover).
+Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints qui s’en passent portent `@SkipClientKey()` ; la liste à jour : `grep -rn "@SkipClientKey" backend-nest/src`.
 
 Atténuations :
 
@@ -297,9 +300,7 @@ Entre `20260212100000` et `20260804130000`, `authenticated` disposait de `GRANT 
 
 Depuis `20260804130000`, le rekey est appelé par `SupabaseEncryptionKeyRepository.rekeyUserData()` sur le client `service_role`, comme tous les autres accès à la table. `EXECUTE` sur le RPC est révoqué pour `authenticated` et `anon` : ni l'écriture directe ni l'appel forgé du RPC ne sont possibles avec un JWT utilisateur.
 
-Le cœur qui écrit les cinq tables historiques, `rekey_user_encrypted_data_core`, reste `SECURITY INVOKER`. Il n'est plus soumis au RLS, donc l'appartenance des lignes n'est plus garantie par les politiques : chaque `UPDATE` est explicitement borné à `p_user_id` (directement pour `savings_goal` et `monthly_budget`, via `monthly_budget` pour `budget_line` et `transaction`, via `template` pour `template_line`), et les assertions de nombre de lignes font échouer toute la transaction si un identifiant du payload n'appartient pas à l'utilisateur.
-
-Depuis `20260808170000`, ce cœur n'est atteignable que par ses deux points d'entrée, qui sont eux `SECURITY DEFINER` et possédés par `postgres` : `EXECUTE` est révoqué sur le cœur pour tous les rôles, `service_role` compris. C'est ce qui rend le garde-fou incontournable — sans cela, un appel direct au cœur sauterait la vérification des retraits de plan. Les deux points d'entrée sont eux-mêmes révoqués pour `authenticated` et `anon`, leur `search_path` est vide et leur corps est fixe, borné à `p_user_id` : le privilège supplémentaire ne s'applique qu'à des écritures déjà bornées.
+Le RPC est `SECURITY DEFINER`, possédé par `postgres`, avec un `search_path` vide. Il n'est pas soumis au RLS : chaque `UPDATE` est explicitement borné à `p_user_id` (via `monthly_budget` pour `budget_line` et `transaction`, via `template` pour `template_line`, directement pour les autres tables), et les contrôles de nombre de lignes font échouer toute la transaction si un identifiant du payload n'appartient pas à l'utilisateur.
 
 **Ne pas rétablir de `GRANT` sur cette table pour débloquer un flux** : le flux doit passer par le repository `service_role`.
 
@@ -377,8 +378,8 @@ Le `clientKey` est géré par `ClientKeyManager` (actor) avec trois niveaux de s
 | -------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Grace period (`backgroundGracePeriod`) | `clearCache()`                                          | Cache mémoire effacé, keychain intacts                                          |
 | Client key périmé                      | `clearAll()`                                            | Tout effacé (cache + keychain standard + biométrique)                           |
-| Logout                                 | `clearSession()`                                        | Cache + keychain standard effacés, biométrique **préservé** pour prochain login |
-| Logout (sans biométrie)                | via `clearSession()` puis `clearAll()` dans logout flow | Tout effacé                                                                     |
+| Logout demandé par l'utilisateur       | `biometric.disable()` puis `clearSession()`             | Cache + keychain standard + clé biométrique effacés, biométrie désactivée       |
+| Logout par le système                  | `biometric.handleSessionExpired()` puis `clearSession()` | Cache + keychain standard + clé biométrique effacés, préférence conservée       |
 | Reset mot de passe                     | `clearAll()` + `biometricEnabled = false`               | Tout effacé, biométrie désactivée                                               |
 
 #### Mémoire non-zéroable du clientKey (risque accepté)
@@ -412,7 +413,7 @@ openssl rand -hex 32
 
 Cette valeur doit être configurée dans :
 
-- **GitHub Secrets** : `ENCRYPTION_MASTER_KEY` (pour le déploiement)
+- **Railway** : `ENCRYPTION_MASTER_KEY`, dans les variables du service backend. Pour reconstruire un environnement existant, réutiliser sa clé : voir [DEPLOYMENT.md](./DEPLOYMENT.md#backend-railway)
 - **CI** : déjà configuré dans `ci.yml` avec une valeur de test
 - **Local** : dans `backend-nest/.env` (gitignored)
 
@@ -438,7 +439,7 @@ stocke le ciphertext que dans une représentation :
   `is_savings_goal_plan_adjustment` pour « créer aussi un revenu ».
 
 `apply_savings_goal_plan_with_destinations` effectue suppression et upsert dans
-une transaction sous advisory lock. Aucun montant en clair ni contribution
+une transaction, sous le verrou de l'objectif. Aucun montant en clair ni contribution
 Épargne négative n'est persisté. La nouvelle colonne booléenne et les IDs de
 liaison ne sont pas financiers et restent en clair.
 
@@ -447,7 +448,7 @@ liaison ne sont pas financiers et restent en clair.
 | Fichier                                                      | Rôle                                                                                      |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `encryption/infrastructure/crypto/aes-gcm.crypto-service.ts` | Dérivation DEK, chiffrement/déchiffrement AES-GCM, wrap/unwrap DEK, cache, re-chiffrement |
-| `encryption-key.repository.ts`                               | CRUD de la table `user_encryption_key` (salt, wrapped_dek)                                |
+| `supabase-encryption-key.repository.ts`                      | CRUD de la table `user_encryption_key` (salt, wrapped_dek)                                |
 | `encryption.controller.ts`                                   | Endpoints `/salt`, `/validate-key`, `/setup-recovery`, `/recover`, `/change-pin`          |
 | `client-key-cleanup.interceptor.ts`                          | Efface le clientKey de la mémoire après chaque requête                                    |
 | `auth.guard.ts`                                              | Extrait et valide le `X-Client-Key` du header                                             |

@@ -1,6 +1,6 @@
 # 0001 — Three-layer Clean Architecture
 
-**Status:** Accepted
+**Status:** Accepted, except the port and import rules, superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -14,9 +14,9 @@ We are a small team. The product is a personal-finance app: most modules carry s
 
 Each module under `backend-nest/src/modules/<domain>/` is split into three layers:
 
-- `domain/` — explicit decrypted domain interfaces, pure invariants, optional formulas, port interfaces with Symbol tokens. Generated DB row aliases may support persistence mapping but are not the domain entity shape. No `@nestjs/*`, no `@supabase/*`, no `zod`.
+- `domain/` — decrypted entities, pure invariants, optional formulas, port interfaces with Symbol tokens. An entity is the API type of `pulpe-shared`, re-exported or narrowed (amended 2026-12-24: a second hand-written interface and a mapper copied every field one more time). Generated DB row aliases may support persistence mapping but are not the domain entity shape. No `@nestjs/*`, no `@supabase/*`, no `zod`.
 - `application/` — `*.use-case.ts` files: `@Injectable` classes with a single `execute()` method. May import from `domain/` and `src/common/`. May NOT import from any `infrastructure/`.
-- `infrastructure/` — controllers (`http/`), repositories (`persistence/`), mappers (`mappers/`), Zod schemas for RPC payloads (`persistence/schemas/`). All framework code lives here.
+- `infrastructure/` — controllers (`http/`), repositories (`persistence/`), mappers (`mappers/`, only for an answer that differs from the entity), Zod schemas for RPC payloads (`persistence/schemas/`). All framework code lives here.
 
 The dependency rule is one-way: `infrastructure -> application -> domain`. Cross-module communication uses ports + tokens (see ADR-0002).
 
@@ -37,4 +37,4 @@ The dependency rule is one-way: `infrastructure -> application -> domain`. Cross
 
 - `backend-nest/src/modules/budget-line/` — smallest reference module
 - `.claude/rules/00-architecture/nestjs-architecture.md`
-- ADR-0002, ADR-0003, ADR-0009
+- ADR-0002, ADR-0003, ADR-0009, ADR-0020

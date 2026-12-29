@@ -1,9 +1,9 @@
 import Foundation
 
-/// PUL-17 — per-occurrence display metadata for a spread group, computed
-/// CLIENT-SIDE (no stored fields). Mirrors the web `SpreadOccurrenceViewModel` /
-/// `buildSpreadOccurrenceViewModels` so iOS and webapp resolve the same
-/// past/current/realized state.
+/// Per-occurrence display metadata for a spread group, computed
+/// CLIENT-SIDE (no stored fields). Mirrors `spreadOccurrenceItems` of
+/// `shared/src/calculators/spread-progress.ts` so iOS, Android and the webapp
+/// resolve the same past/current/realized state.
 ///
 /// Two distinct axes:
 /// - DISPLAY (`isPast` / `isCurrent`): vs the VIEWED budget period — drives
@@ -21,13 +21,13 @@ struct SpreadOccurrenceItem: Identifiable, Sendable {
     var id: String { occurrence.id }
 }
 
-/// PUL-17 — derived progress of a smoothed expense. All fields are pure
-/// functions of the occurrence list (mirrors the web `SpreadTracker`):
+/// Derived progress of a smoothed expense. All fields are pure
+/// functions of the occurrence list (mirrors the shared `SpreadTracker`):
 /// `cumulatedAmount` sums REALIZED occurrences only (closed OR pointé) of their
 /// realized amount (consommé if sub-transactions, else prévu) — never
 /// `index × perMonth`.
 ///
-/// PUL-290 — the explicit catch-up (mirrors web): `remainingToProvision` =
+/// The explicit catch-up: `remainingToProvision` =
 /// `max(0, totalAmount − cumulatedAmount)` (objectif − provisionné, 0 ⇒ objectif
 /// atteint); `perRemainingMonth` = that remainder ÷ the number of OPEN months
 /// (occurrences neither closed NOR pointée — exact complement of the réalisé
@@ -45,7 +45,7 @@ struct SpreadTracker: Equatable, Sendable {
 }
 
 /// Pure derivation of the spread occurrence items + progress tracker. Port of
-/// the web `spread-occurrence.view-model.ts` builders — kept in `Domain/Formulas`
+/// `shared/src/calculators/spread-progress.ts` — kept in `Domain/Formulas`
 /// (not the view) so it stays unit-testable and identical across platforms.
 enum SpreadProgress {
     /// Builds the per-occurrence items, sorted by period ascending. Display

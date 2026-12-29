@@ -1,19 +1,19 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 import { AccountChoiceList } from "@/features/net-worth/components/account-choice-list";
 import { useAccountChoices } from "@/features/net-worth/use-account-selection";
 
 /**
  * The element new movements start on, as `AccountPickerField` in the iOS
- * Préférences: « Aucun », then what I have, then what I owe (CA28).
+ * Préférences: « Aucun », then what I have, then what I owe.
  */
 export default function DefaultAccountScreen() {
   const theme = useTheme();
@@ -23,14 +23,11 @@ export default function DefaultAccountScreen() {
   const [hasFailed, setFailed] = useState(false);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("netWorth.account.defaultLabel")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+    <View style={styles.screen}>
+      <ScreenAppBar
+        largeTitle={t("netWorth.account.defaultLabel")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* The why before the list: under it, it only showed past the last account. */}

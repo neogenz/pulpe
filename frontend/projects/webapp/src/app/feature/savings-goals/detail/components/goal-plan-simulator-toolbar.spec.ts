@@ -1,25 +1,18 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { registerLocaleData } from '@angular/common';
 import localeDeCh from '@angular/common/locales/de-CH';
-import {
-  Component,
-  EventEmitter,
-  Input,
-  Output,
-  provideZonelessChangeDetection,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatInputModule } from '@angular/material/input';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSliderHarness } from '@angular/material/slider/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SavingsGoalPlanMonth, SavingsGoalProgress } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
+import type { SavingsGoalProgress } from 'pulpe-shared';
+import {
+  createMockPlanMonth,
+  createMockSavingsGoalProgress,
+} from '@app/testing/mock-factories';
 import { CurrencyInput } from '@ui/currency-input';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
@@ -30,7 +23,6 @@ registerLocaleData(localeDeCh, 'de-CH');
 @Component({
   selector: 'pulpe-currency-input',
   imports: [MatInputModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <input
       matInput
@@ -47,8 +39,6 @@ class StubCurrencyInput {
   @Input() label = '';
   @Input() value: number | null = null;
   @Input() currency = 'CHF';
-  @Input() autoFocus = true;
-  @Input() showSuffix = true;
   @Input() testId = 'currency-input';
   @Input() placeholder = '0.00';
   @Input() errorId?: string;
@@ -58,60 +48,36 @@ class StubCurrencyInput {
 const LINE_CURRENT = '11111111-1111-4111-8111-111111111111';
 const LINE_FUTURE = '22222222-2222-4222-8222-222222222222';
 
-function openMonth(
-  month: number,
-  budgetLineId: string,
-  amount: number,
-): SavingsGoalPlanMonth {
-  return {
+const openMonth = (month: number, budgetLineId: string, amount: number) =>
+  createMockPlanMonth({
     month,
-    year: 2026,
     state: month === 6 ? 'current' : 'future',
-    isLocked: false,
     plannedAmount: amount,
-    confirmedAmount: 0,
-    plannedCumulative: amount,
-    confirmedCumulative: 0,
     lines: [
       { budgetLineId, amount, checkedAt: null, isManuallyAdjusted: false },
     ],
-  };
-}
+  });
 
-function makeProgress(
-  overrides: Partial<SavingsGoalProgress> = {},
-): SavingsGoalProgress {
-  return {
-    goalId: 'goal-1',
-    status: 'ACTIVE',
-    startDate: null,
+const makeProgress = (overrides: Partial<SavingsGoalProgress> = {}) =>
+  createMockSavingsGoalProgress({
     targetAmount: 800,
     targetDate: '2026-08-01',
     plannedCumulative: 400,
     plannedProjection: 400,
     confirmed: 0,
-    initialAmount: 0,
     achievementPercent: 0,
     monthsElapsed: 1,
     monthsRemaining: 2,
-    isOverdue: false,
     pace: 200,
     confirmedPace: 0,
     required: 200,
     projected: 400,
     paceStatus: 'behind',
-    suggestCompletion: false,
-    linkedLineCount: 2,
     cumulativeGap: 400,
     estimatedCompletion: null,
     months: [openMonth(6, LINE_CURRENT, 200), openMonth(7, LINE_FUTURE, 200)],
-    originalTargetAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
     ...overrides,
-  };
-}
+  });
 
 describe('GoalPlanSimulatorToolbar', () => {
   let fixture: ComponentFixture<GoalPlanSimulatorToolbar>;
@@ -124,9 +90,6 @@ describe('GoalPlanSimulatorToolbar', () => {
     await TestBed.configureTestingModule({
       imports: [GoalPlanSimulatorToolbar],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         GoalPlanSimulatorStore,
         {
           provide: SavingsGoalStore,
@@ -147,7 +110,7 @@ describe('GoalPlanSimulatorToolbar', () => {
     simulator = TestBed.inject(GoalPlanSimulatorStore);
     simulator.enter();
     fixture = TestBed.createComponent(GoalPlanSimulatorToolbar);
-    setTestInput(fixture.componentInstance.currency, 'CHF');
+    fixture.componentRef.setInput('currency', 'CHF');
     fixture.detectChanges();
     await fixture.whenStable();
   });
@@ -225,7 +188,7 @@ describe('GoalPlanSimulatorToolbar', () => {
     expect(hint?.textContent).toContain('200.01');
     expect(hint?.textContent).not.toContain('400');
 
-    setTestInput(fixture.componentInstance.targetReached, true);
+    fixture.componentRef.setInput('targetReached', true);
     fixture.detectChanges();
     await fixture.whenStable();
 

@@ -35,9 +35,6 @@ const removeBackHandler = jest.fn();
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), dismissTo: jest.fn(), replace: jest.fn() },
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
@@ -45,14 +42,11 @@ jest.mock("@/core/i18n/locale-store", () => ({
       options?.count === undefined ? key : `${key}:${String(options.count)}`,
   }),
 }));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
 jest.mock("@/core/ui/date-format", () => ({
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatMonthLabel: (month: number, year: number) => `L${year}-${month}`,
   formatMonthShort: (month: number) => `m${month}`,
-  ofMonth: (name: string) => `de ${name}`,
+  elidedKey: (key: string) => key,
 }));
 jest.mock("@/core/ui/menu", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");

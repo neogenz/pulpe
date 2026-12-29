@@ -6,7 +6,6 @@ import {
   Delete,
   Body,
   Param,
-  UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -14,26 +13,11 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
-import {
-  type BudgetTemplateListResponse as _BudgetTemplateListResponse,
-  type BudgetTemplateResponse as _BudgetTemplateResponse,
-  type BudgetTemplateCreateResponse as _BudgetTemplateCreateResponse,
-  type BudgetTemplateDeleteResponse as _BudgetTemplateDeleteResponse,
-  type TemplateLinesResponse,
-  type TemplateLineResponse as _TemplateLineResponse,
-  type TemplateLineDeleteResponse as _TemplateLineDeleteResponse,
-  type TemplateLinesBulkOperationsResponse as _TemplateLinesBulkOperationsResponse,
-  type TemplateUsageResponse,
-} from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -45,17 +29,18 @@ import {
   BudgetTemplateListResponseDto,
   BudgetTemplateResponseDto,
   BudgetTemplateCreateResponseDto,
-  BudgetTemplateDeleteResponseDto,
   TemplateLineCreateDto,
   TemplateLineUpdateDto,
   TemplateLinesResponseDto,
   TemplateLineResponseDto,
-  TemplateLineDeleteResponseDto,
   TemplateLinesBulkOperationsDto,
   TemplateLinesBulkOperationsResponseDto,
   TemplateUsageResponseDto,
 } from './dto/budget-template-swagger.dto';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import type { TemplateLinesBulkOperations } from 'pulpe-shared';
 import { FindAllTemplatesUseCase } from '../../application/find-all-templates.use-case';
 import { FindTemplateUseCase } from '../../application/find-template.use-case';
 import { CreateTemplateUseCase } from '../../application/create-template.use-case';
@@ -64,25 +49,20 @@ import { UpdateTemplateUseCase } from '../../application/update-template.use-cas
 import { RemoveTemplateUseCase } from '../../application/remove-template.use-case';
 import { CheckTemplateUsageUseCase } from '../../application/check-template-usage.use-case';
 import { FindTemplateLinesUseCase } from '../../application/find-template-lines.use-case';
-import { FindTemplateLineUseCase } from '../../application/find-template-line.use-case';
-import { CreateTemplateLineUseCase } from '../../application/create-template-line.use-case';
-import { UpdateTemplateLineUseCase } from '../../application/update-template-line.use-case';
-import { DeleteTemplateLineUseCase } from '../../application/delete-template-line.use-case';
 import { BulkTemplateLineOperationsUseCase } from '../../application/bulk-template-line-operations.use-case';
-import { BudgetTemplateMapper } from '../mappers/budget-template.mapper';
+import { SupabaseBudgetTemplateRepository } from '../persistence/supabase-budget-template.repository';
+
+/** The base of a request on one line: the months made from the template stay as they are. */
+const TEMPLATE_ONLY: TemplateLinesBulkOperations = {
+  create: [],
+  update: [],
+  delete: [],
+  propagateToBudgets: false,
+};
 
 @ApiTags('Budget Templates')
-@ApiBearerAuth()
 @Controller({ path: 'budget-templates', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class BudgetTemplateController {
   // eslint-disable-next-line max-params
   constructor(
@@ -94,12 +74,8 @@ export class BudgetTemplateController {
     private readonly removeTemplateUseCase: RemoveTemplateUseCase,
     private readonly checkTemplateUsageUseCase: CheckTemplateUsageUseCase,
     private readonly findTemplateLinesUseCase: FindTemplateLinesUseCase,
-    private readonly findTemplateLineUseCase: FindTemplateLineUseCase,
-    private readonly createTemplateLineUseCase: CreateTemplateLineUseCase,
-    private readonly updateTemplateLineUseCase: UpdateTemplateLineUseCase,
-    private readonly deleteTemplateLineUseCase: DeleteTemplateLineUseCase,
     private readonly bulkTemplateLineOperationsUseCase: BulkTemplateLineOperationsUseCase,
-    private readonly mapper: BudgetTemplateMapper,
+    private readonly templates: SupabaseBudgetTemplateRepository,
   ) {}
 
   @Get()
@@ -114,9 +90,9 @@ export class BudgetTemplateController {
   })
   async findAll(
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateListResponse> {
+  ): Promise<BudgetTemplateListResponseDto> {
     const templates = await this.findAllTemplatesUseCase.execute(user);
-    return { success: true, data: this.mapper.toApiTemplateList(templates) };
+    return { success: true, data: templates };
   }
 
   @Post()
@@ -135,12 +111,12 @@ export class BudgetTemplateController {
   async create(
     @Body() createTemplateDto: BudgetTemplateCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateCreateResponse> {
+  ): Promise<BudgetTemplateCreateResponseDto> {
     const composite = await this.createTemplateUseCase.execute(
       createTemplateDto,
       user,
     );
-    return this.mapper.toApiTemplateCreateResponse(composite);
+    return { success: true, data: composite };
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -161,12 +137,12 @@ export class BudgetTemplateController {
   async createFromOnboarding(
     @Body() onboardingData: BudgetTemplateCreateFromOnboardingDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateCreateResponse> {
+  ): Promise<BudgetTemplateCreateResponseDto> {
     const composite = await this.createTemplateFromOnboardingUseCase.execute(
       onboardingData,
       user,
     );
-    return this.mapper.toApiTemplateCreateResponse(composite);
+    return { success: true, data: composite };
   }
 
   @Get(':id/usage')
@@ -174,13 +150,6 @@ export class BudgetTemplateController {
     summary: 'Check template usage in budgets',
     description:
       'Checks if a budget template is being used in any monthly budgets and returns the list',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -194,7 +163,7 @@ export class BudgetTemplateController {
   async checkUsage(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateUsageResponse> {
+  ): Promise<TemplateUsageResponseDto> {
     const usage = await this.checkTemplateUsageUseCase.execute(id, user);
     return { success: true, data: usage };
   }
@@ -204,13 +173,6 @@ export class BudgetTemplateController {
     summary: 'Get budget template by ID',
     description:
       'Retrieves a specific budget template by its unique identifier',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -224,22 +186,15 @@ export class BudgetTemplateController {
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateResponse> {
+  ): Promise<BudgetTemplateResponseDto> {
     const template = await this.findTemplateUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApiTemplate(template) };
+    return { success: true, data: template };
   }
 
   @Patch(':id')
   @ApiOperation({
     summary: 'Update existing budget template',
     description: 'Updates an existing budget template with new information',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -258,13 +213,13 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateTemplateDto: BudgetTemplateUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateResponse> {
+  ): Promise<BudgetTemplateResponseDto> {
     const template = await this.updateTemplateUseCase.execute(
       id,
       updateTemplateDto,
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplate(template) };
+    return { success: true, data: template };
   }
 
   @Get(':id/lines')
@@ -272,13 +227,6 @@ export class BudgetTemplateController {
     summary: 'Get template lines',
     description:
       "Retrieves a budget template's lines. `data` holds the budget side only; the lines of accounts separated from the budget are in `separatedAccounts`, one entry per account sorted by name",
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -292,9 +240,10 @@ export class BudgetTemplateController {
   async findTemplateLines(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLinesResponse> {
-    const lines = await this.findTemplateLinesUseCase.execute(id, user);
-    return this.mapper.toApiTemplateLinesResponse(lines);
+  ): Promise<TemplateLinesResponseDto> {
+    const { lines, separatedAccounts } =
+      await this.findTemplateLinesUseCase.execute(id, user);
+    return { success: true, data: lines, separatedAccounts };
   }
 
   @Post(':id/lines/bulk-operations')
@@ -303,15 +252,8 @@ export class BudgetTemplateController {
     description:
       'Performs bulk operations (create, update, delete) on template lines for a specific budget template',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Bulk operations completed successfully',
     type: TemplateLinesBulkOperationsResponseDto,
   })
@@ -327,26 +269,19 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) templateId: string,
     @Body() bulkOperationsDto: TemplateLinesBulkOperationsDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_TemplateLinesBulkOperationsResponse> {
-    const result = await this.bulkTemplateLineOperationsUseCase.execute(
+  ): Promise<TemplateLinesBulkOperationsResponseDto> {
+    const data = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
       bulkOperationsDto,
       user,
     );
-    return this.mapper.toApiBulkOperationsResponse(result);
+    return { success: true, data };
   }
 
   @Post(':id/lines')
   @ApiOperation({
     summary: 'Create a new template line',
     description: 'Creates a new template line for a specific budget template',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiCreatedResponse({
     description: 'Template line created successfully',
@@ -364,70 +299,28 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) templateId: string,
     @Body() createLineDto: TemplateLineCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_TemplateLineResponse> {
-    const line = await this.createTemplateLineUseCase.execute(
+  ): Promise<TemplateLineResponseDto> {
+    const {
+      created: [line],
+    } = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
-      createLineDto,
+      { ...TEMPLATE_ONLY, create: [createLineDto] },
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
-  }
-
-  @Get(':templateId/lines/:lineId')
-  @ApiOperation({
-    summary: 'Get template line by ID',
-    description: 'Retrieves a specific template line by its unique identifier',
-  })
-  @ApiParam({
-    name: 'templateId',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
-  @ApiParam({
-    name: 'lineId',
-    description: 'Unique template line identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Template line retrieved successfully',
-    type: TemplateLineResponseDto,
-  })
-  @ApiNotFoundResponse({
-    description: 'Template line not found',
-    type: ErrorResponseDto,
-  })
-  async findTemplateLine(
-    @Param('templateId', ParseUUIDPipe) templateId: string,
-    @Param('lineId', ParseUUIDPipe) lineId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<_TemplateLineResponse> {
-    const line = await this.findTemplateLineUseCase.execute(lineId, user);
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
+    if (!line) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
+        undefined,
+        { operation: 'createTemplateLine', entityId: templateId },
+      );
+    }
+    return { success: true, data: line };
   }
 
   @Patch(':templateId/lines/:lineId')
   @ApiOperation({
     summary: 'Update template line',
     description: 'Updates an existing template line with new information',
-  })
-  @ApiParam({
-    name: 'templateId',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
-  @ApiParam({
-    name: 'lineId',
-    description: 'Unique template line identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -447,13 +340,27 @@ export class BudgetTemplateController {
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @Body() updateLineDto: TemplateLineUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<_TemplateLineResponse> {
-    const line = await this.updateTemplateLineUseCase.execute(
-      lineId,
-      updateLineDto,
+  ): Promise<TemplateLineResponseDto> {
+    // The line's own template is used: the one in the URL is not checked.
+    const stored = await this.templates.findLineById(lineId);
+    if (Object.keys(updateLineDto).length === 0) {
+      return { success: true, data: stored };
+    }
+    const {
+      updated: [line],
+    } = await this.bulkTemplateLineOperationsUseCase.execute(
+      stored.templateId,
+      { ...TEMPLATE_ONLY, update: [{ ...updateLineDto, id: lineId }] },
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
+    if (!line) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+        { id: lineId },
+        { operation: 'updateTemplateLine', entityId: lineId },
+      );
+    }
+    return { success: true, data: line };
   }
 
   @Delete(':templateId/lines/:lineId')
@@ -461,24 +368,10 @@ export class BudgetTemplateController {
     summary: 'Delete template line',
     description: 'Permanently deletes a template line',
   })
-  @ApiParam({
-    name: 'templateId',
-    description: 'Unique budget template identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
-  @ApiParam({
-    name: 'lineId',
-    description: 'Unique template line identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
     status: 200,
     description: 'Template line deleted successfully',
-    type: TemplateLineDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Template line not found',
@@ -488,8 +381,15 @@ export class BudgetTemplateController {
     @Param('templateId', ParseUUIDPipe) templateId: string,
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @User() user: AuthenticatedUser,
-  ): Promise<_TemplateLineDeleteResponse> {
-    return this.deleteTemplateLineUseCase.execute(lineId, user);
+  ): Promise<DeleteResponseDto> {
+    const { templateId: ownTemplateId } =
+      await this.templates.findLineById(lineId);
+    await this.bulkTemplateLineOperationsUseCase.execute(
+      ownTemplateId,
+      { ...TEMPLATE_ONLY, delete: [lineId] },
+      user,
+    );
+    return { success: true, message: 'Template line deleted successfully' };
   }
 
   @Delete(':id')
@@ -498,16 +398,10 @@ export class BudgetTemplateController {
     description:
       'Permanently deletes a budget template and all associated data. Will fail if template is used in any budgets.',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget template identifier',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
     status: 200,
     description: 'Budget template deleted successfully',
-    type: BudgetTemplateDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiBadRequestResponse({
     description: 'Template is being used in one or more budgets',
@@ -520,7 +414,7 @@ export class BudgetTemplateController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<_BudgetTemplateDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     return this.removeTemplateUseCase.execute(id, user);
   }
 }

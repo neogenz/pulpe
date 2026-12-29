@@ -1,59 +1,51 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   allocateMonthAmountToLines,
   buildSavingsGoalTimeline,
-  getBudgetPeriodForDate,
+  savingsGoalPeriods,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
   moneyDifference,
-  parseIsoDateLocal,
   periodIndex,
   type BudgetPeriod,
-  type LinkedSavingLine,
   type LinkedPlannedWithdrawal,
-  type LinkedSavingTransaction,
-  type LinkedSavingWithdrawal,
   type SavingsGoalPlanApply,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
 import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-} from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
-  SavingsGoal,
+  SavingsGoalLedger,
   SavingsGoalPlanApplyResult,
+  SavingsGoalPlanMonthAdjustment,
+  SavingsGoalPlanWithdrawalAdjustment,
 } from '../domain/savings-goal.entity';
+import { toProgressInput } from '../domain/savings-goal.formulas';
 
-type PlanWithdrawalAdjustments = NonNullable<
-  SavingsGoalPlanApply['planWithdrawalAdjustments']
->;
+type MissingMonthAdjustment = NonNullable<
+  SavingsGoalPlanApply['missingMonthAdjustments']
+>[number];
 
-interface PlanWithdrawalBalanceInput {
-  goal: SavingsGoal;
-  lines: LinkedSavingLine[];
-  transactions: LinkedSavingTransaction[];
-  withdrawals: LinkedSavingWithdrawal[];
-  plannedWithdrawals: LinkedPlannedWithdrawal[];
-  existingPlanWithdrawals: LinkedPlannedWithdrawal[];
-  adjustments: PlanWithdrawalAdjustments;
-  payDayOfMonth: number | null;
-  userId: string;
-}
+const planRefused = (
+  definition: ErrorDefinition,
+  goalId: string,
+): BusinessException =>
+  new BusinessException(definition, undefined, {
+    operation: 'savingsGoal.planApply',
+    goalId,
+    entityId: goalId,
+  });
 
 /**
- * Applies a simulated savings-goal plan (PUL-12, docs/SAVINGS.md §10.4).
+ * Applies a simulated savings-goal plan (docs/SAVINGS.md §10.4).
  *
  * The client simulates a redistribution locally (< 400 ms, no round-trip), then
  * commits it here in ONE atomic RPC. The server stays authoritative: it
@@ -63,21 +55,17 @@ interface PlanWithdrawalBalanceInput {
  * NO idempotency key (unlike the spread flow): this is an UPDATE-by-value, so a
  * retry re-writes the same amounts (fresh ciphertexts decrypting to the same
  * numbers) and re-sets the same flags → identical final state, idempotent
- * recalc. The advisory lock inside the RPC closes the double-tap race. The only
+ * recalc. The goal row the RPC locks closes the double-tap race. The only
  * hazard is a recalc that fails after the RPC committed; a retry re-applies and
  * re-recalculates (heals), mirroring the spread replay-heal rationale.
  */
 @Injectable()
 export class ApplySavingsGoalPlanUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(ApplySavingsGoalPlanUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
+    @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -86,153 +74,81 @@ export class ApplySavingsGoalPlanUseCase {
     dto: SavingsGoalPlanApply,
     user: AuthenticatedUser,
   ): Promise<SavingsGoalPlanApplyResult> {
-    const goal = await this.repo.findById(id);
+    let ledger = await this.repo.findLedger(id);
     // Same live `user_metadata` the guard already read for this request
-    // (PUL-315) — re-asking GoTrue here would just be a second round trip.
-    const payDayOfMonth = user.payDayOfMonth ?? null;
+    // — re-asking GoTrue here would just be a second round trip.
+    const { payDayOfMonth } = user;
     // The current cycle stays editable while unchecked; everything strictly
     // before it is locked. Same period helper the client simulates with.
-    const currentPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startPeriodIndex =
-      goal.startDate == null
-        ? createdPeriodIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(
-      currentPeriodIndex,
-      createdPeriodIndex,
-      startPeriodIndex,
-    );
-    const targetPeriodIndex =
-      goal.targetDate == null
-        ? null
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.targetDate),
-              payDayOfMonth,
-            ),
-          );
+    const { first, target } = savingsGoalPeriods(ledger.goal, payDayOfMonth);
     // A zero-amount gap describes nothing to create, so it is dropped before
-    // any check rather than rejected: a client published before PUL-316 emits
+    // any check rather than rejected: an older client emits
     // one whenever the target is already met, and failing here would discard
     // the valid adjustments travelling in the same payload.
     const missing = (dto.missingMonthAdjustments ?? []).filter(
       (adjustment) => adjustment.amount > 0,
     );
     const planWithdrawals = dto.planWithdrawalAdjustments ?? [];
-    const linkedBefore = await this.repo.findLinkedContributions(id);
     this.validateDirectAdjustments(
       dto.monthAdjustments,
       missing,
-      linkedBefore.lines,
-      minPeriodIndex,
-      id,
-      user.id,
+      ledger,
+      first,
     );
-    if (missing.length > 0 && targetPeriodIndex == null) {
-      this.throwLineInvalid(id, user.id);
+    const isOutsidePlan = (period: BudgetPeriod): boolean => {
+      const index = periodIndex(period);
+      return (
+        index < first ||
+        index >= first + MAX_SAVINGS_GOAL_PLAN_PERIODS ||
+        (target !== null && index > target)
+      );
+    };
+    if (
+      (missing.length > 0 && target === null) ||
+      [...missing, ...planWithdrawals].some(isOutsidePlan)
+    ) {
+      throw planRefused(ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID, id);
     }
-    this.validatePlanWithdrawalPeriods(
-      planWithdrawals,
-      { minPeriodIndex, targetPeriodIndex },
-      id,
-      user.id,
-    );
+
     let provisionedMonthCount = 0;
     if (missing.length > 0) {
       provisionedMonthCount = await this.provisionMissingPeriods(
-        goal,
+        ledger,
         missing,
-        linkedBefore.lines,
-        { minPeriodIndex, targetPeriodIndex },
         user,
       );
+      // Filling a month moves the balance revision: the RPC would refuse the
+      // one read before it.
+      ledger = await this.repo.findLedger(id);
     }
-
-    // Read the revision after our own provisioning writes, but before every
-    // financial row used by the withdrawal guard. The RPC compares it again
-    // only after acquiring the realization lock, so a concurrent Real either
-    // appears in this certified snapshot or makes the final CAS fail.
-    const expectedRevision = await this.repo.findBalanceRevision(id);
-    if (expectedRevision === null) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id },
-        {
-          operation: 'savingsGoal.planApply.readRevision',
-          entityId: id,
-          userId: user.id,
-        },
-      );
-    }
-    const linkedForApply =
-      missing.length > 0 || planWithdrawals.length > 0
-        ? await this.repo.findLinkedContributions(id)
-        : linkedBefore;
     if (planWithdrawals.length > 0) {
-      const [
-        certifiedGoal,
-        withdrawals,
-        plannedWithdrawals,
-        existingPlanWithdrawals,
-      ] = await Promise.all([
-        this.repo.findById(id),
-        this.repo.findLinkedWithdrawals(id),
-        this.repo.findPlannedWithdrawals(id),
-        this.repo.findPlanWithdrawals(id),
-      ]);
-      this.assertPlanWithdrawalBalance({
-        goal: certifiedGoal,
-        lines: linkedForApply.lines,
-        transactions: linkedForApply.transactions,
-        withdrawals,
-        plannedWithdrawals,
-        existingPlanWithdrawals,
-        adjustments: planWithdrawals,
-        payDayOfMonth,
-        userId: user.id,
-      });
+      this.assertPlanWithdrawalBalance(ledger, planWithdrawals, payDayOfMonth);
     }
 
-    let result: SavingsGoalPlanApplyResult;
-    try {
-      const lineAdjustments = [
-        ...dto.monthAdjustments,
-        ...this.allocateMissingMonths(
-          missing,
-          linkedForApply.lines,
-          id,
-          user.id,
-        ),
-      ];
-      result = await this.repo.applyPlan(
-        id,
-        lineAdjustments,
-        minPeriodIndex,
-        planWithdrawals,
-        expectedRevision,
-      );
-    } catch (error) {
-      if (missing.length > 0) {
-        await this.cacheService.invalidateForUser(user.id);
-      }
-      throw error;
-    }
+    const lineAdjustments = [
+      ...dto.monthAdjustments,
+      ...this.allocateMissingMonths(missing, ledger),
+    ];
+    const result = await this.repo.applyPlan(
+      id,
+      lineAdjustments,
+      first,
+      planWithdrawals,
+      ledger.balanceRevision,
+    );
 
-    // Invalidate ONCE, post-RPC, pre-recalc: the plan touched budget lines.
-    await this.cacheService.invalidateForUser(user.id);
-
-    // Recalculate only the touched budgets (rollover is derived at read).
-    await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
+    // Only the touched budgets (rollover is derived at read). After a failure
+    // here, a retry of the whole apply writes the same values and recalculates.
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+      {
+        operation: 'savingsGoal.planApply.recalcAfterCommit',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+      },
+    );
 
     this.logger.info(
       {
@@ -249,118 +165,77 @@ export class ApplySavingsGoalPlanUseCase {
   }
 
   private validateDirectAdjustments(
-    direct: SavingsGoalPlanApply['monthAdjustments'],
-    missing: NonNullable<SavingsGoalPlanApply['missingMonthAdjustments']>,
-    lines: LinkedSavingLine[],
-    minPeriodIndex: number,
-    goalId: string,
-    userId: string,
+    direct: SavingsGoalPlanMonthAdjustment[],
+    missing: MissingMonthAdjustment[],
+    { goal, lines }: SavingsGoalLedger,
+    first: number,
   ): void {
     const linesById = new Map(lines.map((line) => [line.id, line]));
-    const missingPeriods = new Set(missing.map(this.periodKey));
+    const missingPeriods = new Set(missing.map(periodIndex));
     for (const adjustment of direct) {
       const line = linesById.get(adjustment.budgetLineId);
-      if (!line || missingPeriods.has(this.periodKey(line))) {
-        this.throwLineInvalid(goalId, userId);
+      if (!line || missingPeriods.has(periodIndex(line))) {
+        throw planRefused(
+          ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
+          goal.id,
+        );
       }
-      if (line.checkedAt != null || periodIndex(line) < minPeriodIndex) {
-        this.throwConflict(goalId, userId);
+      if (line.checkedAt != null || periodIndex(line) < first) {
+        throw planRefused(
+          ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
+          goal.id,
+        );
       }
     }
   }
 
   /**
-   * PUL-316 — le mois manquant reçoit sa prévision liée DIRECTEMENT, sans passer
+   * Le mois manquant reçoit sa prévision liée DIRECTEMENT, sans passer
    * par le Mois Type. Un objectif daté n'y pose plus de récurrence : exiger une
    * ligne modèle à recopier rendrait le comblement de trou impossible. Le
    * lissage provisionne le budget absent puis y insère la prévision liée —
    * exactement le geste d'un ajout manuel dans le budget du mois.
    */
   private async provisionMissingPeriods(
-    goal: SavingsGoal,
-    missing: NonNullable<SavingsGoalPlanApply['missingMonthAdjustments']>,
-    linkedLines: LinkedSavingLine[],
-    bounds: { minPeriodIndex: number; targetPeriodIndex: number | null },
+    { goal, lines }: SavingsGoalLedger,
+    missing: MissingMonthAdjustment[],
     user: AuthenticatedUser,
   ): Promise<number> {
-    const periodsToProvision = this.findPeriodsToProvision(
-      missing.map(({ month, year }) => ({ month, year })),
-      linkedLines,
-      bounds,
-      { goalId: goal.id, userId: user.id },
+    const linkedPeriods = new Set(lines.map(periodIndex));
+    const tranches = missing.filter(
+      (adjustment) => !linkedPeriods.has(periodIndex(adjustment)),
     );
-    if (periodsToProvision.length === 0) return 0;
+    if (tranches.length === 0) return 0;
 
-    // Filter `missing` itself rather than looking amounts up by period: the
-    // amount then travels with its own period, so no key can go unmatched and
-    // no zero-amount fallback can ever reach a budget.
-    const provisionKeys = new Set(periodsToProvision.map(this.periodKey));
-
-    try {
-      // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
-      // not by replay. A retry re-derives `periodsToProvision` from freshly
-      // fetched linked lines, so a period the failed attempt already filled is
-      // simply no longer missing.
-      const result = await this.spread.fanOut(
-        {
-          name: goal.name,
-          kind: 'saving',
-          savingsGoalId: goal.id,
-          tranches: missing
-            .filter((adjustment) =>
-              provisionKeys.has(this.periodKey(adjustment)),
-            )
-            .map(({ year, month, amount }) => ({ year, month, amount })),
-        },
-        user,
+    // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
+    // not by replay. On a retry, a period the failed attempt already filled has
+    // its linked line, so it is simply no longer missing.
+    const result = await this.spread.fanOut(
+      { name: goal.name, kind: 'saving', savingsGoalId: goal.id, tranches },
+      user,
+    );
+    if (result.skippedMonths.length > 0) {
+      throw planRefused(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
+        goal.id,
       );
-      if (result.skippedMonths.length > 0) {
-        this.throwMonthUnprovisionable(goal.id, user.id);
-      }
-      return result.createdBudgets.length;
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
-      throw error;
     }
-  }
-
-  private findPeriodsToProvision(
-    periods: BudgetPeriod[],
-    linkedLines: LinkedSavingLine[],
-    bounds: { minPeriodIndex: number; targetPeriodIndex: number | null },
-    owner: { goalId: string; userId: string },
-  ): BudgetPeriod[] {
-    const linkedPeriodKeys = new Set(linkedLines.map(this.periodKey));
-    if (
-      periods.some(
-        (period) =>
-          periodIndex(period) < bounds.minPeriodIndex ||
-          (bounds.targetPeriodIndex != null &&
-            (periodIndex(period) > bounds.targetPeriodIndex ||
-              periodIndex(period) >=
-                bounds.minPeriodIndex + MAX_SAVINGS_GOAL_PLAN_PERIODS)),
-      )
-    ) {
-      this.throwLineInvalid(owner.goalId, owner.userId);
-    }
-
-    return periods.filter(
-      (period) => !linkedPeriodKeys.has(this.periodKey(period)),
-    );
+    return result.createdBudgets.length;
   }
 
   private allocateMissingMonths(
-    missing: NonNullable<SavingsGoalPlanApply['missingMonthAdjustments']>,
-    lines: LinkedSavingLine[],
-    goalId: string,
-    userId: string,
-  ): SavingsGoalPlanApply['monthAdjustments'] {
+    missing: MissingMonthAdjustment[],
+    { goal, lines }: SavingsGoalLedger,
+  ): SavingsGoalPlanMonthAdjustment[] {
     return missing.flatMap((adjustment) => {
       const monthLines = lines.filter(
-        (line) => this.periodKey(line) === this.periodKey(adjustment),
+        (line) => periodIndex(line) === periodIndex(adjustment),
       );
       if (monthLines.length === 0) {
-        this.throwMonthUnprovisionable(goalId, userId);
+        throw planRefused(
+          ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
+          goal.id,
+        );
       }
       return allocateMonthAmountToLines(
         monthLines.map((line) => ({
@@ -373,52 +248,31 @@ export class ApplySavingsGoalPlanUseCase {
     });
   }
 
-  private readonly periodKey = (period: BudgetPeriod): string =>
-    `${period.month}/${period.year}`;
-
-  private validatePlanWithdrawalPeriods(
-    adjustments: PlanWithdrawalAdjustments,
-    bounds: { minPeriodIndex: number; targetPeriodIndex: number | null },
-    goalId: string,
-    userId: string,
+  private assertPlanWithdrawalBalance(
+    ledger: SavingsGoalLedger,
+    adjustments: SavingsGoalPlanWithdrawalAdjustment[],
+    payDayOfMonth: number | null,
   ): void {
-    if (
-      adjustments.some((adjustment) => {
-        const index = periodIndex(adjustment);
-        return (
-          adjustment.amount > 0 ||
-          index < bounds.minPeriodIndex ||
-          index >= bounds.minPeriodIndex + MAX_SAVINGS_GOAL_PLAN_PERIODS ||
-          (bounds.targetPeriodIndex != null && index > bounds.targetPeriodIndex)
-        );
-      })
-    ) {
-      this.throwLineInvalid(goalId, userId);
-    }
-  }
-
-  private assertPlanWithdrawalBalance(input: PlanWithdrawalBalanceInput): void {
-    const independentPlanned = input.plannedWithdrawals.filter(
+    const independentPlanned = ledger.plannedWithdrawals.filter(
       (withdrawal) => withdrawal.origin !== 'plan_linked',
     );
     const existingManaged = [
-      ...input.existingPlanWithdrawals,
-      ...input.plannedWithdrawals.filter(
+      ...ledger.planWithdrawals,
+      ...ledger.plannedWithdrawals.filter(
         (withdrawal) => withdrawal.origin === 'plan_linked',
       ),
     ];
-    const resultingManaged = this.mergePlanWithdrawals(
-      existingManaged,
-      input.adjustments,
+    const minimumBalance = (managed: LinkedPlannedWithdrawal[]): number =>
+      Math.min(
+        ...buildSavingsGoalTimeline({
+          ...toProgressInput(ledger, payDayOfMonth),
+          plannedWithdrawals: [...independentPlanned, ...managed],
+        }).map((month) => month.projectedCumulative),
+      );
+    const before = minimumBalance(existingManaged);
+    const after = minimumBalance(
+      this.mergePlanWithdrawals(existingManaged, adjustments),
     );
-    const before = this.minimumProjectedBalance(input, [
-      ...independentPlanned,
-      ...existingManaged,
-    ]);
-    const after = this.minimumProjectedBalance(input, [
-      ...independentPlanned,
-      ...resultingManaged,
-    ]);
 
     if (moneyDifference(after, 0) < 0 && moneyDifference(after, before) < 0) {
       throw new BusinessException(
@@ -426,8 +280,7 @@ export class ApplySavingsGoalPlanUseCase {
         undefined,
         {
           operation: 'savingsGoal.planApply.assertWithdrawalBalance',
-          entityId: input.goal.id,
-          userId: input.userId,
+          entityId: ledger.goal.id,
         },
       );
     }
@@ -435,122 +288,25 @@ export class ApplySavingsGoalPlanUseCase {
 
   private mergePlanWithdrawals(
     existing: LinkedPlannedWithdrawal[],
-    adjustments: PlanWithdrawalAdjustments,
+    adjustments: SavingsGoalPlanWithdrawalAdjustment[],
   ): LinkedPlannedWithdrawal[] {
     const resultingByPeriod = new Map(
-      existing.map((withdrawal) => [this.periodKey(withdrawal), withdrawal]),
+      existing.map((withdrawal) => [periodIndex(withdrawal), withdrawal]),
     );
-    for (const adjustment of adjustments) {
-      const key = this.periodKey(adjustment);
-      if (adjustment.amount === 0) {
+    for (const { month, year, amount, destination } of adjustments) {
+      const key = periodIndex({ month, year });
+      if (amount === 0) {
         resultingByPeriod.delete(key);
       } else {
         resultingByPeriod.set(key, {
           id: resultingByPeriod.get(key)?.id ?? `plan:${key}`,
-          amount: -adjustment.amount,
-          month: adjustment.month,
-          year: adjustment.year,
-          origin:
-            adjustment.destination === 'linked_income' ? 'plan_linked' : 'plan',
+          amount: -amount,
+          month,
+          year,
+          origin: destination === 'linked_income' ? 'plan_linked' : 'plan',
         });
       }
     }
     return [...resultingByPeriod.values()];
-  }
-
-  private minimumProjectedBalance(
-    input: PlanWithdrawalBalanceInput,
-    plannedWithdrawals: LinkedPlannedWithdrawal[],
-  ): number {
-    const timeline = buildSavingsGoalTimeline({
-      targetAmount: input.goal.targetAmount,
-      status: input.goal.status,
-      createdAt: input.goal.createdAt,
-      startDate: input.goal.startDate,
-      targetDate: input.goal.targetDate,
-      payDayOfMonth: input.payDayOfMonth,
-      initialAmount: input.goal.initialAmount ?? 0,
-      lines: input.lines,
-      transactions: input.transactions,
-      withdrawals: input.withdrawals,
-      plannedWithdrawals,
-    });
-    return Math.min(
-      ...timeline.map(
-        (month) => month.projectedCumulative ?? Number.POSITIVE_INFINITY,
-      ),
-    );
-  }
-
-  private throwLineInvalid(goalId: string, userId: string): never {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
-      undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
-    );
-  }
-
-  private throwConflict(goalId: string, userId: string): never {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
-      undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
-    );
-  }
-
-  private throwMonthUnprovisionable(goalId: string, userId: string): never {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
-      undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
-    );
-  }
-
-  /**
-   * The RPC already committed; a recalc failure leaves balances stale but the
-   * amounts written. Surface it as a critical partial failure — a retry of the
-   * whole apply re-writes the same values and re-recalculates (idempotent heal).
-   */
-  private async recalculateAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.planApply.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 }

@@ -1,14 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_TEMPLATE_READ_PORT,
-  type BudgetTemplateReadPort,
-} from '@modules/budget-template/domain/ports/budget-template-read.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindTemplateUseCase } from '@modules/budget-template/application/find-template.use-case';
+import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
+import { CheckTemplateUsageUseCase } from '@modules/budget-template/application/check-template-usage.use-case';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
 
 const inputSchema = {
@@ -20,32 +20,29 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class GetTemplateTool implements McpTool<Args> {
+export class GetTemplateTool implements McpReadTool<Args> {
   readonly name = 'get_template';
   readonly title = 'Détail d’un modèle';
   readonly description =
     'Montre un modèle de mois : ses prévisions (nature, intitulé, montant, Mensuel ou Ponctuel, tags) et les mois créés depuis ce modèle. Les identifiants servent à edit_template_lines.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_TEMPLATE_READ_PORT)
-    private readonly templates: BudgetTemplateReadPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly findTemplate: FindTemplateUseCase,
+    private readonly findLines: FindTemplateLinesUseCase,
+    private readonly checkUsage: CheckTemplateUsageUseCase,
+    private readonly findTags: FindAllTagsUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const [{ template, lines, separatedAccounts, months }, tags] =
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { templateId } = args;
+    const [template, { lines, separatedAccounts }, { budgets: months }, tags] =
       await Promise.all([
-        this.templates.get(args.templateId),
-        this.tags.list(),
+        this.findTemplate.execute(templateId, user),
+        this.findLines.execute(templateId, user),
+        this.checkUsage.execute(templateId, user),
+        this.findTags.execute(user),
       ]);
     const names = tagNames(tags);
     const renderLine = (l: (typeof lines)[number]) =>

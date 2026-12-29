@@ -40,9 +40,7 @@ enum TestDataFactory {
             isManuallyAdjusted: false,
             checkedAt: checkedAt ?? (isChecked ? fixedCheckedDate : nil),
             createdAt: fixedDate,
-            updatedAt: fixedDate,
-            isRollover: isRollover,
-            rolloverSourceBudgetId: nil
+            isRollover: isRollover
         )
         line.accountId = accountId
         return line
@@ -71,10 +69,8 @@ enum TestDataFactory {
             amount: amount,
             kind: kind,
             transactionDate: fixedDate,
-            category: nil,
             checkedAt: isChecked ? fixedCheckedDate : nil,
             createdAt: fixedDate,
-            updatedAt: fixedDate,
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName
         )
@@ -107,35 +103,6 @@ enum TestDataFactory {
         )
     }
 
-    /// One month's net flow (income − expenses) for `createMonthlyLedger`.
-    struct LedgerEntry {
-        let month: Int
-        let year: Int
-        let net: Decimal
-    }
-
-    /// Builds sparse budgets from raw monthly nets using the canonical cumulative rule —
-    /// the backend SOT (`recalculate-budget-balances` + `shared/budget-formulas`):
-    ///   `rollover_M`  = Σ nets of every prior month (opening balance, carried cross-year)
-    ///   `remaining_M` = Σ nets up to and including M (cumulative closing balance)
-    /// Use this for any multi-month / multi-year aggregation fixture so tests can never
-    /// silently diverge from the real `remaining`/`rollover` semantics. (PUL-263)
-    static func createMonthlyLedger(_ entries: [LedgerEntry]) -> [BudgetSparse] {
-        let ordered = entries.sorted { ($0.year, $0.month) < ($1.year, $1.month) }
-        var cumulative: Decimal = 0
-        return ordered.map { entry in
-            let opening = cumulative
-            cumulative += entry.net
-            return createBudgetSparse(
-                id: "\(entry.year)-\(entry.month)",
-                month: entry.month,
-                year: entry.year,
-                remaining: cumulative,
-                rollover: opening
-            )
-        }
-    }
-
     // MARK: - Budget Factory
 
     static func createBudget(
@@ -150,32 +117,25 @@ enum TestDataFactory {
             id: id,
             month: month,
             year: year,
-            description: "Test Budget",
-            userId: "test-user",
             templateId: "test-template",
-            endingBalance: nil,
             rollover: rollover,
             remaining: remaining,
-            previousBudgetId: previousBudgetId,
-            createdAt: fixedDate,
-            updatedAt: fixedDate
+            previousBudgetId: previousBudgetId
         )
     }
 
     // MARK: - Savings Goal Progress Factory
 
     static func createGoalProgress(
-        goalId: String = "goal", confirmed: Decimal, targetAmount: Decimal? = 1_200, targetDate: String? = nil,
+        confirmed: Decimal, targetAmount: Decimal? = 1_200, targetDate: String? = nil,
         isOverdue: Bool = false, suggestCompletion: Bool = false, monthsRemaining: Int = 8,
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: goalId, status: .active, targetAmount: targetAmount, targetDate: targetDate,
-            plannedCumulative: 0, confirmed: confirmed, initialAmount: 0, achievementPercent: 25,
-            monthsElapsed: 0, monthsRemaining: monthsRemaining,
-            isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil, projected: nil, paceStatus: nil,
-            suggestCompletion: suggestCompletion, linkedLineCount: months.count, originalTargetAmount: nil,
-            originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+            targetAmount: targetAmount, targetDate: targetDate, plannedProjection: 0, confirmed: confirmed,
+            initialAmount: 0, achievementPercent: 25, monthsRemaining: monthsRemaining,
+            isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil, projected: nil,
+            suggestCompletion: suggestCompletion, linkedLineCount: months.count, months: months
         )
     }
 
@@ -185,7 +145,6 @@ enum TestDataFactory {
     /// exercise a different facet (budget ordering, mode selection, kept
     /// incomes), so each overrides only the counts its own case is about.
     static func createDeletionSummary(
-        budgetCount: Int = 0,
         transactionCount: Int = 0,
         transactionTotal: Decimal = 0,
         withdrawals: [SavingsGoalWithdrawal] = []
@@ -193,24 +152,20 @@ enum TestDataFactory {
         SavingsGoalDeletionSummary(
             templateLineCount: 0,
             templateLineTotal: 0,
-            budgetCount: budgetCount,
             budgetLineCount: 0,
             budgetLineTotal: 0,
             transactionCount: transactionCount,
             transactionTotal: transactionTotal,
-            withdrawalCount: withdrawals.count,
             withdrawalTotal: withdrawals.reduce(Decimal.zero) { $0 + $1.amount }
         )
     }
 
     static func createDeletionImpact(
-        goalId: String = "goal-1",
         summary: SavingsGoalDeletionSummary = createDeletionSummary(),
         budgets: [SavingsGoalDeletionBudget] = [],
         withdrawals: [SavingsGoalWithdrawal] = []
     ) -> SavingsGoalDeletionImpact {
         SavingsGoalDeletionImpact(
-            goalId: goalId,
             summary: summary,
             templateLines: [],
             budgets: budgets,
@@ -256,6 +211,15 @@ enum TestDataFactory {
             totals: NetWorthTotals(baseCurrency: .chf, gross: 1000, debts: 0, net: 1000, incomplete: false),
             categories: categories,
             assets: assets
+        )
+    }
+}
+
+extension BudgetDataStore {
+    /// Opens a month the way a load does. It replaces the month's rows: add rows after it.
+    func load(_ budget: Budget) {
+        applyDetails(
+            BudgetDetails(budget: budget, transactions: [], budgetLines: []), ifGenerationMatches: mutationGeneration
         )
     }
 }

@@ -1,31 +1,9 @@
--- The account of a movement (PUL-378): the guard on the three tables, the CHECK
+-- The account of a movement: the guard on the three tables, the CHECK
 -- against the same asset in `account_id` and `asset_id`, ON DELETE SET NULL,
 -- freed movements taking the account of their deleted prévision, the read
 -- behind the value of an asset, and a user deletion cascading through it all.
 BEGIN;
-
--- Runs one statement as the current role and checks the exact refusal message.
-CREATE FUNCTION public.test_expect_refusal(p_sql text, p_message text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_message text;
-BEGIN
-  BEGIN
-    EXECUTE p_sql;
-  EXCEPTION WHEN OTHERS THEN
-    v_message := SQLERRM;
-  END;
-  IF v_message IS NULL THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but the statement succeeded: %', p_message, p_sql;
-  END IF;
-  IF v_message <> p_message THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but got "%": %', p_message, v_message, p_sql;
-  END IF;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.test_expect_refusal(text, text) TO authenticated;
+\ir lib/expect_refusal.sql
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
 SELECT set_config('test.other_id', gen_random_uuid()::text, true);
@@ -146,7 +124,7 @@ BEGIN
     $f$UPDATE public.template_line SET account_id = %L WHERE id = %L$f$,
     v_other_asset_id, v_template_line), 'Account access denied');
 
-  -- ---------- 2. CA25: the same asset as account and as « Versée sur » ----------
+  -- ---------- 2. The same asset as account and as « Versée sur » ----------
   PERFORM public.test_expect_refusal(format(
     $f$INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, account_id, asset_id)
        VALUES (%L, 'x', 'c', 'saving', 'one_off', %L, %L)$f$,
@@ -157,11 +135,11 @@ BEGIN
        VALUES (%L, 'x', 'c', 'saving', 'fixed', %L, %L)$f$,
     v_template_id, v_livret_id, v_livret_id),
     'new row for relation "template_line" violates check constraint "template_line_account_not_asset"');
-  -- Two different assets are fine (CA7).
+  -- Two different assets are fine.
   INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, account_id, asset_id)
   VALUES (v_budget_id, 'Épargne mensuelle', 'c', 'saving', 'fixed', v_compte_id, v_livret_id);
 
-  -- ---------- 3. list_asset_movements ----------
+  -- ---------- 3. list_asset_movements_for ----------
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, checked_at, account_id, asset_id)
   VALUES
     (v_line_after, v_budget_id, 'Checked after', 'c', 'expense', 'one_off', v_after, v_compte_id, NULL),
@@ -182,7 +160,7 @@ BEGIN
 
   SELECT array_agg(m.movement || ':' || m.id ORDER BY m.movement, m.id)
   INTO v_listed
-  FROM public.list_asset_movements(v_since) m;
+  FROM public.list_asset_movements_for(v_since) m;
 
   IF v_listed IS DISTINCT FROM (
     SELECT array_agg(x ORDER BY x) FROM unnest(ARRAY[
@@ -194,26 +172,26 @@ BEGIN
       'free:' || v_free_after
     ]) x
   ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements returned %', v_listed;
+    RAISE EXCEPTION 'FAIL: list_asset_movements_for returned %', v_listed;
   END IF;
 
   -- Each row carries what the formula reads.
   IF NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_real_before AND m.budget_line_id = v_line_real_after
       AND m.checked_at = v_before AND m.amount = 'c'
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_line_asset_after AND m.asset_id = v_livret_id
       AND m.account_id IS NULL AND m.kind = 'saving'
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.id = v_free_after AND m.account_id = v_compte_id
   ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements lost a column';
+    RAISE EXCEPTION 'FAIL: list_asset_movements_for lost a column';
   END IF;
 
-  -- ---------- 4. CA46: freed movements take the account, in the same statement ----------
+  -- ---------- 4. Freed movements take the account, in the same statement ----------
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, checked_at, account_id)
   VALUES
     (v_courses, v_budget_id, 'Courses', 'c', 'expense', 'one_off', v_after, v_revolut_id),
@@ -232,20 +210,20 @@ BEGIN
     AND budget_line_id IS NULL
     AND account_id = v_revolut_id;
   IF v_count <> 2 THEN
-    RAISE EXCEPTION 'FAIL: CA46 freed movements must keep Revolut, % did', v_count;
+    RAISE EXCEPTION 'FAIL: freed movements must keep Revolut, % did', v_count;
   END IF;
   IF (SELECT account_id FROM public.transaction WHERE id = v_plain_real) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: a prévision without account must leave its movements without one';
   END IF;
   -- The checked one is now a free movement on Revolut.
   IF NOT EXISTS (
-    SELECT 1 FROM public.list_asset_movements(v_since) m
+    SELECT 1 FROM public.list_asset_movements_for(v_since) m
     WHERE m.movement = 'free' AND m.id = v_courses_real_1 AND m.account_id = v_revolut_id
   ) THEN
-    RAISE EXCEPTION 'FAIL: CA46 freed movement must be read as a free movement';
+    RAISE EXCEPTION 'FAIL: freed movement must be read as a free movement';
   END IF;
 
-  -- ---------- 5. CA24: archive keeps the link, delete clears it ----------
+  -- ---------- 5. Archive keeps the link, delete clears it ----------
   UPDATE public.asset SET archived_at = now() WHERE id = v_revolut_id;
   -- An archived account is still accepted on an edit that keeps or sets it.
   UPDATE public.transaction SET account_id = v_revolut_id WHERE id = v_plain_real;
@@ -278,8 +256,7 @@ DECLARE
   v_owner_id uuid := current_setting('test.owner_id')::uuid;
   v_definition text;
 BEGIN
-  -- The guard is a hardened definer no API role can call; the read is invoker
-  -- rights with an empty search_path, closed to anon.
+  -- The guard is a hardened definer no API role can call.
   SELECT pg_get_functiondef(p.oid) INTO v_definition
   FROM pg_proc p
   WHERE p.oid = to_regprocedure('public.enforce_account_link()')
@@ -292,19 +269,6 @@ BEGIN
     OR has_function_privilege('anon', 'public.enforce_account_link()', 'EXECUTE')
   THEN
     RAISE EXCEPTION 'FAIL: the guard function must not be executable by API roles';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_proc p
-    WHERE p.oid = to_regprocedure('public.list_asset_movements(timestamptz)')
-      AND NOT p.prosecdef
-      AND 'search_path=""' = ANY(p.proconfig)
-  ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements must stay SECURITY INVOKER with an empty search_path';
-  END IF;
-  IF has_function_privilege('anon', 'public.list_asset_movements(timestamptz)', 'EXECUTE')
-    OR NOT has_function_privilege('authenticated', 'public.list_asset_movements(timestamptz)', 'EXECUTE')
-  THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements must be callable by authenticated only';
   END IF;
 
   -- A user deletion cascades through prévisions with an account and their

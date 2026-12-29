@@ -11,7 +11,7 @@ protocol TransactionServicing: Sendable {
     func updateTransaction(id: String, data: TransactionUpdate) async throws -> Transaction
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse
 }
 
@@ -35,17 +35,7 @@ actor TransactionService: TransactionServicing {
 
     // MARK: - CRUD Operations
 
-    /// Get all transactions for a budget
-    func getTransactions(budgetId: String) async throws -> [Transaction] {
-        try await apiClient.request(.transactionsByBudget(budgetId: budgetId), method: .get)
-    }
-
-    /// Get a specific transaction
-    func getTransaction(id: String) async throws -> Transaction {
-        try await apiClient.request(.transaction(id: id), method: .get)
-    }
-
-    /// Whether the account has recorded at least one transaction, in any budget (PUL-306)
+    /// Whether the account has recorded at least one transaction, in any budget
     func hasAnyTransaction() async throws -> Bool {
         let response: TransactionExistsResponse = try await apiClient.request(.transactionsExists, method: .get)
         return response.hasTransaction
@@ -68,13 +58,13 @@ actor TransactionService: TransactionServicing {
         try await apiClient.requestVoid(.transaction(id: id), method: .delete)
     }
 
-    /// Lisse une transaction libre EXISTANTE en préservant son total (PUL-17
-    /// v1.1). Le serveur lit le total T, le redistribue en T/N sur les `periods`,
+    /// Lisse une transaction libre EXISTANTE en préservant son total.
+    /// Le serveur lit le total T, le redistribue en T/N sur les `periods`,
     /// puis supprime la transaction source — une seule transaction. Retourne les
     /// `budget_line` créées (les occurrences sont des prévisions, pas des réels).
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         try await apiClient.request(
             .transactionSpreadFromTxn(id: id),
@@ -90,22 +80,10 @@ actor TransactionService: TransactionServicing {
         try await apiClient.request(.transactionToggle(id: id), method: .post)
     }
 
-    /// Move an unchecked transaction to next month's budget (PUL-22). Returns
+    /// Move an unchecked transaction to next month's budget. Returns
     /// the moved transaction; the backend's extra `sourceBudgetId`/
     /// `targetBudgetId` fields are ignored by `Codable`.
     func postpone(id: String) async throws -> Transaction {
         try await apiClient.request(.transactionPostpone(id: id), method: .post)
-    }
-
-    // MARK: - Queries
-
-    /// Get transactions allocated to a specific budget line
-    func getAllocatedTransactions(budgetLineId: String, transactions: [Transaction]) -> [Transaction] {
-        transactions.filter { $0.budgetLineId == budgetLineId }
-    }
-
-    /// Get free (unallocated) transactions
-    func getFreeTransactions(_ transactions: [Transaction]) -> [Transaction] {
-        transactions.filter { $0.budgetLineId == nil }
     }
 }

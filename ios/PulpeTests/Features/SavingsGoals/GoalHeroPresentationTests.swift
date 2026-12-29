@@ -12,8 +12,7 @@ struct GoalHeroPresentationTests {
         month: Int,
         state: SavingsPlanMonthState,
         isLocked: Bool,
-        planned: Decimal = 300,
-        projectedCumulative: Decimal? = nil
+        planned: Decimal = 300
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month,
@@ -24,7 +23,6 @@ struct GoalHeroPresentationTests {
             confirmedAmount: 0,
             plannedCumulative: planned,
             confirmedCumulative: 0,
-            projectedCumulative: projectedCumulative,
             lines: []
         )
     }
@@ -39,37 +37,27 @@ struct GoalHeroPresentationTests {
         initialAmount: Decimal = 0,
         achievementPercent: Int? = 70,
         required: Decimal? = 320,
-        paceStatus: SavingsGoalPaceStatus? = .onTrack,
         linkedLineCount: Int = 1,
         isOverdue: Bool = false,
         suggestCompletion: Bool? = false,
         months: [SavingsGoalPlanMonth]? = nil
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1",
-            status: .active,
             startDate: startDate,
             targetAmount: targetAmount,
             targetDate: targetDate,
-            plannedCumulative: 2_400,
             plannedProjection: plannedProjection,
             confirmed: confirmed,
             initialAmount: initialAmount,
             achievementPercent: achievementPercent,
-            monthsElapsed: 6,
             monthsRemaining: 6,
             isOverdue: isOverdue,
             pace: 300,
             confirmedPace: 300,
             required: required,
             projected: projected,
-            paceStatus: paceStatus,
             suggestCompletion: suggestCompletion,
             linkedLineCount: linkedLineCount,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months ?? [
                 makeMonth(month: 5, state: .past, isLocked: true),
                 makeMonth(month: 6, state: .current, isLocked: false),

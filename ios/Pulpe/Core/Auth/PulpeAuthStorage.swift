@@ -7,7 +7,7 @@ import Supabase
 /// Conforms to Supabase SDK's `AuthLocalStorage` (sync, throwing) so the SDK
 /// owns persistence across launches and silent token refreshes — eliminating
 /// drift between custom keychain slots that previously triggered
-/// refresh-token-reuse detection on cold-start biometric paths (PUL-132).
+/// refresh-token-reuse detection on cold-start biometric paths.
 ///
 /// Accessibility: `AfterFirstUnlockThisDeviceOnly` (matches the SDK's own default
 /// `KeychainLocalStorage`). The SDK rotates the refresh token on a background timer and

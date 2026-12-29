@@ -46,7 +46,7 @@ Ce fichier définit le template **exact** à utiliser pour toute user story (lab
 6. **Notes techniques** : toujours commencer par la ligne `Package(s) concerné(s)` en gras
 7. **Estimation** : passer uniquement via le champ `estimate` de Linear (`--estimate`). **Ne jamais écrire l'estimation dans le body de l'issue.**
 8. **Langue** : tout en français
-9. **Vocabulaire domaine** : utiliser les termes du glossaire Pulpe (prévisions, récurrent, prévu, etc.)
+9. **Vocabulaire domaine** : utiliser les termes du glossaire Pulpe (prévisions, Mensuel, Ponctuel, etc.)
 10. **Si > 21 points** (au-delà du max de l'échelle) : ne pas créer la story, la découper en stories plus petites et demander validation
 
 ## Barème d'estimation (Story Points)

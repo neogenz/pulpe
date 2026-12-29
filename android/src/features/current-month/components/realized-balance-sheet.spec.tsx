@@ -8,17 +8,17 @@ import { FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { RealizedBalanceSheet } from "./realized-balance-sheet";
 
+let mockLocale = "fr";
 jest.mock("@/core/i18n/locale-store", () => {
   const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
   return {
     useTranslation: () => ({
       t: (key: string, options?: object) =>
-        translateForLocale("fr", key, options),
-      locale: "fr",
+        translateForLocale(mockLocale, key, options),
+      locale: mockLocale,
     }),
   };
 });
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 jest.mock("@/core/ui/hero-amount", () => {
   const { Text } = jest.requireActual("react-native");
   const { formatCurrency } = jest.requireActual("@/core/ui/amount-format");
@@ -29,16 +29,19 @@ jest.mock("@/core/ui/hero-amount", () => {
   };
 });
 jest.mock("@/core/ui/sheet", () => {
-  const { View } = jest.requireActual("react-native");
+  const { Text, View } = jest.requireActual("react-native");
   return {
     FormModal: ({
+      title,
       children,
       footer,
     }: {
+      title: string;
       children: React.ReactNode;
       footer?: React.ReactNode;
     }) => (
       <View>
+        <Text>{title}</Text>
         {children}
         {footer}
       </View>
@@ -74,7 +77,6 @@ const props = {
   },
   realized: {
     realizedIncome: 5000,
-    realizedExpenses: 3380.01,
     realizedSpending: 3080.01,
     realizedSavings: 300,
     realizedBalance: 1499.99,
@@ -93,7 +95,10 @@ const show = (overrides: Props = {}) =>
   );
 type View = Awaited<ReturnType<typeof show>>;
 
-beforeEach(() => useAmountVisibility.setState({ areAmountsHidden: false }));
+beforeEach(() => {
+  mockLocale = "fr";
+  useAmountVisibility.setState({ areAmountsHidden: false });
+});
 
 /** What each row prints, top to bottom. */
 const bridge = (view: View) =>
@@ -108,6 +113,13 @@ it("compares with the accounts under the same words as « Le calcul »", async (
   await fireEvent.press(view.getByText("Comparer avec mes comptes"));
 
   expect(onReconcile).toHaveBeenCalledTimes(1);
+});
+
+it("carries its title in the language of the app", async () => {
+  mockLocale = "de";
+  const view = await show();
+
+  expect(view.getByText("Budgetverlauf")).toBeTruthy();
 });
 
 it("offers no comparison where there is no active budget", async () => {

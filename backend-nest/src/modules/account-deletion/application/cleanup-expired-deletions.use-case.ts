@@ -1,33 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import {
-  ACCOUNT_DELETION_REPOSITORY,
-  type AccountDeletionRepositoryPort,
-} from '../domain/ports/account-deletion-repository.port';
-import {
-  POSTHOG_PERSON_DELETION_PORT,
-  type PostHogPersonDeletionPort,
-} from '../domain/ports/posthog-person-deletion.port';
-import {
-  LINEAR_ISSUE_DELETION_PORT,
-  type LinearIssueDeletionPort,
-  type LinearIssueReference,
-} from '../domain/ports/linear-issue-deletion.port';
-import type { ScheduledDeletionUser } from '../domain/account-deletion.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
+import { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
+import { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
+import type { LinearIssueReference } from '../domain/account-deletion.entity';
 
 const SUMMARY_OP = 'accountDeletion.cleanup.summary';
 const FATAL_OP = 'accountDeletion.cleanup.fatal';
 const POSTHOG_FAILED_OP = 'accountDeletion.posthog.failed';
 const LINEAR_FAILED_OP = 'accountDeletion.linear.failed';
-
-interface CleanupSummary {
-  op: typeof SUMMARY_OP;
-  severity: 'critical' | 'normal';
-  scheduledCount: number;
-  deletedCount: number;
-  failedCount: number;
-  duration: number;
-}
 
 /**
  * Use case responsible for cleaning up accounts whose grace period has expired.
@@ -48,13 +30,10 @@ interface CleanupSummary {
 @Injectable()
 export class CleanupExpiredDeletionsUseCase {
   constructor(
-    @Inject(ACCOUNT_DELETION_REPOSITORY)
-    private readonly repo: AccountDeletionRepositoryPort,
-    @Inject(POSTHOG_PERSON_DELETION_PORT)
-    private readonly posthog: PostHogPersonDeletionPort,
-    @Inject(LINEAR_ISSUE_DELETION_PORT)
-    private readonly linear: LinearIssueDeletionPort,
-    @InjectInfoLogger(CleanupExpiredDeletionsUseCase.name)
+    private readonly repo: SupabaseAccountDeletionRepository,
+    private readonly posthog: HttpPostHogPersonDeletionAdapter,
+    private readonly linear: HttpLinearIssueDeletionAdapter,
+    @InjectPinoLogger(CleanupExpiredDeletionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -88,7 +67,7 @@ export class CleanupExpiredDeletionsUseCase {
   }
 
   async #deleteUsers(
-    users: ScheduledDeletionUser[],
+    users: { id: string }[],
   ): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled(
       users.map(async (user) => {
@@ -182,7 +161,7 @@ export class CleanupExpiredDeletionsUseCase {
       (r) => r.status === 'rejected',
     ).length;
 
-    const summary: CleanupSummary = {
+    const summary = {
       op: SUMMARY_OP,
       severity: failedCount > 0 ? 'critical' : 'normal',
       scheduledCount,

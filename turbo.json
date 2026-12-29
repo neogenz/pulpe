@@ -2,6 +2,8 @@
   "$schema": "https://v2-9-6.turborepo.dev/schema.json",
   "ui": "tui",
   "globalEnv": ["NODE_ENV"],
+  // backend-nest imports it from landing.
+  "globalDependencies": ["landing/data/releases.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -14,48 +16,20 @@
       "persistent": true,
       "dependsOn": ["^build"]
     },
-    "watch": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
     "start": {
       "cache": false,
       "persistent": true,
       "dependsOn": ["^build"]
     },
-    "start:dev": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
     "lint": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "src/**/*.{ts,tsx,js,jsx}",
-        "**/*.{ts,tsx,js,jsx}",
-        "eslint.config.{js,ts}"
-      ]
+      "dependsOn": ["^build"]
     },
     "lint:fix": {
       "dependsOn": ["^build"],
-      "cache": false,
-      "inputs": [
-        "src/**/*.{ts,tsx,js,jsx}",
-        "**/*.{ts,tsx,js,jsx}",
-        "eslint.config.{js,ts}"
-      ]
+      "cache": false
     },
     "test": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "passThroughEnv": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "TURNSTILE_SECRET_KEY",
-        "ENCRYPTION_MASTER_KEY"
-      ]
+      "dependsOn": ["^build"]
     },
     "test:watch": {
       "cache": false,
@@ -64,42 +38,21 @@
     },
     "test:e2e": {
       "dependsOn": ["^build", "build"],
-      "outputs": ["playwright-report/**", "test-results/**", "e2e-results/**"]
+      "outputs": ["playwright-report/**", "test-results/**"]
     },
     "format": {
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
+      "cache": false
     },
-    "format:check": {
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
-    },
-    "format:write": {
-      "cache": false,
-      "outputs": []
-    },
-    "format:test": {
-      "outputs": []
-    },
+    "format:check": {},
     "type-check": {
       "dependsOn": ["^build"],
-      "outputs": ["*.tsbuildinfo", "out-tsc/**"],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
-    },
-    "type-check:full": {
-      "dependsOn": ["^build"],
-      "outputs": ["*.tsbuildinfo"],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "outputs": ["*.tsbuildinfo", "out-tsc/**"]
     },
     "typecheck:spec": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "dependsOn": ["^build"]
     },
     "typecheck:e2e": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "dependsOn": ["^build"]
     },
     "quality": {
       "dependsOn": [
@@ -111,6 +64,12 @@
         "format:check"
       ]
     },
+    "backend-nest#quality": {
+      "dependsOn": ["^build"]
+    },
+    "pulpe-android#quality": {
+      "dependsOn": ["^build"]
+    },
     "quality:fix": {
       "dependsOn": [
         "^build",
@@ -121,12 +80,8 @@
       ],
       "cache": false
     },
-    "clean": {
-      "cache": false,
-      "outputs": []
-    },
-    "checks": {
-      "dependsOn": ["build", "quality:fix", "quality", "test", "test:e2e"],
+    "backend-nest#quality:fix": {
+      "dependsOn": ["^build"],
       "cache": false
     }
   }

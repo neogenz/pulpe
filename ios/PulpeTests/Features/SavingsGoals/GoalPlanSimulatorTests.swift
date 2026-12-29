@@ -13,17 +13,7 @@ struct GoalPlanSimulatorTests {
     private static let lineId = "line-current"
 
     private static func simulatorSource(_ fileName: String) throws -> String {
-        var url = URL(fileURLWithPath: #filePath)
-        url = url.deletingLastPathComponent() // SavingsGoals/
-        url = url.deletingLastPathComponent() // Features/
-        url = url.deletingLastPathComponent() // PulpeTests/
-        url = url.deletingLastPathComponent() // ios/
-        return try String(
-            contentsOf: url.appendingPathComponent(
-                "Pulpe/Features/SavingsGoals/Simulator/\(fileName)"
-            ),
-            encoding: .utf8
-        )
+        try SourceFile.read("Pulpe/Features/SavingsGoals/Simulator/\(fileName)")
     }
 
     /// The recap spans two files since its withdrawal rows moved to an extension.
@@ -35,12 +25,10 @@ struct GoalPlanSimulatorTests {
     private func makeGoal() -> SavingsGoal {
         SavingsGoal(
             id: "g1",
-            userId: "user-1",
             name: "Maison",
             targetAmount: 500,
             targetDate: "2026-12-31",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -65,8 +53,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: amount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
         )
@@ -115,8 +102,7 @@ struct GoalPlanSimulatorTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "\(Self.lineId)-\(month)",
                     amount: plannedAmount,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ] : []
         )
@@ -128,28 +114,20 @@ struct GoalPlanSimulatorTests {
         months: [SavingsGoalPlanMonth]
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "g1",
-            status: .active,
             targetAmount: targetAmount,
             targetDate: "2026-12-31",
-            plannedCumulative: 0,
+            plannedProjection: 0,
             confirmed: 0,
             initialAmount: initialAmount,
             achievementPercent: 0,
-            monthsElapsed: 0,
             monthsRemaining: 6,
             isOverdue: false,
             pace: 0,
             confirmedPace: 0,
             required: nil,
             projected: nil,
-            paceStatus: nil,
             suggestCompletion: nil,
             linkedLineCount: 1,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }

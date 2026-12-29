@@ -1,10 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import {
-  type RouterStateSnapshot,
-  TitleStrategy,
-  type ActivatedRouteSnapshot,
-} from '@angular/router';
+import { type RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 
 @Service()
@@ -19,9 +15,7 @@ export class PulpeTitleStrategy extends TitleStrategy {
     const titleKey = this.buildTitle(routerState);
 
     if (titleKey) {
-      const translated = this.#transloco.translate(titleKey);
-      const finalTitle = `${translated}${this.#SEPARATOR}${this.#APP_NAME}`;
-      this.#title.setTitle(finalTitle);
+      this.setTitle(this.#transloco.translate(titleKey));
     } else {
       this.#title.setTitle(this.#APP_NAME);
     }
@@ -32,32 +26,6 @@ export class PulpeTitleStrategy extends TitleStrategy {
    * Used for dynamic titles that cannot be set via routing (e.g., from API data).
    */
   setTitle(title: string): void {
-    const finalTitle = `${title}${this.#SEPARATOR}${this.#APP_NAME}`;
-    this.#title.setTitle(finalTitle);
-  }
-
-  override buildTitle(snapshot: RouterStateSnapshot): string | undefined {
-    const titles = this.#collectTitles(snapshot.root);
-    return titles.length > 0 ? titles[titles.length - 1] : undefined;
-  }
-
-  #collectTitles(route: ActivatedRouteSnapshot): string[] {
-    const titles: string[] = [];
-    this.#traverseRoute(route, titles);
-    return titles;
-  }
-
-  #traverseRoute(route: ActivatedRouteSnapshot, titles: string[]): void {
-    if (route.data?.['title']) {
-      titles.push(route.data['title']);
-    }
-
-    if (route.title) {
-      titles.push(route.title);
-    }
-
-    route.children.forEach((child) => {
-      this.#traverseRoute(child, titles);
-    });
+    this.#title.setTitle(`${title}${this.#SEPARATOR}${this.#APP_NAME}`);
   }
 }

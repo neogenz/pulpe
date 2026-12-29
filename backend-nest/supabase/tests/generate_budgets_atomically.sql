@@ -1,4 +1,20 @@
+-- `create_budgets_from_template` with `p_skip_existing`: consecutive months, the
+-- ones that exist skipped in order, goal exclusions per month, nothing kept when
+-- one month fails, another person's template refused even when every month is
+-- skipped. The refusals without it are in
+-- `create-budgets-from-template.integration.spec.ts`, and so are two calls at once.
 BEGIN;
+
+-- Consecutive months of 2026, as the backend sends them.
+CREATE FUNCTION public.test_months(p_first integer, p_last integer)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT jsonb_agg(jsonb_build_object(
+    'month', month, 'year', 2026, 'description', 'Budget ' || month || '/2026'
+  ) ORDER BY month)
+  FROM generate_series(p_first, p_last) AS month;
+$$;
 
 CREATE FUNCTION public.fail_late_budget_generation()
 RETURNS trigger
@@ -32,7 +48,6 @@ DECLARE
   v_result jsonb;
   v_created_ids uuid[];
   v_caught boolean;
-  v_definition text;
 BEGIN
   INSERT INTO auth.users (id, email, encrypted_password, instance_id, aud, role)
   VALUES
@@ -69,20 +84,19 @@ BEGIN
     true
   );
 
-  v_result := public.generate_budgets_from_template(
+  v_result := public.create_budgets_from_template(
     p_user_id := v_owner_id,
     p_template_id := v_template_id,
-    p_start_month := 1,
-    p_start_year := 2026,
-    p_count := 3,
+    p_periods := public.test_months(1, 3),
     p_excluded_savings_goal_ids_by_period := jsonb_build_object(
       '3/2026', jsonb_build_array(v_goal_id)
-    )
+    ),
+    p_skip_existing := true
   );
 
-  SELECT array_agg(value::uuid)
+  SELECT array_agg((budget ->> 'id')::uuid)
   INTO v_created_ids
-  FROM jsonb_array_elements_text(v_result -> 'created_budget_ids') AS value;
+  FROM jsonb_array_elements(v_result -> 'budgets') AS budget;
 
   IF cardinality(v_created_ids) <> 2
     OR (v_result -> 'skipped_months') <> '[{"month": 2, "year": 2026}]'::jsonb
@@ -119,8 +133,8 @@ BEGIN
 
   v_caught := false;
   BEGIN
-    PERFORM public.generate_budgets_from_template(
-      v_other_id, v_other_template_id, 1, 2026, 1, '{}'::jsonb
+    PERFORM public.create_budgets_from_template(
+      v_other_id, v_other_template_id, public.test_months(1, 1), '{}'::jsonb, true
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := true;
@@ -129,10 +143,23 @@ BEGIN
     RAISE EXCEPTION 'FAIL: cross-user generation was accepted';
   END IF;
 
+  -- February exists, so no month is created: the template is checked all the same.
   v_caught := false;
   BEGIN
-    PERFORM public.generate_budgets_from_template(
-      v_owner_id, v_template_id, 4, 2026, 2, '{}'::jsonb
+    PERFORM public.create_budgets_from_template(
+      v_owner_id, v_other_template_id, public.test_months(2, 2), '{}'::jsonb, true
+    );
+  EXCEPTION WHEN raise_exception THEN
+    v_caught := SQLERRM = 'Template not found or access denied';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'FAIL: another user''s template was accepted when every month is skipped';
+  END IF;
+
+  v_caught := false;
+  BEGIN
+    PERFORM public.create_budgets_from_template(
+      v_owner_id, v_template_id, public.test_months(4, 5), '{}'::jsonb, true
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := true;
@@ -147,10 +174,10 @@ BEGIN
     RAISE EXCEPTION 'FAIL: a partial generation survived rollback';
   END IF;
 
-  v_result := public.generate_budgets_from_template(
-    v_owner_id, v_template_id, 7, 2026, 2, '{}'::jsonb
+  v_result := public.create_budgets_from_template(
+    v_owner_id, v_template_id, public.test_months(7, 8), '{}'::jsonb, true
   );
-  IF jsonb_array_length(v_result -> 'created_budget_ids') <> 1
+  IF jsonb_array_length(v_result -> 'budgets') <> 1
     OR (v_result -> 'skipped_months') <> '[{"month": 7, "year": 2026}]'::jsonb
     OR NOT EXISTS (
       SELECT 1 FROM public.monthly_budget
@@ -162,8 +189,8 @@ BEGIN
 
   v_caught := false;
   BEGIN
-    PERFORM public.generate_budgets_from_template(
-      v_owner_id, v_template_id, 6, 2026, 1, '{}'::jsonb
+    PERFORM public.create_budgets_from_template(
+      v_owner_id, v_template_id, public.test_months(6, 6), '{}'::jsonb, true
     );
   EXCEPTION WHEN unique_violation THEN
     v_caught := true;
@@ -172,16 +199,15 @@ BEGIN
     RAISE EXCEPTION 'FAIL: an unrelated uniqueness error was skipped';
   END IF;
 
-  SELECT pg_get_functiondef(
-    'public.generate_budgets_from_template(uuid,uuid,integer,integer,integer,jsonb)'::regprocedure
-  ) INTO v_definition;
-  IF position('pg_advisory_xact_lock' in v_definition) = 0 THEN
-    RAISE EXCEPTION 'FAIL: generation is not serialized per user';
-  END IF;
-  IF position('unique_month_year_per_user' in v_definition) = 0
-    OR position('GET STACKED DIAGNOSTICS' in v_definition) = 0
-  THEN
-    RAISE EXCEPTION 'FAIL: the period conflict is not handled explicitly';
+  -- The answer v0.67.0 accepts holds nothing but the budgets.
+  v_result := public.create_budgets_from_template(
+    p_user_id := v_owner_id,
+    p_template_id := v_template_id,
+    p_periods := public.test_months(9, 9),
+    p_excluded_savings_goal_ids_by_period := '{}'::jsonb
+  );
+  IF ARRAY(SELECT jsonb_object_keys(v_result)) <> ARRAY['budgets'] THEN
+    RAISE EXCEPTION 'FAIL: a creation without p_skip_existing answered %', v_result;
   END IF;
 
   RAISE NOTICE 'GENERATE BUDGETS ATOMICALLY: ALL ASSERTIONS PASSED';

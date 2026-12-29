@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
@@ -43,7 +38,6 @@ import type {
       </span>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BalanceCell {
   readonly #userSettings = inject(UserSettingsStore);

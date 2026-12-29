@@ -35,8 +35,6 @@ export function provideAppTransloco() {
       const transloco = inject(TranslocoService);
       const language = resolveStartupLanguage(inject(StorageService));
       transloco.setActiveLang(language);
-      // The document opens on `lang="en"`, which was wrong even when French
-      // was the only language.
       document.documentElement.lang = language;
       // With `useFallbackTranslation`, this resolves both the active catalog
       // and the French one. That extra request is the price of per-key

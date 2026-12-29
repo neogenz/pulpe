@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  type ElementRef,
-  inject,
-  input,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { type FieldTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -14,10 +6,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 
 import { UserSettingsStore } from '@core/user-settings';
-import { safeFieldTreeRead } from '@core/validators';
 import {
   injectLiveConversionPreview,
-  isCurrencyPickerVisible,
   type AmountFormSlice,
 } from '@core/currency';
 import { CurrencySuffix } from '@ui/currency-suffix';
@@ -36,7 +26,6 @@ export type AmountInputMode = 'create' | 'edit';
  */
 @Component({
   selector: 'pulpe-amount-input',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // The stepper arrows of a number input crowd the currency suffix.
   styles: `
     input[type='number'] {
@@ -64,7 +53,6 @@ export type AmountInputMode = 'create' | 'edit';
       >
         <mat-label class="ph-no-capture">{{ label() | transloco }}</mat-label>
         <input
-          #amountInput
           matInput
           type="number"
           inputmode="decimal"
@@ -79,7 +67,7 @@ export type AmountInputMode = 'create' | 'edit';
           matTextSuffix
           [showSelector]="showSelector()"
           [disabled]="pickerDisabled()"
-          [currency]="currentInputCurrency() ?? displayCurrency()"
+          [currency]="currentInputCurrency()"
           (currencyChange)="setInputCurrency($event)"
         />
         @if (amountTouched() && amountErrorKey(); as key) {
@@ -88,11 +76,10 @@ export type AmountInputMode = 'create' | 'edit';
       </mat-form-field>
 
       <pulpe-conversion-preview-line
-        [amount]="preview().convertedAmount ?? null"
-        [inputCurrency]="currentInputCurrency()"
+        [amount]="preview().convertedAmount"
         [displayCurrency]="displayCurrency()"
-        [rate]="preview().rate ?? null"
-        [cachedDate]="preview().cachedDate ?? null"
+        [rate]="preview().rate"
+        [cachedDate]="preview().cachedDate"
         [status]="preview().status"
       />
     </div>
@@ -106,23 +93,12 @@ export class AmountInput {
   /** Transloco key for the field label. Defaults to the generic amount label. */
   readonly label = input<string>('transactionForm.amountLabel');
 
-  private readonly amountInputRef =
-    viewChild<ElementRef<HTMLInputElement>>('amountInput');
-
-  focus(): void {
-    this.amountInputRef()?.nativeElement?.focus();
-  }
-
   readonly #settings = inject(UserSettingsStore);
 
   protected readonly displayCurrency = this.#settings.currency;
 
-  readonly #safeControl = computed(() =>
-    safeFieldTreeRead(() => this.control()),
-  );
-
-  protected readonly amountValue = computed<number | null>(
-    () => this.#safeControl()?.amount().value() ?? null,
+  protected readonly amountValue = computed(() =>
+    this.control().amount().value(),
   );
 
   protected onAmountInput(event: Event): void {
@@ -137,16 +113,14 @@ export class AmountInput {
     this.control().amount().markAsTouched();
   }
 
-  protected readonly currentInputCurrency = computed<SupportedCurrency | null>(
-    () => this.#safeControl()?.inputCurrency().value() ?? null,
+  protected readonly currentInputCurrency = computed(() =>
+    this.control().inputCurrency().value(),
   );
 
   protected readonly showSelector = computed(() => {
     if (this.mode() === 'edit') {
-      return isCurrencyPickerVisible({
-        originalCurrency: this.originalCurrency(),
-        userCurrency: this.displayCurrency(),
-      });
+      const original = this.originalCurrency();
+      return original !== null && original !== this.displayCurrency();
     }
     return this.#settings.showCurrencySelector();
   });
@@ -159,17 +133,12 @@ export class AmountInput {
     this.displayCurrency,
   );
 
-  protected readonly amountErrorKey = computed(() => {
-    const tree = this.#safeControl();
-    if (!tree) return null;
-    const errors = tree.amount().errors();
-    if (errors.length === 0) return null;
-    const first = errors[0];
-    return typeof first.message === 'string' ? first.message : null;
-  });
+  protected readonly amountErrorKey = computed(
+    () => this.control().amount().errors()[0]?.message,
+  );
 
-  protected readonly amountTouched = computed(
-    () => this.#safeControl()?.amount().touched() ?? false,
+  protected readonly amountTouched = computed(() =>
+    this.control().amount().touched(),
   );
 
   protected setInputCurrency(next: SupportedCurrency): void {

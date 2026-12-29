@@ -111,14 +111,7 @@ struct AuthErrorLocalizerTests {
     }
 
     private func loadAppInfoPlist() -> [String: Any]? {
-        let testFileURL = URL(fileURLWithPath: #filePath)
-        let iosRoot = testFileURL
-            .deletingLastPathComponent() // Auth
-            .deletingLastPathComponent() // Core
-            .deletingLastPathComponent() // PulpeTests
-            .deletingLastPathComponent() // ios
-
-        let infoPlistURL = iosRoot.appendingPathComponent("Pulpe/Resources/Info.plist")
+        let infoPlistURL = SourceFile.iosRoot.appendingPathComponent("Pulpe/Resources/Info.plist")
         return NSDictionary(contentsOf: infoPlistURL) as? [String: Any]
     }
 }

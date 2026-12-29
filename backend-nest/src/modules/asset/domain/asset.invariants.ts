@@ -1,6 +1,23 @@
 import type { AssetDirection } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import type { Asset } from './asset.entity';
+
+/** The asset looked up under this id, or the 404 the apps read. */
+export function requireAsset<T extends Asset>(
+  asset: T | undefined,
+  id: string,
+  operation: string,
+): T {
+  if (!asset) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+      { id },
+      { operation, entityId: id },
+    );
+  }
+  return asset;
+}
 
 export class AssetInvariants {
   /**
@@ -15,7 +32,7 @@ export class AssetInvariants {
     }
   }
 
-  /** A transfer is noted once done: its instant is never in the future (CA10). */
+  /** A transfer is noted once done: its instant is never in the future. */
   static validateTransferredAt(transferredAt: string | null | undefined): void {
     if (transferredAt && Date.parse(transferredAt) > Date.now()) {
       throw new BusinessException(ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION, {

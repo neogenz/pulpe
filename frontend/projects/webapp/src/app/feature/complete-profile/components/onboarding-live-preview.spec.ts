@@ -1,12 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
-
+import { CompleteProfileStore } from '../complete-profile-store';
 import { OnboardingLivePreview } from './onboarding-live-preview';
 
 describe('OnboardingLivePreview', () => {
@@ -16,9 +13,16 @@ describe('OnboardingLivePreview', () => {
     await TestBed.configureTestingModule({
       imports: [OnboardingLivePreview],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
+        {
+          provide: CompleteProfileStore,
+          useValue: {
+            firstName: signal('Maxime'),
+            monthlyIncome: signal(5000),
+            payDayOfMonth: signal(3),
+            currency: signal('CHF'),
+            isStep1Valid: signal(true),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -36,14 +40,7 @@ describe('OnboardingLivePreview', () => {
     );
 
     fixture = TestBed.createComponent(OnboardingLivePreview);
-    const component = fixture.componentInstance;
-    setTestInput(component.firstName, 'Maxime');
-    setTestInput(component.monthlyIncome, 5000);
-    setTestInput(component.payDayOfMonth, 3);
-    setTestInput(component.currencyCode, 'CHF');
-    setTestInput(component.currencyFlag, '🇨🇭');
-    setTestInput(component.monthLabel, 'août');
-    setTestInput(component.isReady, true);
+    fixture.componentRef.setInput('monthLabel', 'août');
     fixture.detectChanges();
   }
 
@@ -56,6 +53,9 @@ describe('OnboardingLivePreview', () => {
     );
     expect(preview?.getAttribute('role')).toBe('region');
     expect(preview?.getAttribute('aria-label')).toBe('Aperçu');
+    for (const shown of ['août', '🇨🇭', 'Maxime', '5’000', '3']) {
+      expect(preview?.textContent).toContain(shown);
+    }
   });
 
   it('disables component animations when reduced motion is preferred', async () => {

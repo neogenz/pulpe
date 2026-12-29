@@ -1,4 +1,4 @@
--- « Son argent est sur » (PUL-391): `asset.holding_account_id` names one of the
+-- « Son argent est sur »: `asset.holding_account_id` names one of the
 -- same user's accounts, never itself; the database clears it when the holder
 -- is deleted, when the holder leaves the budget, and when the held account
 -- comes back into the budget; archiving keeps it. Nothing is linked by default.
@@ -6,7 +6,7 @@
 -- Run from backend-nest/.
 BEGIN;
 
--- Decision E: the migration links nothing, so the seed holds no link.
+-- The migration links nothing, so the seed holds no link.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.asset WHERE holding_account_id IS NOT NULL) THEN

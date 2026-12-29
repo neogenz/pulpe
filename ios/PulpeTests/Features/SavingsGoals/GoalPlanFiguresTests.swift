@@ -20,7 +20,7 @@ struct GoalPlanFiguresTests {
             lines: planned == 0 ? [] : [
                 SavingsGoalPlanLine(
                     budgetLineId: "\(year)-\(month)", amount: planned,
-                    checkedAt: confirmed > 0 && !isLineOpen ? "2026-12-05T08:00:00Z" : nil, isManuallyAdjusted: false
+                    checkedAt: confirmed > 0 && !isLineOpen ? "2026-12-05T08:00:00Z" : nil
                 ),
             ]
         )
@@ -32,12 +32,10 @@ struct GoalPlanFiguresTests {
         months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "voyage", status: .active, startDate: "2026-08-01", targetAmount: target,
-            targetDate: targetDate, plannedCumulative: 0, plannedProjection: 0, confirmed: confirmed,
-            initialAmount: initial, achievementPercent: 50, monthsElapsed: 5, monthsRemaining: 7,
+            startDate: "2026-08-01", targetAmount: target, targetDate: targetDate, plannedProjection: 0,
+            confirmed: confirmed, initialAmount: initial, achievementPercent: 50, monthsRemaining: 7,
             isOverdue: false, pace: 0, confirmedPace: confirmedPace, required: required, projected: nil,
-            paceStatus: nil, suggestCompletion: false, linkedLineCount: months.count,
-            originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+            suggestCompletion: false, linkedLineCount: months.count, months: months
         )
     }
 
@@ -92,8 +90,8 @@ struct GoalPlanFiguresTests {
             ]
         )
         let goal = SavingsGoal(
-            id: "voyage", userId: "user", name: "Voyage", targetAmount: 6_000, targetDate: "2027-02-28",
-            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: "voyage", name: "Voyage", targetAmount: 6_000, targetDate: "2027-02-28",
+            status: .active, updatedAt: TestDataFactory.fixedDate
         )
         let viewModel = GoalPlanSimulatorViewModel(
             goal: goal, progress: plan, currency: .chf, payDay: nil, service: MockSavingsGoalService()

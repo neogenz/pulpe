@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-329 — retrait cases for `simulate` and `redistributeRemainingEffort`,
+/// Retrait cases for `simulate` and `redistributeRemainingEffort`,
 /// mirrors `savings-goal-plan.spec.ts`. Split from `SavingsPlanCalculatorTests`.
 /// Mirrors the TS `planMonth` factory: a single unchecked line worth
 /// `plannedAmount`.
@@ -44,8 +44,7 @@ private func planMonth(
             SavingsGoalPlanLine(
                 budgetLineId: "\(year)-\(month)",
                 amount: plannedAmount,
-                checkedAt: nil,
-                isManuallyAdjusted: false
+                checkedAt: nil
             ),
         ]
     )
@@ -401,7 +400,7 @@ struct SavingsPlanCalculatorWithdrawalTests {
         #expect(result.simulatedFinal == 3000)
     }
 
-    // MARK: - Retraits ANNONCÉS (PUL-329 v2)
+    // MARK: - Retraits ANNONCÉS
 
     /// Same fixture as the TS `buildSavingsGoalTimeline planned withdrawals`
     /// block: objectif 3'000, janvier → juin 2026, 500 confirmés en janvier et

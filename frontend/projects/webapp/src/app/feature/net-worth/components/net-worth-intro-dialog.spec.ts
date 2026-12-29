@@ -1,13 +1,12 @@
 import { formatNumber } from '@angular/common';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   NetWorthIntroDialog,
   type NetWorthIntroDialogData,
@@ -35,14 +34,12 @@ describe('NetWorthIntroDialog', () => {
     TestBed.configureTestingModule({
       imports: [NetWorthIntroDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MatDialogRef,
           useValue: { close, afterClosed: () => closed },
         },
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: AnalyticsService, useValue: { captureEvent } },
+        { provide: PostHogService, useValue: { captureEvent } },
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
       ],
     });
@@ -159,7 +156,11 @@ describe('NetWorthIntroDialog', () => {
   it('should close with "close" from a filled net worth and send one completed event', async () => {
     await setup({ source: 'auto', isEmpty: false });
 
-    await tapPrimary(3);
+    await tapPrimary(2);
+    expect(byTestId('net-worth-intro-primary')?.textContent?.trim()).toBe(
+      'Compris',
+    );
+    await tapPrimary();
 
     expect(close).toHaveBeenCalledWith('close');
     expect(endEvents()).toEqual([
@@ -173,7 +174,11 @@ describe('NetWorthIntroDialog', () => {
   it('should close with "add" from an empty net worth', async () => {
     await setup({ source: 'auto', isEmpty: true });
 
-    await tapPrimary(3);
+    await tapPrimary(2);
+    expect(byTestId('net-worth-intro-primary')?.textContent?.trim()).toBe(
+      'Ajouter mon premier compte',
+    );
+    await tapPrimary();
 
     expect(close).toHaveBeenCalledWith('add');
     expect(endEvents()).toEqual([

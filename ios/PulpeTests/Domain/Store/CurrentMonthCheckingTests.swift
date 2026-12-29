@@ -33,7 +33,7 @@ struct CurrentMonthCheckingTests {
         #expect(store.uncheckedItems.map(\.id) == ["bl-salary", "bl-rent"])
     }
 
-    // MARK: - Separated accounts (PUL-389)
+    // MARK: - Separated accounts
 
     private static let chantier = ["chantier": "Chantier Dupont"]
 
@@ -50,7 +50,7 @@ struct CurrentMonthCheckingTests {
         return store
     }
 
-    @Test("CA30: what is left to point on a separated account counts with the rest")
+    @Test("what is left to point on a separated account counts with the rest")
     func separatedMovementsCountToPoint() {
         let store = Self.separatedStore(
             lines: [
@@ -65,7 +65,7 @@ struct CurrentMonthCheckingTests {
         #expect(store.uncheckedCount == 3)
     }
 
-    @Test("CA30: a month with only separated movements left to point is not « Tout est pointé »")
+    @Test("a month with only separated movements left to point is not « Tout est pointé »")
     func separatedAloneKeepsTheCount() {
         let store = Self.separatedStore(
             lines: [TestDataFactory.createBudgetLine(id: "carreleur", accountId: "chantier")], transactions: []
@@ -75,7 +75,7 @@ struct CurrentMonthCheckingTests {
         #expect(store.uncheckedCount == 1)
     }
 
-    @Test("CA30: pointing a separated prévision keeps it in its account and leaves the budget totals alone")
+    @Test("pointing a separated prévision keeps it in its account and leaves the budget totals alone")
     func pointingASeparatedLine() async throws {
         let line = TestDataFactory.createBudgetLine(id: "carreleur", amount: 3000, accountId: "chantier")
         let service = MockBudgetLineService()
@@ -92,7 +92,7 @@ struct CurrentMonthCheckingTests {
         #expect(store.uncheckedCount == 0)
     }
 
-    @Test("CA30: pointing a separated real keeps it in its account too")
+    @Test("pointing a separated real keeps it in its account too")
     func pointingASeparatedTransaction() async throws {
         let real = TestDataFactory.createTransaction(id: "pose", accountId: "chantier")
         let store = Self.separatedStore(lines: [], transactions: [real])

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-393 — the twin of `shared/src/calculators/account-sides-transfer.spec.ts`.
+/// The twin of `shared/src/calculators/account-sides-transfer.spec.ts`.
 @Suite("AccountSides, transfer lists")
 struct AccountSidesTransferTests {
     private static let archivedAt = Date(timeIntervalSince1970: 1_796_025_600) // 2026-11-30T08:00:00Z
@@ -62,14 +62,14 @@ struct AccountSidesTransferTests {
     // MARK: - offersTransfer
 
     @Test
-    func ca1_ca7_offeredOnAnActiveOwnWithAnotherActiveOwnInItsCurrency() {
+    func offeredOnAnActiveOwnWithAnotherActiveOwnInItsCurrency() {
         let offered = Self.book.filter { AccountSides.offersTransfer(Self.book, accountId: $0.id) }
 
         #expect(ids(offered) == ["compte-courant", "revolut", "chantier-dupont", "chantier-martin"])
     }
 
     @Test
-    func ca5_eitherSideCounts() {
+    func eitherSideCounts() {
         let accounts = without(Self.revolut, Self.martin)
 
         #expect(AccountSides.offersTransfer(accounts, accountId: "compte-courant"))
@@ -97,7 +97,7 @@ struct AccountSidesTransferTests {
     // MARK: - transferTo
 
     @Test
-    func ca4_fromTheBudgetListsTheBudgetAccountsOfItsCurrencyOnly() {
+    func fromTheBudgetListsTheBudgetAccountsOfItsCurrencyOnly() {
         let choices = transferTo(from: "compte-courant")
 
         #expect(ids(choices.own) == ["revolut"])
@@ -106,7 +106,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca5_withNoOtherBudgetAccountNothingIsOffered() {
+    func withNoOtherBudgetAccountNothingIsOffered() {
         let accounts = without(Self.revolut)
         let choices = transferTo(from: "compte-courant", in: accounts)
 
@@ -115,7 +115,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca6_fromASeparatedAccountListsTheOtherSeparatedOnes() {
+    func fromASeparatedAccountListsTheOtherSeparatedOnes() {
         let choices = transferTo(from: "chantier-dupont")
 
         #expect(ids(choices.separated) == ["chantier-martin"])
@@ -124,7 +124,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca7_neverCrossesCurrencies() {
+    func neverCrossesCurrencies() {
         let fromLyon = transferTo(from: "chantier-lyon")
 
         #expect(fromLyon.own.isEmpty && fromLyon.separated.isEmpty)
@@ -152,7 +152,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func pul396_allowCrossSideOffersActiveOwnAccountsOfSameCurrencyOnBothSides() {
+    func allowCrossSideOffersActiveOwnAccountsOfSameCurrencyOnBothSides() {
         let fromBudget = transferTo(from: "compte-courant", allowCrossSide: true)
         #expect(ids(fromBudget.own) == ["revolut"])
         #expect(fromBudget.owe.isEmpty)
@@ -172,7 +172,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func pul396_allowCrossSideKeepsCrossSideDestinationAndSwapsAcrossSides() {
+    func allowCrossSideKeepsCrossSideDestinationAndSwapsAcrossSides() {
         let keptCross = AccountSides.keptTransferTo(
             Self.book, fromId: "chantier-dupont", toId: "compte-courant",
             previousFromId: "compte-courant", storedFromId: nil, storedToId: nil,
@@ -209,17 +209,17 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca2_theOnlyAccountOfferedIsPrefilled() {
+    func theOnlyAccountOfferedIsPrefilled() {
         #expect(kept(from: "compte-courant", to: nil) == "revolut")
     }
 
     @Test
-    func ca4_choosingTheToAsFromSwapsTheTwo() {
+    func choosingTheToAsFromSwapsTheTwo() {
         #expect(kept(from: "revolut", to: "revolut", previous: "compte-courant") == "compte-courant")
     }
 
     @Test
-    func ca4_theSwapPicksThePreviousFromEvenWhenOtherAccountsAreOffered() {
+    func theSwapPicksThePreviousFromEvenWhenOtherAccountsAreOffered() {
         let accounts = Self.book + [Self.account("livret", .own, separated: false)]
 
         #expect(kept(from: "revolut", to: "revolut", previous: "compte-courant", in: accounts) == "compte-courant")
@@ -232,7 +232,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca8_theStoredToCountsOnlyWhileFromIsTheStoredOne() {
+    func theStoredToCountsOnlyWhileFromIsTheStoredOne() {
         let stored = (from: "compte-courant" as String?, to: "revolut" as String?)
 
         #expect(kept(from: "compte-courant", to: "revolut", stored: stored, in: separatedRevolut()) == "revolut")
@@ -254,7 +254,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca13_aSeparatedOwnAccountWithMoneyListsTheActiveBudgetAccountsOfItsCurrency() {
+    func aSeparatedOwnAccountWithMoneyListsTheActiveBudgetAccountsOfItsCurrency() {
         let choices = creationSource()
 
         #expect(ids(choices.own) == ["compte-courant", "revolut"])
@@ -262,7 +262,7 @@ struct AccountSidesTransferTests {
     }
 
     @Test
-    func ca13_offersNothingForNoMoneyADebtABudgetAccountOrAnotherCurrency() {
+    func offersNothingForNoMoneyADebtABudgetAccountOrAnotherCurrency() {
         let empty = AccountChoices(own: [], owe: [], separated: [])
 
         #expect(creationSource(value: 0) == empty)
@@ -272,7 +272,7 @@ struct AccountSidesTransferTests {
         #expect(creationSource(currency: .eur) == empty)
     }
 
-    // MARK: - offersBudgetFunding (PUL-388)
+    // MARK: - offersBudgetFunding
 
     private func offers(
         _ fundedFromAssetId: String?, currency: SupportedCurrency = .chf, baseCurrency: SupportedCurrency = .chf

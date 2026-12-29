@@ -1,4 +1,5 @@
-import { uint8ArrayToHex } from "./client-key-format";
+import { uint8ArrayToHex } from "pulpe-shared";
+
 import { deriveClientKey } from "./pbkdf2";
 
 /**

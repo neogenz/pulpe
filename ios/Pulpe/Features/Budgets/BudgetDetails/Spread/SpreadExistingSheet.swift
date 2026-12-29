@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// PUL-17 v1.1 — "lisser une dépense existante" sheet (total-preserving).
+/// "lisser une dépense existante" sheet (total-preserving).
 ///
 /// The source total is LOCKED (read-only): the user picks the end month + the
 /// months to skip, and `T` is redistributed into `T/N` via the calculator's
@@ -14,7 +14,7 @@ struct SpreadExistingSheet: View {
     let currency: SupportedCurrency
     /// M0 as the disponible reads it, for the impact block. `nil` hides the block.
     var ledger: MonthLedger?
-    let onSpread: ([SpreadFromExistingPeriod]) async -> Void
+    let onSpread: ([BudgetPeriod]) async -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AssetStore.self) private var assetStore
@@ -28,7 +28,7 @@ struct SpreadExistingSheet: View {
         source: SpreadExistingSource,
         currency: SupportedCurrency,
         ledger: MonthLedger? = nil,
-        onSpread: @escaping ([SpreadFromExistingPeriod]) async -> Void
+        onSpread: @escaping ([BudgetPeriod]) async -> Void
     ) {
         self.source = source
         self.currency = currency

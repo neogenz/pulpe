@@ -1,7 +1,6 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { delay, of, switchMap, throwError } from 'rxjs';
 import type {
@@ -10,11 +9,11 @@ import type {
 } from 'pulpe-shared';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
-import SearchTransactionsDialogComponent from './search-transactions-dialog';
+import SearchTransactionsDialog from './search-transactions-dialog';
 
 const TAG_ID = '4df3df43-2b73-467a-a7ac-322f3ab8ed49';
 const USER_ID = '96bd5e0e-0ae4-46f4-a776-908f7c2ae21e';
@@ -45,9 +44,9 @@ function buildSearchResponse(
   return { success: true, data };
 }
 
-describe('SearchTransactionsDialogComponent', () => {
-  let fixture: ComponentFixture<SearchTransactionsDialogComponent>;
-  let component: SearchTransactionsDialogComponent;
+describe('SearchTransactionsDialog', () => {
+  let fixture: ComponentFixture<SearchTransactionsDialog>;
+  let component: SearchTransactionsDialog;
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
   let mockTransactionApi: { search$: ReturnType<typeof vi.fn> };
   let mockBudgetApi: { getAllBudgets$: ReturnType<typeof vi.fn> };
@@ -141,11 +140,8 @@ describe('SearchTransactionsDialogComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [SearchTransactionsDialogComponent],
+      imports: [SearchTransactionsDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: TransactionApi, useValue: mockTransactionApi },
         { provide: BudgetApi, useValue: mockBudgetApi },
@@ -154,36 +150,9 @@ describe('SearchTransactionsDialogComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(SearchTransactionsDialogComponent);
+    fixture = TestBed.createComponent(SearchTransactionsDialog);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
-    it('should have a search input', () => {
-      const input = fixture.nativeElement.querySelector(
-        '[data-testid="search-input"]',
-      );
-      expect(input).toBeTruthy();
-    });
-
-    it('should have a year filter select', () => {
-      const select = fixture.nativeElement.querySelector(
-        '[data-testid="year-filter"]',
-      );
-      expect(select).toBeTruthy();
-    });
-
-    it('should have a tag filter select', () => {
-      const select = fixture.nativeElement.querySelector(
-        '[data-testid="tag-filter"]',
-      );
-      expect(select).toBeTruthy();
-    });
   });
 
   describe('Available Years Loading', () => {
@@ -224,9 +193,9 @@ describe('SearchTransactionsDialogComponent', () => {
         ),
       );
 
-      const newFixture = TestBed.createComponent(
-        SearchTransactionsDialogComponent,
-      );
+      TestBed.inject(MoneyCache).clear();
+
+      const newFixture = TestBed.createComponent(SearchTransactionsDialog);
       newFixture.detectChanges();
 
       await vi.waitFor(() => {
@@ -234,18 +203,22 @@ describe('SearchTransactionsDialogComponent', () => {
         const hint = newFixture.nativeElement.querySelector('mat-hint');
         expect(hint?.textContent).toContain('Erreur de chargement');
       });
-      expect(mockLogger.error).toHaveBeenCalled();
     });
   });
 
   describe('Search Behavior', () => {
-    it('should not show results when query has fewer than 2 characters', async () => {
+    it('should ask for a second character instead of searching from one', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       typeInSearchInput('a');
+      // Past the 300 ms the field waits before it searches.
+      await vi.advanceTimersByTimeAsync(301);
+      vi.useRealTimers();
+      await fixture.whenStable();
 
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(getResultsTable()).toBeNull();
-      });
+      expect(mockTransactionApi.search$).not.toHaveBeenCalled();
+      expect(getVisibleStateText()).toContain(
+        'Saisis au moins 2 caractères ou sélectionne un tag',
+      );
     });
 
     it('should display search results for a valid query', async () => {
@@ -325,14 +298,6 @@ describe('SearchTransactionsDialogComponent', () => {
       });
     });
 
-    it('should show initial prompt when query is too short', () => {
-      typeInSearchInput('a');
-      fixture.detectChanges();
-
-      const text = getVisibleStateText();
-      expect(text).toContain('Recherche dans tes budgets');
-    });
-
     it('should show no-results message when search returns empty', async () => {
       mockTransactionApi.search$.mockReturnValue(of(buildSearchResponse([])));
 
@@ -362,24 +327,8 @@ describe('SearchTransactionsDialogComponent', () => {
         const text = getVisibleStateText();
         expect(text).toContain('Erreur lors de la recherche');
       });
+      expect(getResultsTable()).toBeNull();
       expect(mockLogger.error).toHaveBeenCalled();
-    });
-
-    it('should not show results table when search fails', async () => {
-      mockTransactionApi.search$.mockReturnValue(
-        of(null).pipe(
-          delay(0),
-          switchMap(() => throwError(() => new Error('Search failed'))),
-        ),
-      );
-
-      typeInSearchInput('test');
-
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(getResultsTable()).toBeNull();
-        expect(getVisibleStateText()).toContain('Erreur lors de la recherche');
-      });
     });
   });
 

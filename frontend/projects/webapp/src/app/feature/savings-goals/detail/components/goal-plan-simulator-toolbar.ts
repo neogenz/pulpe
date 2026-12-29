@@ -1,19 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-  linkedSignal,
-  signal,
-} from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe, formatAppCurrency } from '@core/currency';
+import { formatAmount, type SupportedCurrency } from 'pulpe-shared';
+import { AppCurrencyPipe } from '@core/currency';
 import { CurrencyInput } from '@ui/currency-input';
 import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
 
@@ -26,7 +18,6 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
 @Component({
   selector: 'pulpe-goal-plan-simulator-toolbar',
   imports: [
-    FormsModule,
     MatButtonModule,
     MatIconModule,
     MatSliderModule,
@@ -35,7 +26,6 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
     AppCurrencyPipe,
     CurrencyInput,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex flex-col gap-4 rounded-2xl bg-surface-container p-4"
@@ -54,10 +44,13 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
             [max]="store.sliderMax()"
             [step]="STEP"
           >
+            <!-- (input) follows the drag; (valueChange) only fires on release, or when a press lands between two steps. -->
             <input
+              #thumb="matSliderThumb"
               matSliderThumb
-              [ngModel]="sliderValue()"
-              (ngModelChange)="onSliderChange($event)"
+              [value]="sliderValue()"
+              (input)="onSliderChange(thumb.value)"
+              (valueChange)="onSliderChange($event)"
               [attr.aria-label]="'savingsGoals.simulate.everyMonth' | transloco"
               data-testid="goal-plan-slider"
             />
@@ -68,9 +61,7 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
               [value]="sliderValue()"
               (valueChange)="onInputChange($event)"
               [currency]="currency()"
-              [autoFocus]="false"
               placeholder="0.00"
-              [showSuffix]="true"
               [errorId]="hasInputError() ? amountErrorId : undefined"
               testId="goal-plan-amount-input"
             />
@@ -177,17 +168,6 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
     :host {
       display: block;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
 })
 export class GoalPlanSimulatorToolbar {
@@ -277,7 +257,7 @@ export class GoalPlanSimulatorToolbar {
     }
     this.announcement.set(
       this.#transloco.translate('savingsGoals.simulate.redistributeDone', {
-        perMonth: formatAppCurrency(perMonth, this.currency()),
+        perMonth: formatAmount(perMonth, this.currency()),
       }),
     );
   }

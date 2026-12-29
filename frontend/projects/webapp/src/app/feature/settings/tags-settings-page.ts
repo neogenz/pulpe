@@ -1,24 +1,17 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-} from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type Tag } from 'pulpe-shared';
+import { type Tag, TAG_NAME_MAX_LENGTH } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
+import { NameDialog, type NameDialogData } from '@ui/dialogs/name-dialog';
 import { StateCard } from '@ui/state-card/state-card';
-import {
-  TagNameDialog,
-  type TagNameDialogData,
-} from './components/tag-name-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
 
 @Component({
   selector: 'pulpe-tags-settings-page',
@@ -38,7 +31,7 @@ import { SettingsDialogService } from './settings-dialog.service';
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
           <h1 class="page-title truncate" data-testid="page-title">
-            {{ 'settings.tags.title' | transloco }}
+            {{ 'pageTitle.settingsTags' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.tags.description' | transloco }}
@@ -154,13 +147,12 @@ import { SettingsDialogService } from './settings-dialog.service';
       height: 100%;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class TagsSettingsPage {
   protected readonly store = inject(TagStore);
   readonly #dialog = inject(MatDialog);
-  readonly #dialogs = inject(SettingsDialogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly tagCount = computed(
@@ -173,35 +165,62 @@ export default class TagsSettingsPage {
   protected readonly canCreate = computed(() => this.store.tags.hasValue());
 
   protected onCreate(): void {
-    this.#openNameDialog({
-      save: async (name) => (await this.store.addTag(name)).error ?? null,
-    });
+    this.#openNameDialog((name) => this.store.addTag(name));
   }
 
   protected onRename(tag: Tag): void {
-    this.#openNameDialog({
-      tag,
-      save: (name) => this.store.renameTag(tag.id, name),
-    });
+    this.#openNameDialog(
+      (name) => this.store.renameTag(tag.id, name),
+      tag.name,
+    );
   }
 
   protected async onDelete(tag: Tag): Promise<void> {
-    if (!(await this.#dialogs.confirmTagDeletion(tag.name))) return;
+    const confirmed = await confirm(this.#dialog, {
+      title: this.#transloco.translate('settings.tags.deleteTitle'),
+      message: this.#transloco.translate('settings.tags.deleteMessage', {
+        name: tag.name,
+      }),
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
+    });
+    if (!confirmed) return;
 
-    const failure = await this.store.deleteTag(tag.id);
-    this.#snackBar.open(
-      failure ?? this.#transloco.translate('settings.tags.deleteSuccess'),
-      this.#transloco.translate('common.close'),
+    try {
+      await this.store.deleteTag(tag.id);
+    } catch (error) {
+      this.#toasts.error(error, { duration: 4000 });
+      return;
+    }
+    this.#toasts.show(
+      this.#transloco.translate('settings.tags.deleteSuccess'),
       {
         duration: 4000,
-        panelClass: failure ? ['pulpe-snackbar-error'] : [],
       },
     );
   }
 
-  #openNameDialog(data: TagNameDialogData): void {
-    this.#dialog.open(TagNameDialog, {
-      data,
+  #openNameDialog(
+    write: (name: string) => Promise<unknown>,
+    name?: string,
+  ): void {
+    this.#dialog.open(NameDialog, {
+      data: {
+        titleKey: name ? 'settings.tags.rename' : 'settings.tags.create',
+        labelKey: 'settings.tags.nameLabel',
+        maxLength: TAG_NAME_MAX_LENGTH,
+        testId: 'tag-name',
+        name,
+        isAlwaysReadable: true,
+        save: async (newName) => {
+          try {
+            await write(newName);
+            return null;
+          } catch (error) {
+            return this.#errorLocalizer.localizeApiError(error);
+          }
+        },
+      } satisfies NameDialogData,
       width: '400px',
       maxWidth: '90vw',
     });

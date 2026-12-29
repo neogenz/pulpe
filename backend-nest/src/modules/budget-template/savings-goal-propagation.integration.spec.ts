@@ -1,73 +1,19 @@
 /**
- * PUL-12 CA10 — savings_goal_id propagation through the SECURITY DEFINER RPCs.
+ * savings_goal_id propagation through the template RPCs.
  *
  * Exercises the real local Postgres (RLS + auth.uid()), not mocks:
  *   - the atomic scalar + tag wrapper propagates savings_goal_id to
  *     non-manually-adjusted budget_line rows and rolls back both link families.
  *   - is_manually_adjusted budget_line rows are protected.
- *   - PUL-272 cross-tenant budget guard still rejects a foreign budget_id.
+ *   - the cross-tenant budget guard rejects a foreign budget_id.
  *   - create_budget_from_template copies the link into the generated budget.
- *
- * Skips cleanly when local Supabase is unreachable.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import {
-  ensureSupabaseAvailable,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
+import { expect, it } from 'bun:test';
+import { describeWithDatabase } from '@/test/integration-harness';
 
-const PASSWORD = 'test-password-123';
-
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-
-async function makeUser(
-  email: string,
-): Promise<{ id: string; client: SupabaseClient<Database> }> {
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  });
-  if (error || !data.user) {
-    throw new Error(`createUser failed: ${error?.message}`);
-  }
-  const client = createClient<Database>(env!.apiUrl, env!.anonKey);
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email,
-    password: PASSWORD,
-  });
-  if (signInError) throw new Error(`signIn failed: ${signInError.message}`);
-  return { id: data.user.id, client };
-}
-
-const createdUserIds: string[] = [];
-
-beforeAll(async () => {
-  try {
-    env = await ensureSupabaseAvailable();
-  } catch {
-    env = null;
-    return;
-  }
-  admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-});
-
-afterAll(async () => {
-  if (!env) return;
-  for (const id of createdUserIds) {
-    await admin.auth.admin.deleteUser(id).catch(() => undefined);
-  }
-});
-
-describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
+describeWithDatabase('savings_goal_id propagation (RPC integration)', (db) => {
   it('the atomic wrapper propagates the link, protects adjusted lines, and untags on null', async () => {
-    if (!env) return; // skip — no local Supabase
-
-    const userA = await makeUser(`sg-prop-a-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(userA.id);
+    const userA = await db.user();
 
     const templateId = crypto.randomUUID();
     const templateLineId = crypto.randomUUID();
@@ -77,13 +23,12 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     const adjustedLineId = crypto.randomUUID();
 
     // Seed via service role (bypass RLS).
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: userA.id,
       name: 'T',
-      is_default: false,
     });
-    await admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne',
@@ -91,23 +36,21 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       kind: 'saving',
       recurrence: 'fixed',
     });
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: userA.id,
       name: 'Maison',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
-    await admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       id: budgetId,
       user_id: userA.id,
       template_id: templateId,
       month: 1,
       year: 2099,
-      description: '',
     });
-    await admin.from('budget_line').insert([
+    await db.insert('budget_line', [
       {
         id: autoLineId,
         budget_id: budgetId,
@@ -146,7 +89,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(tagError).toBeNull();
 
-    const tagged = await admin
+    const tagged = await db.admin
       .from('budget_line')
       .select('id, savings_goal_id')
       .in('id', [autoLineId, adjustedLineId]);
@@ -156,7 +99,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(byId.get(autoLineId)).toBe(goalId); // propagated
     expect(byId.get(adjustedLineId)).toBeNull(); // adjusted protected
 
-    const templateLine = await admin
+    const templateLine = await db.admin
       .from('template_line')
       .select('savings_goal_id')
       .eq('id', templateLineId)
@@ -179,7 +122,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(untagError).toBeNull();
 
-    const untagged = await admin
+    const untagged = await db.admin
       .from('budget_line')
       .select('savings_goal_id')
       .eq('id', autoLineId)
@@ -188,15 +131,8 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
   });
 
   it('rolls back template, budget, savings-goal and tag mutations when bulk tag sync fails', async () => {
-    if (!env) return;
-
-    const user = await makeUser(
-      `sg-atomic-tags-${crypto.randomUUID()}@test.local`,
-    );
-    const foreignTagOwner = await makeUser(
-      `sg-atomic-tags-foreign-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(user.id, foreignTagOwner.id);
+    const user = await db.user();
+    const foreignTagOwner = await db.user();
 
     const templateId = crypto.randomUUID();
     const updatedTemplateLineId = crypto.randomUUID();
@@ -211,20 +147,18 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     const replacementTagId = crypto.randomUUID();
     const foreignTagId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'Atomic template',
-      is_default: false,
     });
-    await admin.from('savings_goal').insert([
+    await db.insert('savings_goal', [
       {
         id: originalGoalId,
         user_id: user.id,
         name: 'Original goal',
         target_amount: 'enc',
         target_date: '2099-12-01',
-        status: 'ACTIVE',
       },
       {
         id: replacementGoalId,
@@ -232,10 +166,9 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         name: 'Replacement goal',
         target_amount: 'enc',
         target_date: '2099-12-01',
-        status: 'ACTIVE',
       },
     ]);
-    await admin.from('tag').insert([
+    await db.insert('tag', [
       { id: originalTagId, user_id: user.id, name: 'Original tag' },
       { id: replacementTagId, user_id: user.id, name: 'Replacement tag' },
       {
@@ -244,7 +177,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         name: 'Foreign tag',
       },
     ]);
-    await admin.from('template_line').insert([
+    await db.insert('template_line', [
       {
         id: updatedTemplateLineId,
         template_id: templateId,
@@ -263,15 +196,14 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         recurrence: 'fixed',
       },
     ]);
-    await admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       id: budgetId,
       user_id: user.id,
       template_id: templateId,
       month: 8,
       year: 2099,
-      description: '',
     });
-    await admin.from('budget_line').insert([
+    await db.insert('budget_line', [
       {
         id: updatedBudgetLineId,
         budget_id: budgetId,
@@ -294,11 +226,11 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         is_manually_adjusted: false,
       },
     ]);
-    await admin.from('template_line_tag').insert({
+    await db.insert('template_line_tag', {
       template_line_id: updatedTemplateLineId,
       tag_id: originalTagId,
     });
-    await admin.from('budget_line_tag').insert({
+    await db.insert('budget_line_tag', {
       budget_line_id: updatedBudgetLineId,
       tag_id: originalTagId,
     });
@@ -336,7 +268,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(error).not.toBeNull();
 
-    const templateLinesAfterFailure = await admin
+    const templateLinesAfterFailure = await db.admin
       .from('template_line')
       .select('id, name, amount, savings_goal_id')
       .in('id', [
@@ -355,7 +287,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(templateById.has(deletedTemplateLineId)).toBeTrue();
     expect(templateById.has(createdTemplateLineId)).toBeFalse();
 
-    const budgetLinesAfterFailure = await admin
+    const budgetLinesAfterFailure = await db.admin
       .from('budget_line')
       .select('id, template_line_id, name, amount, savings_goal_id')
       .eq('budget_id', budgetId);
@@ -373,11 +305,11 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(budgetByTemplateLineId.has(deletedTemplateLineId)).toBeTrue();
     expect(budgetByTemplateLineId.has(createdTemplateLineId)).toBeFalse();
 
-    const templateTagsAfterFailure = await admin
+    const templateTagsAfterFailure = await db.admin
       .from('template_line_tag')
       .select('tag_id')
       .eq('template_line_id', updatedTemplateLineId);
-    const budgetTagsAfterFailure = await admin
+    const budgetTagsAfterFailure = await db.admin
       .from('budget_line_tag')
       .select('tag_id')
       .eq('budget_line_id', updatedBudgetLineId);
@@ -407,12 +339,12 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(nominal.error).toBeNull();
 
-    const nominalBudgetLine = await admin
+    const nominalBudgetLine = await db.admin
       .from('budget_line')
       .select('savings_goal_id')
       .eq('id', updatedBudgetLineId)
       .single();
-    const nominalBudgetTags = await admin
+    const nominalBudgetTags = await db.admin
       .from('budget_line_tag')
       .select('tag_id')
       .eq('budget_line_id', updatedBudgetLineId);
@@ -420,16 +352,9 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(nominalBudgetTags.data).toEqual([{ tag_id: replacementTagId }]);
   });
 
-  it('PUL-272: cross-tenant budget_id is rejected (guard survives the rewrite)', async () => {
-    if (!env) return;
-
-    const attacker = await makeUser(
-      `sg-prop-atk-${crypto.randomUUID()}@test.local`,
-    );
-    const victim = await makeUser(
-      `sg-prop-vic-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(attacker.id, victim.id);
+  it('cross-tenant budget_id is rejected (guard survives the rewrite)', async () => {
+    const attacker = await db.user();
+    const victim = await db.user();
 
     const atkTemplateId = crypto.randomUUID();
     const atkLineId = crypto.randomUUID();
@@ -438,64 +363,56 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     const vicTemplateLineId = crypto.randomUUID();
     const vicLineId = crypto.randomUUID();
 
-    const { error: templateSeedError } = await admin.from('template').insert([
+    await db.insert('template', [
       {
         id: atkTemplateId,
         user_id: attacker.id,
         name: 'atk',
-        is_default: false,
       },
-      { id: vicTemplateId, user_id: victim.id, name: 'vic', is_default: false },
-    ]);
-    expect(templateSeedError).toBeNull();
-
-    const { error: templateLineSeedError } = await admin
-      .from('template_line')
-      .insert([
-        {
-          id: atkLineId,
-          template_id: atkTemplateId,
-          name: 'x',
-          amount: 'enc',
-          kind: 'saving',
-          recurrence: 'fixed',
-        },
-        {
-          id: vicTemplateLineId,
-          template_id: vicTemplateId,
-          name: 'victim source line',
-          amount: 'enc',
-          kind: 'saving',
-          recurrence: 'fixed',
-        },
-      ]);
-    expect(templateLineSeedError).toBeNull();
-
-    const { error: budgetSeedError } = await admin
-      .from('monthly_budget')
-      .insert({
-        id: vicBudgetId,
+      {
+        id: vicTemplateId,
         user_id: victim.id,
-        template_id: vicTemplateId,
-        month: 2,
-        year: 2099,
-        description: '',
-      });
-    expect(budgetSeedError).toBeNull();
+        name: 'vic',
+      },
+    ]);
 
-    const { error: budgetLineSeedError } = await admin
-      .from('budget_line')
-      .insert({
-        id: vicLineId,
-        budget_id: vicBudgetId,
-        template_line_id: vicTemplateLineId,
-        name: 'victim line',
+    await db.insert('template_line', [
+      {
+        id: atkLineId,
+        template_id: atkTemplateId,
+        name: 'x',
         amount: 'enc',
         kind: 'saving',
         recurrence: 'fixed',
-        is_manually_adjusted: false,
-      });
-    expect(budgetLineSeedError).toBeNull();
+      },
+      {
+        id: vicTemplateLineId,
+        template_id: vicTemplateId,
+        name: 'victim source line',
+        amount: 'enc',
+        kind: 'saving',
+        recurrence: 'fixed',
+      },
+    ]);
+
+    await db.insert('monthly_budget', {
+      id: vicBudgetId,
+      user_id: victim.id,
+      template_id: vicTemplateId,
+      month: 2,
+      year: 2099,
+    });
+
+    await db.insert('budget_line', {
+      id: vicLineId,
+      budget_id: vicBudgetId,
+      template_line_id: vicTemplateLineId,
+      name: 'victim line',
+      amount: 'enc',
+      kind: 'saving',
+      recurrence: 'fixed',
+      is_manually_adjusted: false,
+    });
 
     const { error } = await attacker.client.rpc(
       'apply_template_line_operations_with_tags',
@@ -514,29 +431,21 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(error?.message ?? '').toContain('Budget access denied');
   });
 
-  it('rejects a foreign savings_goal_id through the SECURITY DEFINER propagation RPC', async () => {
-    if (!env) return;
-
-    const attacker = await makeUser(
-      `sg-prop-goal-atk-${crypto.randomUUID()}@test.local`,
-    );
-    const victim = await makeUser(
-      `sg-prop-goal-vic-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(attacker.id, victim.id);
+  it('rejects a foreign savings_goal_id through the propagation RPC', async () => {
+    const attacker = await db.user();
+    const victim = await db.user();
 
     const templateId = crypto.randomUUID();
     const templateLineId = crypto.randomUUID();
     const budgetId = crypto.randomUUID();
     const foreignGoalId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: attacker.id,
       name: 'atk',
-      is_default: false,
     });
-    await admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne',
@@ -544,21 +453,19 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       kind: 'saving',
       recurrence: 'fixed',
     });
-    await admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       id: budgetId,
       user_id: attacker.id,
       template_id: templateId,
       month: 5,
       year: 2099,
-      description: '',
     });
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: foreignGoalId,
       user_id: victim.id,
       name: 'Victim goal',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const { error } = await attacker.client.rpc(
@@ -580,30 +487,25 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
   });
 
   it('create_budget_from_template copies the link into the generated budget', async () => {
-    if (!env) return;
-
-    const userA = await makeUser(`sg-gen-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(userA.id);
+    const userA = await db.user();
 
     const templateId = crypto.randomUUID();
     const templateLineId = crypto.randomUUID();
     const goalId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: userA.id,
       name: 'T',
-      is_default: false,
     });
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: userA.id,
       name: 'Voiture',
       target_amount: 'enc',
       target_date: '2099-12-01',
-      status: 'ACTIVE',
     });
-    await admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne',
@@ -613,7 +515,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       savings_goal_id: goalId,
     });
 
-    const { error } = await admin.rpc('create_budget_from_template', {
+    const { error } = await db.admin.rpc('create_budget_from_template', {
       p_user_id: userA.id,
       p_template_id: templateId,
       p_month: 3,
@@ -622,7 +524,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     });
     expect(error).toBeNull();
 
-    const lines = await admin
+    const lines = await db.admin
       .from('budget_line')
       .select('savings_goal_id, template_line_id')
       .eq('template_line_id', templateLineId);
@@ -630,13 +532,8 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(lines.data?.[0]?.savings_goal_id).toBe(goalId);
   });
 
-  it('PUL-312 bounds a newly linked existing line while propagating its other fields everywhere', async () => {
-    if (!env) return;
-
-    const user = await makeUser(
-      `sg-bounded-propagation-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(user.id);
+  it('bounds a newly linked existing line while propagating its other fields everywhere', async () => {
+    const user = await db.user();
 
     const templateId = crypto.randomUUID();
     const goalAId = crypto.randomUUID();
@@ -651,13 +548,13 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     const existingTargetLineId = crypto.randomUUID();
     const existingAfterLineId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'Mois type',
       is_default: true,
     });
-    await admin.from('savings_goal').insert([
+    await db.insert('savings_goal', [
       {
         id: goalAId,
         user_id: user.id,
@@ -675,14 +572,13 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         status: 'ACTIVE',
       },
     ]);
-    await admin.from('monthly_budget').insert([
+    await db.insert('monthly_budget', [
       {
         id: beforeBudgetId,
         user_id: user.id,
         template_id: templateId,
         month: 1,
         year: 2099,
-        description: '',
       },
       {
         id: targetBudgetId,
@@ -690,7 +586,6 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         template_id: templateId,
         month: 2,
         year: 2099,
-        description: '',
       },
       {
         id: afterBudgetId,
@@ -698,10 +593,9 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         template_id: templateId,
         month: 3,
         year: 2099,
-        description: '',
       },
     ]);
-    await admin.from('template_line').insert({
+    await db.insert('template_line', {
       id: existingLineId,
       template_id: templateId,
       name: 'Existing',
@@ -709,7 +603,8 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       kind: 'saving',
       recurrence: 'fixed',
     });
-    await admin.from('budget_line').insert(
+    await db.insert(
+      'budget_line',
       [
         [existingBeforeLineId, beforeBudgetId],
         [existingTargetLineId, targetBudgetId],
@@ -765,7 +660,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(error).toBeNull();
 
-    const created = await admin
+    const created = await db.admin
       .from('budget_line')
       .select('budget_id, template_line_id')
       .in('template_line_id', [createdLineAId, createdLineBId]);
@@ -782,14 +677,14 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       new Set([beforeBudgetId, targetBudgetId, afterBudgetId]),
     );
 
-    const updatedTemplate = await admin
+    const updatedTemplate = await db.admin
       .from('template_line')
       .select('savings_goal_id')
       .eq('id', existingLineId)
       .single();
     expect(updatedTemplate.data?.savings_goal_id).toBe(goalAId);
 
-    const updated = await admin
+    const updated = await db.admin
       .from('budget_line')
       .select('id, amount, savings_goal_id')
       .in('id', [
@@ -814,11 +709,8 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     });
   });
 
-  it('PUL-285 CA5: create_budget_from_template skips lines linked to PAUSED/COMPLETED goals and resumes on reopen', async () => {
-    if (!env) return;
-
-    const user = await makeUser(`sg-stop-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(user.id);
+  it('create_budget_from_template skips lines linked to PAUSED/COMPLETED goals and resumes on reopen', async () => {
+    const user = await db.user();
 
     const templateId = crypto.randomUUID();
     const pausedGoalId = crypto.randomUUID();
@@ -829,13 +721,12 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     const activeLineId = crypto.randomUUID();
     const unlinkedLineId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'T',
-      is_default: false,
     });
-    await admin.from('savings_goal').insert([
+    await db.insert('savings_goal', [
       {
         id: pausedGoalId,
         user_id: user.id,
@@ -861,7 +752,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
         status: 'ACTIVE',
       },
     ]);
-    await admin.from('template_line').insert([
+    await db.insert('template_line', [
       {
         id: pausedLineId,
         template_id: templateId,
@@ -899,7 +790,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       },
     ]);
 
-    const { data, error } = await admin.rpc('create_budget_from_template', {
+    const { data, error } = await db.admin.rpc('create_budget_from_template', {
       p_user_id: user.id,
       p_template_id: templateId,
       p_month: 6,
@@ -911,7 +802,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       (data as { budget_lines_created: number }).budget_lines_created,
     ).toBe(2);
 
-    const generated = await admin
+    const generated = await db.admin
       .from('budget_line')
       .select('template_line_id')
       .in('template_line_id', [
@@ -928,11 +819,11 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(generatedTemplateLineIds.has(activeLineId)).toBe(true);
     expect(generatedTemplateLineIds.has(unlinkedLineId)).toBe(true);
 
-    await admin
+    await db.admin
       .from('savings_goal')
       .update({ status: 'ACTIVE' })
       .eq('id', pausedGoalId);
-    const { error: reopenError } = await admin.rpc(
+    const { error: reopenError } = await db.admin.rpc(
       'create_budget_from_template',
       {
         p_user_id: user.id,
@@ -944,31 +835,28 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(reopenError).toBeNull();
 
-    const afterReopen = await admin
+    const afterReopen = await db.admin
       .from('budget_line')
       .select('id')
       .eq('template_line_id', pausedLineId);
     expect(afterReopen.data?.length).toBe(1);
   });
 
-  it('create_budget_from_template skips the goals listed as past their target date (PUL-311)', async () => {
-    if (!env) return;
-
-    const user = await makeUser(`sg-horizon-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(user.id);
+  it('create_budget_from_template skips the goals listed as past their target date', async () => {
+    const user = await db.user();
 
     const templateId = crypto.randomUUID();
     const goalId = crypto.randomUUID();
     const linkedLineId = crypto.randomUUID();
     const unlinkedLineId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.insert('template', {
       id: templateId,
       user_id: user.id,
       name: 'Mois type',
       is_default: true,
     });
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: user.id,
       name: 'Canapé',
@@ -976,9 +864,8 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       // Still ACTIVE — an overdue goal never leaves ACTIVE (docs/SAVINGS.md §6),
       // so the status predicate alone cannot stop the generation.
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
-    await admin.from('template_line').insert([
+    await db.insert('template_line', [
       {
         id: linkedLineId,
         template_id: templateId,
@@ -998,7 +885,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       },
     ]);
 
-    const { error: pastTargetError } = await admin.rpc(
+    const { error: pastTargetError } = await db.admin.rpc(
       'create_budget_from_template',
       {
         p_user_id: user.id,
@@ -1011,7 +898,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     );
     expect(pastTargetError).toBeNull();
 
-    const pastTargetLines = await admin
+    const pastTargetLines = await db.admin
       .from('budget_line')
       .select('template_line_id, monthly_budget!inner(month, year)')
       .eq('monthly_budget.month', 3)
@@ -1025,7 +912,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
 
     // Defense in depth: omitting the advisory exclusion cannot create a linked
     // occurrence after the deadline. The trigger rolls the whole RPC back.
-    const { error: omittedArgError } = await admin.rpc(
+    const { error: omittedArgError } = await db.admin.rpc(
       'create_budget_from_template',
       {
         p_user_id: user.id,
@@ -1039,7 +926,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
       'Savings goal line outside target horizon',
     );
 
-    const omittedArgLines = await admin
+    const omittedArgLines = await db.admin
       .from('budget_line')
       .select('template_line_id, monthly_budget!inner(month, year)')
       .eq('monthly_budget.month', 4)
@@ -1052,19 +939,15 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
   });
 
   it('create_template_with_lines persists an inline savings_goal_id (batch path)', async () => {
-    if (!env) return;
-
-    const user = await makeUser(`sg-tpl-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(user.id);
+    const user = await db.user();
 
     const goalId = crypto.randomUUID();
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: goalId,
       user_id: user.id,
       name: 'Voiture',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const { data, error } = await user.client.rpc(
@@ -1093,7 +976,7 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
     expect(error).toBeNull();
 
     const templateId = (data as { id: string }).id;
-    const lines = await admin
+    const lines = await db.admin
       .from('template_line')
       .select('savings_goal_id')
       .eq('template_id', templateId);
@@ -1102,24 +985,16 @@ describe('PUL-12 — savings_goal_id propagation (RPC integration)', () => {
   });
 
   it('create_template_with_lines rejects a foreign savings_goal_id', async () => {
-    if (!env) return;
-
-    const attacker = await makeUser(
-      `sg-tpl-goal-atk-${crypto.randomUUID()}@test.local`,
-    );
-    const victim = await makeUser(
-      `sg-tpl-goal-vic-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(attacker.id, victim.id);
+    const attacker = await db.user();
+    const victim = await db.user();
 
     const foreignGoalId = crypto.randomUUID();
-    await admin.from('savings_goal').insert({
+    await db.insert('savings_goal', {
       id: foreignGoalId,
       user_id: victim.id,
       name: 'Victim goal',
       target_amount: 'enc',
       target_date: '2099-01-01',
-      status: 'ACTIVE',
     });
 
     const { error } = await attacker.client.rpc('create_template_with_lines', {

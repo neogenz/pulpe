@@ -13,7 +13,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import { formatMonthYearShort } from "@/core/ui/date-format";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 
 import { projectionYDomain, type ProjectionSeries } from "../projection-series";
@@ -45,7 +45,6 @@ export function GoalProjectionChart({
 }: GoalProjectionChartProps) {
   const theme = useTheme();
   const { locale, t } = useTranslation();
-  const hero = useHeroColors();
   const v2 = useV2Colors();
 
   if (series.points.length === 0) return null;
@@ -98,7 +97,7 @@ export function GoalProjectionChart({
 
               <Line
                 points={points.confirmed}
-                color={hero.ink}
+                color={theme.colors.onSurface}
                 strokeWidth={LINE_WIDTH}
                 curveType="monotoneX"
                 connectMissingData={false}
@@ -132,7 +131,10 @@ export function GoalProjectionChart({
       </View>
 
       <View style={styles.legend}>
-        <LegendEntry color={hero.ink} label={t("goals.progress.saved")} />
+        <LegendEntry
+          color={theme.colors.onSurface}
+          label={t("goals.progress.saved")}
+        />
         <LegendEntry color={v2.ink3} label={t("goals.progress.projection")} />
         {series.target !== null && (
           <LegendEntry

@@ -2,9 +2,9 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Coverage for PUL-22 — "Reporter une dépense non pointée au mois suivant".
+/// "Reporter une dépense non pointée au mois suivant".
 /// Locks the coordinator postpone path (optimistic remove → server call →
-/// rollback on failure, plus toast) and the CA5 calendar-adjacency guard that
+/// rollback on failure, plus toast) and the calendar-adjacency guard that
 /// the view reads to gate the action.
 @Suite(.serialized)
 @MainActor
@@ -150,7 +150,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         await coord.dispatch(.postponeTransaction(tx, makeContext()))
 
@@ -168,7 +168,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         await coord.dispatch(.postponeTransaction(tx, makeContext()))
 
@@ -184,7 +184,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let succeeded = await coord.postponeTransaction(tx, context: makeContext())
 
@@ -200,7 +200,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let succeeded = await coord.postponeTransaction(tx, context: makeContext())
 
@@ -216,7 +216,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
             transactionService: txService
         )
         let tx = TestDataFactory.createTransaction(id: "tx-1")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         // Keep a reference to the manager so the rollback toast is assertable —
         // `makeContext()` discards it.
@@ -229,13 +229,13 @@ struct BudgetDetailsCoordinatorPostponeTests {
         #expect(toastManager.currentToast?.message == "Le report n'a pas pu aboutir")
     }
 
-    // MARK: - CA5: calendar-adjacency guard (hasNextMonthBudget / nextMonthLabel)
+    // MARK: - Calendar-adjacency guard (hasNextMonthBudget / nextMonthLabel)
 
     @Test
     func hasNextMonthBudget_whenNextCalendarMonthExists_isTrue() {
         BudgetDetailCache.shared.invalidateAll()
         let store = BudgetDataStore(budgetId: "june")
-        store.setBudget(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
+        store.load(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
         store.applyAllBudgets([
             TestDataFactory.createBudgetSparse(id: "june", month: 6, year: 2025),
             TestDataFactory.createBudgetSparse(id: "july", month: 7, year: 2025),
@@ -248,10 +248,10 @@ struct BudgetDetailsCoordinatorPostponeTests {
     @Test
     func hasNextMonthBudget_whenNextCalendarMonthMissing_isFalse() {
         // A LIST-adjacent budget exists (September), but the literal next
-        // calendar month (July) does not — CA5 must reject the postpone.
+        // calendar month (July) does not: the postpone must be rejected.
         BudgetDetailCache.shared.invalidateAll()
         let store = BudgetDataStore(budgetId: "june")
-        store.setBudget(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
+        store.load(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
         store.applyAllBudgets([
             TestDataFactory.createBudgetSparse(id: "june", month: 6, year: 2025),
             TestDataFactory.createBudgetSparse(id: "sept", month: 9, year: 2025),
@@ -265,7 +265,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
     func nextCalendarMonth_inDecember_rollsToJanuaryNextYear() {
         BudgetDetailCache.shared.invalidateAll()
         let store = BudgetDataStore(budgetId: "dec")
-        store.setBudget(TestDataFactory.createBudget(id: "dec", month: 12, year: 2025))
+        store.load(TestDataFactory.createBudget(id: "dec", month: 12, year: 2025))
         store.applyAllBudgets([
             TestDataFactory.createBudgetSparse(id: "dec", month: 12, year: 2025),
             TestDataFactory.createBudgetSparse(id: "jan", month: 1, year: 2026),

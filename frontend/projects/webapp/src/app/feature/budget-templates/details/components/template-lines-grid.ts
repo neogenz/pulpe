@@ -1,10 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type {
@@ -15,8 +10,8 @@ import type {
 } from 'pulpe-shared';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { TemplateLineCard } from './template-line-card';
-import { TemplateEmptyState } from './template-empty-state';
 import { ListSettleDirective } from '@ui/list-settle';
+import { StateCard } from '@ui/state-card/state-card';
 
 interface TemplateLineGroup {
   kind: TransactionKind;
@@ -29,15 +24,31 @@ interface TemplateLineGroup {
   selector: 'pulpe-template-lines-grid',
   hostDirectives: [ListSettleDirective],
   imports: [
+    MatButtonModule,
     MatIconModule,
     TranslocoPipe,
     TemplateLineCard,
-    TemplateEmptyState,
+    StateCard,
     FinancialKindDirective,
   ],
   template: `
     @if (lines().length === 0 && separatedAccounts().length === 0) {
-      <pulpe-template-empty-state (addLine)="add.emit()" />
+      <pulpe-state-card
+        variant="empty"
+        [title]="'template.emptyState.title' | transloco"
+        [message]="'template.emptyState.subtitle' | transloco"
+        testId="template-empty-state"
+      >
+        <button
+          matButton="filled"
+          class="mt-6"
+          (click)="add.emit()"
+          data-testid="template-empty-state-add"
+        >
+          <mat-icon>add</mat-icon>
+          {{ 'template.addLine' | transloco }}
+        </button>
+      </pulpe-state-card>
     } @else {
       <div class="flex flex-col gap-8">
         @for (group of groupedLines(); track group.kind) {
@@ -119,7 +130,6 @@ interface TemplateLineGroup {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateLinesGrid {
   readonly lines = input.required<readonly TemplateLine[]>();

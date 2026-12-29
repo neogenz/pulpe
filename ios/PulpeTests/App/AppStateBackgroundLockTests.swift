@@ -21,7 +21,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundBeforeGracePeriod_keepsAuthenticated() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -34,7 +34,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAtGracePeriod_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -47,7 +47,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -60,7 +60,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriodWhenNotAuthenticated_keepsState() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(nowProvider: { now.value }))
         let initialState = sut.authState
 
         sut.handleEnterBackground()
@@ -72,7 +72,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_clearsInMemoryClientKeyCache() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         let clientKeyManager = ClientKeyManager.shared
 
         await clientKeyManager.clearAll()
@@ -95,7 +95,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func rapidForegroundBackgroundTransitions_maintainsConsistentState() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -115,7 +115,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func rapidTransitions_thenExceedGracePeriod_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -137,7 +137,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func backgroundWithoutForeground_thenForegroundAfterGrace_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -158,7 +158,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func prepareForForeground_gracePeriodExpired_setsRestoringSession() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -171,7 +171,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func prepareForForeground_withinGracePeriod_doesNotSetRestoringSession() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -184,7 +184,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func handleEnterForeground_clearsRestoringSession_whenLockNoLongerRequired() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -208,13 +208,13 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_biometricSucceeds_staysAuthenticated() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
             validateBiometricKey: { _ in true },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -231,12 +231,12 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_biometricFails_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { nil },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -253,12 +253,12 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_biometricFails_pinScreenDoesNotAskAgainUntilUnlocked() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { nil },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
         #expect(sut.biometricAskedBeforePinEntry == false)
@@ -277,13 +277,13 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundDuringMaintenance_pinScreenStillAsksForBiometric() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { nil },
             maintenanceChecking: { true },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -296,14 +296,14 @@ struct AppStateBackgroundLockTests {
         #expect(sut.biometricAskedBeforePinEntry == false)
     }
 
-    // MARK: - PUL-279: Bounded Foreground Unlock (Frozen Privacy Shield)
+    // MARK: - Bounded Foreground Unlock (Frozen Privacy Shield)
 
     /// A Face ID prompt the user never answers must not freeze the privacy shield: once
     /// `resolveKey` exceeds `foregroundUnlockTimeout`, the restore is abandoned and the app
     /// routes to PIN entry, releasing `isRestoringSession`.
     @Test func foregroundAfterGracePeriod_biometricResolveTimeout_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: {
@@ -314,7 +314,7 @@ struct AppStateBackgroundLockTests {
             validateBiometricKey: { _ in true },
             nowProvider: { now.value },
             foregroundUnlockTimeout: .milliseconds(50)
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -333,7 +333,7 @@ struct AppStateBackgroundLockTests {
     /// still times out to PIN entry rather than leaving the shield frozen.
     @Test func foregroundAfterGracePeriod_biometricValidateTimeout_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
@@ -344,7 +344,7 @@ struct AppStateBackgroundLockTests {
             },
             nowProvider: { now.value },
             foregroundUnlockTimeout: .milliseconds(50)
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -365,7 +365,7 @@ struct AppStateBackgroundLockTests {
     /// after the restore completes.
     @Test func handleEnterForeground_restoringSessionCleared_notifiesObservers() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -390,14 +390,14 @@ struct AppStateBackgroundLockTests {
         )
     }
 
-    // MARK: - Session Refresh After Biometric Foreground Unlock (C2-2)
+    // MARK: - Session Refresh After Biometric Foreground Unlock
 
     @Test func foregroundBiometricUnlock_refreshesSupabaseSession() async {
         let sessionRefreshed = AtomicFlag()
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
         let user = UserInfo(id: "u1", email: "test@pulpe.app", firstName: "Max")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
@@ -407,7 +407,7 @@ struct AppStateBackgroundLockTests {
                 return user
             },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -438,7 +438,7 @@ struct AppStateBackgroundLockTests {
         let sessionRefreshAttempted = AtomicFlag()
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
@@ -448,7 +448,7 @@ struct AppStateBackgroundLockTests {
                 return nil // No active session - should trigger logout
             },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 
@@ -475,7 +475,7 @@ struct AppStateBackgroundLockTests {
         #expect(sut.biometricError != nil, "The login page must say why the user is back on it")
     }
 
-    // MARK: - PUL-278: Transient Refresh Failure Must NOT Force Logout
+    // MARK: - Transient Refresh Failure Must NOT Force Logout
 
     /// An indeterminate refresh failure must preserve the unlocked session and biometric state.
     @Test func foregroundBiometricUnlock_authServerError_keepsSessionAndBiometric() async {
@@ -492,7 +492,7 @@ struct AppStateBackgroundLockTests {
             )
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
@@ -503,7 +503,7 @@ struct AppStateBackgroundLockTests {
             },
             performSignOut: { _ in signOutCalled.set() },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
         sut.biometricCredentialsAvailable = true
@@ -537,7 +537,7 @@ struct AppStateBackgroundLockTests {
 
     @Test func foregroundAfterGracePeriod_biometricDisabled_requiresPinEntry() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
-        let sut = AppState(postAuthResolver: pinResolver, nowProvider: { now.value })
+        let sut = AppState(dependencies: .init(postAuthResolver: pinResolver, nowProvider: { now.value }))
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
 
@@ -558,7 +558,7 @@ struct AppStateBackgroundLockTests {
         let refreshStarted = AtomicFlag()
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             resolveBiometricKey: { "restored-key" },
@@ -569,7 +569,7 @@ struct AppStateBackgroundLockTests {
                 throw URLError(.userAuthenticationRequired)
             },
             nowProvider: { now.value }
-        )
+        ))
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
 

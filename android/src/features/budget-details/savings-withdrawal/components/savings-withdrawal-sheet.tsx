@@ -1,4 +1,9 @@
-import type { BudgetPeriod, SupportedCurrency } from "pulpe-shared";
+import {
+  addMonths,
+  type BudgetPeriod,
+  NAME_MAX_LENGTH,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
@@ -24,9 +29,7 @@ import {
   ImpactBlock,
 } from "../../components/impact-confirm-sheet";
 import { useCreateSavingsWithdrawal } from "../withdrawal-mutations";
-import { repaymentPeriod } from "../withdrawal-gate";
 
-const NAME_MAX_LENGTH = 100;
 interface SavingsWithdrawalSheetProps {
   isVisible: boolean;
   onDismiss: () => void;
@@ -67,7 +70,7 @@ export function SavingsWithdrawalSheet({
   // pair, never create a second one.
   const [groupId, setGroupId] = useState(() => randomUUID());
 
-  const repayment = repaymentPeriod(viewedPeriod);
+  const repayment = addMonths(viewedPeriod, 1);
   const monthName = formatMonthName(
     viewedPeriod.month,
     viewedPeriod.year,

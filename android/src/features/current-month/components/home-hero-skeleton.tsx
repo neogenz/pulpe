@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { RADIUS, SCREEN_PADDING, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
 
@@ -25,12 +25,12 @@ const BAR_HEIGHT = {
  * its layout once is calmer than one that animates a wait.
  */
 export function HomeHeroSkeleton() {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const { t } = useTranslation();
   const [shape] = useState(lastHeroShape);
   const [height] = useState(lastHeroHeight);
   const hasVerdict = shape === "pace" || shape === "sentence";
-  const tone = { backgroundColor: hero.tile };
+  const tone = { backgroundColor: theme.colors.surfaceVariant };
 
   return (
     <View

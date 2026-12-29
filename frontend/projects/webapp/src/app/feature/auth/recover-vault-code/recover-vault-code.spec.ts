@@ -1,12 +1,9 @@
-import { provideZonelessChangeDetection } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import {
   ClientKeyService,
@@ -15,7 +12,6 @@ import {
 } from '@core/encryption';
 import { ApiError } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import RecoverVaultCode, { SUPPORT_URL } from './recover-vault-code';
 
@@ -74,10 +70,7 @@ describe('RecoverVaultCode', () => {
     await TestBed.configureTestingModule({
       imports: [RecoverVaultCode],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideRouter([]),
-        ...provideTranslocoForTest(),
         { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
@@ -129,22 +122,15 @@ describe('RecoverVaultCode', () => {
   }
 
   async function submitFormViaDom(): Promise<void> {
-    const formDE = fixture.debugElement.query(
-      (el) =>
-        el.nativeElement.getAttribute?.('data-testid') ===
-        'recover-vault-code-form',
-    );
-    formDE.triggerEventHandler('ngSubmit');
+    fixture.nativeElement
+      .querySelector('[data-testid="recover-vault-code-form"]')
+      .dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   }
 
   describe('Component Structure', () => {
-    it('should create successfully', () => {
-      expect(component).toBeTruthy();
-    });
-
     it('should render recovery key, new vault code, and confirm code inputs', () => {
       const recoveryInput = fixture.nativeElement.querySelector(
         '[data-testid="recovery-key-input"]',
@@ -181,210 +167,91 @@ describe('RecoverVaultCode', () => {
     });
   });
 
-  describe('Form Validation', () => {
-    it('should not allow submit when recovery key is empty', () => {
-      fillFormViaDom('', '1234', '1234');
-      expect(component['canSubmit']()).toBe(false);
-    });
+  it.each([
+    ['', '1234', '1234', ['required']],
+    ['ABCD-EFGH-IJKL-MNOP', '', '', ['required', 'required']],
+    ['ABCD-EFGH-IJKL-MNOP', '12', '12', ['minLength']],
+    ['ABCD-EFGH-IJKL-MNOP', 'abcd', 'abcd', ['pattern']],
+    ['ABCD-EFGH-IJKL-MNOP', '1234', '', ['required']],
+    ['ABCD-EFGH-IJKL-MNOP', '1234', '4321', ['pinsMismatch']],
+    ['ABCD-EFGH-IJKL-MNOP', '1234', '1234', []],
+  ])(
+    'should check the key "%s" with the PIN "%s" confirmed by "%s"',
+    (recoveryKey, newCode, confirmCode, errors) => {
+      fillFormViaDom(recoveryKey, newCode, confirmCode);
 
-    it('should not allow submit when new vault code is empty', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '', '');
-      expect(component['canSubmit']()).toBe(false);
-    });
+      expect(
+        component['form']()
+          .errorSummary()
+          .map((error) => error.kind),
+      ).toEqual(errors);
+    },
+  );
 
-    it('should not allow submit when new vault code is too short', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '12', '12');
-      expect(component['canSubmit']()).toBe(false);
-    });
+  it('should recover with the new PIN, show the new recovery key and open the dashboard', async () => {
+    fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
 
-    it('should not allow submit when new vault code is non-numeric', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', 'abcd', 'abcd');
-      expect(component['canSubmit']()).toBe(false);
-    });
+    await submitFormViaDom();
 
-    it('should not allow submit when confirm code is empty', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '');
-      expect(component['canSubmit']()).toBe(false);
-    });
-
-    it('should not allow submit when codes do not match', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '4321');
-      expect(component['canSubmit']()).toBe(false);
-    });
-
-    it('should allow submit when form is valid with matching codes', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-      expect(component['canSubmit']()).toBe(true);
-    });
+    await vi.waitFor(() =>
+      expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
+    );
+    expect(deriveClientKeySpy).toHaveBeenCalledWith(
+      '1234',
+      'salt-value',
+      100000,
+    );
+    expect(mockEncryptionApi.recover$).toHaveBeenCalledWith(
+      'ABCD-EFGH-IJKL-MNOP',
+      'abcd'.repeat(16),
+    );
+    expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
+      'abcd'.repeat(16),
+      false,
+    );
+    expect(mockEncryptionApi.regenerateRecoveryKey$).toHaveBeenCalledOnce();
+    expect(mockDialog.open).toHaveBeenCalledOnce();
   });
 
-  describe('canSubmit', () => {
-    it('should be false when form is invalid', () => {
-      expect(component['canSubmit']()).toBe(false);
-    });
+  it('should lock the fields while the request runs', async () => {
+    fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
+    mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
 
-    it('should be true when form is valid', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-      expect(component['canSubmit']()).toBe(true);
-    });
+    await submitFormViaDom();
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelectorAll('input:enabled'),
+    ).toHaveLength(0);
   });
 
-  describe('onSubmit - Valid Form', () => {
-    beforeEach(() => {
+  it.each([
+    ['a wrong recovery key', 400, 'Clé de récupération invalide'],
+    ['a server error', 500, "Quelque chose n'a pas fonctionné"],
+  ])(
+    'should explain %s and keep the vault closed',
+    async (_label, status, message) => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-    });
-
-    it('should call getSalt$ to get encryption salt', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.getSalt$).toHaveBeenCalled(),
-      );
-    });
-
-    it('should call deriveClientKey with new vault code and salt', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(deriveClientKeySpy).toHaveBeenCalledWith(
-          '1234',
-          'salt-value',
-          100000,
-        ),
-      );
-    });
-
-    it('should call recover$ with recovery key and derived client key', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.recover$).toHaveBeenCalledWith(
-          'ABCD-EFGH-IJKL-MNOP',
-          'abcd'.repeat(16),
-        ),
-      );
-    });
-
-    it('should call setDirectKey with derived client key', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
-          'abcd'.repeat(16),
-          false,
-        ),
-      );
-    });
-
-    it('should call regenerateRecoveryKey$ after successful recovery', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(mockEncryptionApi.regenerateRecoveryKey$).toHaveBeenCalled(),
-      );
-    });
-
-    it('should open recovery dialog after successful recovery', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() => expect(mockDialog.open).toHaveBeenCalled());
-    });
-
-    it('should navigate to dashboard after dialog closes', async () => {
-      mockDialogRef.afterClosed.mockReturnValue(of(true));
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
-      );
-    });
-
-    it('should reset isSubmitting after onSubmit completes', async () => {
-      await submitFormViaDom();
-      await vi.waitFor(() => expect(component['isSubmitting']()).toBe(false));
-    });
-  });
-
-  describe('onSubmit - Error Handling', () => {
-    beforeEach(() => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-    });
-
-    it('should show specific error message on 400 response (invalid recovery key)', async () => {
       mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Refused', undefined, status, null)),
       );
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Clé de récupération invalide',
-        ),
-      );
-    });
 
-    it('should show generic error message on non-400 error', async () => {
-      mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 500, statusText: 'Server Error' }),
-        ),
-      );
       await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          "Quelque chose n'a pas fonctionné",
-        ),
-      );
-    });
 
-    it('should not call setDirectKey on recover$ failure', async () => {
-      mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
-      );
-      await submitFormViaDom();
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          fixture.nativeElement.querySelector('[role="alert"]').textContent,
+        ).toContain(message);
+      });
       expect(mockClientKeyService.setDirectKey).not.toHaveBeenCalled();
-    });
-
-    it('should not navigate on error', async () => {
-      mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
-      );
-      await submitFormViaDom();
-      await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
       expect(navigateSpy).not.toHaveBeenCalled();
-    });
-  });
+    },
+  );
 
-  describe('onSubmit - ApiError handling', () => {
+  describe('onSubmit - Half-done recovery', () => {
     beforeEach(() => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-    });
-
-    it('should show specific error when recover$ throws ApiError with status 400', async () => {
-      mockEncryptionApi.recover$.mockReturnValue(
-        throwError(() => new ApiError('Bad request', 'ERR_INVALID', 400, null)),
-      );
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          'Clé de récupération invalide',
-        ),
-      );
-    });
-
-    it('should show generic error when recover$ throws ApiError with status 500', async () => {
-      mockEncryptionApi.recover$.mockReturnValue(
-        throwError(() => new ApiError('Server error', undefined, 500, null)),
-      );
-      await submitFormViaDom();
-      await vi.waitFor(() =>
-        expect(component['errorMessage']()).toContain(
-          "Quelque chose n'a pas fonctionné",
-        ),
-      );
     });
 
     it('should forward recovery when recover$ throws ENCRYPTION_REKEY_PARTIAL_FAILURE', async () => {
@@ -468,7 +335,7 @@ describe('RecoverVaultCode', () => {
       });
     });
 
-    it('should handle regenerateRecoveryKey$ failure gracefully after successful recovery', async () => {
+    it('should open the dashboard and say it when the new recovery key is missing', async () => {
       mockEncryptionApi.regenerateRecoveryKey$.mockReturnValue(
         throwError(() => new Error('Recovery key setup failed')),
       );
@@ -478,23 +345,12 @@ describe('RecoverVaultCode', () => {
       await vi.waitFor(() => {
         expect(mockClientKeyService.setDirectKey).toHaveBeenCalled();
         expect(mockLogger.warn).toHaveBeenCalled();
-        expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']);
-      });
-    });
-
-    it('should show snackbar warning when regenerateRecoveryKey$ fails', async () => {
-      mockEncryptionApi.regenerateRecoveryKey$.mockReturnValue(
-        throwError(() => new Error('Recovery key setup failed')),
-      );
-
-      await submitFormViaDom();
-
-      await vi.waitFor(() => {
         expect(mockSnackBar.open).toHaveBeenCalledWith(
           expect.stringContaining('clé de récupération'),
           'OK',
           expect.objectContaining({ duration: 8000 }),
         );
+        expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']);
       });
     });
   });
@@ -504,60 +360,42 @@ describe('RecoverVaultCode', () => {
       const recoveryInput = fixture.nativeElement.querySelector(
         '[data-testid="recovery-key-input"]',
       ) as HTMLInputElement;
-      recoveryInput.value = 'ABCDEFGHIJKLMNOPQRST';
+      recoveryInput.value = 'abcd2345efgh';
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].controls.recoveryKey.value;
-      expect(formValue).toContain('-');
+      expect(recoveryInput.value).toBe('ABCD-2345-EFGH');
     });
 
-    it('should preserve formatted value if already formatted', () => {
+    it('should take a refused character off the input', () => {
       const recoveryInput = fixture.nativeElement.querySelector(
         '[data-testid="recovery-key-input"]',
       ) as HTMLInputElement;
-      recoveryInput.value = 'ABCD-EFGH-IJKL-MNOP';
-      recoveryInput.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+      for (const typed of ['ABCD', 'ABCD1']) {
+        recoveryInput.value = typed;
+        recoveryInput.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
 
-      const formValue = component['form'].controls.recoveryKey.value;
-      expect(formValue).toBe('ABCD-EFGH-IJKL-MNOP');
-    });
-  });
-
-  describe('Recovery key case insensitivity', () => {
-    it('should accept lowercase recovery key and convert to uppercase', () => {
-      const recoveryInput = fixture.nativeElement.querySelector(
-        '[data-testid="recovery-key-input"]',
-      ) as HTMLInputElement;
-      recoveryInput.value = 'abcd-efgh-ijkl-mnop';
-      recoveryInput.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-
-      const formValue = component['form'].controls.recoveryKey.value;
-      expect(formValue).toBe('ABCD-EFGH-IJKL-MNOP');
-    });
-
-    it('should accept mixed case recovery key', () => {
-      const recoveryInput = fixture.nativeElement.querySelector(
-        '[data-testid="recovery-key-input"]',
-      ) as HTMLInputElement;
-      recoveryInput.value = 'AbCd-EfGh-IjKl-MnOp';
-      recoveryInput.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-
-      const formValue = component['form'].controls.recoveryKey.value;
-      expect(formValue).toMatch(/^[A-Z-]+$/);
+      expect(recoveryInput.value).toBe('ABCD');
+      expect(component['form'].recoveryKey().value()).toBe('ABCD');
     });
   });
 
   describe('Back button navigation', () => {
-    it('should have back button with "Retour" text', () => {
-      const buttons = fixture.nativeElement.querySelectorAll('button');
-      const backButton = Array.from(buttons as NodeListOf<Element>).find(
-        (btn) => btn.textContent?.includes('Retour'),
+    it('should go back to the PIN entry from "Retour"', () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi
+        .spyOn(router, 'navigateByUrl')
+        .mockResolvedValue(true);
+      const buttons: HTMLButtonElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('button'),
       );
-      expect(backButton).toBeTruthy();
+      buttons.find((button) => button.textContent?.includes('Retour'))?.click();
+
+      expect(String(navigateByUrl.mock.calls[0]?.[0])).toBe(
+        '/enter-vault-code',
+      );
     });
   });
 });

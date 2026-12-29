@@ -1,6 +1,6 @@
 # 0008 — Encryption service decomposition
 
-**Status:** Accepted
+**Status:** Accepted, except the dependency-cruiser exception and the three use cases that only forwarded a call, gone since [ADR-0020](0020-class-as-injection-token.md); the port's `ensureUserDEK` is `ensureDekFor(user)` since 2026-12-27
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -20,7 +20,7 @@ Tier 2C split the service into:
 
 - `infrastructure/crypto/aes-gcm.crypto-service.ts` — `AesGcmCryptoService`, the primitives. Lives in `infrastructure/` because it touches Node's `crypto` and Buffers.
 - `application/*.use-case.ts` — 8 use cases for the high-level flows: `change-pin`, `validate-user-key`, `setup-recovery-key`, `regenerate-recovery-key`, `verify-recovery-key`, `recover-with-recovery-key`, `get-user-salt`, `get-vault-status`.
-- `domain/ports/encryption.port.ts` — the public `EncryptionPort` interface, exposing only the read-only primitives needed by other modules (`encryptAmount`, `decryptAmount`, `prepareAmountData`, `ensureUserDEK`, etc.).
+- `domain/ports/encryption.port.ts` — the public `EncryptionPort` interface, exposing only the read-only primitives needed by other modules (`encryptAmount`, `decryptAmount`, `ensureUserDEK`, `getDekFor`, etc.).
 
 The encryption module wires `ENCRYPTION_PORT` to `AesGcmCryptoService` (`useExisting`). Cross-module consumers see only the port.
 
@@ -46,4 +46,4 @@ A permanent single carve-out exists in `.dependency-cruiser.cjs`: the encryption
 - `backend-nest/src/modules/encryption/domain/ports/encryption.port.ts`
 - `backend-nest/.dependency-cruiser.cjs` — permanent carve-out
 - `docs/ENCRYPTION.md` — full crypto architecture
-- ADR-0001, ADR-0009
+- ADR-0001, ADR-0009, ADR-0020

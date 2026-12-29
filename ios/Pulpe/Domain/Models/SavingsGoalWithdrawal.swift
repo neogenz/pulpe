@@ -1,11 +1,11 @@
 import Foundation
 
-/// An eligible source for a linked income (PUL-329). The server already filtered
+/// An eligible source for a linked income. The server already filtered
 /// out the goals whose confirmed balance is zero, so every option here can fund
 /// something. `availableAmount` is expressed in the account currency: the balance
 /// check compares the *converted* amount, never the amount the user typed.
 ///
-/// Not to be confused with PUL-292 (`SavingsWithdrawal*`), which schedules a
+/// Not to be confused with `SavingsWithdrawal*`, which schedules a
 /// repayment the following month — here the money leaves the goal for good.
 struct SavingsGoalWithdrawalOption: Codable, Identifiable, Hashable, Sendable {
     let goalId: String
@@ -23,31 +23,13 @@ struct SavingsGoalWithdrawalOption: Codable, Identifiable, Hashable, Sendable {
 struct SavingsGoalWithdrawal: Codable, Identifiable, Hashable, Sendable {
     let transactionId: String
     let budgetId: String
-    let budgetLineId: String?
+    var budgetLineId: String?
     let name: String
     let transactionDate: Date
     let amount: Decimal
-    let checkedAt: Date?
+    var checkedAt: Date?
 
     var id: String { transactionId }
-
-    init(
-        transactionId: String,
-        budgetId: String,
-        budgetLineId: String? = nil,
-        name: String,
-        transactionDate: Date,
-        amount: Decimal,
-        checkedAt: Date? = nil
-    ) {
-        self.transactionId = transactionId
-        self.budgetId = budgetId
-        self.budgetLineId = budgetLineId
-        self.name = name
-        self.transactionDate = transactionDate
-        self.amount = amount
-        self.checkedAt = checkedAt
-    }
 }
 
 struct SavingsGoalPlannedWithdrawal: Codable, Identifiable, Hashable, Sendable {
@@ -70,33 +52,9 @@ struct SavingsGoalPlannedWithdrawal: Codable, Identifiable, Hashable, Sendable {
     let realizedAmount: Decimal
     let remainingAmount: Decimal
     let status: Status
-    let origin: Origin?
+    var origin: Origin?
 
     var id: String { budgetLineId }
-
-    init(
-        budgetLineId: String,
-        budgetId: String,
-        name: String,
-        month: Int,
-        year: Int,
-        plannedAmount: Decimal,
-        realizedAmount: Decimal,
-        remainingAmount: Decimal,
-        status: Status,
-        origin: Origin? = nil
-    ) {
-        self.budgetLineId = budgetLineId
-        self.budgetId = budgetId
-        self.name = name
-        self.month = month
-        self.year = year
-        self.plannedAmount = plannedAmount
-        self.realizedAmount = realizedAmount
-        self.remainingAmount = remainingAmount
-        self.status = status
-        self.origin = origin
-    }
 }
 
 struct SavingsGoalPlanOnlyWithdrawal: Codable, Identifiable, Hashable, Sendable {
@@ -110,43 +68,20 @@ struct SavingsGoalPlanOnlyWithdrawal: Codable, Identifiable, Hashable, Sendable 
 }
 
 /// Additive `/withdrawals` envelope. `data` remains the Real history consumed
-/// by deployed clients; `planned` defaults empty against an older server.
+/// by deployed clients.
 struct SavingsGoalWithdrawalsReadModel: Decodable, Sendable {
     let withdrawals: [SavingsGoalWithdrawal]
-    let planned: [SavingsGoalPlannedWithdrawal]
-    let planOnly: [SavingsGoalPlanOnlyWithdrawal]
+    var planned: [SavingsGoalPlannedWithdrawal] = []
+    var planOnly: [SavingsGoalPlanOnlyWithdrawal] = []
 
     enum CodingKeys: String, CodingKey {
         case withdrawals = "data"
         case planned
         case planOnly
     }
-
-    init(
-        withdrawals: [SavingsGoalWithdrawal],
-        planned: [SavingsGoalPlannedWithdrawal] = [],
-        planOnly: [SavingsGoalPlanOnlyWithdrawal] = []
-    ) {
-        self.withdrawals = withdrawals
-        self.planned = planned
-        self.planOnly = planOnly
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        withdrawals = try container.decode([SavingsGoalWithdrawal].self, forKey: .withdrawals)
-        planned = try container.decodeIfPresent(
-            [SavingsGoalPlannedWithdrawal].self,
-            forKey: .planned
-        ) ?? []
-        planOnly = try container.decodeIfPresent(
-            [SavingsGoalPlanOnlyWithdrawal].self,
-            forKey: .planOnly
-        ) ?? []
-    }
 }
 
-/// Where an income's money came from (PUL-329). Two states, never a third: the
+/// Where an income's money came from. Two states, never a third: the
 /// link is ACTIVE (id + name) or BROKEN (name only, the goal was deleted). The
 /// server keeps the name after the deletion, so a missing id next to a surviving
 /// name is history, not an anomaly — hence no error wording anywhere here.

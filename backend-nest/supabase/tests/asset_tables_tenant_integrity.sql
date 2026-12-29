@@ -1,5 +1,6 @@
 -- Net worth tables: owner-only RLS, tenant integrity through composite foreign
--- keys, RESTRICT on a non-empty category, and cascade when the user is deleted.
+-- keys, RESTRICT on a non-empty category, category names unique whatever the case,
+-- known currencies and directions only, and cascade when the user is deleted.
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
@@ -164,18 +165,9 @@ BEGIN
   END;
   UPDATE public.asset
   SET name = 'Compte joint', in_pulpe = true, archived_at = now(),
-      suggestion_dismissed_at = now(), category_id = v_category_id
+      category_id = v_category_id
   WHERE id = v_asset_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'FAIL: editable asset columns must stay writable'; END IF;
-  -- A dismissal takes the database clock, whatever instant the write sends.
-  UPDATE public.asset SET suggestion_dismissed_at = NULL WHERE id = v_asset_id;
-  UPDATE public.asset SET suggestion_dismissed_at = '2000-01-01T00:00:00Z'
-  WHERE id = v_asset_id;
-  IF (SELECT suggestion_dismissed_at FROM public.asset WHERE id = v_asset_id)
-    IS DISTINCT FROM now()
-  THEN
-    RAISE EXCEPTION 'FAIL: a dismissal must be dated by the database';
-  END IF;
 
   -- An asset and its first value land together, or neither does.
   v_created := public.create_asset_with_first_snapshot(

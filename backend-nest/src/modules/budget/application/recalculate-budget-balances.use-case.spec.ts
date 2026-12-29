@@ -1,60 +1,49 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
-import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { MonthMovements } from '../domain/budget.entity';
+import { createMockPinoLogger } from '@/test/test-mocks';
+import { aBudgetLine } from '@/test/builders';
 
 const BUDGET_ID = 'budget-current';
-const USER_ID = 'user-abc';
 
 /**
- * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only —
- * `income − expenses` for the month. Rollover from prior months is added at
- * READ time by `find-all-budgets.use-case.ts:117/131`. Storing rollover into
- * the column would compound across months on every read path that adds
- * rollover, double-counting the carry-over.
- *
- * Cross-stack contract:
- *   - frontend `excel-export.service.ts:103` displays `endingBalance` as the
- *     month's "Solde final" delta;
- *   - iOS `BudgetListView+YearComponents.swift:13` documents the contract
- *     verbatim: "Sum of endingBalance per month (remaining - rollover) to
- *     avoid double-counting rollover across months".
+ * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only:
+ * `income − expenses`. Rollover from prior months is added at READ time, so
+ * storing it in the column would double-count the carry-over on every read.
+ * The web Excel export prints the column as is.
  */
 
-const MOCK_BUDGET_DATA: BudgetDataForRecalc = {
+const MONTH: MonthMovements = {
   budgetLines: [
-    { id: 'bl-income', kind: 'income', amount: 500 },
-    { id: 'bl-expense', kind: 'expense', amount: 100 },
+    aBudgetLine({ id: 'bl-income', kind: 'income', amount: 500 }),
+    aBudgetLine({ id: 'bl-expense', amount: 100 }),
   ],
   transactions: [],
+  hasUnreadableAmount: false,
 };
+
+/** What the repository answers for the asked months. */
+const movementsOf =
+  (month: (budgetId: string, sideAccounts?: unknown[]) => MonthMovements) =>
+  async ({ ids }: { ids: string[] }, sideAccounts?: unknown[]) =>
+    new Map(ids.map((id) => [id, month(id, sideAccounts)]));
 
 describe('RecalculateBudgetBalancesUseCase', () => {
   let useCase: RecalculateBudgetBalancesUseCase;
   let mockRepo: {
-    fetchBudgetDataForRecalc: ReturnType<typeof mock>;
-    fetchBudgetUserId: ReturnType<typeof mock>;
-    fetchAllBudgetsForRollover: ReturnType<typeof mock>;
+    fetchMonthMovements: ReturnType<typeof mock>;
+    fetchBudgets: ReturnType<typeof mock>;
     persistEndingBalance: ReturnType<typeof mock>;
   };
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    debug: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-    trace: ReturnType<typeof mock>;
-  };
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
 
   beforeEach(() => {
     // A non-zero rollover so any regression that adds it to the persist path
     // shifts the asserted value visibly (400 → 1200), instead of 0 hiding the bug.
     mockRepo = {
-      fetchBudgetDataForRecalc: mock(() => Promise.resolve(MOCK_BUDGET_DATA)),
-      fetchBudgetUserId: mock(() => Promise.resolve(USER_ID)),
-      fetchAllBudgetsForRollover: mock(() =>
+      fetchMonthMovements: mock(movementsOf(() => MONTH)),
+      fetchBudgets: mock(() =>
         Promise.resolve([
           {
             id: 'budget-prior',
@@ -73,61 +62,76 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       persistEndingBalance: mock(() => Promise.resolve()),
     };
 
-    mockLogger = {
-      info: mock(() => {}),
-      debug: mock(() => {}),
-      warn: mock(() => {}),
-      trace: mock(() => {}),
-    };
+    mockLogger = createMockPinoLogger();
 
     useCase = new RecalculateBudgetBalancesUseCase(
-      mockRepo as unknown as BudgetRepositoryPort,
-      mockLogger as never,
+      mockRepo as unknown as SupabaseBudgetRepository,
+      mockLogger,
     );
   });
 
   describe('recalculate', () => {
+    it('persists the balance under the UUID returned by PostgreSQL', async () => {
+      const id = 'a1111111-1111-4111-8111-111111111111';
+      mockRepo.fetchMonthMovements.mockResolvedValue(new Map([[id, MONTH]]));
+      await useCase.recalculate([id.toUpperCase()]);
+      expect(mockRepo.persistEndingBalance).toHaveBeenCalledWith(id, 400);
+    });
+
     it('should persist current-month delta only (income − expenses), no rollover added', async () => {
-      // Arrange
-      // income=500, expenses=100 → expected delta = 400
-      // Rollover MUST NOT be added at persist — it is applied at read time only.
+      await useCase.recalculate([BUDGET_ID]);
 
-      // Act
-      await useCase.recalculate(BUDGET_ID);
-
-      // Assert
       expect(mockRepo.persistEndingBalance).toHaveBeenCalledTimes(1);
       const persistedBalance = mockRepo.persistEndingBalance.mock
         .calls[0][1] as number;
       expect(persistedBalance).toBe(400);
     });
 
-    it('should never call fetchAllBudgetsForRollover when persisting (rollover lives at read time)', async () => {
-      // Act
-      await useCase.recalculate(BUDGET_ID);
+    it('should read every month at once and answer what it stored', async () => {
+      const results = await useCase.recalculate(['a', 'b']);
 
-      // Assert: persist path must not touch rollover at all.
-      expect(mockRepo.fetchAllBudgetsForRollover).not.toHaveBeenCalled();
+      expect(results).toEqual([
+        { budgetId: 'a', endingBalance: 400 },
+        { budgetId: 'b', endingBalance: 400 },
+      ]);
+      expect(mockRepo.persistEndingBalance.mock.calls).toEqual([
+        ['a', 400],
+        ['b', 400],
+      ]);
+      expect(mockRepo.fetchMonthMovements).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wait for every write before failing, so a rollback never races one', async () => {
+      let isSecondWritten = false;
+      mockRepo.persistEndingBalance = mock(async (budgetId: string) => {
+        if (budgetId === 'a') throw new Error('write failed');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        isSecondWritten = true;
+      });
+
+      await expect(useCase.recalculate(['a', 'b'])).rejects.toThrow(
+        'write failed',
+      );
+      expect(isSecondWritten).toBe(true);
+    });
+
+    it('should write and log nothing without a month', async () => {
+      expect(await useCase.recalculate([])).toEqual([]);
+
+      expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
+      expect(mockLogger.info).not.toHaveBeenCalled();
     });
 
     it('should skip persisting (not throw) when an amount cannot be decrypted', async () => {
       // Arrange: one undecryptable ciphertext (e.g. legacy cross-DEK row).
       // The caller's mutation already committed, so recalc must NOT persist a
       // wrong balance AND must NOT brick the write — it skips and logs.
-      mockRepo.fetchBudgetDataForRecalc = mock(() =>
-        Promise.reject(
-          new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED, {
-            budgetId: BUDGET_ID,
-          }),
-        ),
-      );
-      useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
-        mockLogger as never,
+      mockRepo.fetchMonthMovements = mock(
+        movementsOf(() => ({ ...MONTH, hasUnreadableAmount: true })),
       );
 
       // Act
-      await useCase.recalculate(BUDGET_ID);
+      await useCase.recalculate([BUDGET_ID]);
 
       // Assert: last correct balance preserved, poisoned row surfaced via warn.
       expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
@@ -137,14 +141,10 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     it('should still propagate a non-decrypt recalculation error', async () => {
       // Arrange: an infra failure (not a decrypt failure) must not be swallowed.
       const dbError = new Error('connection reset');
-      mockRepo.fetchBudgetDataForRecalc = mock(() => Promise.reject(dbError));
-      useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
-        mockLogger as never,
-      );
+      mockRepo.fetchMonthMovements = mock(() => Promise.reject(dbError));
 
       // Act + Assert
-      await expect(useCase.recalculate(BUDGET_ID)).rejects.toThrow(
+      await expect(useCase.recalculate([BUDGET_ID])).rejects.toThrow(
         'connection reset',
       );
       expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
@@ -167,25 +167,19 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       const results = await useCase.computeEndingBalances(['a'], sideAccounts);
 
       expect(results).toEqual([{ budgetId: 'a', endingBalance: 400 }]);
-      expect(mockRepo.fetchBudgetDataForRecalc).toHaveBeenCalledWith(
-        'a',
+      expect(mockRepo.fetchMonthMovements).toHaveBeenCalledWith(
+        { ids: ['a'] },
         sideAccounts,
       );
       expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
     });
 
     it('should leave out a budget holding an undecryptable amount', async () => {
-      mockRepo.fetchBudgetDataForRecalc = mock((budgetId: string) =>
-        budgetId === 'bad'
-          ? Promise.reject(
-              new BusinessException(
-                ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
-                {
-                  budgetId,
-                },
-              ),
-            )
-          : Promise.resolve(MOCK_BUDGET_DATA),
+      mockRepo.fetchMonthMovements = mock(
+        movementsOf((budgetId) => ({
+          ...MONTH,
+          hasUnreadableAmount: budgetId === 'bad',
+        })),
       );
 
       const results = await useCase.computeEndingBalances(
@@ -198,7 +192,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     });
 
     it('should propagate any other error', async () => {
-      mockRepo.fetchBudgetDataForRecalc = mock(() =>
+      mockRepo.fetchMonthMovements = mock(() =>
         Promise.reject(new Error('connection reset')),
       );
 
@@ -209,7 +203,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
   });
 
   describe('previewAvailable', () => {
-    // The ticket's data set: October ends on 6 000 (Acompte Dupont 10 000,
+    // October ends on 6 000 (Acompte Dupont 10 000,
     // Bois 4 000, both on Chantier Dupont), November holds Salaire 6 000 and
     // Carreleur 1 000 on Chantier Dupont.
     const CHANTIER = {
@@ -225,55 +219,51 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       { id: 'nov', month: 11, year: 2026, endingBalance: null },
     ];
     const input = {
-      userId: USER_ID,
       month: 11,
       year: 2026,
-      payDayOfMonth: 1,
       budgetIds: ['oct', 'nov'],
       sideAccounts: [CHANTIER],
     };
     // Without `sideAccounts` every movement counts; with Chantier separated
     // only the salary is left in November and nothing in October.
-    const budgetData = (budgetId: string, separated: boolean) => {
+    const budgetData = (
+      budgetId: string,
+      separated: boolean,
+    ): MonthMovements => {
+      const line = (id: string, kind: 'income' | 'expense', amount: number) =>
+        aBudgetLine({ id, kind, amount });
       const lines =
         budgetId === 'oct'
-          ? [
-              { id: 'a', kind: 'income', amount: 10000 },
-              { id: 'b', kind: 'expense', amount: 4000 },
-            ]
-          : [
-              { id: 's', kind: 'income', amount: 6000 },
-              { id: 'c', kind: 'expense', amount: 1000 },
-            ];
+          ? [line('a', 'income', 10000), line('b', 'expense', 4000)]
+          : [line('s', 'income', 6000), line('c', 'expense', 1000)];
       return {
         budgetLines: separated ? lines.filter((l) => l.id === 's') : lines,
         transactions: [],
-      } as BudgetDataForRecalc;
+        hasUnreadableAmount: false,
+      };
     };
 
     beforeEach(() => {
-      mockRepo.fetchAllBudgetsForRollover = mock(() =>
-        Promise.resolve(stored(6000)),
-      );
-      mockRepo.fetchBudgetDataForRecalc = mock(
-        (budgetId: string, sideAccounts?: unknown[]) =>
-          Promise.resolve(budgetData(budgetId, sideAccounts !== undefined)),
+      mockRepo.fetchBudgets = mock(() => Promise.resolve(stored(6000)));
+      mockRepo.fetchMonthMovements = mock(
+        movementsOf((budgetId, sideAccounts) =>
+          budgetData(budgetId, sideAccounts !== undefined),
+        ),
       );
     });
 
-    it('should announce 11 000 then 6 000 when the account leaves the budget (CA1)', async () => {
+    it('should announce 11 000 then 6 000 when the account leaves the budget', async () => {
       const result = await useCase.previewAvailable(input);
 
       expect(result).toEqual({ before: 11000, after: 6000 });
     });
 
-    it('should announce 6 000 then 11 000 when the account returns (CA4, CA10)', async () => {
-      mockRepo.fetchAllBudgetsForRollover = mock(() =>
-        Promise.resolve(stored(0)),
-      );
-      mockRepo.fetchBudgetDataForRecalc = mock(
-        (budgetId: string, sideAccounts?: unknown[]) =>
-          Promise.resolve(budgetData(budgetId, sideAccounts === undefined)),
+    it('should announce 6 000 then 11 000 when the account returns', async () => {
+      mockRepo.fetchBudgets = mock(() => Promise.resolve(stored(0)));
+      mockRepo.fetchMonthMovements = mock(
+        movementsOf((budgetId, sideAccounts) =>
+          budgetData(budgetId, sideAccounts === undefined),
+        ),
       );
 
       const result = await useCase.previewAvailable({
@@ -294,17 +284,11 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     });
 
     it('should keep the stored result of a month holding an undecryptable amount', async () => {
-      const base = mockRepo.fetchBudgetDataForRecalc;
-      mockRepo.fetchBudgetDataForRecalc = mock(
-        (budgetId: string, sideAccounts?: unknown[]) =>
-          budgetId === 'oct'
-            ? Promise.reject(
-                new BusinessException(
-                  ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
-                  { budgetId },
-                ),
-              )
-            : base(budgetId, sideAccounts),
+      mockRepo.fetchMonthMovements = mock(
+        movementsOf((budgetId, sideAccounts) => ({
+          ...budgetData(budgetId, sideAccounts !== undefined),
+          hasUnreadableAmount: budgetId === 'oct',
+        })),
       );
 
       const result = await useCase.previewAvailable(input);
@@ -323,7 +307,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       const result = await useCase.previewAvailable({ ...input, month: 12 });
 
       expect(result).toBeNull();
-      expect(mockRepo.fetchBudgetDataForRecalc).not.toHaveBeenCalled();
+      expect(mockRepo.fetchMonthMovements).not.toHaveBeenCalled();
     });
   });
 });

@@ -7,7 +7,7 @@ description: Unified release workflow that analyzes git changes, bumps the produ
 
 Analyze code changes to produce a unified product release with clear, user-focused product copy in French, English, German, and Italian. French remains canonical and is the only copy published on GitHub.
 
-**Release model:** One SemVer version, one git tag (`vX.Y.Z`), one GitHub Release. Every npm sub-package in the workspace mirrors the root version via Changesets `fixed` mode — there is no per-package version drift.
+**Release model:** One SemVer version, one git tag (`vX.Y.Z`), one GitHub Release. Every npm sub-package and the Expo manifest carry the root version — there is no per-package version drift.
 
 **Source of truth:** the root `package.json` (`pulpe-workspace`). All decisions start from `version` in that file.
 
@@ -57,7 +57,7 @@ Run this before modifying release files. A failed check stops the workflow witho
    BASE_BRANCH=$(git branch --show-current)
    test "$BASE_BRANCH" = main || test -z "$BASE_BRANCH"
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-   node .github/scripts/check-release-lineage.mjs "$(git rev-parse origin/production)" "$(git rev-parse HEAD)"
+   git merge-base --is-ancestor origin/production HEAD
    ```
 
    A feature branch must reach `main` through its normal PR first. A hotfix present only on `production` must be reconciled through the normal branch flow before releasing.
@@ -114,7 +114,7 @@ git diff $BASE_REF..HEAD --stat
 
 **Revert handling:** A `Revert "fix(...): ..."` cancels the original commit. Pair them up and exclude both from the changelog and bump calculation. Only count the net effect.
 
-**Stop immediately** if changes contain ONLY non-functional commits (`refactor:`, `test:`, `chore:`, `ci:`, `docs:`, `style:`, `build:`) or only reverted pairs. Output: "Aucun changeset nécessaire — modifications techniques uniquement."
+**Stop immediately** if changes contain ONLY non-functional commits (`refactor:`, `test:`, `chore:`, `ci:`, `docs:`, `style:`, `build:`) or only reverted pairs. Output: "Aucune release nécessaire — modifications techniques uniquement."
 
 ### Step 3: Detect affected packages
 
@@ -140,11 +140,11 @@ git log $BASE_REF..HEAD --oneline -- ios/
 git log $BASE_REF..HEAD --oneline -- android/
 ```
 
-Only `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:`, `perf:` trigger version bumps. See [references/semver-conventions.md](references/semver-conventions.md).
+Only `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:` and `perf:` (when users can see the gain) trigger version bumps.
 
 ### Step 4: Determine product version bump
 
-Read current version from root `package.json` (`version` field) — that is the only version that matters. All sub-packages already mirror it via Changesets fixed mode and will follow automatically in Step 6.
+Read current version from root `package.json` (`version` field) — that is the only version that matters. All sub-packages already mirror it and are bumped with it in Step 6.
 
 The product version bump is the **highest** across all affected packages:
 
@@ -254,7 +254,7 @@ Rules for writing notes:
 
 - Present and approve all four product copies together. An item, section, title, or description missing in EN, DE, or IT blocks the release.
 - French is canonical and uses proper accents (é, è, ê, à, ù, ô, î, ç, etc.). Never omit accents.
-- Translate only visible product copy. Keep event names, analytics properties, internal categories (`features`, `fixes`, `technical`), projection scopes, SEO mechanics, and other technical identifiers in English.
+- Translate only visible product copy. Keep event names, analytics properties, internal categories (`features`, `fixes`, `technical`), platform scopes, SEO mechanics, and other technical identifiers in English.
 - Build the GitHub Release exclusively from the approved French copy. Never append the other languages to it.
 - No emojis, no package names
 - Grouped by type (Nouveautés / Corrections / Technique), NOT by package
@@ -313,8 +313,7 @@ Do not backfill historical releases. The French page remains the complete archiv
 }
 ```
 
-3. Insert it at position 0 (first element) of the array
-4. Write back the full JSON with `JSON.stringify(releases, null, 2)` using the available file-editing tool.
+3. Insert it as the first element of the array with the edit tool, in the formatting of the entries below it. Never rewrite the file with `JSON.stringify`: it reformats the older entries.
 
 **Field rules:**
 
@@ -322,6 +321,7 @@ Do not backfill historical releases. The French page remains the complete archiv
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `version`           | Version from Step 4 (without `v` prefix)                                                                       |
 | `iosVersion`        | `IOS_MARKETING_VERSION` confirmed in Step 4; include only when the release ships a new iOS marketing version   |
+| `iosSilence`        | Step 5b-bis: why this iOS version has no dialog; absent otherwise                                              |
 | `date`              | Today's date in `YYYY-MM-DD` format                                                                            |
 | `githubUrl`         | `https://github.com/neogenz/pulpe/releases/tag/vX.Y.Z`                                                         |
 | `platforms`         | Derived from affected packages (see mapping below)                                                             |
@@ -330,7 +330,7 @@ Do not backfill historical releases. The French page remains the complete archiv
 | `changes.technical` | From approved "Technique" entries                                                                              |
 | `translations`      | Approved EN/DE/IT copies with exactly the same visible fields, categories, and item counts as canonical French |
 
-Each entry: `{ "title": "Bold title from Step 5", "description": "Description from Step 5" }`. Keep French in the top-level fields and EN/DE/IT under `translations`; do not add a duplicate `fr` translation.
+Each entry: `{ "title": "Bold title from Step 5", "description": "Description from Step 5" }`, plus `inApp` on the French items picked in Step 5b-bis. Keep French in the top-level fields and EN/DE/IT under `translations`; do not add a duplicate `fr` translation.
 
 **Platform mapping** — derived from packages that contributed at least one **bump-triggering commit** in Step 3 (i.e. `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:`, `perf:`). Files touched only by `chore:`/`refactor:`/`test:`/`docs:`/`ci:`/`build:`/`style:` commits do NOT count, even though they live under one of the package paths.
 
@@ -341,41 +341,33 @@ Each entry: `{ "title": "Bold title from Step 5", "description": "Description fr
 Deduplicate: if both frontend and backend contributed bumping commits, `"web"` appears once.
 Empty sections stay as `[]` (never omit the key).
 
-### Step 5b-bis: Sync mobile whats-new backend data
+### Step 5b-bis: Pick the notes the phone apps show
 
-**Skip if `SKIP_WHATS_NEW=true`** (same rule as Step 5b — a technical-only release must stay invisible to the iOS "what's new" dialog too).
+**Skip if `SKIP_WHATS_NEW=true`**: the release has no entry in `landing/data/releases.json`, so the phone apps stay quiet too.
 
-**Auto-skip the iOS projection** if `"ios"` is not in the `platforms` array computed in Step 5b or `IOS_MARKETING_VERSION` is unset. A build-only release does not change the version observed by iOS clients. Independently curate an Android projection when approved Android-relevant notes exist; Android compares the product version and never borrows an iOS version.
-
-The mobile "what's new" dialogs are served by `backend-nest/src/modules/whats-new/`, which reads a TypeScript literal — not `landing/data/releases.json` directly, because the deployed backend artifact (`pnpm --filter=backend-nest --prod deploy`) never includes the `landing/` package. `landing/data/releases.json` remains the source for release metadata and approved copy. Backend entries are **platform-specific projections**, not blind copies of every release item. Reuse the existing per-entry platform filter; never copy the public release's complete `platforms` array onto a platform-specific note set.
+After an update, each phone app shows the notes whose French item carries its name in `inApp`: `"inApp": ["ios"]`, `["android"]` or `["ios", "android"]`. The backend serves them from `landing/data/releases.json`, with their translations; there is no second copy to edit.
 
 **Procedure:**
 
-1. Read the curation rules in [references/ios-release.md](references/ios-release.md), then read `backend-nest/src/modules/whats-new/domain/releases-data.ts`.
-2. Filter the approved "Nouveautés" and "Corrections" using the internal scope from Step 5. Keep only items scoped to `ios` that meet the user-value threshold. Never copy web-only items or the complete mixed-platform release blindly.
-3. Keep at most 4 items total. Prioritize new capabilities, then fixes to frequent/core flows, then visible UX improvements. Ask if the cutoff is ambiguous.
-4. If ZERO items survive, append one unique `{ version, reason }` entry to `SILENT_IOS_RELEASES`. The reason must concretely identify why the approved notes did not meet the iOS dialog threshold; reject an empty reason. State: "Pas de What's New iOS pour cette version."
-5. Otherwise prepend an iOS projection with the same `version`/`iosVersion`/`date` as Step 5b and `platforms: ['ios']`, omit `githubUrl`, set canonical French `changes.features` and `changes.fixes` to the curated iOS items, set `changes.technical` to `[]`, and add the exact EN/DE/IT equivalents under `translations`. For Android, independently select 1–4 relevant approved notes with their exact translations, keep `version`/`date`, use `platforms: ['android']` and omit `iosVersion`. Omit the Android entry if nothing qualifies. Do not remove meaningful iOS notes merely to create one common projection.
-6. Before writing, require the current version/platform pair to be absent from `RELEASES`. At most one projection may target each platform for a product version. An iOS projection and `SILENT_IOS_RELEASES` may never overlap; an Android projection may coexist with iOS silence. Preserve historical entries unchanged.
-7. Write back using the available file-editing tool, matching the existing TypeScript formatting.
-
-Never invent a generic stability or security item to fill the dialog. A marketing release with no meaningful user-facing note must produce no dialog; `SILENT_IOS_RELEASES` records that decision without adding anything to the feed.
+1. Read the curation rules in [references/ios-release.md](references/ios-release.md).
+2. **iOS**, only when `IOS_MARKETING_VERSION` is set (a build-only release does not change the version iOS clients compare): among the approved "Nouveautés" and "Corrections" scoped to `ios` in Step 5, keep those that meet the user-value threshold, at most 4. Prioritize new capabilities, then fixes to frequent/core flows, then visible UX improvements. Ask if the cutoff is ambiguous. Add `"ios"` to their `inApp`.
+3. If ZERO items survive, add `"iosSilence": "…"` next to `iosVersion`, with the concrete reason why the approved notes did not meet the threshold. State: "Pas de What's New iOS pour cette version." Never invent a generic stability or security item to fill the dialog.
+4. **Android**, independently: add `"android"` to the `inApp` of 1–4 relevant approved notes, or to none if nothing qualifies. Android compares the product version, so it needs no iOS version. The two phones may show different notes.
+5. Never put `inApp` on a translation (it follows the French item at the same index) or on a `technical` item. Preserve historical entries unchanged.
 
 Record exactly one iOS release mode for Step 7:
 
 - `skip` when `SKIP_WHATS_NEW=true`
 - `build` when the approved decision changes only the build number
-- `projection` when a curated backend entry was added
-- `silent` when the marketing version changed with one motivated `SILENT_IOS_RELEASES` entry and no projection
-
-For `projection`, `build`, and `skip`, the current product version must be absent from `SILENT_IOS_RELEASES`.
+- `notes` when the marketing version changed and at least one item carries `"ios"`
+- `silent` when the marketing version changed with an `iosSilence` reason
 
 ### Step 5c: Update webapp "What's New" toast
 
 Every product version must choose exactly one webapp mode in `frontend/projects/webapp/src/app/layout/whats-new/whats-new-releases.ts`:
 
-- `toast`: update `LATEST_RELEASE` to the exact product version and keep that version out of `SKIPPED_RELEASES`;
-- `silent`: leave `LATEST_RELEASE` unchanged and append the exact product version plus a concrete, non-empty reason to `SKIPPED_RELEASES`.
+- `toast`: update `LATEST_RELEASE` to the exact product version and set `SILENT_RELEASE` to `null`;
+- `silent`: leave `LATEST_RELEASE` unchanged and replace `SILENT_RELEASE` with the exact product version plus a concrete, non-empty reason.
 
 Use `silent` when `SKIP_WHATS_NEW=true` (set by `--skip-whats-new`, an equivalent phrase, or a technical-only signal). Record why the approved release is intentionally quiet; do not merely leave the file untouched.
 
@@ -388,13 +380,13 @@ For `toast` mode:
 1. Read the file.
 2. Filter the approved "Nouveautés" and "Corrections" entries to keep only webapp-relevant items.
 3. Replace `LATEST_RELEASE` with the exact Step 4 version and filtered entries.
-4. Verify that version is absent from `SKIPPED_RELEASES`.
+4. Set `SILENT_RELEASE` to `null`.
 
 For `silent` mode:
 
 1. Keep `LATEST_RELEASE` unchanged.
-2. Append one unique `{ version, reason }` entry for the exact Step 4 version.
-3. Reject an empty reason, a duplicate, or a version equal to `LATEST_RELEASE.version`.
+2. Replace `SILENT_RELEASE` with `{ version, reason }` for the exact Step 4 version.
+3. Reject an empty reason or a version equal to `LATEST_RELEASE.version`.
 
 **Template:**
 
@@ -409,12 +401,11 @@ export const LATEST_RELEASE: WhatsNewRelease = {
   },
 };
 
-export const SKIPPED_RELEASES: readonly SkippedWhatsNewRelease[] = [
-  {
-    version: "X.Y.Z",
-    reason: "Raison concrète approuvée pour cette release silencieuse",
-  },
-];
+// `null` in toast mode
+export const SILENT_RELEASE: SilentWhatsNewRelease | null = {
+  version: "X.Y.Z",
+  reason: "Raison concrète approuvée pour cette release silencieuse",
+};
 ```
 
 **Scope rules — webapp users only:**
@@ -429,7 +420,7 @@ export const SKIPPED_RELEASES: readonly SkippedWhatsNewRelease[] = [
 - `version`: Same as Step 4 (without `v` prefix) — must match the bumped `package.json` version so `buildInfo.version === LATEST_RELEASE.version`
 - `features`: Short titles only, no descriptions — max ~50 chars per line
 - Max 3-4 features to keep the toast concise
-- Keep the existing release types and `SKIPPED_RELEASES` history unchanged except for the current version's explicit decision
+- Keep the existing types; `SILENT_RELEASE` holds only the current version, git keeps the earlier reasons
 
 ### Step 5d: Prepare the approved App Store contract
 
@@ -479,26 +470,19 @@ Execute ONLY after user confirms.
    git switch -c "release/vX.Y.Z"
    ```
 
-1. **Bump root product version** in root `package.json` — use the available file-editing tool to replace the `"version"` field with the target version computed in Step 4.
-
-2. **Bump all JS/TS sub-packages via Changesets fixed mode** — this is NOT optional and NOT conditional on which packages were touched. Fixed mode keeps all five npm packages in lockstep with root, including the private Android workspace. See [references/jsts-release.md](references/jsts-release.md) for the exact procedure (create one changeset file at the right bump level, then `pnpm changeset version`).
-
-3. **Sync the Expo manifest and sanity-check the lockstep** — after Step 6.2, copy the approved target version into `android/app.json`. All seven product-version fields MUST then match:
+1. **Bump the seven product version fields** to the target computed in Step 4, always all of them, whichever packages changed. The test fails when one is missed:
 
    ```bash
-   grep -H '"version"' package.json frontend/package.json landing/package.json backend-nest/package.json shared/package.json android/package.json android/app.json
+   VERSION=X.Y.Z
+   perl -pi -e "s/\"version\": \"[^\"]+\"/\"version\": \"$VERSION\"/" \
+     package.json {frontend,landing,backend-nest,shared,android}/package.json android/app.json
+   git diff --stat
+   pnpm test:ci-security
    ```
 
-   **If they don't match, recover before continuing:**
-   - **Diagnosis A — bump level mismatch.** Most common. The root was bumped to (say) `0.34.0` but the changeset said `patch`, so sub-packages went to `0.33.2`. Fix: re-edit root `package.json` to match what fixed mode produced (the five sub-package versions are the ground truth here, since they reflect the actual bump level in the changeset file). OR fix the changeset bump level and re-run `pnpm changeset version` — but only if the changeset hasn't been consumed yet.
-   - **Diagnosis B — `.changeset/config.json` lost its `fixed` group.** Rare, but possible if someone reset the file. Symptom: only ONE sub-package bumped. Fix: restore the `fixed` array (see `references/jsts-release.md`), reset all sub-package versions to match root manually, re-run.
-   - **Diagnosis C — packages were already drifted before the run.** Symptom: bump amounts look right but starting points were different. Fix: align all sub-packages to root's pre-bump version, then re-run from Step 6.1.
+2. **iOS** (only if `ios/**` files changed): Apply the decision approved in Step 5 using [references/ios-release.md](references/ios-release.md). After the command, verify the resulting `MARKETING_VERSION` equals `IOS_MARKETING_VERSION` when that value is set. The iOS version is independent of the product version.
 
-   In all three cases, end with a fresh sanity check and only continue when all seven version fields match.
-
-4. **iOS** (only if `ios/**` files changed): Apply the decision approved in Step 5 using [references/ios-release.md](references/ios-release.md). After the command, verify the resulting `MARKETING_VERSION` equals `IOS_MARKETING_VERSION` when that value is set. iOS is intentionally NOT in the Changesets fixed group — Changesets only sees npm packages.
-
-5. **App Store contract** (only for a new iOS marketing version): write the exact approved Step 5d object to `ios/app-store-release.json`, then validate it:
+3. **App Store contract** (only for a new iOS marketing version): write the exact approved Step 5d object to `ios/app-store-release.json`, then validate it:
 
    ```bash
    node .github/scripts/validate-app-store-release.mjs \
@@ -508,7 +492,7 @@ Execute ONLY after user confirms.
      --build-number N
    ```
 
-6. **GitHub Release manifest** (every release): write the exact approved French GitHub notes to `.release/manifest.json`, then validate it:
+4. **GitHub Release manifest** (every release): write the exact approved French GitHub notes to `.release/manifest.json`, then validate it:
 
    ```bash
    mkdir -p .release
@@ -519,7 +503,7 @@ Execute ONLY after user confirms.
      --file .release/manifest.json --product-version X.Y.Z
    ```
 
-7. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
+5. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
 
 ### Step 7: Quality check
 
@@ -527,7 +511,7 @@ Run the checked-in What's New contracts from the repository root for every relea
 
 ```bash
 pnpm build:shared
-(cd backend-nest && bun test src/modules/whats-new/domain/releases-data.parity.spec.ts)
+(cd backend-nest && bun test src/modules/whats-new)
 (cd landing && pnpm exec tsx --test data/releases.test.ts)
 (cd frontend && pnpm test \
   --include 'projects/webapp/src/app/layout/whats-new/whats-new-releases.spec.ts' \
@@ -543,7 +527,7 @@ Validate the exact cross-platform outcome from the repository root for every rel
 bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z none
 
 # New marketing version with curated iOS notes
-bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z projection A.B.C
+bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z notes A.B.C
 
 # New marketing version without a relevant dialog
 bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z silent A.B.C
@@ -555,7 +539,7 @@ bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z build A.B
 bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z skip
 ```
 
-Use `none` when iOS did not change; otherwise use exactly one mode from the decision table in [references/ios-release.md](references/ios-release.md). The validator checks locale completeness, projection parity, scopes, item limits, and explicit silent modes across landing, webapp, and iOS. Stop on any validation error; do not convert it into a warning.
+Use `none` when iOS did not change; otherwise use exactly one mode from the decision table in [references/ios-release.md](references/ios-release.md). The validator checks the chosen mode across landing, webapp, and iOS; the landing and webapp tests above check locale completeness, the `inApp` phones, the four-note limit and that every iOS version has notes or a silence. Stop on any validation error; do not convert it into a warning.
 
 ```bash
 pnpm quality
@@ -565,25 +549,17 @@ Fix issues before proceeding.
 
 ### Step 8: Stage release files
 
-Stage only release files. Under fixed mode, **all five sub-packages always change** even when only one was named in the changeset, so always stage all of them:
+Stage only release files. All seven version files always change, so always stage all of them:
 
 ```bash
-# Always: root + all five sub-package versions and changelogs (fixed mode bumped them all)
+# Always: the notes and the seven version files
 git add \
   .release/manifest.json \
-  package.json \
-  frontend/package.json frontend/CHANGELOG.md \
-  landing/package.json landing/CHANGELOG.md \
-  backend-nest/package.json backend-nest/CHANGELOG.md \
-  shared/package.json shared/CHANGELOG.md \
-  android/package.json android/app.json android/CHANGELOG.md \
-  .changeset/
+  package.json {frontend,landing,backend-nest,shared,android}/package.json \
+  android/app.json
 
 # Only if Step 5b was NOT skipped (i.e. SKIP_WHATS_NEW=false):
 git add landing/data/releases.json
-
-# Only if Step 5b-bis produced an iOS projection or explicit silence:
-git add backend-nest/src/modules/whats-new/domain/releases-data.ts
 
 # Step 5c always records either the toast or the intentional silent release:
 git add frontend/projects/webapp/src/app/layout/whats-new/whats-new-releases.ts
@@ -594,16 +570,13 @@ git add ios/project.yml
 # Only if a new iOS marketing version is approved:
 git add ios/app-store-release.json
 
-# Only if Step 6.7 regenerated the Play Store screenshots:
+# Only if Step 6.5 regenerated the Play Store screenshots:
 git add android/fastlane/metadata/android/
 ```
 
-Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot, an untracked file `git add .changeset/` accidentally picked up), unstage it before continuing — release commits should be 100% mechanical.
+Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot), unstage it before continuing — release commits should be 100% mechanical.
 
-**Notes:**
-
-- `ios/Pulpe.xcodeproj/` is gitignored (regenerated by xcodegen). Do NOT try to stage it.
-- Per-package `CHANGELOG.md` files all get new entries even for packages whose code didn't change — that's expected under fixed mode (see `references/jsts-release.md`).
+`ios/Pulpe.xcodeproj/` is gitignored (regenerated by xcodegen). Do NOT try to stage it.
 
 ### Step 9: Commit once and start the automatic release
 
@@ -618,7 +591,7 @@ The Step 5 approval already authorized this handoff. Do not ask again.
    test "$(git branch --show-current)" = "$BRANCH"
    git fetch origin main production --tags
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-   node .github/scripts/check-release-lineage.mjs "$(git rev-parse origin/production)" "$(git rev-parse HEAD)"
+   git merge-base --is-ancestor origin/production HEAD
    test -z "$(git tag -l "v${VERSION}")"
    test -z "$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
    git commit -m "chore(release): v${VERSION}"
@@ -656,11 +629,11 @@ The Step 5 approval already authorized this handoff. Do not ask again.
 
    Verify the head still equals `RELEASE_SHA` and auto-merge is enabled (or the PR already merged that exact head). Do not use `--admin`, change the approved head or bypass CI. A changed base that invalidates the one-commit topology stops production.
 
-4. Follow the single `main`-push Actions run named `✅ Staging Ready (shadow)`: staging → production → GitHub publication → optional iOS App Review with `AFTER_APPROVAL`. Other runs on the same merge commit (CodeQL `Push on main`, Dependabot updates) say nothing about the release. Merge nothing else into `main` while the release PR is open: a moved base breaks the one-commit topology and stops the release. There is no routine dispatch or second approval. Exact SHA/notes checks remain at mutation boundaries. See [deployment operations](../../../../docs/DEPLOYMENT.md#release-process) for setup, concurrency and failure handling.
+4. Follow the single `main`-push Actions run named `✅ Staging Ready (shadow)`: staging → production → GitHub publication → optional iOS App Review with `AFTER_APPROVAL`. Other runs on the same merge commit (CodeQL `Push on main`, Dependabot updates) say nothing about the release. Merge nothing else into `main` while the release PR is open: a moved base breaks the one-commit topology and stops the release. There is no routine dispatch or second approval. Exact SHA/notes checks remain at mutation boundaries. See [deployment operations](../../../docs/DEPLOYMENT.md#release-process) for setup, concurrency and failure handling.
 
 5. Read back production SHA, provider identities, annotated tag, exact GitHub notes and—when included—the iOS build and App Review state. Any ambiguity stops automatic mutation; do not rerun upload/submission or invent a replacement build. A failed run is not a completed release.
 
-6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track, with the phone screenshots of Step 6.7 (it stops before the build if they show another version); the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
+6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track, with the phone screenshots of Step 6.5 (it stops before the build if they show another version); the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
 
    ```bash
    set -euo pipefail
@@ -696,3 +669,5 @@ If `landing/data/releases.json` changes for an already tagged version:
 3. Explain that no automated parity test covers this surface.
 4. Ask for explicit approval of that edit.
 5. Only after approval, run `gh release edit "vX.Y.Z" --notes "…"`.
+
+An edit to an `inApp` item also changes what the phone apps show, from the next backend deployment.

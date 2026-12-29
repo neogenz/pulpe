@@ -1,5 +1,4 @@
-import type { NetWorth } from 'pulpe-shared';
-import { debtGroups, ownGroups } from './net-worth-groups';
+import { debtGroups, type NetWorth, ownGroups } from 'pulpe-shared';
 
 export type SankeyNodeKind =
   | 'category'

@@ -8,12 +8,15 @@ import {
 } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { API_ERROR_CODES } from 'pulpe-shared';
 import { type Observable, throwError, from, switchMap, catchError } from 'rxjs';
-import { AuthSessionService, type SignOutSource } from './auth-session.service';
+import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { ROUTES } from '../routing/routes-constants';
-import { AUTH_ERROR_KEYS } from './auth-constants';
+import { AUTH_ERROR_KEYS, SIGNED_OUT_REASON_KEYS } from './auth-constants';
+import { OPEN_LOGIN_PAGE } from './open-login-page';
 
 interface InterceptorContext {
   readonly req: HttpRequest<unknown>;
@@ -22,6 +25,7 @@ interface InterceptorContext {
   readonly authStore: AuthStore;
   readonly router: Router;
   readonly transloco: TranslocoService;
+  readonly openLoginPage: (queryParams: Record<string, string>) => void;
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
@@ -30,6 +34,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const applicationConfig = inject(ApplicationConfiguration);
   const router = inject(Router);
   const transloco = inject(TranslocoService);
+  const openLoginPage = inject(OPEN_LOGIN_PAGE);
 
   if (!shouldInterceptRequest(req.url, applicationConfig.backendApiUrl())) {
     return next(req);
@@ -42,6 +47,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     authStore,
     router,
     transloco,
+    openLoginPage,
   };
 
   return next(addAuthToken(req, authStore)).pipe(
@@ -51,7 +57,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
 function shouldInterceptRequest(url: string, backendApiUrl: string): boolean {
   if (!backendApiUrl) return false;
-  if (url.includes('/config.json')) return false;
   return url.startsWith(backendApiUrl);
 }
 
@@ -72,32 +77,22 @@ function handleAuthError(
 ): Observable<HttpEvent<unknown>> {
   if (error.status === 401 && ctx.authStore.isAuthenticated()) {
     return from(ctx.session.refreshSession()).pipe(
-      catchError(() =>
-        signOutAndRedirect(
-          ctx,
-          AUTH_ERROR_KEYS.REFRESH_FAILED,
-          'refresh_failed',
-        ),
+      catchError((error: unknown) =>
+        isAuthRetryableFetchError(error)
+          ? throwError(() => error)
+          : signOutAndOpenLogin(ctx, 'refresh_failed'),
       ),
       switchMap((refreshed) =>
         refreshed
           ? ctx.next(addAuthToken(ctx.req, ctx.authStore))
-          : signOutAndRedirect(
-              ctx,
-              AUTH_ERROR_KEYS.SESSION_EXPIRED,
-              'session_expired',
-            ),
+          : signOutAndOpenLogin(ctx, 'session_expired'),
       ),
     );
   }
 
-  // A 401 with nothing left to refresh: this tab is already signed out, which
-  // is what a global signOut from a sibling tab leaves behind. It used to fall
-  // through to the feature, so the app went on rendering its shell around an
-  // error card that blamed the network and offered a retry that could only 401
-  // again — a dead end the user could not leave. No signOut call here: the
-  // session is already gone, and this app signs out with global scope, which
-  // would revoke the phone's session too.
+  // A 401 with nothing left to refresh: this tab is already signed out. Left to
+  // the feature, it would end as an error card that blames the network and a
+  // retry that can only 401 again.
   if (error.status === 401) {
     ctx.router.navigate(['/', ROUTES.LOGIN]);
     return throwError(() => error);
@@ -105,7 +100,7 @@ function handleAuthError(
 
   if (
     error.status === 403 &&
-    error.error?.code === 'ERR_AUTH_CLIENT_KEY_MISSING'
+    error.error?.code === API_ERROR_CODES.AUTH_CLIENT_KEY_MISSING
   ) {
     if (
       ctx.router.url.includes(ROUTES.ENTER_VAULT_CODE) ||
@@ -122,28 +117,25 @@ function handleAuthError(
 
   if (
     error.status === 403 &&
-    (error.error?.code === 'ERR_USER_ACCOUNT_BLOCKED' ||
-      error.error?.error === 'ERR_USER_ACCOUNT_BLOCKED')
+    error.error?.code === API_ERROR_CODES.USER_ACCOUNT_BLOCKED
   ) {
-    return signOutAndRedirect(
-      ctx,
-      AUTH_ERROR_KEYS.ACCOUNT_BLOCKED,
-      'account_blocked',
-    );
+    return signOutAndOpenLogin(ctx, 'account_blocked');
   }
 
   return throwError(() => error);
 }
 
-function signOutAndRedirect(
+function signOutAndOpenLogin(
   ctx: InterceptorContext,
-  errorKey: string,
-  source: SignOutSource,
+  reason: keyof typeof SIGNED_OUT_REASON_KEYS,
 ): Observable<never> {
-  return from(ctx.session.signOut(source)).pipe(
-    switchMap(() => from(ctx.router.navigate(['/', ROUTES.LOGIN]))),
-    switchMap(() =>
-      throwError(() => new Error(ctx.transloco.translate(errorKey))),
-    ),
+  return from(ctx.session.signOut(reason)).pipe(
+    switchMap(() => {
+      ctx.openLoginPage({ reason });
+      return throwError(
+        () =>
+          new Error(ctx.transloco.translate(SIGNED_OUT_REASON_KEYS[reason])),
+      );
+    }),
   );
 }

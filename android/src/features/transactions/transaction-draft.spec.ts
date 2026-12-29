@@ -4,6 +4,8 @@ import {
   type Transaction,
 } from "pulpe-shared";
 
+import { movement } from "@/core/testing/movement";
+
 import { convertMovementAmount } from "./movement-conversion";
 import {
   buildTransactionPayload,
@@ -156,22 +158,17 @@ describe("draftHint", () => {
   });
 });
 
-function transaction(overrides: Partial<Transaction> = {}): Transaction {
-  return {
+const transaction = (overrides: Partial<Transaction> = {}) =>
+  movement({
     id: "5c2d3e4f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
     budgetId: "3f1c1c6e-1f4e-4c0a-9f2e-2b7c8d9e0a11",
-    budgetLineId: null,
     name: "Courses",
     amount: 42.5,
-    kind: "expense",
     transactionDate: "2026-08-09T14:30:05.250Z",
-    tagIds: [],
-    createdAt: "2026-08-09T14:30:05.250Z",
-    updatedAt: "2026-08-09T14:30:05.250Z",
     checkedAt: "2026-08-09T14:30:05.250Z",
+    tagIds: [],
     ...overrides,
-  };
-}
+  });
 
 describe("buildTransactionUpdate on a movement typed in another currency", () => {
   const foreignRow = () =>
@@ -281,7 +278,7 @@ describe("buildTransactionUpdate", () => {
   });
 });
 
-describe("buildTransactionUpdate counterpart (PUL-396)", () => {
+describe("buildTransactionUpdate counterpart", () => {
   const pillar = "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d1c";
   const brokerage = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 
@@ -422,7 +419,7 @@ describe("buildTransactionRestore", () => {
     ).toHaveProperty("accountId", "acc-1");
   });
 
-  it("states no account with the flag off (CA2)", () => {
+  it("states no account with the flag off", () => {
     expect(
       buildTransactionRestore(transaction({ accountId: "acc-1" }), false),
     ).not.toHaveProperty("accountId");

@@ -1,7 +1,7 @@
 # CLAUDE.md - Frontend
 
-Angular 22+, standalone, OnPush, Signals. Tailwind v4 + Material 22. Vitest + Playwright.
-Data access goes through `ngx-ziflux` — `cachedResource()` / `cachedMutation()` over `ApiClient`.
+Angular 22+, standalone, Signals. OnPush is the default: never write `changeDetection`, never use `Eager`. Tailwind v4 + Material 22. Vitest + Playwright.
+Data access goes through `ngx-ziflux` — `cachedResource()` over `ApiClient`; a write is an async store method that throws.
 
 Use the Angular CLI MCP when available for Angular artifacts.
 
@@ -25,9 +25,9 @@ pnpm run test       # ng test — AOT-compiled, Vitest runner (test:watch for wa
 See `.claude/rules/07-quality-assurance/testing-vitest.md`
 
 - `data-testid`: kebab-case ending in the element's role (`-button`, `-input`, `-page`, `-dialog`). Prefix with the feature only where the role alone would collide — most ids are two segments (`close-button`, `email-input`).
-- Use `createMockDataCache()` for cache mocks — never hand-roll a `DataCache` double.
+- Run specs on the real `MoneyCache`, never a `DataCache` double.
 
 ## Critical Rules
 
-- **ALWAYS** `#fieldName` for private — **EXCEPT** `viewChild`/`viewChildren`/`contentChild`/`contentChildren`/`input`/`output`/`model` (NG1053: use `private`/`protected` instead, never `#`)
+- **ALWAYS** `#fieldName` for private — **EXCEPT** `viewChild`/`viewChildren`/`contentChild`/`contentChildren`/`input`/`output`/`model` (NG1053: never `#`; a query takes `private`/`protected`, an input or output stays public)
 - **BEFORE** creating: check `ui/` or `pattern/` first

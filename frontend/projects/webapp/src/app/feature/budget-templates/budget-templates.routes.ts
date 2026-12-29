@@ -2,7 +2,7 @@ import { type Routes } from '@angular/router';
 import { PAGE_TITLES } from '@core/routing';
 import { BudgetTemplatesStore } from './services/budget-templates-store';
 
-export const budgetTemplatesRoutes: Routes = [
+export default [
   {
     path: '',
     providers: [BudgetTemplatesStore],
@@ -26,6 +26,4 @@ export const budgetTemplatesRoutes: Routes = [
       },
     ],
   },
-];
-
-export default budgetTemplatesRoutes;
+] satisfies Routes;

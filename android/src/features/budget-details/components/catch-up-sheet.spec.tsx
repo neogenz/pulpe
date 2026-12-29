@@ -1,7 +1,10 @@
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import type { BudgetLine } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
+
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 
 import { CatchUpSheet } from "./catch-up-sheet";
 
@@ -18,36 +21,13 @@ jest.mock("../budget-line-mutations", () => ({
   useUpdateBudgetLine: () => ({ mutateAsync: mockUpdate }),
 }));
 
-function line(id: string, amount: number, kind = "expense"): BudgetLine {
-  return {
-    id,
-    budgetId: "b",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: id,
-    amount,
-    kind,
-    recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-11-01T00:00:00.000Z",
-    updatedAt: "2026-11-01T00:00:00.000Z",
-  } as BudgetLine;
-}
+const line = (
+  id: string,
+  amount: number,
+  kind: BudgetLine["kind"] = "expense",
+) => budgetLine({ id, budgetId: "b", name: id, amount, kind });
 
-const spent = {
-  id: "t",
-  budgetId: "b",
-  budgetLineId: "courses",
-  name: "t",
-  amount: 364.2,
-  kind: "expense",
-  transactionDate: "2026-11-05T10:00:00.000Z",
-  checkedAt: null,
-  createdAt: "2026-11-05T10:00:00.000Z",
-  updatedAt: "2026-11-05T10:00:00.000Z",
-} as Transaction;
+const spent = movement({ budgetLineId: "courses", amount: 364.2 });
 
 const ledger = {
   lines: [
@@ -136,7 +116,7 @@ it("exposes the chosen forecast as selected, then locked once a write failed", a
   expect(view.getByText("loisirs")).toBeDisabled();
 });
 
-it("PUL-409 keeps the disponible at its title's size, the title only naming it", async () => {
+it("keeps the disponible at its title's size, the title only naming it", async () => {
   const { view } = await open();
 
   const sizeOf = (text: string | RegExp) =>

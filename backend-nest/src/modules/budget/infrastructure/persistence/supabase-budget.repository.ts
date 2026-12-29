@@ -1,12 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { ZodError } from 'zod';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
+import { queryFailed } from '@common/exceptions/query-failed';
+import { requireRow } from '@common/exceptions/require-row';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
-import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
+import {
+  fetchAllPages,
+  fetchRowsByParentIds,
+  POSTGREST_PAGE_SIZE,
+} from '@common/utils/postgrest-pagination';
+import { toBudgetLine, toTransaction } from '@common/utils/row-decoders';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
@@ -15,78 +21,66 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import {
-  BudgetFormulas,
-  getBudgetPeriodForDate,
-  movementSide,
-  parseIsoDateLocal,
+  addMonths,
   periodIndex,
+  savingsGoalPeriods,
   separatedAccountIds,
+  splitBySide,
   type BudgetPeriod,
-  type TransactionKind,
 } from 'pulpe-shared';
 import type {
   Budget,
-  BudgetForRollover,
-  BudgetLineDecrypted,
   BudgetLineRow,
   BudgetRow,
-  BudgetUpdatePatch,
   BudgetWithRelations,
-  TransactionDecrypted,
   TransactionRow,
-  BudgetAggregates,
+  GenerateBudgetsAtomicallyResult,
+  MaterializedBudgetPeriod,
+  MonthFilter,
+  MonthMovements,
 } from '../../domain/budget.entity';
 import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-  GenerateBudgetsAtomicallyResult,
-} from '../../domain/ports/budget-repository.port';
-import { computeTargetMonths } from '../../domain/budget.formulas';
-import type { HistoryMonth } from '../../domain/drift-history';
+  HistoryLine,
+  HistoryTransaction,
+} from '../../domain/drift-history';
 import type { BudgetDeletionLinkRows } from '../../domain/budget-deletion';
-import type {
-  MaterializedBudgetPeriod,
-  SavingsGoalHorizonPort,
-} from '../../domain/ports/savings-goal-horizon.port';
 import {
-  extractGeneratedBudgetIds,
-  validateCreateBudgetResponse,
-  validateCreateBudgetsResponse,
-  validateGenerateBudgetsResponse,
+  createBudgetsFromTemplateResponseSchema,
+  createMissingBudgetsFromTemplateResponseSchema,
+  extractCreatedBudgetIds,
 } from '../../schemas/rpc-responses.schema';
 
-export type { BudgetAggregates };
+// An account of 4 800 movements has 5 pages: read one after another, the budget
+// list and the month details wait 5 times.
+const PAGES_AT_ONCE = 4;
 
-/** Embedded junction rows so budget details reads map to tagIds (PUL-18). */
-type BudgetLineRowWithTags = BudgetLineRow & {
-  budget_line_tag?: { tag_id: string }[];
-};
-type TransactionRowWithTags = TransactionRow & {
-  transaction_tag?: { tag_id: string }[];
-};
+const INVALID_RPC_RESULT = { reason: 'Invalid result structure from RPC' };
 
-// Read one after another, the 5 pages of an account of 4 800 movements took
-// longer than one read per month.
-const RECALC_PAGES_AT_ONCE = 4;
+interface ReadContext {
+  errorDef: ErrorDefinition;
+  operation: string;
+}
 
-interface RecalcRows {
-  budgetLines: Pick<
-    BudgetLineRow,
-    'id' | 'budget_id' | 'kind' | 'amount' | 'account_id'
-  >[];
-  transactions: Pick<
-    TransactionRow,
-    'budget_id' | 'kind' | 'amount' | 'budget_line_id' | 'account_id'
-  >[];
-  accounts: readonly NamedSideAccount[];
+type LinesAndTransactions = Pick<
+  BudgetWithRelations,
+  'budgetLines' | 'transactions'
+>;
+
+type EncryptedAmount<T> = Omit<T, 'amount'> & { amount: string | null };
+
+/** A query on the months with one of their tables embedded as `rows`. */
+interface MonthRowsQuery<T> extends PromiseLike<{
+  data: { id: string; rows: T[] }[] | null;
+  error: unknown;
+}> {
+  order(column: string, options: { referencedTable: string }): this;
+  range(from: number, to: number, options: { referencedTable: string }): this;
 }
 
 @Injectable()
-export class SupabaseBudgetRepository
-  implements BudgetRepositoryPort, SavingsGoalHorizonPort
-{
+export class SupabaseBudgetRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
@@ -101,194 +95,46 @@ export class SupabaseBudgetRepository
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'hasBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'hasBudgets',
+      });
     }
 
     return data !== null;
   }
 
-  async fetchAllBudgets(): Promise<Budget[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .order('year', { ascending: false })
-      .order('month', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
+  /** The months of the session user, newest first. */
+  async fetchBudgets(filter: MonthFilter = {}): Promise<Budget[]> {
+    const rows = await this.#readMonths(
+      filter,
+      (months) => this.#selectMonths('*', months),
+      {
+        errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+        operation: 'fetchBudgets',
+      },
+    );
+    if (rows.length === 0) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
-  async fetchBudgetsWithFilters(filters: {
-    limit?: number;
-    offset?: number;
-    year?: number;
-  }): Promise<Budget[]> {
-    const supabase = this.supabaseProvider.client;
-    let query = supabase
-      .from('monthly_budget')
-      .select('*')
-      .order('year', { ascending: false })
-      .order('month', { ascending: false });
-
-    if (filters.year) query = query.eq('year', filters.year);
-    if (filters.limit !== undefined) {
-      const offset = filters.offset ?? 0;
-      query = query.range(offset, offset + filters.limit - 1);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgetsSparse',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
-  async fetchAllBudgetsForExport(): Promise<Budget[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .order('year', { ascending: true })
-      .order('month', { ascending: true });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'exportAllBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
+    return rows.map((row) => this.toEntity(row, dek));
   }
 
   async fetchBudgetById(id: string, userId: string): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const answer = await this.supabaseProvider.client
       .from('monthly_budget')
       .select('*')
       .eq('id', id)
       // Explicit ownership filter on top of RLS — defense-in-depth + optimizer
       // hint (see .claude/rules/.../supabase.md).
       .eq('user_id', userId)
-      .single();
-
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'getBudget',
-        userId,
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
+      .maybeSingle();
+    const row = requireRow(answer, id, {
+      failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+      operation: 'getBudget',
+    });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
-  }
-
-  async fetchBudgetUserId(id: string): Promise<string> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('user_id')
-      .eq('id', id)
-      .single();
-
-    if (error || !data?.user_id) {
-      throw this.budgetReadError(error, id, {
-        operation: 'fetchBudgetUserId',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    return data.user_id;
-  }
-
-  async validateBudgetExists(id: string): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'getBudgetWithDetails',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
-  }
-
-  async updateBudget(id: string, patch: BudgetUpdatePatch): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const updateRow = this.toUpdateRow(patch);
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .update(updateRow)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'updateBudgetInDb',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
+    return this.toEntity(row, dek);
   }
 
   async deleteBudget(id: string): Promise<void> {
@@ -299,13 +145,9 @@ export class SupabaseBudgetRepository
       .eq('id', id);
 
     if (error) {
-      // Deletes never return PGRST116 (no `.single()`), so any error here is an
-      // infra failure — budgetReadError routes it to BUDGET_FETCH_FAILED, never
-      // a lying 404. Deleting an absent row is a no-op success (0 rows, no error).
-      throw this.budgetReadError(error, id, {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
         operation: 'deleteBudget',
         entityId: id,
-        entityType: 'budget',
       });
     }
   }
@@ -319,10 +161,11 @@ export class SupabaseBudgetRepository
     return !error;
   }
 
+  /** `periodIndex` → budget id, for those of `targetMonths` that have a budget. */
   async getExistingPeriods(
     userId: string,
-    targetMonths: { month: number; year: number }[],
-  ): Promise<Map<string, string>> {
+    targetMonths: BudgetPeriod[],
+  ): Promise<Map<number, string>> {
     if (targetMonths.length === 0) return new Map();
 
     const supabase = this.supabaseProvider.client;
@@ -337,118 +180,103 @@ export class SupabaseBudgetRepository
       .or(periodFilters);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'getExistingPeriods',
-          entityType: 'budget',
-        },
-        { cause: error },
-      );
-    }
-
-    // periodKey → budgetId, so callers needing the id (spread provisioning) skip
-    // a per-period follow-up query; existence-only callers use `.has()` as before.
-    return new Map(
-      (data ?? []).map(
-        (row: {
-          id: string;
-          month: number;
-          year: number;
-        }): [string, string] => [`${row.month}/${row.year}`, row.id],
-      ),
-    );
-  }
-
-  async fetchBudgetData(
-    budgetId: string,
-    sideAccounts?: readonly NamedSideAccount[],
-  ): Promise<BudgetWithRelations> {
-    const supabase = this.supabaseProvider.client;
-    const [budgetResult, budgetLines, transactions, accounts] =
-      await Promise.all([
-        supabase.from('monthly_budget').select('*').eq('id', budgetId).single(),
-        this.readPagedRows(
-          [budgetId],
-          (ids, from, to) =>
-            supabase
-              .from('budget_line')
-              .select('*, budget_line_tag(tag_id)')
-              .in('budget_id', ids)
-              // `created_at` alone does not order these. Instantiating a budget
-              // from a template inserts every line in one statement, so they share
-              // a timestamp to the microsecond and Postgres falls back to physical
-              // heap order — which an UPDATE moves. Checking a line therefore
-              // reshuffled the list around it, and undoing the check did not put
-              // the line back where it was. `id` is arbitrary; being stable is the
-              // whole job — and paging needs that total order to not skip a row.
-              .order('created_at', { ascending: false })
-              .order('id', { ascending: true })
-              .range(from, to),
-          {
-            errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-            operation: 'fetchBudgetLines',
-            entityType: 'budgetLines',
-          },
-        ),
-        this.readPagedRows(
-          [budgetId],
-          (ids, from, to) =>
-            supabase
-              .from('transaction')
-              .select('*, transaction_tag(tag_id)')
-              .in('budget_id', ids)
-              .order('transaction_date', { ascending: false })
-              .order('id', { ascending: true })
-              .range(from, to),
-          {
-            errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-            operation: 'fetchTransactions',
-            entityType: 'transactions',
-          },
-        ),
-        sideAccounts ?? this.fetchSideAccounts('fetchBudgetData'),
-      ]);
-
-    if (budgetResult.error || !budgetResult.data) {
-      throw this.budgetReadError(budgetResult.error, budgetId, {
-        operation: 'fetchBudget',
-        entityId: budgetId,
-        entityType: 'budget',
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'getExistingPeriods',
       });
     }
 
+    return new Map(data.map((row) => [periodIndex(row), row.id]));
+  }
+
+  async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
+    const supabase = this.supabaseProvider.client;
+    const [answer, movements, accounts] = await Promise.all([
+      supabase
+        .from('monthly_budget')
+        .select('*')
+        .eq('id', budgetId)
+        .maybeSingle(),
+      this.fetchLinesAndTransactions([budgetId]),
+      this.fetchSideAccounts('fetchBudgetData'),
+    ]);
+
+    const row = requireRow(answer, budgetId, {
+      failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+      operation: 'fetchBudget',
+    });
+
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budget: this.toEntity(budgetResult.data, dek),
-      budgetLines: budgetLines.map((row) =>
-        this.toBudgetLineDecrypted(row, dek),
-      ),
-      transactions: transactions.map((row) =>
-        this.toTransactionDecrypted(row, dek),
-      ),
+      budget: this.toEntity(row, dek),
+      ...movements,
       accounts,
     };
   }
 
+  /** Every prévision and movement of these budgets, both sides, newest first. */
+  async fetchLinesAndTransactions(
+    budgetIds: string[],
+  ): Promise<LinesAndTransactions> {
+    const supabase = this.supabaseProvider.client;
+    const [lines, transactions] = await Promise.all([
+      this.readPagedRows(
+        budgetIds,
+        (ids, from, to) =>
+          supabase
+            .from('budget_line')
+            .select('*, budget_line_tag(tag_id)')
+            .in('budget_id', ids)
+            // `created_at` alone does not order these. Instantiating a budget
+            // from a template inserts every line in one statement, so they share
+            // a timestamp to the microsecond and Postgres falls back to physical
+            // heap order — which an UPDATE moves. Checking a line therefore
+            // reshuffled the list around it, and undoing the check did not put
+            // the line back where it was. `id` is arbitrary; being stable is the
+            // whole job — and paging needs that total order to not skip a row.
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        {
+          errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+          operation: 'fetchBudgetLines',
+        },
+      ),
+      this.readPagedRows(
+        budgetIds,
+        (ids, from, to) =>
+          supabase
+            .from('transaction')
+            .select('*, transaction_tag(tag_id)')
+            .in('budget_id', ids)
+            .order('transaction_date', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        {
+          errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
+          operation: 'fetchTransactions',
+        },
+      ),
+    ]);
+    return this.#toLinesAndTransactions(lines, transactions);
+  }
+
+  /**
+   * The prévisions on `separatedIds` in these budgets, the reals attached to
+   * them, and the free movements on those accounts, decrypted.
+   */
   async fetchSeparatedMovements(
     budgetIds: string[],
     separatedIds: string[],
-  ): Promise<{
-    budgetLines: BudgetLineDecrypted[];
-    transactions: TransactionDecrypted[];
-  }> {
+  ): Promise<LinesAndTransactions> {
     const supabase = this.supabaseProvider.client;
     const lineContext = {
       errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
       operation: 'fetchSeparatedMovements',
-      entityType: 'budgetLines',
     };
     const movementContext = {
       ...lineContext,
       errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-      entityType: 'transactions',
     };
     const lines = await this.readPagedRows(
       budgetIds,
@@ -494,145 +322,188 @@ export class SupabaseBudgetRepository
       ),
     ]);
 
+    return this.#toLinesAndTransactions(lines, [...reals, ...freeMovements]);
+  }
+
+  async #toLinesAndTransactions(
+    lines: (BudgetLineRow & { budget_line_tag: { tag_id: string }[] })[],
+    transactions: (TransactionRow & {
+      transaction_tag: { tag_id: string }[];
+    })[],
+  ): Promise<LinesAndTransactions> {
+    if (lines.length + transactions.length === 0) {
+      return { budgetLines: [], transactions: [] };
+    }
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budgetLines: lines.map((row) => this.toBudgetLineDecrypted(row, dek)),
-      transactions: [...reals, ...freeMovements].map((row) =>
-        this.toTransactionDecrypted(row, dek),
+      budgetLines: lines.map((row) =>
+        toBudgetLine(this.encryption.decryptRowAmountFields(row, dek)),
+      ),
+      transactions: transactions.map((row) =>
+        toTransaction(this.encryption.decryptRowAmountFields(row, dek)),
       ),
     };
   }
 
-  async fetchBudgetDataForRecalc(
-    budgetId: string,
+  /**
+   * What counts in the totals of these months, by month id: the movements of a
+   * separated account are left out before anything is decrypted. An amount that
+   * cannot be decrypted counts 0 and is flagged, so a total computed from it is
+   * never stored.
+   */
+  async fetchMonthMovements(
+    filter: MonthFilter = {},
     sideAccounts?: readonly NamedSideAccount[],
-  ): Promise<BudgetDataForRecalc> {
-    const rows = await this.#fetchRecalcRows([budgetId], sideAccounts);
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.#toRecalcData(budgetId, rows, dek);
-  }
-
-  async fetchBudgetsDataForRecalc(
-    budgetIds: string[],
-  ): Promise<Map<string, BudgetDataForRecalc>> {
-    const dataByBudget = new Map<string, BudgetDataForRecalc>();
-    if (budgetIds.length === 0) return dataByBudget;
-
-    const { budgetLines, transactions, accounts } =
-      await this.#fetchRecalcRows(budgetIds);
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const linesByBudget = this.groupByBudgetId(budgetLines);
-    const transactionsByBudget = this.groupByBudgetId(transactions);
-
-    for (const budgetId of budgetIds) {
-      const rows = {
-        budgetLines: linesByBudget.get(budgetId) ?? [],
-        transactions: transactionsByBudget.get(budgetId) ?? [],
-        accounts,
-      };
-      try {
-        dataByBudget.set(budgetId, this.#toRecalcData(budgetId, rows, dek));
-      } catch (error) {
-        const isUndecryptable =
-          error instanceof BusinessException &&
-          error.code === ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED.code;
-        if (!isUndecryptable) throw error;
-      }
-    }
-    return dataByBudget;
-  }
-
-  async #fetchRecalcRows(
-    budgetIds: string[],
-    sideAccounts?: readonly NamedSideAccount[],
-  ): Promise<RecalcRows> {
-    const supabase = this.supabaseProvider.client;
-    // Paged like every other read of these two tables: this one persists the
-    // balance it computes, so a truncated page would not just display a wrong
-    // total, it would write one.
-    const [budgetLines, transactions, accounts] = await Promise.all([
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('budget_line')
-            .select('id, budget_id, kind, amount, account_id')
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
+  ): Promise<Map<string, MonthMovements>> {
+    if (filter.ids?.length === 0) return new Map();
+    const [linesByMonth, transactionsByMonth, accounts] = await Promise.all([
+      this.#readRowsByMonth(
+        filter,
+        (months) =>
+          this.#selectMonths(
+            'id, rows:budget_line!budget_line_budget_id_fkey(id, kind, amount, name, recurrence, accountId:account_id, checkedAt:checked_at, templateLineId:template_line_id)',
+            months,
+          ),
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-          operation: 'fetchBudgetDataForRecalc',
-          entityType: 'budgetLines',
+          operation: 'fetchMonthMovements',
         },
-        RECALC_PAGES_AT_ONCE,
       ),
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('transaction')
-            .select('budget_id, kind, amount, budget_line_id, account_id')
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
+      this.#readRowsByMonth(
+        filter,
+        (months) =>
+          this.#selectMonths(
+            'id, rows:transaction!transaction_budget_id_fkey(kind, amount, accountId:account_id, budgetLineId:budget_line_id, transactionDate:transaction_date)',
+            months,
+          ),
         {
           errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-          operation: 'fetchBudgetDataForRecalc',
-          entityType: 'transactions',
+          operation: 'fetchMonthMovements',
         },
-        RECALC_PAGES_AT_ONCE,
       ),
-      sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
+      sideAccounts ?? this.fetchSideAccounts('fetchMonthMovements'),
     ]);
-    return { budgetLines, transactions, accounts };
-  }
+    if (linesByMonth.size === 0) return new Map();
 
-  #toRecalcData(
-    budgetId: string,
-    rows: RecalcRows,
-    dek: Buffer,
-  ): BudgetDataForRecalc {
-    const { budgetLines, transactions } = this.#keepBudgetSide(
-      rows.budgetLines,
-      rows.transactions,
-      rows.accounts,
-    );
-    // Strict on purpose: recalculation persists its result, so an
-    // undecryptable ciphertext must abort the write instead of zeroing the
-    // total (fetchBudgetData keeps the fail-open display behavior).
-    const decryptStrict = (ciphertext: string | null): number => {
-      if (!ciphertext) return 0;
-      try {
-        return this.encryption.decryptAmount(ciphertext, dek);
-      } catch (error) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
-          { budgetId },
-          {
-            operation: 'recalc.decrypt',
-            entityId: budgetId,
-            entityType: 'budget',
-          },
-          { cause: error instanceof Error ? error : new Error(String(error)) },
+    const separatedIds = separatedAccountIds(accounts);
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return new Map(
+      [...linesByMonth].map(([budgetId, lines]) => {
+        const { budget } = splitBySide(
+          lines,
+          transactionsByMonth.get(budgetId) ?? [],
+          separatedIds,
         );
-      }
-    };
-
-    return {
-      budgetLines: budgetLines.map((row) => ({
-        id: row.id,
-        kind: row.kind,
-        amount: decryptStrict(row.amount),
-      })),
-      transactions: transactions.map((row) => ({
-        kind: row.kind,
-        amount: decryptStrict(row.amount),
-        budgetLineId: row.budget_line_id,
-      })),
-    };
+        return [budgetId, this.#decryptMovements(budget, dek)];
+      }),
+    );
   }
 
+  #decryptMovements(
+    budget: {
+      budgetLines: EncryptedAmount<HistoryLine>[];
+      transactions: EncryptedAmount<HistoryTransaction>[];
+    },
+    dek: Buffer,
+  ): MonthMovements {
+    let hasUnreadableAmount = false;
+    const decrypt = (ciphertext: string | null): number => {
+      if (!ciphertext) return 0;
+      const amount = this.encryption.tryDecryptAmount(ciphertext, dek, null);
+      if (amount === null) hasUnreadableAmount = true;
+      return amount ?? 0;
+    };
+    const budgetLines = budget.budgetLines.map((row) => ({
+      ...row,
+      amount: decrypt(row.amount),
+    }));
+    const transactions = budget.transactions.map((row) => ({
+      ...row,
+      amount: decrypt(row.amount),
+    }));
+    return { budgetLines, transactions, hasUnreadableAmount };
+  }
+
+  #selectMonths<const Columns extends string>(
+    columns: Columns,
+    { ids, year, limit, offset = 0 }: MonthFilter,
+  ) {
+    let query = this.supabaseProvider.client
+      .from('monthly_budget')
+      .select(columns)
+      // Explicit ownership filter on top of RLS, as in `fetchBudgetById`.
+      .eq('user_id', this.supabaseProvider.user.id)
+      .order('year', { ascending: false })
+      .order('month', { ascending: false });
+    if (ids) query = query.in('id', ids);
+    if (year) query = query.eq('year', year);
+    if (limit !== undefined) query = query.range(offset, offset + limit - 1);
+    return query;
+  }
+
+  /** One query, or one per chunk of ids. */
+  async #readMonths<T>(
+    filter: MonthFilter,
+    select: (
+      filter: MonthFilter,
+    ) => PromiseLike<{ data: T[] | null; error: unknown }>,
+    context: ReadContext,
+  ): Promise<T[]> {
+    try {
+      return await (filter.ids
+        ? fetchRowsByParentIds([...filter.ids], (ids) => select({ ids }))
+        : fetchAllPages(() => select(filter)));
+    } catch (error) {
+      throw queryFailed(context.errorDef, error, {
+        operation: context.operation,
+      });
+    }
+  }
+
+  /**
+   * The rows of a table embedded as `rows` in its months: one request where the
+   * flat table needs one page after another. PostgREST cuts an embedded table at
+   * `max_rows` too, per month and in silence, so a month that reaches it is read
+   * again page by page.
+   */
+  async #readRowsByMonth<T>(
+    filter: MonthFilter,
+    select: (filter: MonthFilter) => MonthRowsQuery<T>,
+    context: ReadContext,
+  ): Promise<Map<string, T[]>> {
+    const embedded = { referencedTable: 'rows' };
+    const page = (months: MonthFilter, from: number, to: number) =>
+      select(months).order('id', embedded).range(from, to, embedded);
+
+    const months = await this.#readMonths(
+      filter,
+      (months) => page(months, 0, POSTGREST_PAGE_SIZE - 1),
+      context,
+    );
+    const complete = async (id: string, rows: T[]): Promise<T[]> =>
+      rows.length < POSTGREST_PAGE_SIZE
+        ? rows
+        : this.readPagedRows(
+            [id],
+            async (ids, from, to) => {
+              const { data, error } = await page({ ids }, from, to);
+              return { data: data && (data[0]?.rows ?? []), error };
+            },
+            context,
+          );
+    return new Map(
+      await Promise.all(
+        months.map(
+          async ({ id, rows }) => [id, await complete(id, rows)] as const,
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Link columns of one month's forecasts and movements, for the deletion
+   * impact. Read through the user-scoped client, so RLS still applies.
+   */
   async fetchDeletionLinkRows(
     budgetId: string,
   ): Promise<BudgetDeletionLinkRows> {
@@ -644,7 +515,7 @@ export class SupabaseBudgetRepository
           supabase
             .from('budget_line')
             .select(
-              'id, spread_group_id, savings_goal_id, savings_withdrawal_group_id, source_savings_goal_id',
+              'id, spreadGroupId:spread_group_id, savingsGoalId:savings_goal_id, savingsWithdrawalGroupId:savings_withdrawal_group_id, sourceSavingsGoalId:source_savings_goal_id',
             )
             .in('budget_id', ids)
             .order('id', { ascending: true })
@@ -652,7 +523,6 @@ export class SupabaseBudgetRepository
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchDeletionLinkRows',
-          entityType: 'budgetLines',
         },
       ),
       this.readPagedRows(
@@ -660,41 +530,27 @@ export class SupabaseBudgetRepository
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('budget_line_id, source_savings_goal_id')
+            .select(
+              'budgetLineId:budget_line_id, sourceSavingsGoalId:source_savings_goal_id',
+            )
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchDeletionLinkRows',
-          entityType: 'transactions',
         },
       ),
     ]);
 
-    return this.#toDeletionLinkRows(lines, movements);
+    return { lines, movements };
   }
 
-  async createBudgetFromTemplateRpc(payload: {
-    p_user_id: string;
-    p_template_id: string;
-    p_month: number;
-    p_year: number;
-    p_description: string;
-  }): Promise<{
-    budget: BudgetRow;
-    budget_lines_created: number;
-    template_name: string;
-  }> {
-    return this.#callCreateBudgetFromTemplate(
-      payload,
-      await this.goalIdsExcludedFromPeriod({
-        month: payload.p_month,
-        year: payload.p_year,
-      }),
-    );
-  }
-
+  /**
+   * Creates one budget per period from the template (non-consecutive periods
+   * allowed), in order, and returns them decrypted. All periods are created
+   * or none is.
+   */
   async createBudgetsFromTemplate(input: {
     userId: string;
     templateId: string;
@@ -702,8 +558,70 @@ export class SupabaseBudgetRepository
   }): Promise<Budget[]> {
     if (input.periods.length === 0) return [];
 
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase.rpc('create_budgets_from_template', {
+    const { data, error } = await this.#callCreateBudgets(input);
+
+    if (error) {
+      throw error;
+    }
+
+    const { budgets } = parseRpcPayload(
+      createBudgetsFromTemplateResponseSchema,
+      data,
+      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
+      { operation: 'createBudgetsFromTemplate' },
+      INVALID_RPC_RESULT,
+    );
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
+  }
+
+  async generateBudgetsFromTemplateAtomically(input: {
+    userId: string;
+    templateId: string;
+    startMonth: number;
+    startYear: number;
+    count: number;
+  }): Promise<GenerateBudgetsAtomicallyResult> {
+    const { data, error } = await this.#callCreateBudgets({
+      userId: input.userId,
+      templateId: input.templateId,
+      periods: Array.from({ length: input.count }, (_, i) => {
+        const { month, year } = addMonths(
+          { month: input.startMonth, year: input.startYear },
+          i,
+        );
+        return { month, year, description: `Budget ${month}/${year}` };
+      }),
+      skipExisting: true,
+    });
+
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED, error, {
+        operation: 'generateBudgetsFromTemplateAtomically',
+      });
+    }
+
+    const createdBudgetIds = extractCreatedBudgetIds(data);
+    const result = parseRpcPayload(
+      createMissingBudgetsFromTemplateResponseSchema,
+      data,
+      ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
+      {
+        operation: 'generateBudgetsFromTemplateAtomically',
+        createdBudgetIds,
+      },
+      INVALID_RPC_RESULT,
+    );
+    return { createdBudgetIds, skippedMonths: result.skipped_months };
+  }
+
+  async #callCreateBudgets(input: {
+    userId: string;
+    templateId: string;
+    periods: (BudgetPeriod & { description: string })[];
+    skipExisting?: true;
+  }) {
+    return this.supabaseProvider.client.rpc('create_budgets_from_template', {
       p_user_id: input.userId,
       p_template_id: input.templateId,
       p_periods: input.periods.map(({ month, year, description }) => ({
@@ -714,163 +632,22 @@ export class SupabaseBudgetRepository
       p_excluded_savings_goal_ids_by_period: await this.goalIdsExcludedByPeriod(
         input.periods,
       ),
+      p_skip_existing: input.skipExisting,
     });
-
-    if (error) {
-      throw error;
-    }
-
-    try {
-      const { budgets } = validateCreateBudgetsResponse(data);
-      const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-      return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
-          {
-            operation: 'createBudgetsFromTemplate',
-            userId: input.userId,
-            validationErrors: err.issues,
-          },
-          { cause: err },
-        );
-      }
-      throw err;
-    }
-  }
-
-  async #callCreateBudgetFromTemplate(
-    payload: Parameters<BudgetRepositoryPort['createBudgetFromTemplateRpc']>[0],
-    excludedGoalIds: string[],
-  ): ReturnType<BudgetRepositoryPort['createBudgetFromTemplateRpc']> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase.rpc('create_budget_from_template', {
-      ...payload,
-      p_excluded_savings_goal_ids: excludedGoalIds,
-    });
-
-    if (error) {
-      throw error;
-    }
-
-    try {
-      const validated = validateCreateBudgetResponse(data);
-      return {
-        budget: validated.budget as BudgetRow,
-        budget_lines_created: validated.budget_lines_created,
-        template_name: validated.template_name,
-      };
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
-          {
-            operation: 'createBudgetFromTemplateRpc',
-            validationErrors: err.issues,
-          },
-          { cause: err },
-        );
-      }
-      throw err;
-    }
-  }
-
-  async generateBudgetsFromTemplateAtomically(input: {
-    userId: string;
-    templateId: string;
-    startMonth: number;
-    startYear: number;
-    count: number;
-  }): Promise<GenerateBudgetsAtomicallyResult> {
-    const targetMonths = computeTargetMonths(
-      input.startMonth,
-      input.startYear,
-      input.count,
-    );
-
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase.rpc(
-      'generate_budgets_from_template',
-      {
-        p_user_id: input.userId,
-        p_template_id: input.templateId,
-        p_start_month: input.startMonth,
-        p_start_year: input.startYear,
-        p_count: input.count,
-        p_excluded_savings_goal_ids_by_period:
-          await this.goalIdsExcludedByPeriod(targetMonths),
-      },
-    );
-
-    if (error) this.throwAtomicGenerationError(error, input.userId);
-
-    const createdBudgetIds = extractGeneratedBudgetIds(data);
-    try {
-      const result = validateGenerateBudgetsResponse(data);
-      return {
-        createdBudgetIds: result.created_budget_ids,
-        skippedMonths: result.skipped_months,
-      };
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
-          {
-            operation: 'generateBudgetsFromTemplateAtomically',
-            createdBudgetIds,
-            validationErrors: err.issues,
-          },
-          { cause: err },
-        );
-      }
-      throw err;
-    }
-  }
-
-  async goalIdsExcludedFromPeriod(period: BudgetPeriod): Promise<string[]> {
-    const exclusions = await this.goalIdsExcludedByPeriod([period]);
-    return exclusions[`${period.month}/${period.year}`] ?? [];
-  }
-
-  private throwAtomicGenerationError(error: unknown, userId: string): never {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
-      undefined,
-      { operation: 'generateBudgetsFromTemplateAtomically', userId },
-      { cause: error },
-    );
   }
 
   private async goalIdsExcludedByPeriod(
     periods: BudgetPeriod[],
   ): Promise<Record<string, string[]>> {
     const goals = await this.fetchGoalHorizons();
-    const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = this.supabaseProvider.user;
     return Object.fromEntries(
-      periods.map((period) => {
-        const budgetPeriodIndex = periodIndex(period);
-        return [
-          `${period.month}/${period.year}`,
-          goals
-            .filter(
-              (goal) =>
-                budgetPeriodIndex <
-                  this.goalStartPeriodIndex(goal, payDayOfMonth) ||
-                (goal.target_date != null &&
-                  periodIndex(
-                    getBudgetPeriodForDate(
-                      parseIsoDateLocal(goal.target_date),
-                      payDayOfMonth,
-                    ),
-                  ) < budgetPeriodIndex),
-            )
-            .map((goal) => goal.id),
-        ];
-      }),
+      periods.map((period) => [
+        `${period.month}/${period.year}`,
+        goals
+          .filter((goal) => this.isOutsideGoal(period, goal, payDayOfMonth))
+          .map((goal) => goal.id),
+      ]),
     );
   }
 
@@ -882,34 +659,37 @@ export class SupabaseBudgetRepository
     if (uniqueGoalIds.length === 0 || periods.length === 0) return new Map();
 
     const goals = await this.fetchGoalHorizons(uniqueGoalIds);
-    const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
+    const { payDayOfMonth } = this.supabaseProvider.user;
 
-    const exclusions: [string, string[]][] = goals.map((goal) => {
-      const startPeriodIndex = this.goalStartPeriodIndex(goal, payDayOfMonth);
-      const targetPeriodIndex =
-        goal.target_date == null
-          ? null
-          : periodIndex(
-              getBudgetPeriodForDate(
-                parseIsoDateLocal(goal.target_date),
-                payDayOfMonth,
-              ),
-            );
-      return [
+    return new Map(
+      goals.map((goal) => [
         goal.id,
         periods
-          .filter((period) => {
-            const index = periodIndex(period);
-            return (
-              index < startPeriodIndex ||
-              (targetPeriodIndex != null && targetPeriodIndex < index)
-            );
-          })
+          .filter((period) => this.isOutsideGoal(period, goal, payDayOfMonth))
           .map((period) => period.id),
-      ];
-    });
+      ]),
+    );
+  }
 
-    return new Map(exclusions);
+  private isOutsideGoal(
+    period: BudgetPeriod,
+    goal: {
+      created_at: string;
+      start_date: string | null;
+      target_date: string | null;
+    },
+    payDayOfMonth: number | null,
+  ): boolean {
+    const { first, target } = savingsGoalPeriods(
+      {
+        createdAt: goal.created_at,
+        startDate: goal.start_date,
+        targetDate: goal.target_date,
+      },
+      payDayOfMonth,
+    );
+    const index = periodIndex(period);
+    return index < first || (target != null && target < index);
   }
 
   private async fetchGoalHorizons(goalIds?: string[]): Promise<
@@ -932,52 +712,27 @@ export class SupabaseBudgetRepository
 
     const { data, error } = await query;
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.DATABASE_QUERY_FAILED,
+        error,
         { operation: 'fetchGoalHorizons' },
-        {
-          operation: 'fetchGoalHorizons',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error },
+        { operation: 'fetchGoalHorizons' },
       );
     }
 
     return data ?? [];
   }
 
-  private goalStartPeriodIndex(
-    goal: {
-      created_at: string;
-      start_date: string | null;
-    },
-    payDayOfMonth: number | null,
-  ): number {
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.created_at), payDayOfMonth),
-    );
-    const explicitStartIndex =
-      goal.start_date == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.start_date),
-              payDayOfMonth,
-            ),
-          );
-    return Math.max(currentIndex, createdIndex, explicitStartIndex);
-  }
-
+  /**
+   * Persist the recomputed ending balance. Accepts a plain number; repo encrypts
+   * with the user's DEK before writing.
+   */
   async persistEndingBalance(
     budgetId: string,
     endingBalance: number,
   ): Promise<void> {
     const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
-    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
+    const dek = await this.encryption.ensureDekFor(this.supabaseProvider.user);
     const encryptedBalance = this.encryption.encryptAmount(endingBalance, dek);
 
     const { error } = await supabase
@@ -986,233 +741,16 @@ export class SupabaseBudgetRepository
       .eq('id', budgetId);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_UPDATE_FAILED,
+        error,
+        { operation: 'persistEndingBalance', entityId: budgetId },
         { budgetId },
-        {
-          operation: 'persistEndingBalance',
-          entityId: budgetId,
-          entityType: 'monthly_budget',
-        },
-        { cause: error },
       );
     }
   }
 
-  async fetchAllBudgetsForRollover(
-    userId: string,
-  ): Promise<BudgetForRollover[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('id, month, year, ending_balance')
-      .eq('user_id', userId);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchAllBudgetsForRollover',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-
-    const hasEncryptedData = data.some((b) => b.ending_balance);
-    const dek = hasEncryptedData
-      ? await this.encryption.getDekFor(this.supabaseProvider.user)
-      : null;
-
-    return data.map((row) => ({
-      id: row.id,
-      month: row.month,
-      year: row.year,
-      endingBalance:
-        row.ending_balance && dek
-          ? this.encryption.tryDecryptAmount(row.ending_balance, dek, 0)
-          : null,
-    }));
-  }
-
-  async fetchBudgetAggregates(
-    budgetIds: string[],
-  ): Promise<Map<string, BudgetAggregates>> {
-    const aggregatesMap = new Map<string, BudgetAggregates>();
-
-    if (budgetIds.length === 0) return aggregatesMap;
-
-    for (const budgetId of budgetIds) {
-      aggregatesMap.set(budgetId, {
-        totalExpenses: 0,
-        totalSavings: 0,
-        totalIncome: 0,
-      });
-    }
-
-    const supabase = this.supabaseProvider.client;
-    // Paged: PostgREST caps an unpaginated reply at `max_rows` and reports nothing,
-    // so a single `.in()` over every budget used to hand back a truncated row set —
-    // the budgets past the cap then aggregated to zero and the list showed a
-    // `remaining` the detail screen contradicted.
-    const [allLines, allTransactions, accounts] = await Promise.all([
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('budget_line')
-            .select('id, budget_id, kind, amount, account_id')
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-          operation: 'fetchBudgetAggregates',
-          entityType: 'budgetLines',
-        },
-      ),
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('transaction')
-            .select('budget_id, kind, amount, budget_line_id, account_id')
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-          operation: 'fetchBudgetAggregates',
-          entityType: 'transactions',
-        },
-      ),
-      this.fetchSideAccounts('fetchBudgetAggregates'),
-    ]);
-    const { budgetLines, transactions } = this.#keepBudgetSide(
-      allLines,
-      allTransactions,
-      accounts,
-    );
-
-    const hasEncryptedData =
-      budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
-    const dek = hasEncryptedData
-      ? await this.encryption.getDekFor(this.supabaseProvider.user)
-      : null;
-
-    const decrypt = (ciphertext: string | null): number =>
-      ciphertext && dek
-        ? this.encryption.tryDecryptAmount(ciphertext, dek, 0)
-        : 0;
-
-    this.computeEnvelopeAggregates(
-      budgetLines,
-      transactions,
-      aggregatesMap,
-      decrypt,
-    );
-
-    return aggregatesMap;
-  }
-
-  async #fetchHistoryRows(budgetIds: string[]) {
-    const supabase = this.supabaseProvider.client;
-    // Paged for the same reason as `fetchBudgetAggregates`: the drift prior reads
-    // every previous budget at once, so it crosses PostgREST's row cap first.
-    const [allLines, allTransactions, accounts] = await Promise.all([
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('budget_line')
-            .select(
-              'id, budget_id, kind, amount, checked_at, template_line_id, name, recurrence, account_id',
-            )
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-          operation: 'fetchHistoryData',
-          entityType: 'budgetLines',
-        },
-      ),
-      this.readPagedRows(
-        budgetIds,
-        (ids, from, to) =>
-          supabase
-            .from('transaction')
-            .select(
-              'budget_id, kind, amount, budget_line_id, transaction_date, account_id',
-            )
-            .in('budget_id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-          operation: 'fetchHistoryData',
-          entityType: 'transactions',
-        },
-      ),
-      this.fetchSideAccounts('fetchHistoryData'),
-    ]);
-    // A separated prévision left unchecked must not keep a past month open.
-    const { budgetLines, transactions } = this.#keepBudgetSide(
-      allLines,
-      allTransactions,
-      accounts,
-    );
-    return { budgetLines, transactions };
-  }
-
-  async fetchHistoryData(
-    budgets: { id: string; month: number; year: number }[],
-  ): Promise<HistoryMonth[]> {
-    if (budgets.length === 0) return [];
-    const budgetIds = budgets.map((b) => b.id);
-
-    const { budgetLines, transactions } =
-      await this.#fetchHistoryRows(budgetIds);
-
-    const hasEncryptedData =
-      budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
-    const dek = hasEncryptedData
-      ? await this.encryption.getDekFor(this.supabaseProvider.user)
-      : null;
-    const decrypt = (ciphertext: string | null): number =>
-      ciphertext && dek
-        ? this.encryption.tryDecryptAmount(ciphertext, dek, 0)
-        : 0;
-
-    return budgets.map(({ id, month, year }) => ({
-      month,
-      year,
-      budgetLines: budgetLines
-        .filter((l) => l.budget_id === id)
-        .map((l) => ({
-          id: l.id,
-          kind: l.kind,
-          amount: decrypt(l.amount),
-          checkedAt: l.checked_at,
-          templateLineId: l.template_line_id,
-          name: l.name,
-          recurrence: l.recurrence,
-        })),
-      transactions: transactions
-        .filter((t) => t.budget_id === id)
-        .map((t) => ({
-          kind: t.kind,
-          amount: decrypt(t.amount),
-          budgetLineId: t.budget_line_id,
-          transactionDate: t.transaction_date,
-        })),
-    }));
-  }
-
+  /** The authenticated user's budget id for that period, or `null`. */
   async fetchBudgetIdByPeriod(
     month: number,
     year: number,
@@ -1229,167 +767,23 @@ export class SupabaseBudgetRepository
     return data?.id ?? null;
   }
 
-  async fetchBudgetIdByPeriodExcluding(
-    month: number,
-    year: number,
-    excludeId: string,
-  ): Promise<string | null> {
-    const supabase = this.supabaseProvider.client;
-    const { data } = await supabase
-      .from('monthly_budget')
-      .select('id')
-      .eq('month', month)
-      .eq('year', year)
-      .eq('user_id', this.supabaseProvider.user.id)
-      .neq('id', excludeId)
-      .maybeSingle();
-
-    return data?.id ?? null;
-  }
-
-  /**
-   * PostgREST returns code `PGRST116` when a `.single()` matched zero rows — a
-   * genuine 404. Any other error (statement timeout, PostgREST saturation,
-   * permission) is an infra failure and must surface as 500, never a lying
-   * "Budget not found". The original error rides the cause chain (not the
-   * logging context) per "log or throw, not both".
-   */
-  private budgetReadError(
-    error: { code?: string } | null | undefined,
-    id: string,
-    loggingContext: Record<string, unknown>,
-  ): BusinessException {
-    if (error && error.code !== 'PGRST116') {
-      return new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        loggingContext,
-        { cause: error },
-      );
-    }
-    return new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-      { id },
-      loggingContext,
-    );
-  }
-
   private toEntity(row: BudgetRow, dek: Buffer): Budget {
     return {
       id: row.id,
-      userId: row.user_id,
+      userId: row.user_id ?? undefined,
       templateId: row.template_id,
       month: row.month,
       year: row.year,
       description: row.description,
       endingBalance: row.ending_balance
         ? this.encryption.tryDecryptAmount(row.ending_balance, dek, 0)
-        : null,
+        : undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
   }
 
-  private toBudgetLineDecrypted(
-    row: BudgetLineRowWithTags,
-    dek: Buffer,
-  ): BudgetLineDecrypted {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      templateLineId: decrypted.template_line_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      spreadGroupId: decrypted.spread_group_id ?? null,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id ?? null,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      tagIds: (row.budget_line_tag ?? []).map((link) => link.tag_id),
-      isManuallyAdjusted: decrypted.is_manually_adjusted,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
-  }
-
-  private toTransactionDecrypted(
-    row: TransactionRowWithTags,
-    dek: Buffer,
-  ): TransactionDecrypted {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      accountId: decrypted.account_id,
-      assetId: decrypted.asset_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      transactionDate: decrypted.transaction_date,
-      tagIds: (row.transaction_tag ?? []).map((link) => link.tag_id),
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-    };
-  }
-
-  #toDeletionLinkRows(
-    lines: Pick<
-      BudgetLineRow,
-      | 'id'
-      | 'spread_group_id'
-      | 'savings_goal_id'
-      | 'savings_withdrawal_group_id'
-      | 'source_savings_goal_id'
-    >[],
-    movements: Pick<
-      TransactionRow,
-      'budget_line_id' | 'source_savings_goal_id'
-    >[],
-  ): BudgetDeletionLinkRows {
-    return {
-      lines: lines.map((row) => ({
-        id: row.id,
-        spreadGroupId: row.spread_group_id,
-        savingsGoalId: row.savings_goal_id,
-        savingsWithdrawalGroupId: row.savings_withdrawal_group_id,
-        sourceSavingsGoalId: row.source_savings_goal_id,
-      })),
-      movements: movements.map((row) => ({
-        budgetLineId: row.budget_line_id,
-        sourceSavingsGoalId: row.source_savings_goal_id,
-      })),
-    };
-  }
-
-  private toUpdateRow(patch: BudgetUpdatePatch): Record<string, unknown> {
-    const updateData: Record<string, unknown> = {};
-    if (patch.month !== undefined) updateData.month = patch.month;
-    if (patch.year !== undefined) updateData.year = patch.year;
-    if (patch.description !== undefined)
-      updateData.description = patch.description;
-    if (patch.templateId !== undefined)
-      updateData.template_id = patch.templateId;
-    return updateData;
-  }
-
+  /** The caller's accounts, to tell which movements are on the budget side. */
   async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(
@@ -1397,48 +791,10 @@ export class SupabaseBudgetRepository
         this.supabaseProvider.user.id,
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation, entityType: 'asset' },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, cause, {
+        operation,
+      });
     }
-  }
-
-  /**
-   * Keeps what counts in the budget's totals: movements on a separated account
-   * (or reals attached to a prévision on one) only move that account.
-   */
-  #keepBudgetSide<
-    L extends { id: string; account_id: string | null },
-    T extends { budget_line_id: string | null; account_id: string | null },
-  >(
-    budgetLines: L[],
-    transactions: T[],
-    accounts: readonly NamedSideAccount[],
-  ): { budgetLines: L[]; transactions: T[] } {
-    const separatedIds = separatedAccountIds(accounts);
-    if (separatedIds.size === 0) return { budgetLines, transactions };
-    const lineAccountIds = new Map(
-      budgetLines.map((line) => [line.id, line.account_id]),
-    );
-    const onBudget = (movement: {
-      account_id: string | null;
-      budget_line_id?: string | null;
-    }) =>
-      movementSide(
-        {
-          accountId: movement.account_id,
-          budgetLineId: movement.budget_line_id,
-        },
-        separatedIds,
-        lineAccountIds,
-      ) === 'budget';
-    return {
-      budgetLines: budgetLines.filter(onBudget),
-      transactions: transactions.filter(onBudget),
-    };
   }
 
   /**
@@ -1454,76 +810,14 @@ export class SupabaseBudgetRepository
       from: number,
       to: number,
     ) => PromiseLike<{ data: T[] | null; error: unknown }>,
-    context: {
-      errorDef: ErrorDefinition;
-      operation: string;
-      entityType: string;
-    },
-    nextPagesAtOnce?: number,
+    context: ReadContext,
   ): Promise<T[]> {
-    return fetchRowsByParentIds(parentIds, fetchPage, nextPagesAtOnce).catch(
+    return fetchRowsByParentIds(parentIds, fetchPage, PAGES_AT_ONCE).catch(
       (error: unknown) => {
-        throw new BusinessException(
-          context.errorDef,
-          undefined,
-          {
-            operation: context.operation,
-            entityType: context.entityType,
-            userId: this.supabaseProvider.user.id,
-          },
-          { cause: error },
-        );
+        throw queryFailed(context.errorDef, error, {
+          operation: context.operation,
+        });
       },
     );
-  }
-
-  private computeEnvelopeAggregates(
-    budgetLines: Array<{
-      id: string;
-      budget_id: string;
-      kind: TransactionKind;
-      amount: string | null;
-    }>,
-    transactions: Array<{
-      budget_id: string;
-      kind: TransactionKind;
-      amount: string | null;
-      budget_line_id: string | null;
-    }>,
-    aggregatesMap: Map<string, BudgetAggregates>,
-    decryptFn: (amount: string | null) => number,
-  ): void {
-    const linesByBudget = this.groupByBudgetId(budgetLines);
-    const txsByBudget = this.groupByBudgetId(transactions);
-
-    for (const [budgetId, aggregates] of aggregatesMap) {
-      const lines = (linesByBudget.get(budgetId) ?? []).map((l) => ({
-        id: l.id,
-        kind: l.kind,
-        amount: decryptFn(l.amount),
-      }));
-
-      const txs = (txsByBudget.get(budgetId) ?? []).map((t) => ({
-        kind: t.kind,
-        amount: decryptFn(t.amount),
-        budgetLineId: t.budget_line_id,
-      }));
-
-      const metrics = BudgetFormulas.calculateAllMetrics(lines, txs);
-      aggregates.totalExpenses = metrics.totalExpenses;
-      aggregates.totalIncome = metrics.totalIncome;
-      aggregates.totalSavings = metrics.totalSavings;
-    }
-  }
-
-  private groupByBudgetId<T extends { budget_id: string }>(
-    items: T[],
-  ): Map<string, T[]> {
-    const map = new Map<string, T[]>();
-    for (const item of items) {
-      if (!map.has(item.budget_id)) map.set(item.budget_id, []);
-      map.get(item.budget_id)!.push(item);
-    }
-    return map;
   }
 }

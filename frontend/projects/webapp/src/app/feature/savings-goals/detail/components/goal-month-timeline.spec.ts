@@ -1,51 +1,26 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { provideRouter } from '@angular/router';
 import type {
   SavingsGoalContribution,
-  SavingsGoalPlanMonth,
   SavingsGoalPlannedWithdrawal,
   SavingsGoalPlanOnlyWithdrawal,
   SavingsGoalWithdrawal,
   SavingsPlanSimulatedMonth,
-  Transaction,
 } from 'pulpe-shared';
+import {
+  createMockPlanMonth,
+  createMockTransaction,
+} from '@app/testing/mock-factories';
 import { GoalMonthTimeline } from './goal-month-timeline';
-import { setTestInput } from '../../../../testing/signal-test-utils';
-import { provideTranslocoForTest } from '../../../../testing/transloco-testing';
 
 registerLocaleData(localeDE);
 
 const BUDGET_ID = '00000000-0000-4000-8000-000000000100';
 const MARCH = 2026 * 12 + 3;
-
-function makeMonth(
-  overrides: Partial<SavingsGoalPlanMonth> = {},
-): SavingsGoalPlanMonth {
-  return {
-    month: 3,
-    year: 2026,
-    state: 'future',
-    isLocked: false,
-    plannedAmount: 450,
-    confirmedAmount: 0,
-    plannedCumulative: 450,
-    confirmedCumulative: 0,
-    lines: [
-      {
-        budgetLineId: '11111111-1111-4111-8111-111111111111',
-        amount: 450,
-        checkedAt: null,
-        isManuallyAdjusted: false,
-      },
-    ],
-    ...overrides,
-  };
-}
 
 const planned: SavingsGoalPlannedWithdrawal = {
   budgetLineId: '00000000-0000-4000-8000-000000000301',
@@ -84,18 +59,14 @@ describe('GoalMonthTimeline', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [GoalMonthTimeline],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-        provideRouter([]),
-      ],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalMonthTimeline);
     component = fixture.componentInstance;
-    setTestInput(component.currency, 'CHF');
-    setTestInput(component.canRepair, true);
-    setTestInput(component.expanded, true);
+    fixture.componentRef.setInput('currency', 'CHF');
+    fixture.componentRef.setInput('canRepair', true);
+    fixture.componentRef.setInput('expanded', true);
   });
 
   function query(testId: string) {
@@ -111,8 +82,8 @@ describe('GoalMonthTimeline', () => {
   }
 
   it('should render the plan amount adaptively and the balance compactly', () => {
-    setTestInput(component.months, [
-      makeMonth({ plannedAmount: 450, projectedCumulative: 3100 }),
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({ plannedAmount: 450, projectedCumulative: 3100 }),
     ]);
     fixture.detectChanges();
 
@@ -123,7 +94,9 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should mark the current month with its badge and date range', () => {
-    setTestInput(component.months, [makeMonth({ state: 'current' })]);
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({ state: 'current' }),
+    ]);
     fixture.detectChanges();
 
     expect(query('goal-plan-current-badge')).toBeTruthy();
@@ -131,8 +104,8 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should announce the formatted amount and locked state for a checked row', () => {
-    setTestInput(component.months, [
-      makeMonth({
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({
         lines: [
           {
             budgetLineId: '11111111-1111-4111-8111-111111111111',
@@ -152,9 +125,9 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should count the forecasts of a month carrying several', () => {
-    const line = makeMonth().lines[0];
-    setTestInput(component.months, [
-      makeMonth({
+    const line = createMockPlanMonth().lines[0];
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({
         lines: [line, { ...line, budgetLineId: crypto.randomUUID() }],
       }),
     ]);
@@ -165,15 +138,20 @@ describe('GoalMonthTimeline', () => {
 
   it('should show the availability chips and the plan-wide gap hint', () => {
     const empty = { plannedAmount: 0, lines: [] };
-    setTestInput(component.months, [
-      makeMonth({ month: 3, hasBudget: true, isProvisionable: true, ...empty }),
-      makeMonth({
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({
+        month: 3,
+        hasBudget: true,
+        isProvisionable: true,
+        ...empty,
+      }),
+      createMockPlanMonth({
         month: 4,
         hasBudget: true,
         isProvisionable: false,
         ...empty,
       }),
-      makeMonth({ month: 5, hasBudget: false, ...empty }),
+      createMockPlanMonth({ month: 5, hasBudget: false, ...empty }),
     ]);
     fixture.detectChanges();
 
@@ -188,8 +166,8 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should lock a realized plan withdrawal and open only the plan-linked budget', () => {
-    setTestInput(component.editable, true);
-    setTestInput(component.plannedWithdrawals, [
+    fixture.componentRef.setInput('editable', true);
+    fixture.componentRef.setInput('plannedWithdrawals', [
       { ...planned, budgetId: 'manual-budget' },
       {
         ...planned,
@@ -197,9 +175,9 @@ describe('GoalMonthTimeline', () => {
         budgetId: 'plan-budget',
         origin: 'plan_linked',
       },
-    ]);
-    setTestInput(component.months, [
-      makeMonth({
+    ] satisfies SavingsGoalPlannedWithdrawal[]);
+    fixture.componentRef.setInput('months', [
+      createMockPlanMonth({
         plannedWithdrawalAmount: 500,
         planLinkedWithdrawalAmount: 200,
         planWithdrawalDestination: 'linked_income',
@@ -219,18 +197,14 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should expand the real contributions of a month behind its chevron', () => {
-    const tx = {
+    const tx = createMockTransaction({
       id: crypto.randomUUID(),
       budgetId: BUDGET_ID,
-      budgetLineId: null,
       name: 'Maison fafou',
       amount: 559,
       kind: 'saving',
       transactionDate: '2026-03-16T10:00:00.000Z',
-      createdAt: '2026-03-16T10:00:00.000Z',
-      updatedAt: '2026-03-16T10:00:00.000Z',
-      checkedAt: null,
-    } as Transaction;
+    });
     const contribution: SavingsGoalContribution = {
       lineId: crypto.randomUUID(),
       name: 'Épargne',
@@ -240,8 +214,8 @@ describe('GoalMonthTimeline', () => {
       budgetYear: 2026,
       transactions: [tx],
     };
-    setTestInput(component.months, [makeMonth()]);
-    setTestInput(component.contributions, [contribution]);
+    fixture.componentRef.setInput('months', [createMockPlanMonth()]);
+    fixture.componentRef.setInput('contributions', [contribution]);
     fixture.detectChanges();
 
     const toggle = query('goal-plan-real-toggle-button')
@@ -265,13 +239,13 @@ describe('GoalMonthTimeline', () => {
 
   describe('withdrawals', () => {
     it('should insert each withdrawal after its month, signed, linked rows opening their budget', () => {
-      setTestInput(component.months, [
-        makeMonth({ projectedCumulative: 1000 }),
-        makeMonth({ month: 4 }),
+      fixture.componentRef.setInput('months', [
+        createMockPlanMonth({ projectedCumulative: 1000 }),
+        createMockPlanMonth({ month: 4 }),
       ]);
-      setTestInput(component.plannedWithdrawals, [planned]);
-      setTestInput(component.planOnlyWithdrawals, [planOnly]);
-      setTestInput(component.withdrawals, [realized]);
+      fixture.componentRef.setInput('plannedWithdrawals', [planned]);
+      fixture.componentRef.setInput('planOnlyWithdrawals', [planOnly]);
+      fixture.componentRef.setInput('withdrawals', [realized]);
       fixture.detectChanges();
 
       const order = fixture.debugElement
@@ -308,9 +282,9 @@ describe('GoalMonthTimeline', () => {
     });
 
     it('should hide withdrawals while simulating', () => {
-      const month = makeMonth();
-      setTestInput(component.months, [month]);
-      setTestInput(component.simulatedMonths, [
+      const month = createMockPlanMonth();
+      fixture.componentRef.setInput('months', [month]);
+      fixture.componentRef.setInput('simulatedMonths', [
         {
           ...month,
           simulatedAmount: 450,
@@ -318,17 +292,17 @@ describe('GoalMonthTimeline', () => {
           isAdjusted: false,
         } as SavingsPlanSimulatedMonth,
       ]);
-      setTestInput(component.editable, true);
-      setTestInput(component.withdrawals, [realized]);
+      fixture.componentRef.setInput('editable', true);
+      fixture.componentRef.setInput('withdrawals', [realized]);
       fixture.detectChanges();
 
       expect(query('savings-goal-withdrawal-row')).toBeNull();
     });
 
     it('should hold a placeholder and pending balances while withdrawals load', () => {
-      setTestInput(component.isWithdrawalsLoading, true);
-      setTestInput(component.months, [
-        makeMonth({ plannedWithdrawalAmount: 500 }),
+      fixture.componentRef.setInput('isWithdrawalsLoading', true);
+      fixture.componentRef.setInput('months', [
+        createMockPlanMonth({ plannedWithdrawalAmount: 500 }),
       ]);
       fixture.detectChanges();
 
@@ -339,8 +313,8 @@ describe('GoalMonthTimeline', () => {
     it('should report a failure inline with a real retry action', () => {
       const retries: void[] = [];
       component.retryRequested.subscribe(() => retries.push(undefined));
-      setTestInput(component.hasWithdrawalsError, true);
-      setTestInput(component.months, [makeMonth()]);
+      fixture.componentRef.setInput('hasWithdrawalsError', true);
+      fixture.componentRef.setInput('months', [createMockPlanMonth()]);
       fixture.detectChanges();
 
       expect(
@@ -351,7 +325,7 @@ describe('GoalMonthTimeline', () => {
     });
 
     it('should say nothing when the goal was never drawn from', () => {
-      setTestInput(component.months, [makeMonth()]);
+      fixture.componentRef.setInput('months', [createMockPlanMonth()]);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).not.toContain('Retrait');
@@ -364,8 +338,10 @@ describe('GoalMonthTimeline', () => {
       amounts: { month: number; year: number; amount: number }[];
       invalid: boolean[];
     } {
-      setTestInput(component.months, [makeMonth({ state: 'current' })]);
-      setTestInput(component.editable, true);
+      fixture.componentRef.setInput('months', [
+        createMockPlanMonth({ state: 'current' }),
+      ]);
+      fixture.componentRef.setInput('editable', true);
       fixture.detectChanges();
 
       const amounts: { month: number; year: number; amount: number }[] = [];
@@ -448,11 +424,11 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should window the list and offer to see every month', () => {
-    setTestInput(component.expanded, false);
-    setTestInput(
-      component.months,
+    fixture.componentRef.setInput('expanded', false);
+    fixture.componentRef.setInput(
+      'months',
       [1, 2, 3, 4, 5, 6].map((month) =>
-        makeMonth({ month, isLocked: month <= 2 }),
+        createMockPlanMonth({ month, isLocked: month <= 2 }),
       ),
     );
     fixture.detectChanges();
@@ -466,11 +442,11 @@ describe('GoalMonthTimeline', () => {
   });
 
   it('should keep offering to collapse once every month is shown', () => {
-    setTestInput(component.expanded, true);
-    setTestInput(
-      component.months,
+    fixture.componentRef.setInput('expanded', true);
+    fixture.componentRef.setInput(
+      'months',
       [1, 2, 3, 4, 5, 6].map((month) =>
-        makeMonth({ month, isLocked: month <= 2 }),
+        createMockPlanMonth({ month, isLocked: month <= 2 }),
       ),
     );
     fixture.detectChanges();

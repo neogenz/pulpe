@@ -1,22 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  computed,
-} from '@angular/core';
+import { Component, input, output, computed } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type SupportedCurrency } from 'pulpe-shared';
+import { type BudgetPeriod, type SupportedCurrency } from 'pulpe-shared';
 import { MonthTile } from './month-tile';
-import {
-  type CalendarMonth,
-  type CalendarYear,
-  type MonthTileLabels,
-} from './calendar-types';
+import { type CalendarMonth, type CalendarYear } from './calendar-types';
 
 @Component({
   selector: 'pulpe-year-calendar',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MonthTile, TranslocoPipe],
   template: `
     <div
@@ -46,13 +35,11 @@ import {
         class="calendar-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-4 md:gap-6"
         data-tour="calendar-grid"
       >
-        @for (month of displayMonths(); track month.id) {
+        @for (month of calendarYear().months; track month.id) {
           <pulpe-month-tile
             [month]="month"
-            [labels]="labels()"
             [currency]="currency()"
             [currentDate]="currentDate()"
-            [isCurrentMonth]="isCurrentMonth(month)"
             (tileClick)="handleMonthClick($event)"
           />
         }
@@ -68,42 +55,21 @@ import {
 })
 export class YearCalendar {
   readonly calendarYear = input.required<CalendarYear>();
+  readonly currency = input.required<SupportedCurrency>();
+  readonly currentDate = input.required<BudgetPeriod>();
 
-  // Optional inputs
-  readonly currency = input<SupportedCurrency>('CHF');
-  readonly currentDate = input<{ month: number; year: number }>();
-
-  // Les libellés de la tuile restent délégués au consommateur : ils s'y
-  // résolvent une fois pour les douze mois. Le compteur, lui, dépend d'un
-  // nombre que ce composant est seul à connaître, d'où le pipe ci-dessus.
-  readonly labels = input.required<MonthTileLabels>();
-
-  // Outputs
   readonly monthClick = output<CalendarMonth>();
-  readonly createMonth = output<{ month: number; year: number }>();
-
-  readonly displayMonths = computed(() => this.calendarYear().months);
+  readonly createMonth = output<BudgetPeriod>();
 
   readonly budgetCount = computed(
     () => this.calendarYear().months.filter((m) => m.hasContent).length,
   );
 
-  isCurrentMonth(month: CalendarMonth): boolean {
-    const current = this.currentDate();
-    if (!current) return false;
-
-    return month.month === current.month && month.year === current.year;
-  }
-
   handleMonthClick(month: CalendarMonth): void {
     if (month.hasContent) {
       this.monthClick.emit(month);
     } else {
-      // Emit create event for empty months
-      this.createMonth.emit({
-        month: month.month,
-        year: month.year,
-      });
+      this.createMonth.emit({ month: month.month, year: month.year });
     }
   }
 }

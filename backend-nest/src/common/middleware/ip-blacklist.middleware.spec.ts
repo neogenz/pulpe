@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'bun:test';
+import type { ConfigService } from '@nestjs/config';
+import type { PinoLogger } from 'nestjs-pino';
 import type { Request, Response, NextFunction } from 'express';
 import { IpBlacklistMiddleware } from './ip-blacklist.middleware';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const BLACKLISTED_IP = '203.0.113.66';
 const INNOCENT_IP = '198.51.100.1';
@@ -24,11 +27,10 @@ describe('IpBlacklistMiddleware', () => {
             ? railwayEnvironmentName
             : defaultValue,
     };
-    const logger = {
-      info: () => {},
-      warn: () => {},
-    };
-    return new IpBlacklistMiddleware(configService as never, logger as never);
+    return new IpBlacklistMiddleware(
+      configService as unknown as ConfigService,
+      createMockPinoLogger() as unknown as PinoLogger,
+    );
   };
 
   const createRequest = (overrides: {

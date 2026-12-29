@@ -1,28 +1,22 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
-import type { TemplateUsageBudget } from '../domain/budget-template.entity';
-
-export interface TemplateUsage {
-  isUsed: boolean;
-  budgetCount: number;
-  budgets: TemplateUsageBudget[];
-}
+import type { TemplateUsageResponse } from 'pulpe-shared';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 
 @Injectable()
 export class CheckTemplateUsageUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
-    @InjectInfoLogger(CheckTemplateUsageUseCase.name)
+    private readonly repo: SupabaseBudgetTemplateRepository,
+    @InjectPinoLogger(CheckTemplateUsageUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
-  async execute(id: string, user: AuthenticatedUser): Promise<TemplateUsage> {
+  async execute(
+    id: string,
+    user: AuthenticatedUser,
+  ): Promise<TemplateUsageResponse['data']> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(id, user.id);

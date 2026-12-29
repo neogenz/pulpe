@@ -1,21 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  BudgetLineDecrypted,
-  TransactionDecrypted,
-} from './budget.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import {
   earlierSeparatedMonths,
   separatedSections,
 } from './separated-sections';
 
 const line = (id: string, accountId: string | null) =>
-  ({ id, accountId }) as BudgetLineDecrypted;
+  ({ id, accountId }) as BudgetLine;
 const tx = (id: string, accountId: string | null, budgetLineId?: string) =>
   ({
     id,
     accountId,
     budgetLineId: budgetLineId ?? null,
-  }) as TransactionDecrypted;
+  }) as Transaction;
 const account = (id: string, name: string, separatedFromBudget: boolean) => ({
   id,
   name,
@@ -70,21 +68,18 @@ describe('separatedSections', () => {
   });
 });
 
-describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
+describe('earlierSeparatedMonths', () => {
   const budgets = [
-    { id: 'sep', month: 9, year: 2026 },
-    { id: 'dec', month: 12, year: 2026 },
     { id: 'oct', month: 10, year: 2026 },
-    { id: 'nov', month: 11, year: 2026 },
+    { id: 'sep', month: 9, year: 2026 },
     { id: 'dec25', month: 12, year: 2025 },
   ];
-  const NOVEMBER = { month: 11, year: 2026 };
   const prevision = (
     id: string,
     budgetId: string,
     accountId: string,
     checkedAt: string | null = null,
-  ) => ({ id, budgetId, accountId, checkedAt }) as BudgetLineDecrypted;
+  ) => ({ id, budgetId, accountId, checkedAt }) as BudgetLine;
   const movement = (
     id: string,
     budgetId: string,
@@ -98,7 +93,7 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
       accountId,
       checkedAt,
       budgetLineId,
-    }) as TransactionDecrypted;
+    }) as Transaction;
   const archived = {
     ...account('ancien', 'Ancien chantier', true),
     archivedAt: '2026-10-20T00:00:00Z',
@@ -113,7 +108,7 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
       ]),
     ]);
 
-  it('lists the unchecked movements of separated accounts strictly before the month, newest first', () => {
+  it('lists the unchecked movements of separated accounts, one entry per month', () => {
     const months = earlierSeparatedMonths(
       budgets,
       [],
@@ -121,11 +116,8 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
         movement('carreleur', 'oct', 'chantier'),
         movement('acompte', 'sep', 'chantier'),
         movement('ancien-solde', 'dec25', 'chantier'),
-        movement('ce-mois', 'nov', 'chantier'),
-        movement('a-venir', 'dec', 'chantier'),
       ],
       accounts,
-      NOVEMBER,
     );
 
     expect(sections(months)).toEqual([
@@ -150,7 +142,6 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
         movement('sans-compte', 'oct', null),
       ],
       accounts,
-      NOVEMBER,
     );
 
     expect(sections(months)).toEqual([
@@ -172,7 +163,6 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
         movement('clous', 'oct', null, '2026-10-02T10:00:00Z', 'fini'),
       ],
       accounts,
-      NOVEMBER,
     );
 
     expect(sections(months)).toEqual([
@@ -192,7 +182,6 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
       [],
       [movement('solde', 'oct', 'ancien')],
       [...accounts, archived],
-      NOVEMBER,
     );
 
     expect(sections(months)).toEqual([

@@ -1,11 +1,6 @@
 import { CounterpartLine } from '../counterpart-line';
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-} from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -15,17 +10,12 @@ import {
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { ROUTES } from '@core/routing';
 import { type BudgetLine, type Transaction } from 'pulpe-shared';
-import {
-  AppCurrencyPipe,
-  CURRENCY_CONFIG,
-  FormatConversionPipe,
-} from '@core/currency';
+import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
@@ -35,7 +25,6 @@ import { OriginalAmountLine } from '@ui/original-amount-line';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { TransactionLabelPipe } from '@ui/transaction-display';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
@@ -43,11 +32,8 @@ import { createBudgetLineTableItem } from '../../view-models/budget-item-data-bu
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { SegmentedBudgetProgress } from '../segmented-budget-progress';
+import { SpreadOccurrencesSection } from '../../spread-occurrences/spread-occurrences-section';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import {
-  isPostponeUnavailableForRecurringLine,
-  isSpreadUnavailableForRecurringLine,
-} from '../budget-line-action-list';
 
 export interface BudgetDetailPanelData {
   item: BudgetLineTableItem;
@@ -68,21 +54,6 @@ const DETAIL_SEGMENT_COUNT = 12;
 /**
  * Responsive dialog showing forecast details and allocated transactions.
  * It is a side sheet on desktop and a full-screen dialog on mobile.
- *
- * Visual structure:
- * ┌────────────────────────────────────┐
- * │ ● Courses              [X]         │
- * │   Dépense                          │
- * ├────────────────────────────────────┤
- * │ Prévu      Dépensé      Reste      │
- * │ CHF 500    CHF 400      CHF 100    │
- * │ ████████████░░░░ 80%               │
- * ├────────────────────────────────────┤
- * │ Transactions (3)        [+ Ajouter]│
- * │ ┌────────────────────────────────┐ │
- * │ │ Migros         CHF 120   ○──── │ │
- * │ └────────────────────────────────┘ │
- * └────────────────────────────────────┘
  */
 @Component({
   selector: 'pulpe-budget-detail-panel',
@@ -93,7 +64,6 @@ const DETAIL_SEGMENT_COUNT = 12;
     MatIconModule,
     MatDividerModule,
     MatMenuModule,
-    MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
     AppCurrencyPipe,
@@ -106,7 +76,7 @@ const DETAIL_SEGMENT_COUNT = 12;
     TransactionLabelPipe,
     SegmentedBudgetProgress,
     FinancialKindIndicator,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
     TagIndicator,
     SavingsGoalSourceLine,
     CheckRewardDirective,
@@ -223,7 +193,7 @@ const DETAIL_SEGMENT_COUNT = 12;
               [attr.data-testid]="'edit-' + envelope.data.id"
             >
               <mat-icon>edit</mat-icon>
-              {{ 'budget.modify' | transloco }}
+              {{ 'common.edit' | transloco }}
             </button>
 
             <button
@@ -258,7 +228,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       'budgetLine.spread.spreadAction' | transloco
                     }}</span>
                   </button>
-                } @else if (showSpreadUnavailable()) {
+                } @else if (envelope.metadata.isRecurringOutflow) {
                   <span
                     class="block"
                     [matTooltip]="
@@ -274,7 +244,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                     </button>
                   </span>
                 }
-                @if (envelope.metadata.canResetFromTemplate) {
+                @if (envelope.metadata.isPropagationLocked) {
                   <button mat-menu-item (click)="onResetBudgetLine(envelope)">
                     <mat-icon matMenuItemIcon>refresh</mat-icon>
                     <span>{{ 'budget.reset' | transloco }}</span>
@@ -302,7 +272,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       <span>{{ 'budget.postpone' | transloco }}</span>
                     </button>
                   </span>
-                } @else if (showPostponeUnavailable()) {
+                } @else if (envelope.metadata.isRecurringOutflow) {
                   <span
                     class="block w-full"
                     [matTooltip]="
@@ -351,7 +321,7 @@ const DETAIL_SEGMENT_COUNT = 12;
             </div>
             <pulpe-amount
               class="ph-no-capture text-title-medium font-semibold"
-              [value]="envelope.consumption?.consumed ?? 0"
+              [value]="envelope.consumption.consumed"
               [currency]="currency()"
             />
           </div>
@@ -360,17 +330,17 @@ const DETAIL_SEGMENT_COUNT = 12;
               {{ 'budget.availableLabel' | transloco }}
             </div>
             @let remaining =
-              envelope.data.amount - (envelope.consumption?.consumed ?? 0);
+              envelope.data.amount - envelope.consumption.consumed;
             <div
               class="ph-no-capture text-title-medium font-semibold"
               [class.text-on-surface-variant]="
-                envelope.consumption?.consumptionState === 'healthy'
+                envelope.consumption.consumptionState === 'healthy'
               "
               [class.text-financial-warning]="
-                envelope.consumption?.consumptionState === 'near-limit'
+                envelope.consumption.consumptionState === 'near-limit'
               "
               [class.text-financial-over-budget]="
-                envelope.consumption?.consumptionState === 'over-budget'
+                envelope.consumption.consumptionState === 'over-budget'
               "
             >
               <pulpe-amount [value]="remaining" [currency]="currency()" />
@@ -380,7 +350,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 
         <!-- Progress Bar (12 segments for more detail) -->
         @let consumption = envelope.consumption;
-        @if (consumption && consumption.hasTransactions) {
+        @if (consumption.hasTransactions) {
           @let progressMessage =
             consumptionProgressMessage(
               envelope.data.amount,
@@ -549,7 +519,7 @@ const DETAIL_SEGMENT_COUNT = 12;
           }
         </div>
 
-        <!-- PUL-17 — spread occurrences as its own section: full-width
+        <!-- Spread occurrences as its own section: full-width
              separator + matching p-5 padding so it reads as a distinct block,
              not glued to the Transactions list. -->
         @if (envelope.data.spreadGroupId) {
@@ -563,24 +533,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                 }}
               </h3>
             </div>
-            @if (isSpreadLoading()) {
-              <div class="flex justify-center py-4">
-                <mat-spinner diameter="28" />
-              </div>
-            } @else if (spreadError()) {
-              <p class="text-body-small text-on-surface-variant">
-                {{ 'budgetLine.spread.loadError' | transloco }}
-              </p>
-            } @else {
-              <pulpe-spread-occurrences-list
-                [occurrences]="spreadOccurrences()"
-                [tracker]="spreadTracker()"
-                [currency]="currency()"
-                [locale]="locale()"
-                [isCurrentPeriod]="isCurrentPeriod()"
-                density="compact"
-              />
-            }
+            <pulpe-spread-occurrences-section />
           </div>
         }
       </div>
@@ -629,7 +582,6 @@ const DETAIL_SEGMENT_COUNT = 12;
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetDetailPanel {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;
@@ -639,11 +591,6 @@ export class BudgetDetailPanel {
   readonly #userSettings = inject(UserSettingsStore);
   readonly #tagStore = inject(TagStore);
   protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for month names — NOT numberLocale (de-CH),
-  // which would render the spread months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
-  );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
@@ -652,7 +599,7 @@ export class BudgetDetailPanel {
   readonly detailSegmentCount = DETAIL_SEGMENT_COUNT;
 
   constructor() {
-    // PUL-17 — load this line's spread group so the occurrences section can
+    // Load this line's spread group so the occurrences section can
     // render its cross-month tranches; null clears it for non-spread lines.
     this.#store.setSpreadGroupId(this.data.item.data.spreadGroupId ?? null);
   }
@@ -684,22 +631,13 @@ export class BudgetDetailPanel {
     });
   });
 
-  protected readonly showSpreadUnavailable = computed(() =>
-    isSpreadUnavailableForRecurringLine(this.envelopeItem()),
-  );
-
-  protected readonly showPostponeUnavailable = computed(() =>
-    isPostponeUnavailableForRecurringLine(this.envelopeItem()),
-  );
-
   protected readonly hasMoreBudgetLineActions = computed(() => {
     const { metadata } = this.envelopeItem();
     return !!(
       metadata.canSpread ||
-      metadata.canResetFromTemplate ||
+      metadata.isPropagationLocked ||
       metadata.showPostpone ||
-      this.showSpreadUnavailable() ||
-      this.showPostponeUnavailable()
+      metadata.isRecurringOutflow
     );
   });
 
@@ -719,16 +657,9 @@ export class BudgetDetailPanel {
     return this.#tagStore.resolveNames(tagIds);
   }
 
-  // PUL-17 — spread occurrences/tracker are derived once in the store (single
-  // source for every detail surface); these are thin protected aliases so the
-  // template can read them while #store stays private.
-  protected readonly spreadOccurrences = this.#store.spreadOccurrenceViewModels;
-  protected readonly spreadTracker = this.#store.spreadTracker;
-  protected readonly isCurrentPeriod = this.#store.isViewingCurrentPeriod;
-  protected readonly isSpreadLoading = this.#store.isSpreadOccurrencesLoading;
-  protected readonly spreadError = this.#store.spreadOccurrencesError;
+  protected readonly spreadOccurrences = this.#store.spreadOccurrenceItems;
 
-  // PUL-12 — the savings goal this envelope is linked to, resolved from the
+  // The savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.
   protected readonly linkedGoal = computed<{ id: string; name: string } | null>(
     () => {

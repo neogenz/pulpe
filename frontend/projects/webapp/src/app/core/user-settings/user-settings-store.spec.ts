@@ -1,22 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import {
-  ApplicationRef,
-  provideZonelessChangeDetection,
-  signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { UserSettingsStore } from './user-settings-store';
 import { UserSettingsApi } from './user-settings-api';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 import { AuthStore } from '../auth/auth-store';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import type { UserSettings } from 'pulpe-shared';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
+import { DataCache } from 'ngx-ziflux';
+import { settled } from '@app/testing/settled';
 
 describe('UserSettingsStore', () => {
   let store: UserSettingsStore;
@@ -31,9 +25,6 @@ describe('UserSettingsStore', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.clear.mockClear();
 
     mockApi = {
       getSettings$: vi
@@ -41,14 +32,15 @@ describe('UserSettingsStore', () => {
         .mockReturnValue(of({ data: mockSettings, success: true })),
       updateSettings$: vi.fn(),
       deleteAccount: vi.fn(),
-      cache: mockCache as unknown as UserSettingsApi['cache'],
     };
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
-        { provide: UserSettingsApi, useValue: mockApi },
+        {
+          provide: UserSettingsApi,
+          useFactory: () => Object.assign(mockApi, { cache: new DataCache() }),
+        },
         {
           provide: AuthStore,
           useValue: { isAuthenticated: signal(true) },
@@ -56,10 +48,6 @@ describe('UserSettingsStore', () => {
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
       ],
     });
@@ -156,37 +144,6 @@ describe('UserSettingsStore', () => {
     });
   });
 
-  describe('reset', () => {
-    it('should clear the API cache', () => {
-      store.reset();
-      expect(mockCache.clear).toHaveBeenCalled();
-    });
-
-    it('should reset settings() to null so previous user data does not leak', async () => {
-      const previousUserSettings: UserSettings = {
-        payDayOfMonth: 25,
-        currency: 'EUR',
-        showCurrencySelector: false,
-        locale: 'fr',
-      };
-      mockApi.getSettings$ = vi
-        .fn()
-        .mockReturnValue(of({ data: previousUserSettings, success: true }));
-      store.reload();
-
-      await vi.waitFor(() => {
-        expect(store.currency()).toBe('EUR');
-        expect(store.payDayOfMonth()).toBe(25);
-      });
-
-      store.reset();
-
-      expect(store.settings()).toBeNull();
-      expect(store.currency()).toBe('CHF');
-      expect(store.payDayOfMonth()).toBeNull();
-    });
-  });
-
   describe('reload', () => {
     it('should trigger a fresh load from API', async () => {
       await vi.waitFor(() => {
@@ -230,13 +187,13 @@ describe('UserSettingsStore', () => {
       await store.setDefaultAccount('acc-1');
       late.next({ data: mockSettings, success: true });
       late.complete();
-      await TestBed.inject(ApplicationRef).whenStable();
+      await settled();
 
       expect(store.defaultAccountId()).toBe('acc-1');
     });
   });
 
-  describe('default account (PUL-378)', () => {
+  describe('default account', () => {
     const REVOLUT_ID = '00000000-0000-4000-8000-000000000b02';
 
     it('is « Aucun » until a default account is set', async () => {
@@ -245,7 +202,7 @@ describe('UserSettingsStore', () => {
       expect(store.defaultAccountId()).toBeNull();
     });
 
-    it('CA28, CA47: writes the account, and both screens read the answer', async () => {
+    it('writes the account, and both screens read the answer', async () => {
       await vi.waitFor(() => expect(store.settings()).toEqual(mockSettings));
       mockApi.updateSettings$ = vi.fn().mockReturnValue(
         of({
@@ -262,7 +219,7 @@ describe('UserSettingsStore', () => {
       expect(store.defaultAccountId()).toBe(REVOLUT_ID);
     });
 
-    it('CA34: « Aucun » is sent as an explicit null', async () => {
+    it('« Aucun » is sent as an explicit null', async () => {
       await vi.waitFor(() => expect(store.settings()).toEqual(mockSettings));
       mockApi.updateSettings$ = vi.fn().mockReturnValue(
         of({
@@ -284,18 +241,18 @@ describe('UserSettingsStore', () => {
 describe('UserSettingsStore — loading conditions', () => {
   beforeEach(() => {
     localStorage.clear();
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
   });
 
   it('should fall back to the persisted currency snapshot while settings are not loaded', () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: vi.fn(), cache: mockCache },
+          useFactory: () => ({
+            getSettings$: vi.fn(),
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -303,7 +260,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_CURRENCY ? 'EUR' : null,
             ),
-            setString: vi.fn(),
+            set: vi.fn(),
           },
         },
         {
@@ -313,10 +270,6 @@ describe('UserSettingsStore — loading conditions', () => {
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
       ],
     });
@@ -330,11 +283,13 @@ describe('UserSettingsStore — loading conditions', () => {
   it('should fall back to the persisted language snapshot while settings are not loaded', () => {
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: vi.fn(), cache: mockCache },
+          useFactory: () => ({
+            getSettings$: vi.fn(),
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -342,7 +297,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_LANGUAGE ? 'de' : null,
             ),
-            setString: vi.fn(),
+            set: vi.fn(),
           },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(false) } },
@@ -350,7 +305,6 @@ describe('UserSettingsStore — loading conditions', () => {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(false) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
@@ -364,15 +318,14 @@ describe('UserSettingsStore — loading conditions', () => {
   });
 
   it('should write the language snapshot once server settings arrive', async () => {
-    const setString = vi.fn();
+    const set = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: {
+          useFactory: () => ({
             getSettings$: vi.fn().mockReturnValue(
               of({
                 success: true,
@@ -384,42 +337,37 @@ describe('UserSettingsStore — loading conditions', () => {
                 } satisfies UserSettings,
               }),
             ),
-            cache: mockCache,
-          },
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
-          useValue: { get: vi.fn(() => null), setString },
+          useValue: { get: vi.fn(() => null), set },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(true) } },
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
     const store = TestBed.inject(UserSettingsStore);
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settled();
 
     expect(store.locale()).toBe('it');
-    expect(setString).toHaveBeenCalledWith(
-      STORAGE_KEYS.SETTINGS_LANGUAGE,
-      'it',
-    );
+    expect(set).toHaveBeenCalledWith(STORAGE_KEYS.SETTINGS_LANGUAGE, 'it');
   });
 
   it('should keep the startup language when the server has no preference', async () => {
-    const setString = vi.fn();
+    const set = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: {
+          useFactory: () => ({
             getSettings$: vi.fn().mockReturnValue(
               of({
                 success: true,
@@ -430,8 +378,8 @@ describe('UserSettingsStore — loading conditions', () => {
                 } satisfies UserSettings,
               }),
             ),
-            cache: mockCache,
-          },
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -439,7 +387,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_LANGUAGE ? 'de' : null,
             ),
-            setString,
+            set,
           },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(true) } },
@@ -447,126 +395,53 @@ describe('UserSettingsStore — loading conditions', () => {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
     const store = TestBed.inject(UserSettingsStore);
-    await TestBed.inject(ApplicationRef).whenStable();
+    await settled();
 
     expect(store.locale()).toBe('de');
-    expect(setString).not.toHaveBeenCalledWith(
+    expect(set).not.toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       expect.anything(),
     );
   });
 
-  it('should not load settings when user is not authenticated', async () => {
-    const getSettingsSpy = vi.fn();
+  it.each([
+    ['signed out', false, true],
+    ['without the client key, outside the demo', true, false],
+  ])(
+    'should not load settings %s',
+    async (_, isAuthenticated, hasClientKey) => {
+      const getSettingsSpy = vi.fn();
 
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useValue: { getSettings$: getSettingsSpy, cache: mockCache },
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(false) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(true) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
-        },
-      ],
-    });
-
-    const store = TestBed.inject(UserSettingsStore);
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(store.settings()).toBeUndefined();
-    expect(getSettingsSpy).not.toHaveBeenCalled();
-  });
-
-  it('should not load when client key is missing and not in demo mode', async () => {
-    const getSettingsSpy = vi.fn();
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useValue: { getSettings$: getSettingsSpy, cache: mockCache },
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(true) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
-        },
-      ],
-    });
-
-    const store = TestBed.inject(UserSettingsStore);
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(store.settings()).toBeUndefined();
-    expect(getSettingsSpy).not.toHaveBeenCalled();
-  });
-
-  it('should load in demo mode even without client key', async () => {
-    const demoSettings: UserSettings = {
-      payDayOfMonth: 25,
-      currency: 'CHF',
-      showCurrencySelector: false,
-      locale: 'fr',
-    };
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useValue: {
-            getSettings$: vi
-              .fn()
-              .mockReturnValue(of({ data: demoSettings, success: true })),
-            cache: mockCache,
+      TestBed.configureTestingModule({
+        providers: [
+          UserSettingsStore,
+          {
+            provide: UserSettingsApi,
+            useFactory: () => ({
+              getSettings$: getSettingsSpy,
+              cache: new DataCache(),
+            }),
           },
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(true) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(true) },
-        },
-      ],
-    });
+          {
+            provide: AuthStore,
+            useValue: { isAuthenticated: signal(isAuthenticated) },
+          },
+          {
+            provide: ClientKeyService,
+            useValue: { hasClientKey: signal(hasClientKey) },
+          },
+        ],
+      });
 
-    const store = TestBed.inject(UserSettingsStore);
+      const store = TestBed.inject(UserSettingsStore);
+      await settled();
 
-    await vi.waitFor(() => {
-      expect(store.settings()).toEqual(demoSettings);
-    });
-  });
+      expect(store.settings()).toBeUndefined();
+      expect(getSettingsSpy).not.toHaveBeenCalled();
+    },
+  );
 });

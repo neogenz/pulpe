@@ -1,13 +1,12 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
+import { DestroyRef, inject, Service, signal } from '@angular/core';
 
+import { PublicApi } from '@core/api/public-api';
 import { Logger } from '@core/logging/logger';
+import { appVersionResponseSchema } from 'pulpe-shared';
 
-import { AppVersionApi } from './app-version-api';
 import { CURRENT_APP_VERSION } from './current-app-version';
 import { isVersionBelow } from './version-compare';
-
-type AppVersionStatus = 'unknown' | 'ok' | 'update-required';
 
 /**
  * Force-update gate for the webapp (web analog of iOS `AppVersionStore`).
@@ -17,24 +16,19 @@ type AppVersionStatus = 'unknown' | 'ok' | 'update-required';
  * `visibilitychange` for tab switches, `pageshow` for iOS Safari bfcache
  * restores (which fire no `visibilitychange`).
  *
- * Fail-open on the first check so a version-endpoint outage never bricks the
- * app. Once a status is known, later fetch errors keep it — going offline
- * cannot dismiss an already-shown gate.
+ * A failed check changes nothing: a version-endpoint outage never bricks the
+ * app, and going offline cannot dismiss an already-shown gate.
  */
 @Service()
 export class AppVersionStore {
-  readonly #api = inject(AppVersionApi);
+  readonly #api = inject(PublicApi);
   readonly #logger = inject(Logger);
   readonly #document = inject(DOCUMENT);
   readonly #destroyRef = inject(DestroyRef);
   readonly #currentVersion = inject(CURRENT_APP_VERSION);
 
-  readonly #status = signal<AppVersionStatus>('unknown');
-  readonly isUpdateRequired = computed(
-    () => this.#status() === 'update-required',
-  );
-
-  #isInitialized = false;
+  readonly #isUpdateRequired = signal(false);
+  readonly isUpdateRequired = this.#isUpdateRequired.asReadonly();
 
   readonly #onVisibilityChange = (): void => {
     if (this.#document.visibilityState === 'visible') {
@@ -49,9 +43,6 @@ export class AppVersionStore {
   };
 
   initialize(): void {
-    if (this.#isInitialized) return;
-    this.#isInitialized = true;
-
     const win = this.#document.defaultView!;
     this.#document.addEventListener(
       'visibilitychange',
@@ -72,11 +63,15 @@ export class AppVersionStore {
 
   async check(): Promise<void> {
     try {
-      const response = await this.#api.fetchVersion();
+      // The answer may be cached by the browser for 5 minutes.
+      const response = await this.#api.get(
+        '/app/version',
+        appVersionResponseSchema,
+      );
       const minVersion = response.data.web.minVersion;
       const isBelow = isVersionBelow(this.#currentVersion, minVersion);
 
-      this.#status.set(isBelow ? 'update-required' : 'ok');
+      this.#isUpdateRequired.set(isBelow);
 
       if (isBelow) {
         this.#logger.warn('[ForceUpdate] Bundle below minimum version', {
@@ -85,9 +80,6 @@ export class AppVersionStore {
         });
       }
     } catch (error) {
-      if (this.#status() === 'unknown') {
-        this.#status.set('ok');
-      }
       this.#logger.warn('[ForceUpdate] Version check failed, failing open', {
         error,
       });

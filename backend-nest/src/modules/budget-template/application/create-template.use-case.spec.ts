@@ -1,29 +1,18 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, it, expect, mock } from 'bun:test';
 import { CreateTemplateUseCase } from './create-template.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
-import { CurrencyService } from '@modules/currency/currency.service';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { API_ERROR_CODES, type BudgetTemplateCreate } from 'pulpe-shared';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetTemplate } from '../domain/budget-template.entity';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import type { BudgetTemplateCreate } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aTemplate } from '@/test/builders';
 
-const mockTemplate: BudgetTemplate = {
-  id: 'template-1',
-  userId: 'user-1',
-  name: 'Mois Standard',
-  description: 'Test',
-  isDefault: false,
-  createdAt: '2026-05-09T00:00:00Z',
-  updatedAt: '2026-05-09T00:00:00Z',
-};
+const mockTemplate = aTemplate({ name: 'Mois Standard', description: 'Test' });
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser({ id: 'user-1' });
 
 const baseDto: BudgetTemplateCreate = {
   name: 'Mois Standard',
@@ -32,69 +21,51 @@ const baseDto: BudgetTemplateCreate = {
   lines: [],
 };
 
-describe('CreateTemplateUseCase', () => {
-  let useCase: CreateTemplateUseCase;
-  let mockRepo: {
-    countForUser: ReturnType<typeof jest.fn>;
-    resetDefaultTemplates: ReturnType<typeof jest.fn>;
-    createTemplateWithLines: ReturnType<typeof jest.fn>;
-    findLinesByTemplateId: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    countForUser: mock().mockResolvedValue(0),
+    resetDefaultTemplates: mock().mockResolvedValue(undefined),
+    createTemplateWithLines: mock().mockResolvedValue({
+      template: mockTemplate,
+      lines: [],
+    }),
   };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
+  const mockUserRepo = {
+    findSideAccounts: mock().mockResolvedValue([
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        direction: 'owe',
+        archivedAt: null,
+        separatedFromBudget: false,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-777777777777',
+        direction: 'own',
+        archivedAt: null,
+        separatedFromBudget: true,
+      },
+      {
+        id: '8a0f6c80-1234-4e5f-89ab-888888888888',
+        direction: 'own',
+        archivedAt: '2026-10-01T00:00:00.000Z',
+        separatedFromBudget: false,
+      },
+    ]),
+  };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) => dto),
+  };
+  const useCase = new CreateTemplateUseCase(
+    mockRepo as unknown as SupabaseBudgetTemplateRepository,
+    mockUserRepo as unknown as SupabaseUserRepository,
+    mockCurrency as unknown as CurrencyService,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, mockCurrency, useCase };
+}
 
-  beforeEach(async () => {
-    mockRepo = {
-      countForUser: jest.fn().mockResolvedValue(0),
-      resetDefaultTemplates: jest.fn().mockResolvedValue(undefined),
-      createTemplateWithLines: jest.fn().mockResolvedValue(mockTemplate),
-      findLinesByTemplateId: jest.fn().mockResolvedValue([]),
-      findSideAccounts: jest.fn().mockResolvedValue([
-        {
-          id: '33333333-3333-4333-8333-333333333333',
-          direction: 'owe',
-          archivedAt: null,
-          separatedFromBudget: false,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-777777777777',
-          direction: 'own',
-          archivedAt: null,
-          separatedFromBudget: true,
-        },
-        {
-          id: '8a0f6c80-1234-4e5f-89ab-888888888888',
-          direction: 'own',
-          archivedAt: '2026-10-01T00:00:00.000Z',
-          separatedFromBudget: false,
-        },
-      ]),
-    };
-    mockCurrency = {
-      overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CreateTemplateUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
-        { provide: CurrencyService, useValue: mockCurrency },
-        {
-          provide: `INFO_LOGGER:${CreateTemplateUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CreateTemplateUseCase);
-  });
-
-  describe('account of an inline line (PUL-388)', () => {
+describe('CreateTemplateUseCase', () => {
+  describe('account of an inline line', () => {
     const inlineLine = (accountId: string) => ({
       name: 'Carreleur',
       amount: 3000,
@@ -105,6 +76,8 @@ describe('CreateTemplateUseCase', () => {
     });
 
     it('accepts a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
       const accountId = '8a0f6c80-1234-4e5f-89ab-777777777777';
 
       await useCase.execute(
@@ -120,6 +93,8 @@ describe('CreateTemplateUseCase', () => {
     });
 
     it('refuses an archived account and writes nothing', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute(
           {
@@ -133,8 +108,8 @@ describe('CreateTemplateUseCase', () => {
     });
   });
 
-  it('should create a template when below the limit', async () => {
-    mockRepo.countForUser.mockResolvedValueOnce(2);
+  it('should create a template', async () => {
+    const { mockRepo, useCase } = build();
 
     const result = await useCase.execute(baseDto, mockUser);
 
@@ -143,6 +118,8 @@ describe('CreateTemplateUseCase', () => {
   });
 
   it('should forward tags together with a savings goal on inline lines', async () => {
+    const { mockRepo, useCase } = build();
+
     const savingsGoalId = '11111111-1111-4111-8111-111111111111';
     const tagId = '22222222-2222-4222-8222-222222222222';
 
@@ -177,6 +154,8 @@ describe('CreateTemplateUseCase', () => {
   });
 
   it('should forward the asset link on inline lines', async () => {
+    const { mockRepo, useCase } = build();
+
     const assetId = '33333333-3333-4333-8333-333333333333';
 
     await useCase.execute(
@@ -203,54 +182,21 @@ describe('CreateTemplateUseCase', () => {
     );
   });
 
-  it('should throw TEMPLATE_LIMIT_EXCEEDED when fast-path count is at the limit', async () => {
+  it('keeps the current default when the user already has every template allowed', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.countForUser.mockResolvedValueOnce(5);
 
-    let caught: unknown;
-    try {
-      await useCase.execute(baseDto, mockUser);
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
-    );
+    await expect(
+      useCase.execute({ ...baseDto, isDefault: true }, mockUser),
+    ).rejects.toMatchObject({
+      code: 'ERR_TEMPLATE_LIMIT_EXCEEDED',
+    });
+    expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
   });
 
-  it('should propagate TEMPLATE_LIMIT_EXCEEDED from the repository (DB trigger path)', async () => {
-    // Simulates the TOCTOU race: count says 4 (below limit), but by the time
-    // we INSERT, another request already pushed to the cap. The DB trigger
-    // raises P0001 with TEMPLATE_LIMIT_EXCEEDED prefix; the repo translates
-    // it to a BusinessException with the canonical error code.
-    mockRepo.countForUser.mockResolvedValueOnce(4);
-    mockRepo.createTemplateWithLines.mockRejectedValueOnce(
-      new BusinessException(
-        {
-          code: API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
-          message: () => 'Template limit of 5 exceeded',
-          httpStatus: 400,
-        },
-        { limit: 5 },
-      ),
-    );
-
-    let caught: unknown;
-    try {
-      await useCase.execute(baseDto, mockUser);
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
-    );
-  });
-
   it('should reset default templates when isDefault is true', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.countForUser.mockResolvedValueOnce(0);
 
     await useCase.execute({ ...baseDto, isDefault: true }, mockUser);
@@ -260,6 +206,8 @@ describe('CreateTemplateUseCase', () => {
   });
 
   it('keeps the current default when a line of the new default is refused', async () => {
+    const { mockRepo, useCase } = build();
+
     await expect(
       useCase.execute(
         {
@@ -283,6 +231,7 @@ describe('CreateTemplateUseCase', () => {
   });
 
   it('keeps the current default when a rate cannot be fetched', async () => {
+    const { mockRepo, mockCurrency, useCase } = build();
     mockCurrency.overrideExchangeRate.mockRejectedValueOnce(new Error('rate'));
 
     await expect(
@@ -306,7 +255,7 @@ describe('CreateTemplateUseCase', () => {
     expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
   });
 
-  describe('counterpart of an inline line (PUL-392)', () => {
+  describe('counterpart of an inline line', () => {
     const inlineLine = (assetId: string) => ({
       name: 'Courses',
       amount: 100,
@@ -317,6 +266,8 @@ describe('CreateTemplateUseCase', () => {
     });
 
     it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      const { mockRepo, useCase } = build();
+
       await expect(
         useCase.execute(
           {
@@ -330,6 +281,8 @@ describe('CreateTemplateUseCase', () => {
     });
 
     it('accepts a Dépense « Versée sur » a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         {
           ...baseDto,

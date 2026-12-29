@@ -83,7 +83,6 @@ struct HomeLoadingTests {
                 .environment(UIPreferencesState())
                 .environment(AppVersionStore())
                 .environment(WhatsNewStore())
-                .environment(DashboardStore())
                 .environment(\.amountsHidden, month == .amountsHidden)
                 .environment(\.requestSavingsWithdrawal) { _ in }
                 .defaultAppStorage(defaults)
@@ -109,8 +108,7 @@ struct HomeLoadingTests {
             transactions: [Transaction(
                 id: "repair", budgetId: "test-budget-1", budgetLineId: month == .overrun ? "car" : nil,
                 name: "Réparation", amount: month == .short ? 500 : 50, kind: .expense,
-                transactionDate: repairDay, category: nil,
-                checkedAt: repairDay, createdAt: repairDay, updatedAt: repairDay
+                transactionDate: repairDay, checkedAt: repairDay, createdAt: repairDay
             )],
             isFresh: true
         )

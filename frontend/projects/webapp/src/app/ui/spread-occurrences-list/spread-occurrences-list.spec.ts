@@ -1,27 +1,24 @@
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SpreadOccurrence, SupportedCurrency } from 'pulpe-shared';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import type {
+  SpreadOccurrence,
+  SpreadOccurrenceItem,
+  SpreadTracker,
+  SupportedCurrency,
+} from 'pulpe-shared';
 
 import { SpreadOccurrencesList } from './spread-occurrences-list';
-import type {
-  SpreadOccurrenceViewModel,
-  SpreadTracker,
-} from './spread-occurrences-list.types';
 
 registerLocaleData(localeFr);
 
 /**
- * PUL-17 — the pure presentational cross-month occurrence list. Tests assert
+ * The pure presentational cross-month occurrence list. Tests assert
  * the tracker line, one row per occurrence, the dual decimal policy
  * (adaptive cents), `ph-no-capture` on every amount span, and
- * the viewed-month marker. Domain builders are tested separately in
- * `spread-occurrence.view-model.spec.ts`.
+ * the viewed-month marker. The items and the tracker are tested in
+ * `shared/src/calculators/spread-progress.spec.ts`.
  */
 function occurrence(
   overrides: Partial<SpreadOccurrence> & { month: number; year: number },
@@ -41,49 +38,45 @@ function occurrence(
 
 function viewModel(
   occ: SpreadOccurrence,
-  flags: Partial<Omit<SpreadOccurrenceViewModel, 'occurrence'>> = {},
-): SpreadOccurrenceViewModel {
+  flags: Partial<Omit<SpreadOccurrenceItem, 'occurrence'>> = {},
+): SpreadOccurrenceItem {
   return {
     occurrence: occ,
     isPast: false,
     isViewed: false,
     isBeforeViewed: false,
     isChecked: occ.checkedAt != null,
-    isClosed: false,
     ...flags,
   };
 }
 
 describe('SpreadOccurrencesList', () => {
   let fixture: ComponentFixture<SpreadOccurrencesList>;
-  let component: SpreadOccurrencesList;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SpreadOccurrencesList],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SpreadOccurrencesList);
-    component = fixture.componentInstance;
   });
 
   const render = (inputs: {
-    occurrences: readonly SpreadOccurrenceViewModel[];
+    occurrences: readonly SpreadOccurrenceItem[];
     tracker: SpreadTracker | null;
     currency?: SupportedCurrency;
     locale?: string;
     isCurrentPeriod?: boolean;
   }): HTMLElement => {
-    setTestInput(component.occurrences, inputs.occurrences);
-    setTestInput(component.tracker, inputs.tracker);
-    setTestInput(component.currency, inputs.currency ?? 'EUR');
-    setTestInput(component.locale, inputs.locale ?? 'fr-FR');
+    fixture.componentRef.setInput('occurrences', inputs.occurrences);
+    fixture.componentRef.setInput('tracker', inputs.tracker);
+    fixture.componentRef.setInput('currency', inputs.currency ?? 'EUR');
+    fixture.componentRef.setInput('locale', inputs.locale ?? 'fr-FR');
     if ('isCurrentPeriod' in inputs) {
-      setTestInput(component.isCurrentPeriod, inputs.isCurrentPeriod ?? false);
+      fixture.componentRef.setInput(
+        'isCurrentPeriod',
+        inputs.isCurrentPeriod ?? false,
+      );
     }
     TestBed.flushEffects();
     fixture.detectChanges();
@@ -151,7 +144,7 @@ describe('SpreadOccurrencesList', () => {
     expect(text).not.toContain('100,00');
   });
 
-  it('should render the PUL-290 catch-up (reste + à prévoir/mois) with cents only when it has some', () => {
+  it('should render the catch-up (reste + à prévoir/mois) with cents only when it has some', () => {
     const occurrences = [viewModel(occurrence({ month: 6, year: 2026 }))];
 
     const host = render({

@@ -1,42 +1,28 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { View } from "react-native";
 
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { BEAT_MS } from "@/core/ui/step-guide";
 
-import type { GuideSource } from "../reconcile-guide";
 import { plain } from "../reconciliation";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
 
-// The official mock pulls react-native-worklets' native module, which Jest 29
-// cannot load. Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
+// Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
 let mockReducedMotion = true;
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => mockReducedMotion,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
-jest.mock("@/core/observability/analytics", () => ({
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => mockReducedMotion),
+);
+jest.mock("@/core/observability/analytics-client", () => ({
   captureEvent: jest.fn(),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
-}));
+jest.mock("@/core/i18n/locale-store");
 let mockAmountsHidden = false;
 jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => mockAmountsHidden,

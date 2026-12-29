@@ -1,5 +1,7 @@
+import { toCents, toUnits } from '../money.js';
+
 /**
- * @fileoverview SPREAD SPLIT (PUL-17 v1.1) — lissage TOTAL-PRÉSERVANT.
+ * @fileoverview SPREAD SPLIT — lissage TOTAL-PRÉSERVANT.
  *
  * Répartit un montant total en N parts EN CENTIMES de sorte que Σ parts === total
  * exactement. Le reste d'arrondi (`total*100 mod N` centimes) est distribué un
@@ -18,8 +20,6 @@
  * `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
-const CENTS_PER_UNIT = 100;
-
 /**
  * Splits `total` into `partCount` amounts whose sum equals `total` to the cent.
  * Remainder cents land on the first parts (index 0 = M0 = current month first).
@@ -37,13 +37,11 @@ export function splitTotalPreserving(
     throw new Error('splitTotalPreserving: partCount must be an integer >= 1');
   }
 
-  const totalCents = Math.round(total * CENTS_PER_UNIT);
+  const totalCents = toCents(total);
   const baseCents = Math.floor(totalCents / partCount);
   const remainderCents = totalCents - baseCents * partCount;
 
-  return Array.from(
-    { length: partCount },
-    (_, index) =>
-      (baseCents + (index < remainderCents ? 1 : 0)) / CENTS_PER_UNIT,
+  return Array.from({ length: partCount }, (_, index) =>
+    toUnits(baseCents + (index < remainderCents ? 1 : 0)),
   );
 }

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-393 — the twin of `shared/src/calculators/movement-effect-transfer.spec.ts`: we are on
+/// The twin of `shared/src/calculators/movement-effect-transfer.spec.ts`: we are on
 /// 12 November 2026 at 09:00 UTC, base CHF, 1 EUR = 0.94 CHF.
 @Suite("MovementEffect, transfer")
 struct MovementEffectTransferTests {
@@ -96,7 +96,7 @@ struct MovementEffectTransferTests {
         }
     }
 
-    // MARK: - what counts (case 10)
+    // MARK: - what counts
 
     @Test
     func counts_aTransferAtTheEntryIsAlreadyInIt_aCreationLineCountsForItsToOnly() {
@@ -114,7 +114,7 @@ struct MovementEffectTransferTests {
     // MARK: - the effect
 
     @Test
-    func ca2_aTransferMovesBothAccountsAndLeavesTheDisponibleAlone() {
+    func aTransferMovesBothAccountsAndLeavesTheDisponibleAlone() {
         let result = effect(nil, Self.transfer(600, "compte-courant", "revolut"))
 
         #expect(result?.available == .init(before: 0, after: 0, delta: 0))
@@ -123,14 +123,14 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca6_betweenTwoSeparatedAccounts() {
+    func betweenTwoSeparatedAccounts() {
         let result = effect(nil, Self.transfer(2000, "chantier-dupont", "chantier-martin"))
 
         #expect(lines(result) == ["Chantier Dupont: 20000 -> 18000", "Chantier Martin: 3000 -> 5000"])
     }
 
     @Test
-    func ca8_editingTheAmountMovesOnlyTheDifference() {
+    func editingTheAmountMovesOnlyTheDifference() {
         let result = effect(
             Self.transfer(600, "compte-courant", "revolut"), Self.transfer(700, "compte-courant", "revolut"),
             accounts: withValues(["compte-courant": 4400, "revolut": 800])
@@ -140,7 +140,7 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca9_deletingGivesTheMoneyBack() {
+    func deletingGivesTheMoneyBack() {
         let result = effect(
             Self.transfer(700, "compte-courant", "revolut"), nil,
             accounts: withValues(["compte-courant": 4300, "revolut": 900])
@@ -150,7 +150,7 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca10_aTransferDatedBeforeTheEntryOfRevolutIsAlreadyInIt() {
+    func aTransferDatedBeforeTheEntryOfRevolutIsAlreadyInIt() {
         let result = effect(
             nil, Self.transfer(600, "compte-courant", "revolut", at: Self.date("2026-11-10T23:00:00Z"))
         )
@@ -159,7 +159,7 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca10_movingTheDateBeforeTheEntryLeavesOnlyTheAccountThatAlreadyHoldsIt() {
+    func movingTheDateBeforeTheEntryLeavesOnlyTheAccountThatAlreadyHoldsIt() {
         let result = effect(
             Self.transfer(600, "compte-courant", "revolut", at: Self.date("2026-11-09T23:00:00Z")),
             Self.transfer(600, "compte-courant", "revolut", at: Self.date("2026-11-10T23:00:00Z"))
@@ -169,7 +169,7 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca11_aCreationLineTakesTheMoneyFromItsSourceOnlyUntilTheAccountExists() {
+    func aCreationLineTakesTheMoneyFromItsSourceOnlyUntilTheAccountExists() {
         let result = effect(nil, Self.transfer(3000, "compte-courant", nil, isCreation: true))
 
         #expect(lines(result) == ["Compte courant: 5000 -> 2000"])
@@ -180,14 +180,14 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca14_editingACreationLineMovesBothAccounts() {
+    func editingACreationLineMovesBothAccounts() {
         let result = effect(creation(3000), creation(3500), accounts: withValues(["compte-courant": 2000]))
 
         #expect(lines(result) == ["Compte courant: 2000 -> 1500", "Chantier Martin: 3000 -> 3500"])
     }
 
     @Test
-    func ca14_aLaterEntryOfChantierMartinAlreadyHoldsTheChange() {
+    func aLaterEntryOfChantierMartinAlreadyHoldsTheChange() {
         let later = Self.date("2026-11-12T08:45:00Z")
         let accounts = withValues(["compte-courant": 2000], recordedAt: ["chantier-martin": later])
 
@@ -199,7 +199,7 @@ struct MovementEffectTransferTests {
     }
 
     @Test
-    func ca15_deletingACreationLineGivesTheMoneyBackAndEmptiesTheAccount() {
+    func deletingACreationLineGivesTheMoneyBackAndEmptiesTheAccount() {
         let result = effect(creation(3000), nil, accounts: withValues(["compte-courant": 2000]))
 
         #expect(lines(result) == ["Compte courant: 2000 -> 5000", "Chantier Martin: 3000 -> 0"])

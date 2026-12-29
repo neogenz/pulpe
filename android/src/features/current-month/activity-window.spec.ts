@@ -1,21 +1,9 @@
-import type { Transaction } from "pulpe-shared";
+import { movement } from "@/core/testing/movement";
 
 import { groupByDay, latestMovements } from "./activity-window";
 
-function transaction(id: string, transactionDate: string): Transaction {
-  return {
-    id,
-    budgetId: "budget-august",
-    budgetLineId: null,
-    name: id,
-    amount: 60,
-    kind: "expense",
-    transactionDate,
-    createdAt: transactionDate,
-    updatedAt: transactionDate,
-    checkedAt: null,
-  };
-}
+const transaction = (id: string, transactionDate: string) =>
+  movement({ id, transactionDate, createdAt: transactionDate });
 
 describe("latestMovements", () => {
   it("keeps the five newest, whatever order they come in", () => {

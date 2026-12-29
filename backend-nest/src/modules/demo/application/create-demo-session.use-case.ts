@@ -1,52 +1,39 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import { SupabaseService } from '@modules/supabase/supabase.service';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { DemoSessionResponse } from 'pulpe-shared';
-import {
-  DEMO_CREDENTIALS_PORT,
-  type DemoCredentialsPort,
-} from '../domain/ports/demo-credentials.port';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
 import { GenerateDemoDataUseCase } from './generate-demo-data.use-case';
+
+type DemoSession = Awaited<
+  ReturnType<SupabaseDemoCredentialsAdapter['signInDemoUser']>
+>;
 
 @Injectable()
 export class CreateDemoSessionUseCase {
   constructor(
-    @Inject(DEMO_CREDENTIALS_PORT)
-    private readonly creds: DemoCredentialsPort,
+    private readonly creds: SupabaseDemoCredentialsAdapter,
     private readonly generateDemoData: GenerateDemoDataUseCase,
-    private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(CreateDemoSessionUseCase.name)
+    @InjectPinoLogger(CreateDemoSessionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(): Promise<DemoSessionResponse> {
     const { email, password } = this.creds.generateCredentials();
-    const { userId } = await this.creds.createDemoUser(email, password);
+    const userId = await this.creds.createDemoUser(email, password);
 
-    let session: Awaited<
-      ReturnType<DemoCredentialsPort['signInDemoUser']>
-    >['session'];
-
+    let session: DemoSession;
     try {
-      const result = await this.creds.signInDemoUser(email, password);
-      session = result.session;
+      session = await this.creds.signInDemoUser(email, password);
     } catch (err) {
       await this.creds.deleteUser(userId);
       throw err;
     }
 
-    const supabase = this.supabaseService.createAuthenticatedClient(
-      session.access_token,
-    );
-    this.creds.bindDemoUserToRequest(
-      userId,
-      email,
-      session.access_token,
-      supabase,
-    );
+    this.creds.bindDemoUserToRequest(userId, email, session.access_token);
 
     try {
-      await this.generateDemoData.execute(userId, supabase);
+      await this.generateDemoData.execute(userId);
     } catch (err) {
       this.logger.warn(
         // The production `err` serializer keeps name, code and stack frames
@@ -60,13 +47,7 @@ export class CreateDemoSessionUseCase {
   }
 
   private buildResponse(
-    session: {
-      access_token: string;
-      refresh_token: string;
-      expires_in?: number;
-      expires_at?: number;
-      user: { created_at: string };
-    },
+    session: DemoSession,
     userId: string,
     email: string,
   ): DemoSessionResponse {

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-361: when "Supprimer ce mois" is offered, and what the confirmation says.
+/// When "Supprimer ce mois" is offered, and what the confirmation says.
 @Suite("DeleteMonthMenu")
 @MainActor
 struct DeleteMonthMenuTests {

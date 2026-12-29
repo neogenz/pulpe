@@ -1,4 +1,4 @@
-import type { BudgetTemplate } from "pulpe-shared";
+import { type BudgetTemplate, NAME_MAX_LENGTH } from "pulpe-shared";
 import { useState } from "react";
 import { Switch } from "react-native-paper";
 
@@ -18,11 +18,9 @@ import { FieldError } from "@/core/ui/field-error";
 
 import { useCreateTemplate, useUpdateTemplate } from "../template-queries";
 
-const NAME_MAX_LENGTH = 100;
 const DESCRIPTION_MAX_LENGTH = 500;
 
 interface TemplateFormSheetProps {
-  isVisible: boolean;
   onDismiss: () => void;
   /** Absent when creating; the model being renamed otherwise. */
   template?: BudgetTemplate;
@@ -39,7 +37,6 @@ interface TemplateFormSheetProps {
  * questions twice would have meant two forms drifting apart.
  */
 export function TemplateFormSheet({
-  isVisible,
   onDismiss,
   template,
   onSaved,
@@ -96,7 +93,7 @@ export function TemplateFormSheet({
 
   return (
     <FormModal
-      isVisible={isVisible}
+      isVisible
       onDismiss={dismiss}
       isBusy={mutation.isPending}
       title={t(`templates.form.${isEditing ? "editTitle" : "createTitle"}`)}

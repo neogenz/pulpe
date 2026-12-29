@@ -1,1 +1,1 @@
-export * from './oauth-provider-button';
+export { OAuthButtons } from './oauth-buttons';

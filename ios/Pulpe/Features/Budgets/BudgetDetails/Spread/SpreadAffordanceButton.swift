@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// PUL-17 — the "Prévision lissée → voir les mois" affordance. Shared by
-/// the budget-line detail page AND the transaction detail page so both surfaces
-/// of a spread line reach the occurrences timeline in lockstep. The caller
-/// provides the action (it owns the router + the spread group id).
+/// The "Prévision lissée → voir les mois" affordance of the budget-line detail page.
+/// The caller provides the action (it owns the router + the spread group id).
 struct SpreadAffordanceButton: View {
     let kind: TransactionKind
     let onTap: () -> Void

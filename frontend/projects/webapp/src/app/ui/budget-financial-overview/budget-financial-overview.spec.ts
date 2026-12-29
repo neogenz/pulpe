@@ -1,11 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import localeFR from '@angular/common/locales/fr';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { FinancialPills } from '../financial-pills/financial-pills';
 import {
   BudgetFinancialOverview,
   type FinancialTotals,
@@ -39,7 +35,7 @@ describe('BudgetFinancialOverview', () => {
   let fixture: ComponentFixture<BudgetFinancialOverview>;
 
   const renderWithRollover = (rollover: number): string | null => {
-    setTestInput(fixture.componentInstance.rollover, rollover);
+    fixture.componentRef.setInput('rollover', rollover);
     fixture.detectChanges();
 
     return (
@@ -53,16 +49,24 @@ describe('BudgetFinancialOverview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [BudgetFinancialOverview],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
-    })
-      .overrideComponent(FinancialPills, { set: { template: '' } })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(BudgetFinancialOverview);
-    setTestInput(fixture.componentInstance.totals, COMFORTABLE_TOTALS);
+    fixture.componentRef.setInput('totals', COMFORTABLE_TOTALS);
+  });
+
+  it.each([
+    ['income-pill', '5’000 CHF'],
+    ['expense-pill', '2’000 CHF'],
+    ['savings-pill', '500 CHF'],
+  ])('should show its own total in the %s', (testId, amount) => {
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        `[data-testid="${testId}"] pulpe-amount`,
+      ).textContent,
+    ).toBe(amount);
   });
 
   describe('rollover disclosure', () => {
@@ -88,7 +92,7 @@ describe('BudgetFinancialOverview', () => {
     });
 
     it('should keep the cents in the aria-label amount like the visible figure', () => {
-      setTestInput(fixture.componentInstance.rollover, 3800.75);
+      fixture.componentRef.setInput('rollover', 3800.75);
       fixture.detectChanges();
 
       const label =
@@ -105,7 +109,7 @@ describe('BudgetFinancialOverview', () => {
 
     it('should carry the colour of the budget state it sits on', () => {
       const classesFor = (totals: FinancialTotals): string => {
-        setTestInput(fixture.componentInstance.totals, totals);
+        fixture.componentRef.setInput('totals', totals);
         renderWithRollover(177);
 
         return (
@@ -125,8 +129,8 @@ describe('BudgetFinancialOverview', () => {
 
   describe('deficit recovery action', () => {
     beforeEach(() => {
-      setTestInput(fixture.componentInstance.totals, DEFICIT_TOTALS);
-      setTestInput(fixture.componentInstance.showSavingsAction, true);
+      fixture.componentRef.setInput('totals', DEFICIT_TOTALS);
+      fixture.componentRef.setInput('showSavingsAction', true);
       fixture.detectChanges();
     });
 
@@ -155,7 +159,7 @@ describe('BudgetFinancialOverview', () => {
     });
 
     it('should hide the savings action when the page gate is closed', () => {
-      setTestInput(fixture.componentInstance.showSavingsAction, false);
+      fixture.componentRef.setInput('showSavingsAction', false);
       fixture.detectChanges();
 
       expect(
@@ -168,10 +172,10 @@ describe('BudgetFinancialOverview', () => {
 
   describe('cent-level state', () => {
     it('ignores binary dust instead of announcing a zero deficit', () => {
-      setTestInput(fixture.componentInstance.totals, {
+      fixture.componentRef.setInput('totals', {
         ...COMFORTABLE_TOTALS,
         remaining: -9e-13,
-      });
+      } satisfies FinancialTotals);
       fixture.detectChanges();
 
       expect(fixture.componentInstance.budgetState()).toBe('warning');
@@ -179,29 +183,29 @@ describe('BudgetFinancialOverview', () => {
     });
 
     it('shows a real cent in CHF and keeps an integer compact', () => {
-      setTestInput(fixture.componentInstance.totals, {
+      fixture.componentRef.setInput('totals', {
         ...DEFICIT_TOTALS,
         remaining: -0.01,
-      });
+      } satisfies FinancialTotals);
       fixture.detectChanges();
 
       expect(fixture.componentInstance.budgetState()).toBe('deficit');
       expect(fixture.nativeElement.textContent).toContain('0.01');
 
-      setTestInput(fixture.componentInstance.totals, {
+      fixture.componentRef.setInput('totals', {
         ...COMFORTABLE_TOTALS,
         remaining: 5000,
-      });
+      } satisfies FinancialTotals);
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).not.toContain('5000.00');
     });
 
     it('localizes a one-cent EUR deficit with a comma', () => {
-      setTestInput(fixture.componentInstance.currency, 'EUR');
-      setTestInput(fixture.componentInstance.totals, {
+      fixture.componentRef.setInput('currency', 'EUR');
+      fixture.componentRef.setInput('totals', {
         ...DEFICIT_TOTALS,
         remaining: -0.01,
-      });
+      } satisfies FinancialTotals);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).toContain('0,01');

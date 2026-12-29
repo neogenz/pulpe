@@ -3,7 +3,6 @@ import {
   afterNextRender,
   afterRenderEffect,
   ApplicationRef,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -38,17 +37,12 @@ import {
 } from '@angular/router';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { PostHogService } from '@core/analytics/posthog';
-import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
-import { DemoInitializerService } from '@core/demo/demo-initializer.service';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import {
   FeedbackPrompt,
   WHATS_NEW_ANNOUNCING,
 } from '@core/feedback/feedback-prompt';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { Logger } from '@core/logging/logger';
 import {
   ProductTourService,
   type TourPageId,
@@ -59,8 +53,9 @@ import { ROUTES } from '@core/routing/routes-constants';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FEATURE_FLAGS } from 'pulpe-shared';
 import { ZifluxDevtoolsComponent } from 'ngx-ziflux';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PulpeBreadcrumb } from '@ui/breadcrumb/breadcrumb';
-import { LogoutDialog } from '@ui/dialogs/logout-dialog';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { of } from 'rxjs';
 import { delay, filter, map, switchMap } from 'rxjs/operators';
 import { AboutDialog } from './about-dialog';
@@ -224,7 +219,7 @@ interface NavigationItem {
           [class.overflow-hidden]="!isHandset()"
           [class.flex-1]="isHandset()"
           [class.p-2]="!isHandset()"
-          [class.pt-0]="!isHandset() && !isDemoMode()"
+          [class.pt-0]="!isHandset() && !isDemo()"
           [class.rounded-panel]="!isHandset()"
         >
           <!-- The bar itself could never say this. It carried an aria-label, but
@@ -248,7 +243,7 @@ interface NavigationItem {
             </div>
           }
           <!-- Demo Mode Banner -->
-          @if (isDemoMode()) {
+          @if (isDemo()) {
             <div
               [class.-mx-2]="!isHandset()"
               [class.-mt-2]="!isHandset()"
@@ -446,9 +441,9 @@ interface NavigationItem {
                 data-testid="settings-link"
               >
                 <mat-icon matMenuItemIcon>settings</mat-icon>
-                <span>{{ 'navigation.settings' | transloco }}</span>
+                <span>{{ 'pageTitle.settings' | transloco }}</span>
               </a>
-              @if (!isDemoMode()) {
+              @if (!isDemo()) {
                 <button
                   mat-menu-item
                   (click)="openSuggestionDialog()"
@@ -535,7 +530,6 @@ interface NavigationItem {
             [class.md:p-8]="!isHandset()"
             [class.p-4]="isHandset()"
             data-testid="page-content"
-            data-tour="page-content"
           >
             <div #scrollSentinel class="h-0" aria-hidden="true"></div>
             <div class="container mx-auto">
@@ -609,13 +603,6 @@ interface NavigationItem {
           height: auto;
           min-height: 100dvh;
         }
-      }
-
-      :host mat-sidenav {
-        --mat-filled-button-container-shape: 50%;
-        --mat-outlined-button-container-shape: 50%;
-        --mat-text-button-container-shape: 50%;
-        --mat-tonal-button-container-shape: 50%;
       }
 
       /* Smooth transition for icon fill */
@@ -781,7 +768,6 @@ interface NavigationItem {
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class MainLayout {
   readonly #amountsVisibility = inject(AmountsVisibilityService);
@@ -789,10 +775,6 @@ export default class MainLayout {
   readonly #postHog = inject(PostHogService);
   readonly #router = inject(Router);
   readonly #authStore = inject(AuthStore);
-  readonly #authSession = inject(AuthSessionService);
-  readonly #applicationConfig = inject(ApplicationConfiguration);
-  readonly #demoModeService = inject(DemoModeService);
-  readonly #demoInitializer = inject(DemoInitializerService);
   protected readonly breadcrumbState = inject(BreadcrumbState);
   protected readonly pageActionBar = inject(PageActionBar);
   protected readonly hasBreadcrumb = computed(
@@ -803,7 +785,6 @@ export default class MainLayout {
   private readonly mainContent =
     viewChild<ElementRef<HTMLElement>>('mainContent');
   readonly #destroyRef = inject(DestroyRef);
-  readonly #logger = inject(Logger);
   readonly #dialog = inject(MatDialog);
   readonly #productTourService = inject(ProductTourService);
   readonly #document = inject(DOCUMENT);
@@ -813,14 +794,14 @@ export default class MainLayout {
   protected readonly loadingIndicator = inject(LoadingIndicator);
   // Display "Mode Démo" for demo users, otherwise show email
   protected readonly userEmail = computed(() => {
-    if (this.#demoModeService.isDemoMode()) {
+    if (this.isDemo()) {
       return 'demo@gmail.com';
     }
     return this.#authStore.user()?.email;
   });
   protected readonly avatarLoadFailed = signal(false);
   protected readonly userAvatarUrl = computed(() => {
-    if (this.isDemoMode() || this.avatarLoadFailed()) return undefined;
+    if (this.isDemo() || this.avatarLoadFailed()) return undefined;
 
     const metadata = this.#authStore.user()?.user_metadata;
     const avatarUrl = metadata?.['avatar_url'] ?? metadata?.['picture'];
@@ -833,61 +814,58 @@ export default class MainLayout {
   );
 
   protected readonly isEarlyAdopter = this.#authStore.isEarlyAdopter;
+  protected readonly isDemo = this.#authStore.isDemo;
 
   // Route to settings page
   protected readonly settingsRoute = `/${ROUTES.SETTINGS}`;
 
-  // Navigation items configuration. « Patrimoine » ships behind a rollout flag;
-  // `flagsVersion()` re-runs the read once PostHog resolves the flags.
+  // Navigation items configuration. « Patrimoine » ships behind a rollout flag.
   protected readonly navigationItems = computed<readonly NavigationItem[]>(
-    () => {
-      this.#postHog.flagsVersion();
-      return [
-        {
-          route: ROUTES.DASHBOARD,
-          labelKey: 'navigation.dashboard',
-          icon: 'space_dashboard',
-          tooltipKey: 'navigation.dashboardTooltip',
-        },
-        {
-          route: ROUTES.BUDGET,
-          labelKey: 'navigation.budgetsShort',
-          icon: 'calendar_month',
-          tooltipKey: 'navigation.budgetsTooltip',
-        },
-        {
-          route: ROUTES.BUDGET_TEMPLATES,
-          labelKey: 'navigation.templatesShort',
-          icon: 'view_quilt',
-          tooltipKey: 'navigation.templatesTooltip',
-        },
-        {
-          route: ROUTES.SAVINGS_GOALS,
-          labelKey: 'navigation.savingsGoalsShort',
-          icon: 'savings',
-          tooltipKey: 'navigation.savingsGoalsTooltip',
-        },
-        ...(this.#postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)
-          ? [
-              {
-                route: ROUTES.NET_WORTH,
-                labelKey: 'navigation.netWorthShort',
-                icon: 'account_balance_wallet',
-                tooltipKey: 'navigation.netWorthTooltip',
-              },
-            ]
-          : []),
-        ...(isDevMode()
-          ? [
-              {
-                route: ROUTES.DESIGN_SYSTEM,
-                labelKey: 'navigation.designSystem',
-                icon: 'palette',
-              },
-            ]
-          : []),
-      ];
-    },
+    () => [
+      {
+        route: ROUTES.DASHBOARD,
+        labelKey: 'pageTitle.dashboard',
+        icon: 'space_dashboard',
+        tooltipKey: 'navigation.dashboardTooltip',
+      },
+      {
+        route: ROUTES.BUDGET,
+        labelKey: 'navigation.budgetsShort',
+        icon: 'calendar_month',
+        tooltipKey: 'navigation.budgetsTooltip',
+      },
+      {
+        route: ROUTES.BUDGET_TEMPLATES,
+        labelKey: 'navigation.templatesShort',
+        icon: 'view_quilt',
+        tooltipKey: 'navigation.templatesTooltip',
+      },
+      {
+        route: ROUTES.SAVINGS_GOALS,
+        labelKey: 'navigation.savingsGoalsShort',
+        icon: 'savings',
+        tooltipKey: 'navigation.savingsGoalsTooltip',
+      },
+      ...(this.#postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)
+        ? [
+            {
+              route: ROUTES.NET_WORTH,
+              labelKey: 'navigation.netWorthShort',
+              icon: 'account_balance_wallet',
+              tooltipKey: 'navigation.netWorthTooltip',
+            },
+          ]
+        : []),
+      ...(isDevMode()
+        ? [
+            {
+              route: ROUTES.DESIGN_SYSTEM,
+              labelKey: 'pageTitle.designSystem',
+              icon: 'palette',
+            },
+          ]
+        : []),
+    ],
   );
 
   // Responsive breakpoint detection
@@ -906,12 +884,6 @@ export default class MainLayout {
     ),
     { initialValue: this.#router.url },
   );
-
-  // Current navigation item based on route
-  protected readonly currentNavigationItem = computed(() => {
-    const url = this.#currentRoute();
-    return this.navigationItems().find((item) => url.includes(item.route));
-  });
 
   // Driven by route data `focusMode: true` on leaf routes that should hide
   // global chrome (sidenav, breadcrumbs, full user menu) during onboarding
@@ -934,12 +906,6 @@ export default class MainLayout {
     while (route.firstChild) route = route.firstChild;
     return route.data['focusMode'] === true;
   }
-
-  // Dynamic page title key
-  protected readonly currentPageTitle = computed(() => {
-    const navigationItem = this.currentNavigationItem();
-    return navigationItem?.labelKey || 'Pulpe Budget';
-  });
 
   // Route path without query string, fragment or trailing slash
   readonly #currentPath = computed(
@@ -1011,11 +977,12 @@ export default class MainLayout {
     if (promptNumber === null) return;
     this.#dialog.open(FeedbackDialog, {
       data: { promptNumber } satisfies FeedbackDialogData,
-      width: this.isHandset() ? '100dvw' : '660px',
-      maxWidth: '100dvw',
-      height: this.isHandset() ? '100dvh' : 'min(840px, calc(100dvh - 48px))',
-      maxHeight: '100dvh',
-      panelClass: this.isHandset() ? 'full-screen-dialog' : '',
+      ...dialogFrame(this.isHandset(), {
+        width: '660px',
+        maxWidth: '100dvw',
+        height: 'min(840px, calc(100dvh - 48px))',
+        maxHeight: '100dvh',
+      }),
     });
   }
 
@@ -1045,9 +1012,8 @@ export default class MainLayout {
     { initialValue: false },
   );
 
-  // State for logout process
-  readonly #isLoggingOut = signal(false);
-  readonly isLoggingOut = this.#isLoggingOut.asReadonly();
+  readonly #logoutFlow = inject(LogoutFlow);
+  readonly isLoggingOut = this.#logoutFlow.isRunning;
 
   protected readonly amountsHidden = this.#amountsVisibility.amountsHidden;
 
@@ -1071,11 +1037,12 @@ export default class MainLayout {
   protected openSuggestionDialog(): void {
     this.#dialog.open(SuggestionDialog, {
       data: { screen: this.#currentPath() } satisfies SuggestionDialogData,
-      width: this.isHandset() ? '100dvw' : '560px',
-      maxWidth: '100dvw',
-      height: this.isHandset() ? '100dvh' : 'auto',
-      maxHeight: '100dvh',
-      panelClass: this.isHandset() ? 'full-screen-dialog' : '',
+      ...dialogFrame(this.isHandset(), {
+        width: '560px',
+        maxWidth: '100dvw',
+        height: 'auto',
+        maxHeight: '100dvh',
+      }),
     });
   }
 
@@ -1118,57 +1085,11 @@ export default class MainLayout {
     }
   }
 
-  protected async onLogout(): Promise<void> {
-    if (this.#isLoggingOut()) return;
-
-    this.#isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#authSession.signOut('user_initiated');
-    } catch (error) {
-      if (!this.#applicationConfig.isProduction()) {
-        this.#logger.error('Erreur lors de la déconnexion:', error);
-      }
-    } finally {
-      // Reset flag in case redirect fails or flow changes in the future
-      this.#isLoggingOut.set(false);
-    }
-
-    this.#forceLogoutRedirect();
+  protected onLogout(): Promise<void> {
+    return this.#logoutFlow.run('user_initiated');
   }
 
-  /**
-   * Reactive signal for demo mode state
-   */
-  protected readonly isDemoMode = this.#demoModeService.isDemoMode;
-
-  /**
-   * Exit demo mode and redirect to login
-   */
-  protected async exitDemoMode(): Promise<void> {
-    if (this.#isLoggingOut()) return;
-
-    this.#isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#demoInitializer.exitDemoMode();
-    } catch (error) {
-      if (!this.#applicationConfig.isProduction()) {
-        this.#logger.error('Failed to exit demo mode', { error });
-      }
-    }
-
-    this.#forceLogoutRedirect();
-  }
-
-  /**
-   * Force redirect to login page with full page reload.
-   * Clears all in-memory state (stores, signals, resources).
-   */
-  #forceLogoutRedirect(): void {
-    this.#logger.info('Forcing logout redirect to login page');
-    window.location.href = '/' + ROUTES.LOGIN;
+  protected exitDemoMode(): Promise<void> {
+    return this.#logoutFlow.run('demo_exit');
   }
 }

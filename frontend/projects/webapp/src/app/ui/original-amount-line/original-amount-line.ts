@@ -1,20 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
+import { formatAmount, type SupportedCurrency } from 'pulpe-shared';
 
 /**
  * Secondary caption shown under a primary amount when the value was captured
- * in a different currency. iOS parity (`TransactionAmountView`): the caption
- * is always rendered once a conversion is in history; only the interactive
- * tooltip surface (rate + "taux figé") is opt-in via `tooltipText`.
+ * in a different currency. The caption is always rendered once a conversion is
+ * in history; only the interactive tooltip surface (rate + "taux figé") is
+ * opt-in via `tooltipText`.
  */
 @Component({
   selector: 'pulpe-original-amount-line',
@@ -43,7 +36,6 @@ import { formatAmount } from '@ui/amount/amount';
       display: contents;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OriginalAmountLine {
   readonly originalAmount = input<number | null | undefined>(null);

@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-393: how the shared effect block reads a transfer.
+/// How the shared effect block reads a transfer.
 @Suite("MovementImpact, transfer")
 struct MovementImpactTransferTests {
     private typealias Fixtures = TransferFixtures
@@ -27,7 +27,7 @@ struct MovementImpactTransferTests {
         #expect(impact.accounts.map(\.name) == ["Compte courant", "Revolut"])
     }
 
-    @Test("CA10: an account whose entry already holds the transfer reads « déjà compris » with that entry's day")
+    @Test("an account whose entry already holds the transfer reads « déjà compris » with that entry's day")
     func includedLine() throws {
         let impact = try #require(impact(
             600, from: "compte-courant", to: "revolut", at: Fixtures.date("2026-11-10T23:00:00Z")
@@ -70,7 +70,7 @@ struct MovementImpactTransferTests {
         #expect(line.title == "Chantier Dupont")
     }
 
-    @Test("PUL-409: the variation of an account reads at the cent, with a real minus, and is nil when it does not move")
+    @Test("the variation of an account reads at the cent, with a real minus, and is nil when it does not move")
     func accountVariation_movedOrStill_readsAtTheCentOrNil() {
         func line(_ before: Decimal, _ after: Decimal, _ direction: AssetDirection = .own) -> ImpactBlock.AccountLine {
             ImpactBlock.AccountLine(MovementEffect.Account(

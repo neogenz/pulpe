@@ -17,23 +17,9 @@ struct SegmentedBar: View {
     let segments: [Segment]
     let trackColor: Color
     let height: CGFloat
-    let style: Style
     /// Hairline marking the bar's full extent, for tracks that don't clear 3:1 on their own.
     var borderColor: Color?
-
-    init(
-        segments: [Segment],
-        trackColor: Color,
-        height: CGFloat,
-        borderColor: Color? = nil,
-        style: Style = .rounded
-    ) {
-        self.segments = segments
-        self.trackColor = trackColor
-        self.height = height
-        self.borderColor = borderColor
-        self.style = style
-    }
+    var style = Style.rounded
 
     var body: some View {
         GeometryReader { geo in

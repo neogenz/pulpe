@@ -1,13 +1,11 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, vi } from 'vitest';
 import { of } from 'rxjs';
 import type { McpActivity, McpConnection } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import Connections from './connections';
 import { ConnectionsStore } from './connections-store';
@@ -29,6 +27,7 @@ describe('Connections', () => {
     revoke: ReturnType<typeof vi.fn>;
   };
   const dialogResult = { value: true };
+  const backendApiUrl = signal('');
 
   async function setup(connections: McpConnection[]): Promise<void> {
     store = {
@@ -38,18 +37,15 @@ describe('Connections', () => {
       loadActivity: vi.fn(async () => []),
       revoke: vi.fn(async (id: string) => {
         store.connections.update((list) => list.filter((c) => c.id !== id));
-        return null;
       }),
     };
+    backendApiUrl.set('https://api.pulpe.app/api/v1');
     await TestBed.configureTestingModule({
       imports: [Connections],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         {
           provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: signal('https://api.pulpe.app/api/v1') },
+          useValue: { backendApiUrl },
         },
         {
           provide: MatDialog,
@@ -113,12 +109,11 @@ describe('Connections', () => {
 
   it('prefills only the public name and the current environment MCP endpoint', async () => {
     await setup([]);
-    const config = TestBed.inject(ApplicationConfiguration);
     for (const origin of [
       'https://api.pulpe.app',
       'https://api.preview.example',
     ]) {
-      config.backendApiUrl.set(origin + '/api/v1');
+      backendApiUrl.set(origin + '/api/v1');
       await pickClient('chatgpt');
       expect(query('mcp-address')?.textContent?.trim()).toBe(origin + '/mcp');
       await pickClient('claude');

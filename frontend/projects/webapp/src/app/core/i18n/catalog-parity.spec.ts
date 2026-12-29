@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from 'pulpe-shared';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from 'pulpe-shared';
 
 /* eslint-disable boundaries/no-unknown -- JSON assets, not layer imports */
 import fr from '../../../../public/i18n/fr.json';
@@ -84,13 +84,14 @@ function driftedKeys(lang: string, shapeOf: (value: string) => string) {
 /**
  * Every file that can name a key, concatenated. The tests run with `frontend/` as
  * the working directory, and `e2e/` is in scope because a Playwright spec reads
- * copy off the screen through the same catalog.
+ * copy off the screen through the same catalog, `shared/` because a rule the web
+ * shares with Android can return a key.
  *
  * A blank read cannot pass unnoticed: with no source text, every key looks
  * orphaned and the assertion below reports all 1578 of them.
  */
 function webappSources(): string {
-  return ['projects/webapp/src', 'e2e']
+  return ['projects/webapp/src', 'e2e', '../shared/src']
     .flatMap((root) =>
       readdirSync(root, { recursive: true, encoding: 'utf8' })
         .filter((path) => path.endsWith('.ts') || path.endsWith('.html'))
@@ -130,6 +131,25 @@ describe('i18n catalogs', () => {
     }
   });
 
+  it('keeps an error text only for a code the backend sends', () => {
+    const definitions = readFileSync(
+      '../backend-nest/src/common/constants/error-definitions.ts',
+      'utf8',
+    );
+    const sent = new Set(
+      [...definitions.matchAll(/^ {2}([A-Z_]+): \{$/gm)].map(
+        ([, name]) => `ERR_${name}`,
+      ),
+    );
+    expect(sent.size).toBeGreaterThan(50);
+
+    const texts = [...source.keys()]
+      .filter((key) => key.startsWith('apiError.ERR_'))
+      .map((key) => key.replace('apiError.', ''));
+    expect(texts.length).toBeGreaterThan(50);
+    expect(texts.filter((code) => !sent.has(code))).toEqual([]);
+  });
+
   it('holds a non-trivial French source', () => {
     // Guards the guard: an empty or unresolved import would make every
     // assertion below pass while proving nothing.
@@ -161,10 +181,12 @@ describe('i18n catalogs', () => {
     const sources = webappSources();
     const prefixes = [...sources.matchAll(DYNAMIC_PREFIX)].map(([, p]) => p);
 
+    // Whole words, so a dead key that starts a longer one is still found.
+    const words = new Set(sources.match(/[\w.]+/g));
+
     const orphans = [...source.keys()].filter(
       (key) =>
-        !sources.includes(key) &&
-        !prefixes.some((prefix) => key.startsWith(prefix)),
+        !words.has(key) && !prefixes.some((prefix) => key.startsWith(prefix)),
     );
 
     // A key costs four translations, and an unused one costs them for nothing.

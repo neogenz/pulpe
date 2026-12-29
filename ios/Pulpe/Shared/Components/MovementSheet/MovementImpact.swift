@@ -85,7 +85,7 @@ struct MovementImpact: Equatable {
         }
     }
 
-    /// Explicit « hors budget » note when a movement's primary account is separated (PUL-396).
+    /// Explicit « hors budget » note when a movement's primary account is separated.
     static func separatedAccountNote(
         accountName: String,
         kind: TransactionKind,
@@ -131,14 +131,13 @@ struct MovementImpact: Equatable {
     private static func draftTransaction(_ draft: Draft, now: Date) -> Transaction {
         Transaction(
             id: "draft", budgetId: "", budgetLineId: draft.lineId, name: "", amount: draft.amount,
-            kind: draft.kind, transactionDate: now, category: nil, checkedAt: nil,
-            createdAt: now, updatedAt: now
+            kind: draft.kind, transactionDate: now, checkedAt: nil, createdAt: now
         )
     }
 }
 
 /// The month a prévision or a movement is judged against: the budget side, which the disponible
-/// reads, and the sides apart (PUL-389), which only the effect of a change reads.
+/// reads, and the sides apart, which only the effect of a change reads.
 struct MonthLedger {
     let lines: [BudgetLine]
     let transactions: [Transaction]
@@ -207,9 +206,9 @@ extension MovementImpact {
 }
 
 extension MonthLedger {
-    /// The same month with one prévision planned at another amount (and kind): what an edit or
+    /// The same month with one prévision planned at another amount: what an edit or
     /// a catch-up would make of it. Its movements stay where they are.
-    func replacing(lineId: String, amount: Decimal, kind: TransactionKind? = nil) -> MonthLedger {
+    func replacing(lineId: String, amount: Decimal) -> MonthLedger {
         MonthLedger(
             lines: lines.map { line in
                 guard line.id == lineId else { return line }
@@ -220,12 +219,11 @@ extension MonthLedger {
                     savingsGoalId: line.savingsGoalId,
                     name: line.name,
                     amount: amount,
-                    kind: kind ?? line.kind,
+                    kind: line.kind,
                     recurrence: line.recurrence,
                     isManuallyAdjusted: true,
                     checkedAt: line.checkedAt,
-                    createdAt: line.createdAt,
-                    updatedAt: line.updatedAt
+                    createdAt: line.createdAt
                 )
                 planned.isRollover = line.isRollover
                 return planned

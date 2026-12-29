@@ -2,11 +2,7 @@ import SwiftUI
 
 /// Full-screen loading indicator
 struct LoadingView: View {
-    let message: String?
-
-    init(message: String? = nil) {
-        self.message = message
-    }
+    var message: String?
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
@@ -25,23 +21,10 @@ struct LoadingView: View {
     }
 }
 
-/// Inline loading indicator for buttons or small areas
-struct InlineLoadingView: View {
-    var body: some View {
-        ProgressView()
-            .progressViewStyle(.circular)
-    }
-}
-
 /// Overlay loading that dims the background
 struct LoadingOverlay: View {
     let isLoading: Bool
-    let message: String?
-
-    init(isLoading: Bool, message: String? = nil) {
-        self.isLoading = isLoading
-        self.message = message
-    }
+    var message: String?
 
     var body: some View {
         if isLoading {
@@ -61,7 +44,7 @@ struct LoadingOverlay: View {
                     }
                 }
                 .padding(DesignTokens.Spacing.xxl)
-                .pulpeFloatingGlass(cornerRadius: DesignTokens.CornerRadius.lg)
+                .pulpeFloatingGlass()
             }
         }
     }

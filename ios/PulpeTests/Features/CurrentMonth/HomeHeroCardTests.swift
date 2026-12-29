@@ -273,20 +273,6 @@ struct HomeHeroCardTests {
             .map { String(sentence[$0.range].characters) }
     }
 
-    @Test func heroCopyDropsPlanVarianceAndDailyRateKpis() throws {
-        let sourceFile = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Pulpe/Features/CurrentMonth/Components/HomeHeroCard.swift")
-        let source = try String(contentsOf: sourceFile, encoding: .utf8)
-
-        #expect(!source.contains("\"Écart estimé\""))
-        #expect(!source.contains("\"Plan\""))
-        #expect(!source.contains("/jour"))
-    }
-
     /// One reading per day, so the origin is the plan and the last point is the estimate —
     /// the shape `calculateBalanceTrajectory` always returns. `totalDays` defaults to one
     /// day past today; pass `today + 1`'s value to sit on the last day of the period.

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import type { NavigationError } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -72,8 +71,8 @@ describe('handleNavigationError', () => {
   let storageGetSpy: ReturnType<typeof vi.fn>;
   let storageSetSpy: ReturnType<typeof vi.fn>;
   let mockStorage: {
-    getString: typeof storageGetSpy;
-    setString: typeof storageSetSpy;
+    get: typeof storageGetSpy;
+    set: typeof storageSetSpy;
   };
 
   beforeEach(() => {
@@ -87,13 +86,12 @@ describe('handleNavigationError', () => {
     storageGetSpy = vi.fn().mockReturnValue(null);
     storageSetSpy = vi.fn();
     mockStorage = {
-      getString: storageGetSpy,
-      setString: storageSetSpy,
+      get: storageGetSpy,
+      set: storageSetSpy,
     };
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         { provide: PAGE_RELOAD, useValue: reloadSpy },
         { provide: Logger, useValue: loggerSpy },
         { provide: StorageService, useValue: mockStorage },
@@ -123,14 +121,10 @@ describe('handleNavigationError', () => {
       handleNavigationError(navError);
     });
 
-    expect(storageGetSpy).toHaveBeenCalledWith(
-      STORAGE_KEYS.CHUNK_RELOAD_GUARD,
-      'session',
-    );
+    expect(storageGetSpy).toHaveBeenCalledWith(STORAGE_KEYS.CHUNK_RELOAD_GUARD);
     expect(storageSetSpy).toHaveBeenCalledWith(
       STORAGE_KEYS.CHUNK_RELOAD_GUARD,
       '1',
-      'session',
     );
     expect(reloadSpy).toHaveBeenCalledOnce();
   });
@@ -145,10 +139,7 @@ describe('handleNavigationError', () => {
       handleNavigationError(navError);
     });
 
-    expect(storageGetSpy).toHaveBeenCalledWith(
-      STORAGE_KEYS.CHUNK_RELOAD_GUARD,
-      'session',
-    );
+    expect(storageGetSpy).toHaveBeenCalledWith(STORAGE_KEYS.CHUNK_RELOAD_GUARD);
     expect(storageSetSpy).not.toHaveBeenCalled();
     expect(reloadSpy).not.toHaveBeenCalled();
     expect(loggerSpy.warn).toHaveBeenCalled();

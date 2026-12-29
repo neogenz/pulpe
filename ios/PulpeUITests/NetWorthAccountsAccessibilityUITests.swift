@@ -1,6 +1,6 @@
 import XCTest
 
-/// VoiceOver guard for the account screens of PUL-376: each screen passes the system
+/// VoiceOver guard for the account screens: each screen passes the system
 /// accessibility audit, and reads its key line as one phrase.
 @MainActor
 final class NetWorthAccountsAccessibilityUITests: XCTestCase {
@@ -26,7 +26,7 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         // Scrolled, the top row sits under the bar and is measured against its blur: it was
         // audited above, so only the rows the swipe brought in count here.
         try auditAndCapture("list-rows", ours: ["Découvert", "Hors total"])
-        // CA30: the badge is its own button; the row keeps only a hidden placeholder, so VoiceOver reads it once.
+        // The badge is its own button; the row keeps only a hidden placeholder, so VoiceOver reads it once.
         XCTAssertEqual(app.buttons["netWorthDefaultBadge"].label, "Compte par défaut, changer", app.debugDescription)
         XCTAssertFalse(label(of: "Compte courant").contains("Par défaut"), app.debugDescription)
         XCTAssertTrue(label(of: "Compte joint").contains("Découvert"), app.debugDescription)
@@ -138,9 +138,9 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.label
     }
 
-    /// Captures the screen and its tree, then audits it. The audit fails on this epic's own
+    /// Captures the screen and its tree, then audits it. The audit fails on these screens' own
     /// elements only (`ours`: label or identifier fragments); the shared form parts around them
-    /// (amount, kind toggle, tags) are outside PUL-376 and reported in its accessibility pass.
+    /// (amount, kind toggle, tags) belong to every form and are not judged here.
     private func auditAndCapture(_ name: String, ours: [String]) throws {
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "ios-\(name)"

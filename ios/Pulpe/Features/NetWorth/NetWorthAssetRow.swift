@@ -1,25 +1,25 @@
 import SwiftUI
 
 struct NetWorthAssetActions {
-    /// Pushes the element's detail (PUL-379).
+    /// Pushes the element's detail.
     let open: () -> Void
     let edit: () -> Void
     let toggleArchive: () -> Void
     let delete: () -> Void
-    /// Opens the default-account sheet (PUL-378, PUL-398): from « Utiliser par défaut… » or the badge.
+    /// Opens the default-account sheet: from « Utiliser par défaut… » or the badge.
     /// `nil` where the entry is not offered.
     var toggleDefault: (() -> Void)?
-    /// « Noter un virement » (PUL-393). `nil` where the entry is not offered.
+    /// « Noter un virement ». `nil` where the entry is not offered.
     var transfer: (() -> Void)?
 }
 
-/// What a row's ⋮ menu offers (PUL-379): « Modifier » stays there now that a tap opens the detail.
+/// What a row's ⋮ menu offers: « Modifier » stays there now that a tap opens the detail.
 enum NetWorthRowMenuEntry: Equatable {
     case edit, transfer, toggleDefault, archive, unarchive, delete
 }
 
 extension Asset {
-    /// An archived row is inert: it has no detail (CA15).
+    /// An archived row is inert: it has no detail.
     var opensDetail: Bool { archivedAt == nil }
 
     func rowMenuEntries(offersDefault: Bool, offersTransfer: Bool = false) -> [NetWorthRowMenuEntry] {
@@ -31,7 +31,7 @@ extension Asset {
     }
 }
 
-/// The default account as « Mon patrimoine » shows it (PUL-378): the badge, and the menu entry
+/// The default account as « Mon patrimoine » shows it: the badge, and the menu entry
 /// that sets or unsets it. The setting itself lives in `UserSettingsStore`.
 enum NetWorthDefaultAccount {
     /// An archived or separated element is never the default: archiving clears the setting, and a
@@ -40,7 +40,7 @@ enum NetWorthDefaultAccount {
         asset.archivedAt == nil && !asset.separatedFromBudget && asset.id == defaultId
     }
 
-    /// A separated account is never the default (CA5): the shared function decides.
+    /// A separated account is never the default: the shared function decides.
     static func offersMenuEntry(for asset: Asset, in assets: [Asset], flagEnabled: Bool) -> Bool {
         flagEnabled && AccountSides.isAccountOffered(assets, request: .defaultAccount, accountId: asset.id)
     }
@@ -76,7 +76,7 @@ struct NetWorthAssetRow: View {
     /// Leads the meta line where the card is not the element's Type (« Découverts »).
     var categoryName: String?
     var actions: NetWorthAssetActions?
-    /// The element new movements start on (PUL-378).
+    /// The element new movements start on.
     var isDefault = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric private var nameMinWidth = DesignTokens.ListRow.nameMinWidth

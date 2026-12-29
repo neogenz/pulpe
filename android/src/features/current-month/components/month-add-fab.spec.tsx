@@ -11,9 +11,7 @@ jest.mock("@/features/transactions/components/transaction-sheet", () => ({
     return null;
   },
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const month = {
   budgetId: "budget-1",

@@ -1,6 +1,6 @@
 import XCTest
 
-/// PUL-395: « Comparer avec mes comptes » comes back after the PIN with the balance typed before
+/// « Comparer avec mes comptes » comes back after the PIN with the balance typed before
 /// the lock, even when my accounts take seconds to load. The lock's teardown shows « Le calcul »
 /// again for a moment, which takes the resume and opens a comparison still loading: that one
 /// must hand the resume back when it goes away.

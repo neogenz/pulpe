@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -8,8 +7,19 @@ import {
   viewChild,
   input,
 } from '@angular/core';
-import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
-import { FormField, form, required, validate } from '@angular/forms/signals';
+import {
+  FEATURE_FLAGS,
+  NAME_MAX_LENGTH,
+  type TransactionCreate,
+  type TransactionKind,
+} from 'pulpe-shared';
+import {
+  FormField,
+  FormRoot,
+  form,
+  required,
+  validate,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,28 +41,26 @@ import {
   MovementEffectBlock,
   type MovementEffectMonth,
 } from '@app/pattern/movement-effect/movement-effect-block';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
+import { requiredText } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionLabelPipe } from '@ui/transaction-display';
-import {
-  transactionFormDataSchema,
-  type TransactionFormData,
-} from './add-transaction-form.schema';
 
-export type { TransactionFormData } from './add-transaction-form.schema';
+/** The month in view gives the rest: the budget and the date. */
+export type TransactionFormData = Omit<
+  TransactionCreate,
+  'budgetId' | 'transactionDate'
+>;
 
 interface AddTransactionModel {
   name: string;
@@ -77,6 +85,7 @@ interface AddTransactionModel {
     TransactionLabelPipe,
     AppCurrencyPipe,
     FormField,
+    FormRoot,
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
@@ -86,17 +95,13 @@ interface AddTransactionModel {
   ],
   template: `
     <form
-      (ngSubmit)="submit()"
+      [formRoot]="transactionForm"
       class="add-transaction-form-grid grid grid-cols-1 gap-4"
-      novalidate
       data-testid="transaction-form"
     >
-      <!-- Directement sous le titre, parce que c'est la seule ligne qui sépare
-           cet écran de « Prévoir » : ici on enregistre un fait daté, là-bas on
-           déclare une intention. Enterrée en bas de formulaire, elle arrivait
-           après que la question ait été tranchée. Stated, not dressed as a
-           control : la date est toujours aujourd'hui sur cet écran, et c'est le
-           formulaire d'édition qui permet d'en choisir une autre. -->
+      <!-- Right under the title, because it separates this screen from
+           « Prévoir »: here a dated fact is recorded. The date is always today;
+           the edit form can change it. -->
       <p
         class="add-transaction-form-lede flex items-center gap-2 m-0 px-1 text-body-small text-on-surface-variant"
       >
@@ -223,13 +228,9 @@ interface AddTransactionModel {
                   }}
                 </p>
               </div>
-              <!-- The inputs, not attr. bindings of the same names. The
-                   focusable element is a button carrying role switch inside
-                   this component, and it takes its accessible name from the
-                   aria-label INPUT; an attr. binding writes the attribute onto
-                   the non-focusable host instead, where nothing reads it. With
-                   no projected label either, the switch had no accessible name
-                   at all. -->
+              <!-- The aria-label input, not attr.aria-label: the input names
+                   the inner switch, the attribute would land on the host, where
+                   nothing reads it. -->
               <mat-slide-toggle
                 [checked]="isFromSavingsGoal()"
                 (change)="toggleSavingsGoalSource($event.checked)"
@@ -258,20 +259,16 @@ interface AddTransactionModel {
             <span class="text-body-medium text-on-surface">{{
               'transactionForm.checkedToggle' | transloco
             }}</span>
-            <!-- "Pointer" was taught on this page for a prévision, then reused
-                 here on a real transaction with no gloss and defaulted on —
-                 while the rarer savings-source toggle above carries a full
-                 explanatory line. Off, the amount lands in "Engagé" rather than
-                 "Pointé": both figures the user came to read. -->
+            <!-- Says what the switch changes: off, the amount counts in
+                 « Engagé » and not in « Pointé ». -->
             <span
               [id]="CHECKED_HINT_ID"
               class="text-body-small text-on-surface-variant"
               >{{ 'transactionForm.checkedToggleHint' | transloco }}</span
             >
           </div>
-          <!-- Described by the line beside it, so the gloss that was just added
-               for sighted users reaches a screen reader too: the hint is a
-               sibling span, and an accessible name never picks one up. -->
+          <!-- Points to the hint beside it, which is not part of the switch's
+               name. -->
           <mat-slide-toggle
             [formField]="transactionForm.isChecked"
             [aria-label]="'transactionForm.checkedToggle' | transloco"
@@ -301,25 +298,19 @@ interface AddTransactionModel {
     }
   `,
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddTransactionForm {
   readonly #userSettings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #isAccountEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
   readonly #initialAccountId = injectInitialAccountId();
-  readonly #keptCounterpart = injectKeptCounterpart();
-  readonly #isSubmittingState = signal(false);
-  #previousKind: TransactionKind = 'expense';
 
-  /** The month the movement lands in; set by the shell that opens the form. */
+  /** The month the movement lands in; set by the dialog that holds the form. */
   readonly effectMonth = input<MovementEffectMonth | null>(null);
   readonly created = output<TransactionFormData>();
-  readonly isSubmitting = this.#isSubmittingState.asReadonly();
+  readonly isSubmitting = computed(() => this.transactionForm().submitting());
 
   protected readonly currency = this.#userSettings.currency;
   protected readonly predefinedAmounts = [10, 15, 20, 30] as const;
@@ -340,23 +331,20 @@ export class AddTransactionForm {
     assetId: null,
   });
 
-  // Lu par les deux coques pour terminer leur titre : « Noter une dépense »
-  // devient « Noter un revenu ». Le select reste visible pendant qu'on le
-  // manipule, donc la mutation se lit comme une réponse à ce qu'on vient de
-  // faire, et non comme un tremblement du titre.
+  // The dialog reads it to finish its title: « Noter une dépense » becomes
+  // « Noter un revenu ».
   readonly kind = computed(() => this.model().kind);
 
-  // L'origine n'est pas un champ signal-forms : le picker est value-based. Elle
-  // est effacée au changement de type (`onKindChange`) plutôt que dérivée du
-  // type : une dérivation paresseuse ne verrait pas le passage par « Dépense »
-  // et ferait réapparaître l'ancienne sélection au retour sur « Revenu ».
+  // Not a form field, because the picker works on a value. Cleared when the
+  // kind changes and not derived from it: a lazy computation would miss a
+  // passage through « Dépense » and bring the old goal back.
   protected readonly isFromSavingsGoal = signal(false);
   protected readonly sourceSavingsGoalId = signal<string | null>(null);
 
   protected readonly sourcePicker = viewChild(SavingsGoalPickerField);
 
-  // Le contrôle de solde porte sur le montant réellement retiré, donc converti
-  // dans la devise du compte (RG-009) — jamais sur le montant saisi.
+  // The balance check is about the money really withdrawn, so converted into
+  // the account's currency (RG-009), never the amount typed.
   protected readonly withdrawalAmount = injectBaseAmount(
     () => this.model().money,
   );
@@ -366,42 +354,13 @@ export class AddTransactionForm {
     if (!isEnabled) this.sourceSavingsGoalId.set(null);
   }
 
-  protected onKindChange(kind: TransactionKind = this.model().kind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.toggleSavingsGoalSource(false);
-    this.model.update((m) => ({
-      ...m,
-      assetId:
-        kind === 'income'
-          ? null
-          : this.#keptCounterpart({
-              from: { kind: from, counterpartId: m.assetId },
-              to: { kind, accountId: m.accountId },
-              stored: null,
-            }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((m) => ({ ...m, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      accountId,
-      assetId:
-        m.kind === 'income'
-          ? null
-          : this.#keptCounterpart({
-              from: { kind: m.kind, counterpartId: m.assetId },
-              to: { kind: m.kind, accountId },
-              stored: null,
-            }),
-    }));
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    afterKindChange: () => this.toggleSavingsGoalSource(false),
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly separatedAccountName = injectSeparatedAccountName(
     () => this.model().accountId,
@@ -427,37 +386,27 @@ export class AddTransactionForm {
   });
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name, {
+    requiredText(path.name, {
       message: 'currentMonth.addTransactionDescriptionRequired',
     });
     validate(path.name, ({ value }) => {
-      const name = value();
-      const length = name.trim().length;
-      if (length === 0) {
-        return name.length === 0
-          ? null
-          : {
-              kind: 'required',
-              message: 'currentMonth.addTransactionDescriptionRequired',
-            };
-      }
+      const length = value().trim().length;
+      if (length === 0) return null;
       if (length < 2) {
         return {
           kind: 'minLength',
           message: 'currentMonth.addTransactionDescriptionMin',
         };
       }
-      return length <= 100 ? null : { kind: 'maxLength' };
+      return length <= NAME_MAX_LENGTH ? null : { kind: 'maxLength' };
     });
     applyAmountValidators(path.money);
     required(path.kind);
   });
 
-  // Ce que l'utilisateur a tapé, pas ce que le formulaire vaut : les deux
-  // coques qui hébergent ce formulaire s'en servent pour savoir si une
-  // fermeture accidentelle détruit quelque chose. Le type et le pointage ont
-  // une valeur par défaut que personne n'a choisie, donc ils n'entrent pas ;
-  // la devise non plus, seule elle ne fait pas une saisie.
+  // What the user typed, so the dialog knows whether closing loses something.
+  // The kind, the check and the currency have defaults nobody chose, so they do
+  // not count.
   readonly hasInput = computed(() => {
     const { name, money, tagIds } = this.model();
     return (
@@ -488,41 +437,27 @@ export class AddTransactionForm {
   }
 
   async submit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    const sourceSavingsGoalId = this.sourceSavingsGoalId();
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isSubmittingState,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#userSettings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TransactionFormData =>
-            transactionFormDataSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              tagIds: m.tagIds,
-              isChecked: m.isChecked,
-              conversion: metadata,
-              sourceSavingsGoalId: this.isFromSavingsGoal()
-                ? this.sourceSavingsGoalId()
-                : null,
-              ...(this.#isAccountEnabled
-                ? {
-                    accountId: m.accountId,
-                    ...(m.kind !== 'income' ? { assetId: m.assetId } : {}),
-                  }
-                : {}),
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.created.emit(value);
-      },
+      build: (amount, fx): TransactionFormData => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        tagIds: m.tagIds.length ? m.tagIds : undefined,
+        checkedAt: m.isChecked ? new Date().toISOString() : null,
+        // The request refuses null here: no source means no key.
+        ...(sourceSavingsGoalId && { sourceSavingsGoalId }),
+        ...(this.#isAccountEnabled && {
+          accountId: m.accountId,
+          ...(m.kind !== 'income' && { assetId: m.assetId }),
+        }),
+        ...fx,
+      }),
+      onSuccess: (value) => this.created.emit(value),
     });
   }
 }

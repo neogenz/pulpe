@@ -1,13 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import {
-  afterRenderEffect,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Chart, LinearScale, type ChartData } from 'chart.js';
 import {
@@ -18,15 +9,13 @@ import {
   type SankeyScriptableContext,
 } from 'chartjs-chart-sankey';
 import { BaseChartDirective } from 'ng2-charts';
-import type { NetWorth } from 'pulpe-shared';
+import { formatAmount, type NetWorth } from 'pulpe-shared';
 import {
   CHART_FONT_FAMILY,
-  formatCurrencyForAria,
+  injectThemeColors,
   resolveChartAnimation,
   resolveColors,
 } from '@core/chart/chart-theme';
-import { AppCurrencyPipe } from '@core/currency';
-import { ThemeService } from '@core/theme';
 import {
   buildNetWorthSankey,
   type SankeyNodeKind,
@@ -36,8 +25,6 @@ import {
 // lazy feature chunk. Module-load registration for the same reason as there:
 // ng2-charts builds the chart before any component hook could run.
 Chart.register(SankeyController, Flow, LinearScale);
-
-const nodeAmount = new AppCurrencyPipe();
 
 const LABEL_SIDE: Record<SankeyNodeKind, SankeyLabelPosition> = {
   category: 'left',
@@ -63,7 +50,6 @@ const LABEL_HEIGHT = 32;
 @Component({
   selector: 'pulpe-net-worth-sankey',
   imports: [BaseChartDirective, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (hasFlows()) {
       <section
@@ -127,42 +113,27 @@ const LABEL_HEIGHT = 32;
   `,
 })
 export class NetWorthSankey {
-  readonly #doc = inject(DOCUMENT);
   readonly #transloco = inject(TranslocoService);
-  readonly #themeService = inject(ThemeService);
 
   readonly netWorth = input.required<NetWorth>();
 
   protected readonly chartType = 'sankey' as const;
-  protected readonly theme = signal<{
-    primary: string;
-    amber: string;
-    text: string;
-  } | null>(null);
+  protected readonly theme = injectThemeColors((doc) =>
+    resolveColors(
+      {
+        primary: 'var(--pulpe-financial-savings)',
+        amber: 'var(--pulpe-amber)',
+        text: 'var(--mat-sys-on-surface)',
+      },
+      doc,
+    ),
+  );
 
   readonly #sankey = computed(() => buildNetWorthSankey(this.netWorth()));
   protected readonly hasFlows = computed(() => this.#sankey().flows.length > 0);
   protected readonly isNetPositive = computed(
     () => this.netWorth().totals.net > 0,
   );
-
-  constructor() {
-    // The canvas cannot read CSS variables: resolve them again whenever the
-    // theme flips, after the render that applied the new theme class.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.theme.set(
-        resolveColors(
-          {
-            primary: 'var(--pulpe-financial-savings)',
-            amber: 'var(--pulpe-amber)',
-            text: 'var(--mat-sys-on-surface)',
-          },
-          this.#doc,
-        ),
-      );
-    });
-  }
 
   protected readonly chartData = computed<
     ChartData<'sankey', SankeyDataPoint[]>
@@ -195,7 +166,7 @@ export class NetWorthSankey {
           labels: Object.fromEntries(
             Object.entries(nodes).map(([id, node]) => [
               id,
-              `${node.name ?? fixedNames[node.kind]}\n${nodeAmount.transform(node.value, baseCurrency)}`,
+              `${node.name ?? fixedNames[node.kind]}\n${formatAmount(node.value, baseCurrency)}`,
             ]),
           ),
           nodeLabels: {
@@ -240,9 +211,9 @@ export class NetWorthSankey {
   protected readonly ariaSentence = computed(() => {
     const { gross, debts, net, baseCurrency } = this.netWorth().totals;
     const params = {
-      gross: formatCurrencyForAria(gross, baseCurrency),
-      debts: formatCurrencyForAria(debts, baseCurrency),
-      net: formatCurrencyForAria(net, baseCurrency),
+      gross: formatAmount(gross, baseCurrency, 'code'),
+      debts: formatAmount(debts, baseCurrency, 'code'),
+      net: formatAmount(net, baseCurrency, 'code'),
     };
     return this.#transloco.translate(
       net > 0 ? 'netWorth.sankey.ariaNet' : 'netWorth.sankey.ariaDebts',

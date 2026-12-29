@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { normalizeAmount } from '../utils/amount';
 
 export class CurrentMonthPage {
   constructor(private page: Page) {}
@@ -9,30 +10,10 @@ export class CurrentMonthPage {
   }
 
   async addTransaction(amount: string, description: string) {
-    await this.page.getByTestId('add-transaction-fab').click();
-    await expect(this.page.getByTestId('transaction-form')).toBeVisible();
-
-    // Wait for the component's auto-focus setTimeout(200ms) to settle
-    // before filling, to prevent focus steal during typing
-    const amountInput = this.page.locator(
-      '[data-testid="transaction-form"] [data-testid="amount-input-value"]',
-    );
-    await expect(amountInput).toBeFocused();
-
-    await amountInput.fill(amount);
-    await this.page
-      .getByTestId('transaction-description-input')
-      .fill(description);
-    await this.page.getByTestId('transaction-submit-button').click();
-
-    await expect(this.page.getByTestId('transaction-form')).toBeHidden();
+    await this.openTransactionForm(amount, description);
+    await this.submitTransactionForm();
   }
 
-  /**
-   * PUL-329 — an income funded by a savings goal. The origin toggle only exists
-   * for an income, so the kind is picked before it is looked for; the goal is
-   * chosen by its visible name, never by option index.
-   */
   async openTransactionForm(amount: string, description: string) {
     await this.page.getByTestId('add-transaction-fab').click();
     await expect(this.page.getByTestId('transaction-form')).toBeVisible();
@@ -52,6 +33,11 @@ export class CurrentMonthPage {
     await this.page.getByRole('option').filter({ hasText: kind }).click();
   }
 
+  /**
+   * An income funded by a savings goal. The origin toggle only exists
+   * for an income, so the kind is picked before it is looked for; the goal is
+   * chosen by its visible name, never by option index.
+   */
   async enableSavingsGoalSource() {
     await this.page.getByTestId('transaction-savings-source-toggle').click();
     await expect(
@@ -89,12 +75,6 @@ export class CurrentMonthPage {
     await expect(this.page.getByTestId('dashboard-page')).toBeVisible();
   }
 
-  async getRemainingAmount(): Promise<string> {
-    const element = this.page.getByTestId('hero-remaining-amount');
-    await expect(element).toBeVisible();
-    return (await element.textContent()) ?? '';
-  }
-
   // The hero no longer prints total expenses as one figure. Its legend splits
   // the month into two disjoint shares — Dépensé (recorded) and Engagé (planned
   // and not yet recorded) — and their sum is what "total expenses" means here.
@@ -119,11 +99,9 @@ export class CurrentMonthPage {
 
   async expectRemainingAmount(expectedAmount: string) {
     const element = this.page.getByTestId('hero-remaining-amount');
-    const normalizedExpected = this.normalizeSwissNumber(expectedAmount);
+    const normalizedExpected = normalizeAmount(expectedAmount);
     await expect
-      .poll(async () =>
-        this.normalizeSwissNumber((await element.textContent()) ?? ''),
-      )
+      .poll(async () => normalizeAmount((await element.textContent()) ?? ''))
       .toContain(normalizedExpected);
   }
 
@@ -134,40 +112,7 @@ export class CurrentMonthPage {
 
   // Amounts show their cents only when they have some, so both sides are compared in cents.
   private toCents(text: string): number {
-    const number = this.normalizeSwissNumber(text).replace(/[^\d.-]/g, '');
+    const number = normalizeAmount(text).replace(/[^\d.-]/g, '');
     return Math.round(Number(number) * 100);
-  }
-
-  private normalizeSwissNumber(text: string): string {
-    return text
-      .replace(/[\u2019\u0027\u2018\u202F\u00A0]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  /**
-   * Demo Mode Methods
-   */
-
-  async expectDemoModeActive() {
-    // Check localStorage for demo mode flag
-    const isDemoMode = await this.page.evaluate(() => {
-      return localStorage.getItem('pulpe-demo-mode');
-    });
-    expect(isDemoMode).toBe('true');
-  }
-
-  async expectDemoData() {
-    // Verify page has budget-related content
-    const bodyContent = this.page.locator('body');
-    await expect(bodyContent).toContainText(/(CHF|budget|disponible|dépens)/i, {
-      timeout: 5000,
-    });
-  }
-
-  async getDemoUserEmail(): Promise<string | null> {
-    return this.page.evaluate(() => {
-      return localStorage.getItem('pulpe-demo-user-email');
-    });
   }
 }

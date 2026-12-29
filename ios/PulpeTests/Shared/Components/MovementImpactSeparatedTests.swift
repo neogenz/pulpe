@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// What a movement does when its account is separated from the budget (PUL-389): the disponible
+/// What a movement does when its account is separated from the budget: the disponible
 /// stays, the account line moves, and with the flag off only the disponible is announced.
 @MainActor
 struct MovementImpactSeparatedTests {

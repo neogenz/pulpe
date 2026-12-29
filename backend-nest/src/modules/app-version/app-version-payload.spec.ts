@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'bun:test';
-import type { ConfigService } from '@nestjs/config';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createMockConfigService } from '@/test/test-mocks';
 import { buildAppVersionResponse } from './app-version-payload';
 import type { IosVersionGate } from './ios-version-gate.service';
 
@@ -17,94 +17,59 @@ const PRODUCT_VERSION = (
   }
 ).version;
 
-function createMockConfig(values: Record<string, string>): ConfigService {
-  return {
-    get: (key: string) => values[key],
-  } as unknown as ConfigService;
-}
+const build = (
+  variables: Record<string, string> = {},
+  iosVersions: IosVersionGate = IOS_VERSIONS,
+) =>
+  buildAppVersionResponse(
+    createMockConfigService({
+      IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
+      MIN_ANDROID_VERSION: '0.42.0',
+      LATEST_ANDROID_VERSION: '0.43.0',
+      ANDROID_STORE_URL:
+        'https://play.google.com/store/apps/details?id=app.pulpe.android',
+      MIN_WEB_VERSION: '0.0.1',
+      ...variables,
+    }),
+    iosVersions,
+  );
 
 describe('buildAppVersionResponse', () => {
-  it('should produce a valid AppVersionResponse from well-formed values', () => {
-    const config = createMockConfig({
-      IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
-      MIN_ANDROID_VERSION: '0.42.0',
-      LATEST_ANDROID_VERSION: '0.43.0',
-      ANDROID_STORE_URL:
-        'https://play.google.com/store/apps/details?id=app.pulpe.android',
-      MIN_WEB_VERSION: '0.0.1',
+  it('answers each app its minimum, its latest version and its store', () => {
+    expect(build()).toEqual({
+      success: true,
+      data: {
+        ios: {
+          ...IOS_VERSIONS,
+          storeUrl: 'https://apps.apple.com/app/pulpe',
+        },
+        web: { minVersion: '0.0.1', latestVersion: PRODUCT_VERSION },
+        android: {
+          minVersion: '0.42.0',
+          latestVersion: '0.43.0',
+          storeUrl:
+            'https://play.google.com/store/apps/details?id=app.pulpe.android',
+        },
+      },
     });
-
-    const result = buildAppVersionResponse(config, IOS_VERSIONS);
-
-    expect(result.success).toBe(true);
-    expect(result.data.ios.minVersion).toBe('1.0.0');
-    expect(result.data.ios.latestVersion).toBe('1.0.2');
-    expect(result.data.ios.storeUrl).toBe('https://apps.apple.com/app/pulpe');
-    expect(result.data.web.minVersion).toBe('0.0.1');
-    expect(result.data.web.latestVersion).toBe(PRODUCT_VERSION);
-    expect(result.data.android.minVersion).toBe('0.42.0');
-    expect(result.data.android.latestVersion).toBe('0.43.0');
-    expect(result.data.android.storeUrl).toBe(
-      'https://play.google.com/store/apps/details?id=app.pulpe.android',
-    );
   });
 
-  it('should throw when ANDROID_STORE_URL is not a URL', () => {
-    const config = createMockConfig({
-      IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
-      MIN_ANDROID_VERSION: '0.42.0',
-      LATEST_ANDROID_VERSION: '0.43.0',
-      ANDROID_STORE_URL: 'not-a-url',
-      MIN_WEB_VERSION: '0.0.1',
+  it('keeps the configured web minimum across an artifact rollback', () => {
+    expect(build({ MIN_WEB_VERSION: '99.0.0' }).data.web).toEqual({
+      minVersion: '99.0.0',
+      latestVersion: PRODUCT_VERSION,
     });
-
-    expect(() => buildAppVersionResponse(config, IOS_VERSIONS)).toThrow();
   });
 
-  it('preserves the configured web minimum across an artifact rollback', () => {
-    const config = createMockConfig({
-      IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
-      MIN_ANDROID_VERSION: '0.42.0',
-      LATEST_ANDROID_VERSION: '0.43.0',
-      ANDROID_STORE_URL:
-        'https://play.google.com/store/apps/details?id=app.pulpe.android',
-      MIN_WEB_VERSION: '99.0.0',
-    });
-
-    const result = buildAppVersionResponse(config, IOS_VERSIONS);
-
-    expect(result.data.web.minVersion).toBe('99.0.0');
-    expect(result.data.web.latestVersion).toBe(PRODUCT_VERSION);
-  });
-
-  it('should throw when a version is not semver-shaped', () => {
-    const config = createMockConfig({
-      IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
-      MIN_ANDROID_VERSION: '0.42.0',
-      LATEST_ANDROID_VERSION: '0.43.0',
-      ANDROID_STORE_URL:
-        'https://play.google.com/store/apps/details?id=app.pulpe.android',
-      MIN_WEB_VERSION: '0.0.1',
-    });
-
-    expect(() =>
-      buildAppVersionResponse(config, {
-        minVersion: 'latest',
-        latestVersion: '1.0.0',
+  it.each([
+    ['android', 'storeUrl', { ANDROID_STORE_URL: 'not-a-url' }, IOS_VERSIONS],
+    ['ios', 'storeUrl', { IOS_STORE_URL: 'not-a-url' }, IOS_VERSIONS],
+    ['ios', 'minVersion', {}, { ...IOS_VERSIONS, minVersion: 'latest' }],
+  ])('refuses a malformed %s %s', (app, field, variables, iosVersions) => {
+    expect(() => build(variables, iosVersions)).toThrow(
+      expect.objectContaining({
+        issues: [expect.objectContaining({ path: ['data', app, field] })],
       }),
-    ).toThrow();
-  });
-
-  it('should throw when IOS_STORE_URL is not a URL', () => {
-    const config = createMockConfig({
-      IOS_STORE_URL: 'not-a-url',
-      MIN_ANDROID_VERSION: '0.42.0',
-      LATEST_ANDROID_VERSION: '0.43.0',
-      ANDROID_STORE_URL:
-        'https://play.google.com/store/apps/details?id=app.pulpe.android',
-      MIN_WEB_VERSION: '0.0.1',
-    });
-
-    expect(() => buildAppVersionResponse(config, IOS_VERSIONS)).toThrow();
+    );
   });
 });

@@ -18,7 +18,7 @@ import {
 export type TransactionImportOutcome =
   | { readonly status: 'imported'; readonly result: TransactionImportResult }
   /** The Réels exist, but the balances were not refreshed server-side. */
-  | { readonly status: 'importedWithWarning'; readonly message: string }
+  | { readonly status: 'importedWithWarning'; readonly warning: string }
   | {
       readonly status: 'failed';
       readonly message: string;
@@ -200,7 +200,7 @@ export function isPreviewStale(code: string | null): boolean {
   return code !== null && PREVIEW_STALE_CODES.has(code);
 }
 
-// ─── Attachments (CA4–CA6) ────────────────────────────────────────────────
+// ─── Attachments ────────────────────────────────────────────────
 //
 // Nothing is ever attached on the user's behalf: every `new` operation starts
 // `undecided`, and only an `attached` decision reaches the confirmation. A
@@ -379,7 +379,7 @@ export interface AttachmentOptionGroup {
 
 /**
  * The menu of Prévisions an operation may go to, one group per compatible kind,
- * then one per separated account and kind (CA12).
+ * then one per separated account and kind.
  */
 export function buildAttachmentOptions(
   operation: Pick<TransactionImportOperation, 'kind'>,

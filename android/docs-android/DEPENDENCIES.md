@@ -17,12 +17,13 @@ Reviewed on 2026-08-27: `expo install --fix` aligned the SDK 57 patch levels,
 
 ## Placement decisions
 
-- `react-dom` is a devDependency. Nothing in the APK imports it: the only
-  consumers are the web peers of `expo-router` (`@expo/ui` → `vaul` →
-  `@radix-ui/*`), and `expo-doctor` is green with it out of the runtime list.
-  Keeping it installed silences the peer warning without shipping it.
-- `zod` is pinned to the exact version `pulpe-shared` resolves (`4.1.13`) so
-  the bundle carries one copy. The `zod@3` under `@expo/cli` is a build tool
+- `react-dom` is a devDependency at the version of `react`. Nothing in the APK
+  imports it: the only consumers are the web peers of `expo-router`
+  (`@expo/ui` → `vaul` → `@radix-ui/*`). Without this local copy, Expo Doctor
+  finds Landing's newer one in the monorepo and reports a duplicate React.
+  Landing stays on its own version on purpose.
+- `zod` is pinned to the exact version `pulpe-shared` resolves so the bundle
+  carries one copy. The `zod@3` under `@expo/cli` is a build tool
   and never reaches the bundle. Ranges in `shared`, `frontend` and
   `backend-nest` are not this package's to move: a range change there needs
   the Angular bundle re-measure (`CLAUDE.md`).

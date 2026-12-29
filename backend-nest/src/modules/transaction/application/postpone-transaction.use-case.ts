@@ -1,21 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_PERIOD_LOOKUP_PORT,
-  type BudgetPeriodLookupPort,
-} from '@modules/budget/domain/ports/budget-period-lookup.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Transaction } from '../domain/transaction.entity';
 
 export interface PostponeTransactionResult {
@@ -31,7 +22,6 @@ export interface PostponeTransactionResult {
  * UTC-explicit on purpose: `date-fns` `addMonths` evaluates in the server's
  * local timezone, so a transaction stored near a month boundary (e.g.
  * `2026-01-31T23:00:00Z`) would shift to the wrong month on a non-UTC host.
- * Mirrors the UTC pinning in `resolve-next-month-budget.use-case`.
  */
 function shiftIsoByOneMonthUtc(iso: string): string {
   const date = new Date(iso);
@@ -55,7 +45,7 @@ function shiftIsoByOneMonthUtc(iso: string): string {
 }
 
 /**
- * Postpones an eligible free transaction to the next month (PUL-22).
+ * Postpones an eligible free transaction to the next month.
  *
  * Eligible = unchecked + free (`budget_line_id IS NULL`). The transaction keeps
  * its id/amount ciphertext; `budget_id` moves to the next month and
@@ -65,14 +55,10 @@ function shiftIsoByOneMonthUtc(iso: string): string {
 @Injectable()
 export class PostponeTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    @Inject(BUDGET_PERIOD_LOOKUP_PORT)
-    private readonly periodLookup: BudgetPeriodLookupPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(PostponeTransactionUseCase.name)
+    private readonly repo: SupabaseTransactionRepository,
+    private readonly periodLookup: ResolveNextMonthBudgetUseCase,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(PostponeTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -126,14 +112,9 @@ export class PostponeTransactionUseCase {
       shiftedDate,
     );
 
-    // Cache invalidation BEFORE recalc — a stale cached list must not be locked
-    // in as authoritative against the just-moved row.
-    await this.cacheService.invalidateForUser(user.id);
-    // Independent budgets, disjoint rows — recalc in parallel (one round-trip
-    // instead of two), matching the spread / bulk-template multi-budget pattern.
-    await Promise.all([
-      this.budgetRecalculation.recalculate(sourceBudgetId),
-      this.budgetRecalculation.recalculate(targetBudgetId),
+    await this.budgetRecalculation.recalculate([
+      sourceBudgetId,
+      targetBudgetId,
     ]);
 
     this.logger.info(

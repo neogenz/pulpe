@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 v1.1 — the total-preserving "lisser un existant" calculator: M0-locked
+/// The total-preserving "lisser un existant" calculator: M0-locked
 /// window, N ≥ 2, and the split-driven echo (per-month base + remainder month).
 @Suite("SpreadExistingCalculator")
 @MainActor

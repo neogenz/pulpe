@@ -54,16 +54,16 @@ extension BudgetFormulas {
 
         /// Where the plan alone said the period would land. Equal to `plannedRemaining` by
         /// construction: day 0 has no transactions, so the same envelope arithmetic that
-        /// yields the plan yields this. The chart's rule and the card's `Imprévus` reference
-        /// are therefore one number, never two neighbouring calculations.
+        /// yields the plan yields this. The chart's rule and the « Prévu au départ » of
+        /// « Le calcul » are therefore one number, never two neighbouring calculations.
         var plannedBalance: Decimal { landing.first?.balance ?? 0 }
 
         /// Where it is now forecast to land: the hero's own figure, by the same argument
         /// applied to the last day, which holds every transaction the hero holds.
         var estimatedBalance: Decimal { landing.last?.balance ?? 0 }
 
-        /// The gap the plot draws — and, by the two properties above, exactly the card's
-        /// `Imprévus` metric. Neither can contradict the other.
+        /// The gap the plot draws — and, by the two properties above, exactly the
+        /// « Écart au plan » of « Le calcul ». Neither can contradict the other.
         var drift: Decimal { estimatedBalance - plannedBalance }
 
         /// Where the period lands if it keeps leaving its plan at the pace seen so far:

@@ -16,15 +16,7 @@ const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-jest.mock("@/core/observability/analytics", () => ({
-  captureEvent: jest.fn(),
-}));
-jest.mock("@/core/observability/analytics-client", () =>
-  jest.requireMock("@/core/observability/analytics"),
-);
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/onboarding/onboarding-analytics", () => ({
   ...jest.requireActual("@/features/onboarding/onboarding-analytics"),
   captureOnboardingAbandoned: jest.fn(),

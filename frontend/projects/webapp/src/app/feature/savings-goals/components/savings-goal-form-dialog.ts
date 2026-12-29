@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -28,45 +27,36 @@ import {
   validate,
 } from '@angular/forms/signals';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { addMonths, endOfMonth, format, parse } from 'date-fns';
+import { addMonths, endOfMonth, parse } from 'date-fns';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   CURRENCY_METADATA,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
   moneyDifference,
+  NAME_MAX_LENGTH,
   savingsGoalStatusSchema,
   suggestedMonthlyContribution,
+  toIsoDate,
   type SavingsGoal,
-  type SavingsGoalStatus,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { touchedFieldErrors } from '@core/validators';
 import {
   buildSavingsGoalCreate,
   buildSavingsGoalUpdate,
+  inputNumber,
   type SavingsGoalFormValue,
 } from './savings-goal-form-dialog.schema';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 export interface SavingsGoalFormDialogData {
   goal?: SavingsGoal;
 }
 
-const ISO_DATE = 'yyyy-MM-dd';
-
-function todayIso(): string {
-  return format(new Date(), ISO_DATE);
-}
-
 function isoToDate(value: string): Date | null {
   if (!value) return null;
-  const parsed = parse(value, ISO_DATE, new Date());
+  const parsed = parse(value, 'yyyy-MM-dd', new Date());
   return isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function inputNumber(value: string): number | null {
-  if (value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 @Component({
@@ -301,7 +291,7 @@ function inputNumber(value: string): number | null {
             >
               @for (status of statusOptions; track status) {
                 <mat-option [value]="status">{{
-                  statusLabelKey(status) | transloco
+                  statusLabelKeys[status] | transloco
                 }}</mat-option>
               }
             </mat-select>
@@ -334,9 +324,9 @@ function inputNumber(value: string): number | null {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsGoalFormDialog {
+  protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;
   readonly #dialogRef = inject(MatDialogRef<SavingsGoalFormDialog>);
   readonly #data = inject<SavingsGoalFormDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
@@ -347,7 +337,7 @@ export class SavingsGoalFormDialog {
   protected readonly maxDate = endOfMonth(
     addMonths(new Date(), MAX_SAVINGS_GOAL_PLAN_PERIODS - 1),
   );
-  readonly #maxTargetDateIso = format(this.maxDate, ISO_DATE);
+  readonly #maxTargetDateIso = toIsoDate(this.maxDate);
   protected readonly currencySymbol = computed(
     () => CURRENCY_METADATA[this.#settings.currency()].symbol,
   );
@@ -369,7 +359,7 @@ export class SavingsGoalFormDialog {
 
   protected readonly goalForm = form(this.model, (path) => {
     required(path.name, { message: 'savingsGoals.fieldName' });
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     validate(path.targetAmount, ({ value }) => {
       const raw = value();
       const amount = inputNumber(raw);
@@ -398,12 +388,12 @@ export class SavingsGoalFormDialog {
       // ACTIVE) — allow the UNCHANGED original date so status/name/amount edits
       // aren't blocked. Only a new past date (create, or a changed date) fails.
       if (v === this.#data.goal?.targetDate) return null;
-      if (v < todayIso()) return { kind: 'pastDate' };
+      if (v < toIsoDate(new Date())) return { kind: 'pastDate' };
       return v <= this.#maxTargetDateIso ? null : { kind: 'tooFar' };
     });
   });
 
-  // PUL-285 CA6 — opt-in « décomposer en mensualités », création uniquement.
+  // Opt-in « décomposer en mensualités », création uniquement.
   // L'opt-in s'active automatiquement dès que cible + échéance existent
   // (comportement historique), mais reste disponible manuellement pour un pot.
   // Sans cible ni échéance, le nom seul reste immédiatement enregistrable.
@@ -425,7 +415,7 @@ export class SavingsGoalFormDialog {
       startDate: startDate || null,
       targetDate,
       // Le montant de départ est déjà acquis : décomposer la cible ENTIÈRE
-      // sur-provisionnerait la prévision récurrente générée (PUL-285 CA2).
+      // sur-provisionnerait la prévision récurrente générée.
       initialAmount: inputNumber(initialAmount) ?? 0,
       payDayOfMonth: this.#settings.payDayOfMonth(),
     });
@@ -487,22 +477,9 @@ export class SavingsGoalFormDialog {
     'afterTarget',
   );
 
-  protected statusLabelKey(status: SavingsGoalStatus): string {
-    switch (status) {
-      case 'COMPLETED':
-        return 'savingsGoals.statusCompleted';
-      case 'PAUSED':
-        return 'savingsGoals.statusPaused';
-      default:
-        return 'savingsGoals.statusActive';
-    }
-  }
-
   protected onMonthlyContributionInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value;
-    const parsed = Number(raw);
     this.#monthlyContributionOverride.set(
-      raw === '' || !Number.isFinite(parsed) ? null : parsed,
+      inputNumber((event.target as HTMLInputElement).value),
     );
   }
 
@@ -510,7 +487,7 @@ export class SavingsGoalFormDialog {
     const date = event.value;
     this.model.update((m) => ({
       ...m,
-      targetDate: date ? format(date, ISO_DATE) : '',
+      targetDate: date ? toIsoDate(date) : '',
     }));
     // Mark the field touched so validation messages can surface.
     this.goalForm.targetDate().markAsTouched();
@@ -520,7 +497,7 @@ export class SavingsGoalFormDialog {
     const date = event.value;
     this.model.update((model) => ({
       ...model,
-      startDate: date ? format(date, ISO_DATE) : '',
+      startDate: date ? toIsoDate(date) : '',
     }));
     this.goalForm.startDate().markAsTouched();
   }
@@ -538,8 +515,9 @@ export class SavingsGoalFormDialog {
   handleSubmit(): void {
     if (!this.canSubmit()) return;
     const value = this.model();
-    const result = this.isEdit()
-      ? buildSavingsGoalUpdate(value, this.#data.goal)
+    const goal = this.#data.goal;
+    const result = goal
+      ? buildSavingsGoalUpdate(value, goal)
       : buildSavingsGoalCreate(
           value,
           this.decomposeEnabled() && this.hasRemainingToSave()

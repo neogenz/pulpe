@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
-import { Logger } from '@core/logging/logger';
+import { CurrencyConverterService } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { SupportedCurrency, SupportedLocale } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -25,8 +23,6 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
   TestBed.configureTestingModule({
     imports: [SavingsWithdrawalDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       {
         provide: MAT_DIALOG_DATA,
         useValue: {
@@ -49,11 +45,6 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
         provide: CurrencyConverterService,
         useValue: { convertWithMetadata },
       },
-      {
-        provide: Logger,
-        useValue: { error: vi.fn(), warn: vi.fn() },
-      },
-      { provide: StaleRateNotifier, useValue: { notify: vi.fn() } },
     ],
   });
 
@@ -61,6 +52,7 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
     component: TestBed.createComponent(SavingsWithdrawalDialog)
       .componentInstance,
     close,
+    convertWithMetadata,
   };
 }
 
@@ -84,6 +76,52 @@ describe('SavingsWithdrawalDialog', () => {
       );
     },
   );
+
+  it('sends both names, one group id and the rate it was converted with', async () => {
+    const { component, close, convertWithMetadata } = createDialog('CHF');
+    convertWithMetadata.mockResolvedValue({
+      convertedAmount: 95,
+      metadata: {
+        originalAmount: 100,
+        originalCurrency: 'EUR',
+        targetCurrency: 'CHF',
+        exchangeRate: 0.95,
+      },
+    });
+    component['model'].set({
+      money: { amount: 100, inputCurrency: 'EUR' },
+      source: '  Livret  ',
+    });
+
+    await component['confirm']();
+
+    expect(close).toHaveBeenCalledWith({
+      budgetId: '00000000-0000-4000-8000-000000000123',
+      amount: 95,
+      incomeName: 'Livret',
+      savingName: expect.any(String),
+      groupId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      originalAmount: 100,
+      originalCurrency: 'EUR',
+      targetCurrency: 'CHF',
+      exchangeRate: 0.95,
+    });
+  });
+
+  it.each([
+    ['negative amount', { amount: -5, source: 'Livret' }],
+    ['too long source', { amount: 100, source: 'a'.repeat(101) }],
+  ])('does not close on a %s', async (_case, { amount, source }) => {
+    const { component, close } = createDialog('CHF');
+    component['model'].set({
+      money: { amount, inputCurrency: 'CHF' },
+      source,
+    });
+
+    await component['confirm']();
+
+    expect(close).not.toHaveBeenCalled();
+  });
 
   it('masks the amount alone in the deficit button', () => {
     createDialog('CHF');

@@ -1,87 +1,45 @@
-import { effect, inject, Service, untracked } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { inject, Service } from '@angular/core';
 import {
   type SavingsGoalCreate,
   savingsGoalCreateSchema,
-  type SavingsGoalListResponse,
   savingsGoalListResponseSchema,
-  type SavingsGoalProgressResponse,
   savingsGoalProgressResponseSchema,
-  type SavingsGoalResponse,
   savingsGoalResponseSchema,
-  type SavingsGoalDeleteResponse,
-  savingsGoalDeleteResponseSchema,
   type SavingsGoalDeletionCommand,
   savingsGoalDeletionCommandSchema,
-  type SavingsGoalDeletionImpactResponse,
   savingsGoalDeletionImpactResponseSchema,
-  type SavingsGoalContributionsResponse,
   savingsGoalContributionsResponseSchema,
   type SavingsGoalUpdate,
   savingsGoalUpdateSchema,
   type SavingsGoalPlanApply,
   savingsGoalPlanApplySchema,
-  type SavingsGoalPlanApplyResponse,
   savingsGoalPlanApplyResponseSchema,
-  type SavingsGoalFutureLinesResponse,
   savingsGoalFutureLinesResponseSchema,
   type SavingsGoalGenerationStop,
   savingsGoalGenerationStopSchema,
-  type SavingsGoalGenerationStopResponse,
   savingsGoalGenerationStopResponseSchema,
-  type SavingsGoalWithdrawalOptionsResponse,
   savingsGoalWithdrawalOptionsResponseSchema,
-  type SavingsGoalWithdrawalsResponse,
   savingsGoalWithdrawalsResponseSchema,
+  deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
-import { BudgetApi } from '@core/budget/budget-api';
-import { DataCache } from 'ngx-ziflux';
 
 @Service()
 export class SavingsGoalApi {
   readonly #api = inject(ApiClient);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly cache = new DataCache({
-    name: 'savings-goals',
-    staleTime: 30_000,
-    expireTime: 300_000,
-  });
 
-  constructor() {
-    // Goal progress is computed server-side from budget lines + transactions.
-    // Any budget-domain mutation (transaction pointée, ligne modifiée…) must
-    // mark progress stale, otherwise the goal detail serves the pre-mutation
-    // confirmed amount for up to staleTime. Withdrawals (PUL-329) ride the same
-    // signal: a linked income is a transaction, so creating, editing or
-    // deleting one already bumps the budget cache version.
-    effect(() => {
-      if (this.#budgetApi.cache.version() === 0) return;
-      untracked(() => {
-        this.cache.invalidate(['savings-goals', 'progress']);
-        this.cache.invalidate(['savings-goals', 'contributions']);
-        this.cache.invalidate(['savings-goals', 'withdrawals']);
-        this.cache.invalidate(['savings-goals', 'withdrawal-options']);
-      });
-    });
-  }
-
-  clearCache(): void {
-    this.cache.clear();
-  }
-
-  getAll$(): Observable<SavingsGoalListResponse> {
+  getAll$() {
     return this.#api.get$('/savings-goals', savingsGoalListResponseSchema);
   }
 
-  getProgress$(id: string): Observable<SavingsGoalProgressResponse> {
+  getProgress$(id: string) {
     return this.#api.get$(
       `/savings-goals/${id}/progress`,
       savingsGoalProgressResponseSchema,
     );
   }
 
-  getContributions$(id: string): Observable<SavingsGoalContributionsResponse> {
+  getContributions$(id: string) {
     return this.#api.get$(
       `/savings-goals/${id}/contributions`,
       savingsGoalContributionsResponseSchema,
@@ -89,11 +47,11 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Objectifs pouvant financer un revenu (PUL-329). Le serveur filtre les
+   * Objectifs pouvant financer un revenu. Le serveur filtre les
    * soldes nuls et renvoie le disponible dans la devise du compte : le client
    * n'invente aucun calcul de sélection.
    */
-  getWithdrawalOptions$(): Observable<SavingsGoalWithdrawalOptionsResponse> {
+  getWithdrawalOptions$() {
     return this.#api.get$(
       '/savings-goals/withdrawal-options',
       savingsGoalWithdrawalOptionsResponseSchema,
@@ -101,14 +59,14 @@ export class SavingsGoalApi {
   }
 
   /** Historique des retraits d'un objectif, du plus récent au plus ancien. */
-  getWithdrawals$(id: string): Observable<SavingsGoalWithdrawalsResponse> {
+  getWithdrawals$(id: string) {
     return this.#api.get$(
       `/savings-goals/${id}/withdrawals`,
       savingsGoalWithdrawalsResponseSchema,
     );
   }
 
-  create$(goal: SavingsGoalCreate): Observable<SavingsGoalResponse> {
+  create$(goal: SavingsGoalCreate) {
     return this.#api.post$(
       '/savings-goals',
       goal,
@@ -117,10 +75,7 @@ export class SavingsGoalApi {
     );
   }
 
-  update$(
-    id: string,
-    updates: SavingsGoalUpdate,
-  ): Observable<SavingsGoalResponse> {
+  update$(id: string, updates: SavingsGoalUpdate) {
     return this.#api.patch$(
       `/savings-goals/${id}`,
       updates,
@@ -129,23 +84,18 @@ export class SavingsGoalApi {
     );
   }
 
-  getDeletionImpact$(
-    id: string,
-  ): Observable<SavingsGoalDeletionImpactResponse> {
+  getDeletionImpact$(id: string) {
     return this.#api.get$(
       `/savings-goals/${id}/deletion-impact`,
       savingsGoalDeletionImpactResponseSchema,
     );
   }
 
-  applyDeletion$(
-    id: string,
-    command: SavingsGoalDeletionCommand,
-  ): Observable<SavingsGoalDeleteResponse> {
+  applyDeletion$(id: string, command: SavingsGoalDeletionCommand) {
     return this.#api.post$(
       `/savings-goals/${id}/deletion`,
       command,
-      savingsGoalDeleteResponseSchema,
+      deleteResponseSchema,
       savingsGoalDeletionCommandSchema,
     );
   }
@@ -156,10 +106,7 @@ export class SavingsGoalApi {
    * lines across several months. Cache settlement belongs to the caller's
    * mutation because provisioning may commit before a later RPC failure.
    */
-  applyPlan$(
-    id: string,
-    plan: SavingsGoalPlanApply,
-  ): Observable<SavingsGoalPlanApplyResponse> {
+  applyPlan$(id: string, plan: SavingsGoalPlanApply) {
     return this.#api.post$(
       `/savings-goals/${id}/plan`,
       plan,
@@ -169,14 +116,11 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Candidates advisory à l'arrêt de génération (PUL-285 CA5) : prévisions
+   * Candidates advisory à l'arrêt de génération : prévisions
    * liées futures non pointées, non ajustées à la main. Le serveur calcule la
    * borne payDay-aware — le client ne filtre rien.
    */
-  getFutureLines$(
-    id: string,
-    targetDate?: string,
-  ): Observable<SavingsGoalFutureLinesResponse> {
+  getFutureLines$(id: string, targetDate?: string) {
     const query = targetDate
       ? `?targetDate=${encodeURIComponent(targetDate)}`
       : '';
@@ -187,13 +131,10 @@ export class SavingsGoalApi {
   }
 
   /**
-   * Applique la décision advisory figer/retirer (PUL-285 CA8). Atomique
+   * Applique la décision advisory figer/retirer. Atomique
    * serveur-side — tout id inéligible refuse l'ensemble.
    */
-  applyGenerationStop$(
-    id: string,
-    decision: SavingsGoalGenerationStop,
-  ): Observable<SavingsGoalGenerationStopResponse> {
+  applyGenerationStop$(id: string, decision: SavingsGoalGenerationStop) {
     return this.#api.post$(
       `/savings-goals/${id}/generation-stop`,
       decision,

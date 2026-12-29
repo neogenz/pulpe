@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// « Modifier » of an account that holds separated money (PUL-388).
+/// « Modifier » of an account that holds separated money.
 struct AssetFormDraftHolderTests {
     private static let pro = TestDataFactory.makeAsset(id: "pro", name: "Compte pro", latestValue: 6000)
     private static let chantier = TestDataFactory.makeAsset(

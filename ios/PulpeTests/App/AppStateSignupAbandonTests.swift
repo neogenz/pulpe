@@ -58,12 +58,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("Email user mid-onboarding routes via .email case")
     func applyPostAuthDestination_emailUser_routesToEmailCase() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         sut.hasReturningUser = false
         sut.returningUserFlagLoaded = true
         // pendingOnboardingData is nil by default → shouldRedirectToOnboarding returns true
@@ -84,12 +84,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("Social (apple) user mid-onboarding routes via .social case")
     func applyPostAuthDestination_appleUser_routesToSocialCase() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         sut.hasReturningUser = false
         sut.returningUserFlagLoaded = true
 
@@ -109,12 +109,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("Google user mid-onboarding routes via .social case")
     func applyPostAuthDestination_googleUser_routesToSocialCase() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         sut.hasReturningUser = false
         sut.returningUserFlagLoaded = true
 
@@ -132,12 +132,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("Legacy user with nil provider falls back to .social case (safe default)")
     func applyPostAuthDestination_legacyUser_routesToSocialCase() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         sut.hasReturningUser = false
         sut.returningUserFlagLoaded = true
 
@@ -156,12 +156,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("abandonInProgressSignup clears email pending user and persisted draft")
     func abandonInProgressSignup_clearsEmailUserState() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(lastUsedEmail: "abandoned@test.com"),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         let stuckUser = UserInfo(
             id: "stuck",
             email: "abandoned@test.com",
@@ -195,12 +195,12 @@ struct AppStateSignupAbandonTests {
 
     @Test("abandonInProgressSignup clears social pending user (social abandon path)")
     func abandonInProgressSignup_clearsSocialUserState() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         sut.pendingOnboardingUser = .social(UserInfo(
             id: "social",
             email: "user@privaterelay.appleid.com",
@@ -220,12 +220,12 @@ struct AppStateSignupAbandonTests {
     /// which reads the now-empty UserDefaults and lands back on `.welcome`.
     @Test("abandonInProgressSignup regenerates onboardingSessionID to force OnboardingFlow re-init")
     func abandonInProgressSignup_regeneratesSessionID() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricOptOutStore: AppStateTestFactory.cleanOptOutStore
-        )
+        ))
         let originalSessionID = sut.onboardingSessionID
         sut.pendingOnboardingUser = .email(UserInfo(
             id: "stuck",

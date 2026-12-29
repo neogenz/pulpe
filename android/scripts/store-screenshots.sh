@@ -51,7 +51,6 @@ emulator_pid=
 cleanup() {
   if [ -n "${ANDROID_SERIAL:-}" ]; then
     adb shell am broadcast -a com.android.systemui.demo -e command exit > /dev/null || true
-    adb shell settings put global auto_time 1 > /dev/null || true
   fi
   if [ -n "$emulator_pid" ]; then kill "$emulator_pid" 2> /dev/null || true; fi
 }
@@ -88,12 +87,6 @@ adb shell cmd uimode night no
 for anim in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$anim" 0
 done
-# The seed only holds 2026 budgets, so the device is pinned to the day the iOS
-# App Store captures show (Saturday 7 November 2026): the same figures on both
-# stores, and captures that still work once the real date leaves 2026.
-adb shell settings put global auto_time 0
-adb shell cmd alarm set-timezone Europe/Zurich
-adb shell cmd alarm set-time "$(TZ=Europe/Zurich date -j -f "%Y-%m-%d %H:%M" "2026-11-07 09:41" +%s)000"
 # Same status bar on every capture: 9:41, full battery and signal, no notification.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }

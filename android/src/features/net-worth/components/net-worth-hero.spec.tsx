@@ -4,9 +4,7 @@ import { PaperProvider } from "react-native-paper";
 import type { NetWorthSections } from "../net-worth-sections";
 import { NetWorthHero } from "./net-worth-hero";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 it("lets what is owed go under what is owned rather than off the screen", async () => {
   const sections = {

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -12,15 +11,21 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
   CURRENCY_METADATA,
+  daysBetween,
+  formatAmount,
+  formatAmountNumber,
+  formatMonth,
   moneyDifference,
+  type BudgetPeriod,
   type BudgetPeriodDates,
   type SupportedCurrency,
+  toCents,
 } from 'pulpe-shared';
 
-import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
+import { BUDGET_WARNING_THRESHOLD_PERCENT } from '@ui/budget-financial-overview/budget-financial-overview';
 
 const FULL_BAR_PERCENT = 100;
-const MS_PER_DAY = 86_400_000;
 
 let heroInstanceCount = 0;
 
@@ -582,13 +587,9 @@ let heroInstanceCount = 0;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardHero {
   readonly #locale = inject(LOCALE_ID);
-  readonly #monthFormatter = new Intl.DateTimeFormat(this.#locale, {
-    month: 'long',
-  });
   readonly #dayMonthFormatter = new Intl.DateTimeFormat(this.#locale, {
     day: 'numeric',
     month: 'short',
@@ -603,7 +604,7 @@ export class DashboardHero {
   // the period. The naming convention flips at a payday of 16 — below it the
   // period starts in the month it is named after, at and above it the period
   // ends there — so a midpoint lands one month early for half the paydays.
-  readonly period = input<{ month: number; year: number } | null>(null);
+  readonly period = input.required<BudgetPeriod>();
   readonly rolloverAmount = input(0);
   // Counted where the clock is. This component is handed the period bounds but
   // never "now", so the day it renders has to arrive already counted rather
@@ -613,7 +614,6 @@ export class DashboardHero {
     'within-plan',
   );
   readonly hasRecordedActivity = input(false);
-  readonly warningThreshold = input(90);
 
   readonly currency = input<SupportedCurrency>('CHF');
   protected readonly currencySymbol = computed(
@@ -632,17 +632,13 @@ export class DashboardHero {
   // Asked at the cent, as the line prints it: a sub-cent residual would print
   // "0" in a sentence about money set aside.
   protected readonly hasSavings = computed(
-    () => Math.round(this.realizedSavings() * 100) > 0,
+    () => toCents(this.realizedSavings()) > 0,
   );
 
   // The note's translation takes the figure and the symbol apart.
-  protected readonly savingsNumber = computed(() => {
-    const value = this.realizedSavings();
-    return formatAmountNumber(
-      value,
-      CURRENCY_METADATA[this.currency()].numberLocale,
-    );
-  });
+  protected readonly savingsNumber = computed(() =>
+    formatAmountNumber(this.realizedSavings(), this.currency()),
+  );
 
   // The caption under the hero is a sentence, so its amounts are text at the caption's size.
   protected amountText(value: number): string {
@@ -650,11 +646,11 @@ export class DashboardHero {
   }
 
   protected isNonZeroAtCent(value: number): boolean {
-    return Math.round(value * 100) !== 0;
+    return toCents(value) !== 0;
   }
 
   protected isNegativeAtCent(value: number): boolean {
-    return Math.round(value * 100) < 0;
+    return toCents(value) < 0;
   }
 
   readonly heroClick = output<void>();
@@ -753,19 +749,9 @@ export class DashboardHero {
       (this.isPlanOverAvailable() || this.paceStatus() === 'tight'),
   );
 
-  readonly periodLabel = computed(() => {
-    const period = this.period();
-    if (period)
-      return this.#monthFormatter.format(
-        new Date(period.year, period.month - 1, 1),
-      );
-    const dates = this.periodDates();
-    if (!dates) return '';
-    const start = dates.startDate.getTime();
-    const end = dates.endDate.getTime();
-    const middleDate = new Date(start + (end - start) / 2);
-    return this.#monthFormatter.format(middleDate);
-  });
+  readonly periodLabel = computed(() =>
+    formatMonth(this.period(), this.#locale, 'long'),
+  );
 
   // Only when the period does not sit on the calendar month, which is exactly
   // when the month name stops being enough: a payday of 27 makes "février" run
@@ -773,7 +759,7 @@ export class DashboardHero {
   // default payday the range would restate the heading, so it says nothing.
   protected readonly periodRange = computed(() => {
     const dates = this.periodDates();
-    if (!dates || dates.startDate.getDate() === 1) return '';
+    if (dates.startDate.getDate() === 1) return '';
     return `${this.#dayMonthFormatter.format(dates.startDate)} – ${this.#dayMonthFormatter.format(dates.endDate)}`;
   });
 
@@ -786,12 +772,7 @@ export class DashboardHero {
     const day = this.elapsedDayOfPeriod();
     if (day <= 0) return '';
     const dates = this.periodDates();
-    if (!dates) return '';
-    const totalDays =
-      Math.round(
-        (dates.endDate.getTime() - dates.startDate.getTime()) / MS_PER_DAY,
-      ) + 1;
-    if (totalDays <= 0) return '';
+    const totalDays = daysBetween(dates.startDate, dates.endDate) + 1;
     return this.#transloco.translate('dashboard.monthProgress', {
       day: Math.min(day, totalDays),
       total: totalDays,
@@ -832,7 +813,7 @@ export class DashboardHero {
     // true whether or not anything unplanned has happened. Nested inside one,
     // ten francs spent outside an envelope would trade the warning for "ton
     // rythme tient", above a bar still filled to 96%.
-    if (this.budgetConsumedPercentage() > this.warningThreshold())
+    if (this.budgetConsumedPercentage() > BUDGET_WARNING_THRESHOLD_PERCENT)
       return 'dashboard.status.almostSpent';
     if (this.paceStatus() === 'on-track') return 'dashboard.status.onTrack';
     // Three states, because the ledger has three: nothing recorded, everything

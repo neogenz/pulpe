@@ -1,4 +1,4 @@
--- PUL-357: private feedback is owner-insert-only for client roles.
+-- Private feedback is owner-insert-only for client roles.
 
 BEGIN;
 

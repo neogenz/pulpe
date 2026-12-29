@@ -63,7 +63,7 @@ struct MovementSheet: View {
     @State var linePick: LinePick?
     @State var showsLinePicker = false
     @State var isConfirmingPostpone = false
-    /// An income can come from savings: a goal (PUL-329) or « À remettre » (PUL-292). Off by
+    /// An income can come from savings: a goal or « À remettre ». Off by
     /// default; the whole block disappears (and the choice is dropped) for any other kind.
     @State var isFromSavings = false
     @State var savingsOrigin: SavingsOrigin = .goal
@@ -107,10 +107,10 @@ struct MovementSheet: View {
         self.startCurrency = withdrawalStart?.currency
 
         if let tx = context.editing {
-            let currency = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: userCurrency)
+            let currency = tx.isInAlternateCurrency(for: userCurrency)
                 ? (tx.originalCurrency ?? userCurrency)
                 : userCurrency
-            let initial = EditTransactionLogic.initialAmount(for: tx, userCurrency: userCurrency)
+            let initial = tx.editableAmount(for: userCurrency)
             let tagIds = Set(tx.tagIds ?? [])
             _name = State(initialValue: tx.name)
             _amount = State(initialValue: initial)
@@ -173,10 +173,10 @@ struct MovementSheet: View {
         )
     }
 
-    /// A movement allocated to a prévision follows its prévision's account (CA4).
+    /// A movement allocated to a prévision follows its prévision's account.
     var showsAccountField: Bool { selectedLineId == nil && !routesToWithdrawal }
 
-    /// Counterpart field (« Versée sur / Dette remboursée / Tiré de ») on free movements (PUL-396).
+    /// Counterpart field (« Versée sur / Dette remboursée / Tiré de ») on free movements.
     var showsCounterpartField: Bool {
         guard counterpartRule.applies(to: kind) else { return false }
         return AssetPickerField.isShown(

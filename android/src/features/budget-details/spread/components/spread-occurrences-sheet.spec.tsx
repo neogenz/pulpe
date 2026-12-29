@@ -3,9 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import { SpreadOccurrencesSheet } from "./spread-occurrences-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/sheet", () => ({
   FormModal: ({ children }: { children: React.ReactNode }) => children,
 }));

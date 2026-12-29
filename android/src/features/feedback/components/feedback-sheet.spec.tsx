@@ -16,10 +16,7 @@ jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: unknown) => unknown) =>
     select({ user: { id: "user-1" } }),
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/sheet", () => ({
   FormModal: ({
     title,

@@ -37,18 +37,8 @@ const CARRIER_WORDS = /^(label|message|text|title|verdict)$/;
 const PUBLIC_VALUES: Record<string, string> = {
   'feature/auth/mcp-consent/mcp-consent.ts warning.title':
     'translated warning, names the connected app',
-  'feature/budget-templates/components/template-list.ts emptyMessage':
-    'translation',
-  'feature/budget-templates/components/template-list.ts emptyTitle':
-    'translation',
   'feature/budget-templates/create/create-template-page.ts pageTitle':
     'translation',
-  'feature/budget-templates/details/template-detail.ts loadingMessage':
-    'translation',
-  'feature/budget-templates/details/template-detail.ts netBalanceLabel':
-    'translation',
-  'feature/budget-templates/list/template-list-page.ts title.currentTitle':
-    'route title',
   'feature/budget/budget-details/budget-details-page.html displayName':
     'month and year',
   'feature/budget/budget-details/components/budget-grid/budget-grid-mobile-card.ts progressMessage.params':
@@ -61,10 +51,6 @@ const PUBLIC_VALUES: Record<string, string> = {
     'translation of an error code',
   'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts error.params.message':
     'fixed maximum of operations',
-  'feature/budget/budget-details/ui/linked-deletion-choice-dialog.ts data.title':
-    'translation',
-  'feature/budget/budget-list/budget-list-page.ts titleDisplay.currentTitle':
-    'route title',
   'feature/budget/budget-list/plan-budgets/plan-budgets-dialog.ts message':
     'localized API error',
   'feature/complete-profile/complete-profile-page.ts suggestion.name':
@@ -79,6 +65,8 @@ const PUBLIC_VALUES: Record<string, string> = {
   'feature/current-month/components/dashboard-unchecked-forecasts.ts totalCount.total':
     'count',
   'feature/maintenance/maintenance-page.ts statusMessage': 'translation',
+  'feature/legal/components/legal-document.ts text.name':
+    'name of a service provider, written in the legal pages',
   'feature/net-worth/components/asset-form-dialog.ts name':
     'suggestion from the built-in catalog',
   'feature/net-worth/components/net-worth-intro-dialog.ts line.value.amount':
@@ -97,13 +85,10 @@ const PUBLIC_VALUES: Record<string, string> = {
     'sample figures of the guide',
   'feature/net-worth/components/net-worth-update-scene.ts sample.savingsLine.amount':
     'sample figures of the guide',
-  'feature/net-worth/net-worth-page.ts title.currentTitle': 'route title',
   'feature/savings-goals/detail/components/goal-generation-stop-dialog.ts messageParams':
     'count and month',
   'feature/savings-goals/detail/savings-goal-detail-page.ts verdict':
     'sentence with a month, no amount',
-  'feature/savings-goals/list/savings-goals-list-page.ts title.currentTitle':
-    'route title',
   'feature/settings/connections/connection-setup.ts c.name':
     'name of an AI app from the built-in list',
   'feature/settings/connections/connection-setup.ts current.name':
@@ -113,16 +98,12 @@ const PUBLIC_VALUES: Record<string, string> = {
   'pattern/movement-effect/movement-effect-block.ts verdict.icon': 'icon name',
   'pattern/reconcile-accounts/reconcile-add-account-sheet.ts option.title':
     'translation',
-  'pattern/reconcile-accounts/reconcile-compare-step.ts sentence':
-    'words around a masked amount',
   'pattern/reconcile-accounts/reconcile-compare-step.ts view.gap':
     'sample figures, only the sign is read',
   'pattern/reconcile-accounts/reconcile-guide-scenes.ts sample.restaurant.amount':
     'sample figures of the guide',
   'pattern/reconcile-accounts/reconcile-guide-scenes.ts money':
     'sample figures of the guide',
-  'pattern/reconcile-accounts/reconcile-reasons-sheet.ts title':
-    'words around a masked amount',
   'ui/dashboard-hero/dashboard-hero.ts statusMessage': 'translation key',
   'ui/dialogs/processing-dialog.ts data.title':
     'translation; its detail is masked',
@@ -130,26 +111,18 @@ const PUBLIC_VALUES: Record<string, string> = {
 };
 
 const PUBLIC_SNACKBARS: Record<string, string> = {
-  'feature/budget-templates/budget-templates-dialog.service.ts message':
-    'translation with a count of budgets',
+  'core/toasts/toasts.ts message': 'each caller is read on its own',
   'feature/current-month/current-month.ts message':
     'translation or localized API error',
   'feature/settings/settings-page.ts saveMessage':
     'translation with a currency symbol',
   'feature/settings/settings-page.ts message': 'localized API error',
-  'feature/net-worth/services/write-attempt.ts message': 'localized API error',
   'feature/savings-goals/detail/savings-goal-detail-page.ts message':
     'error message, holds no user data',
-  'feature/savings-goals/list/savings-goals-list-page.ts message':
-    'localized API error',
   'feature/settings/connections/connections.ts clientName':
     'name of the connected app',
   'feature/budget/budget-details/components/budget-items-container.ts computeSpreadSnackbarMessage':
     'counts of months',
-  'feature/budget/budget-details/utils/budget-details-snackbar.utils.ts computeSpreadSnackbarMessage':
-    'counts of months',
-  'feature/budget/budget-details/utils/budget-details-snackbar.utils.ts message':
-    'localized API error',
 };
 
 // `ng test` runs from the frontend project root.
@@ -311,7 +284,7 @@ function parseComponents(): Component[] {
   return SOURCES.flatMap(({ path, source }) => {
     const templates = path.endsWith('.html')
       ? [source]
-      : [...source.matchAll(/\btemplate:\s*(?:`([^`]*)`|'([^']*)')/g)].map(
+      : [...source.matchAll(/\btemplate:\s+(?:`([^`]*)`|'([^']*)')/g)].map(
           (match) => match[1] ?? match[2],
         );
     return templates.map((template) => {
@@ -419,11 +392,13 @@ function findRecordedPrivateValues(components: Component[]): Set<string> {
   return findings;
 }
 
-/** Every `path identifier` passed to a snackbar whose panel replay records. */
+/** Every `path identifier` passed to a toast whose panel replay records. */
 function findRecordedSnackbars(): Set<string> {
   const findings = new Set<string>();
   for (const { path, source } of SOURCES) {
-    for (const { index } of source.matchAll(/snackBar\s*\.open\(/gi)) {
+    for (const { index } of source.matchAll(
+      /(?:snackBar\s*\.open|toasts\s*\.(?:show|error))\(/gi,
+    )) {
       const call = source.slice(index, source.indexOf(');', index));
       if (/ph-no-capture|NAMED_TOAST_PANEL_CLASS/.test(call)) continue;
       const code = call.replace(/'[^']*'/g, '');

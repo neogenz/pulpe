@@ -1,7 +1,10 @@
 import {
   type BudgetPeriod,
   getBudgetPeriodForDate,
+  parseIsoDateLocal,
+  periodFromIndex,
   periodIndex,
+  roundUpToCentime,
   type SavingsGoalFutureLine,
   type SavingsGoal,
   type SavingsGoalPlannedWithdrawal,
@@ -13,20 +16,18 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import {
+  capitalizeFirst,
   formatDayMonthShort,
   formatMonthLabel,
   formatMonthName,
   formatMonthYearShort,
-  parseIsoDate,
 } from "@/core/ui/date-format";
 
 import { hasClosedPlanMonth } from "./goals-vm";
 import { repairableMonths } from "./plan-simulator";
-import { roundUpToCentime } from "./round-up-to-centime";
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** What every sentence needs to be worded the way the reader reads it. */
 export interface Words {
@@ -35,20 +36,10 @@ export interface Words {
   currency: SupportedCurrency;
 }
 
-/** `juin 2027`, or `Juin 2027` where it opens a line. */
-function monthYear(
-  month: number,
-  year: number,
-  capitalized: boolean,
-  locale: string,
-): string {
-  return capitalized
-    ? formatMonthLabel(month, year, locale)
-    : `${formatMonthName(month, year, locale)} ${year}`;
-}
-
-function monthInText(month: number, year: number, locale: string): string {
-  return formatMonthName(month, year, locale);
+/** `juin 2027`: `formatMonthLabel` inside a sentence. */
+function monthYear(date: Date, locale: string): string {
+  const year = date.getFullYear();
+  return `${formatMonthName(date.getMonth() + 1, year, locale)} ${year}`;
 }
 
 /** The last day a linked forecast of these months was pointed. */
@@ -66,7 +57,6 @@ export interface GoalHero {
   /** The span under the name: « Juin 2026 → juin 2027 », « Échéance … », « Depuis … ». */
   dateLine: string | null;
   bar: {
-    fraction: number;
     percent: number;
     /** « il reste X », « il manque X » or « cible atteinte le … ». */
     trailing: string | null;
@@ -117,19 +107,21 @@ export function goalHero(
   }
 
   const start =
-    progress.startDate === null ? null : parseIsoDate(progress.startDate);
+    progress.startDate === null ? null : parseIsoDateLocal(progress.startDate);
   const end =
-    progress.targetDate === null ? null : parseIsoDate(progress.targetDate);
+    progress.targetDate === null
+      ? null
+      : parseIsoDateLocal(progress.targetDate);
   let dateLine: string | null = null;
   if (start !== null && end !== null) {
-    dateLine = `${monthYear(start.getMonth() + 1, start.getFullYear(), true, locale)} → ${monthYear(end.getMonth() + 1, end.getFullYear(), false, locale)}`;
+    dateLine = `${formatMonthLabel(start.getMonth() + 1, start.getFullYear(), locale)} → ${monthYear(end, locale)}`;
   } else if (end !== null) {
     dateLine = t("goals.detail.deadline", {
-      date: monthYear(end.getMonth() + 1, end.getFullYear(), false, locale),
+      date: monthYear(end, locale),
     });
   } else if (start !== null) {
     dateLine = t("goals.detail.since", {
-      date: monthYear(start.getMonth() + 1, start.getFullYear(), false, locale),
+      date: monthYear(start, locale),
     });
   }
 
@@ -156,7 +148,6 @@ export function goalHero(
       );
     }
     bar = {
-      fraction: (progress.achievementPercent ?? 0) / 100,
       percent: progress.achievementPercent ?? 0,
       trailing,
       paceLine: null,
@@ -189,12 +180,7 @@ export function goalHero(
       parts.push(
         t("goals.hero.required", {
           amount: money(required),
-          month: monthYear(
-            end.getMonth() + 1,
-            end.getFullYear(),
-            false,
-            locale,
-          ),
+          month: monthYear(end, locale),
         }),
       );
     }
@@ -207,12 +193,7 @@ export function goalHero(
   ) {
     parts.push(
       t("goals.hero.pace", {
-        month: monthYear(
-          start.getMonth() + 1,
-          start.getFullYear(),
-          false,
-          locale,
-        ),
+        month: monthYear(start, locale),
         amount: money(progress.confirmedPace),
       }),
     );
@@ -265,14 +246,12 @@ function rangeName(
   const last = months[months.length - 1];
   if (first === undefined || last === undefined) return "";
   const { t, locale } = words;
+  const firstMonth = formatMonthName(first.month, first.year, locale);
   const firstName = capitalized
-    ? formatMonthLabel(first.month, first.year, locale).replace(
-        ` ${first.year}`,
-        "",
-      )
-    : monthInText(first.month, first.year, locale);
+    ? capitalizeFirst(firstMonth, locale)
+    : firstMonth;
   if (months.length === 1) return firstName;
-  const lastName = monthInText(last.month, last.year, locale);
+  const lastName = formatMonthName(last.month, last.year, locale);
   if (first.year !== last.year) {
     return t("goals.detail.range.to", {
       first: `${firstName} ${first.year}`,
@@ -317,8 +296,7 @@ export function repairTitle(
   const isContiguous = repairable.every(
     (month, index) =>
       index === 0 ||
-      month.year * 12 + month.month ===
-        repairable[index - 1].year * 12 + repairable[index - 1].month + 1,
+      periodIndex(month) === periodIndex(repairable[index - 1]) + 1,
   );
   const isSameYearPair =
     repairable.length <= 2 &&
@@ -499,14 +477,6 @@ export function pastRuns(
   ];
 }
 
-/** What the plan holds until the last closed month, as « Historique » totals it. */
-export function pastTotal(runs: MonthRun[]): number | null {
-  const last = runs.findLast((run) => run.kind === "past");
-  return last === undefined
-    ? null
-    : last.months[last.months.length - 1].confirmedCumulative;
-}
-
 export function planTitle(runs: MonthRun[], words: Words): string | null {
   const empty = runs.find((run) => run.kind === "empty");
   return empty === undefined ? null : planButtonTitle(empty.months, words);
@@ -624,9 +594,9 @@ export function thisMonth(
   return {
     month,
     isPointed,
-    title: formatMonthLabel(month.month, month.year, locale).replace(
-      ` ${month.year}`,
-      "",
+    title: capitalizeFirst(
+      formatMonthName(month.month, month.year, locale),
+      locale,
     ),
     amount: month.plannedAmount,
     subtitle,
@@ -678,17 +648,18 @@ export function goalHistory(
 
   const byPeriod = new Map<number, SavingsGoalWithdrawal[]>();
   for (const withdrawal of withdrawals) {
-    const period = getBudgetPeriodForDate(
-      new Date(withdrawal.transactionDate),
-      payDayOfMonth,
+    const key = periodIndex(
+      getBudgetPeriodForDate(
+        new Date(withdrawal.transactionDate),
+        payDayOfMonth,
+      ),
     );
-    const key = period.year * 12 + period.month;
     byPeriod.set(key, [...(byPeriod.get(key) ?? []), withdrawal]);
   }
 
   const months: HistoryMonth[] = [];
   timeline.forEach((month, index) => {
-    const key = month.year * 12 + month.month;
+    const key = periodIndex(month);
     const drawn = byPeriod.get(key) ?? [];
     byPeriod.delete(key);
     const initialAmount =
@@ -716,8 +687,7 @@ export function goalHistory(
   });
   // A withdrawal the plan window does not reach still belongs in the story.
   for (const [key, drawn] of byPeriod) {
-    const month = key % 12 === 0 ? 12 : key % 12;
-    const year = (key - month) / 12;
+    const { month, year } = periodFromIndex(key);
     months.push({
       id: `${year}-${month}`,
       month,
@@ -728,7 +698,7 @@ export function goalHistory(
       withdrawals: drawn,
     });
   }
-  months.sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
+  months.sort((a, b) => periodIndex(b) - periodIndex(a));
 
   return {
     initialAmount: progress.initialAmount,
@@ -792,11 +762,11 @@ export function goalTileCaption(
     return { text: t("goals.list.fact.reached"), isAction: false };
   }
   const deadline =
-    goal.targetDate === null ? null : parseIsoDate(goal.targetDate);
+    goal.targetDate === null ? null : parseIsoDateLocal(goal.targetDate);
   if (progress?.isOverdue === true && deadline !== null) {
     return {
       text: t("goals.list.fact.overdue", {
-        month: monthInText(
+        month: formatMonthName(
           deadline.getMonth() + 1,
           deadline.getFullYear(),
           locale,

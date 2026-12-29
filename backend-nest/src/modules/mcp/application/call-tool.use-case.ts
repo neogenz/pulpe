@@ -1,29 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { McpToolResult } from '../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../domain/ports/mcp-connection-repository.port';
-import {
-  MCP_ACTIVITY_REPOSITORY,
-  type McpActivityRepositoryPort,
-} from '../domain/ports/mcp-activity-repository.port';
-import { ListToolsUseCase } from './list-tools.use-case';
-
-export class McpToolNotAvailableError extends Error {
-  constructor(name: string) {
-    super(`Tool "${name}" is not available for this connection`);
-  }
-}
+import { Injectable } from '@nestjs/common';
+import type { McpTool, McpToolResult } from '../domain/mcp-tool.entity';
+import { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
+import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 
 @Injectable()
 export class CallToolUseCase {
   constructor(
-    private readonly listTools: ListToolsUseCase,
-    @Inject(MCP_ACTIVITY_REPOSITORY)
-    private readonly activity: McpActivityRepositoryPort,
+    private readonly activity: SupabaseMcpActivityRepository,
+    private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
   /**
-   * Dispatch against the mode-filtered catalog: a direct call to a hidden
-   * tool is refused. Every write the tool performed lands in the activity log,
+   * `tool` must come from `ListToolsUseCase`, the only place that applies the
+   * access mode. Every write the tool performed lands in the activity log,
    * with its outcome and nothing of its arguments; a reply that changed nothing
    * (`wrote: false`) does not. The outcome is the reply the assistant got: a
    * tool that throws after part of its work landed (a tag_items batch cut
@@ -31,25 +21,21 @@ export class CallToolUseCase {
    */
   async execute(
     connection: ActiveMcpConnection,
-    userId: string,
-    name: string,
+    tool: McpTool,
     args: Record<string, unknown>,
   ): Promise<McpToolResult> {
-    const tool = this.listTools
-      .execute(connection.mode)
-      .find((t) => t.name === name);
-    if (!tool) throw new McpToolNotAvailableError(name);
-    if (tool.mode !== 'read_write') return tool.execute(args);
+    const { user } = this.session;
+    if (tool.mode !== 'read_write') return tool.execute(args, user);
     let result: McpToolResult;
     try {
-      result = await tool.execute(args);
+      result = await tool.execute(args, user);
     } catch (error) {
-      await this.#record(connection, userId, name, 'error');
+      await this.#record(connection, user.id, tool.name, 'error');
       throw error;
     }
     // Outside the try, and `record` never rejects: a write that happened is never reported as failed.
     if (result.wrote !== false) {
-      await this.#record(connection, userId, name, 'ok');
+      await this.#record(connection, user.id, tool.name, 'ok');
     }
     return result;
   }

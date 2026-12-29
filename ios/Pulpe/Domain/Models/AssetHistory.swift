@@ -1,8 +1,8 @@
 import Foundation
 
-/// A page of an element's history (PUL-379), newest first. `asset` is the element as
+/// A page of an element's history, newest first. `asset` is the element as
 /// `GET /v1/assets` computes it, read in the same pass as the entries. `nextCursor` is `nil` on
-/// the last page. `monthEndProjection` (PUL-380) is `nil` when nothing is to come this month, and
+/// the last page. `monthEndProjection` is `nil` when nothing is to come this month, and
 /// absent from an older server.
 struct AssetHistory: Decodable, Hashable, Sendable {
     let asset: Asset
@@ -27,7 +27,7 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
         case snapshot(value: Decimal)
         /// `effect` is `nil` without an exchange rate. `supersededAt` is the date of the entry
         /// that follows and takes over, `nil` while the movement still counts in the value.
-        /// `transfer` (PUL-393) is set on a transfer line, whose `name` is the server's French
+        /// `transfer` is set on a transfer line, whose `name` is the server's French
         /// fallback for installed apps: the label is built from `transfer.label`.
         case movement(name: String, effect: Decimal?, supersededAt: Date?, transfer: AssetTransfer? = nil)
     }
@@ -45,16 +45,12 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
         if case .snapshot = kind { true } else { false }
     }
 
-    init(sourceId: String, at: Date, kind: Kind) {
-        self.sourceId = sourceId
-        self.at = at
-        self.kind = kind
-    }
-
     private enum CodingKeys: String, CodingKey {
         case type, id, at, value, name, effect, supersededAt, transfer
     }
+}
 
+extension AssetHistoryEntry {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sourceId = try container.decode(String.self, forKey: .id)

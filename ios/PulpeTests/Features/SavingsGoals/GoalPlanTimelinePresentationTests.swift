@@ -10,22 +10,10 @@ struct GoalPlanTimelinePresentationTests {
         let september = makeMonth(month: 9, state: .gap, hasBudget: true, isProvisionable: true)
         let november = makeMonth(month: 11, state: .gap, hasBudget: false, isProvisionable: true)
 
-        #expect(GoalPlanMonthAvailability(month: august, canRepair: true).icon == nil)
-        #expect(GoalPlanMonthAvailability(month: september, canRepair: true) == .repairableForecast)
-        #expect(GoalPlanMonthAvailability(month: september, canRepair: true).label == "Épargne à ajouter")
-        #expect(GoalPlanMonthAvailability(month: november, canRepair: true) == .missingBudget)
-        #expect(GoalPlanMonthAvailability(month: november, canRepair: true).label == "Pas de budget")
-    }
-
-    @Test("drops the repairable chip when the plan offers no repair")
-    func repairableChipRequiresAPlanLevelRepairOffer() {
-        // `canRepairPlan` is false whenever the goal is inactive or its
-        // required amount floors at 0 (an initial amount already covering the
-        // target), while its empty future months stay provisionable. The row
-        // must not promise « Épargne à ajouter » with no recap behind it.
-        let september = makeMonth(month: 9, state: .gap, hasBudget: true, isProvisionable: true)
-
-        #expect(GoalPlanMonthAvailability(month: september, canRepair: false) == .noLinkedForecast)
+        #expect(GoalPlanMonthAvailability(month: august).icon == nil)
+        #expect(GoalPlanMonthAvailability(month: september) == .noLinkedForecast)
+        #expect(GoalPlanMonthAvailability(month: november) == .missingBudget)
+        #expect(GoalPlanMonthAvailability(month: november).label == "Pas de budget")
     }
 
     @Test("keeps locked and non-provisionable budgets neutral")
@@ -44,40 +32,17 @@ struct GoalPlanTimelinePresentationTests {
         let nonProvisionable = makeMonth(month: 10, state: .future)
 
         for month in [locked, nonProvisionable] {
-            // canRepair: true so the neutral verdict comes from the month
-            // itself, not from a plan that offers no repair at all.
-            let availability = GoalPlanMonthAvailability(month: month, canRepair: true)
+            let availability = GoalPlanMonthAvailability(month: month)
             #expect(availability == .noLinkedForecast)
             #expect(availability.label == "Aucune épargne prévue")
             #expect(availability.icon != nil)
         }
     }
 
-    @Test("keeps the current month plus three future months collapsed and exposes the full plan expanded")
-    func windowsAndExpandsThePlan() {
-        let months = [
-            makeMonth(month: 7, state: .current, hasLinkedForecast: true),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap),
-            makeMonth(month: 11, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-        let expanded = GoalPlanTimelinePresentation(months: months, isExpanded: true)
-
-        #expect(collapsed.visibleMonths.map(\.month) == [7, 8, 9, 10])
-        #expect(collapsed.hiddenCount == 1)
-        #expect(collapsed.repairableMonths.map(\.month) == [11])
-        #expect(expanded.visibleMonths.map(\.month) == [7, 8, 9, 10, 11])
-        #expect(expanded.hiddenCount == 0)
-    }
-
-    @Test("counts only isRepairable months regardless of position, matching the recap and create set")
-    func repairableMonths_ignoresPositionAndMatchesTheUnwindowedRepairableSet() {
-        // month 5 sits BEFORE currentIndex (month 6) yet is genuinely
-        // repairable (unlocked, provisionable, no lines) — the old
-        // `months.dropFirst(currentIndex)` windowing would have dropped it.
+    @Test("a month is repairable regardless of its position, matching the recap and create set")
+    func isRepairable_ignoresPosition() {
+        // month 5 sits BEFORE the current month (6) yet is genuinely
+        // repairable (unlocked, provisionable, no lines).
         // `isLocked` is decoded straight off the DTO, not recomputed, so a
         // past-but-unlocked month is a real, constructible server state.
         let months = [
@@ -88,51 +53,10 @@ struct GoalPlanTimelinePresentationTests {
             makeMonth(month: 8, state: .future, hasLinkedForecast: true),
         ]
 
-        let presentation = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-
-        #expect(presentation.repairableMonths.map(\.month) == [5, 6, 7])
-        #expect(presentation.repairableMonths.count == 3)
+        #expect(months.filter(\.isRepairable).map(\.month) == [5, 6, 7])
     }
 
-    @Test("starts the collapsed window at the current month when the plan contains history")
-    func excludesPastMonthsFromCollapsedWindow() {
-        let months = [
-            makeMonth(month: 4, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 5, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 6, state: .past, hasLinkedForecast: true),
-            makeMonth(month: 7, state: .current, hasLinkedForecast: true),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap),
-            makeMonth(month: 11, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-
-        #expect(collapsed.visibleMonths.map(\.month) == [7, 8, 9, 10])
-        #expect(collapsed.hiddenCount == 4)
-    }
-
-    @Test("counts unlinked forecasts from the current month while preserving history")
-    func countsRemainingUnlinkedForecasts() {
-        let months = [
-            makeMonth(month: 4, state: .gap, isLocked: true),
-            makeMonth(month: 5, state: .past, isLocked: true, hasLinkedForecast: true),
-            makeMonth(month: 6, state: .gap, isLocked: true),
-            makeMonth(month: 7, state: .current),
-            makeMonth(month: 8, state: .future, hasLinkedForecast: true),
-            makeMonth(month: 9, state: .gap),
-            makeMonth(month: 10, state: .gap, isProvisionable: true),
-        ]
-
-        let collapsed = GoalPlanTimelinePresentation(months: months, isExpanded: false)
-        let expanded = GoalPlanTimelinePresentation(months: months, isExpanded: true)
-
-        #expect(expanded.visibleMonths.map(\.month) == [4, 5, 6, 7, 8, 9, 10])
-        #expect(GoalPlanMonthAvailability(month: months[0]) == .noLinkedForecast)
-    }
-
-    // MARK: - Announced withdrawals (PUL-329 v2)
+    // MARK: - Announced withdrawals
 
     /// An announcement takes nothing out yet: it moves neither the contribution
     /// nor the cumulative shown here. Without a sub-line the month says nothing
@@ -329,8 +253,7 @@ struct GoalPlanTimelinePresentationTests {
                 SavingsGoalPlanLine(
                     budgetLineId: "line-\(month)",
                     amount: 500,
-                    checkedAt: nil,
-                    isManuallyAdjusted: false
+                    checkedAt: nil
                 ),
             ]
             : []

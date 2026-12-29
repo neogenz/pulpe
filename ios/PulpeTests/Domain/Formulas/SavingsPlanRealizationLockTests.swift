@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-329 — a withdrawal whose realization has started freezes ITS month without
+/// A withdrawal whose realization has started freezes ITS month without
 /// settling the month's contribution. Mirrors `savings-goal-plan.spec.ts`.
 /// Split from `SavingsPlanCalculatorWithdrawalTests` to stay under the file ceiling.
 private func planMonth(
@@ -40,8 +40,7 @@ private func planMonth(
             SavingsGoalPlanLine(
                 budgetLineId: "\(year)-\(month)",
                 amount: 500,
-                checkedAt: nil,
-                isManuallyAdjusted: false
+                checkedAt: nil
             ),
         ]
     )

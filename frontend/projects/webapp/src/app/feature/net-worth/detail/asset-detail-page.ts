@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -10,28 +9,27 @@ import {
   LOCALE_ID,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  formatAmount,
+  formatMonth,
   offersTransfer,
+  transferLabelKey,
   type AssetHistoryTransfer,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { ROUTES } from '@core/routing';
-import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
-import { transferLabelKey } from '../components/transfer-label';
 import { formatEntryDate } from '@core/date/entry-date';
+import { injectLastEntryMessage } from '../components/last-entry-message';
 import { NetWorthDialogService } from '../services/net-worth-dialog.service';
 import { NetWorthStore } from '../services/net-worth-store';
-import { injectWriteAttempt } from '../services/write-attempt';
 import { AssetHistoryStore } from './asset-history-store';
 
 type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
@@ -52,8 +50,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     StateCard,
     Amount,
   ],
-  providers: [AssetHistoryStore, AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [AssetHistoryStore],
   template: `
     <div class="flex min-w-0 flex-col gap-6" data-testid="asset-detail-page">
       <header class="flex min-w-0 items-center gap-2">
@@ -371,10 +368,8 @@ export default class AssetDetailPage {
   readonly #dialogs = inject(NetWorthDialogService);
   readonly #router = inject(Router);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
-  readonly #settings = inject(UserSettingsStore);
-  readonly #attempt = injectWriteAttempt();
+  readonly #lastEntryMessage = injectLastEntryMessage();
 
   readonly id = input.required<string>();
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -403,12 +398,7 @@ export default class AssetDetailPage {
 
   protected readonly heroValue = computed(() => {
     const asset = this.asset();
-    if (!asset) return null;
-    return {
-      sign: asset.latestValue < 0 ? '−' : '',
-      amount: Math.abs(asset.latestValue),
-      currency: asset.currency,
-    };
+    return asset && this.#entryAmount(asset.latestValue, asset.currency, false);
   });
 
   protected readonly lastEntryDate = computed(() => {
@@ -416,14 +406,9 @@ export default class AssetDetailPage {
     return asset ? formatEntryDate(asset.latestRecordedAt, this.#locale) : '';
   });
 
-  /** « Ta dernière saisie : 5’000 CHF, le 1er novembre », as the edit sheet says it. */
   protected readonly lastEntry = computed(() => {
     const asset = this.asset();
-    if (!asset) return '';
-    return this.#transloco.translate('netWorth.value.lastValue', {
-      amount: this.#signed(asset.recordedValue, asset.currency, false),
-      date: this.lastEntryDate(),
-    });
+    return asset ? this.#lastEntryMessage(asset) : '';
   });
 
   /** « Fin novembre : 8’000 CHF », or nothing when nothing is to come this month. */
@@ -432,10 +417,8 @@ export default class AssetDetailPage {
     const projection = this.history.monthEndProjection();
     if (!asset || !projection) return null;
     const params = {
-      month: new Intl.DateTimeFormat(this.#locale, { month: 'long' }).format(
-        new Date(projection.year, projection.month - 1, 1),
-      ),
-      amount: this.#signed(projection.value, asset.currency, false),
+      month: formatMonth(projection, this.#locale, 'long'),
+      amount: `${this.#sign(projection.value, false)}${formatAmount(Math.abs(projection.value), asset.currency)}`,
     };
     return {
       text: this.#transloco.translate('netWorth.detail.monthEnd', params),
@@ -496,10 +479,7 @@ export default class AssetDetailPage {
   });
 
   constructor() {
-    // Route id → store selection is an imperative sync, not derived state.
-    toObservable(this.id)
-      .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.history.setAssetId(id));
+    effect(() => this.history.setAssetId(this.id()));
 
     // Loads the next page as the end of the list scrolls into view.
     effect((onCleanup) => {
@@ -522,53 +502,21 @@ export default class AssetDetailPage {
 
   protected async onEdit(): Promise<void> {
     const asset = this.asset();
-    if (!asset) return;
-    await this.#dialogs.openEdit(
-      asset,
-      this.netWorth.categories(),
-      this.netWorth.assets(),
-      async (request) => {
-        const isSaved = await this.#attempt(() =>
-          this.netWorth.saveAsset(asset.id, request),
-        );
-        // The server clears the default account when it is set apart (CA5).
-        if (isSaved && request.updates?.separatedFromBudget)
-          this.#settings.reload();
-        return isSaved;
-      },
-    );
+    if (asset) await this.#dialogs.openEdit(asset);
   }
 
   protected async onTransfer(): Promise<void> {
     const asset = this.asset();
-    if (asset) await this.#openTransfer({ fromId: asset.id });
+    if (asset) await this.#dialogs.openTransfer({ fromId: asset.id });
   }
 
-  protected async onOpenTransfer(
-    transfer: AssetHistoryTransfer,
-  ): Promise<void> {
-    await this.#openTransfer({ transfer });
+  protected onOpenTransfer(transfer: AssetHistoryTransfer): Promise<void> {
+    return this.#dialogs.openTransfer({ transfer });
   }
 
-  async #openTransfer(
-    data: { fromId: string } | { transfer: AssetHistoryTransfer },
-  ): Promise<void> {
-    await this.#dialogs.openTransfer(data, (write) =>
-      this.#attempt(() => this.netWorth.saveTransfer(write)),
-    );
-  }
-
-  /** The real minus sign, as on the rows of « Mon patrimoine ». */
+  /** The typographic minus sign, not a hyphen. */
   #sign(value: number, withPlus: boolean): string {
     return value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-  }
-
-  #signed(
-    value: number,
-    currency: SupportedCurrency,
-    withPlus: boolean,
-  ): string {
-    return `${this.#sign(value, withPlus)}${this.#currencyPipe.transform(Math.abs(value), currency)}`;
   }
 
   /** The sign stays outside `pulpe-amount`; no rate for a foreign currency gives a null value. */

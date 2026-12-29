@@ -2,7 +2,6 @@ import {
   type BudgetLineSavingsWithdrawalCreate,
   budgetLineSavingsWithdrawalCreateSchema,
   type BudgetLineSavingsWithdrawalDeleteQuery,
-  type BudgetLineSavingsWithdrawalResponse,
   budgetLineSavingsWithdrawalResponseSchema,
 } from "pulpe-shared";
 
@@ -18,15 +17,17 @@ import { ENDPOINTS } from "@/core/api/endpoints";
  * `groupId` is the idempotency key, minted once per intention and replayed on
  * retry so a second attempt returns the original pair instead of a second one.
  */
-export function createSavingsWithdrawal(
+export async function createSavingsWithdrawal(
   payload: BudgetLineSavingsWithdrawalCreate,
-): Promise<BudgetLineSavingsWithdrawalResponse["data"]> {
-  return api
-    .post<
-      BudgetLineSavingsWithdrawalResponse,
-      BudgetLineSavingsWithdrawalCreate
-    >(ENDPOINTS.budgetLinesSavingsWithdrawal, payload, budgetLineSavingsWithdrawalResponseSchema, budgetLineSavingsWithdrawalCreateSchema)
-    .then((response) => response.data);
+) {
+  return (
+    await api.post(
+      ENDPOINTS.budgetLinesSavingsWithdrawal,
+      payload,
+      budgetLineSavingsWithdrawalResponseSchema,
+      budgetLineSavingsWithdrawalCreateSchema,
+    )
+  ).data;
 }
 
 /**

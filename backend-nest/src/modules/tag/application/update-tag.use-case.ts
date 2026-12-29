@@ -1,19 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TagUpdate } from 'pulpe-shared';
-import {
-  TAG_REPOSITORY,
-  type TagRepositoryPort,
-} from '../domain/ports/tag-repository.port';
-import type { Tag, TagUpdatePatch } from '../domain/tag.entity';
+import { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
+import type { Tag } from '../domain/tag.entity';
 
 @Injectable()
 export class UpdateTagUseCase {
   constructor(
-    @Inject(TAG_REPOSITORY)
-    private readonly repo: TagRepositoryPort,
-    @InjectInfoLogger(UpdateTagUseCase.name)
+    private readonly repo: SupabaseTagRepository,
+    @InjectPinoLogger(UpdateTagUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -22,10 +19,7 @@ export class UpdateTagUseCase {
     dto: TagUpdate,
     user: AuthenticatedUser,
   ): Promise<Tag> {
-    const patch: TagUpdatePatch = {};
-    if (dto.name !== undefined) patch.name = dto.name;
-
-    const entity = await this.repo.update(id, patch);
+    const entity = await this.repo.update(id, dto);
 
     this.logger.info(
       { tagId: id, userId: user.id, operation: 'tag.update' },

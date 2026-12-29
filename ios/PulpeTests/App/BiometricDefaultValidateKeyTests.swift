@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-280: `BiometricManager.defaultValidateKey` must be offline-tolerant.
+/// `BiometricManager.defaultValidateKey` must be offline-tolerant.
 ///
 /// `encryptionAPI.validateKey` routes through `APIClient`, which wraps every `URLError`
 /// into `APIError.networkError`. The old `catch is URLError` therefore never matched on a
@@ -13,21 +13,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BiometricDefaultValidateKeyTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
     private let clientKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
     private func makeValidateClosure() -> @Sendable (String) async -> Bool {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        let apiClient = APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-auth-token" },
-            clientKeyProvider: { self.clientKey }
-        )
-        let encryptionAPI = EncryptionAPI(apiClient: apiClient)
-        return BiometricManager.defaultValidateKey(encryptionAPI)
+        let apiClient = makeInterceptedAPIClient(token: "test-auth-token", clientKey: clientKey)
+        return BiometricManager.defaultValidateKey(EncryptionAPI(apiClient: apiClient))
     }
 
     /// RED before the fix (the wrapped `APIError.networkError` falls into `catch { return false }`).
@@ -62,8 +52,8 @@ struct BiometricDefaultValidateKeyTests {
         #expect(result == false, "A genuinely rotated/revoked key must fall through to PIN, never tolerated")
     }
 
-    /// RED before the PUL-337 fix: the maintenance 503 fell into `catch { return false }`,
-    /// so every maintenance window read as a stale key.
+    /// A maintenance 503 that fell into `catch { return false }` would make every
+    /// maintenance window read as a stale key.
     @Test("maintenance 503 tolerates: the server never looked at the key")
     func defaultValidateKey_maintenance_returnsTrue() async {
         InterceptingURLProtocol.requestHandler = { request in

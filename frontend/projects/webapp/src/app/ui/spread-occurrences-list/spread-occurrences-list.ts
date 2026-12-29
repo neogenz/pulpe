@@ -1,25 +1,22 @@
-import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import {
+  formatAmount,
+  formatMonth,
+  type SpreadOccurrenceItem,
+  type SpreadTracker,
+  type SupportedCurrency,
+  toCents,
+} from 'pulpe-shared';
 
-import { Amount, formatAmount } from '@ui/amount/amount';
-import type {
-  SpreadOccurrenceViewModel,
-  SpreadTracker,
-} from './spread-occurrences-list.types';
+import { Amount } from '@ui/amount/amount';
 
 /**
- * PUL-17 — pure presentational cross-month view of a spread group.
+ * Pure presentational cross-month view of a spread group.
  *
  * Renders the progress tracker (ordinal position · cumulé · `bg-primary` bar ·
- * PUL-290 catch-up) followed by the month-by-month occurrence list (past dimmed,
+ * catch-up) followed by the month-by-month occurrence list (past dimmed,
  * viewed-month badged, future normal, checked struck-through).
  *
  * Pure `ui/`: inputs only, NO `@core/` import, NO store. Every amount follows
@@ -35,7 +32,7 @@ import type {
  */
 @Component({
   selector: 'pulpe-spread-occurrences-list',
-  imports: [Amount, MatIconModule, TranslocoPipe, DatePipe],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   template: `
     @if (tracker(); as t) {
       <div
@@ -78,9 +75,8 @@ import type {
             [style.width.%]="t.progressPercent"
           ></div>
         </div>
-        <!-- PUL-290 — explicit catch-up: replaces the static "T/N par mois"
-             (which forced the user to do the math) with the forward-looking
-             amount to provision to hit the objectif. Three serene states. -->
+        <!-- The amount still to provision each month to reach the objectif, so
+             the user has no math to do. Three serene states. -->
         @if (isZeroAtCent(t.remainingToProvision)) {
           <span
             class="text-body-small font-medium text-primary"
@@ -139,10 +135,7 @@ import type {
               [class.line-through]="vm.isChecked"
               [class.text-on-surface-variant]="vm.isChecked"
             >
-              {{
-                monthDates().get(vm.occurrence.budgetLineId)
-                  | date: 'MMMM yyyy' : undefined : locale()
-              }}
+              {{ monthLabels().get(vm.occurrence.budgetLineId) }}
             </span>
             @if (vm.isViewed) {
               <span
@@ -200,10 +193,9 @@ import type {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpreadOccurrencesList {
-  readonly occurrences = input.required<readonly SpreadOccurrenceViewModel[]>();
+  readonly occurrences = input.required<readonly SpreadOccurrenceItem[]>();
   readonly tracker = input.required<SpreadTracker | null>();
   readonly currency = input.required<SupportedCurrency>();
   readonly locale = input.required<string>();
@@ -211,14 +203,12 @@ export class SpreadOccurrencesList {
   /** True when the viewed budget IS the live current budget period. */
   readonly isCurrentPeriod = input<boolean>(false);
 
-  // One stable Date per occurrence, rebuilt only when the list changes — keeps
-  // the `date` pipe from re-formatting a fresh ref on every change detection.
-  protected readonly monthDates = computed(
+  protected readonly monthLabels = computed(
     () =>
       new Map(
-        this.occurrences().map((vm) => [
-          vm.occurrence.budgetLineId,
-          new Date(vm.occurrence.year, vm.occurrence.month - 1, 1),
+        this.occurrences().map(({ occurrence }) => [
+          occurrence.budgetLineId,
+          formatMonth(occurrence, this.locale()),
         ]),
       ),
   );
@@ -234,6 +224,6 @@ export class SpreadOccurrencesList {
 
   /** Asked at the cent: a leftover under a cent is "goal reached", not "0 left". */
   protected isZeroAtCent(value: number): boolean {
-    return Math.round(value * 100) === 0;
+    return toCents(value) === 0;
   }
 }

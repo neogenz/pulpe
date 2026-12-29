@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { ConfigService } from '@nestjs/config';
-import type { InfoLogger } from '@common/logger';
 import { HttpLinearIssueDeletionAdapter } from './http-linear-issue-deletion.adapter';
+import {
+  createMockConfigService,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 
 const deleted = { data: { issueDelete: { success: true } } };
 
@@ -19,10 +21,10 @@ const confirmed = (id: string) => ({ id, isConfirmed: true });
 const unconfirmed = (id: string) => ({ id, isConfirmed: false });
 
 const adapterWith = (config: Record<string, string>) => {
-  const logger = { warn: mock(() => {}) };
+  const logger = createMockPinoLogger();
   const adapter = new HttpLinearIssueDeletionAdapter(
-    logger as unknown as InfoLogger,
-    { get: (key: string) => config[key] } as unknown as ConfigService,
+    logger,
+    createMockConfigService(config),
   );
   return { adapter, logger };
 };

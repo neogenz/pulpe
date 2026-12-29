@@ -1,27 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
-  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
-  type PrecomputedBudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+  RecalculateBudgetBalancesUseCase,
+  type PrecomputedBudgetRecalculation,
+} from '@modules/budget/application/recalculate-budget-balances.use-case';
 
 @Injectable()
 export class RemoveAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
-    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
-    @InjectInfoLogger(RemoveAssetUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    @Inject(RecalculateBudgetBalancesUseCase)
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculation,
+    @InjectPinoLogger(RemoveAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -43,10 +38,6 @@ export class RemoveAssetUseCase {
     );
 
     await this.repo.delete(id);
-    // The delete unlinks its prévisions (`ON DELETE SET NULL`): cached budget
-    // details would still carry the asset id.
-    await this.cacheService.invalidateForUser(user.id);
-
     try {
       // shortcut: the account is deleted before the months are written, without a transaction, so a retried delete gets 404 and past balances stay wrong; upgrade if wrong past balances show up.
       await this.budgetRecalculation.persistEndingBalances(endingBalances);
@@ -60,7 +51,6 @@ export class RemoveAssetUseCase {
           partialFailure: true,
           assetId: id,
           affectedBudgetIds: budgetIds,
-          userId: user.id,
         },
         { cause },
       );

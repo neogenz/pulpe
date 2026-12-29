@@ -1,10 +1,8 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   input,
   output,
-  provideZonelessChangeDetection,
   signal,
   type Signal,
   type WritableSignal,
@@ -12,23 +10,21 @@ import {
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Tag } from 'pulpe-shared';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ApiError } from '@core/api/api-error';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
-import { TagNameDialog } from './components/tag-name-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
+import { NameDialog } from '@ui/dialogs/name-dialog';
 import TagsSettingsPage from './tags-settings-page';
 
 @Component({
   selector: 'pulpe-base-loading',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubBaseLoading {
   readonly message = input('');
@@ -39,7 +35,6 @@ class StubBaseLoading {
 @Component({
   selector: 'pulpe-state-card',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubStateCard {
   readonly variant = input('error');
@@ -86,7 +81,6 @@ describe('TagsSettingsPage', () => {
     deleteTag: ReturnType<typeof vi.fn>;
   };
   const dialog = { open: vi.fn() };
-  const dialogs = { confirmTagDeletion: vi.fn() };
   const snackBar = { open: vi.fn() };
 
   beforeEach(() => {
@@ -121,12 +115,8 @@ describe('TagsSettingsPage', () => {
     await TestBed.configureTestingModule({
       imports: [TagsSettingsPage],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
         { provide: TagStore, useValue: store },
         { provide: MatDialog, useValue: dialog },
-        { provide: SettingsDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: snackBar },
       ],
     })
@@ -234,57 +224,67 @@ describe('TagsSettingsPage', () => {
 
   it('creates a tag from the dialog and hands the refusal back to it', async () => {
     const { fixture } = await render('resolved', tags);
-    store.addTag.mockResolvedValue({ error: 'Un tag porte déjà ce nom' });
+    store.addTag.mockRejectedValue(
+      new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
+    );
 
     element(fixture, 'create-tag-button')!.click();
 
     const [component, config] = dialog.open.mock.calls[0];
-    expect(component).toBe(TagNameDialog);
-    expect(config.data.tag).toBeUndefined();
-    await expect(config.data.save('bureau')).resolves.toBe(
-      'Un tag porte déjà ce nom',
-    );
+    expect(component).toBe(NameDialog);
+    expect(config.data.name).toBeUndefined();
+    expect(await config.data.save('bureau')).toBe('Un tag porte déjà ce nom');
     expect(store.addTag).toHaveBeenCalledWith('bureau');
   });
 
   it('renames the tag of the row from the dialog', async () => {
     const { fixture } = await render('resolved', tags);
-    store.renameTag.mockResolvedValue(null);
 
     await openMenuAction(fixture, 'rename-tag-action');
 
     const [, config] = dialog.open.mock.calls[0];
-    expect(config.data.tag).toEqual(tags[0]);
-    await expect(config.data.save('Assurances')).resolves.toBeNull();
+    expect(config.data.name).toBe('Assurance');
+    expect(await config.data.save('Assurances')).toBeNull();
     expect(store.renameTag).toHaveBeenCalledWith('tag-1', 'Assurances');
   });
 
   it('deletes nothing when the confirmation is cancelled', async () => {
     const { fixture } = await render('resolved', tags);
-    dialogs.confirmTagDeletion.mockResolvedValue(false);
+    dialog.open.mockReturnValue({ afterClosed: () => of(false) });
 
     await openMenuAction(fixture, 'delete-tag-action');
 
-    expect(dialogs.confirmTagDeletion).toHaveBeenCalledWith('Assurance');
+    const { data } = dialog.open.mock.calls[0][1];
+    expect(data.message).toContain('« Assurance »');
+    expect(data.message).not.toMatch(/\d/);
+    expect(data.confirmColor).toBe('warn');
     expect(store.deleteTag).not.toHaveBeenCalled();
   });
 
   it.each([
-    [null, 'Tag supprimé', []],
-    ['refused', 'refused', ['pulpe-snackbar-error']],
+    ['a success', () => Promise.resolve(), 'Tag supprimé', {}],
+    [
+      'a refusal',
+      () =>
+        Promise.reject(
+          new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
+        ),
+      'Un tag porte déjà ce nom',
+      { panelClass: ['pulpe-snackbar-error'] },
+    ],
   ])(
     'deletes after confirmation and reports %s',
-    async (failure, message, panelClass) => {
+    async (_, deletion, message, look) => {
       const { fixture } = await render('resolved', tags);
-      dialogs.confirmTagDeletion.mockResolvedValue(true);
-      store.deleteTag.mockResolvedValue(failure);
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      store.deleteTag.mockImplementation(deletion);
 
       await openMenuAction(fixture, 'delete-tag-action');
 
       expect(store.deleteTag).toHaveBeenCalledWith('tag-1');
       expect(snackBar.open).toHaveBeenCalledWith(message, 'Fermer', {
         duration: 4000,
-        panelClass,
+        ...look,
       });
     },
   );

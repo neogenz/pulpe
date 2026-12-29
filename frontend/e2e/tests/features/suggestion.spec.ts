@@ -1,6 +1,5 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import { setupAuthBypass } from '../../utils/auth-bypass';
-import { setupDemoBypass } from '../../utils/demo-bypass';
 
 test.describe('Suggestion entry', () => {
   test('sits between settings and about in the user menu', async ({
@@ -28,33 +27,7 @@ test.describe('Suggestion entry', () => {
   });
 
   test('is absent in demo mode', async ({ page, mainLayoutPage }) => {
-    await setupAuthBypass(page, {
-      includeApiMocks: true,
-      setLocalStorage: true,
-      vaultCodeConfigured: false,
-    });
-    await setupDemoBypass(page, {
-      userId: 'demo-suggestion-test',
-      userEmail: 'demo-suggestion@test.local',
-    });
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pulpe-demo-mode',
-        JSON.stringify({
-          version: 2,
-          data: true,
-          updatedAt: new Date().toISOString(),
-        }),
-      );
-      localStorage.setItem(
-        'pulpe-demo-user-email',
-        JSON.stringify({
-          version: 1,
-          data: 'demo-suggestion@test.local',
-          updatedAt: new Date().toISOString(),
-        }),
-      );
-    });
+    await setupAuthBypass(page, { isDemo: true });
 
     await page.goto('/settings');
     await mainLayoutPage.openUserMenu();

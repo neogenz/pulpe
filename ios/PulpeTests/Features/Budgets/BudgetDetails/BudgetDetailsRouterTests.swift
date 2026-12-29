@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// Navigation seam for pushing a linked savings goal from a saving prévision's
-/// detail (PUL-12). The router is the sole writer of `appState.budgetPath`
+/// detail. The router is the sole writer of `appState.budgetPath`
 /// inside the BudgetDetails feature, so the goal push flows through it.
 @MainActor
 @Suite("BudgetDetailsRouter savings goal push")
@@ -11,12 +11,10 @@ struct BudgetDetailsRouterTests {
     private func makeGoal(id: String = "goal-1", name: String = "Maison") -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: name,
             targetAmount: 50000,
             targetDate: "2099-01-01",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -47,7 +45,7 @@ struct BudgetDetailsRouterTests {
         #expect(appState.budgetPath.isEmpty)
     }
 
-    // MARK: - Withdrawal → its budget (PUL-329)
+    // MARK: - Withdrawal → its budget
 
     /// A withdrawal listed on a goal leads to the budget that received it, and
     /// pushes onto the stack the user is looking at — switching tabs would drop
@@ -113,7 +111,7 @@ struct BudgetDetailsRouterTests {
         #expect(page.sheet?.id == "realizedBalance")
         #expect(tab.sheet == nil)
 
-        page.dismissSheet()
+        page.sheet = nil
         page.takeSheet(from: tab, for: "november")
         #expect(page.sheet == nil)
     }
@@ -145,7 +143,7 @@ struct BudgetDetailsRouterTests {
         #expect(folded.router.sheet?.id == "realizedBalance")
 
         // Closed on the folded page, it stays closed once unfolded again.
-        folded.router.dismissSheet()
+        folded.router.sheet = nil
         let unfoldedAgain = loadedPage("december")
         tab.keepSheet(on: unfoldedAgain, isBesideList: true)
         #expect(unfoldedAgain.router.sheet == nil)

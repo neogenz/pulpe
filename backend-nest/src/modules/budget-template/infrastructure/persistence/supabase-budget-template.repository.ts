@@ -1,68 +1,71 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
-import { ZodError } from 'zod';
-import {
-  fetchSideAccounts,
-  type NamedSideAccount,
-} from '@common/utils/side-accounts';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import {
-  ERROR_DEFINITIONS,
-  type ErrorDefinition,
-} from '@common/constants/error-definitions';
+  fetchAllPages,
+  fetchRowsByParentIds,
+} from '@common/utils/postgrest-pagination';
+import { queryFailed } from '@common/exceptions/query-failed';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
-import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
-import { updateTaggedEntity } from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+} from '@modules/encryption/domain/ports/encryption.port';
+import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
+import { toTemplateLine } from '@common/utils/row-decoders';
+import {
+  throwIfLineLinkRefused,
+  throwIfLineWriteRefused,
+} from '@common/utils/line-link';
+import { isRaised } from '@common/utils/postgres-conflict';
+import { isTagRefused } from '@common/utils/tag-links.util';
+import type {
+  BudgetPeriod,
+  BudgetTemplateUpdate,
+  TemplateUsageResponse,
+} from 'pulpe-shared';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
 import type {
   BudgetTemplate,
-  BudgetTemplateUpdatePatch,
   BulkTemplateLineOperationsInput,
   CreateTemplateWithLinesInput,
-  MonthlyBudgetRow,
   TemplateLine,
-  TemplateLineCreateInput,
-  TemplateLineInsert,
   TemplateLineRow,
-  TemplateLineRpcInput,
   TemplateLineRpcUpdate,
   TemplateLineUpdatePatch,
   TemplateRow,
-  TemplateUsageBudget,
-} from '../../domain/budget-template.entity';
-import type {
-  BudgetTemplateRepositoryPort,
+  TemplateWithLines,
   BulkTemplateLineOperationsRepoResult,
-} from '../../domain/ports/budget-template-repository.port';
+} from '../../domain/budget-template.entity';
+import { MAX_TEMPLATES_PER_USER } from '../../domain/budget-template.invariants';
 import {
   applyTemplateLineOperationsListSchema,
   bulkReplaceTemplateLineTagsListSchema,
   createTemplateLinesRpcPayloadSchema,
 } from './schemas/rpc-payload.schemas';
 
-/** Template line row with its embedded tag junction (PUL-18). */
+/** Template line row with its embedded tag junction. */
 type TemplateLineRowWithTags = TemplateLineRow & {
   template_line_tag?: { tag_id: string }[];
+};
+
+/** What `create_template_with_lines` answers. */
+type CreatedTemplateRow = TemplateRow & {
+  template_lines: (TemplateLineRow & { tag_ids: string[] })[];
 };
 
 /** Select list embedding the tag junction so every read maps to tagIds. */
 const TEMPLATE_LINE_WITH_TAGS_SELECT = '*, template_line_tag(tag_id)';
 
+const INVALID_RPC_PAYLOAD = { reason: 'Invalid RPC payload structure' };
+
 @Injectable()
-export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositoryPort {
+export class SupabaseBudgetTemplateRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseBudgetTemplateRepository.name)
-    private readonly logger: InfoLogger,
   ) {}
 
   async findAllForUser(userId: string): Promise<BudgetTemplate[]> {
@@ -74,54 +77,31 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .order('created_at', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findAllForUser', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findAllForUser',
+      });
     }
 
     return (data ?? []).map((row) => this.toTemplateEntity(row));
   }
 
-  async findById(id: string, userId: string): Promise<BudgetTemplate> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
-        { operation: 'findById', userId, entityId: id },
-      );
-    }
-
-    return this.toTemplateEntity(data);
-  }
-
+  /** Someone else's template is not found, like a missing one. */
   async validateAccess(id: string, userId: string): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
       .from('template')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single();
 
     if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, {
-        id,
-      });
-    }
-
-    if (data.user_id !== userId) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_ACCESS_FORBIDDEN, {
-        id,
-      });
+      throw queryFailed(
+        ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
+        error,
+        { operation: 'validateAccess', entityId: id },
+        { id },
+      );
     }
 
     return this.toTemplateEntity(data);
@@ -135,17 +115,15 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .eq('user_id', userId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'countForUser', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'countForUser',
+      });
     }
 
     return count ?? 0;
   }
 
+  /** Id of the template flagged `is_default`, or null if the user has none. */
   async findDefaultTemplateId(userId: string): Promise<string | null> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -156,12 +134,9 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findDefaultTemplateId', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findDefaultTemplateId',
+      });
     }
 
     return data?.id ?? null;
@@ -185,40 +160,36 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const { error } = await query;
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-        undefined,
-        { operation: 'resetDefaultTemplates', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED, error, {
+        operation: 'resetDefaultTemplates',
+      });
     }
   }
 
   async update(
     id: string,
-    patch: BudgetTemplateUpdatePatch,
+    patch: BudgetTemplateUpdate,
   ): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
-    const updateData: Partial<TemplateRow> = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.description !== undefined) {
-      updateData.description = patch.description ?? null;
-    }
-    if (patch.isDefault !== undefined) updateData.is_default = patch.isDefault;
-
     const { data: result, error } = await supabase
       .from('template')
-      .update(updateData)
+      .update(
+        definedOnly({
+          name: patch.name,
+          description: patch.description,
+          is_default: patch.isDefault,
+        }),
+      )
       .eq('id', id)
       .select()
       .single();
 
     if (error || !result) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
+        error,
         { operation: 'update', entityId: id },
-        { cause: error ?? undefined },
+        { id },
       );
     }
 
@@ -230,241 +201,68 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const { error } = await supabase.from('template').delete().eq('id', id);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
+        error,
         { operation: 'delete', entityId: id },
-        { cause: error },
+        { id },
       );
     }
   }
 
-  async findSideAccounts(): Promise<NamedSideAccount[]> {
+  async findLinesByTemplateId(
+    templateId: string,
+    ids?: string[],
+  ): Promise<TemplateLine[]> {
+    const select = () =>
+      this.supabaseProvider.client
+        .from('template_line')
+        .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
+        .eq('template_id', templateId)
+        .order('name')
+        .order('id');
+    let data: TemplateLineRowWithTags[];
     try {
-      return await fetchSideAccounts(
-        this.supabaseProvider.client,
-        this.supabaseProvider.user.id,
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findSideAccounts' },
-        { cause },
-      );
-    }
-  }
-
-  async findLinesByTemplateId(templateId: string): Promise<TemplateLine[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-      .eq('template_id', templateId)
-      .order('name', { ascending: true });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findLinesByTemplateId', entityId: templateId },
-        { cause: error },
-      );
+      data = ids
+        ? await fetchRowsByParentIds(ids, (chunk) => select().in('id', chunk))
+        : await fetchAllPages((from, to) => select().range(from, to));
+    } catch (error) {
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findLinesByTemplateId',
+        entityId: templateId,
+      });
     }
 
-    if (!data?.length) return [];
+    if (!data.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toTemplateLine(row, dek));
+    return data.map((row) => this.toEntity(row, dek));
   }
 
-  async insertLine(input: TemplateLineCreateInput): Promise<TemplateLine> {
-    const lineId = randomUUID();
-    const { createdLines } = await this.bulkApplyTemplateLineOperations(
-      {
-        templateId: input.templateId,
-        budgetIds: [],
-        deleteIds: [],
-        updatedLines: [],
-        createdLines: [
-          {
-            id: lineId,
-            savingsGoalId: input.savingsGoalId ?? null,
-            assetId: input.assetId ?? null,
-            accountId: input.accountId ?? null,
-            name: input.name,
-            amount: input.amount,
-            originalAmount: input.originalAmount ?? null,
-            originalCurrency: input.originalCurrency ?? null,
-            targetCurrency: input.targetCurrency ?? null,
-            exchangeRate: input.exchangeRate ?? null,
-            kind: input.kind,
-            recurrence: input.recurrence,
-            description: input.description,
-            tagIds: input.tagIds ?? [],
-          },
-        ],
-      },
-      'insertLine',
-    );
-    const line = createdLines[0];
-    if (line) return line;
-
-    this.logger.warn(
-      { operation: 'insertLine.refetch', entityId: lineId },
-      'Atomic template line insert returned no row',
-    );
-    throw new BusinessException(
-      ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
-      undefined,
-      { operation: 'insertLine.refetch', entityId: lineId },
-    );
-  }
-
-  async findLineById(
-    lineId: string,
-  ): Promise<{ line: TemplateLine; templateUserId: string | null }> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+  /** Someone else's line is not found, like a missing one. */
+  async findLineById(lineId: string): Promise<TemplateLine> {
+    const { client, user } = this.supabaseProvider;
+    const { data, error } = await client
       .from('template_line')
       .select('*, template!inner(user_id), template_line_tag(tag_id)')
       .eq('id', lineId)
+      .eq('template.user_id', user.id)
       .single();
 
     if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: lineId,
-      });
-    }
-
-    const row = data as TemplateLineRowWithTags & {
-      template: { user_id: string | null };
-    };
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return {
-      line: this.toTemplateLine(row, dek),
-      templateUserId: row.template.user_id,
-    };
-  }
-
-  async validateLineAccess(
-    lineId: string,
-    userId: string,
-  ): Promise<TemplateLine> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select('*, template!inner(user_id), template_line_tag(tag_id)')
-      .eq('id', lineId)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: lineId,
-      });
-    }
-
-    const row = data as TemplateLineRowWithTags & {
-      template: { user_id: string | null };
-    };
-
-    if (row.template.user_id !== userId) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_ACCESS_FORBIDDEN,
-        { id: lineId },
-      );
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toTemplateLine(row, dek);
-  }
-
-  async updateLine(
-    lineId: string,
-    patch: TemplateLineUpdatePatch,
-  ): Promise<TemplateLine> {
-    const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
-    const updateRow = await this.toTemplateLineUpdateRow(patch, user);
-
-    if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity<TemplateLineRow>(supabase, {
-        rpcName: 'update_template_line_with_tags',
-        entityId: lineId,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateLine',
-        entityType: 'template_line',
-        parentNotFoundMessage: 'Template line not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
-      });
-      const dek = await this.encryption.getDekFor(user);
-      return { ...this.toTemplateLine(row, dek), tagIds: patch.tagIds };
-    }
-
-    const query = Object.keys(updateRow).length
-      ? supabase
-          .from('template_line')
-          .update(updateRow)
-          .eq('id', lineId)
-          .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-          .single()
-      : supabase
-          .from('template_line')
-          .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-          .eq('id', lineId)
-          .single();
-
-    const { data, error } = await query;
-
-    if (error || !data) {
-      // enforce_asset_line_link trigger: foreign asset or wrong direction.
-      throwIfAssetLinkRefused(error, {
-        operation: 'updateLine',
-        entityId: lineId,
-      });
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          { operation: 'updateLine', entityId: lineId },
-          { cause: error ?? undefined },
-        );
-      }
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+        error,
+        { operation: 'findLineById', entityId: lineId },
         { id: lineId },
-        { operation: 'updateLine', entityId: lineId },
-        { cause: error ?? undefined },
       );
     }
 
-    const dek = await this.encryption.getDekFor(user);
-    return this.toTemplateLine(data, dek);
-  }
-
-  async deleteLine(lineId: string): Promise<void> {
-    const supabase = this.supabaseProvider.client;
-    const { error } = await supabase
-      .from('template_line')
-      .delete()
-      .eq('id', lineId);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        { id: lineId },
-        { operation: 'deleteLine', entityId: lineId },
-        { cause: error },
-      );
-    }
+    return this.toEntity(data, await this.encryption.getDekFor(user));
   }
 
   async fetchTemplateBudgets(
     templateId: string,
-  ): Promise<TemplateUsageBudget[]> {
+  ): Promise<TemplateUsageResponse['data']['budgets']> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
       .from('monthly_budget')
@@ -474,42 +272,20 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .order('month', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchTemplateBudgets', entityId: templateId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'fetchTemplateBudgets',
+        entityId: templateId,
+      });
     }
 
-    return (data ?? []) as TemplateUsageBudget[];
-  }
-
-  async validateLinesExist(
-    templateId: string,
-    lineIds: string[],
-  ): Promise<string[]> {
-    if (!lineIds.length) return [];
-
-    const supabase = this.supabaseProvider.client;
-    const { data } = await supabase
-      .from('template_line')
-      .select('id')
-      .eq('template_id', templateId)
-      .in('id', lineIds);
-
-    if (!data || data.length !== lineIds.length) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND);
-    }
-
-    return data.map((row) => row.id);
+    return data;
   }
 
   async fetchFutureBudgets(
     templateId: string,
     userId: string,
-    currentPeriod: { year: number; month: number },
-  ): Promise<Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[]> {
+    currentPeriod: BudgetPeriod,
+  ): Promise<MaterializedBudgetPeriod[]> {
     const supabase = this.supabaseProvider.client;
     const { year, month } = currentPeriod;
     const futureFilter = `year.gt.${year},and(year.eq.${year},month.gte.${month})`;
@@ -522,51 +298,31 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .or(futureFilter);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchFutureBudgets', entityId: templateId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'fetchFutureBudgets',
+        entityId: templateId,
+      });
     }
 
-    return (data ?? []) as Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[];
-  }
-
-  async fetchAllBudgetsForTemplate(
-    templateId: string,
-    userId: string,
-  ): Promise<MonthlyBudgetRow[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .eq('template_id', templateId)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchAllBudgetsForTemplate', entityId: templateId },
-        { cause: error },
-      );
-    }
-
-    return data ?? [];
+    return data;
   }
 
   async createTemplateWithLines(
     input: CreateTemplateWithLinesInput,
-  ): Promise<BudgetTemplate> {
+  ): Promise<TemplateWithLines> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const rpcLines = await this.encryptLinesForCreateRpc(input.lines, user);
-    const validated = this.parseRpcPayload(
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const validated = parseRpcPayload(
       createTemplateLinesRpcPayloadSchema,
-      rpcLines,
-      'createTemplateWithLines',
+      input.lines.map((line) => ({
+        ...this.toLineColumns(line, encryptionKey),
+        tag_ids: line.tagIds ?? [],
+      })),
+      ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
+      { operation: 'createTemplateWithLines' },
+      INVALID_RPC_PAYLOAD,
     );
 
     const { data, error } = await supabase.rpc('create_template_with_lines', {
@@ -579,20 +335,11 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
 
     if (error) {
       this.throwIfTemplateLimitExceeded(error);
-      this.throwIfSavingsGoalLinkDenied(error, 'createTemplateWithLines');
-      throwIfAssetLinkRefused(error, { operation: 'createTemplateWithLines' });
-      this.throwIfTagLinkDenied(error, 'createTemplateWithLines');
-      if (error.code === '23503' || error.code === '42501') {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TAG_NOT_FOUND,
-          undefined,
-          {
-            operation: 'createTemplateWithLines',
-            entityType: 'template_line_tag',
-            supabaseError: error,
-          },
-          { cause: error },
-        );
+      throwIfLineLinkRefused(error, { operation: 'createTemplateWithLines' });
+      if (isTagRefused(error) || isRaised(error, 'Tag access denied')) {
+        throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, {
+          operation: 'createTemplateWithLines',
+        });
       }
       throw error;
     }
@@ -601,51 +348,27 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED);
     }
 
-    return this.toTemplateEntity(data as unknown as TemplateRow);
+    const created = data as unknown as CreatedTemplateRow;
+    return {
+      template: this.toTemplateEntity(created),
+      lines: created.template_lines
+        .map((row) => ({
+          ...this.toEntity(row, encryptionKey),
+          tagIds: row.tag_ids,
+        }))
+        // The order `findLinesByTemplateId` gives the same lines.
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    };
   }
 
   private throwIfTemplateLimitExceeded(error: unknown): void {
     const message = (error as { message?: string })?.message ?? '';
     if (message.includes('TEMPLATE_LIMIT_EXCEEDED')) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED,
-        { limit: 5 },
+        error,
         { operation: 'createTemplateWithLines' },
-        { cause: error },
-      );
-    }
-  }
-
-  /**
-   * enforce_savings_goal_line_link trigger fires inside the SECURITY DEFINER
-   * RPCs too — a deleted/foreign goal tagged on a line is a business
-   * rejection (4xx), not a server fault.
-   */
-  private throwIfSavingsGoalLinkDenied(
-    error: unknown,
-    operation: string,
-  ): void {
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation },
-        { cause: error },
-      );
-    }
-  }
-
-  private throwIfTagLinkDenied(error: unknown, operation: string): void {
-    const { code, message } = (error ?? {}) as {
-      code?: string;
-      message?: string;
-    };
-    if (code === 'P0001' && message?.includes('Tag access denied')) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        undefined,
-        { operation },
-        { cause: error },
+        { limit: MAX_TEMPLATES_PER_USER },
       );
     }
   }
@@ -653,78 +376,52 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
   private throwBulkOperationError(
     error: { code?: string },
     taggedLineIds: string[],
-    operation = 'bulkApplyTemplateLineOperations',
   ): never {
-    this.throwIfSavingsGoalLinkDenied(error, operation);
-    throwIfAssetLinkRefused(error, { operation });
-    this.throwIfTagLinkDenied(error, operation);
-
-    const loggingContext = {
-      operation,
-      entityIds: taggedLineIds,
-      entityType: 'template_line',
-      supabaseError: error,
-    };
-    if (error.code === '23503' || error.code === '42501') {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        undefined,
-        { ...loggingContext, entityType: 'template_line_tag' },
-        { cause: error },
-      );
-    }
-    throw new BusinessException(
-      operation === 'insertLine'
-        ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
+    const operation = 'bulkApplyTemplateLineOperations';
+    throwIfLineWriteRefused(error, 'template_line', { operation });
+    throw queryFailed(
+      isTagRefused(error)
+        ? ERROR_DEFINITIONS.TAG_NOT_FOUND
         : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-      undefined,
-      loggingContext,
-      { cause: error },
+      error,
+      { operation, entityIds: taggedLineIds },
     );
   }
 
   async bulkApplyTemplateLineOperations(
     input: BulkTemplateLineOperationsInput,
-    operation = 'bulkApplyTemplateLineOperations',
   ): Promise<BulkTemplateLineOperationsRepoResult> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const updatedLinesRpc = input.updatedLines.length
-      ? await this.encryptLinesForApplyRpc(input.updatedLines, user)
-      : [];
-    const createdLinesRpc = input.createdLines.length
-      ? await this.encryptLinesForApplyRpc(input.createdLines, user)
-      : [];
-    const payloadErrorDefinition =
-      operation === 'insertLine'
-        ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
-        : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED;
-
-    const updatedLinesPayload = this.parseRpcPayload(
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      updatedLinesRpc,
-      `${operation}.updated`,
-      payloadErrorDefinition,
+      this.toApplyRpcLines(input.updatedLines, encryptionKey),
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.updated' },
+      INVALID_RPC_PAYLOAD,
     );
-    const createdLinesPayload = this.parseRpcPayload(
+    const createdLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      createdLinesRpc,
-      `${operation}.created`,
-      payloadErrorDefinition,
+      this.toApplyRpcLines(input.createdLines, encryptionKey),
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.created' },
+      INVALID_RPC_PAYLOAD,
     );
 
     const taggedLines = [...input.updatedLines, ...input.createdLines].filter(
       (line) => line.tagIds !== undefined,
     );
-    const tagPairs = this.parseRpcPayload(
+    const tagPairs = parseRpcPayload(
       bulkReplaceTemplateLineTagsListSchema,
       taggedLines.map((line) => ({
         template_line_id: line.id,
         tag_ids: line.tagIds ?? [],
       })),
-      `${operation}.tags`,
-      payloadErrorDefinition,
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.tags' },
+      INVALID_RPC_PAYLOAD,
     );
 
     const { data, error } = await supabase.rpc(
@@ -743,7 +440,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       this.throwBulkOperationError(
         error,
         taggedLines.map((line) => line.id),
-        operation,
       );
     }
 
@@ -766,20 +462,16 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
       .in('id', writtenIds);
 
     if (fetchError || !rows) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: `${operation}.refetch`,
-          entityType: 'template_line',
-        },
-        { cause: fetchError ?? new Error('No rows returned') },
+        fetchError,
+        { operation: 'bulkApplyTemplateLineOperations.refetch' },
       );
     }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    const dek = await this.encryption.getDekFor(user);
     const byId = new Map<string, TemplateLine>(
-      rows.map((row) => [row.id, this.toTemplateLine(row, dek)]),
+      rows.map((row) => [row.id, this.toEntity(row, dek)]),
     );
 
     const updatedLines = input.updatedLines
@@ -795,201 +487,40 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
   private toTemplateEntity(row: TemplateRow): BudgetTemplate {
     return {
       id: row.id,
-      userId: row.user_id,
+      userId: row.user_id ?? undefined,
       name: row.name,
-      description: row.description,
+      description: row.description ?? undefined,
       isDefault: row.is_default,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
   }
 
-  private toTemplateLine(
-    row: TemplateLineRowWithTags,
-    dek: Buffer,
-  ): TemplateLine {
-    return {
-      id: row.id,
-      templateId: row.template_id,
-      savingsGoalId: row.savings_goal_id ?? null,
-      assetId: row.asset_id ?? null,
-      accountId: row.account_id ?? null,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      originalAmount: row.original_amount
-        ? this.encryption.tryDecryptAmount(row.original_amount, dek, null)
-        : null,
-      originalCurrency:
-        row.original_currency as TemplateLine['originalCurrency'],
-      targetCurrency: row.target_currency as TemplateLine['targetCurrency'],
-      exchangeRate: row.exchange_rate,
-      kind: row.kind,
-      recurrence: row.recurrence,
-      description: row.description,
-      tagIds: (row.template_line_tag ?? []).map((link) => link.tag_id),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
+  private toEntity(row: TemplateLineRowWithTags, dek: Buffer): TemplateLine {
+    return toTemplateLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private async toTemplateLineUpdateRow(
-    patch: TemplateLineUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<Partial<TemplateLineInsert>> {
-    const updateData: Partial<TemplateLineInsert> = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.savingsGoalId !== undefined) {
-      updateData.savings_goal_id = patch.savingsGoalId;
-    }
-    if (patch.assetId !== undefined) updateData.asset_id = patch.assetId;
-    if (patch.accountId !== undefined) {
-      updateData.account_id = patch.accountId;
-    }
-    if (patch.kind !== undefined) updateData.kind = patch.kind;
-    if (patch.recurrence !== undefined)
-      updateData.recurrence = patch.recurrence;
-    if (patch.description !== undefined) {
-      updateData.description = patch.description;
-    }
-
-    if (patch.amount !== undefined) {
-      const { amount } = await this.encryption.prepareAmountData(
-        patch.amount,
-        user.id,
-        user.clientKey,
-      );
-      updateData.amount = amount;
-    }
-
-    if (patch.originalAmount !== undefined) {
-      updateData.original_amount = await this.encryption.encryptOptionalAmount(
-        patch.originalAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    Object.assign(
-      updateData,
-      mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        },
-        { userId: user.id },
-      ),
-    );
-
-    return updateData;
-  }
-
-  private async encryptLinesForCreateRpc(
-    lines: TemplateLineRpcInput[],
-    user: AuthenticatedUser,
-  ): Promise<unknown[]> {
-    if (!lines.length) return [];
-    const amounts = lines.map((line) => line.amount);
-    const [preparedAmounts, encryptedOriginalAmounts] = await Promise.all([
-      this.encryption.prepareAmountsData(amounts, user.id, user.clientKey),
-      Promise.all(
-        lines.map((line) =>
-          this.encryption.encryptOptionalAmount(
-            line.originalAmount,
-            user.id,
-            user.clientKey,
-          ),
-        ),
-      ),
-    ]);
-
-    return lines.map((line, index) => ({
-      name: line.name,
-      amount: preparedAmounts[index].amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      savings_goal_id: line.savingsGoalId ?? null,
-      asset_id: line.assetId ?? null,
-      account_id: line.accountId ?? null,
-      tag_ids: line.tagIds ?? [],
-      description: line.description,
-      original_amount: encryptedOriginalAmounts[index],
-      original_currency: line.originalCurrency ?? null,
-      target_currency: line.targetCurrency ?? null,
-      exchange_rate: line.exchangeRate,
+  private toApplyRpcLines(lines: TemplateLineRpcUpdate[], dek: Buffer) {
+    return lines.map((line) => ({
+      id: line.id,
+      ...definedOnly({ excluded_budget_ids: line.excludedBudgetIds }),
+      ...this.toLineColumns(line, dek),
     }));
   }
 
-  private async encryptLinesForApplyRpc(
-    lines: TemplateLineRpcUpdate[],
-    user: AuthenticatedUser,
-  ): Promise<unknown[]> {
-    if (!lines.length) return [];
-    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
-
-    return Promise.all(
-      lines.map(async (line) => {
-        const payload: Record<string, unknown> = { id: line.id };
-
-        if (line.name !== undefined) payload.name = line.name;
-        if (line.amount !== undefined) {
-          payload.amount = this.encryption.encryptAmount(line.amount, dek);
-        }
-        if (line.kind !== undefined) payload.kind = line.kind;
-        if (line.recurrence !== undefined) payload.recurrence = line.recurrence;
-        if (line.excludedBudgetIds !== undefined) {
-          payload.excluded_budget_ids = line.excludedBudgetIds;
-        }
-        if (line.savingsGoalId !== undefined) {
-          payload.savings_goal_id = line.savingsGoalId;
-        }
-        if (line.assetId !== undefined) payload.asset_id = line.assetId;
-        if (line.accountId !== undefined) payload.account_id = line.accountId;
-        if (line.originalAmount !== undefined) {
-          payload.original_amount = await this.encryption.encryptOptionalAmount(
-            line.originalAmount,
-            user.id,
-            user.clientKey,
-          );
-        }
-        if (line.originalCurrency !== undefined) {
-          payload.original_currency = line.originalCurrency;
-        }
-        if (line.targetCurrency !== undefined) {
-          payload.target_currency = line.targetCurrency;
-        }
-        if (line.exchangeRate !== undefined) {
-          payload.exchange_rate = line.exchangeRate;
-        }
-        if (line.description !== undefined) {
-          payload.description = line.description;
-        }
-
-        return payload;
+  /** Only the columns the line names: an absent one is left as it is by an update. */
+  private toLineColumns(line: TemplateLineUpdatePatch, dek: Buffer) {
+    return {
+      ...definedOnly({
+        name: line.name,
+        kind: line.kind,
+        recurrence: line.recurrence,
+        description: line.description,
+        savings_goal_id: line.savingsGoalId,
+        asset_id: line.assetId,
+        account_id: line.accountId,
       }),
-    );
-  }
-
-  private parseRpcPayload<T>(
-    schema: { parse: (data: unknown) => T },
-    payload: unknown,
-    operation: string,
-    errorDefinition: ErrorDefinition = ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
-  ): T {
-    try {
-      return schema.parse(payload);
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw new BusinessException(
-          errorDefinition,
-          { reason: 'Invalid RPC payload structure' },
-          { operation, validationErrors: err.issues },
-          { cause: err },
-        );
-      }
-      throw err;
-    }
+      ...encryptMoneyColumns(this.encryption, line, dek),
+    };
   }
 }

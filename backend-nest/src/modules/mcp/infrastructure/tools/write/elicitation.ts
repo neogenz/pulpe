@@ -10,10 +10,15 @@ import type { McpToolResult } from '../../../domain/mcp-tool.entity';
  * is the same conversation, one round-trip later.
  *
  * The reply is flagged `wrote: false` so the activity log skips it. Return it
- * before any port call, never after a write, or a real write disappears from
+ * before any use case call, never after a write, or a real write disappears from
  * the log.
  */
 export const askUser = (question: string): McpToolResult => ({
   text: `Information manquante. Demande à l’utilisateur : ${question}`,
   wrote: false,
 });
+
+export const askAmountInCurrency = (tool: string): McpToolResult =>
+  askUser(
+    `le montant dans cette devise : une devise seule ne change rien. Rappelle ${tool} avec amount et currency.`,
+  );

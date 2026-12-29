@@ -208,17 +208,17 @@ final class PinSetupViewModel {
     // MARK: - Public State
 
     let mode: PinSetupMode
-    private(set) var digits: [Int] = []
-    private(set) var isValidating = false
-    private(set) var isError = false
-    private(set) var errorMessage: String?
+    var digits: [Int] { entry.digits }
+    var isValidating: Bool { entry.isSubmitting }
+    var isError: Bool { entry.isError }
+    var errorMessage: String? { entry.errorMessage }
+    var hapticError: Bool { entry.hapticError }
     private(set) var recoveryKey: String?
     private(set) var completedWithoutRecovery = false
     var showRecoverySheet = false
     private(set) var currentStep: PinSetupStep = .enterPin
     private var savedDigits: [Int]?
     private(set) var hapticSuccess = false
-    private(set) var hapticError = false
     private(set) var hapticStepAdvance = false
 
     let pinLength = PinConstants.length
@@ -249,7 +249,7 @@ final class PinSetupViewModel {
 
     // MARK: - Private
 
-    private var errorResetTask: Task<Void, Never>?
+    private let entry = PinDigitEntry()
     private let cryptoService: any PinCryptoKeyDerivation
     private let encryptionAPI: any PinEncryptionSetup
     private let clientKeyManager: any PinClientKeySetupStorage
@@ -271,36 +271,20 @@ final class PinSetupViewModel {
     // MARK: - Actions
 
     func appendDigit(_ digit: Int) {
-        guard digits.count < pinLength, !isValidating, !isError else { return }
-        digits.append(digit)
-
-        guard digits.count == pinLength else { return }
-        // Locks the numpad for the whole auto-submission, settle beat included.
-        isValidating = true
-        Task { await autoSubmit() }
-    }
-
-    /// Lets the last dot land on screen before the step swaps or the error
-    /// fires — the beat the validate button used to provide.
-    private func autoSubmit() async {
-        defer { isValidating = false }
-        try? await Task.sleep(for: DesignTokens.Animation.pinAutoSubmitSettle)
-        await handlePinComplete()
+        entry.append(digit, submit: handlePinComplete)
     }
 
     func deleteLastDigit() {
-        guard !digits.isEmpty, !isValidating else { return }
-        digits.removeLast()
-        clearError()
+        entry.deleteLast()
     }
 
     /// Back from the confirmation to choosing the code again.
     func backToFirstStep() {
         guard currentStep == .confirmPin, !isValidating else { return }
         savedDigits = nil
-        digits = []
+        entry.clear()
         currentStep = .enterPin
-        clearError()
+        entry.clearError()
     }
 
     // MARK: - Setup Flow
@@ -314,12 +298,12 @@ final class PinSetupViewModel {
         switch currentStep {
         case .enterPin:
             savedDigits = digits
-            digits = []
+            entry.clear()
             currentStep = .confirmPin
             hapticStepAdvance.toggle()
         case .confirmPin:
             guard digits == savedDigits else {
-                showError(AppLocale.string("Les codes ne correspondent pas"))
+                entry.showError(AppLocale.string("Les codes ne correspondent pas"))
                 savedDigits = nil
                 currentStep = .enterPin
                 return
@@ -329,8 +313,7 @@ final class PinSetupViewModel {
     }
 
     private func completeSetup() async {
-        // `isValidating` is owned by `autoSubmit()`, which spans this call.
-        let pin = digits.map(String.init).joined()
+        let pin = entry.pin
 
         do {
             if mode == .enterExistingPin {
@@ -364,7 +347,7 @@ final class PinSetupViewModel {
             handleAPIError(apiError)
         } catch {
             Logger.encryption.error("PIN setup failed: \(error.localizedDescription)")
-            showError(AppLocale.string("Une erreur est survenue, réessaie"))
+            entry.showError(AppLocale.string("Une erreur est survenue, réessaie"))
         }
     }
 
@@ -374,29 +357,15 @@ final class PinSetupViewModel {
         switch error {
         case .clientKeyInvalid:
             Logger.encryption.warning("PIN setup: existing key_check detected — account already has a PIN")
-            showError(AppLocale.string("Un code PIN existe déjà pour ce compte, saisis-le"))
+            entry.showError(AppLocale.string("Un code PIN existe déjà pour ce compte, saisis-le"))
         default:
             Logger.encryption.error("PIN setup failed: \(error.localizedDescription)")
-            showError(AppLocale.string("Une erreur est survenue, réessaie"))
-        }
-    }
-
-    private func showError(_ message: String) {
-        errorMessage = message
-        isError = true
-        digits = []
-        hapticError.toggle()
-
-        errorResetTask?.cancel()
-        errorResetTask = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            clearError()
+            entry.showError(AppLocale.string("Une erreur est survenue, réessaie"))
         }
     }
 
     private func completeWithSuccess(showRecovery: Bool) {
-        digits = []
+        entry.clear()
         hapticSuccess.toggle()
         AnalyticsService.shared.capture(.pinSetupCompleted)
         if showRecovery {
@@ -404,11 +373,6 @@ final class PinSetupViewModel {
         } else {
             completedWithoutRecovery = true
         }
-    }
-
-    private func clearError() {
-        isError = false
-        errorMessage = nil
     }
 }
 

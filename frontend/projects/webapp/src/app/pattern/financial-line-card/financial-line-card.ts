@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import type {
@@ -31,15 +31,13 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
         <div class="flex items-start justify-between mb-3">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             <pulpe-financial-kind-indicator [kind]="kind()" />
-            <ng-content select="[name]">
-              <span
-                class="text-title-medium font-medium truncate ph-no-capture"
-                [class.line-through]="isStriked()"
-                [class.text-on-surface-variant]="isStriked()"
-              >
-                {{ name() }}
-              </span>
-            </ng-content>
+            <span
+              class="text-title-medium font-medium truncate ph-no-capture"
+              [class.line-through]="isStriked()"
+              [class.text-on-surface-variant]="isStriked()"
+            >
+              {{ name() }}
+            </span>
             <ng-content select="[indicators]" />
           </div>
           <ng-content select="[menu]" />
@@ -56,28 +54,25 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
               </div>
             </ng-content>
           </div>
-          <ng-content select="[meta]" />
         </div>
 
         <ng-content select="[footer]" />
 
-        @if (recurrence(); as rec) {
-          <div
-            class="financial-card-footer pt-2.5 border-t border-outline-variant/30"
-          >
-            <div class="flex items-center gap-1.5 min-w-0">
-              <mat-chip
-                class="!h-6 !text-label-small bg-surface-container shrink-0"
-              >
-                {{ rec | recurrenceLabel }}
-              </mat-chip>
-              <ng-content select="[recurrenceMeta]" />
-            </div>
-            <div class="financial-card-actions flex items-center gap-2">
-              <ng-content select="[actions]" />
-            </div>
+        <div
+          class="financial-card-footer pt-2.5 border-t border-outline-variant/30"
+        >
+          <div class="flex items-center gap-1.5 min-w-0">
+            <mat-chip
+              class="!h-6 !text-label-small bg-surface-container shrink-0"
+            >
+              {{ recurrence() | recurrenceLabel }}
+            </mat-chip>
+            <ng-content select="[recurrenceMeta]" />
           </div>
-        }
+          <div class="financial-card-actions flex items-center gap-2">
+            <ng-content select="[actions]" />
+          </div>
+        </div>
       </mat-card-content>
     </mat-card>
   `,
@@ -103,14 +98,13 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinancialLineCard {
   readonly kind = input.required<TransactionKind>();
   readonly name = input.required<string>();
   readonly amount = input.required<number>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly recurrence = input<TransactionRecurrence | undefined>(undefined);
+  readonly recurrence = input.required<TransactionRecurrence>();
   readonly isStriked = input<boolean>(false);
-  readonly dataTestId = input<string | undefined>(undefined);
+  readonly dataTestId = input.required<string>();
 }

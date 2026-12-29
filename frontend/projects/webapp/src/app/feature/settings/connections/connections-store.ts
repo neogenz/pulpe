@@ -30,19 +30,17 @@ export class ConnectionsStore {
     return firstValueFrom(this.#api.getActivity$(connectionId, limit));
   }
 
-  /** @returns `null` when the access is cut, otherwise the reason to surface. */
-  async revoke(connectionId: string): Promise<string | null> {
+  async revoke(connectionId: string): Promise<void> {
     try {
       await firstValueFrom(this.#api.revoke$(connectionId));
-      // The list is the source of truth for "still connected": drop the
-      // card at once, no page reload.
-      this.#resource.update((list) =>
-        (list ?? []).filter((c) => c.id !== connectionId),
-      );
-      return null;
     } catch (error) {
       this.#logger.error('Agent connection revocation failed', error);
-      return 'settings.connections.revokeError';
+      throw error;
     }
+    // The list is the source of truth for "still connected": drop the
+    // card at once, no page reload.
+    this.#resource.update((list) =>
+      (list ?? []).filter((c) => c.id !== connectionId),
+    );
   }
 }

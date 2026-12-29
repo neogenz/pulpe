@@ -1,13 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import {
-  MAT_BOTTOM_SHEET_DATA,
-  MatBottomSheetRef,
-} from '@angular/material/bottom-sheet';
+import { Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset } from 'pulpe-shared';
+
+import { injectSheet } from '@ui/dialogs/responsive-sheet';
 
 export type AddAccountChoice =
   | { readonly kind: 'free'; readonly side: 'own' | 'owe' }
@@ -21,11 +18,15 @@ export interface AddAccountSheetData {
   }[];
 }
 
-/** One body for both frames: a bottom sheet on a phone, a dialog on desktop. */
+export function accountSidePillClass(side: 'own' | 'owe'): string {
+  return side === 'own'
+    ? 'bg-secondary-container text-on-secondary-container'
+    : 'bg-financial-expense-light text-on-financial-light';
+}
+
 @Component({
   selector: 'pulpe-reconcile-add-account-sheet',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex flex-col gap-3 p-5"
@@ -94,11 +95,7 @@ export interface AddAccountSheetData {
                 >
                 <span
                   class="shrink-0 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap"
-                  [class]="
-                    asset.direction === 'own'
-                      ? 'bg-secondary-container text-on-secondary-container'
-                      : 'bg-financial-expense-light text-on-financial-light'
-                  "
+                  [class]="pillClass(asset.direction)"
                   >{{
                     'currentMonth.reconcile.accounts.' + asset.direction
                       | transloco
@@ -118,11 +115,9 @@ export interface AddAccountSheetData {
   `,
 })
 export class ReconcileAddAccountSheet {
-  readonly #dialogRef = inject(MatDialogRef, { optional: true });
-  readonly #sheetRef = inject(MatBottomSheetRef, { optional: true });
-  protected readonly data: AddAccountSheetData =
-    inject(MAT_DIALOG_DATA, { optional: true }) ??
-    inject(MAT_BOTTOM_SHEET_DATA);
+  protected readonly pillClass = accountSidePillClass;
+  readonly #sheet = injectSheet<AddAccountSheetData, AddAccountChoice>();
+  protected readonly data = this.#sheet.data;
   protected readonly options = [
     {
       side: 'own',
@@ -141,7 +136,6 @@ export class ReconcileAddAccountSheet {
   ] as const;
 
   protected choose(choice: AddAccountChoice | undefined): void {
-    if (this.#dialogRef) this.#dialogRef.close(choice);
-    else this.#sheetRef?.dismiss(choice);
+    this.#sheet.close(choice);
   }
 }

@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -15,28 +14,18 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import {
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
   TRANSACTION_SEARCH_QUERY_MIN_LENGTH,
   transactionSearchQuerySchema,
   type TransactionSearchQuery,
-  type TransactionResponse,
-  type TransactionListResponse,
-  type TransactionDeleteResponse,
-  type TransactionPostponeResponse,
-  type TransactionSearchResponse,
-  type TransactionExistsResponse,
 } from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -45,24 +34,22 @@ import {
   TransactionCreateDto,
   TransactionUpdateDto,
   TransactionResponseDto,
-  TransactionListResponseDto,
-  TransactionDeleteResponseDto,
   TransactionExistsResponseDto,
   TransactionPostponeResponseDto,
   TransactionSearchResponseDto,
+  TransactionSpreadCreateDto,
+  TransactionSpreadResponseDto,
 } from './dto/transaction-swagger.dto';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import { FindTransactionUseCase } from '../../application/find-transaction.use-case';
-import { FindTransactionsByBudgetUseCase } from '../../application/find-transactions-by-budget.use-case';
-import { FindTransactionsByBudgetLineUseCase } from '../../application/find-transactions-by-budget-line.use-case';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from '../../application/update-transaction.use-case';
 import { RemoveTransactionUseCase } from '../../application/remove-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from '../../application/toggle-transaction-check.use-case';
 import { SearchTransactionsUseCase } from '../../application/search-transactions.use-case';
 import { PostponeTransactionUseCase } from '../../application/postpone-transaction.use-case';
+import { SpreadTransactionFromTxnUseCase } from '../../application/spread-transaction-from-txn.use-case';
 import { HasTransactionsUseCase } from '../../application/has-transactions.use-case';
-import { TransactionMapper } from '../mappers/transaction.mapper';
 
 const SEARCH_QUERY_VALIDATION_REASON_BY_CODE: Partial<Record<string, string>> =
   {
@@ -71,31 +58,20 @@ const SEARCH_QUERY_VALIDATION_REASON_BY_CODE: Partial<Record<string, string>> =
   };
 
 @ApiTags('Transactions')
-@ApiBearerAuth()
 @Controller({ path: 'transactions', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class TransactionController {
   // eslint-disable-next-line max-params
   constructor(
     private readonly findOneUseCase: FindTransactionUseCase,
-    private readonly findByBudgetUseCase: FindTransactionsByBudgetUseCase,
-    private readonly findByBudgetLineUseCase: FindTransactionsByBudgetLineUseCase,
     private readonly createUseCase: CreateTransactionUseCase,
     private readonly updateUseCase: UpdateTransactionUseCase,
     private readonly removeUseCase: RemoveTransactionUseCase,
     private readonly toggleCheckUseCase: ToggleTransactionCheckUseCase,
     private readonly searchUseCase: SearchTransactionsUseCase,
     private readonly postponeUseCase: PostponeTransactionUseCase,
+    private readonly spreadUseCase: SpreadTransactionFromTxnUseCase,
     private readonly hasTransactionsUseCase: HasTransactionsUseCase,
-    private readonly mapper: TransactionMapper,
   ) {}
 
   // Declared before `:id`, which would otherwise take "exists" for an id.
@@ -112,54 +88,9 @@ export class TransactionController {
   })
   async checkTransactionExists(
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionExistsResponse> {
+  ): Promise<TransactionExistsResponseDto> {
     const hasTransaction = await this.hasTransactionsUseCase.execute(user);
     return { hasTransaction };
-  }
-
-  @Get('budget/:budgetId')
-  @ApiOperation({ summary: "Liste toutes les transactions d'un budget" })
-  @ApiParam({
-    name: 'budgetId',
-    description: 'Identifiant unique du budget',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des transactions récupérée avec succès',
-    type: TransactionListResponseDto,
-  })
-  async findByBudget(
-    @Param('budgetId') budgetId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TransactionListResponse> {
-    const entities = await this.findByBudgetUseCase.execute(budgetId, user);
-    return { success: true, data: this.mapper.toApiList(entities) };
-  }
-
-  @Get('budget-line/:budgetLineId')
-  @ApiOperation({
-    summary: 'Liste les transactions allouées à une ligne budgétaire',
-  })
-  @ApiParam({
-    name: 'budgetLineId',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des transactions allouées récupérée avec succès',
-    type: TransactionListResponseDto,
-  })
-  async findByBudgetLine(
-    @Param('budgetLineId') budgetLineId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TransactionListResponse> {
-    const entities = await this.findByBudgetLineUseCase.execute(
-      budgetLineId,
-      user,
-    );
-    return { success: true, data: this.mapper.toApiList(entities) };
   }
 
   @Get('search')
@@ -203,14 +134,14 @@ export class TransactionController {
     @Query('years') yearsParam: string | string[] | undefined,
     @Query('tagIds') tagIdsParam: unknown,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionSearchResponse> {
+  ): Promise<TransactionSearchResponseDto> {
     const filters = this.parseSearchFilters(
       queryParam,
       yearsParam,
       tagIdsParam,
     );
     const results = await this.searchUseCase.execute(filters, user);
-    // The account is for in-process readers: the HTTP contract does not carry it.
+    // The account is for the MCP search: the HTTP contract does not carry it.
     return {
       success: true,
       data: results.map(({ accountId: _accountId, ...result }) => result),
@@ -227,18 +158,13 @@ export class TransactionController {
   async create(
     @Body() createTransactionDto: TransactionCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.createUseCase.execute(createTransactionDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Récupère une transaction spécifique par son ID' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Transaction récupérée avec succès',
@@ -247,19 +173,14 @@ export class TransactionController {
   async findOne(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
   @ApiOperation({
     summary: 'Met à jour partiellement une transaction existante',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,
@@ -278,26 +199,21 @@ export class TransactionController {
     @Param('id') id: string,
     @Body() updateTransactionDto: TransactionUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.updateUseCase.execute(
       id,
       updateTransactionDto,
       user,
     );
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Supprime une transaction existante' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Transaction supprimée avec succès',
-    type: TransactionDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Transaction not found',
@@ -306,7 +222,7 @@ export class TransactionController {
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Transaction deleted successfully' };
   }
@@ -317,13 +233,8 @@ export class TransactionController {
     description:
       'Si checked_at est null, le définit à la date/heure actuelle. Sinon, le remet à null.',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Statut de la transaction basculé avec succès',
     type: TransactionResponseDto,
   })
@@ -334,9 +245,40 @@ export class TransactionController {
   async toggleCheck(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
+  }
+
+  @Post(':id/spread')
+  @ApiOperation({
+    summary: 'Lisse une transaction libre existante sur plusieurs mois',
+    description:
+      "Redistribue le montant total d'un réel libre (non alloué) en N prévisions « Prévu » (one_off) de T/N (Σ = T) partageant un spread_group_id, une par mois choisi (mois courant inclus), puis SUPPRIME le réel source. Seul un réel libre non-revenu est éligible ; un réel alloué à une enveloppe dérive son lissage de sa ligne parente. Un mois cible sans budget ni template par défaut fait échouer toute l'opération.",
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Transaction libre lissée avec succès (source supprimée)',
+    type: TransactionSpreadResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid input data',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Transaction source non trouvée',
+    type: ErrorResponseDto,
+  })
+  async spread(
+    @Param('id') id: string,
+    @Body() spreadDto: TransactionSpreadCreateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<TransactionSpreadResponseDto> {
+    const result = await this.spreadUseCase.execute(id, spreadDto, user);
+    return {
+      success: true,
+      data: result,
+    };
   }
 
   @Post(':id/postpone')
@@ -345,13 +287,8 @@ export class TransactionController {
     description:
       "Déplace une transaction libre (budget_line_id null) non pointée vers le budget du mois suivant et décale sa date d'opération de +1 mois (clamp fin de mois).",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Transaction reportée au mois suivant avec succès',
     type: TransactionPostponeResponseDto,
   })
@@ -367,12 +304,12 @@ export class TransactionController {
   async postpone(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionPostponeResponse> {
+  ): Promise<TransactionPostponeResponseDto> {
     const { entity, sourceBudgetId, targetBudgetId } =
       await this.postponeUseCase.execute(id, user);
     return {
       success: true,
-      data: { ...this.mapper.toApi(entity), sourceBudgetId, targetBudgetId },
+      data: { ...entity, sourceBudgetId, targetBudgetId },
     };
   }
 

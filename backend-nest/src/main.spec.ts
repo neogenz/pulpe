@@ -177,32 +177,38 @@ describe('HTTP perimeter', () => {
     await request(server).get('/probe').expect(200, { ok: true });
   });
 
-  it('accepts only structurally valid Pulpe Vercel preview origins', async () => {
-    app = await createApp();
-    const server = app.getHttpServer();
+  it.each([
+    [
+      200,
+      'https://pulpe-frontend-git-fix-abc-maximes-projects-56d66b35.vercel.app',
+    ],
+    [403, 'https://pulpe-frontend-branch/-maximes-projects-team.vercel.app'],
+    [
+      403,
+      'https://pulpe-frontend-a-maximes-projects-random-attacker-scope.vercel.app',
+    ],
+    [403, 'https://pulpe-frontend-a-maximes-projects-56d66b36.vercel.app'],
+    [403, 'http://pulpe-frontend-a-maximes-projects-56d66b35.vercel.app'],
+    [
+      403,
+      'https://evil.example/https://pulpe-frontend-a-maximes-projects-56d66b35.vercel.app',
+    ],
+    [
+      403,
+      'https://pulpe-frontend-a-maximes-projects-56d66b35.vercel.app.evil.example',
+    ],
+    [403, 'https://pulpe-frontend-a.evil-maximes-projects-56d66b35.vercel.app'],
+  ])(
+    'answers %p to the origin %s: only a Pulpe Vercel preview passes',
+    async (status, origin) => {
+      app = await createApp();
 
-    await request(server)
-      .get('/probe')
-      .set(
-        'Origin',
-        'https://pulpe-frontend-git-fix-abc-maximes-projects-56d66b35.vercel.app',
-      )
-      .expect(200, { ok: true });
-    await request(server)
-      .get('/probe')
-      .set(
-        'Origin',
-        'https://pulpe-frontend-branch/-maximes-projects-team.vercel.app',
-      )
-      .expect(403);
-    await request(server)
-      .get('/probe')
-      .set(
-        'Origin',
-        'https://pulpe-frontend-a-maximes-projects-random-attacker-scope.vercel.app',
-      )
-      .expect(403);
-  });
+      await request(app.getHttpServer())
+        .get('/probe')
+        .set('Origin', origin)
+        .expect(status);
+    },
+  );
 
   it('rejects WordPress probes before application routing', async () => {
     app = await createApp({ requestLimit: 100 });

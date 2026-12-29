@@ -50,6 +50,6 @@ actor UserSettingsService: UserSettingsServicing {
 
     /// Update user settings (PUT /users/settings)
     func updateSettings(_ settings: UpdateUserSettings) async throws -> UserSettings {
-        try await apiClient.request(.updateUserSettings, body: settings, method: .put)
+        try await apiClient.request(.userSettings, body: settings, method: .put)
     }
 }

@@ -6,16 +6,12 @@ import {
 } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
-import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE } from "@/core/ui/theme";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 
 /**
  * How loudly an amount speaks, which is a question about the screen and not
- * about the number. The app used to answer it seven ways — `titleMedium`,
- * `bodyLarge`, `bodyMedium`, `bodySmall`, `labelLarge`, `labelMedium`,
- * `labelSmall` — so the same 340 CHF changed weight between two screens that
- * were showing it for the same reason, and the eye re-learned the hierarchy at
- * every surface.
+ * about the number.
  *
  * `hero` is the one number a screen exists to show. `row` is an amount in a
  * list, the majority case. `meta` is an amount that qualifies another one. The
@@ -102,12 +98,7 @@ export function Amount({
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       adjustsFontSizeToFit={shrinks}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
-      style={[
-        TABULAR_DIGITS,
-        typeof role === "string" ? undefined : role,
-        { color },
-        style,
-      ]}
+      style={[typeof role === "string" ? undefined : role, { color }, style]}
     >
       {children}
     </Text>

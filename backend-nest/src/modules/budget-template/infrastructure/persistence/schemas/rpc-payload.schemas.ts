@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  exchangeRateWirePositive,
   supportedCurrencySchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
@@ -9,9 +8,8 @@ import {
 // ----------------------------------------------------------------------------
 // create_template_with_lines — p_lines JSONB item shape
 //
-// Matches SQL access `line->>'name' | 'amount' | 'kind' | 'recurrence' |
-// 'description' | 'original_amount' | 'original_currency' | 'target_currency'
-// | 'exchange_rate'` (see migration 20260427120000_create_template_with_lines_fx_columns).
+// The keys are the columns the SQL function reads; it ignores any other, so a
+// key missing here is a column written NULL.
 // `amount` + `original_amount` are AES-256-GCM ciphertexts produced through
 // ENCRYPTION_PORT. `exchange_rate` is a finite positive number or null.
 // ----------------------------------------------------------------------------
@@ -21,17 +19,17 @@ export const createTemplateLineRpcPayloadSchema = z
     amount: z.string().min(1),
     kind: transactionKindSchema,
     recurrence: transactionRecurrenceSchema,
-    // PUL-12 link — null when untagged / non-saving line.
-    savings_goal_id: z.string().uuid().nullable().optional(),
-    asset_id: z.string().uuid().nullable().optional(),
-    account_id: z.string().uuid().nullable().optional(),
-    // PUL-18 links — empty when the API request omits tagIds.
-    tag_ids: z.array(z.string().uuid()),
+    // Goal link: null when untagged / non-saving line.
+    savings_goal_id: z.uuid().nullable().optional(),
+    asset_id: z.uuid().nullable().optional(),
+    account_id: z.uuid().nullable().optional(),
+    // Empty when the API request omits tagIds.
+    tag_ids: z.array(z.uuid()),
     description: z.string(),
     original_amount: z.string().min(1).nullable(),
     original_currency: supportedCurrencySchema.nullable(),
     target_currency: supportedCurrencySchema.nullable(),
-    exchange_rate: exchangeRateWirePositive.nullable(),
+    exchange_rate: z.number().positive().nullable(),
   })
   .strict();
 
@@ -39,16 +37,9 @@ export const createTemplateLinesRpcPayloadSchema = z.array(
   createTemplateLineRpcPayloadSchema,
 );
 
-export type CreateTemplateLineRpcPayload = z.infer<
-  typeof createTemplateLineRpcPayloadSchema
->;
-
 // ----------------------------------------------------------------------------
-// apply_template_line_operations — updated_lines / created_lines JSONB shape
+// apply_template_line_operations_with_tags — updated_lines / created_lines JSONB shape
 //
-// Matches SQL access `line->>'id' | 'name' | 'amount' | 'kind' | 'recurrence'
-// | 'original_amount' | 'original_currency' | 'target_currency' |
-// 'exchange_rate'` (see migration 20260417120000_rpcs_copy_currency_columns).
 // `amount` + `original_amount` are ciphertexts. `exchange_rate` is a finite
 // positive number or null.
 // ----------------------------------------------------------------------------
@@ -58,22 +49,22 @@ export type CreateTemplateLineRpcPayload = z.infer<
 // the subset the user changed.
 export const applyTemplateLineOperationsItemSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string().min(1).optional(),
     amount: z.string().min(1).nullable().optional(),
     kind: transactionKindSchema.optional(),
     recurrence: transactionRecurrenceSchema.optional(),
-    excluded_budget_ids: z.array(z.string().uuid()).optional(),
-    // PUL-12 link. null = untag, absent = preserve (SQL `? 'savings_goal_id'`).
-    savings_goal_id: z.string().uuid().nullable().optional(),
+    excluded_budget_ids: z.array(z.uuid()).optional(),
+    // Goal link: null = untag, absent = preserve (SQL `? 'savings_goal_id'`).
+    savings_goal_id: z.uuid().nullable().optional(),
     // Same contract as the goal link: null = unlink, absent = preserve.
-    asset_id: z.string().uuid().nullable().optional(),
-    // PUL-378 account: null = no account, absent = preserve.
-    account_id: z.string().uuid().nullable().optional(),
+    asset_id: z.uuid().nullable().optional(),
+    // Account: null = no account, absent = preserve.
+    account_id: z.uuid().nullable().optional(),
     original_amount: z.string().min(1).nullable().optional(),
     original_currency: supportedCurrencySchema.nullable().optional(),
     target_currency: supportedCurrencySchema.nullable().optional(),
-    exchange_rate: exchangeRateWirePositive.nullable().optional(),
+    exchange_rate: z.number().positive().nullable().optional(),
     description: z.string().nullable().optional(),
   })
   .strict();
@@ -82,17 +73,13 @@ export const applyTemplateLineOperationsListSchema = z.array(
   applyTemplateLineOperationsItemSchema,
 );
 
-export type ApplyTemplateLineOperationsItem = z.infer<
-  typeof applyTemplateLineOperationsItemSchema
->;
-
 // ----------------------------------------------------------------------------
-// bulk_replace_template_line_tags_and_sync — p_line_tag_pairs JSONB shape
+// apply_template_line_operations_with_tags — p_line_tag_pairs JSONB shape
 // ----------------------------------------------------------------------------
 export const bulkReplaceTemplateLineTagsItemSchema = z
   .object({
-    template_line_id: z.string().uuid(),
-    tag_ids: z.array(z.string().uuid()),
+    template_line_id: z.uuid(),
+    tag_ids: z.array(z.uuid()),
   })
   .strict();
 

@@ -8,7 +8,6 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import {
   ICON_SIZE,
   RADIUS,
@@ -52,7 +51,6 @@ export function BudgetDetailHero({
   onPressCalculation,
   onCover,
 }: BudgetDetailHeroProps) {
-  const hero = useHeroColors();
   const theme = useTheme();
   const { t } = useTranslation();
   const isShort = metrics.remaining < 0;
@@ -75,12 +73,15 @@ export function BudgetDetailHero({
       />
 
       <View style={styles.caption}>
-        <Text variant="bodyLarge" style={{ color: hero.support }}>
+        <Text
+          variant="bodyLarge"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
           {caption}
         </Text>
         <Pressable
           onPress={onPressCalculation}
-          android_ripple={{ color: hero.tile }}
+          android_ripple={{ color: theme.colors.surfaceVariant }}
           style={styles.link}
           accessibilityRole="link"
           accessibilityHint={t("budgets.detail.hero.calculationHint")}
@@ -128,9 +129,9 @@ export function BudgetDetailHero({
 
 /** The hero's shape before its numbers. */
 export function BudgetDetailSkeleton() {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const { t } = useTranslation();
-  const tone = { backgroundColor: hero.tile };
+  const tone = { backgroundColor: theme.colors.surfaceVariant };
 
   return (
     <View

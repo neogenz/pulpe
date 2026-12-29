@@ -1,4 +1,3 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ApiClient } from '@core/api/api-client';
 import { firstValueFrom, of } from 'rxjs';
@@ -17,7 +16,6 @@ describe('TransactionImportApi', () => {
     postFormData$ = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         TransactionImportApi,
         { provide: ApiClient, useValue: { postFormData$ } },
       ],

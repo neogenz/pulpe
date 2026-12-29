@@ -6,9 +6,7 @@ export const DEMO_RETENTION_HOURS = 24;
  *
  * `envelopeName` is the prévision Épargne feeding the goal — a reached goal is
  * fed by nothing. `monthsUntilTarget` is null for an open-ended plan and
- * negative for a deadline already behind us. `priority` is deliberately absent:
- * the savings-goal module never writes it, so seeding it would show the
- * prospect a state the app itself cannot produce.
+ * negative for a deadline already behind us.
  *
  * A funded goal's deadline must reach past the last seeded month: the
  * `enforce_savings_goal_line_link` trigger rejects a prévision linked beyond it,
@@ -55,44 +53,4 @@ export const DEMO_SPREAD_SPEC = {
   totalAmount: 1085,
   monthCount: 6,
   firstMonthOffset: -2,
-} as const;
-
-/**
- * The order the four templates are seeded in. Both the template-line seed and
- * the budget seed address them positionally, so the order is part of the
- * contract rather than a detail of `buildTemplateSeeds`.
- */
-export const DEMO_TEMPLATE_ORDER = [
-  'STANDARD',
-  'VACATIONS',
-  'SAVINGS',
-  'HOLIDAYS',
-] as const;
-
-export type DemoTemplateKey = (typeof DEMO_TEMPLATE_ORDER)[number];
-
-export const DEMO_TEMPLATE_SPECS = {
-  STANDARD: {
-    name: '💰 Mois Standard',
-    description:
-      'Mon budget mensuel habituel avec toutes mes dépenses récurrentes',
-    isDefault: true,
-  },
-  VACATIONS: {
-    name: '✈️ Mois Vacances',
-    description:
-      'Budget spécial pour les mois avec voyages et sorties supplémentaires',
-    isDefault: false,
-  },
-  SAVINGS: {
-    name: '🎯 Mois Économies Renforcées',
-    description: "Focus sur l'épargne avec réduction des dépenses variables",
-    isDefault: false,
-  },
-  HOLIDAYS: {
-    name: '🎄 Mois de Fêtes',
-    description:
-      'Budget adapté pour les périodes de fêtes avec cadeaux et repas',
-    isDefault: false,
-  },
 } as const;

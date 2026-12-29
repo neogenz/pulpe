@@ -1,10 +1,9 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { describe, beforeEach, expect, it, vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { afterEach, describe, beforeEach, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { ApiError } from '@core/api/api-error';
-import { TitleDisplay } from '@core/routing';
+import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import SavingsGoalsListPage from './savings-goals-list-page';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -13,7 +12,6 @@ describe('SavingsGoalsListPage', () => {
   let fixture: ComponentFixture<SavingsGoalsListPage>;
   let component: SavingsGoalsListPage;
   let store: {
-    refresh: ReturnType<typeof vi.fn>;
     addGoal: ReturnType<typeof vi.fn>;
   };
   let dialogs: { openCreate: ReturnType<typeof vi.fn> };
@@ -21,7 +19,6 @@ describe('SavingsGoalsListPage', () => {
 
   beforeEach(async () => {
     store = {
-      refresh: vi.fn(),
       addGoal: vi.fn().mockResolvedValue(undefined),
     };
     dialogs = {
@@ -38,12 +35,9 @@ describe('SavingsGoalsListPage', () => {
     await TestBed.configureTestingModule({
       imports: [SavingsGoalsListPage],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         { provide: SavingsGoalStore, useValue: store },
         { provide: SavingsGoalsDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: snackBar },
-        { provide: TitleDisplay, useValue: { currentTitle: signal('') } },
       ],
     }).compileComponents();
 
@@ -75,5 +69,32 @@ describe('SavingsGoalsListPage', () => {
       'Fermer',
       expect.any(Object),
     );
+  });
+});
+
+describe('SavingsGoalsListPage over its real store', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('should ask for the goals once on the first visit, and again on the next', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+    const getAll$ = vi.fn(() => of({ data: [] }));
+    TestBed.configureTestingModule({
+      providers: [
+        SavingsGoalStore,
+        { provide: SavingsGoalsDialogService, useValue: {} },
+        { provide: SavingsGoalApi, useValue: { getAll$ } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SavingsGoalsListPage);
+    await fixture.whenStable();
+    expect(getAll$).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    vi.setSystemTime(5_000);
+    await TestBed.createComponent(SavingsGoalsListPage).whenStable();
+
+    expect(getAll$).toHaveBeenCalledTimes(2);
   });
 });

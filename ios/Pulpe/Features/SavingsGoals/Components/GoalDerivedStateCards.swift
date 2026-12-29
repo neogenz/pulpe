@@ -81,7 +81,7 @@ struct GoalEmptyGuidanceCard: View {
 }
 
 /// The derived-state cards: échéance dépassée, objectif atteint (suggested, then
-/// completed), en pause, and the PUL-285 CA8 advisory for future linked lines of a
+/// completed), en pause, and the advisory for future linked lines of a
 /// stopped goal. The server owns the flags; this view only renders them and forwards
 /// the user-initiated actions (never auto-flips, pilier Contrôle, `docs/SAVINGS.md` §6).
 struct GoalDerivedStateCards: View {

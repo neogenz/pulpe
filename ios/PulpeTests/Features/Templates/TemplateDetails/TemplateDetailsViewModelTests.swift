@@ -16,10 +16,7 @@ struct TemplateDetailsViewModelTests {
             id: "tpl-1",
             name: "Mois type",
             description: nil,
-            userId: nil,
-            isDefault: true,
-            createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate
+            isDefault: true
         )
 
         let lines = [
@@ -41,7 +38,7 @@ struct TemplateDetailsViewModelTests {
 
         func checkTemplateUsage(id: String) async throws -> TemplateUsageData {
             if let failure { throw failure }
-            return TemplateUsageData(isUsed: usedBudgetCount > 0, budgetCount: usedBudgetCount, budgets: [])
+            return TemplateUsageData(budgetCount: usedBudgetCount, budgets: [])
         }
 
         func deleteTemplate(id: String) async throws {
@@ -55,10 +52,7 @@ struct TemplateDetailsViewModelTests {
                 name: id,
                 amount: amount,
                 kind: kind,
-                recurrence: .fixed,
-                description: "",
-                createdAt: TestDataFactory.fixedDate,
-                updatedAt: TestDataFactory.fixedDate
+                recurrence: .fixed
             )
         }
     }
@@ -144,7 +138,7 @@ struct TemplateDetailsViewModelTests {
         }
 
         func checkTemplateUsage(id: String) async throws -> TemplateUsageData {
-            TemplateUsageData(isUsed: false, budgetCount: 0, budgets: [])
+            TemplateUsageData(budgetCount: 0, budgets: [])
         }
 
         func deleteTemplate(id: String) async throws { deletedIds.append(id) }
@@ -152,8 +146,7 @@ struct TemplateDetailsViewModelTests {
 
     private func line(_ id: String, _ kind: TransactionKind, _ amount: Decimal) -> TemplateLine {
         TemplateLine(
-            id: id, templateId: "tpl-1", name: id, amount: amount, kind: kind, recurrence: .fixed,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            id: id, templateId: "tpl-1", name: id, amount: amount, kind: kind, recurrence: .fixed
         )
     }
 

@@ -1,22 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import { FindTransactionUseCase } from '@modules/transaction/application/find-transaction.use-case';
+import { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
+import { FindBudgetLineUseCase } from '@modules/budget-line/application/find-budget-line.use-case';
+import { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
 import { agentError } from '../../../domain/agent-error';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { tagNames, tagSuffix } from '../read/month-report';
 import { askUser } from './elicitation';
 
@@ -57,30 +54,25 @@ interface Outcome {
 const ITEM_LABEL = { movement: 'Mouvement', forecast: 'Prévision' } as const;
 
 @Injectable()
-export class TagItemsTool implements McpTool<Args> {
+export class TagItemsTool implements McpWriteTool<Args> {
   readonly name = 'tag_items';
   readonly title = 'Poser ou retirer des tags';
   readonly description =
     'Pose et/ou retire des tags sur 1 à 50 mouvements ou prévisions en un appel. Les tags non mentionnés restent en place ; un tag présent dans les deux listes est retiré. 10 tags au plus par élément : un élément qui dépasserait cette limite, ou introuvable, est signalé en échec sans bloquer les autres. Prévisions d’un mois seulement : pour celles d’un modèle, utiliser edit_template_lines (update[].tagIds). Taguer une prévision ne la marque pas comme ajustée : une mise à jour du modèle remplace ses tags.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly findTags: FindAllTagsUseCase,
+    private readonly findMovement: FindTransactionUseCase,
+    private readonly updateMovement: UpdateTransactionUseCase,
+    private readonly findForecast: FindBudgetLineUseCase,
+    private readonly updateForecast: UpdateBudgetLineUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const add = args.addTagIds ?? [];
     const remove = args.removeTagIds ?? [];
     if (add.length === 0 && remove.length === 0) {
@@ -89,7 +81,7 @@ export class TagItemsTool implements McpTool<Args> {
       );
     }
 
-    const names = tagNames(await this.tags.list());
+    const names = tagNames(await this.findTags.execute(user));
     const unknown = [...new Set([...add, ...remove])].filter(
       (id) => !names.has(id),
     );
@@ -107,7 +99,7 @@ export class TagItemsTool implements McpTool<Args> {
     // upgrade path: a tag-only write that skips the recalculation if 50-item
     // calls get slow.
     for (const item of args.items) {
-      outcomes.push(await this.tagOne(item, add, remove, names));
+      outcomes.push(await this.tagOne(item, add, remove, names, user));
     }
     const text = report(add, remove, names, outcomes);
     // An all-unchanged or all-failed call wrote nothing: keep it out of the activity log.
@@ -121,12 +113,13 @@ export class TagItemsTool implements McpTool<Args> {
     add: readonly string[],
     remove: readonly string[],
     names: ReadonlyMap<string, string>,
+    user: AuthenticatedUser,
   ): Promise<Outcome> {
     try {
       const current =
         item.target === 'movement'
-          ? await this.movements.find(item.id)
-          : await this.forecasts.find(item.id);
+          ? await this.findMovement.execute(item.id, user)
+          : await this.findForecast.execute(item.id, user);
       const next = new Set(current.tagIds);
       add.forEach((id) => next.add(id));
       remove.forEach((id) => next.delete(id));
@@ -146,8 +139,13 @@ export class TagItemsTool implements McpTool<Args> {
       }
       const tagIds = [...next];
       await (item.target === 'movement'
-        ? this.movements.update(item.id, { tagIds })
-        : this.forecasts.update(item.id, { id: item.id, tagIds }));
+        ? this.updateMovement.execute(item.id, { tagIds }, user)
+        : this.updateForecast.execute(
+            item.id,
+            // Not marked as manually adjusted: tagging must not freeze a forecast.
+            { id: item.id, tagIds },
+            user,
+          ));
       return { status: 'applied', row: `${label}${tagSuffix(tagIds, names)}` };
     } catch (error) {
       // Add/remove converges, so re-running the call after an abort is safe.

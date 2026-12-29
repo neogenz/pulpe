@@ -1,15 +1,14 @@
-import type { Asset } from "pulpe-shared";
+import type { Asset, GuideSource } from "pulpe-shared";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
+import { Appbar } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Notice } from "@/core/ui/notice";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { SectionHeader } from "@/core/ui/section-header";
 import { TabHeader } from "@/core/ui/tab-header";
 import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
@@ -35,7 +34,6 @@ import {
   hasSeenNetWorthIntro,
   markNetWorthIntroSeen,
 } from "@/features/net-worth/net-worth-intro-gate";
-import type { IntroSource } from "@/features/net-worth/net-worth-intro";
 import {
   type AssetActions,
   AssetGroupCard,
@@ -60,10 +58,6 @@ type FormTarget = { kind: "create" } | { kind: "edit"; asset: Asset };
 
 /** « Mon patrimoine »: net worth, then what I have and what I owe, each by Type. */
 export default function NetWorthScreen() {
-  // Repaints when amounts are hidden or shown; the masking itself lives in the
-  // formatters.
-  useAmountMasking();
-  const theme = useTheme();
   const { t } = useTranslation();
   const netWorth = useNetWorth();
   const pull = usePullToRefresh(() => netWorth.refetch());
@@ -107,7 +101,7 @@ export default function NetWorthScreen() {
   const onError = () => setWriteFailed(true);
   const archiving = useAccountArchiving(defaultAccountId, onError);
   // Archiving or deleting the default account clears the setting on the
-  // server (CA35): read it again.
+  // server: read it again.
   const afterRemoval = {
     onError,
     onSuccess: () => void invalidateUserSettings(),
@@ -132,7 +126,7 @@ export default function NetWorthScreen() {
   // The explainer opens by itself the first time the tab shows its content.
   // Tabs stay mounted: a load that lands after the user left must not cover another tab.
   const isFocused = useIsFocused();
-  const [requestedIntro, setRequestedIntro] = useState<IntroSource | null>(
+  const [requestedIntro, setRequestedIntro] = useState<GuideSource | null>(
     null,
   );
   const [hasSeenIntro, setHasSeenIntro] = useState(hasSeenNetWorthIntro);
@@ -261,7 +255,7 @@ export default function NetWorthScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <TabHeader
         title={t("netWorth.title")}
         // Compte does not open in this tab's own stack.

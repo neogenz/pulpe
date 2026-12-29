@@ -1,5 +1,6 @@
 -- Owner success and cross-tenant rejection under the authenticated role prove
 -- that both budget-line check RPCs now rely on table RLS.
+-- Checking or unchecking a linked prévision writes no snapshot.
 
 BEGIN;
 
@@ -120,6 +121,7 @@ DECLARE
   v_line public.budget_line;
   v_transaction public.transaction;
   v_denied boolean;
+  v_asset_id uuid;
 BEGIN
   v_line := public.toggle_budget_line_check(
     '10000000-0000-0000-0000-000000000031'
@@ -161,6 +163,31 @@ BEGIN
   END;
   IF NOT v_denied THEN
     RAISE EXCEPTION 'FAIL: cross-user movement check succeeded';
+  END IF;
+
+  INSERT INTO public.asset_category (user_id, name)
+  VALUES ('10000000-0000-0000-0000-000000000001', 'Épargne');
+  SELECT created.id INTO v_asset_id
+  FROM public.asset_category category
+  CROSS JOIN LATERAL public.create_asset_with_first_snapshot(
+    category.id, 'Livret', 'CHF', 'own', false, 'enc-10000'
+  ) created
+  WHERE category.user_id = '10000000-0000-0000-0000-000000000001';
+  INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, asset_id)
+  VALUES (
+    '10000000-0000-0000-0000-000000000033', '10000000-0000-0000-0000-000000000021',
+    'Versement', 'enc-300', 'saving', 'one_off', v_asset_id
+  );
+  v_line := public.toggle_budget_line_check('10000000-0000-0000-0000-000000000033');
+  IF v_line.checked_at IS NULL THEN
+    RAISE EXCEPTION 'FAIL: the linked prévision was not checked';
+  END IF;
+  v_line := public.toggle_budget_line_check('10000000-0000-0000-0000-000000000033');
+  IF v_line.checked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: the linked prévision was not unchecked';
+  END IF;
+  IF (SELECT count(*) FROM public.asset_snapshot WHERE asset_id = v_asset_id) <> 1 THEN
+    RAISE EXCEPTION 'FAIL: checking or unchecking must not write a snapshot';
   END IF;
 END;
 $$;

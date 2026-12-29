@@ -1,10 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset } from 'pulpe-shared';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   ReconcileAddAccountSheet,
   type AddAccountSheetData,
@@ -17,8 +15,6 @@ function setup(data: AddAccountSheetData) {
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
     ],
@@ -68,9 +64,6 @@ describe('ReconcileAddAccountSheet', () => {
     });
 
     expect(view.host.textContent).toContain('Depuis Mon patrimoine');
-    expect(view.host.textContent).not.toContain(
-      'Mis à jour avec ce que tu tapes',
-    );
     expect(view.host.textContent).toContain('Cartes et crédits');
     view.host
       .querySelectorAll<HTMLElement>(

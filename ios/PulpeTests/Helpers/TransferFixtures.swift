@@ -1,7 +1,7 @@
 import Foundation
 @testable import Pulpe
 
-/// The shared case set of PUL-393 (same numbers as the TS specs and the formula twins): we are on
+/// The case set the transfer specs share (same numbers as the TS specs and the formula twins): we are on
 /// 12 November 2026 at 09:00 UTC in Zurich, base CHF, 1 EUR = 0.94 CHF.
 enum TransferFixtures {
     static func date(_ iso: String) -> Date {

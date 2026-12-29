@@ -5,97 +5,7 @@ import Testing
 @Suite("EditTransactionLogic Tests")
 @MainActor
 struct EditTransactionLogicTests {
-    // MARK: - Form Validation Logic
-
-    @Test
-    func canSubmit_validInputs_returnsTrue() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == true)
-    }
-
-    @Test
-    func canSubmit_emptyName_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_whitespaceOnlyName_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "   ",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_zeroAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 0,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_nilAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: nil,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_negativeAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: -10,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_isLoading_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 50,
-            isLoading: true
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_nameWithLeadingTrailingSpaces_returnsTrue() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "  Groceries  ",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == true)
-    }
-
-    // MARK: - Savings-goal origin invariants (PUL-329)
+    // MARK: - Savings-goal origin invariants
 
     /// The origin is set once, at creation, and the server rejects a kind change
     /// on a linked income — including after the goal was deleted, where the link
@@ -130,13 +40,12 @@ struct EditTransactionLogicTests {
         #expect(!EditTransactionLogic.isKindEditable(for: allocated))
     }
 
-    // MARK: - Currency Edit Mode (PUL-99 v1)
+    // MARK: - Currency Edit Mode
 
     private static func makeTransaction(
         amount: Decimal = 100,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
         exchangeRate: Decimal? = nil
     ) -> Transaction {
         Transaction(
@@ -147,53 +56,50 @@ struct EditTransactionLogicTests {
             amount: amount,
             kind: .expense,
             transactionDate: TestDataFactory.fixedDate,
-            category: nil,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate
         )
     }
 
-    @Test("Case 1: alternate currency — picker shown")
-    func shouldShowAlternateCurrency_differentCurrencies_returnsTrue() {
+    @Test("alternate currency — picker shown")
+    func isInAlternateCurrency_differentCurrencies_returnsTrue() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf) == true)
+        #expect(tx.isInAlternateCurrency(for: .chf) == true)
     }
 
-    @Test("Case 2: same currency — picker hidden")
-    func shouldShowAlternateCurrency_sameCurrency_returnsFalse() {
+    @Test("same currency — picker hidden")
+    func isInAlternateCurrency_sameCurrency_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .eur) == false)
+        #expect(tx.isInAlternateCurrency(for: .eur) == false)
     }
 
-    @Test("Case 3: mono-currency — picker hidden")
-    func shouldShowAlternateCurrency_nilOriginal_returnsFalse() {
+    @Test("mono-currency — picker hidden")
+    func isInAlternateCurrency_nilOriginal_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: nil)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf) == false)
+        #expect(tx.isInAlternateCurrency(for: .chf) == false)
     }
 
-    @Test("Case 1: initialAmount uses originalAmount for alternate currency")
-    func initialAmount_alternateCurrency_returnsOriginalAmount() {
+    @Test("editableAmount uses originalAmount for alternate currency")
+    func editableAmount_alternateCurrency_returnsOriginalAmount() {
         let tx = Self.makeTransaction(amount: 95, originalAmount: 100, originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.initialAmount(for: tx, userCurrency: .chf) == 100)
+        #expect(tx.editableAmount(for: .chf) == 100)
     }
 
-    @Test("Case 3: initialAmount uses transaction.amount for mono-currency")
-    func initialAmount_monoCurrency_returnsLineAmount() {
+    @Test("editableAmount uses transaction.amount for mono-currency")
+    func editableAmount_monoCurrency_returnsLineAmount() {
         let tx = Self.makeTransaction(amount: 42)
 
-        #expect(EditTransactionLogic.initialAmount(for: tx, userCurrency: .chf) == 42)
+        #expect(tx.editableAmount(for: .chf) == 42)
     }
 
-    @Test("Case 5: mono-currency submit omits all currency metadata")
+    @Test("mono-currency submit omits all currency metadata")
     func buildUpdate_monoCurrency_omitsCurrencyFields() {
         let update = EditTransactionLogic.buildUpdate(
             name: "Groceries",
@@ -210,7 +116,7 @@ struct EditTransactionLogicTests {
         #expect(update.exchangeRate == nil)
     }
 
-    @Test("Case 6: alternate currency submit includes fresh conversion metadata")
+    @Test("alternate currency submit includes fresh conversion metadata")
     func buildUpdate_alternateCurrency_includesConversionMetadata() {
         let conversion = CurrencyConversion(
             convertedAmount: 95,
@@ -249,7 +155,7 @@ struct EditTransactionLogicTests {
         #expect(update.tagIds == [])
     }
 
-    // MARK: - Links (PUL-396)
+    // MARK: - Links
 
     private static func linkedBody(
         _ tx: Transaction, kind: TransactionKind, accountId: String?, assetId: String?
@@ -315,16 +221,5 @@ struct EditTransactionLogicTests {
         let body = try Self.linkedBody(tx, kind: .expense, accountId: "courant", assetId: "pilier")
 
         #expect(body["assetId"] == nil)
-    }
-
-    @Test("Case 7: pure helper — repeated calls with stable inputs are deterministic")
-    func shouldShowAlternateCurrency_isPure() {
-        let tx = Self.makeTransaction(originalCurrency: .eur)
-
-        let first = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf)
-        let second = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf)
-
-        #expect(first == true)
-        #expect(first == second)
     }
 }

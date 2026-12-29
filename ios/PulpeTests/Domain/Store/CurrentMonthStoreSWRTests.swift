@@ -2,59 +2,6 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-// MARK: - Pure Logic Tests
-
-/// Tests the SWR cache validity algorithm in isolation.
-/// Mirrors `CurrentMonthStore.isCacheValid` logic without requiring API calls.
-struct CurrentMonthStoreCacheLogicTests {
-    struct CacheTestCase: Sendable, CustomTestStringConvertible {
-        let offset: TimeInterval?
-        let expected: Bool
-        let label: String
-
-        init(_ offset: TimeInterval?, expected: Bool, _ label: String) {
-            self.offset = offset
-            self.expected = expected
-            self.label = label
-        }
-
-        var testDescription: String {
-            let offsetStr = offset.map { String(format: "%.1f", $0) } ?? "nil"
-            return "\(label) (offset: \(offsetStr)s → \(expected))"
-        }
-    }
-
-    static let cases: [CacheTestCase] = [
-        CacheTestCase(nil, expected: false, "nil lastLoadTime"),
-        CacheTestCase(-5, expected: true, "5s ago (recent)"),
-        CacheTestCase(-31, expected: false, "31s ago (stale)"),
-        CacheTestCase(-30, expected: false, "exactly 30s (threshold, strict <)"),
-        CacheTestCase(-29, expected: true, "29s ago (just before threshold)"),
-        CacheTestCase(-29.9, expected: true, "29.9s ago (edge valid)"),
-        CacheTestCase(-30.1, expected: false, "30.1s ago (edge invalid)"),
-        CacheTestCase(-1, expected: true, "1s ago (recent)"),
-    ]
-
-    @Test("cache validity boundary conditions", arguments: cases)
-    func cacheValidity(testCase: CacheTestCase) {
-        let lastLoadTime = testCase.offset.map { Date().addingTimeInterval($0) }
-        #expect(Self.isCacheValid(lastLoadTime: lastLoadTime) == testCase.expected)
-    }
-
-    // MARK: - Helper
-
-    /// Mirrors CurrentMonthStore.isCacheValid logic
-    private static func isCacheValid(
-        lastLoadTime: Date?,
-        cacheValidity: TimeInterval = AppConfiguration.shortCacheValidity
-    ) -> Bool {
-        guard let lastLoad = lastLoadTime else { return false }
-        return Date().timeIntervalSince(lastLoad) < cacheValidity
-    }
-}
-
-// MARK: - Integration Tests
-
 /// Tests actual `CurrentMonthStore` behavior.
 /// Since `BudgetService` is a concrete actor that can't be mocked, these tests
 /// exercise the store against the real (unavailable) backend. We verify loading
@@ -70,17 +17,14 @@ struct CurrentMonthStoreSWRIntegrationTests {
         #expect(store.budgetLines.isEmpty, "Initial budgetLines should be empty")
         #expect(store.transactions.isEmpty, "Initial transactions should be empty")
         #expect(store.error == nil, "Initial error should be nil")
-        #expect(store.isLoading == false, "Initial isLoading should be false")
     }
 
     @Test func loadIfNeeded_withoutCache_triggersLoad() async {
         let store = CurrentMonthStore()
 
-        #expect(store.isLoading == false, "Initial state should not be loading")
-
         await store.loadIfNeeded()
 
-        #expect(store.isLoading == false, "After completion, isLoading should be false")
+        #expect(store.contentState != .loading, "After completion, the store should not stay loading")
         // Without a running backend, an error is expected
         #expect(store.error != nil, "Without backend, loadIfNeeded should set an error")
     }
@@ -93,17 +37,7 @@ struct CurrentMonthStoreSWRIntegrationTests {
         await store.forceRefresh()
 
         #expect(store.error != nil, "forceRefresh without backend should set error")
-        #expect(store.isLoading == false, "isLoading should be reset after completion")
-    }
-
-    @Test func forceRefresh_completesWithIsLoadingFalse() async {
-        let store = CurrentMonthStore()
-
-        #expect(store.isLoading == false, "Initial state should not be loading")
-
-        await store.forceRefresh()
-
-        #expect(store.isLoading == false, "After completion, isLoading should be false")
+        #expect(store.contentState != .loading, "The store should not stay loading after completion")
     }
 
     @Test func forceRefresh_concurrentCalls_completeWithConsistentState() async {
@@ -115,7 +49,7 @@ struct CurrentMonthStoreSWRIntegrationTests {
 
         _ = await (refresh1, refresh2)
 
-        #expect(store.isLoading == false, "After concurrent forceRefresh calls, isLoading should be false")
+        #expect(store.contentState != .loading, "Concurrent forceRefresh calls should not leave the store loading")
         #expect(store.error != nil, "Without backend, concurrent refreshes should produce an error")
     }
 
@@ -129,6 +63,6 @@ struct CurrentMonthStoreSWRIntegrationTests {
         // Second load via loadIfNeeded
         await store.loadIfNeeded()
         #expect(store.error != nil, "Second load should also have error without backend")
-        #expect(store.isLoading == false, "isLoading should be false after both loads complete")
+        #expect(store.contentState != .loading, "The store should not stay loading after both loads")
     }
 }

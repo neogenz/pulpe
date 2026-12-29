@@ -1,29 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
-  periodFromIndex,
+  addMonths,
   periodIndex,
   type BudgetPeriod,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
+import { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { ResolveCurrencyUseCase } from './resolve-currency.use-case';
 import { agentError } from '../domain/agent-error';
 
@@ -102,11 +92,11 @@ function byName<T extends { id: string; name: string }>(
  * built from another template carries other template line ids).
  */
 function equivalentForecasts(
-  lines: BudgetLineDecrypted[],
-  forecast: BudgetLineDecrypted,
+  lines: BudgetLine[],
+  forecast: BudgetLine,
   newName?: string,
   chosenIds?: readonly string[],
-): Found<BudgetLineDecrypted> {
+): Found<BudgetLine> {
   const sameTemplateLine = forecast.templateLineId
     ? lines.filter((line) => line.templateLineId === forecast.templateLineId)
     : [];
@@ -146,22 +136,22 @@ function withSeparatedAccounts(details: BudgetWithDetails): BudgetWithDetails {
 @Injectable()
 export class AdjustOverMonthsUseCase {
   constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly monthRead: BudgetMonthReadPort,
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
+    private readonly monthRead: ReadBudgetMonthUseCase,
+    private readonly updateForecast: UpdateBudgetLineUseCase,
+    private readonly updateMovement: UpdateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(input: AdjustOverMonthsInput): Promise<AdjustOverMonthsResult> {
+  async execute(
+    input: AdjustOverMonthsInput,
+    user: AuthenticatedUser,
+  ): Promise<AdjustOverMonthsResult> {
     const periods = Array.from({ length: input.count }, (_, i) =>
-      periodFromIndex(periodIndex(input.from) + i),
+      addMonths(input.from, i),
     );
     const months = (
       await Promise.all(
-        periods.map((p) => this.monthRead.readMonth(p.month, p.year)),
+        periods.map((p) => this.monthRead.readMonth(p.month, p.year, user)),
       )
     ).map((details) => details && withSeparatedAccounts(details));
 
@@ -169,7 +159,7 @@ export class AdjustOverMonthsUseCase {
     if (plan.ambiguous.length > 0) {
       return { status: 'ambiguous', months: plan.ambiguous };
     }
-    const { updated, failed } = await this.#write(input, plan.targets);
+    const { updated, failed } = await this.#write(input, plan.targets, user);
     return {
       status: 'done',
       updated,
@@ -235,11 +225,16 @@ export class AdjustOverMonthsUseCase {
   async #write(
     input: AdjustOverMonthsInput,
     targets: { period: BudgetPeriod; id: string }[],
+    user: AuthenticatedUser,
   ) {
     const money =
       input.amount == null
         ? {}
-        : await this.resolveCurrency.execute(input.amount, input.currency);
+        : await this.resolveCurrency.execute(
+            input.amount,
+            input.currency,
+            user,
+          );
     const name = input.name ? { name: input.name } : {};
     const updated: BudgetPeriod[] = [];
     const failed: { period: BudgetPeriod; reason: string }[] = [];
@@ -253,10 +248,13 @@ export class AdjustOverMonthsUseCase {
     for (const { period, id } of [...others, reference]) {
       try {
         if (input.target === 'forecast') {
-          // The write port marks a value edit as manually adjusted.
-          await this.forecasts.update(id, { id, ...name, ...money });
+          await this.updateForecast.execute(
+            id,
+            { id, ...name, ...money, isManuallyAdjusted: true },
+            user,
+          );
         } else {
-          await this.movements.update(id, { ...name, ...money });
+          await this.updateMovement.execute(id, { ...name, ...money }, user);
         }
         updated.push(period);
       } catch (error) {
@@ -280,7 +278,7 @@ export class AdjustOverMonthsUseCase {
   #reference(
     input: AdjustOverMonthsInput,
     first: BudgetWithDetails | null,
-  ): { forecast: BudgetLineDecrypted; movement?: TransactionDecrypted } {
+  ): { forecast: BudgetLine; movement?: Transaction } {
     // No budget that month: the ids are fine, the month is wrong.
     if (!first) {
       throw new BusinessException(
@@ -322,8 +320,8 @@ export class AdjustOverMonthsUseCase {
   #candidates(
     details: BudgetWithDetails,
     { name: newName, chosenIds }: AdjustOverMonthsInput,
-    forecast: BudgetLineDecrypted,
-    movement?: TransactionDecrypted,
+    forecast: BudgetLine,
+    movement?: Transaction,
   ): Found<AdjustCandidate> {
     if (!movement) {
       return equivalentForecasts(

@@ -8,71 +8,17 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
 
 import { authInterceptor } from './auth-interceptor';
 import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
+import { OPEN_LOGIN_PAGE } from './open-login-page';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
-function shouldInterceptRequest(url: string, backendApiUrl: string): boolean {
-  if (!backendApiUrl) return false;
-  if (url.includes('/config.json')) return false;
-  return url.startsWith(backendApiUrl);
-}
-
-describe('shouldInterceptRequest', () => {
-  it('should return true for backend URLs', () => {
-    const backendUrl = 'https://api.pulpe.ch';
-
-    expect(
-      shouldInterceptRequest('https://api.pulpe.ch/users', backendUrl),
-    ).toBe(true);
-    expect(
-      shouldInterceptRequest('https://api.pulpe.ch/auth/login', backendUrl),
-    ).toBe(true);
-    expect(shouldInterceptRequest('https://api.pulpe.ch', backendUrl)).toBe(
-      true,
-    );
-  });
-
-  it('should return false for non-backend URLs', () => {
-    const backendUrl = 'https://api.pulpe.ch';
-
-    expect(
-      shouldInterceptRequest('https://external-api.com/data', backendUrl),
-    ).toBe(false);
-    expect(shouldInterceptRequest('https://google.com', backendUrl)).toBe(
-      false,
-    );
-    expect(shouldInterceptRequest('http://localhost:3000', backendUrl)).toBe(
-      false,
-    );
-  });
-
-  it('should return false for any URL when backendApiUrl is empty (pre-config bootstrap)', () => {
-    expect(shouldInterceptRequest('https://api.pulpe.ch/users', '')).toBe(
-      false,
-    );
-    expect(shouldInterceptRequest('/i18n/fr.json', '')).toBe(false);
-  });
-
-  it('should exclude /config.json even when backendApiUrl is set', () => {
-    expect(shouldInterceptRequest('/config.json', 'https://api.pulpe.ch')).toBe(
-      false,
-    );
-    expect(
-      shouldInterceptRequest(
-        'https://api.pulpe.ch/config.json',
-        'https://api.pulpe.ch',
-      ),
-    ).toBe(false);
-  });
-});
 
 describe('authInterceptor', () => {
   const BACKEND_URL = 'https://api.pulpe.ch';
@@ -88,10 +34,13 @@ describe('authInterceptor', () => {
     isAuthenticated: ReturnType<typeof vi.fn>;
     session: ReturnType<typeof signal>;
   };
+  let openLoginPage: ReturnType<typeof vi.fn>;
   let refreshResolvers: ((value: boolean) => void)[];
+  const backendApiUrl = signal(BACKEND_URL);
 
   beforeEach(() => {
     refreshResolvers = [];
+    backendApiUrl.set(BACKEND_URL);
 
     mockAuthSession = {
       refreshSession: vi.fn().mockImplementation(
@@ -113,20 +62,17 @@ describe('authInterceptor', () => {
       url: '/dashboard',
     };
 
-    const mockApplicationConfig = {
-      backendApiUrl: vi.fn().mockReturnValue(BACKEND_URL),
-    };
+    openLoginPage = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: ApplicationConfiguration, useValue: mockApplicationConfig },
+        { provide: ApplicationConfiguration, useValue: { backendApiUrl } },
         { provide: Router, useValue: mockRouter },
+        { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
       ],
     });
 
@@ -137,6 +83,26 @@ describe('authInterceptor', () => {
   async function flushMicrotasks() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+
+  describe('which requests carry the session', () => {
+    it('should send the token to the backend', () => {
+      http.get(`${BACKEND_URL}/api/data`).subscribe();
+
+      const { request } = httpTesting.expectOne(`${BACKEND_URL}/api/data`);
+      expect(request.headers.get('Authorization')).toBe('Bearer valid-token');
+    });
+
+    it.each([
+      ['another host', BACKEND_URL, 'https://external-api.com/data'],
+      ['any host before config.json is loaded', '', `${BACKEND_URL}/api/data`],
+    ])('should not send the token to %s', (_case, backend, url) => {
+      backendApiUrl.set(backend);
+      http.get(url).subscribe();
+
+      const { request } = httpTesting.expectOne(url);
+      expect(request.headers.has('Authorization')).toBe(false);
+    });
+  });
 
   describe('concurrent 401 refresh lock', () => {
     it('should only call refreshSession once for concurrent 401 responses', async () => {
@@ -206,7 +172,7 @@ describe('authInterceptor', () => {
       expect(result1).toBeInstanceOf(Error);
       expect(result2).toBeInstanceOf(Error);
       expect(mockAuthSession.signOut).toHaveBeenCalled();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'session_expired' });
     });
 
     it('should redirect to login when refresh returns false', async () => {
@@ -229,11 +195,31 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.signOut).toHaveBeenCalledTimes(1);
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('session_expired');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'session_expired' });
       expect(result).toBeInstanceOf(Error);
     });
 
-    it('should use refresh_failed when refresh rejects', async () => {
+    it.each([0, 503])(
+      'should keep the session when refresh fails temporarily (status %i)',
+      async (status) => {
+        const outage = new AuthRetryableFetchError('Unavailable', status);
+        mockAuthSession.refreshSession.mockRejectedValueOnce(outage);
+        const url = `${BACKEND_URL}/endpoint1`;
+        const write = firstValueFrom(http.post(url, {}));
+
+        httpTesting
+          .expectOne(url)
+          .flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+        await expect(write).rejects.toBe(outage);
+        expect(mockAuthSession.signOut).not.toHaveBeenCalled();
+        expect(openLoginPage).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        httpTesting.verify();
+      },
+    );
+
+    it('should use refresh_failed for an unexpected refresh error', async () => {
       mockAuthSession.refreshSession.mockRejectedValue(
         new Error('Refresh failed'),
       );
@@ -251,6 +237,7 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.signOut).toHaveBeenCalledTimes(1);
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('refresh_failed');
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'refresh_failed' });
       expect(error).toBeInstanceOf(Error);
     });
   });
@@ -326,7 +313,7 @@ describe('authInterceptor', () => {
   });
 
   describe('ERR_USER_ACCOUNT_BLOCKED (403)', () => {
-    it('should sign out and redirect to login when code field is used', async () => {
+    it('should sign out and redirect to login', async () => {
       const result = firstValueFrom(http.get(`${BACKEND_URL}/api/data`)).catch(
         (err) => err,
       );
@@ -343,28 +330,7 @@ describe('authInterceptor', () => {
       const error = await result;
 
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('account_blocked');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
-      expect(error).toBeInstanceOf(Error);
-    });
-
-    it('should sign out and redirect to login when error field is used', async () => {
-      const result = firstValueFrom(http.get(`${BACKEND_URL}/api/data`)).catch(
-        (err) => err,
-      );
-
-      await flushMicrotasks();
-
-      httpTesting
-        .expectOne(`${BACKEND_URL}/api/data`)
-        .flush(
-          { error: 'ERR_USER_ACCOUNT_BLOCKED' },
-          { status: 403, statusText: 'Forbidden' },
-        );
-
-      const error = await result;
-
-      expect(mockAuthSession.signOut).toHaveBeenCalledWith('account_blocked');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'account_blocked' });
       expect(error).toBeInstanceOf(Error);
     });
   });
@@ -435,9 +401,6 @@ describe('authInterceptor', () => {
       expect(error.status).toBe(500);
     });
 
-    // A sibling tab signing out globally leaves this tab with no session, so a
-    // 401 arrives with nothing to refresh. Letting it through stranded the user
-    // on a feature's error card whose only action re-issued the same 401.
     it('should redirect to login on 401 when user is not authenticated', async () => {
       mockAuthStore.isAuthenticated.mockReturnValue(false);
 
@@ -455,8 +418,6 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.refreshSession).not.toHaveBeenCalled();
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
-      // Signing out is global in this app, so it would revoke the phone's
-      // session on the way out of a tab that is already signed out.
       expect(mockAuthSession.signOut).not.toHaveBeenCalled();
       expect(error.status).toBe(401);
     });

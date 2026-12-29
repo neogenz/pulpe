@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -11,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   FEATURE_FLAGS,
+  formatAmountNumber,
   moneyDifference,
   movementEffect,
   separatedAccountIds,
@@ -25,10 +25,9 @@ import {
 } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { CURRENCY_CONFIG, injectLiveConversionPreview } from '@core/currency';
+import { injectLiveConversionPreview } from '@core/currency';
 import { formatEntryDate } from '@core/date/entry-date';
 import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 /** The save button names the block with this id (`aria-describedby`). */
 export const MOVEMENT_EFFECT_BLOCK_ID = 'movement-effect-block';
@@ -83,15 +82,11 @@ export interface MovementEffectSource extends MovementEffectMonth {
 export function injectMovementEffect(
   source: () => MovementEffectSource | null,
 ): Signal<MovementEffect | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const netWorth = injectNetWorthResource();
   const baseCurrency = inject(UserSettingsStore).currency;
   return computed(() => {
     const current = source();
-    const worth = netWorth?.value();
+    const worth = netWorth.value();
     if (!current || !worth) return null;
     return movementEffect({
       ledger: current.ledger,
@@ -120,14 +115,13 @@ export function injectTemplateLineEffect(
     after: TemplateLineChange | null;
   } | null,
 ): Signal<AvailableEffect | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const postHog = inject(PostHogService);
+  const netWorth = injectNetWorthResource();
   return computed(() => {
     const current = source();
-    if (!netWorth || !current) return null;
+    if (!current || !postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)) {
+      return null;
+    }
     return templateLineEffect({
       lines: current.lines,
       separatedIds: new Set([
@@ -144,15 +138,11 @@ export function injectTemplateLineEffect(
 export function injectSeparatedAccountName(
   accountId: () => string | null,
 ): Signal<string | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const netWorth = injectNetWorthResource();
   return computed(() => {
     const id = accountId();
     if (!id) return null;
-    const account = netWorth?.value()?.assets.find((asset) => asset.id === id);
+    const account = netWorth.value()?.assets.find((asset) => asset.id === id);
     return account?.separatedFromBudget ? account.name : null;
   });
 }
@@ -184,7 +174,6 @@ const TEMPLATE_VERDICT_KEYS = {
   selector: 'pulpe-movement-effect-block',
   imports: [MatIconModule, TranslocoPipe],
   host: { class: 'block empty:hidden' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (view(); as view) {
       <div
@@ -348,7 +337,7 @@ export class MovementEffectBlock {
   /** The template's starting disponible, for a template line (no account line). */
   readonly templateEffect = input<AvailableEffect | null>(null);
   readonly isIncome = input(false);
-  /** Name of the selected primary account when separated from the budget (PUL-396). */
+  /** Name of the selected primary account when separated from the budget. */
   readonly separatedAccountName = input<string | null>(null);
   /** Target budget month label when the movement lands in a chosen month (cross-side transfer). */
   readonly monthLabel = input<string | null>(null);
@@ -446,8 +435,7 @@ export function formatEffectFigure(
   currency: SupportedCurrency,
   base: SupportedCurrency,
 ): string {
-  const { numberLocale } = CURRENCY_CONFIG[currency];
-  const number = formatAmountNumber(Math.abs(value), numberLocale);
+  const number = formatAmountNumber(Math.abs(value), currency);
   const text = currency === base ? number : `${number} ${currency}`;
   return value < 0 ? `−${text}` : text;
 }

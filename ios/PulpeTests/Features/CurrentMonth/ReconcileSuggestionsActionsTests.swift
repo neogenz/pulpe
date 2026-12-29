@@ -1,7 +1,7 @@
 @testable import Pulpe
 import Testing
 
-/// CA9: the buttons under the rows of the comparison.
+/// The buttons under the rows of the comparison.
 struct ReconcileSuggestionsActionsTests {
     typealias Actions = ReconcileCompareStepView.SuggestionsActions
 

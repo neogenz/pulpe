@@ -12,17 +12,11 @@ import { useLocaleStore } from "@/core/i18n/locale-store";
 import { screenName } from "@/core/navigation/tab-route";
 
 import { captureEvent, setAnalyticsClient } from "./analytics-client";
-import {
-  sanitizeProperties,
-  type AnalyticsProperties,
-} from "./analytics-properties";
-import { setApiErrorCapture } from "./api-error-reporting";
+import type { AnalyticsProperties } from "./analytics-properties";
 import {
   isDiagnosticSharingEnabled,
   useDiagnosticsConsent,
 } from "./diagnostics-consent";
-
-export { captureEvent, getAnalyticsClient } from "./analytics-client";
 
 let client: PostHog | null = null;
 let identifiedUserId: string | null = null;
@@ -129,7 +123,6 @@ export function startAnalytics(): () => void {
     setAnalyticsClient(client);
     // Registered once so every manual event carries the same app identity.
     void client.register(appContextProperties());
-    setApiErrorCapture(captureException);
     captureEvent(ANALYTICS_EVENTS.APP_OPENED);
   }
 
@@ -167,15 +160,6 @@ export function startAnalytics(): () => void {
     appStateSubscription.remove();
     stopConsentListening();
   };
-}
-
-/** Captures a handled incident without bypassing the diagnostics preference. */
-export function captureException(
-  error: Error,
-  properties: AnalyticsProperties = {},
-): void {
-  if (!isDiagnosticSharingEnabled()) return;
-  client?.captureException(error, sanitizeProperties(properties));
 }
 
 /**

@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import type { BudgetSparse } from "pulpe-shared";
 
 import BudgetLineDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]/line/[lineId]";
 
@@ -19,18 +20,16 @@ const mockOverlays = {
 const mockSettings = jest.fn();
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
-const mockUseBudgetPeriods = jest.fn((_year: number | null) => ({
-  data: [],
-  isSuccess: false,
-}));
+const mockUseBudgetPeriods = jest.fn(
+  (_year: number | null): { data: BudgetSparse[]; isSuccess: boolean } => ({
+    data: [],
+    isSuccess: false,
+  }),
+);
 
 jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
   useLocalSearchParams: () => ({ id: "budget-1", lineId: mockLineId }),
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
@@ -40,10 +39,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
         ? `${key}:${options?.amount}`
         : key,
   }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
-  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => mockSettings(),
@@ -384,6 +379,18 @@ describe("what the actions of a forecast lead to", () => {
     expect(
       view.getByText(/budgets\.actions\.line\.createTargetBudget/),
     ).toBeTruthy();
+  });
+
+  it("opens « Reporter » when next month has its budget", async () => {
+    mockUseBudgetPeriods.mockReturnValueOnce({
+      data: [{ id: "december", month: 12, year: 2026 }],
+      isSuccess: true,
+    });
+    const view = await show({});
+
+    await fireEvent.press(view.getByText("budgets.actions.line.postpone"));
+
+    expect(mockOverlays.postpone).toHaveBeenCalledTimes(1);
   });
 
   it("charges the overrun of a separated account to it, with no catch-up", async () => {

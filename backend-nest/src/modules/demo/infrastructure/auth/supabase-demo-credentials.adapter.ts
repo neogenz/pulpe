@@ -1,38 +1,34 @@
 import { Injectable } from '@nestjs/common';
+import type { Session } from '@supabase/supabase-js';
 import { ClsService } from 'nestjs-cls';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import { v4 as uuidv4 } from 'uuid';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { randomUUID } from 'node:crypto';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  type AuthenticatedSupabaseClient,
-  SupabaseService,
-} from '@modules/supabase/supabase.service';
+import { listAllAuthUsers } from '@common/utils/postgrest-pagination';
+import { SupabaseService } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '@modules/encryption/domain/encryption.constants';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { DemoCredentialsPort } from '../../domain/ports/demo-credentials.port';
-import type { DemoAuthUser, DemoAuthSession } from '../../domain/auth.types';
 
 @Injectable()
-export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
+export class SupabaseDemoCredentialsAdapter {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly cls: ClsService,
-    @InjectInfoLogger(SupabaseDemoCredentialsAdapter.name)
+    @InjectPinoLogger(SupabaseDemoCredentialsAdapter.name)
     private readonly logger: InfoLogger,
   ) {}
 
   generateCredentials(): { email: string; password: string } {
     return {
-      email: `demo-${uuidv4()}@pulpe.app`,
-      password: uuidv4(),
+      email: `demo-${randomUUID()}@pulpe.app`,
+      password: randomUUID(),
     };
   }
 
-  async createDemoUser(
-    email: string,
-    password: string,
-  ): Promise<{ userId: string; user: DemoAuthUser }> {
+  /** @returns the id of the account. */
+  async createDemoUser(email: string, password: string): Promise<string> {
     const adminClient = this.supabaseService.getServiceRoleClient();
 
     const { data: authData, error: createError } =
@@ -48,16 +44,10 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
       });
 
     if (createError || !authData.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'createDemoUser',
-          step: 'create_user',
-          supabaseError: createError,
-        },
-        { cause: createError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, createError, {
+        operation: 'createDemoUser',
+        step: 'create_user',
+      });
     }
 
     this.logger.info(
@@ -65,48 +55,47 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
       'Demo user created',
     );
 
-    return { userId: authData.user.id, user: authData.user };
+    return authData.user.id;
   }
 
-  async signInDemoUser(
-    email: string,
-    password: string,
-  ): Promise<{ session: DemoAuthSession; user: DemoAuthUser }> {
+  async signInDemoUser(email: string, password: string): Promise<Session> {
     const adminClient = this.supabaseService.getServiceRoleClient();
 
     const { data: signInData, error: signInError } =
       await adminClient.auth.signInWithPassword({ email, password });
 
     if (signInError || !signInData.session) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'signInDemoUser',
-          step: 'sign_in',
-          supabaseError: signInError,
-        },
-        { cause: signInError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, signInError, {
+        operation: 'signInDemoUser',
+        step: 'sign_in',
+      });
     }
 
-    return { session: signInData.session, user: signInData.user };
+    return signInData.session;
   }
 
+  /**
+   * Makes the demo user the request's authenticated user, as AuthGuard does for
+   * a real one. `/demo/session` is public, yet the seed calls other modules'
+   * use cases (balance recalculation) that read the user and client from it.
+   */
   bindDemoUserToRequest(
     userId: string,
     email: string,
     accessToken: string,
-    supabase: AuthenticatedSupabaseClient,
   ): void {
     const user: AuthenticatedUser = {
       id: userId,
       email,
       accessToken,
       clientKey: DEMO_CLIENT_KEY_BUFFER,
+      payDayOfMonth: null,
     };
     this.cls.set('user', user);
-    this.cls.set('supabase', supabase);
+    this.cls.set(
+      'supabase',
+      this.supabaseService.createAuthenticatedClient(accessToken),
+    );
   }
 
   async deleteUser(userId: string): Promise<void> {
@@ -114,84 +103,25 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
     await adminClient.auth.admin.deleteUser(userId);
   }
 
-  async listExpiredDemoUsers(
-    cutoffTime: Date,
-    throwOnError: boolean,
-  ): Promise<{ id: string; email: string }[]> {
-    const adminClient = this.supabaseService.getServiceRoleClient();
-    const perPage = 1000;
-    let page = 1;
-    const expiredUsers: { id: string; email: string }[] = [];
-
-    while (true) {
-      const { data, error } = await adminClient.auth.admin.listUsers({
-        page,
-        perPage,
-      });
-
-      if (error) {
-        if (throwOnError) {
-          throw error;
-        }
-
-        this.logger.warn(
-          { err: error, page },
-          'Failed to list users for cleanup',
-        );
-        break;
-      }
-
-      const usersOnPage = data?.users ?? [];
-
-      for (const user of usersOnPage) {
-        if (user.user_metadata?.is_demo !== true) continue;
-        const createdAt = new Date(user.created_at);
-        if (createdAt < cutoffTime) {
-          expiredUsers.push({ id: user.id, email: user.email ?? '' });
-        }
-      }
-
-      if (usersOnPage.length < perPage) break;
-
-      page += 1;
-    }
-
-    return expiredUsers;
+  async listExpiredDemoUsers(cutoffTime: Date): Promise<{ id: string }[]> {
+    const users = await listAllAuthUsers(
+      this.supabaseService.getServiceRoleClient().auth.admin,
+    );
+    return users.filter(
+      (user) =>
+        user.user_metadata?.is_demo === true &&
+        new Date(user.created_at) < cutoffTime,
+    );
   }
 
-  async bulkDeleteUsers(userIds: string[]): Promise<{
-    fulfilled: string[];
-    rejected: { userId: string; reason: string }[];
-  }> {
-    const adminClient = this.supabaseService.getServiceRoleClient();
-
-    const results = await Promise.allSettled(
-      userIds.map(async (userId) => {
-        const { error } = await adminClient.auth.admin.deleteUser(userId);
-        if (error) throw error;
-        return userId;
-      }),
+  /** @returns how many accounts were deleted. */
+  async bulkDeleteUsers(userIds: string[]): Promise<number> {
+    const { admin } = this.supabaseService.getServiceRoleClient().auth;
+    const answers = await Promise.allSettled(
+      userIds.map((userId) => admin.deleteUser(userId)),
     );
-
-    const fulfilled: string[] = [];
-    const rejected: { userId: string; reason: string }[] = [];
-
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-      const userId = userIds[i];
-      if (result.status === 'fulfilled') {
-        fulfilled.push(userId);
-      } else {
-        rejected.push({
-          userId,
-          reason:
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason),
-        });
-      }
-    }
-
-    return { fulfilled, rejected };
+    return answers.filter(
+      (answer) => answer.status === 'fulfilled' && !answer.value.error,
+    ).length;
   }
 }

@@ -1,20 +1,16 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { CacheService } from '@modules/cache/cache.service';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
+import type { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { TransactionImportBudgetLine } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { InfoLogger } from '@common/logger';
 import { Camt053Parser } from '../infrastructure/parsers/camt053.parser';
-import type { TransactionImportRepositoryPort } from '../domain/ports/transaction-import-repository.port';
-import type {
-  AttachableLine,
-  PlannedImport,
-} from '../domain/transaction-import.entity';
-import { TransactionImportAnalyzer } from './transaction-import-analyzer';
+import type { PlannedImport } from '../domain/transaction-import.entity';
 import { PreviewTransactionImportUseCase } from './preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './confirm-transaction-import.use-case';
 
@@ -24,28 +20,28 @@ const sample = readFileSync(
 );
 
 const BUDGET_ID = '11111111-1111-4111-8111-111111111111';
-const SALARY_LINE: AttachableLine = {
+const SALARY_LINE: TransactionImportBudgetLine = {
   id: 'a1111111-1111-4111-8111-111111111111',
   name: 'Salaire',
   kind: 'income',
   amount: 5200,
   separatedAccountName: null,
 };
-const GROCERIES_LINE: AttachableLine = {
+const GROCERIES_LINE: TransactionImportBudgetLine = {
   id: 'a2222222-2222-4222-8222-222222222222',
   name: 'Courses',
   kind: 'expense',
   amount: 600,
   separatedAccountName: null,
 };
-const CAFE_LINE: AttachableLine = {
+const CAFE_LINE: TransactionImportBudgetLine = {
   id: 'a3333333-3333-4333-8333-333333333333',
   name: 'Café',
   kind: 'expense',
   amount: 50,
   separatedAccountName: null,
 };
-const SAVING_LINE: AttachableLine = {
+const SAVING_LINE: TransactionImportBudgetLine = {
   id: 'a4444444-4444-4444-8444-444444444444',
   name: 'Épargne vacances',
   kind: 'saving',
@@ -54,17 +50,11 @@ const SAVING_LINE: AttachableLine = {
 };
 const LINES = [SALARY_LINE, GROCERIES_LINE, CAFE_LINE, SAVING_LINE];
 const user = { id: 'user-1' } as AuthenticatedUser;
-const logger: InfoLogger = {
-  info: mock(() => {}),
-  warn: mock(() => {}),
-  debug: mock(() => {}),
-  trace: mock(() => {}),
-} as unknown as InfoLogger;
+const logger = createMockPinoLogger();
 
 function setup(
   options: {
     imported?: string[];
-    currency?: 'CHF' | 'EUR';
     defaultAccountId?: string | null;
   } = {},
 ) {
@@ -93,35 +83,27 @@ function setup(
         inserted.push([...planned]);
       },
     ),
-  } satisfies TransactionImportRepositoryPort;
+  };
   const users = {
-    findSettings: mock(async () => ({
-      payDayOfMonth: null,
-      currency: options.currency ?? 'CHF',
-      showCurrencySelector: false,
-    })),
     findDefaultAccountId: mock(async () => options.defaultAccountId ?? null),
-  } as unknown as UserRepositoryPort;
-  const cache = { invalidateForUser: mock(async () => {}) };
-  const recalculation = { recalculate: mock(async () => {}) };
+  } as unknown as SupabaseUserRepository;
+  const recalculation = { recalculate: mock(async () => []) };
 
-  const analyzer = new TransactionImportAnalyzer(
-    [new Camt053Parser()],
-    repo,
-    users,
+  const repository = doubleOf<SupabaseTransactionImportRepository>(repo);
+  const previewImport = new PreviewTransactionImportUseCase(
+    new Camt053Parser(),
+    repository,
     logger,
   );
   return {
     repo,
-    cache,
     recalculation,
     inserted,
-    preview: new PreviewTransactionImportUseCase(analyzer),
+    previewImport,
     confirm: new ConfirmTransactionImportUseCase(
-      analyzer,
-      repo,
-      cache as unknown as CacheService,
-      recalculation as BudgetRecalculationPort,
+      previewImport,
+      repository,
+      doubleOf<RecalculateBudgetBalancesUseCase>(recalculation),
       users,
       logger,
     ),
@@ -129,23 +111,15 @@ function setup(
   };
 }
 
-async function captureError(
-  promise: Promise<unknown>,
-): Promise<BusinessException> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof BusinessException) return error;
-    throw error;
-  }
-  throw new Error('expected a BusinessException');
-}
-
 describe('PreviewTransactionImportUseCase', () => {
   it('lists every recognised operation with what the import will do', async () => {
-    const { preview, repo } = setup();
+    const { previewImport, repo } = setup();
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      sample,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.format).toBe('camt053');
     expect(result.currency).toBe('CHF');
@@ -197,10 +171,14 @@ describe('PreviewTransactionImportUseCase', () => {
     expect(repo.insertAll).not.toHaveBeenCalled();
   });
 
-  it('suggests a Prévision per new operation and says why (CA4)', async () => {
-    const { preview } = setup();
+  it('suggests a Prévision per new operation and says why', async () => {
+    const { previewImport } = setup();
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      sample,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.budgetLines).toEqual(LINES);
     expect(result.operations.map((op) => op.suggestion)).toEqual([
@@ -214,19 +192,23 @@ describe('PreviewTransactionImportUseCase', () => {
     ]);
   });
 
-  // CA12, CA23: the separated account's name reaches the preview.
+  // The separated account's name reaches the preview.
   it('hands the name of a separated account to the preview', async () => {
-    const carreleur: AttachableLine = {
+    const carreleur: TransactionImportBudgetLine = {
       id: 'a5555555-5555-4555-8555-555555555555',
       name: 'Carreleur',
       kind: 'expense',
       amount: 3000,
       separatedAccountName: 'Chantier Dupont',
     };
-    const { preview, repo } = setup();
+    const { previewImport, repo } = setup();
     repo.findAttachableLines.mockResolvedValue([...LINES, carreleur]);
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      sample,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.budgetLines.at(-1)?.separatedAccountName).toBe(
       'Chantier Dupont',
@@ -234,9 +216,13 @@ describe('PreviewTransactionImportUseCase', () => {
   });
 
   it('marks what a previous import already created', async () => {
-    const { preview } = setup({ imported: ['20260325000123456'] });
+    const { previewImport } = setup({ imported: ['20260325000123456'] });
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      sample,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.operations[0].status).toBe('already_imported');
     expect(result.operations[1].status).toBe('new');
@@ -255,9 +241,13 @@ describe('PreviewTransactionImportUseCase', () => {
     <Stmt><Acct><Id><IBAN>CH22</IBAN></Id></Acct>${entry}</Stmt>
   </BkToCstmrStmt>
 </Document>`;
-    const { preview } = setup({ imported: ['CH11\u001fref:SAME-REF'] });
+    const { previewImport } = setup({ imported: ['CH11\u001fref:SAME-REF'] });
 
-    const result = await preview.execute(twoAccounts, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      twoAccounts,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.operations.map((op) => op.status)).toEqual([
       'already_imported',
@@ -281,17 +271,25 @@ describe('PreviewTransactionImportUseCase', () => {
     ${credit('120.00', 'DETAIL-1')}${credit('80.00', 'DETAIL-2')}
   </Stmt></BkToCstmrStmt>
 </Document>`;
-    const { preview } = setup();
+    const { previewImport } = setup();
 
-    const result = await preview.execute(qrCredits, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      qrCredits,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.operations.map((op) => op.status)).toEqual(['new', 'new']);
   });
 
   it('flags an unknown format without guessing', async () => {
-    const { preview } = setup();
+    const { previewImport } = setup();
 
-    const result = await preview.execute('Date;Libellé;Montant\n', BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      'Date;Libellé;Montant\n',
+      BUDGET_ID,
+      user,
+    );
 
     expect(result).toMatchObject({
       format: null,
@@ -301,17 +299,24 @@ describe('PreviewTransactionImportUseCase', () => {
   });
 
   it('flags a broken camt.053 as malformed', async () => {
-    const { preview } = setup();
+    const { previewImport } = setup();
 
-    const result = await preview.execute(sample.slice(0, 500), BUDGET_ID);
+    const { preview: result } = await previewImport.execute(
+      sample.slice(0, 500),
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.errors).toEqual([{ code: 'malformed_file', position: null }]);
   });
 
   it('refuses a statement in another currency than the user’s', async () => {
-    const { preview } = setup({ currency: 'EUR' });
+    const { previewImport } = setup();
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await previewImport.execute(sample, BUDGET_ID, {
+      currency: 'EUR',
+      payDayOfMonth: null,
+    });
 
     expect(result.errors).toEqual([
       { code: 'currency_mismatch', position: null },
@@ -338,11 +343,10 @@ describe('ConfirmTransactionImportUseCase', () => {
     expect(ctx.inserted[0].map((candidate) => candidate.position)).toEqual([
       1, 3, 4, 5,
     ]);
-    expect(ctx.cache.invalidateForUser).toHaveBeenCalledWith('user-1');
-    expect(ctx.recalculation.recalculate).toHaveBeenCalledWith(BUDGET_ID);
+    expect(ctx.recalculation.recalculate).toHaveBeenCalledWith([BUDGET_ID]);
   });
 
-  it('attaches and checks only the decisions the user sent (CA5, CA6)', async () => {
+  it('attaches and checks only the decisions the user sent', async () => {
     ctx = setup();
     const result = await ctx.confirm.execute(
       sample,
@@ -381,7 +385,7 @@ describe('ConfirmTransactionImportUseCase', () => {
     });
   });
 
-  // CA32: free Réels of an import take the default account; CA4: attached
+  // Free Réels of an import take the default account; attached
   // ones follow their Prévision, the repository writes no account on them.
   it('hands the default account to the batch for its free Réels', async () => {
     const compteCourantId = 'c0000000-0000-4000-8000-000000000001';
@@ -409,18 +413,14 @@ describe('ConfirmTransactionImportUseCase', () => {
   ])(
     'refuses the whole import for a decision on %s',
     async (_case, position, budgetLineId) => {
-      const error = await captureError(
+      await expect(
         ctx.confirm.execute(
           sample,
           BUDGET_ID,
           [{ position, budgetLineId }],
           user,
         ),
-      );
-
-      expect(error.code).toBe(
-        ERROR_DEFINITIONS.TRANSACTION_IMPORT_INVALID.code,
-      );
+      ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_IMPORT_INVALID' });
       expect(ctx.repo.insertAll).not.toHaveBeenCalled();
     },
   );
@@ -431,11 +431,9 @@ describe('ConfirmTransactionImportUseCase', () => {
       '<Amt Ccy="CHF">abc</Amt>',
     );
 
-    const error = await captureError(
+    await expect(
       ctx.confirm.execute(broken, BUDGET_ID, [], user),
-    );
-
-    expect(error.code).toBe(ERROR_DEFINITIONS.TRANSACTION_IMPORT_INVALID.code);
+    ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_IMPORT_INVALID' });
     expect(ctx.repo.insertAll).not.toHaveBeenCalled();
     expect(ctx.recalculation.recalculate).not.toHaveBeenCalled();
   });
@@ -476,7 +474,11 @@ describe('ConfirmTransactionImportUseCase', () => {
     );
     await ctx.confirm.execute(sample, BUDGET_ID, [], user);
 
-    const result = await ctx.preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await ctx.previewImport.execute(
+      sample,
+      BUDGET_ID,
+      user,
+    );
 
     expect(result.operations[0].status).toBe('already_imported');
   });
@@ -489,11 +491,9 @@ describe('ConfirmTransactionImportUseCase', () => {
       throw conflict;
     });
 
-    const error = await captureError(
-      ctx.confirm.execute(sample, BUDGET_ID, [], user),
+    await expect(ctx.confirm.execute(sample, BUDGET_ID, [], user)).rejects.toBe(
+      conflict,
     );
-
-    expect(error).toBe(conflict);
     expect(ctx.recalculation.recalculate).not.toHaveBeenCalled();
   });
 
@@ -502,13 +502,10 @@ describe('ConfirmTransactionImportUseCase', () => {
       throw new Error('boom');
     });
 
-    const error = await captureError(
+    await expect(
       ctx.confirm.execute(sample, BUDGET_ID, [], user),
-    );
-
-    expect(error.code).toBe(
-      ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED.code,
-    );
-    expect(ctx.cache.invalidateForUser).toHaveBeenCalled();
+    ).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_IMPORT_RECALCULATION_FAILED',
+    });
   });
 });

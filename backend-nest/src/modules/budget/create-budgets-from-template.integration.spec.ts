@@ -1,85 +1,11 @@
 /**
- * create_budgets_from_template — the spread path that provisions several
- * missing months in one transaction.
+ * create_budgets_from_template — several months in one transaction, for the
+ * spread and for the generation of the missing months.
  *
- * Exercises the real local Postgres (RLS + auth.uid()), not mocks. Skips
- * cleanly when local Supabase is unreachable.
+ * Exercises the real local Postgres (RLS + auth.uid()), not mocks.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import {
-  ensureSupabaseAvailable,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
-
-const PASSWORD = 'test-password-123';
-
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-const createdUserIds: string[] = [];
-
-type TestUser = {
-  id: string;
-  client: SupabaseClient<Database>;
-  templateId: string;
-  goalId: string;
-};
-
-/** A user owning a template with one plain line and one goal-linked line. */
-async function makeUserWithTemplate(): Promise<TestUser> {
-  const email = `batch-budgets-${crypto.randomUUID()}@test.local`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  });
-  if (error || !data.user) {
-    throw new Error(`createUser failed: ${error?.message}`);
-  }
-  createdUserIds.push(data.user.id);
-  const client = createClient<Database>(env!.apiUrl, env!.anonKey);
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email,
-    password: PASSWORD,
-  });
-  if (signInError) throw new Error(`signIn failed: ${signInError.message}`);
-
-  const templateId = crypto.randomUUID();
-  const goalId = crypto.randomUUID();
-  await admin.from('template').insert({
-    id: templateId,
-    user_id: data.user.id,
-    name: 'T',
-    is_default: false,
-  });
-  await admin.from('savings_goal').insert({
-    id: goalId,
-    user_id: data.user.id,
-    name: 'Voiture',
-    target_amount: 'enc',
-    target_date: '2099-12-01',
-    status: 'ACTIVE',
-  });
-  await admin.from('template_line').insert([
-    {
-      template_id: templateId,
-      name: 'Loyer',
-      amount: 'enc',
-      kind: 'expense',
-      recurrence: 'fixed',
-    },
-    {
-      template_id: templateId,
-      name: 'Épargne',
-      amount: 'enc',
-      kind: 'saving',
-      recurrence: 'fixed',
-      savings_goal_id: goalId,
-    },
-  ]);
-  return { id: data.user.id, client, templateId, goalId };
-}
+import { expect, it } from 'bun:test';
+import { describeWithDatabase } from '@/test/integration-harness';
 
 const period = (month: number, year: number) => ({
   month,
@@ -87,39 +13,59 @@ const period = (month: number, year: number) => ({
   description: `Budget ${month}/${year}`,
 });
 
-async function budgetsOf(userId: string) {
-  const { data } = await admin
-    .from('monthly_budget')
-    .select('id, month, year, budget_line(name)')
-    .eq('user_id', userId)
-    .order('year')
-    .order('month');
-  return (data ?? []).map((budget) => ({
-    period: `${budget.month}/${budget.year}`,
-    lines: budget.budget_line.map((line) => line.name).sort(),
-  }));
-}
+describeWithDatabase('create_budgets_from_template (RPC integration)', (db) => {
+  /** A user owning a template with one plain line and one goal-linked line. */
+  async function makeUserWithTemplate() {
+    const user = await db.user();
 
-beforeAll(async () => {
-  try {
-    env = await ensureSupabaseAvailable();
-  } catch {
-    env = null;
-    return;
+    const templateId = crypto.randomUUID();
+    const goalId = crypto.randomUUID();
+    await db.insert('template', {
+      id: templateId,
+      user_id: user.id,
+      name: 'T',
+    });
+    await db.insert('savings_goal', {
+      id: goalId,
+      user_id: user.id,
+      name: 'Voiture',
+      target_amount: 'enc',
+      target_date: '2099-12-01',
+    });
+    await db.insert('template_line', [
+      {
+        template_id: templateId,
+        name: 'Loyer',
+        amount: 'enc',
+        kind: 'expense',
+        recurrence: 'fixed',
+      },
+      {
+        template_id: templateId,
+        name: 'Épargne',
+        amount: 'enc',
+        kind: 'saving',
+        recurrence: 'fixed',
+        savings_goal_id: goalId,
+      },
+    ]);
+    return { ...user, templateId, goalId };
   }
-  admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-});
 
-afterAll(async () => {
-  if (!env) return;
-  for (const id of createdUserIds) {
-    await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  async function budgetsOf(userId: string) {
+    const { data } = await db.admin
+      .from('monthly_budget')
+      .select('id, month, year, budget_line(name)')
+      .eq('user_id', userId)
+      .order('year')
+      .order('month');
+    return (data ?? []).map((budget) => ({
+      period: `${budget.month}/${budget.year}`,
+      lines: budget.budget_line.map((line) => line.name).sort(),
+    }));
   }
-});
 
-describe('create_budgets_from_template (RPC integration)', () => {
   it('creates non-consecutive periods in the requested order and returns their rows', async () => {
-    if (!env) return;
     const user = await makeUserWithTemplate();
 
     const { data, error } = await user.client.rpc(
@@ -149,7 +95,6 @@ describe('create_budgets_from_template (RPC integration)', () => {
   });
 
   it('leaves a goal-linked line out of the periods that exclude its goal only', async () => {
-    if (!env) return;
     const user = await makeUserWithTemplate();
 
     const { error } = await user.client.rpc('create_budgets_from_template', {
@@ -167,14 +112,12 @@ describe('create_budgets_from_template (RPC integration)', () => {
   });
 
   it('creates nothing when one of the periods already has a budget', async () => {
-    if (!env) return;
     const user = await makeUserWithTemplate();
-    await admin.from('monthly_budget').insert({
+    await db.insert('monthly_budget', {
       user_id: user.id,
       template_id: user.templateId,
       month: 6,
       year: 2098,
-      description: '',
     });
 
     const { error } = await user.client.rpc('create_budgets_from_template', {
@@ -188,7 +131,6 @@ describe('create_budgets_from_template (RPC integration)', () => {
   });
 
   it("refuses to create budgets for another user or from another user's template", async () => {
-    if (!env) return;
     const owner = await makeUserWithTemplate();
     const intruder = await makeUserWithTemplate();
 
@@ -215,7 +157,6 @@ describe('create_budgets_from_template (RPC integration)', () => {
   });
 
   it('rejects an empty or oversized period list', async () => {
-    if (!env) return;
     const user = await makeUserWithTemplate();
     const call = (periods: ReturnType<typeof period>[]) =>
       user.client.rpc('create_budgets_from_template', {
@@ -238,7 +179,6 @@ describe('create_budgets_from_template (RPC integration)', () => {
   // user: each copy bumps the same savings_goal row through the budget_line
   // revision trigger. The batch serializes on the user's advisory lock.
   it('lets two concurrent batches for one user both succeed', async () => {
-    if (!env) return;
     const user = await makeUserWithTemplate();
     const batch = (year: number) =>
       user.client.rpc('create_budgets_from_template', {
@@ -251,5 +191,37 @@ describe('create_budgets_from_template (RPC integration)', () => {
 
     expect(results.map((result) => result.error)).toEqual([null, null]);
     expect(await budgetsOf(user.id)).toHaveLength(24);
+  });
+
+  // In opposite orders, each call would wait for a month the other just created.
+  it('lets two concurrent batches fill the same months, each month created once', async () => {
+    const user = await makeUserWithTemplate();
+    const months = Array.from({ length: 12 }, (_, i) => period(i + 1, 2095));
+    const fill = (periods: typeof months) =>
+      user.client.rpc('create_budgets_from_template', {
+        p_user_id: user.id,
+        p_template_id: user.templateId,
+        p_periods: periods,
+        p_skip_existing: true,
+      });
+
+    const results = await Promise.all([
+      fill(months),
+      fill([...months].reverse()),
+    ]);
+
+    expect(results.map((result) => result.error)).toEqual([null, null]);
+    expect(await budgetsOf(user.id)).toHaveLength(12);
+    const sizes = results.map(({ data }) => {
+      const answer = data as {
+        budgets: unknown[];
+        skipped_months: unknown[];
+      };
+      return [answer.budgets.length, answer.skipped_months.length];
+    });
+    expect(sizes.sort((x, y) => x[0] - y[0])).toEqual([
+      [0, 12],
+      [12, 0],
+    ]);
   });
 });

@@ -5,54 +5,41 @@ import Testing
 /// Regression tests for CHF currency formatting.
 /// CHF must always appear AFTER the amount (Swiss French convention: "1'234.56 CHF").
 struct DecimalCurrencyFormattingTests {
-    // MARK: - asCHF — CHF suffix position
+    // MARK: - asCurrency(.chf) — CHF suffix position
 
-    @Test func asCHF_placesCHFAfterAmount() {
-        let formatted = Decimal(1234.56).asCHF
+    @Test func asCurrency_chf_placesCHFAfterAmount() {
+        let formatted = Decimal(1234.56).asCurrency(.chf)
         #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
     }
 
-    @Test func asCHF_doesNotPrefixCHF() {
-        let formatted = Decimal(500).asCHF
+    @Test func asCurrency_chf_doesNotPrefixCHF() {
+        let formatted = Decimal(500).asCurrency(.chf)
         #expect(!formatted.hasPrefix("CHF"), "CHF must not appear before amount, got: \(formatted)")
     }
 
-    @Test func asCHF_formatsWithThousandsSeparator() {
-        let formatted = Decimal(1234.56).asCHF
+    @Test func asCurrency_chf_formatsWithThousandsSeparator() {
+        let formatted = Decimal(1234.56).asCurrency(.chf)
         let hasApostrophe = formatted.contains("1'234") || formatted.contains("1\u{2019}234")
         #expect(hasApostrophe, "Expected apostrophe thousands separator, got: \(formatted)")
     }
 
-    @Test func asCHF_includesDecimals() {
+    @Test func asCurrency_chf_includesDecimals() {
         guard let value = Decimal(string: "99.50") else {
             Issue.record("Failed to create Decimal from valid string")
             return
         }
-        let formatted = value.asCHF
+        let formatted = value.asCurrency(.chf)
         #expect(formatted.contains("99.50") || formatted.contains("99,50"), "Expected decimals, got: \(formatted)")
     }
 
-    @Test func asCHF_negativeAmount() {
-        let formatted = Decimal(-250).asCHF
+    @Test func asCurrency_chf_negativeAmount() {
+        let formatted = Decimal(-250).asCurrency(.chf)
         #expect(formatted.contains("-"), "Expected minus sign, got: \(formatted)")
         #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
     }
 
-    @Test func asCHF_zero() {
-        let formatted = Decimal.zero.asCHF
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
-    }
-
-    // MARK: - Optional asCHF
-
-    @Test func optionalAsCHF_nilReturnsFallback() {
-        let value: Decimal? = nil
-        #expect(value.asCHF() == "-")
-    }
-
-    @Test func optionalAsCHF_valueFormatsCHFAfter() {
-        let value: Decimal? = 100
-        let formatted = value.asCHF()
+    @Test func asCurrency_chf_zero() {
+        let formatted = Decimal.zero.asCurrency(.chf)
         #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
     }
 
@@ -63,13 +50,14 @@ struct DecimalCurrencyFormattingTests {
         #expect(!formatted.contains("CHF"), "asAmount should not include currency, got: \(formatted)")
     }
 
-    // MARK: - One adaptive policy (PUL-406): cents only when there are some, all or nothing
+    // MARK: - One adaptive policy: cents only when there are some, all or nothing
 
     @Test(arguments: [
         ("50", "50 CHF"),
         ("50.5", "50.50 CHF"),
         ("1960.5", "1\u{2019}960.50 CHF"),
         ("3675.02", "3\u{2019}675.02 CHF"),
+        ("1309.02", "1\u{2019}309.02 CHF"),
         ("0.3", "0.30 CHF"),
         ("0", "0 CHF"),
         ("-500", "-500 CHF"),
@@ -102,8 +90,8 @@ struct DecimalCurrencyFormattingTests {
         let subCent = try #require(Decimal(string: "-0.001"))
         #expect(subCent.asMinusSignedCurrency(.chf) == "0 CHF")
         #expect(subCent.asSignedInlineCurrency(.chf) == "+0\u{00A0}CHF")
-        #expect(subCent.asArithmeticSignedCurrency(.chf) == "0 CHF")
-        #expect(try #require(Decimal(string: "0.3")).asArithmeticSignedCurrency(.chf) == "+0.30 CHF")
+        #expect(subCent.asCurrency(.chf) == "0 CHF")
+        #expect(try #require(Decimal(string: "0.3")).asSignedInlineCurrency(.chf) == "+0.30\u{00A0}CHF")
     }
 
     // MARK: - asSignedAmount (no currency code)

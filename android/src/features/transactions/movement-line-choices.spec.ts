@@ -146,7 +146,7 @@ describe("matchingSections", () => {
   });
 });
 
-describe("lineSections with a separated account (PUL-389 CA12)", () => {
+describe("lineSections with a separated account", () => {
   const dupont = {
     accountId: "dupont",
     accountName: "Chantier Dupont",

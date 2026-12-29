@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression tests for Bug 1: Store reset on logout (stale data).
+/// Regression tests for the store reset on logout (stale data).
 /// Verifies that `reset()` on each store clears all cached data and cancels in-flight tasks,
 /// preventing stale data from leaking across user sessions.
 @MainActor
@@ -29,7 +29,6 @@ struct StoreResetTests {
         #expect(store.syncingTransactionIds.isEmpty, "syncingTransactionIds must be empty after reset")
         #expect(store.syncingBudgetLineIds.isEmpty, "syncingBudgetLineIds must be empty after reset")
         #expect(store.error == nil, "error must be nil after reset")
-        #expect(store.isLoading == false, "isLoading must be false after reset")
     }
 
     @Test("CurrentMonthStore.reset() is idempotent")
@@ -74,58 +73,5 @@ struct StoreResetTests {
         #expect(store.budgets.isEmpty)
         #expect(store.hasLoadedOnce == false)
         #expect(store.error == nil)
-    }
-
-    // MARK: - DashboardStore Reset
-
-    @Test("DashboardStore.reset() clears all cached state")
-    func dashboardStore_reset_clearsAllState() {
-        let store = DashboardStore(initialBudgets: [
-            TestDataFactory.createBudgetSparse(id: "s1", month: 1, year: 2025, totalExpenses: 500),
-        ])
-
-        #expect(!store.sparseBudgets.isEmpty, "Setup: store should have budgets")
-
-        store.reset()
-
-        #expect(store.sparseBudgets.isEmpty, "sparseBudgets must be empty after reset")
-        #expect(store.error == nil, "error must be nil after reset")
-        #expect(store.isLoading == false, "isLoading must be false after reset")
-    }
-
-    @Test("DashboardStore.reset() is idempotent")
-    func dashboardStore_reset_idempotent() {
-        let store = DashboardStore(initialBudgets: [
-            TestDataFactory.createBudgetSparse(id: "s1"),
-        ])
-
-        store.reset()
-        store.reset()
-
-        #expect(store.sparseBudgets.isEmpty)
-        #expect(store.error == nil)
-    }
-
-    // MARK: - hasError After Reset
-
-    @Test("CurrentMonthStore.hasError is false after reset")
-    func currentMonthStore_hasError_falseAfterReset() {
-        let store = CurrentMonthStore()
-        store.reset()
-        #expect(store.hasError == false, "hasError must be false after reset (no error, no data)")
-    }
-
-    @Test("BudgetListStore.hasError is false after reset")
-    func budgetListStore_hasError_falseAfterReset() {
-        let store = BudgetListStore()
-        store.reset()
-        #expect(store.hasError == false, "hasError must be false after reset (no error, no data)")
-    }
-
-    @Test("DashboardStore.hasError is false after reset")
-    func dashboardStore_hasError_falseAfterReset() {
-        let store = DashboardStore()
-        store.reset()
-        #expect(store.hasError == false, "hasError must be false after reset (no error, no data)")
     }
 }

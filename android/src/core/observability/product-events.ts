@@ -64,9 +64,9 @@ export function captureSignupStarted(method: AuthMethod): void {
   captureEvent(ANALYTICS_EVENTS.SIGNUP_STARTED, { method });
 }
 
-export function captureSignupFailed(method: AuthMethod, error: unknown): void {
+export function captureSignupFailed(error: unknown): void {
   captureEvent(ANALYTICS_EVENTS.SIGNUP_FAILED, {
-    method,
+    method: "email",
     error_kind: authErrorKind(error),
   });
 }

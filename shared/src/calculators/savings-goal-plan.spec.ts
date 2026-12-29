@@ -40,6 +40,7 @@ const planMonth = (
   confirmedAmount: 0,
   plannedCumulative: 0,
   confirmedCumulative: 0,
+  projectedCumulative: 0,
   lines: [
     {
       budgetLineId: `${overrides.year}-${overrides.month}`,
@@ -51,33 +52,45 @@ const planMonth = (
   ...overrides,
 });
 
+/** A goal of 3000 from January to June 2026, seen on 15 March: 500 confirmed in January and February, 500 planned in each open month. */
+const goalInput = (
+  openMonths: number[],
+  overrides: Partial<SavingsGoalProgressInput> = {},
+): SavingsGoalProgressInput => ({
+  targetAmount: 3000,
+  status: 'ACTIVE',
+  createdAt: '2026-01-15T00:00:00.000Z',
+  targetDate: '2026-06-30',
+  payDayOfMonth: null,
+  now: new Date(2026, 2, 15),
+  lines: [
+    savingLine({ month: 1, year: 2026, checkedAt: '2026-01-20T00:00:00.000Z' }),
+    savingLine({ month: 2, year: 2026, checkedAt: '2026-02-20T00:00:00.000Z' }),
+    ...openMonths.map((month) => savingLine({ month, year: 2026 })),
+  ],
+  transactions: [],
+  ...overrides,
+});
+
+/** 500 confirmed in January and February, 500 planned in March and April. */
+const halfwayTimeline = [
+  ...[1, 2].map((month) =>
+    planMonth({
+      month,
+      year: 2026,
+      state: 'past',
+      isLocked: true,
+      confirmedAmount: 500,
+    }),
+  ),
+  planMonth({ month: 3, year: 2026, state: 'current' }),
+  planMonth({ month: 4, year: 2026, state: 'future' }),
+];
+
 const sumCents = (amount: number): number => Math.round(amount * 100);
 
 describe('buildSavingsGoalTimeline', () => {
-  const input: SavingsGoalProgressInput = {
-    targetAmount: 3000,
-    status: 'ACTIVE',
-    createdAt: '2026-01-15T00:00:00.000Z',
-    targetDate: '2026-06-30',
-    payDayOfMonth: null,
-    now: new Date(2026, 2, 15),
-    lines: [
-      savingLine({
-        month: 1,
-        year: 2026,
-        checkedAt: '2026-01-20T00:00:00.000Z',
-      }),
-      savingLine({
-        month: 2,
-        year: 2026,
-        checkedAt: '2026-02-20T00:00:00.000Z',
-      }),
-      savingLine({ month: 3, year: 2026 }),
-      savingLine({ month: 5, year: 2026 }),
-      savingLine({ month: 6, year: 2026 }),
-    ],
-    transactions: [],
-  };
+  const input = goalInput([3, 5, 6]);
 
   it('should span anchor to target inclusive with a row per period', () => {
     const timeline = buildSavingsGoalTimeline(input);
@@ -310,23 +323,8 @@ describe('buildSavingsGoalTimeline', () => {
       canProvisionMissingPeriods: true,
     });
     const lockedGap = buildSavingsGoalTimeline({
-      ...input,
+      ...goalInput([4, 5, 6]),
       now: new Date(2026, 3, 15),
-      lines: [
-        savingLine({
-          month: 1,
-          year: 2026,
-          checkedAt: '2026-01-20T00:00:00.000Z',
-        }),
-        savingLine({
-          month: 2,
-          year: 2026,
-          checkedAt: '2026-02-20T00:00:00.000Z',
-        }),
-        savingLine({ month: 4, year: 2026 }),
-        savingLine({ month: 5, year: 2026 }),
-        savingLine({ month: 6, year: 2026 }),
-      ],
       materializedPeriods: [
         { month: 1, year: 2026 },
         { month: 2, year: 2026 },
@@ -361,27 +359,11 @@ describe('buildSavingsGoalTimeline', () => {
 });
 
 describe('simulateSavingsPlan', () => {
-  const timeline: SavingsPlanTimelineMonth[] = [
-    planMonth({
-      month: 1,
-      year: 2026,
-      state: 'past',
-      isLocked: true,
-      confirmedAmount: 500,
-    }),
-    planMonth({
-      month: 2,
-      year: 2026,
-      state: 'past',
-      isLocked: true,
-      confirmedAmount: 500,
-    }),
-    planMonth({ month: 3, year: 2026, state: 'current' }),
-    planMonth({ month: 4, year: 2026, state: 'future' }),
-  ];
-
   it('should keep reality on locked months and plan on open months', () => {
-    const result = simulateSavingsPlan({ timeline, targetAmount: 3000 });
+    const result = simulateSavingsPlan({
+      timeline: halfwayTimeline,
+      targetAmount: 3000,
+    });
 
     expect(result.simulatedFinal).toBe(2000);
     expect(result.gapToTarget).toBe(1000);
@@ -425,7 +407,7 @@ describe('simulateSavingsPlan', () => {
 
   it('should apply a global monthly amount to every open month', () => {
     const result = simulateSavingsPlan({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
       globalMonthlyAmount: 1000,
     });
@@ -654,7 +636,7 @@ describe('simulateSavingsPlan', () => {
   it('should throw when an adjustment targets a locked month', () => {
     expect(() =>
       simulateSavingsPlan({
-        timeline,
+        timeline: halfwayTimeline,
         targetAmount: 3000,
         adjustments: [{ month: 1, year: 2026, amount: 800 }],
       }),
@@ -663,7 +645,7 @@ describe('simulateSavingsPlan', () => {
 
   it('should seed simulatedCumulative with initialAmount and reach the target earlier', () => {
     const result = simulateSavingsPlan({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
       initialAmount: 2000,
     });
@@ -674,9 +656,12 @@ describe('simulateSavingsPlan', () => {
   });
 
   it('should produce an identical simulation whether initialAmount is absent or 0', () => {
-    const absent = simulateSavingsPlan({ timeline, targetAmount: 3000 });
+    const absent = simulateSavingsPlan({
+      timeline: halfwayTimeline,
+      targetAmount: 3000,
+    });
     const zero = simulateSavingsPlan({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
       initialAmount: 0,
     });
@@ -685,25 +670,6 @@ describe('simulateSavingsPlan', () => {
 });
 
 describe('redistributeRemainingEffort', () => {
-  const timeline: SavingsPlanTimelineMonth[] = [
-    planMonth({
-      month: 1,
-      year: 2026,
-      state: 'past',
-      isLocked: true,
-      confirmedAmount: 500,
-    }),
-    planMonth({
-      month: 2,
-      year: 2026,
-      state: 'past',
-      isLocked: true,
-      confirmedAmount: 500,
-    }),
-    planMonth({ month: 3, year: 2026, state: 'current' }),
-    planMonth({ month: 4, year: 2026, state: 'future' }),
-  ];
-
   it('normalizes the 10.05 = 0.01 + 10.04 residue in both plan paths', () => {
     const residue = 10.05 - (0.01 + 10.04);
     const residueTimeline = [
@@ -762,7 +728,7 @@ describe('redistributeRemainingEffort', () => {
 
   it('should split the remaining effort over open months cents-exact', () => {
     const result = redistributeRemainingEffort({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
     });
 
@@ -776,7 +742,7 @@ describe('redistributeRemainingEffort', () => {
 
   it('should hold pinned months fixed and distribute the rest', () => {
     const result = redistributeRemainingEffort({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
       pinnedAdjustments: [{ month: 3, year: 2026, amount: 700 }],
     });
@@ -937,7 +903,10 @@ describe('redistributeRemainingEffort', () => {
   });
 
   it('should propose zeros when the target is already covered', () => {
-    const result = redistributeRemainingEffort({ timeline, targetAmount: 800 });
+    const result = redistributeRemainingEffort({
+      timeline: halfwayTimeline,
+      targetAmount: 800,
+    });
 
     expect(result.adjustments).toEqual([
       { month: 3, year: 2026, amount: 0 },
@@ -947,7 +916,7 @@ describe('redistributeRemainingEffort', () => {
 
   it('should deduct the initial stock before distributing the remaining effort', () => {
     const result = redistributeRemainingEffort({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 10_000,
       initialAmount: 5_000,
     });
@@ -962,11 +931,11 @@ describe('redistributeRemainingEffort', () => {
 
   it('should produce an identical redistribution whether initialAmount is absent or 0', () => {
     const absent = redistributeRemainingEffort({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
     });
     const zero = redistributeRemainingEffort({
-      timeline,
+      timeline: halfwayTimeline,
       targetAmount: 3000,
       initialAmount: 0,
     });
@@ -1175,65 +1144,47 @@ describe('redistributeRemainingEffort', () => {
 });
 
 describe('allocateMonthAmountToLines', () => {
-  it('should split proportionally to the current line amounts', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 300, checkedAt: null },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
-      ],
-      500,
-    );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 375 },
-      { budgetLineId: 'b', amount: 125 },
-    ]);
+  const open = (budgetLineId: string, amount: number) => ({
+    budgetLineId,
+    amount,
+    checkedAt: null,
   });
 
-  it('should preserve the requested month total when checked lines are untouched', () => {
-    const result = allocateMonthAmountToLines(
+  it.each([
+    [
+      'proportionally to the current line amounts',
+      [open('a', 300), open('b', 100)],
+      500,
+      { a: 375, b: 125 },
+    ],
+    [
+      'to what is left once the checked lines are kept',
       [
-        {
-          budgetLineId: 'a',
-          amount: 300,
-          checkedAt: '2026-01-01T00:00:00.000Z',
-        },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
+        { ...open('a', 300), checkedAt: '2026-01-01T00:00:00.000Z' },
+        open('b', 100),
       ],
       500,
-    );
-
-    expect(result).toEqual([{ budgetLineId: 'b', amount: 200 }]);
-  });
-
-  it('should split equally when current amounts sum to zero', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 0, checkedAt: null },
-        { budgetLineId: 'b', amount: 0, checkedAt: null },
-      ],
+      { b: 200 },
+    ],
+    [
+      'equally when the current amounts sum to zero',
+      [open('a', 0), open('b', 0)],
       500,
-    );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 250 },
-      { budgetLineId: 'b', amount: 250 },
-    ]);
-  });
-
-  it('should zero every open line when the month amount is zero', () => {
-    const result = allocateMonthAmountToLines(
-      [
-        { budgetLineId: 'a', amount: 300, checkedAt: null },
-        { budgetLineId: 'b', amount: 100, checkedAt: null },
-      ],
+      { a: 250, b: 250 },
+    ],
+    [
+      'as zeros when the month amount is zero',
+      [open('a', 300), open('b', 100)],
       0,
+      { a: 0, b: 0 },
+    ],
+  ])('should split %s', (_, lines, amount, expected) => {
+    expect(allocateMonthAmountToLines(lines, amount)).toEqual(
+      Object.entries(expected).map(([budgetLineId, amount]) => ({
+        budgetLineId,
+        amount,
+      })),
     );
-
-    expect(result).toEqual([
-      { budgetLineId: 'a', amount: 0 },
-      { budgetLineId: 'b', amount: 0 },
-    ]);
   });
 
   it('should preserve the total to the cent under rounding', () => {
@@ -1251,7 +1202,7 @@ describe('allocateMonthAmountToLines', () => {
   });
 });
 
-describe('PUL-314 — timeline and simulation over an optional interval', () => {
+describe('timeline and simulation over an optional interval', () => {
   it('ends an undated timeline at the last linked period without a 120-month cap', () => {
     const timeline = buildSavingsGoalTimeline({
       targetAmount: null,
@@ -1359,30 +1310,10 @@ describe('PUL-314 — timeline and simulation over an optional interval', () => 
   });
 });
 
-describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
-  const input: SavingsGoalProgressInput = {
-    targetAmount: 3000,
-    status: 'ACTIVE',
-    createdAt: '2026-01-15T00:00:00.000Z',
-    targetDate: '2026-06-30',
-    payDayOfMonth: null,
-    now: new Date(2026, 2, 15),
-    lines: [
-      savingLine({
-        month: 1,
-        year: 2026,
-        checkedAt: '2026-01-20T00:00:00.000Z',
-      }),
-      savingLine({
-        month: 2,
-        year: 2026,
-        checkedAt: '2026-02-20T00:00:00.000Z',
-      }),
-      savingLine({ month: 3, year: 2026 }),
-    ],
-    transactions: [],
+describe('buildSavingsGoalTimeline withdrawals', () => {
+  const input = goalInput([3], {
     withdrawals: [{ amount: 400, month: 2, year: 2026 }],
-  };
+  });
 
   it('should dip the confirmed cumulative on the withdrawal month', () => {
     const timeline = buildSavingsGoalTimeline(input);
@@ -1592,6 +1523,15 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
     expect(timeline.at(-1)).toMatchObject({ month: 9, year: 2026 });
   });
 
+  const farTargetInput: SavingsGoalProgressInput = {
+    ...input,
+    targetAmount: 100000,
+    targetDate: '2036-02-28',
+    lines: [],
+    initialAmount: 5000,
+    withdrawals: [{ amount: 1000, month: 1, year: 2026 }],
+  };
+
   // Une échéance à l'horizon maximal sature la fenêtre : `startIndex` remonte
   // jusqu'au mois courant et le retrait de janvier n'a plus de row où creuser
   // le cumul. `computeSavingsGoalProgress` le retranche quand même, donc les
@@ -1600,16 +1540,6 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
   // borne l'horizon à `MAX_SAVINGS_GOAL_PLAN_PERIODS` — c'est exactement la
   // borne qui rend le cas atteignable, pas une entrée que le serveur refuse.
   it('should keep a withdrawal pushed out of the plan window in the stock', () => {
-    const farTargetInput: SavingsGoalProgressInput = {
-      ...input,
-      targetAmount: 100000,
-      createdAt: '2026-01-15T00:00:00.000Z',
-      targetDate: '2036-02-28',
-      lines: [],
-      initialAmount: 5000,
-      withdrawals: [{ amount: 1000, month: 1, year: 2026 }],
-    };
-
     const timeline = buildSavingsGoalTimeline(farTargetInput);
     const progress = computeSavingsGoalProgress(farTargetInput);
 
@@ -1625,16 +1555,6 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
   // le stock du montant éjecté — ils annonceraient une cible atteinte et un
   // effort restant trop faible, tous les deux de 1000 exactement.
   it('should not let a withdrawal outside the window inflate the simulation', () => {
-    const farTargetInput: SavingsGoalProgressInput = {
-      ...input,
-      targetAmount: 100000,
-      createdAt: '2026-01-15T00:00:00.000Z',
-      targetDate: '2036-02-28',
-      lines: [],
-      initialAmount: 5000,
-      withdrawals: [{ amount: 1000, month: 1, year: 2026 }],
-    };
-
     const timeline = buildSavingsGoalTimeline(farTargetInput);
     const progress = computeSavingsGoalProgress(farTargetInput);
     const simulation = simulateSavingsPlan({
@@ -1653,7 +1573,7 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
   });
 });
 
-describe('buildSavingsGoalTimeline planned withdrawals (PUL-329 v2)', () => {
+describe('buildSavingsGoalTimeline planned withdrawals', () => {
   const PLAN_ID = 'plan-may';
 
   /**
@@ -1661,32 +1581,9 @@ describe('buildSavingsGoalTimeline planned withdrawals (PUL-329 v2)', () => {
    * en janvier et février, 500 encore prévus chaque mois de mars à juin, et un
    * retrait de 500 annoncé pour mai.
    */
-  const input: SavingsGoalProgressInput = {
-    targetAmount: 3000,
-    status: 'ACTIVE',
-    createdAt: '2026-01-15T00:00:00.000Z',
-    targetDate: '2026-06-30',
-    payDayOfMonth: null,
-    now: new Date(2026, 2, 15),
-    lines: [
-      savingLine({
-        month: 1,
-        year: 2026,
-        checkedAt: '2026-01-20T00:00:00.000Z',
-      }),
-      savingLine({
-        month: 2,
-        year: 2026,
-        checkedAt: '2026-02-20T00:00:00.000Z',
-      }),
-      savingLine({ month: 3, year: 2026 }),
-      savingLine({ month: 4, year: 2026 }),
-      savingLine({ month: 5, year: 2026 }),
-      savingLine({ month: 6, year: 2026 }),
-    ],
-    transactions: [],
+  const input = goalInput([3, 4, 5, 6], {
     plannedWithdrawals: [{ id: PLAN_ID, amount: 500, month: 5, year: 2026 }],
-  };
+  });
 
   const monthOf = (
     timeline: SavingsPlanTimelineMonth[],

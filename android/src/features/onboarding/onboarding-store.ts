@@ -6,6 +6,7 @@ import type { VaultStatus } from "@/core/vault/vault-store";
 
 import {
   clearDraft,
+  type OnboardingDraft,
   readDraft,
   readHandoffSeen,
   readOnboardingCompleted,
@@ -98,26 +99,28 @@ function deviceFlags(): Pick<
   return { hasCompletedOnboarding, hasSeenHandoff };
 }
 
-function toDraft(state: OnboardingState) {
-  return {
-    currentStep: state.currentStep,
-    firstName: state.firstName,
-    currency: state.currency,
-    monthlyIncome: state.monthlyIncome,
-    housingCosts: state.housingCosts,
-    healthInsurance: state.healthInsurance,
-    phonePlan: state.phonePlan,
-    transportCosts: state.transportCosts,
-    leasingCredit: state.leasingCredit,
-    customTransactions: state.customTransactions,
-    // How the run signed in, not only what it answered. Which steps exist is
-    // decided from these, so a draft that carried the answers alone came back
-    // as an anonymous run and put questions back that were already settled.
-    isSocialAuth: state.isSocialAuth,
-    socialProvidedName: state.socialProvidedName,
-    wasEmailRegistered: state.wasEmailRegistered,
-    hasCompletedPinSetup: state.hasCompletedPinSetup,
-  };
+/**
+ * Everything but the email, which would outlive the account it created, and
+ * what belongs to the screen or the device. The draft is plain text on disk, so
+ * a field added to the state does not compile until it is listed here or in the
+ * draft's schema.
+ *
+ * It carries how the run signed in, not only what it answered. Which steps
+ * exist is decided from these, so a draft that carried the answers alone came
+ * back as an anonymous run and put questions back that were already settled.
+ */
+function toDraft({
+  email: _email,
+  isFlowActive: _isFlowActive,
+  editReturnStep: _editReturnStep,
+  hasCompletedOnboarding: _hasCompletedOnboarding,
+  hasSeenHandoff: _hasSeenHandoff,
+  ...draft
+}: OnboardingState): Required<OnboardingDraft> {
+  return draft satisfies Record<
+    Exclude<keyof typeof draft, keyof OnboardingDraft>,
+    never
+  >;
 }
 
 // MARK: - Draft
@@ -136,32 +139,20 @@ export function restoreOnboardingDraft(): void {
   const draft = readDraft();
   if (draft === null) return;
 
-  const hasCompletedPinSetup = draft.hasCompletedPinSetup ?? false;
-  const currentStep = draft.currentStep ?? INITIAL_STATE.currentStep;
-
   useOnboardingStore.setState({
+    ...INITIAL_STATE,
+    ...deviceFlags(),
+    // The account outlives the process: how the run signed in comes back with
+    // the answers. Left to default, a resumed run came back anonymous and
+    // `registration` became navigable again — so back from the step the app
+    // died on landed on "Créer mon compte", for an address that already had an
+    // account and could only answer that it did.
+    ...draft,
     isFlowActive: true,
     currentStep:
-      hasCompletedPinSetup && currentStep === "pinSetup"
+      draft.hasCompletedPinSetup && draft.currentStep === "pinSetup"
         ? "budgetPreview"
-        : currentStep,
-    firstName: draft.firstName ?? INITIAL_STATE.firstName,
-    currency: draft.currency ?? INITIAL_STATE.currency,
-    monthlyIncome: draft.monthlyIncome ?? null,
-    housingCosts: draft.housingCosts ?? null,
-    healthInsurance: draft.healthInsurance ?? null,
-    phonePlan: draft.phonePlan ?? null,
-    transportCosts: draft.transportCosts ?? null,
-    leasingCredit: draft.leasingCredit ?? null,
-    customTransactions: draft.customTransactions ?? [],
-    // The account outlives the process. Left to default, a resumed run came
-    // back anonymous and `registration` became navigable again — so back from
-    // the step the app died on landed on "Créer mon compte", for an address
-    // that already had an account and could only answer that it did.
-    isSocialAuth: draft.isSocialAuth ?? false,
-    socialProvidedName: draft.socialProvidedName ?? false,
-    wasEmailRegistered: draft.wasEmailRegistered ?? false,
-    hasCompletedPinSetup,
+        : (draft.currentStep ?? INITIAL_STATE.currentStep),
   });
 
   captureOnboardingResumed(useOnboardingStore.getState());
@@ -305,12 +296,10 @@ export function isSuggestionSelected(
 }
 
 export function toggleSuggestion(suggestion: OnboardingTransaction): void {
-  const { customTransactions } = useOnboardingStore.getState();
-  const isSelected = customTransactions.some(
-    (transaction) => transaction.id === suggestion.id,
-  );
+  const state = useOnboardingStore.getState();
+  const { customTransactions } = state;
 
-  if (isSelected) {
+  if (isSuggestionSelected(state, suggestion)) {
     patch({
       customTransactions: customTransactions.filter(
         (transaction) => transaction.id !== suggestion.id,
@@ -388,20 +377,19 @@ export function goToNextStep(): boolean {
  * welcome counts as leaving the flow, so callers check `wouldExitOnBack` and
  * confirm before calling this.
  */
-export function goToPreviousStep(): boolean {
+export function goToPreviousStep(): void {
   const state = useOnboardingStore.getState();
 
   if (state.editReturnStep !== null) {
     patch({ currentStep: state.editReturnStep, editReturnStep: null });
-    return true;
+    return;
   }
 
   const previous = previousVisibleStep(state, state.currentStep);
-  if (previous === null) return false;
+  if (previous === null) return;
 
   captureStepBack(state.currentStep, previous);
   patch({ currentStep: previous });
-  return true;
 }
 
 /** Entry point for a user who authenticated on the welcome screen itself. */

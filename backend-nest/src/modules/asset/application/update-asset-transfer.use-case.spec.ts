@@ -9,26 +9,17 @@ import {
 } from 'bun:test';
 import type { AssetTransferUpdate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { UpdateAssetTransferUseCase } from './update-asset-transfer.use-case';
+import { anAsset } from '@/test/builders';
+import { createMockPinoLogger } from '@/test/test-mocks';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 const NOW = '2026-11-12T09:00:00.000Z';
 
 function account(id: string, overrides: Partial<Asset> = {}): Asset {
-  return {
-    id,
-    categoryId: 'cat',
-    name: id,
-    currency: 'CHF',
-    direction: 'own',
-    inPulpe: false,
-    archivedAt: null,
-    separatedFromBudget: false,
-    ...overrides,
-  };
+  return anAsset({ id, categoryId: 'cat', name: id, ...overrides });
 }
 
 const ACCOUNTS = [
@@ -68,8 +59,12 @@ function setup(stored: AssetTransfer | null, accounts = ACCOUNTS) {
     }),
   );
   const useCase = new UpdateAssetTransferUseCase(
-    { findTransfer, findAll, updateTransfer } as unknown as AssetRepositoryPort,
-    { info: mock(() => undefined) } as never,
+    {
+      findTransfer,
+      findAll,
+      updateTransfer,
+    } as unknown as SupabaseAssetRepository,
+    createMockPinoLogger(),
   );
   return {
     update: (patch: AssetTransferUpdate) =>
@@ -79,13 +74,13 @@ function setup(stored: AssetTransfer | null, accounts = ACCOUNTS) {
   };
 }
 
-const refused = { code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code };
+const refused = { code: 'ERR_BUSINESS_RULE_VIOLATION' };
 
 describe('UpdateAssetTransferUseCase', () => {
   beforeEach(() => setSystemTime(new Date(NOW)));
   afterEach(() => setSystemTime());
 
-  it('CA8: changes the amount without reading any account', async () => {
+  it('changes the amount without reading any account', async () => {
     const { update, findAll, updateTransfer } = setup(CA2);
 
     await update({ amount: 700 });
@@ -94,7 +89,7 @@ describe('UpdateAssetTransferUseCase', () => {
     expect(findAll).not.toHaveBeenCalled();
   });
 
-  it('CA8: moves the transfer to two other accounts and to a past day', async () => {
+  it('moves the transfer to two other accounts and to a past day', async () => {
     const { update, updateTransfer } = setup(CA2);
     const patch = {
       fromAssetId: 'livret',
@@ -154,7 +149,7 @@ describe('UpdateAssetTransferUseCase', () => {
     expect(updateTransfer).not.toHaveBeenCalled();
   });
 
-  it('CA14: changes only the amount of a creation line', async () => {
+  it('changes only the amount of a creation line', async () => {
     const { update, updateTransfer } = setup(CREATION);
 
     await update({ amount: 3500 });
@@ -174,7 +169,7 @@ describe('UpdateAssetTransferUseCase', () => {
     const { update, updateTransfer } = setup(null);
 
     await expect(update({ amount: 700 })).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(updateTransfer).not.toHaveBeenCalled();
   });

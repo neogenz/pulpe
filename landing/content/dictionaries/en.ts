@@ -170,12 +170,6 @@ const en: Dictionary = {
 
     whyFree: {
       portraitAlt: "Maxime, the creator of Pulpe",
-      eyebrow: "A note from the creator",
-      paragraphs: [
-        "I built Pulpe after spending far too long keeping my spreadsheets up to date. I wanted to know what a decision would change in the months that followed, not only to understand where my money had gone.",
-        "The project is free today, with no ads and no subscription. Its code stays public so you can check how it works.",
-      ],
-      sourceLink: "View the source code",
       heading: "Why I built Pulpe",
       intro:
         "I’m Maxime. I wanted to see how much I’d have left in the coming months without spending so much time on spreadsheets. Pulpe is free, with no ads or subscriptions, and",
@@ -348,13 +342,6 @@ const en: Dictionary = {
   },
 
   assistant: {
-    promo: {
-      status: "Connection in preparation",
-      heading: "Your budget, in the conversation.",
-      intro:
-        "With ChatGPT or Claude, ask about your month, find an expense or ask the assistant to record it in Pulpe.",
-      cta: "Explore the connection",
-    },
     dataSharing:
       "You choose what the assistant can read or change. The data it uses is sent to it and processed by its provider. You can cut off access at any time.",
     metaTitle: "Connect Pulpe to an AI assistant",

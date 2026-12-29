@@ -1,29 +1,8 @@
-import {
-  GUIDE_BEATS,
-  GUIDE_SAMPLE,
-  GUIDE_SCENES,
-  guideAction,
-  guideAmounts,
-  guideFigures,
-} from "./reconcile-guide";
+import { RECONCILE_GUIDE_SCENES } from "pulpe-shared";
+
+import { GUIDE_BEATS, guideAction, guideFigures } from "./reconcile-guide";
 
 describe("reconcile guide content", () => {
-  it("lists the three scenes in order", () => {
-    expect(GUIDE_SCENES).toEqual(["same", "gap", "card"]);
-  });
-
-  it("tells one story whose totals go 1'000, 900, 800", () => {
-    expect(GUIDE_SAMPLE).toEqual({
-      start: 1000,
-      essence: 100,
-      restaurant: 100,
-    });
-    expect(guideAmounts(GUIDE_SAMPLE)).toEqual({
-      afterEssence: 900,
-      afterRestaurant: 800,
-    });
-  });
-
   it.each([
     ["same", false, { bank: 1000, pulpe: 1000 }],
     ["same", true, { bank: 1000, pulpe: 1000 }],
@@ -36,7 +15,7 @@ describe("reconcile guide content", () => {
   });
 
   it("brings the two totals together on the beat the figure swaps, then says so", () => {
-    for (const scene of GUIDE_SCENES) {
+    for (const scene of RECONCILE_GUIDE_SCENES) {
       expect(GUIDE_BEATS[scene].matched).toBeGreaterThan(
         GUIDE_BEATS[scene].swap,
       );

@@ -1,11 +1,8 @@
 import { z } from 'zod';
-import {
-  exchangeRateWirePositive,
-  supportedCurrencySchema,
-} from 'pulpe-shared';
+import { supportedCurrencySchema } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
-// create_savings_goal_withdrawal / update_savings_goal_withdrawal (PUL-329)
+// create_savings_goal_withdrawal / update_savings_goal_withdrawal
 //
 // The `p_transaction` / `p_patch` JSONB is fed to `jsonb_populate_record` against
 // `public.transaction`, so the keys are the COLUMN names, not the camelCase API
@@ -25,7 +22,7 @@ import {
  * appelant figer un nom déjà périmé, ou pire, réclamer un autre objectif que
  * celui dont il a fait vérifier le solde.
  *
- * `budget_line_id` en revanche traverse (PUL-329 v2) : réaliser un retrait
+ * `budget_line_id` en revanche traverse : réaliser un retrait
  * ANNONCÉ, c'est allouer le réel à sa prévision. Sans lui, la sortie est
  * comptée deux fois — une fois dans le stock confirmé, une fois dans un
  * reliquat annoncé que plus rien ne vient éteindre.
@@ -41,16 +38,12 @@ export const createSavingsGoalWithdrawalPayloadSchema = z
     original_amount: z.string().min(1).nullable(),
     original_currency: supportedCurrencySchema.nullable(),
     target_currency: supportedCurrencySchema.nullable(),
-    exchange_rate: exchangeRateWirePositive.nullable(),
+    exchange_rate: z.number().positive().nullable(),
     kind: z.literal('income'),
     transaction_date: z.iso.datetime({ offset: true }),
     checked_at: z.iso.datetime({ offset: true }).nullable(),
   })
   .strict();
-
-export type CreateSavingsGoalWithdrawalPayload = z.infer<
-  typeof createSavingsGoalWithdrawalPayloadSchema
->;
 
 /**
  * Patch partiel : `jsonb_populate_record` part de la ligne existante, donc une
@@ -61,19 +54,13 @@ export type CreateSavingsGoalWithdrawalPayload = z.infer<
  */
 export const updateSavingsGoalWithdrawalPayloadSchema = z
   .object({
-    budget_id: z.uuid().optional(),
     account_id: z.uuid().nullable().optional(),
     name: z.string().min(1).optional(),
     amount: z.string().min(1).optional(),
     original_amount: z.string().min(1).nullable().optional(),
     original_currency: supportedCurrencySchema.nullable().optional(),
     target_currency: supportedCurrencySchema.nullable().optional(),
-    exchange_rate: exchangeRateWirePositive.nullable().optional(),
+    exchange_rate: z.number().positive().nullable().optional(),
     transaction_date: z.iso.datetime({ offset: true }).optional(),
-    checked_at: z.iso.datetime({ offset: true }).nullable().optional(),
   })
   .strict();
-
-export type UpdateSavingsGoalWithdrawalPayload = z.infer<
-  typeof updateSavingsGoalWithdrawalPayloadSchema
->;

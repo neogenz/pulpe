@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'bun:test';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { BudgetFormulas, computeSavingsGoalProgress } from 'pulpe-shared';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
-import type {
-  SavingsGoal,
-  SavingsGoalProgressComputation,
-} from '@modules/savings-goal/domain/savings-goal.entity';
-import type { SavingsGoalReadPort } from '@modules/savings-goal/domain/ports/savings-goal-read.port';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
+import type { SavingsGoalProgressComputation } from '@modules/savings-goal/domain/savings-goal.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
 import { GetSavingsGoalOutlookTool } from './get-savings-goal-outlook.tool';
 import { renderMonth, round } from './month-report';
+import { aSavingsGoal, aTransaction, aBudgetLine } from '@/test/builders';
+
+const user = createMockAuthenticatedUser();
 
 /**
  * The whole point of the connector is that an agent quotes the same figures the
@@ -23,62 +22,24 @@ import { renderMonth, round } from './month-report';
  * and they fail here rather than in a conversation with a user.
  */
 
-function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
-  return {
-    id: 'line',
-    budgetId: 'budget-1',
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    accountId: null,
-    spreadGroupId: null,
-    savingsWithdrawalGroupId: null,
-    sourceSavingsGoalId: null,
-    sourceSavingsGoalName: null,
-    name: 'Ligne',
-    amount: 0,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    kind: 'expense',
-    recurrence: 'one_off',
-    tagIds: [],
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: '2026-03-01T00:00:00.000Z',
-    updatedAt: '2026-03-01T00:00:00.000Z',
-    ...over,
-  };
+function line(over: Partial<BudgetLine>): BudgetLine {
+  return aBudgetLine({ id: 'line', name: 'Ligne', amount: 0, ...over });
 }
 
-function movement(over: Partial<TransactionDecrypted>): TransactionDecrypted {
-  return {
+function movement(over: Partial<Transaction>): Transaction {
+  return aTransaction({
     id: 'movement',
-    budgetId: 'budget-1',
-    budgetLineId: null,
-    accountId: null,
-    assetId: null,
     name: 'Mouvement',
     amount: 0,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    kind: 'expense',
     transactionDate: '2026-03-12',
-    tagIds: [],
-    checkedAt: null,
-    createdAt: '2026-03-12T00:00:00.000Z',
-    updatedAt: '2026-03-12T00:00:00.000Z',
-    sourceSavingsGoalId: null,
-    sourceSavingsGoalName: null,
     ...over,
-  };
+  });
 }
 
 /** A month carrying a spread: three slices of one 2 400 insurance premium. */
 const MONTH: BudgetWithDetails = {
+  history: null,
+  checkingDays: {},
   budget: {
     id: 'budget-1',
     userId: 'user-1',
@@ -145,7 +106,7 @@ describe('read tools · number concordance', () => {
     ).toBe('06.09.2026');
   });
 
-  // CA20: the assistant quotes a separated account apart, outside its totals.
+  // The assistant quotes a separated account apart, outside its totals.
   it('lists a separated account after the totals without adding it up', () => {
     const chantier = {
       accountId: 'chantier',
@@ -230,16 +191,17 @@ describe('read tools · number concordance', () => {
   });
 
   it('prints the month totals the shared budget formulas produce', async () => {
-    const budgets = {
+    const budgets = doubleOf<ReadBudgetMonthUseCase>({
       readMonth: async () => MONTH,
-      readBudget: async () => null,
-      listMonths: async () => [],
-    } satisfies BudgetMonthReadPort;
+    });
 
-    const tags = { list: async () => [] } satisfies TagReadPort;
+    const tags = doubleOf<FindAllTagsUseCase>({ execute: async () => [] });
 
     const text = (
-      await new GetMonthTool(budgets, tags).execute({ month: 3, year: 2026 })
+      await new GetMonthTool(budgets, tags).execute(
+        { month: 3, year: 2026 },
+        user,
+      )
     ).text;
 
     const expected = BudgetFormulas.calculateAllMetrics(
@@ -268,22 +230,12 @@ describe('read tools · number concordance', () => {
   });
 
   it('prints the savings goal figures the shared progress calculator produces', async () => {
-    const goal: SavingsGoal = {
-      id: 'goal-1',
-      userId: 'user-1',
+    const goal = aSavingsGoal({
       name: 'Vacances',
       startDate: '2026-01-01',
       targetAmount: 4000,
       targetDate: '2026-08-01',
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-03-01T00:00:00.000Z',
-      originalTargetAmount: null,
-      originalCurrency: null,
-      targetCurrency: null,
-      exchangeRate: null,
-      initialAmount: null,
-    };
+    });
     const computed = computeSavingsGoalProgress({
       targetAmount: goal.targetAmount,
       status: goal.status,
@@ -317,15 +269,15 @@ describe('read tools · number concordance', () => {
       computed,
       months: [],
     };
-    const goals = {
-      list: async () => [goal],
-      outlook: async () => outlook,
-    } satisfies SavingsGoalReadPort;
+    const goalProgress = doubleOf<GetSavingsGoalProgressUseCase>({
+      execute: async () => outlook,
+    });
 
     const text = (
-      await new GetSavingsGoalOutlookTool(goals).execute({
-        savingsGoalId: 'goal-1',
-      })
+      await new GetSavingsGoalOutlookTool(goalProgress).execute(
+        { savingsGoalId: 'goal-1' },
+        user,
+      )
     ).text;
 
     expect(text).toContain(

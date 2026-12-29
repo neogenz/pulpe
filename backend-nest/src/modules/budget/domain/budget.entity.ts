@@ -1,98 +1,61 @@
+import type { Budget, BudgetPeriod, DriftHistory } from 'pulpe-shared';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import type { DriftHistory } from './drift-history';
-import type { Database } from '../../../types/database.types';
+import type { HistoryLine, HistoryTransaction } from './drift-history';
+import type { Tables } from '../../../types/database.types';
 
-export type BudgetRow = Database['public']['Tables']['monthly_budget']['Row'];
-export type BudgetInsert =
-  Database['public']['Tables']['monthly_budget']['Insert'];
-export type BudgetUpdate =
-  Database['public']['Tables']['monthly_budget']['Update'];
-export type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+export type BudgetRow = Tables<'monthly_budget'>;
+export type BudgetLineRow = Tables<'budget_line'>;
+export type TransactionRow = Tables<'transaction'>;
 
-type TransactionKind = Database['public']['Enums']['transaction_kind'];
-type TransactionRecurrence =
-  Database['public']['Enums']['transaction_recurrence'];
+/** The API shape itself: the repository decrypts `endingBalance` and leaves it out when none is stored. */
+export type { Budget };
 
-export interface BudgetAggregates {
-  totalExpenses: number;
-  totalSavings: number;
-  totalIncome: number;
-}
-
-/**
- * Domain entity for a monthly budget — camelCase, decrypted plain numbers.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
- */
-export interface Budget {
-  id: string;
-  userId: string | null;
-  templateId: string;
-  month: number;
-  year: number;
-  description: string;
-  endingBalance: number | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
- * Lightweight budget shape used for rollover computation.
- * `endingBalance` is decrypted by the repo before return.
- */
-export interface BudgetForRollover {
-  id: string;
-  month: number;
-  year: number;
-  endingBalance: number | null;
-}
-
-/**
- * Repo write patch for partial updates.
- */
-export interface BudgetUpdatePatch {
-  month?: number;
+/** Which months of the session user a list reads: all of them when empty. */
+export interface MonthFilter {
+  /** Used alone: the other fields are ignored. */
+  ids?: readonly string[];
   year?: number;
-  description?: string;
-  templateId?: string;
+  /** Newest first. */
+  limit?: number;
+  offset?: number;
+}
+
+/** What counts in the totals of a month, separated accounts left out. */
+export interface MonthMovements {
+  budgetLines: HistoryLine[];
+  transactions: HistoryTransaction[];
+  /** An amount could not be decrypted and counts 0: do not store a total of this month. */
+  hasUnreadableAmount: boolean;
 }
 
 /**
  * Composite read result for a single budget plus its decrypted lines + transactions.
- * Used by `find-budget-with-details`, `export-all-budgets`, and `recalculate-budget-balances`.
+ * Used by `find-budget-with-details`.
  */
 export interface BudgetWithRelations {
   budget: Budget;
-  budgetLines: BudgetLineDecrypted[];
-  transactions: TransactionDecrypted[];
+  budgetLines: BudgetLine[];
+  transactions: Transaction[];
   /** Every account of the caller, to tell which movements are on the budget side. */
   accounts: readonly NamedSideAccount[];
 }
 
-/** The movements of one separated account for a month (PUL-388). */
+/** The movements of one separated account for a month. */
 export interface SeparatedAccountSection {
   accountId: string;
   accountName: string;
-  budgetLines: BudgetLineDecrypted[];
-  transactions: TransactionDecrypted[];
+  budgetLines: BudgetLine[];
+  transactions: Transaction[];
 }
 
-/** What is left to point on the separated accounts in one earlier month (PUL-391). */
-export interface EarlierSeparatedMonth {
-  budgetId: string;
-  month: number;
-  year: number;
-  separatedAccounts: SeparatedAccountSection[];
-}
-
-/**
- * Domain composite — `Budget` enriched with the rolling computed `remaining` value
- * (used by `find-all-budgets` to return the dashboard list).
- */
-export interface BudgetWithRemaining extends Budget {
-  remaining: number;
-}
+/** A month of the full list; its totals are absent when the movements could not be read. */
+export type ListedBudget = Budget &
+  Pick<BudgetMonthSummary, 'remaining'> &
+  Partial<
+    Pick<BudgetMonthSummary, 'totalIncome' | 'totalExpenses' | 'totalSavings'>
+  >;
 
 /**
  * Domain composite — `Budget` plus full relations and rollover/previousBudgetId.
@@ -101,87 +64,46 @@ export interface BudgetWithRemaining extends Budget {
 export interface BudgetWithDetails {
   budget: Budget;
   /** The budget side only: a separated account's movements are in `separatedAccounts`. */
-  budgetLines: BudgetLineDecrypted[];
-  transactions: TransactionDecrypted[];
+  budgetLines: BudgetLine[];
+  transactions: Transaction[];
   separatedAccounts: SeparatedAccountSection[];
   rollover: number;
   previousBudgetId: string | null;
-  history?: DriftHistory | null;
-  checkingDays?: Record<string, number>;
+  history: DriftHistory | null;
+  checkingDays: Record<string, number>;
 }
 
-/**
- * Domain composite for the export payload — `BudgetWithDetails` plus `remaining`.
- */
-export interface BudgetForExport extends BudgetWithDetails {
-  remaining: number;
+/** One month seen from the outside: the five totals the app puts on screen. */
+export interface BudgetMonthSummary {
+  readonly id: string;
+  readonly month: number;
+  readonly year: number;
+  readonly totalIncome: number;
+  readonly totalExpenses: number;
+  readonly totalSavings: number;
+  readonly rollover: number;
+  readonly remaining: number;
 }
 
-/**
- * Domain item for the sparse budget endpoint — bundles a budget with the field
- * selection requested and the (optional) precomputed aggregates / rollover.
- */
-export interface SparseBudgetItem {
-  budget: Budget;
-  requestedFields: string[];
-  aggregates?: BudgetAggregates;
-  rollover?: number;
+export interface EnsureBudgetsResult {
+  /** `periodIndex` → budgetId (existing or newly created). */
+  budgetIdByPeriod: Map<number, string>;
+  /** Budgets auto-created from the default template during this call. */
+  createdBudgets: Budget[];
+  /** Periods with no budget and no default template to create one from. */
+  skippedMonths: BudgetPeriod[];
 }
 
-/**
- * Inline minimal entity for a decrypted budget_line row, kept here to avoid a
- * cross-module compile-time dependency from budget/domain/ to budget-line/domain/.
- * Mirrors the canonical `BudgetLine` entity in the budget-line module.
- */
-export interface BudgetLineDecrypted {
-  id: string;
+export interface EndingBalanceResult {
   budgetId: string;
-  templateLineId: string | null;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  spreadGroupId: string | null;
-  savingsWithdrawalGroupId: string | null;
-  sourceSavingsGoalId: string | null;
-  sourceSavingsGoalName: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  recurrence: TransactionRecurrence;
-  tagIds: string[];
-  isManuallyAdjusted: boolean;
-  checkedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
+  endingBalance: number;
 }
 
-/**
- * Inline minimal entity for a decrypted transaction row. See `BudgetLineDecrypted`
- * comment for rationale.
- */
-export interface TransactionDecrypted {
+export interface GenerateBudgetsAtomicallyResult {
+  createdBudgetIds: string[];
+  skippedMonths: { month: number; year: number }[];
+}
+
+export interface MaterializedBudgetPeriod extends BudgetPeriod {
   id: string;
-  budgetId: string;
-  budgetLineId: string | null;
-  accountId: string | null;
-  assetId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  transactionDate: string;
-  tagIds: string[];
-  checkedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  /** Origine d'épargne (PUL-329) — lecture seule, jamais éditable. */
-  sourceSavingsGoalId: string | null;
-  sourceSavingsGoalName: string | null;
 }

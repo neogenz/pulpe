@@ -33,7 +33,7 @@ enum GoalGenerationStopContext: Equatable {
     }
 }
 
-/// Advisory at generation stop (PUL-285 CA8): lists the goal's future linked
+/// Advisory at generation stop: lists the goal's future linked
 /// prévisions and offers to freeze them (keep without goal) or remove them —
 /// an explicit decision, never an automatic write. Dismissing changes nothing;
 /// the detail card stays as re-entry. Neutral savings tones only (RG-002).
@@ -54,22 +54,6 @@ struct GoalGenerationStopSheet: View {
     @State private var available: (before: Decimal, after: Decimal)?
     @State private var isApplying = false
     @State private var error: Error?
-
-    init(
-        lines: [SavingsGoalFutureLine],
-        context: GoalGenerationStopContext,
-        currency: SupportedCurrency,
-        goalName: String? = nil,
-        savedAmount: Decimal? = nil,
-        onApply: @escaping (SavingsGoalGenerationStopMode) async throws -> Void
-    ) {
-        self.lines = lines
-        self.context = context
-        self.currency = currency
-        self.goalName = goalName
-        self.savedAmount = savedAmount
-        self.onApply = onApply
-    }
 
     private var totalAmount: Decimal {
         lines.reduce(0) { $0 + $1.amount }

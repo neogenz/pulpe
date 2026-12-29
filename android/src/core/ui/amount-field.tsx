@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
-import { translate } from "@/core/i18n/i18n";
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 import { FieldError } from "./field-error";
@@ -34,7 +34,7 @@ import {
 } from "./theme";
 
 export function amountFieldAccessibilityLabel(
-  t: typeof translate,
+  t: Translate,
   label: string,
   currency: SupportedCurrency,
 ): string {

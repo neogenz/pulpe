@@ -20,8 +20,7 @@ struct TemplateIncomeOriginAnnouncementTests {
         monthLine.assetId = "livret"
         let templateLine = TemplateLine(
             id: "t1", templateId: "template-1", name: "Remboursement", amount: 1000, kind: .income,
-            recurrence: .fixed, description: "", createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate, assetId: "livret", accountId: "courant"
+            recurrence: .fixed, assetId: "livret", accountId: "courant"
         )
 
         let kept = EditTemplateLineSheet.savedAssetId(line: templateLine, kind: .income, assetId: "livret")

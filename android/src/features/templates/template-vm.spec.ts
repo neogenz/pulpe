@@ -1,10 +1,13 @@
-import type { BudgetLine, TemplateLine } from "pulpe-shared";
+import type { BudgetLine, BudgetTemplate, TemplateLine } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 import { NO_EFFECT_CONTEXT } from "@/features/budget-details/month-impact";
 
 import {
   canCreateTemplate,
+  defaultFirst,
+  defaultTemplate,
   MAX_TEMPLATES,
   propagationAvailableImpact,
   propagationBudgetCount,
@@ -190,23 +193,16 @@ describe("templateAvailable", () => {
 });
 
 describe("propagationAvailableImpact", () => {
-  const monthLine = (overrides: Partial<BudgetLine>): BudgetLine =>
-    ({
+  const monthLine = (overrides: Partial<BudgetLine>) =>
+    budgetLine({
       id: "month-rent",
       budgetId: "b",
       templateLineId: "tpl-rent",
-      savingsGoalId: null,
-      assetId: null,
       name: "Loyer",
       amount: 1200,
-      kind: "expense",
       recurrence: "fixed",
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: "2026-11-01T00:00:00.000Z",
-      updatedAt: "2026-11-01T00:00:00.000Z",
       ...overrides,
-    }) as BudgetLine;
+    });
   const ledgerWith = (lines: BudgetLine[]) => ({
     lines,
     transactions: [],
@@ -248,7 +244,7 @@ describe("propagationAvailableImpact", () => {
   });
 });
 
-describe("templateStartEffect (PUL-389 CA21)", () => {
+describe("templateStartEffect", () => {
   const separated = new Set(["dupont"]);
   const salary = line({ id: "salary", kind: "income", amount: 6000 });
 
@@ -285,5 +281,23 @@ describe("templateLineCount", () => {
     };
 
     expect(templateLineCount(view)).toBe(5);
+  });
+});
+
+describe("the default template", () => {
+  const [a, b, c] = [
+    { id: "a" },
+    { id: "b", isDefault: true },
+    { id: "c", isDefault: false },
+  ] as BudgetTemplate[];
+
+  it("is what new months start from, the first one standing in for it", () => {
+    expect(defaultTemplate([a, b, c])).toBe(b);
+    expect(defaultTemplate([a, c])).toBe(a);
+    expect(defaultTemplate([])).toBeUndefined();
+  });
+
+  it("leads the list, the others in the server's order", () => {
+    expect(defaultFirst([a, c, b])).toEqual([b, a, c]);
   });
 });

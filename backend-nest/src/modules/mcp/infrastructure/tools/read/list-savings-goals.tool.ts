@@ -1,9 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  SAVINGS_GOAL_READ_PORT,
-  type SavingsGoalReadPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-read.port';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import { Injectable } from '@nestjs/common';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllSavingsGoalsUseCase } from '@modules/savings-goal/application/find-all-savings-goals.use-case';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
 const STATUS_LABEL = {
@@ -13,27 +14,21 @@ const STATUS_LABEL = {
 } as const;
 
 @Injectable()
-export class ListSavingsGoalsTool implements McpTool {
+export class ListSavingsGoalsTool implements McpReadTool {
   readonly name = 'list_savings_goals';
   readonly title = 'Objectifs d’épargne';
   readonly description =
     'Liste les objectifs d’épargne : intitulé, montant cible, échéance et état. Pour l’avancement chiffré d’un objectif, utiliser get_savings_goal_outlook.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(SAVINGS_GOAL_READ_PORT)
-    private readonly goals: SavingsGoalReadPort,
-  ) {}
+  constructor(private readonly findGoals: FindAllSavingsGoalsUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const goals = await this.goals.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const goals = await this.findGoals.execute(user);
     if (goals.length === 0) {
       return { text: 'Aucun objectif d’épargne.' };
     }

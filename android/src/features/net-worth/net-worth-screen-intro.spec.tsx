@@ -3,47 +3,28 @@ import type { Asset, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import NetWorthScreen from "@/app/(main)/(tabs)/(net-worth)/net-worth";
-import { contractAssets } from "@/core/testing/net-worth-accounts";
+import { contractAssets, element } from "@/core/testing/net-worth-accounts";
 import { ArchivedAccountProvider } from "@/features/net-worth/archived-account-context";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 let mockHasSeenIntro = false;
 
-// The official mock pulls react-native-worklets' native module, which Jest 29 cannot load.
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => true,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSequence: (...values: unknown[]) => values.at(-1),
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => true),
+);
 
 let mockIsFocused = true;
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
   useIsFocused: () => mockIsFocused,
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 jest.mock("@/core/auth/session-store", () => ({
   useSessionStore: (select: (state: { user: unknown }) => unknown) =>
     select({ user: null }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/features/net-worth/net-worth-intro-gate", () => ({
   hasSeenNetWorthIntro: () => mockHasSeenIntro,
   markNetWorthIntroSeen: () => {
@@ -152,21 +133,13 @@ jest.mock("@/features/net-worth/components/net-worth-allocation", () => ({
 
 const CATEGORY = "00000000-0000-4000-8000-000000000001";
 
-const account: Asset = {
-  id: "00000000-0000-4000-8000-0000000000aa",
-  categoryId: CATEGORY,
-  name: "Compte",
-  currency: "CHF",
-  direction: "own",
-  inPulpe: false,
-  separatedFromBudget: false,
-  archivedAt: null,
-  latestValue: 100,
-  recordedValue: 100,
-  latestRecordedAt: "2026-11-01T10:00:00.000Z",
-  convertedValue: 100,
-  suggestion: null,
-};
+const account = element(
+  "00000000-0000-4000-8000-0000000000aa",
+  "Compte",
+  "own",
+  100,
+  { categoryId: CATEGORY },
+);
 
 function netWorth(assets: Asset[]): NetWorth {
   const gross = assets.reduce((sum, a) => sum + (a.convertedValue ?? 0), 0);
@@ -275,7 +248,7 @@ it("closes on « Compris » without opening the form when accounts exist", async
   expect(view.queryByText("asset-form")).toBeNull();
 });
 
-describe("the default account from « Mon patrimoine » (PUL-378)", () => {
+describe("the default account from « Mon patrimoine »", () => {
   const compteCourant = contractAssets()[0];
   const revolut = contractAssets()[1];
   const assets = contractAssets().slice(0, 2);
@@ -290,7 +263,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     });
   });
 
-  it("CA47 takes the first element as default after the dialog, then lets it go", async () => {
+  it("takes the first element as default after the dialog, then lets it go", async () => {
     const view = await renderTab();
     await fireEvent.press(view.getByTestId("row-default"));
     expect(mockUpdateSettings.mutate).not.toHaveBeenCalled();
@@ -313,7 +286,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     expect(revolut.id).not.toBe(compteCourant.id);
   });
 
-  it("CA35 reads the setting again once an element is archived", async () => {
+  it("reads the setting again once an element is archived", async () => {
     const view = await renderTab();
     let land = () => {};
     mockUpdateAsset.mutateAsync.mockReturnValueOnce(
@@ -334,7 +307,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
   });
 });
 
-it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async () => {
+it("opens « Noter un virement » on the account of the row", async () => {
   mockHasSeenIntro = true;
   const assets = contractAssets().slice(0, 2);
   serve({
@@ -349,7 +322,7 @@ it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async 
   expect(view.getByText(`transfer-sheet:${assets[0].id}`)).toBeTruthy();
 });
 
-it("PUL-396 renders NetWorthSkeleton with progressbar role during initial load", async () => {
+it("renders NetWorthSkeleton with progressbar role during initial load", async () => {
   jest.mocked(useNetWorth).mockReturnValue({
     isPending: true,
     data: undefined,

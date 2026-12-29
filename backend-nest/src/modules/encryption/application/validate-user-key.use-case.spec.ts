@@ -1,76 +1,41 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
+import type { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
+import { createMockPinoLogger } from '@/test/test-mocks';
 import { ValidateUserKeyUseCase } from './validate-user-key.use-case';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 
-const createMockLogger = () => ({
-  info: mock(() => {}),
-  warn: mock(() => {}),
-  debug: mock(() => {}),
-  trace: mock(() => {}),
-});
+const KEY = Buffer.alloc(32, 0xab);
+
+function build(isValid: boolean) {
+  const verifyExistingKeyCheck = mock(async () => isValid);
+  const logger = createMockPinoLogger();
+  const useCase = new ValidateUserKeyUseCase(
+    { verifyExistingKeyCheck } as unknown as AesGcmCryptoService,
+    logger,
+  );
+  return { useCase, verifyExistingKeyCheck, logger };
+}
 
 describe('ValidateUserKeyUseCase', () => {
-  it('returns void when crypto service confirms key validity', async () => {
-    const cryptoService = {
-      verifyExistingKeyCheck: mock(() => Promise.resolve(true)),
-    };
-    const logger = createMockLogger();
-    const useCase = new ValidateUserKeyUseCase(
-      cryptoService as any,
-      logger as any,
-    );
+  it('accepts the key that opens the vault of the user', async () => {
+    const { useCase, verifyExistingKeyCheck, logger } = build(true);
 
-    await useCase.execute('user-1', Buffer.alloc(32, 0xab));
+    await useCase.execute('user-1', KEY);
 
-    expect(cryptoService.verifyExistingKeyCheck).toHaveBeenCalledTimes(1);
+    expect(verifyExistingKeyCheck.mock.calls as unknown[]).toEqual([
+      ['user-1', KEY],
+    ]);
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it('throws ENCRYPTION_KEY_CHECK_FAILED and warns when crypto service returns false', async () => {
-    const cryptoService = {
-      verifyExistingKeyCheck: mock(() => Promise.resolve(false)),
-    };
-    const logger = createMockLogger();
-    const useCase = new ValidateUserKeyUseCase(
-      cryptoService as any,
-      logger as any,
-    );
+  it('refuses any other key and warns', async () => {
+    const { useCase, logger } = build(false);
 
-    try {
-      await useCase.execute('user-1', Buffer.alloc(32, 0xab));
-      expect.unreachable('Should have thrown BusinessException');
-    } catch (error: any) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect(error.code).toBe(
-        ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
-      );
-    }
-
-    expect(logger.warn).toHaveBeenCalledTimes(1);
+    await expect(useCase.execute('user-1', KEY)).rejects.toMatchObject({
+      code: 'ERR_ENCRYPTION_KEY_CHECK_FAILED',
+    });
     expect(logger.warn).toHaveBeenCalledWith(
       { userId: 'user-1', operation: 'validate_key.failed' },
       'Client key verification failed',
     );
-  });
-
-  it('forwards userId and clientKey to crypto service unchanged', async () => {
-    const calls: any[] = [];
-    const cryptoService = {
-      verifyExistingKeyCheck: mock((...args: unknown[]) => {
-        calls.push(args);
-        return Promise.resolve(true);
-      }),
-    };
-    const useCase = new ValidateUserKeyUseCase(
-      cryptoService as any,
-      createMockLogger() as any,
-    );
-    const buffer = Buffer.alloc(32, 0xcd);
-
-    await useCase.execute('user-42', buffer);
-
-    expect(calls[0][0]).toBe('user-42');
-    expect(calls[0][1]).toBe(buffer);
   });
 });

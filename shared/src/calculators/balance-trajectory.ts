@@ -10,16 +10,12 @@
  * Tourne côté client parce que le hero la redessine pendant que l'utilisateur
  * pointe ses opérations : un aller-retour serveur par pointage n'est pas une
  * option.
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
  */
 
+import { addDays, daysBetween, startOfDay } from '../calendar-days.js';
 import { getBudgetPeriodDates } from './budget-period.js';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
-import type { TransactionKind } from '../types.js';
-import type { DriftHistory } from '../../schemas.js';
-
-const MILLISECONDS_PER_DAY = 86_400_000;
+import type { DriftHistory, TransactionKind } from '../../schemas.js';
 
 /** Jours que le graphe attend avant de laisser le prior infléchir la ligne :
  * en dessous, aucun modèle ne bat le bruit. Miroir de
@@ -136,39 +132,27 @@ export function calculateBalanceTrajectory({
 
   if (referenceDay < periodStart || referenceDay > periodEnd) return null;
 
-  const totalDays = Math.max(countDaysBetween(periodStart, periodEnd) + 1, 1);
+  const totalDays = Math.max(daysBetween(periodStart, periodEnd) + 1, 1);
   const today = Math.min(
-    Math.max(countDaysBetween(periodStart, referenceDay) + 1, 1),
+    Math.max(daysBetween(periodStart, referenceDay) + 1, 1),
     totalDays,
   );
 
-  const landing = landingSeries({
+  const series = {
     budgetLines,
     transactions,
     rollover: budget.rollover ?? 0,
     periodStart,
     today,
-  });
-
-  const opening = landing[0];
-  if (opening === undefined) return null;
-
-  const real = realSeries({
-    budgetLines,
-    transactions,
-    rollover: budget.rollover ?? 0,
-    periodStart,
-    today,
-  });
-  const realOpening = real[0];
-  if (realOpening === undefined) return null;
-
-  const plannedBalance = opening.balance;
-  const estimatedBalance = landing[landing.length - 1]?.balance ?? 0;
+  };
+  const landing = landingSeries(series);
+  const real = realSeries(series);
+  const plannedBalance = landing[0].balance;
+  const estimatedBalance = landing[landing.length - 1].balance;
 
   return {
     landing,
-    plannedAvailable: realOpening.balance,
+    plannedAvailable: real[0].balance,
     real,
     // Une lecture à l'index `d` couvre les jours qui la précèdent, donc la
     // première qui diffère a été déplacée par l'activité du jour où elle s'est
@@ -251,7 +235,7 @@ function round2(value: number): number {
     : -Math.round(-value * 100) / 100;
 }
 
-interface RealSeriesInput {
+interface SeriesInput {
   budgetLines: TrajectoryBudgetLine[];
   transactions: TrajectoryTransaction[];
   rollover: number;
@@ -271,7 +255,7 @@ function realSeries({
   rollover,
   periodStart,
   today,
-}: RealSeriesInput): BalanceTrajectoryPoint[] {
+}: SeriesInput): BalanceTrajectoryPoint[] {
   const plannedAvailable = BudgetFormulas.calculateAllMetrics(
     budgetLines,
     [],
@@ -314,14 +298,6 @@ function realSeries({
   return points;
 }
 
-interface LandingSeriesInput {
-  budgetLines: TrajectoryBudgetLine[];
-  transactions: TrajectoryTransaction[];
-  rollover: number;
-  periodStart: Date;
-  today: number;
-}
-
 /**
  * Une lecture par jour écoulé, chacune posant la même question à une quantité
  * de connaissance différente : au vu de ce qui est enregistré ce matin, où la
@@ -333,7 +309,7 @@ function landingSeries({
   rollover,
   periodStart,
   today,
-}: LandingSeriesInput): BalanceTrajectoryPoint[] {
+}: SeriesInput): BalanceTrajectoryPoint[] {
   const points: BalanceTrajectoryPoint[] = [];
 
   for (let day = 0; day <= today; day += 1) {
@@ -383,20 +359,4 @@ function firstDriftDate(
 ): Date | null {
   const drifted = landing.find((point) => point.balance !== plannedBalance);
   return drifted === undefined ? null : addDays(periodStart, drifted.day - 1);
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/**
- * Arrondi plutôt que tronqué : une période qui traverse un changement d'heure
- * compte 23 ou 25 heures sur l'un de ses jours, et le plancher le perdrait.
- */
-function countDaysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / MILLISECONDS_PER_DAY);
 }

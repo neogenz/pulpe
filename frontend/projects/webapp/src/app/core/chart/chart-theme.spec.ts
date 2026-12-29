@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ThemeService } from '@core/theme/theme.service';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chart } from 'chart.js';
 // Importing the module runs its top-level `Chart.register(...)` side-effect.
 import './chart-theme';
 import {
   formatAxisTick,
-  formatCurrency,
-  formatCurrencyForAria,
+  injectThemeColors,
+  moneyChartOptions,
 } from './chart-theme';
 
 /**
@@ -45,24 +48,84 @@ describe('chart-theme Chart.js registration', () => {
     expect(formatAxisTick(2500, 'CHF')).toBe('2.5k');
   });
 
-  // Values stay under 1000 on purpose: the group separator glyph moves with the
-  // environment's ICU, and none of these assertions is about grouping.
-  it('names the currency by its ISO code in an aria label', () => {
-    expect(formatCurrencyForAria(120.5, 'EUR')).toBe('120,50 EUR');
-    expect(formatCurrencyForAria(120.5, 'CHF')).toBe('120.50 CHF');
-  });
-
-  it('leaves the visible label on the symbol, so only EUR readers hear a change', () => {
-    expect(formatCurrency(120.5, 'EUR')).toBe('120,50 €');
-    expect(formatCurrencyForAria(120.5, 'CHF')).toBe(
-      formatCurrency(120.5, 'CHF'),
-    );
-  });
-
   // There is deliberately no "unused types stay unregistered" counterpart:
   // `Chart.registry` is a process-wide singleton, and two specs legitimately
   // call `provideCharts(withDefaultRegisterables())`, which registers every
   // type. Such an assertion would pass or fail on execution order, and it would
   // describe what the test process loaded rather than what ships — the app
   // bundle is what `chart-theme.ts` tree-shakes, and only a build can show it.
+});
+
+describe('injectThemeColors', () => {
+  it('should read the colours again when the theme flips', async () => {
+    const resolve = vi.fn(() => 'red');
+    @Component({ template: '{{ colors() }}' })
+    class Host {
+      readonly colors = injectThemeColors(resolve);
+    }
+    const theme = TestBed.inject(ThemeService);
+    theme.forceTheme('light');
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    expect(resolve).toHaveBeenCalledOnce();
+
+    resolve.mockReturnValue('blue');
+    theme.forceTheme('dark');
+    await fixture.whenStable();
+    document.documentElement.classList.remove('dark-theme');
+
+    expect(fixture.nativeElement.textContent).toBe('blue');
+  });
+});
+
+describe('moneyChartOptions', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function read(amountsHidden: boolean) {
+    const { plugins, scales } = moneyChartOptions({
+      theme: null,
+      amountsHidden,
+      currency: 'EUR',
+    });
+    const tooltip = (y: number | null, label?: string) =>
+      plugins.tooltip.callbacks.label({
+        dataset: { label },
+        parsed: { y },
+      } as never);
+    return { tooltip, tick: scales.y.ticks.callback };
+  }
+
+  it('should write the tooltip and the axis in the currency', () => {
+    const { tooltip, tick } = read(false);
+
+    expect(tooltip(120.5, 'Réel')).toBe('Réel: 120,50 €');
+    expect(tooltip(120.5)).toBe('120,50 €');
+    expect(tooltip(null, 'Réel')).toBe('Réel: ');
+    expect(tick(2500)).toBe('2,5k');
+  });
+
+  it('should show no amount at all once amounts are hidden', () => {
+    const { tooltip, tick } = read(true);
+
+    expect(tooltip(120.5, 'Réel')).toBe('Réel: •••••');
+    expect(tick(2500)).toBe('•');
+  });
+
+  it.each([
+    { reduce: true, animation: false },
+    { reduce: false, animation: undefined },
+  ])(
+    'should follow the reduced motion preference ($reduce)',
+    ({ reduce, animation }) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+
+      expect(
+        moneyChartOptions({
+          theme: null,
+          amountsHidden: false,
+          currency: 'CHF',
+        }).animation,
+      ).toBe(animation);
+    },
+  );
 });

@@ -4,8 +4,6 @@
  * MIROIR SWIFT : `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`. Toute modif
  * ici se fait aussi là-bas, tests inclus, même commit
  * (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
  */
 
 import type { SpreadOccurrence } from '../../schemas.js';
@@ -15,7 +13,10 @@ const PERCENT = 100;
 
 export interface SpreadOccurrenceItem {
   occurrence: SpreadOccurrence;
-  /** Behind the month being lived in — nothing more will be booked there. */
+  /**
+   * Behind the month being lived in — nothing more will be booked there. Dims
+   * the row and also counts the month as realized in `spreadTracker`.
+   */
   isPast: boolean;
   /** The month the sheet was opened from. */
   isViewed: boolean;
@@ -47,25 +48,16 @@ export function spreadOccurrenceItems(
 ): SpreadOccurrenceItem[] {
   return occurrences
     .map((occurrence) => {
-      const period: BudgetPeriod = {
-        month: occurrence.month,
-        year: occurrence.year,
-      };
-      const viewedComparison = compareBudgetPeriods(period, viewedPeriod);
+      const viewedComparison = compareBudgetPeriods(occurrence, viewedPeriod);
       return {
         occurrence,
-        isPast: compareBudgetPeriods(period, livePeriod) < 0,
+        isPast: compareBudgetPeriods(occurrence, livePeriod) < 0,
         isViewed: viewedComparison === 0,
         isBeforeViewed: viewedComparison < 0,
         isChecked: occurrence.checkedAt !== null,
       };
     })
-    .sort((a, b) =>
-      compareBudgetPeriods(
-        { month: a.occurrence.month, year: a.occurrence.year },
-        { month: b.occurrence.month, year: b.occurrence.year },
-      ),
-    );
+    .sort((a, b) => compareBudgetPeriods(a.occurrence, b.occurrence));
 }
 
 /**

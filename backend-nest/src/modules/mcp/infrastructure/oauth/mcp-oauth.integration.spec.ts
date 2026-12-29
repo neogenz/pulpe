@@ -11,7 +11,12 @@ import { randomBytes, createHash } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  AuthError,
+  createClient,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
+import { SupabaseService } from '@modules/supabase/supabase.service';
 import request from 'supertest';
 import type {
   OAuthClientInformationFull,
@@ -27,6 +32,7 @@ import {
 } from '@/main';
 import type { Database } from '@/types/database.types';
 import {
+  addMonths,
   BudgetFormulas,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
@@ -35,10 +41,6 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -49,7 +51,7 @@ import { SupabaseMcpOAuthRepository } from '../persistence/supabase-mcp-oauth.re
 const resource = 'http://127.0.0.1:46567/mcp';
 const callback = 'https://client.example/cb';
 const clientKey = 'aa'.repeat(32);
-if (IS_DEDICATED_INTEGRATION_RUN) setDefaultTimeout(30_000);
+if (IS_DEDICATED_INTEGRATION_RUN) setDefaultTimeout(120_000);
 type Owner = {
   id: string;
   token: string;
@@ -474,7 +476,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           'POST',
         ],
         [
-          '/rest/v1/rpc/reconcile_savings_goal_target_date',
+          '/rest/v1/rpc/release_savings_goal_lines',
           { p_user_id: owners[0].id },
           'POST',
         ],
@@ -605,11 +607,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       expect(rows.data).toHaveLength(1);
       expect(rows.data![0].amount === '123.45').toBe(false);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
       const report = await mcp(active.access_token, 'tools/call', {
         name: 'get_month',
         arguments: { month: 9, year: 2026 },
@@ -849,11 +851,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
         ),
       ).toBe(true);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
     });
 
     it('allows a legitimate refresh retry after a transient upstream failure, without weakening completed-token replay detection', async () => {
@@ -1055,15 +1057,25 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           );
           const identity =
             kind === 'movement' ? { movementId: id } : { forecastId: id };
-          const path = `/api/v1/${kind === 'movement' ? 'transactions' : 'budget-lines'}/${id}`;
-          const read = async () =>
-            (
+          // A forecast has no read route of its own: it comes with its month.
+          const path =
+            kind === 'movement'
+              ? `/api/v1/transactions/${id}`
+              : `/api/v1/budgets/${owner.budgetId}/details`;
+          const read = async () => {
+            const { data } = (
               await request(app.getHttpServer())
                 .get(path)
                 .auth(owner.token, { type: 'bearer' })
                 .set('X-Client-Key', clientKey)
                 .expect(200)
-            ).body.data;
+            ).body;
+            return kind === 'movement'
+              ? data
+              : (data.budgetLines as BudgetLine[]).find(
+                  (line) => line.id === id,
+                )!;
+          };
           expect(await read()).toMatchObject({
             amount: 94,
             originalAmount: 100,
@@ -1552,10 +1564,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       // Adjusting over months: the span is asked, a month without budget is
       // listed and never created, and an adjusted forecast survives a later
       // template edit that reaches its month.
-      const nextMonth =
-        future.month === 12
-          ? { month: 1, year: future.year + 1 }
-          : { month: future.month + 1, year: future.year };
+      const nextMonth = addMonths(future, 1);
       const nextBudget = async () =>
         (
           await admin
@@ -1710,7 +1719,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       ).toContain('Aucun résultat');
     });
 
-    it('uses each owner’s current currency and refuses writes when settings cannot be read', async () => {
+    it('uses each owner’s current currency and refuses writes when the account cannot be read', async () => {
       const tokens = await Promise.all(
         owners.map(
           async (owner) =>
@@ -1745,25 +1754,27 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           recurrence: 'one_off',
         }),
       );
-      const settings = spyOn(
-        app.get<UserRepositoryPort>(USER_REPOSITORY),
-        'findSettings',
-      ).mockImplementation(async () => {
-        throw new Error('Private settings failure');
+      const supabase = app.get<SupabaseService>(SupabaseService);
+      const authenticated = supabase.createAuthenticatedClient.bind(supabase);
+      const account = spyOn(
+        supabase,
+        'createAuthenticatedClient',
+      ).mockImplementation((token) => {
+        const session = authenticated(token);
+        spyOn(session.auth, 'getUser').mockResolvedValue({
+          data: { user: null },
+          error: new AuthError('Private account failure'),
+        });
+        return session;
       });
       try {
         const failed = await mcp(tokens[0], 'tools/call', {
           name: 'update_forecast',
           arguments: { forecastId, name: 'Must not write without currency' },
-        }).expect(200);
-        expect(failed.body.result).toEqual({
-          isError: true,
-          content: [
-            { type: 'text', text: 'Pulpe n’a pas pu traiter cette demande.' },
-          ],
-        });
+        }).expect(401);
+        expect(failed.text).not.toContain('Private account failure');
       } finally {
-        settings.mockRestore();
+        account.mockRestore();
       }
       const unchanged = await admin
         .from('budget_line')

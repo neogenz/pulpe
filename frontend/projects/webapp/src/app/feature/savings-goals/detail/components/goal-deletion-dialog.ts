@@ -1,11 +1,6 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -20,20 +15,17 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   formatBudgetPeriod,
   type SavingsGoalDeletionCommand,
-  type SavingsGoalDeletionImpact,
   type SavingsGoalDeletionMode,
-  type SupportedCurrency,
 } from 'pulpe-shared';
+import { map } from 'rxjs';
 import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
-import { SavingsGoalStore } from '../../services/savings-goals-store';
+import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import { UserSettingsStore } from '@core/user-settings';
 
 export interface GoalDeletionDialogData {
   goalId: string;
   goalName: string;
-  currency: SupportedCurrency;
-  locale: string;
-  payDayOfMonth: number | null;
 }
 
 type ForecastScope = 'goal_only' | 'goal_and_forecasts';
@@ -53,31 +45,32 @@ type ForecastScope = 'goal_only' | 'goal_and_forecasts';
   ],
   templateUrl: './goal-deletion-dialog/goal-deletion-dialog.html',
   styleUrl: './goal-deletion-dialog/goal-deletion-dialog.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalDeletionDialog {
-  readonly #store = inject(SavingsGoalStore);
+  readonly #api = inject(SavingsGoalApi);
   readonly #dialogRef =
     inject<MatDialogRef<GoalDeletionDialog, SavingsGoalDeletionCommand>>(
       MatDialogRef,
     );
   protected readonly data = inject<GoalDeletionDialogData>(MAT_DIALOG_DATA);
-  protected readonly shortDateFormat = getDateDisplayFormats(this.data.currency)
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly currency = this.#settings.currency;
+  readonly #locale = inject(LOCALE_ID);
+  protected readonly shortDateFormat = getDateDisplayFormats(this.currency())
     .shortDate;
 
-  readonly #impact = signal<SavingsGoalDeletionImpact | null>(null);
-  protected readonly impact = this.#impact.asReadonly();
-  protected readonly isLoading = signal(true);
-  protected readonly hasLoadError = signal(false);
+  protected readonly impactResource = rxResource({
+    stream: () =>
+      this.#api
+        .getDeletionImpact$(this.data.goalId)
+        .pipe(map((response) => response.data)),
+  });
+  /** Guarded: the confirm button reads it after a failed load, where `value()` throws. */
+  protected readonly impact = computed(() =>
+    this.impactResource.hasValue() ? this.impactResource.value() : null,
+  );
   protected readonly scope = signal<ForecastScope>('goal_only');
   protected readonly deleteTransactions = signal(false);
-
-  protected readonly budgets = computed(() =>
-    [...(this.#impact()?.budgets ?? [])].sort(
-      (left, right) =>
-        left.year * 12 + left.month - (right.year * 12 + right.month),
-    ),
-  );
 
   protected readonly mode = computed<SavingsGoalDeletionMode>(() => {
     if (this.scope() === 'goal_only') return 'goal_only';
@@ -97,23 +90,6 @@ export class GoalDeletionDialog {
     }
   });
 
-  constructor() {
-    void this.loadImpact();
-  }
-
-  protected async loadImpact(): Promise<void> {
-    this.isLoading.set(true);
-    this.hasLoadError.set(false);
-    this.#impact.set(null);
-    try {
-      this.#impact.set(await this.#store.fetchDeletionImpact(this.data.goalId));
-    } catch {
-      this.hasLoadError.set(true);
-    } finally {
-      this.isLoading.set(false);
-    }
-  }
-
   protected selectScope(scope: ForecastScope): void {
     this.scope.set(scope);
     if (scope === 'goal_only') this.deleteTransactions.set(false);
@@ -123,13 +99,13 @@ export class GoalDeletionDialog {
     return formatBudgetPeriod(
       month,
       year,
-      this.data.payDayOfMonth,
-      this.data.locale,
+      this.#settings.payDayOfMonth(),
+      this.#locale,
     );
   }
 
   protected confirm(): void {
-    const impact = this.#impact();
+    const impact = this.impact();
     if (!impact) return;
     this.#dialogRef.close({
       mode: this.mode(),

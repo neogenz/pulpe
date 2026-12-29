@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The Test Scope of the web `reconcile-account-links.spec.ts`, plus the write on completion.
+/// The rows of « Comparer avec mes comptes », and what completing it writes to Mon patrimoine.
 @MainActor
 struct ReconcileLinkedAccountsTests {
     private let bcge = TestDataFactory.makeAsset(id: "bcge", name: "BCGE", inPulpe: true)
@@ -194,7 +194,7 @@ struct ReconcileLinkedAccountsTests {
         #expect(flow.isCompleted)
     }
 
-    // MARK: - Separated accounts (PUL-391)
+    // MARK: - Separated accounts
 
     private let chantier = TestDataFactory.makeAsset(
         id: "chantier", name: "Chantier Dupont", inPulpe: true, latestValue: 20000, separatedFromBudget: true
@@ -240,7 +240,7 @@ struct ReconcileLinkedAccountsTests {
         BudgetLine(
             id: id, budgetId: "b", templateLineId: nil, savingsGoalId: nil, name: id, amount: 100,
             kind: kind, recurrence: .fixed, isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate, assetId: assetId
+            createdAt: TestDataFactory.fixedDate, assetId: assetId
         )
     }
 

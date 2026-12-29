@@ -16,10 +16,6 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
 jest.mock("@/features/account/account-queries", () => ({
   useUpdateUserSettings: () => ({ mutate: mockMutate, isPending: false }),
 }));
-jest.mock("@/core/observability/product-events", () => ({
-  captureCurrencyChanged: jest.fn(),
-  captureCurrencySelectorToggled: jest.fn(),
-}));
 
 function renderChoice() {
   return render(

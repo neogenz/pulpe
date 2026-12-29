@@ -1,4 +1,9 @@
-import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
+import {
+  type AccountRow,
+  CURRENCY_METADATA,
+  NAME_MAX_LENGTH,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { StyleSheet, TextInput, View } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
 
@@ -14,16 +19,11 @@ import {
   LEGEND_LABEL,
   SHEET,
   SPACING,
-  TABULAR_DIGITS,
   TOUCH_TARGET,
   TOUCH_BOX,
 } from "@/core/ui/theme";
 
-import {
-  ACCOUNT_NAME_MAX_LENGTH,
-  type AccountRow,
-  type RowSide,
-} from "../reconcile-account-links";
+import type { RowSide } from "../reconcile-account-links";
 
 // A pasted « -800 » already says it: no second sign in front.
 const LEADING_MINUS = /^\s*[-−]/;
@@ -93,7 +93,6 @@ export function ReconcileAccountRow({
         {...amountFocus}
         style={[
           BRAND_TYPE.rowEntry,
-          TABULAR_DIGITS,
           styles.input,
           {
             color: isUnreadable ? financial.overBudget : theme.colors.onSurface,
@@ -151,7 +150,7 @@ export function ReconcileAccountRow({
                 placeholder={t("home.reconcile.accounts.accountName")}
                 value={row.label}
                 onChangeText={(label) => onChange({ label })}
-                maxLength={ACCOUNT_NAME_MAX_LENGTH}
+                maxLength={NAME_MAX_LENGTH}
                 autoFocus={autoFocus}
                 onFocus={onFocus}
               />

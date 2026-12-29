@@ -1,31 +1,25 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
+import type { InfoLogger } from '@common/logger';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import type {
   BudgetLine,
   BudgetLineUpdatePatch,
-  TemplateLine,
 } from '../domain/budget-line.entity';
 
 @Injectable()
 export class ResetBudgetLineFromTemplateUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @InjectInfoLogger(ResetBudgetLineFromTemplateUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(ResetBudgetLineFromTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -35,17 +29,14 @@ export class ResetBudgetLineFromTemplateUseCase {
       budgetLine.templateLineId,
     );
 
-    const templateLine = await this.repo.fetchTemplateLineById(
+    const templateLine = await this.templateRepo.findLineById(
       budgetLine.templateLineId!,
     );
 
     const patch = this.buildResetPatch(templateLine);
     const entity = await this.repo.update(id, patch);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale cached
-    // list won't be locked in as authoritative against the just-mutated row.
-    await this.cacheService.invalidateForUser(user.id);
-    await this.budgetRecalculation.recalculate(entity.budgetId);
+    await this.budgetRecalculation.recalculate([entity.budgetId]);
 
     this.logger.info(
       {
@@ -66,14 +57,7 @@ export class ResetBudgetLineFromTemplateUseCase {
       savingsGoalId: templateLine.savingsGoalId,
       assetId: templateLine.assetId,
       accountId: templateLine.accountId,
-      originalAmount: templateLine.originalAmount,
-      originalCurrency:
-        (templateLine.originalCurrency as BudgetLineUpdatePatch['originalCurrency']) ??
-        null,
-      targetCurrency:
-        (templateLine.targetCurrency as BudgetLineUpdatePatch['targetCurrency']) ??
-        null,
-      exchangeRate: templateLine.exchangeRate,
+      ...fxOrNull(templateLine),
       kind: templateLine.kind,
       recurrence: templateLine.recurrence,
       isManuallyAdjusted: false,

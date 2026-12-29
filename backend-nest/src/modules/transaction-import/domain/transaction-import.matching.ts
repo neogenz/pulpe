@@ -1,12 +1,13 @@
 import {
   TRANSACTION_IMPORT_ATTACHABLE_KINDS,
+  type TransactionImportBudgetLine,
   type TransactionImportDecision,
   type TransactionImportMatchReason,
   type TransactionImportSuggestion,
+  toCents,
 } from 'pulpe-shared';
 import type { ImportedKind } from './bank-statement.entity';
 import type {
-  AttachableLine,
   ImportCandidate,
   PlannedImport,
 } from './transaction-import.entity';
@@ -18,13 +19,16 @@ const IGNORED_WORDS = new Set(['les', 'des', 'une', 'pour', 'avec', 'sur']);
 const LABEL_SCORE = 2;
 const AMOUNT_SCORE = 1;
 
-export function canAttach(kind: ImportedKind, line: AttachableLine): boolean {
+export function canAttach(
+  kind: ImportedKind,
+  line: TransactionImportBudgetLine,
+): boolean {
   return TRANSACTION_IMPORT_ATTACHABLE_KINDS[kind].includes(line.kind);
 }
 
 /**
- * The Prévision that stands out for an operation, with the criteria it meets
- * (CA4). The month is implicit — every line belongs to the target budget —
+ * The Prévision that stands out for an operation, with the criteria it meets.
+ * The month is implicit — every line belongs to the target budget —
  * and the type is a precondition. Then a name found in the bank label weighs
  * more than an equal amount, since recurring amounts often coincide. Two
  * Prévisions scoring the same yield no suggestion: guessing between equals
@@ -32,7 +36,7 @@ export function canAttach(kind: ImportedKind, line: AttachableLine): boolean {
  */
 export function suggestMatch(
   operation: Pick<ImportCandidate, 'name' | 'amount' | 'kind'>,
-  lines: readonly AttachableLine[],
+  lines: readonly TransactionImportBudgetLine[],
 ): TransactionImportSuggestion | null {
   const operationWords = new Set(significantWords(operation.name));
   const scored = lines
@@ -85,17 +89,13 @@ function significantWords(text: string): string[] {
     );
 }
 
-function toCents(amount: number): number {
-  return Math.round(amount * 100);
-}
-
 export type DecisionProblem =
   | 'operation_not_importable'
   | 'budget_line_unavailable'
   | 'kind_incompatible';
 
 /**
- * Applies the attachments the user accepted or chose (CA5, CA6). Every other
+ * Applies the attachments the user accepted or chose. Every other
  * candidate stays a free, unchecked Réel: suggestions the user did not accept
  * are never applied. A decision that no longer fits — the operation is not
  * new any more, the Prévision is gone or cannot take it — refuses the whole
@@ -104,7 +104,7 @@ export type DecisionProblem =
 export function planImport(input: {
   candidates: readonly ImportCandidate[];
   decisions: readonly TransactionImportDecision[];
-  lines: readonly AttachableLine[];
+  lines: readonly TransactionImportBudgetLine[];
   checkedAt: string;
 }):
   | { planned: PlannedImport[] }
@@ -113,7 +113,7 @@ export function planImport(input: {
   const candidatesByPosition = new Map(
     input.candidates.map((candidate) => [candidate.position, candidate]),
   );
-  const attachments = new Map<number, AttachableLine>();
+  const attachments = new Map<number, TransactionImportBudgetLine>();
 
   for (const decision of input.decisions) {
     const candidate = candidatesByPosition.get(decision.position);

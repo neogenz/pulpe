@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import type { TransactionImportBudgetLine } from 'pulpe-shared';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   fetchAllPages,
@@ -10,28 +11,23 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { Database } from '../../../../types/database.types';
-import type { TransactionImportRepositoryPort } from '../../domain/ports/transaction-import-repository.port';
-import type {
-  AttachableLine,
-  ImportTargetBudget,
-  PlannedImport,
-} from '../../domain/transaction-import.entity';
+} from '@modules/encryption/domain/ports/encryption.port';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
+import type { TransactionInsert } from '@modules/transaction/domain/transaction.entity';
+import type { PlannedImport } from '../../domain/transaction-import.entity';
 import { toTransactionDate } from '../../domain/transaction-import.formulas';
-
-type TransactionInsert = Database['public']['Tables']['transaction']['Insert'];
 
 const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
-export class SupabaseTransactionImportRepository implements TransactionImportRepositoryPort {
+export class SupabaseTransactionImportRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
-  async findTargetBudget(budgetId: string): Promise<ImportTargetBudget> {
+  /** The caller's budget; throws BUDGET_NOT_FOUND for a missing or foreign one. */
+  async findTargetBudget(budgetId: string): Promise<MaterializedBudgetPeriod> {
     const user = this.supabaseProvider.user;
     const { data, error } = await this.supabaseProvider.client
       .from('monthly_budget')
@@ -41,23 +37,20 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
       .maybeSingle();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+        error,
+        { operation: 'transactionImport.findTargetBudget', entityId: budgetId },
         { id: budgetId },
-        {
-          operation: 'transactionImport.findTargetBudget',
-          userId: user.id,
-          entityId: budgetId,
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
     return data;
   }
 
-  async findAttachableLines(budgetId: string): Promise<AttachableLine[]> {
+  /** The budget's Prévisions an import may attach to, amounts decrypted. */
+  async findAttachableLines(
+    budgetId: string,
+  ): Promise<TransactionImportBudgetLine[]> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
@@ -91,20 +84,14 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
           (row.account_id && separatedNames.get(row.account_id)) || null,
       }));
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.findAttachableLines',
-          userId: user.id,
-          entityId: budgetId,
-          entityType: 'budget',
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, cause, {
+        operation: 'transactionImport.findAttachableLines',
+        entityId: budgetId,
+      });
     }
   }
 
+  /** Keyed fingerprints for the caller, one per material, same order. */
   fingerprint(materials: readonly string[]): string[] {
     return this.encryption.fingerprints(
       this.supabaseProvider.user.id,
@@ -112,6 +99,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
     );
   }
 
+  /** The subset of `fingerprints` already carried by one of the caller's Réels. */
   async findImportedFingerprints(
     fingerprints: readonly string[],
   ): Promise<ReadonlySet<string>> {
@@ -134,38 +122,30 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
       );
       return new Set(rows.map((row) => row.fingerprint));
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.findImportedFingerprints',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, cause, {
+        operation: 'transactionImport.findImportedFingerprints',
+      });
     }
   }
 
+  /**
+   * Creates every planned Réel in ONE statement: all rows or none. Throws
+   * TRANSACTION_IMPORT_CONFLICT when one of them was imported in the meantime.
+   * Free Réels take `defaultAccountId`; attached ones follow their Prévision.
+   */
   async insertAll(
     budgetId: string,
     planned: readonly PlannedImport[],
     defaultAccountId: string | null,
   ): Promise<void> {
-    if (planned.length === 0) return;
-    const user = this.supabaseProvider.user;
-
-    const encrypted = await this.encryption.prepareAmountsData(
-      planned.map((entry) => entry.amount),
-      user.id,
-      user.clientKey,
-    );
-    const rows: TransactionInsert[] = planned.map((entry, index) => ({
+    const dek = await this.encryption.ensureDekFor(this.supabaseProvider.user);
+    const rows: TransactionInsert[] = planned.map((entry) => ({
       budget_id: budgetId,
       budget_line_id: entry.budgetLineId,
-      // CA4: an attached Réel follows its Prévision's account, stores none.
+      // An attached Réel follows its Prévision's account, stores none.
       account_id: entry.budgetLineId === null ? defaultAccountId : null,
       name: entry.name,
-      amount: encrypted[index].amount,
+      amount: this.encryption.encryptAmount(entry.amount, dek),
       kind: entry.kind,
       transaction_date: toTransactionDate(entry.date),
       checked_at: entry.checkedAt,
@@ -182,25 +162,20 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
 
     const loggingContext = {
       operation: 'transactionImport.insertAll',
-      userId: user.id,
       entityId: budgetId,
-      entityType: 'budget',
       rowCount: rows.length,
-      supabaseError: error,
     };
     if (error.code === UNIQUE_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_IMPORT_CONFLICT,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.TRANSACTION_IMPORT_FAILED,
-      undefined,
+      error,
       loggingContext,
-      { cause: error },
     );
   }
 }

@@ -1,7 +1,7 @@
 import { render, renderHook } from "@testing-library/react-native";
 import * as ReactNative from "react-native";
 import { StyleSheet } from "react-native";
-import { Text } from "react-native-paper";
+import { MD3LightTheme, Text } from "react-native-paper";
 
 import { Card } from "./card";
 import { useCardSurface } from "./scheme-colors";
@@ -17,10 +17,11 @@ it("draws every card at the app radius, not Paper's 3 × roundness", async () =>
   );
 
   expect(view.getByText("Loyer")).toBeTruthy();
-  expect(
-    StyleSheet.flatten(view.getByTestId("card-container").props.style)
-      .borderRadius,
-  ).toBe(RADIUS.card);
+  expect(view.getByTestId("card-container")).toHaveStyle({
+    borderRadius: RADIUS.card,
+    backgroundColor: MD3LightTheme.colors.surface,
+    borderWidth: 0,
+  });
 });
 
 it("keeps the radius under a layout style", async () => {

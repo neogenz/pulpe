@@ -3,6 +3,7 @@ import { PaperProvider } from "react-native-paper";
 
 import DefaultAccountScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/default-account";
 import PreferencesScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences";
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   contractAssets,
   COMPTE_COURANT,
@@ -22,19 +23,6 @@ jest.mock("expo-router", () => ({
     back: () => mockRouter.back(),
     push: (path: string) => mockRouter.push(path),
   },
-}));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
@@ -70,6 +58,8 @@ jest.mock("@/core/notifications/reminder-flags", () => ({
   readWeeklyRecapEnabled: () => false,
 }));
 
+beforeAll(() => setLocale("fr"));
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockState = {
@@ -83,7 +73,7 @@ const inApp = (screen: React.ReactNode) => (
   <PaperProvider>{screen}</PaperProvider>
 );
 
-describe("« Compte par défaut » in the preferences (CA28)", () => {
+describe("« Compte par défaut » in the preferences", () => {
   it("reads « Aucun » until an account is chosen, then the account's name", async () => {
     const none = await render(inApp(<PreferencesScreen />));
     expect(none.getByText("Compte par défaut")).toBeTruthy();
@@ -112,7 +102,7 @@ describe("« Compte par défaut » in the preferences (CA28)", () => {
   });
 });
 
-describe("the choice of default account (CA28, CA34, CA35)", () => {
+describe("the choice of default account", () => {
   it("lists « Aucun », what I have, then what I owe, a debt included", async () => {
     const view = await render(inApp(<DefaultAccountScreen />));
 
@@ -134,7 +124,7 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     );
   });
 
-  it("CA28 writes the account chosen, CA34 « Aucun » as null", async () => {
+  it("writes the account chosen, « Aucun » as null", async () => {
     mockState.defaultAccountId = COMPTE_COURANT;
     const view = await render(inApp(<DefaultAccountScreen />));
 
@@ -160,7 +150,7 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     expect(view.getByText("L'enregistrement a échoué. Réessaie.")).toBeTruthy();
   });
 
-  it("CA35 reads an archived default as « Aucun »", async () => {
+  it("reads an archived default as « Aucun »", async () => {
     mockState.defaultAccountId = COMPTE_COURANT;
     mockState.assets = contractAssets([
       { archivedAt: "2026-11-02T00:00:00.000Z" },

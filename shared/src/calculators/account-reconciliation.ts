@@ -1,5 +1,5 @@
 /**
- * @fileoverview "Rapprocher mes comptes" (PUL-351): the bank balances a user
+ * @fileoverview "Rapprocher mes comptes": the bank balances a user
  * types, held against the checked balance of the loaded month. Runs under the
  * finger — the total and the verdict follow every keystroke — so the web and
  * Android clients import it from here.
@@ -22,9 +22,8 @@ import type {
   SupportedCurrency,
   Transaction,
 } from '../../schemas.js';
-import { moneyDifference } from '../money.js';
+import { CENTS_PER_UNIT, moneyDifference, toCents, toUnits } from '../money.js';
 import { movementSide } from './account-sides.js';
-import { toCents, toUnits } from './account-value.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
   movementEffect,
@@ -39,8 +38,6 @@ import {
 const ACCOUNT_AMOUNT_PATTERN = /^(-?)(\d{1,9})(?:[.,](\d{1,2}))?$/;
 // Pasted from a banking app, an overdraft often carries the typographic minus.
 const TYPOGRAPHIC_MINUS = /−/g;
-const CENTS_PER_UNIT = 100;
-
 export type AccountAmount =
   | { readonly status: 'blank' }
   | { readonly status: 'invalid' }
@@ -63,58 +60,87 @@ export function parseAccountAmount(text: string): AccountAmount {
   return { status: 'valid', cents: sign === '-' ? -magnitude : magnitude };
 }
 
-export interface AccountsSummary {
-  /** `null` until every typed amount reads, so no total is ever partial. */
+/** One of my items of « Mon patrimoine », or a free line typed for this time. */
+export type RowAccount =
+  | { readonly kind: 'asset'; readonly id: string }
+  | { readonly kind: 'free' };
+
+/** One balance typed on the first step, on the « J'ai » or the « Je dois » side. */
+export interface AccountRow {
+  readonly id: number;
+  readonly label: string;
+  readonly amountText: string;
+  readonly side: Asset['direction'];
+  readonly account: RowAccount;
+}
+
+export interface RowsSummary {
+  /** What I have minus what I owe; `null` until every typed amount reads, so no total is ever partial. */
   readonly totalCents: number | null;
-  readonly canContinue: boolean;
+  readonly haveCents: number;
+  /** A positive figure: what the « Je dois » rows add up to. */
+  readonly oweCents: number;
+  readonly hasOwe: boolean;
 }
 
 /**
  * Blank rows are skipped — an account added and left empty says nothing — but
  * one unreadable amount withholds the whole total: summing around it would
- * reconcile against a figure the user never typed.
+ * reconcile against a figure the user never typed. A phone's decimal pad has no
+ * minus key, so a « Je dois » row counts against me whatever sign was typed; a
+ * « J'ai » row keeps its own (an overdraft).
  */
-export function summarizeAccounts(
-  amountTexts: readonly string[],
-): AccountsSummary {
-  let totalCents = 0;
-  let validCount = 0;
-  for (const text of amountTexts) {
-    const amount = parseAccountAmount(text);
-    if (amount.status === 'invalid') {
-      return { totalCents: null, canContinue: false };
-    }
-    if (amount.status === 'valid') {
-      totalCents += amount.cents;
-      validCount += 1;
-    }
+export function summarizeRows(
+  rows: readonly Pick<AccountRow, 'amountText' | 'side'>[],
+): RowsSummary {
+  let haveCents = 0;
+  let oweCents = 0;
+  let hasAmount = false;
+  let isReadable = true;
+  for (const { amountText, side } of rows) {
+    const amount = parseAccountAmount(amountText);
+    if (amount.status === 'invalid') isReadable = false;
+    if (amount.status !== 'valid') continue;
+    hasAmount = true;
+    if (side === 'owe') oweCents += Math.abs(amount.cents);
+    else haveCents += amount.cents;
   }
-  return validCount === 0
-    ? { totalCents: null, canContinue: false }
-    : { totalCents, canContinue: true };
+  return {
+    totalCents: hasAmount && isReadable ? haveCents - oweCents : null,
+    haveCents,
+    oweCents,
+    hasOwe: rows.some((row) => row.side === 'owe'),
+  };
+}
+
+export interface AccountLinkPlan {
+  /** Accounts picked here that were not followed yet. */
+  readonly links: string[];
+  /** Followed accounts that no row holds any more. */
+  readonly unlinks: string[];
 }
 
 /**
- * Never a saving: the gap is money the ledger does not know about, which came
- * in or went out — it was not set aside.
+ * What finishing a reconciliation writes to « Mon patrimoine »: the accounts I
+ * finish with are the ones followed, with no balance. A free row never reaches it.
  */
-export type ReconciliationVerdict =
-  | { readonly kind: 'upToDate' }
-  | { readonly kind: 'income' | 'expense'; readonly amount: number };
+export function planAccountLinks(
+  rows: readonly Pick<AccountRow, 'account'>[],
+  followedIds: readonly string[],
+): AccountLinkPlan {
+  const picked = new Set(
+    rows.flatMap(({ account }) =>
+      account.kind === 'asset' ? [account.id] : [],
+    ),
+  );
+  return {
+    links: [...picked].filter((id) => !followedIds.includes(id)),
+    unlinks: followedIds.filter((id) => !picked.has(id)),
+  };
+}
 
-/**
- * Settled in cents on both sides, with no tolerance: one cent apart is a cent
- * the user can still see in their banking app.
- */
-export function reconciliationVerdict(
-  totalCents: number,
-  realizedBalance: number,
-): ReconciliationVerdict {
-  const gap = moneyDifference(totalCents / CENTS_PER_UNIT, realizedBalance);
-  if (gap === 0) return { kind: 'upToDate' };
-  return gap > 0
-    ? { kind: 'income', amount: gap }
-    : { kind: 'expense', amount: -gap };
+export function isEmptyPlan(plan: AccountLinkPlan): boolean {
+  return plan.links.length + plan.unlinks.length === 0;
 }
 
 export interface SeparatedDeduction {
@@ -124,7 +150,7 @@ export interface SeparatedDeduction {
   readonly value: number;
 }
 
-/** Summed in integer cents, returned in units like `reconciliationVerdict`. */
+/** Summed in integer cents, returned in units. */
 export interface BankBreakdown {
   /** « À la banque »: the typed total. */
   readonly bank: number;
@@ -140,7 +166,7 @@ export interface BankBreakdown {
 
 /**
  * The typed bank total minus the current value of each separated account whose
- * money is on the compared bank account (PUL-391). An overdrawn one is
+ * money is on the compared bank account. An overdrawn one is
  * subtracted at its negative value, so « Pour ton budget » goes up.
  */
 export function bankBreakdown(input: {
@@ -169,7 +195,7 @@ export function bankBreakdown(input: {
 
 /**
  * The unchecked separated accounts worth exactly the gap, in cents; none when
- * the gap is 0 (PUL-388): the bank balance probably still holds their money.
+ * the gap is 0: the bank balance probably still holds their money.
  */
 export function gapMatchingAccounts<
   T extends Pick<Asset, 'id' | 'latestValue'>,
@@ -185,7 +211,7 @@ export function gapMatchingAccounts<
 
 /**
  * What the bank shows for a budget account that holds separated money: its
- * value plus theirs (PUL-388), summed in cents.
+ * value plus theirs, summed in cents.
  */
 export function bankBalance(
   account: Pick<Asset, 'latestValue'>,
@@ -208,9 +234,12 @@ type FormulaTransaction = NonNullable<
 
 const MAX_POINTING_CANDIDATES = 3;
 
-interface PointingTarget {
-  readonly kind: 'transaction' | 'budgetLine';
+export type PointingSource = 'transaction' | 'budgetLine';
+
+export interface RankedPointingCandidate {
+  readonly source: PointingSource;
   readonly id: string;
+  readonly remainingGap: number;
 }
 
 /**
@@ -223,54 +252,23 @@ function effectAfterPointing(
   budgetLines: readonly FormulaLines[number][],
   transactions: readonly (FormulaTransaction & { readonly id: string })[],
   balanceBefore: number,
-  target: PointingTarget,
+  target: Pick<RankedPointingCandidate, 'source' | 'id'>,
 ): number {
   const checkedAt = new Date(0).toISOString();
   const after = BudgetFormulas.calculateRealizedBalance(
     budgetLines.map((line) =>
-      target.kind === 'budgetLine' && line.id === target.id
+      target.source === 'budgetLine' && line.id === target.id
         ? { ...line, checkedAt }
         : line,
     ),
     transactions.map((t) =>
-      target.kind === 'transaction' && t.id === target.id
+      target.source === 'transaction' && t.id === target.id
         ? { ...t, checkedAt }
         : t,
     ),
   );
   // Each balance is rounded to the cent first, then subtracted: the Swift twin does the same.
   return moneyDifference(after, balanceBefore);
-}
-
-interface Effect {
-  readonly effect: number;
-}
-
-/**
- * Keeps the items that leave the gap nearer zero, even past it: 4 600.00 for a
- * 4 570.48 gap leaves 29.52. Closest to settling first (stable
- * on ties), at most three.
- */
-function rankByRemainingGap<T extends Effect>(
-  gap: number,
-  entries: readonly T[],
-): (T & { readonly remainingGap: number })[] {
-  return entries
-    .map((entry) => ({
-      ...entry,
-      remainingGap: moneyDifference(gap, entry.effect),
-    }))
-    .filter(({ remainingGap }) => Math.abs(remainingGap) < Math.abs(gap))
-    .sort((a, b) => Math.abs(a.remainingGap) - Math.abs(b.remainingGap))
-    .slice(0, MAX_POINTING_CANDIDATES);
-}
-
-export type PointingSource = 'transaction' | 'budgetLine';
-
-export interface RankedPointingCandidate {
-  readonly source: PointingSource;
-  readonly id: string;
-  readonly remainingGap: number;
 }
 
 export interface SeparatedCandidates {
@@ -296,13 +294,13 @@ type CandidateTransaction = FormulaTransaction & {
 /**
  * The items not pointed yet that most likely explain the gap: each one,
  * pointed alone, brings the pointed balance nearer the accounts total. An
- * adjustment written instead would count them twice once they are pointed. Two sources of the month only: unchecked budget lines, then
- * unchecked movements; closest to settling first (ties keep that source
- * order), at most three. The budget side offers only the month; a chosen
- * separated account's earlier unchecked movements may be passed in
- * `separated` (PUL-388).
+ * adjustment written instead would count them twice once they are pointed.
+ * Two sources of the month only: unchecked budget lines, then unchecked
+ * movements; closest to settling first (ties keep that source order), at most
+ * three. The budget side offers only the month; a chosen separated account's
+ * earlier unchecked movements may be passed in `separated`.
  *
- * With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
+ * With `separated`, Pulpe's side also holds the chosen accounts'
  * values: an item's effect adds what pointing it moves on them, and their own
  * unchecked movements are offered after the budget's. A movement of an
  * account not chosen is never offered.
@@ -330,7 +328,7 @@ export function rankedPointingCandidates(
         id: line.id,
         effect: withValueMove(
           effectAfterPointing(budgetLines, transactions, balanceBefore, {
-            kind: 'budgetLine',
+            source: 'budgetLine',
             id: line.id,
           }),
           chosen?.lineMove(line) ?? 0,
@@ -343,7 +341,7 @@ export function rankedPointingCandidates(
         id: transaction.id,
         effect: withValueMove(
           effectAfterPointing(budgetLines, transactions, balanceBefore, {
-            kind: 'transaction',
+            source: 'transaction',
             id: transaction.id,
           }),
           chosen?.transactionMove(transaction) ?? 0,
@@ -362,9 +360,16 @@ export function rankedPointingCandidates(
       effect: toUnits(chosen?.transactionMove(transaction) ?? 0),
     })),
   ];
-  return rankByRemainingGap(gap, entries).map(
-    ({ source, id, remainingGap }) => ({ source, id, remainingGap }),
-  );
+  // An item may take the gap past zero: 4 600.00 for a 4 570.48 gap leaves 29.52.
+  return entries
+    .map(({ source, id, effect }) => ({
+      source,
+      id,
+      remainingGap: moneyDifference(gap, effect),
+    }))
+    .filter(({ remainingGap }) => Math.abs(remainingGap) < Math.abs(gap))
+    .sort((a, b) => Math.abs(a.remainingGap) - Math.abs(b.remainingGap))
+    .slice(0, MAX_POINTING_CANDIDATES);
 }
 
 function selectChosenMovements(

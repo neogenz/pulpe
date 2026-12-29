@@ -75,8 +75,8 @@ extension ReconcileCompareStepView {
         }
     }
 
-    /// The gap is worth exactly a separated account I did not choose: its money may still be in the bank balance
-    /// (PUL-388). One card per account; « Oui, le retirer » chooses it like « Choisir » does.
+    /// The gap is worth exactly a separated account I did not choose: its money may still be in the bank balance.
+    /// One card per account; « Oui, le retirer » chooses it like « Choisir » does.
     @ViewBuilder
     func gapMatchCards(_ matches: [Asset]) -> some View {
         ForEach(matches) { account in

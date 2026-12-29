@@ -59,55 +59,14 @@ struct WidgetDataCache: Codable, Sendable {
     let lastUpdated: Date
     /// User's active currency. Defaults to `.chf` when an older cache (pre-multi-currency)
     /// is decoded — prevents a force-upgrade flash for existing users.
-    let currency: SupportedCurrency
+    var currency: SupportedCurrency = .chf
     /// PayDay used to resolve `currentMonth`'s period at sync time. `nil` means calendar-month
     /// budgeting, or an older cache that predates this field (decoded via `decodeIfPresent`).
-    let payDayOfMonth: Int?
+    var payDayOfMonth: Int?
     /// The first prévisions and movements of the current month still to point, in the app's order.
-    var toPoint: [WidgetToPointItem]
+    var toPoint: [WidgetToPointItem] = []
     /// Everything left to point this month, the part the list does not show included.
-    var toPointCount: Int
-
-    init(
-        currentMonth: BudgetWidgetData?,
-        upcomingMonths: [BudgetWidgetData],
-        lastUpdated: Date,
-        currency: SupportedCurrency = .chf,
-        payDayOfMonth: Int? = nil,
-        toPoint: [WidgetToPointItem] = [],
-        toPointCount: Int = 0
-    ) {
-        self.currentMonth = currentMonth
-        self.upcomingMonths = upcomingMonths
-        self.lastUpdated = lastUpdated
-        self.currency = currency
-        self.payDayOfMonth = payDayOfMonth
-        self.toPoint = toPoint
-        self.toPointCount = toPointCount
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.currentMonth = try container.decodeIfPresent(BudgetWidgetData.self, forKey: .currentMonth)
-        // A cache from before the rolling 12 months carried the calendar year under another key:
-        // empty until the next sync rewrites it.
-        self.upcomingMonths = try container.decodeIfPresent([BudgetWidgetData].self, forKey: .upcomingMonths) ?? []
-        self.lastUpdated = try container.decode(Date.self, forKey: .lastUpdated)
-        // Older caches (v1) pre-date multi-currency; default to CHF instead of failing decode.
-        self.currency = try container.decodeIfPresent(SupportedCurrency.self, forKey: .currency) ?? .chf
-        // Older caches pre-date payDay tracking; nil falls back to calendar-month budgeting.
-        self.payDayOfMonth = try container.decodeIfPresent(Int.self, forKey: .payDayOfMonth)
-        self.toPoint = try container.decodeIfPresent([WidgetToPointItem].self, forKey: .toPoint) ?? []
-        self.toPointCount = try container.decodeIfPresent(Int.self, forKey: .toPointCount) ?? 0
-    }
-
-    static var empty: WidgetDataCache {
-        WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date())
-    }
-
-    var isStale: Bool {
-        Date().timeIntervalSince(lastUpdated) > 3600
-    }
+    var toPointCount = 0
 
     /// Whether `currentMonth`'s month/year still matches today's payDay-aware period.
     /// A cache with no `currentMonth` never matches — nothing to serve.
@@ -131,5 +90,22 @@ struct WidgetDataCache: Codable, Sendable {
         updated.toPoint[index].isChecked = isChecked
         updated.toPointCount = max(0, toPointCount + (isChecked ? -1 : 1))
         return updated
+    }
+}
+
+extension WidgetDataCache {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.currentMonth = try container.decodeIfPresent(BudgetWidgetData.self, forKey: .currentMonth)
+        // A cache from before the rolling 12 months carried the calendar year under another key:
+        // empty until the next sync rewrites it.
+        self.upcomingMonths = try container.decodeIfPresent([BudgetWidgetData].self, forKey: .upcomingMonths) ?? []
+        self.lastUpdated = try container.decode(Date.self, forKey: .lastUpdated)
+        // Older caches (v1) pre-date multi-currency; default to CHF instead of failing decode.
+        self.currency = try container.decodeIfPresent(SupportedCurrency.self, forKey: .currency) ?? .chf
+        // Older caches pre-date payDay tracking; nil falls back to calendar-month budgeting.
+        self.payDayOfMonth = try container.decodeIfPresent(Int.self, forKey: .payDayOfMonth)
+        self.toPoint = try container.decodeIfPresent([WidgetToPointItem].self, forKey: .toPoint) ?? []
+        self.toPointCount = try container.decodeIfPresent(Int.self, forKey: .toPointCount) ?? 0
     }
 }

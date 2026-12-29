@@ -2,12 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-private let resetPasswordTestContext = PasswordRecoveryContext(
-    userId: "user-1",
-    email: "test@example.com",
-    firstName: nil,
-    hasVaultCodeConfigured: true
-)
+private let resetPasswordTestEmail = "test@example.com"
 
 @MainActor
 struct ResetPasswordFlowViewModelTests {
@@ -57,7 +52,7 @@ struct ResetPasswordFlowViewModelTests {
 
         let viewModel = ResetPasswordFlowViewModel(
             dependencies: ResetPasswordDependencies(
-                beginPasswordRecovery: { _ in resetPasswordTestContext },
+                beginPasswordRecovery: { _ in resetPasswordTestEmail },
                 updatePassword: { _ in updateCallCount.increment() }
             )
         )
@@ -79,7 +74,7 @@ struct ResetPasswordFlowViewModelTests {
         // Given
         let viewModel = ResetPasswordFlowViewModel(
             dependencies: ResetPasswordDependencies(
-                beginPasswordRecovery: { _ in resetPasswordTestContext },
+                beginPasswordRecovery: { _ in resetPasswordTestEmail },
                 updatePassword: { _ in Issue.record("updatePassword should not be called") }
             )
         )
@@ -116,7 +111,7 @@ struct ResetPasswordFlowViewModelTests {
         // Given
         let viewModel = ResetPasswordFlowViewModel(
             dependencies: ResetPasswordDependencies(
-                beginPasswordRecovery: { _ in resetPasswordTestContext },
+                beginPasswordRecovery: { _ in resetPasswordTestEmail },
                 updatePassword: { _ in throw APIError.networkError(URLError(.notConnectedToInternet)) }
             )
         )
@@ -137,7 +132,7 @@ struct ResetPasswordFlowViewModelTests {
         // Given
         let viewModel = ResetPasswordFlowViewModel(
             dependencies: ResetPasswordDependencies(
-                beginPasswordRecovery: { _ in resetPasswordTestContext },
+                beginPasswordRecovery: { _ in resetPasswordTestEmail },
                 updatePassword: { _ in throw APIError.rateLimited }
             )
         )
@@ -214,7 +209,7 @@ struct ResetPasswordFlowViewModelTests {
     private func makeViewModel() -> ResetPasswordFlowViewModel {
         return ResetPasswordFlowViewModel(
             dependencies: ResetPasswordDependencies(
-                beginPasswordRecovery: { _ in resetPasswordTestContext },
+                beginPasswordRecovery: { _ in resetPasswordTestEmail },
                 updatePassword: { _ in }
             )
         )

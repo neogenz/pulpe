@@ -1,8 +1,2 @@
--- Add checked_at column to budget_line table
--- This allows users to mark budget lines as completed/realized
-
-ALTER TABLE public.budget_line
-ADD COLUMN checked_at TIMESTAMP WITH TIME ZONE;
-
-COMMENT ON COLUMN public.budget_line.checked_at IS
-'Timestamp when the budget line was marked as completed by the user. NULL means not yet completed.';
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20251230105805_add_checked_at_to_budget_line.sql
+SELECT 1;

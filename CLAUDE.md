@@ -12,12 +12,13 @@ pnpm dev:android              # Expo on a device — needs JAVA_HOME=jdk17 + AND
 pnpm test                     # Unit tests           (pnpm test:e2e → Playwright)
 
 # Quality — run from the root (backend-nest and android define their own `quality`)
-pnpm quality                  # turbo quality + format:check:automation + test:ci-security + test:public-surface + test:lexicon
-                              # lefthook runs it pre-commit, but scoped `--filter="...[HEAD^]"` and SKIPPED on merge/rebase
-                              # Angular templates (strictTemplates) are only checked by `ng build` → dedicated CI job
+pnpm quality                  # turbo quality + quality:automation (formatting and every test of .github/scripts)
+                              # lefthook pre-commit: turbo quality --filter="...[HEAD]" + the public-surface and lexicon tests,
+                              # quality:automation if .github/** is staged, swiftlint --strict on staged Swift; SKIPPED on merge/rebase
+                              # Angular templates (strictTemplates) are only checked by `ng build` → CI job `workspace`, step « Build all projects »
 
 # Single test file — `pnpm test -- <path>` does NOT filter
-cd frontend && pnpm exec ng test --include "**/foo.spec.ts"
+cd frontend && pnpm test --include "**/foo.spec.ts"
 cd backend-nest && bun test path/to/file.spec.ts
 
 # Local Supabase — the project lives in backend-nest/, not at the root
@@ -40,6 +41,7 @@ Product-facing copy is French. Code and docs are English.
 
 - `budget_line` (table; `budgetLines` on the wire) → "prévisions" | `fixed` → "Chaque mois" (web : "Mensuel") | `one_off` → "Une fois" (web : "Ponctuel")
 - `transaction` has no single word but three scopes: "Réel" for the aggregate facing "Prévu"; "Mouvements" for a collection; the nature ("dépense", "revenu", "épargne") or a verb for a single object. The word "transaction" itself never shows on screen — `pnpm test:lexicon` enforces it.
+- `asset` (table, `feature/net-worth/`) → "compte", on the page "Patrimoine". In code, `account` means an `asset` too (`pattern/account-picker/`, `account-sides.ts`), except in the mobile `account` features (`ios/Pulpe/Features/Account/`), sign-in and account deletion: there it is the user's own account
 - `income` → "Revenu" | `expense` → "Dépense" | `saving` → "Épargne"
 - `checked` → "Pointé" | `unchecked` → "À pointer"
 - Labels: "Disponible à dépenser", "Épargne prévue", "Fréquence"

@@ -37,7 +37,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
     t: (key: string, options?: object) =>
-      key === "budgets.postpone.nextMonth"
+      /nextMonth|pairDescription/.test(key)
         ? `${key} ${JSON.stringify(options)}`
         : key,
   }),
@@ -271,6 +271,9 @@ it("keeps both scopes of a linked savings deletion explicit", async () => {
     savingsWithdrawalGroupId: "withdrawal-1",
   });
   await act(() => ref.current?.confirmDelete());
+  expect(
+    view.getByText(/"incomeMonth":"juillet","repaymentMonth":"août"/),
+  ).toBeTruthy();
   await fireEvent.press(view.getByText("budgets.actions.line.keepIncome"));
   expect(mockDeletePair.mock.calls[0][0]).toEqual({
     groupId: "withdrawal-1",

@@ -1,4 +1,4 @@
--- PUL-25 import ledger (20261012130000). An imported operation stays imported
+-- Import ledger. An imported operation stays imported
 -- after its Réel is deleted or postponed; deleting the budget that holds its
 -- ledger row releases it. The API reads its own rows and never writes them.
 -- Wraps in a transaction and rolls back at the end so DB state is unaffected.

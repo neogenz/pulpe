@@ -3,7 +3,6 @@ import { ApiClient } from '@core/api/api-client';
 import {
   type TransactionImportDecision,
   type TransactionImportPreview,
-  type TransactionImportResponse,
   transactionImportConfirmRequestSchema,
   transactionImportPreviewResponseSchema,
   transactionImportRequestSchema,
@@ -16,7 +15,7 @@ const PREVIEW_PATH = '/transaction-imports/preview';
 const IMPORT_PATH = '/transaction-imports';
 
 /**
- * PUL-25 — the bank statement travels as the raw file both times: the server
+ * The bank statement travels as the raw file both times: the server
  * re-parses it on confirmation, so what gets written is what it recognised.
  */
 @Service({ autoProvided: false })
@@ -42,7 +41,7 @@ export class TransactionImportApi {
     budgetId: string,
     file: File,
     decisions: readonly TransactionImportDecision[],
-  ): Observable<TransactionImportResponse> {
+  ) {
     return defer(() =>
       this.#api.postFormData$(
         IMPORT_PATH,

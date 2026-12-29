@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -13,7 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ANALYTICS_EVENTS,
@@ -21,8 +15,8 @@ import {
   type SuggestionCategory,
 } from 'pulpe-shared';
 
-import { AnalyticsService } from '@core/analytics';
-import { ApiError } from '@core/api/api-error';
+import { PostHogService } from '@core/analytics';
+import { isApiError } from '@core/api/api-error';
 import { SuggestionApi } from '@core/suggestion/suggestion-api';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
@@ -112,7 +106,7 @@ const MAX_MESSAGE_CODE_POINTS = 2000;
           (click)="close()"
           data-testid="cancel-button"
         >
-          {{ 'suggestion.cancel' | transloco }}
+          {{ 'common.cancel' | transloco }}
         </button>
         <pulpe-loading-button
           [loading]="isSubmitting()"
@@ -127,13 +121,12 @@ const MAX_MESSAGE_CODE_POINTS = 2000;
       </mat-dialog-actions>
     </form>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuggestionDialog {
   readonly #dialogRef = inject(MatDialogRef<SuggestionDialog>);
   readonly #api = inject(SuggestionApi);
-  readonly #analytics = inject(AnalyticsService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #postHog = inject(PostHogService);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #screen = inject<SuggestionDialogData>(MAT_DIALOG_DATA).screen;
 
@@ -199,20 +192,18 @@ export class SuggestionDialog {
       return;
     }
 
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       category ? { category } : {},
     );
     this.#dialogRef.close();
-    this.#snackBar.open(
-      this.#transloco.translate('suggestion.sent'),
-      this.#transloco.translate('common.close'),
-      { duration: 6000 },
-    );
+    this.#toasts.show(this.#transloco.translate('suggestion.sent'), {
+      duration: 6000,
+    });
   }
 
   #errorKey(error: unknown): string {
-    if (!(error instanceof ApiError)) return 'suggestion.error';
+    if (!isApiError(error)) return 'suggestion.error';
     if (error.code === API_ERROR_CODES.SUGGESTION_DAILY_LIMIT) {
       return 'suggestion.limit';
     }

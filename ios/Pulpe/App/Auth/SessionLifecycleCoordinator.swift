@@ -30,7 +30,7 @@ final class SessionLifecycleCoordinator {
     private let clientKeyManager: ClientKeyManager
     private let nowProvider: () -> Date
 
-    /// Upper bound on the foreground biometric unlock (PUL-279). Injectable so tests can
+    /// Upper bound on the foreground biometric unlock. Injectable so tests can
     /// shrink it; production uses `AppConfiguration.foregroundUnlockTimeout`.
     private let foregroundUnlockTimeout: Duration
 
@@ -71,7 +71,7 @@ final class SessionLifecycleCoordinator {
     }
 
     /// Consumes the background timestamp without attempting an unlock, for a resume that
-    /// routes elsewhere before reaching `handleEnterForeground` (PUL-337, maintenance).
+    /// routes elsewhere before reaching `handleEnterForeground` (maintenance).
     /// Leaving it set would re-lock on the next `.inactive` → `.active` bounce, which never
     /// calls `handleEnterBackground` and so never refreshes the date.
     func clearBackgroundDate() {
@@ -84,7 +84,7 @@ final class SessionLifecycleCoordinator {
     /// clears client key cache, and attempts biometric unlock.
     /// Returns a result for AppState to map into state transitions.
     ///
-    /// The biometric unlock is bounded by `foregroundUnlockTimeout` (PUL-279): a hung
+    /// The biometric unlock is bounded by `foregroundUnlockTimeout`: a hung
     /// Face ID prompt or stalled validation routes to PIN entry instead of leaving the
     /// privacy shield frozen. The financial content stays masked either way.
     func handleEnterForeground(authState: AppState.AuthStatus) async -> ForegroundResult {
@@ -127,7 +127,7 @@ final class SessionLifecycleCoordinator {
         }
     }
 
-    // MARK: - Bounded Biometric Unlock (PUL-279)
+    // MARK: - Bounded Biometric Unlock
 
     private enum ForegroundUnlockOutcome: Sendable {
         case success
@@ -182,7 +182,7 @@ final class SessionLifecycleCoordinator {
     // MARK: - Private
 
     /// Internal rather than private so `AppState` can probe maintenance before the unlock
-    /// attempt (PUL-337) using the same predicate the unlock itself applies.
+    /// attempt using the same predicate the unlock itself applies.
     func backgroundLockApplies(authState: AppState.AuthStatus) -> Bool {
         guard let bgDate = backgroundDate else {
             authDebug("AUTH_BG_CHECK", "no backgroundDate, skip lock")

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { addMonths } from 'pulpe-shared';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { checkingDays } from './checking-days';
-import type { BudgetLineDecrypted } from './budget.entity';
 import type { HistoryMonth } from './drift-history';
 
 const line = {
@@ -9,21 +10,25 @@ const line = {
   kind: 'expense',
   recurrence: 'fixed',
   templateLineId: null,
-} as BudgetLineDecrypted;
+} as BudgetLine;
 const period = { month: 8, year: 2026 };
 const months = (count: number, day = 5): HistoryMonth[] =>
-  Array.from({ length: count }, (_, i) => ({
-    month: 7 - i,
-    year: 2026,
-    transactions: [],
-    budgetLines: [
-      {
-        ...line,
-        amount: 1000,
-        checkedAt: `2026-0${7 - i}-${String(day).padStart(2, '0')}T12:00:00Z`,
-      },
-    ],
-  }));
+  Array.from({ length: count }, (_, i) => {
+    const { month, year } = addMonths(period, -1 - i);
+    const checkedOn = [year, month, day].map((n) => String(n).padStart(2, '0'));
+    return {
+      month,
+      year,
+      transactions: [],
+      budgetLines: [
+        {
+          ...line,
+          amount: 1000,
+          checkedAt: `${checkedOn.join('-')}T12:00:00Z`,
+        },
+      ],
+    };
+  });
 
 describe('checkingDays', () => {
   it.each([0, 1, 2])('keeps the fallback with %i months', (count) => {
@@ -40,6 +45,10 @@ describe('checkingDays', () => {
         amount: 1,
         checkedAt: null,
       });
+    expect(checkingDays([line], history, period, 1)).toEqual({ rent: 5 });
+  });
+  it('reads the last 12 months only, so an old habit fades out', () => {
+    const history = [...months(12, 5), ...months(25, 20).slice(12)];
     expect(checkingDays([line], history, period, 1)).toEqual({ rent: 5 });
   });
   it('does not infer habits for ambiguous current names or one-off items', () => {

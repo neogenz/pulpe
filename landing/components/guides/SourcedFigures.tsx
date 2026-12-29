@@ -21,7 +21,7 @@ export function SourcedFigures({ figures, source }: SourcedFiguresProps) {
         {figures.map((figure) => (
           <div key={figure.label}>
             <dt>{figure.label}</dt>
-            <dd className="tabular-nums">
+            <dd>
               {figure.value}
               {figure.change ? (
                 <span className="guide-figures-change">{figure.change}</span>

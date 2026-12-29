@@ -199,7 +199,7 @@ describe("« Déjà sur mon compte » on an edit", () => {
   });
 });
 
-describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
+describe("a movement on a separated account", () => {
   const salary6000 = {
     id: "salaire",
     name: "Salaire",
@@ -233,7 +233,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
       .requireActual("@/core/i18n/i18n")
       .translateForLocale("fr", key, options);
 
-  it("CA24 lowers the disponible for an account of the budget, with no account line", () => {
+  it("lowers the disponible for an account of the budget, with no account line", () => {
     const impact = courses(COMPTE_COURANT);
 
     expect(impact).toMatchObject({
@@ -250,7 +250,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     });
   });
 
-  it("CA24 keeps the disponible and names the separated account that moves", () => {
+  it("keeps the disponible and names the separated account that moves", () => {
     const impact = courses(DUPONT);
     const block = movementImpactContent(t, impact, undefined, "CHF", "expense");
 
@@ -273,7 +273,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     expect(courses(COMPTE_COURANT)).toMatchObject({ accounts: [] });
   });
 
-  it("CA25 waits for the check: « Une fois pointée : », « pointé » for an income", () => {
+  it("waits for the check: « Une fois pointée : », « pointé » for an income", () => {
     const pending = courses(DUPONT, false);
     const pendingBlock = movementImpactContent(
       t,
@@ -300,7 +300,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     ).toBe("Une fois pointé :");
   });
 
-  it("CA26 goes below zero without blocking, and reads a debt as what is left owed", () => {
+  it("goes below zero without blocking, and reads a debt as what is left owed", () => {
     const [courant, dupont] = separatedAccounts();
     const charpente = impactOf({
       lines: [salary6000],
@@ -356,7 +356,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     ]);
   });
 
-  it("CA27 moving « Menuisier » out of Chantier Dupont says both sides, and nothing else changes nothing", () => {
+  it("moving « Menuisier » out of Chantier Dupont says both sides, and nothing else changes nothing", () => {
     const menuisier = {
       id: "menuisier",
       kind: "expense",
@@ -413,7 +413,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     ).toBeNull();
   });
 
-  it("CA28 hides the figures and keeps the names with the amounts hidden", () => {
+  it("hides the figures and keeps the names with the amounts hidden", () => {
     const block = movementImpactContent(
       t,
       courses(DUPONT),
@@ -436,7 +436,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     areAmountsHidden.mockReturnValue(false);
   });
 
-  it("CA29 says the surplus of a separated prévision leaves its account", () => {
+  it("says the surplus of a separated prévision leaves its account", () => {
     const carreleur = {
       id: "carreleur",
       name: "Carreleur",
@@ -477,7 +477,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
   });
 });
 
-describe("a free movement with a counterpart (PUL-396)", () => {
+describe("a free movement with a counterpart", () => {
   const salary6000 = {
     id: "salaire",
     name: "Salaire",
@@ -527,7 +527,7 @@ describe("a free movement with a counterpart (PUL-396)", () => {
     ]);
   });
 
-  // Without a counterpart only the disponible says it: no account line (CA24).
+  // Without a counterpart only the disponible says it: no account line.
   it("names no account without a counterpart", () => {
     const impact = saving(null);
 

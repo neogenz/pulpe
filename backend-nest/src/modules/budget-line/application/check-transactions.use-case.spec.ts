@@ -1,23 +1,23 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { CheckTransactionsUseCase } from './check-transactions.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLineCheckedTransaction } from '../domain/budget-line.entity';
+import type { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockTransactions: BudgetLineCheckedTransaction[] = [
+const mockTransactions: Omit<Transaction, 'tagIds'>[] = [
   {
     id: 'transaction-1',
     budgetId: 'budget-1',
     budgetLineId: 'line-1',
     name: 'Courses',
     amount: 75,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
+    accountId: null,
+    assetId: null,
+    sourceSavingsGoalId: null,
+    sourceSavingsGoalName: null,
     kind: 'expense',
     transactionDate: '2026-01-01',
     checkedAt: '2026-01-01T00:00:00.000Z',
@@ -26,56 +26,30 @@ const mockTransactions: BudgetLineCheckedTransaction[] = [
   },
 ];
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
+
+function build() {
+  const callOrder: string[] = [];
+  const mockRepo = {
+    validateAccess: mock().mockImplementation(async () => {
+      callOrder.push('validateAccess');
+    }),
+    checkUncheckedTransactionsRpc: mock().mockImplementation(async () => {
+      callOrder.push('checkUncheckedTransactionsRpc');
+      return mockTransactions;
+    }),
+  };
+  const useCase = new CheckTransactionsUseCase(
+    mockRepo as unknown as SupabaseBudgetLineRepository,
+    createMockPinoLogger(),
+  );
+  return { callOrder, mockRepo, useCase };
+}
 
 describe('CheckTransactionsUseCase', () => {
-  let useCase: CheckTransactionsUseCase;
-  let mockRepo: {
-    validateAccess: ReturnType<typeof jest.fn>;
-    checkUncheckedTransactionsRpc: ReturnType<typeof jest.fn>;
-  };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
-  let callOrder: string[];
-
-  beforeEach(async () => {
-    callOrder = [];
-    mockRepo = {
-      validateAccess: jest.fn().mockImplementation(async () => {
-        callOrder.push('validateAccess');
-      }),
-      checkUncheckedTransactionsRpc: jest.fn().mockImplementation(async () => {
-        callOrder.push('checkUncheckedTransactionsRpc');
-        return mockTransactions;
-      }),
-    };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        CheckTransactionsUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
-        {
-          provide: `INFO_LOGGER:${CheckTransactionsUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(CheckTransactionsUseCase);
-  });
-
   it('should validate access before checking transactions via rpc', async () => {
+    const { callOrder, mockRepo, useCase } = build();
+
     const result = await useCase.execute('line-1', mockUser);
 
     expect(result).toEqual(mockTransactions);
@@ -84,10 +58,10 @@ describe('CheckTransactionsUseCase', () => {
       'validateAccess',
       'checkUncheckedTransactionsRpc',
     ]);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should not call rpc when access validation fails', async () => {
+    const { mockRepo, useCase } = build();
     mockRepo.validateAccess.mockRejectedValueOnce(new Error('Access denied'));
 
     await expect(useCase.execute('line-1', mockUser)).rejects.toThrow(
@@ -95,6 +69,5 @@ describe('CheckTransactionsUseCase', () => {
     );
 
     expect(mockRepo.checkUncheckedTransactionsRpc).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 });

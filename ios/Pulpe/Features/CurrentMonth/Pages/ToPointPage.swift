@@ -204,7 +204,7 @@ struct ToPointPage: View {
         )
     }
 
-    /// One group per separated account, under the others (CA30): pointing moves the account only.
+    /// One group per separated account, under the others: pointing moves the account only.
     private var separatedGroups: [SeparatedGroup] {
         store.separatedSections.compactMap { section in
             let movements = section.transactions
@@ -299,8 +299,8 @@ struct ToPointPage: View {
             if wasPointed {
                 pointedHere.remove(id)
                 switch item {
-                case .transaction(let transaction, _): _ = await store.toggleTransaction(transaction)
-                case .budgetLine(let line, _): _ = await store.toggleBudgetLine(line)
+                case .transaction(let transaction): _ = await store.toggleTransaction(transaction)
+                case .budgetLine(let line): _ = await store.toggleBudgetLine(line)
                 }
             } else {
                 // Kept before the store flips it optimistically, or the row leaves and comes back.

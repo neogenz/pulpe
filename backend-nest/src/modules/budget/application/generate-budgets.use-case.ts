@@ -1,29 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetGenerate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '../domain/ports/budget-recalculation.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { Budget } from '../domain/budget.entity';
 
 @Injectable()
 export class GenerateBudgetsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(GenerateBudgetsUseCase.name)
+    private readonly repo: SupabaseBudgetRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(GenerateBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -59,16 +50,7 @@ export class GenerateBudgetsUseCase {
       createdBudgetIds = generated.createdBudgetIds;
       skippedMonths = generated.skippedMonths;
 
-      // Each ending balance depends only on its own budget (the rollover is
-      // derived at read time), so the recalculations are independent. Wait for
-      // all of them before failing, so the rollback never races a write.
-      const recalculations = await Promise.allSettled(
-        createdBudgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-      const failed = recalculations.find((r) => r.status === 'rejected');
-      if (failed) throw failed.reason;
+      await this.budgetRecalculation.recalculate(createdBudgetIds);
     } catch (error) {
       if (createdBudgetIds.length === 0) {
         createdBudgetIds = this.createdBudgetIdsFrom(error);
@@ -78,36 +60,20 @@ export class GenerateBudgetsUseCase {
         user.id,
         error,
       );
-      try {
-        await this.cacheService.invalidateForUser(user.id);
-      } catch (cacheError) {
-        this.logger.warn(
-          {
-            userId: user.id,
-            err: cacheError,
-            originalErrMessage:
-              error instanceof Error ? error.message : String(error),
-            operation: 'budget.generate.cache-invalidation.failed',
-          },
-          'Cache invalidation failed after budget generation rollback',
-        );
-      }
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
         undefined,
         {
           operation: 'generateBudgets',
-          userId: user.id,
           ...(orphanedBudgetIds.length > 0 ? { orphanedBudgetIds } : {}),
         },
         { cause: error },
       );
     }
 
-    await this.cacheService.invalidateForUser(user.id);
-
-    const createdBudgets = await Promise.all(
-      createdBudgetIds.map((id) => this.repo.fetchBudgetById(id, user.id)),
+    const stored = await this.repo.fetchBudgets({ ids: createdBudgetIds });
+    const createdBudgets = createdBudgetIds.flatMap(
+      (id) => stored.find((budget) => budget.id === id) ?? [],
     );
 
     this.logger.info(

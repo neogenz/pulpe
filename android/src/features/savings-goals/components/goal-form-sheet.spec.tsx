@@ -37,10 +37,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
       params === undefined ? key : `${key}:${JSON.stringify(params)}`,
   }),
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 jest.mock("@/core/ui/amount-field", () => {
   const { Pressable } = jest.requireActual("react-native");
   return {

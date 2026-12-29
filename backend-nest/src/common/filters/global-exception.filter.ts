@@ -20,42 +20,24 @@ import {
   toLogPath,
 } from '@common/utils/log-anonymization';
 
-interface ErrorContext {
+const MAX_LOGGED_CAUSES = 5;
+
+interface RequestContext {
   readonly requestId?: string;
   readonly userId?: string;
   readonly userAgent?: string;
   readonly ip?: string;
 }
 
-interface ErrorData {
+interface PublicError {
   readonly status: number;
   readonly message: string;
   readonly error: string;
   readonly code: string;
-  readonly originalError?: Error;
-  readonly stack?: string;
   readonly details?: Record<string, unknown>;
-  readonly loggingContext?: Record<string, unknown>;
 }
 
-interface ErrorResponse {
-  readonly success: false;
-  readonly statusCode: number;
-  readonly timestamp: string;
-  readonly path: string;
-  readonly method: string;
-  readonly message: string;
-  readonly error: string;
-  readonly code: string;
-  readonly context?: ErrorContext;
-  readonly details?: Record<string, unknown>;
-  stack?: string;
-}
-
-/**
- * Global exception filter that standardizes error responses and logging
- * Handles Zod validation, HTTP exceptions, and unexpected errors
- */
+/** Every exception leaves the API in one shape and is logged here, once (ADR-0005). */
 @Injectable()
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -64,314 +46,172 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     private readonly logger: PinoLogger,
   ) {}
 
-  /**
-   * Catches all exceptions and returns standardized error responses
-   */
   catch(exception: unknown, host: ArgumentsHost): void {
-    const ctx = host.switchToHttp();
-    const request = ctx.getRequest<Request>();
-    const response = ctx.getResponse<Response>();
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const context = toRequestContext(request);
+    const error = toPublicError(exception);
 
-    const context = this.extractRequestContext(request);
-    const errorData = this.processException(exception);
+    this.#log(exception, error, request, context);
 
-    this.logException(errorData, request, context);
-
-    const sanitizedContext = this.sanitizeContext(context);
-    const errorResponse = this.buildErrorResponse(
-      errorData,
-      request,
-      sanitizedContext,
-    );
-
-    response.status(errorData.status).json(errorResponse);
+    const { requestId, userId } = context;
+    const stack =
+      isDevelopment() && exception instanceof Error && exception.stack;
+    http
+      .getResponse<Response>()
+      .status(error.status)
+      .json({
+        success: false,
+        statusCode: error.status,
+        timestamp: new Date().toISOString(),
+        path: toLogPath(request.url) ?? '',
+        method: request.method,
+        message: error.message,
+        error: error.error,
+        code: error.code,
+        context: isDevelopment() ? context : { requestId, userId },
+        ...(error.details && { details: error.details }),
+        ...(stack && { stack }),
+      });
   }
 
-  /**
-   * Extracts context information from HTTP request
-   */
-  private extractRequestContext(request: Request): ErrorContext {
-    const headers = request?.headers || {};
-    return {
-      requestId: this.extractHeaderValue(headers['x-request-id']),
-      userId: (request as Request & { user?: { id: string } })?.user?.id,
-      userAgent: this.extractHeaderValue(headers['user-agent']),
-      ip: request?.ip || request?.connection?.remoteAddress,
-    };
-  }
-
-  /**
-   * Safely extracts a single string value from a header that can be string or string[]
-   */
-  private extractHeaderValue(
-    headerValue: string | string[] | undefined,
-  ): string | undefined {
-    if (!headerValue) {
-      return undefined;
-    }
-    if (Array.isArray(headerValue)) {
-      return headerValue[0] || undefined;
-    }
-    return headerValue;
-  }
-
-  /**
-   * Processes any exception and returns structured error data
-   */
-  private processException(exception: unknown): ErrorData {
-    // BusinessException is now the priority case and the richest
-    if (exception instanceof BusinessException) {
-      return this.handleBusinessException(exception);
-    }
-    if (exception instanceof ZodValidationException) {
-      return this.handleZodValidation(exception);
-    }
-    if (exception instanceof HttpException) {
-      // This case handles HttpExceptions that are NOT BusinessExceptions
-      return this.handleHttpException(exception);
-    }
-    if (exception instanceof Error) {
-      return this.handleErrorException(exception);
-    }
-    return this.handleUnknownException();
-  }
-
-  /**
-   * Sanitizes context for production environment
-   */
-  private sanitizeContext(context: ErrorContext): ErrorContext {
-    if (this.isDevelopment()) {
-      return context;
-    }
-    return {
-      requestId: context.requestId,
-      userId: context.userId,
-    };
-  }
-
-  /**
-   * Builds standardized error response
-   */
-  private buildErrorResponse(
-    errorData: ErrorData,
+  #log(
+    exception: unknown,
+    error: PublicError,
     request: Request,
-    context: ErrorContext,
-  ): ErrorResponse {
-    const response: ErrorResponse = {
-      success: false,
-      statusCode: errorData.status,
-      timestamp: new Date().toISOString(),
-      path: toLogPath(request.url) ?? '',
+    context: RequestContext,
+  ): void {
+    const isNotFound = error.status === 404;
+    const isServerError = error.status >= 500;
+    const isDetailed = isDetailedHttpLogging();
+    const path = toLogPath(request.url);
+    const business = exception instanceof BusinessException ? exception : null;
+
+    const logContext = sanitizeLogValue({
+      // First, so that no context can overwrite the fields below.
+      ...business?.loggingContext,
+      causeChain:
+        business && !isNotFound ? toCauseChain(business.cause) : undefined,
+      requestId: context.requestId,
+      userId: business?.loggingContext.userId ?? context.userId,
       method: request.method,
-      message: errorData.message,
-      error: errorData.error,
-      code: errorData.code,
-      context,
-      ...(errorData.details && { details: errorData.details }),
-      ...(errorData.stack && { stack: errorData.stack }),
-    };
+      url: path,
+      statusCode: error.status,
+      errorCode: error.code,
+      errorType: sanitizeLogTechnicalValue(error.error) ?? 'Error',
+      userAgent: isDevelopment() ? context.userAgent : undefined,
+      ip: isDevelopment() ? context.ip : undefined,
+      requestBody: isDetailed ? sanitizeLogValue(request.body) : undefined,
+      requestQuery: isDetailed ? sanitizeLogValue(request.query) : undefined,
+      stackFrames:
+        exception instanceof Error && !isNotFound
+          ? sanitizeStackFrames(exception.stack)
+          : undefined,
+      alertEligible: isServerError && /^\/api\/v1(\/|$)/i.test(path ?? ''),
+    });
 
-    return response;
+    if (isServerError) {
+      this.logger.error(logContext, 'SERVER ERROR');
+    } else if (isNotFound) {
+      this.logger.info(logContext, 'CLIENT ERROR');
+    } else {
+      this.logger.warn(logContext, 'CLIENT ERROR');
+    }
   }
+}
 
-  private handleZodValidation(exception: ZodValidationException): ErrorData {
-    // nestjs-zod types it `unknown` to stay zod-version agnostic.
-    const zodError = exception.getZodError();
-    return {
-      status: exception.getStatus(),
-      message: ERROR_DEFINITIONS.VALIDATION_ZOD_FAILED.message(),
-      error: 'ZodValidationException',
-      code: ERROR_DEFINITIONS.VALIDATION_ZOD_FAILED.code,
-      ...(zodError instanceof ZodError && {
-        details: { issues: zodError.issues },
-      }),
-      originalError: exception,
-      stack: this.getStackInDevelopment(exception),
-    };
-  }
+function toRequestContext(request: Request): RequestContext {
+  const headers = request.headers ?? {};
+  return {
+    requestId: firstHeaderValue(headers['x-request-id']),
+    userId: (request as Request & { user?: { id: string } }).user?.id,
+    userAgent: firstHeaderValue(headers['user-agent']),
+    ip: request.ip || request.connection?.remoteAddress,
+  };
+}
 
-  private handleBusinessException(exception: BusinessException): ErrorData {
-    // Enrich logging context with cause chain
-    const enrichedLoggingContext = {
-      ...exception.loggingContext,
-      causeChain: this.buildCauseChain(exception),
-      rootCause: this.extractRootCauseInfo(exception.getRootCause()),
-    };
+function firstHeaderValue(
+  value: string | string[] | undefined,
+): string | undefined {
+  return (Array.isArray(value) ? value[0] : value) || undefined;
+}
 
+function toPublicError(exception: unknown): PublicError {
+  if (exception instanceof BusinessException) {
     return {
       status: exception.getStatus(),
       message: exception.message,
       error: exception.name,
       code: exception.code,
-      originalError: exception,
-      stack: this.getStackInDevelopment(exception),
       details: exception.details,
-      loggingContext: enrichedLoggingContext,
     };
   }
-
-  private buildCauseChain(exception: BusinessException): unknown[] {
-    return exception.getCauseChain().map((err, index) => {
-      if (err instanceof Error) {
-        return {
-          depth: index + 1,
-          errorType: sanitizeLogTechnicalValue(err.name) ?? 'UnknownError',
-          stackFrames: sanitizeStackFrames(err.stack),
-        };
-      }
-
-      // Handle non-Error objects (like Supabase errors)
-      const errObj = err as { name?: string; stack?: string };
-      return {
-        depth: index + 1,
-        errorType: sanitizeLogTechnicalValue(errObj.name) ?? 'UnknownError',
-        stackFrames: sanitizeStackFrames(errObj.stack),
-      };
-    });
+  if (exception instanceof ZodValidationException) {
+    // nestjs-zod types it `unknown` to stay zod-version agnostic.
+    const zodError = exception.getZodError();
+    return {
+      status: exception.getStatus(),
+      message: ERROR_DEFINITIONS.ZOD_VALIDATION_FAILED.message(),
+      error: 'ZodValidationException',
+      code: ERROR_DEFINITIONS.ZOD_VALIDATION_FAILED.code,
+      details:
+        zodError instanceof ZodError ? { issues: zodError.issues } : undefined,
+    };
   }
-
-  private extractRootCauseInfo(rootCause: Error | unknown): unknown {
-    if (!rootCause) return null;
-
-    if (rootCause instanceof Error) {
-      return {
-        errorType: sanitizeLogTechnicalValue(rootCause.name) ?? 'Error',
-        stackFrames: sanitizeStackFrames(rootCause.stack),
-      };
-    }
-
-    return { errorType: 'UnknownError' };
-  }
-
-  private handleHttpException(exception: HttpException): ErrorData {
+  if (exception instanceof HttpException) {
+    const body = exception.getResponse() as { error?: string };
     return {
       status: exception.getStatus(),
       message: exception.message,
-      error: this.extractHttpError(exception.getResponse(), exception),
+      error: body.error || exception.name,
       code: `HTTP_${exception.getStatus()}`,
-      originalError: exception,
-      stack: this.getStackInDevelopment(exception),
     };
   }
-
-  private handleErrorException(exception: Error): ErrorData {
-    // Non-HttpException errors are unvetted internals (crypto messages,
-    // reflected attacker input): the client gets a stable generic message in
-    // every environment; the real message still reaches the logs through
-    // originalError.
+  // The message of an unexpected error can hold a secret or a user's input: it
+  // reaches neither the client nor the logs, which keep its type and frames.
+  if (exception instanceof Error) {
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.message(),
+      message: ERROR_DEFINITIONS.INTERNAL_SERVER.message(),
       error: exception.name || 'InternalServerErrorException',
-      code: ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.code,
-      originalError: exception,
-      stack: this.getStackInDevelopment(exception),
+      code: ERROR_DEFINITIONS.INTERNAL_SERVER.code,
     };
   }
+  return {
+    status: HttpStatus.INTERNAL_SERVER_ERROR,
+    message: ERROR_DEFINITIONS.UNKNOWN.message(),
+    error: 'UnknownException',
+    code: ERROR_DEFINITIONS.UNKNOWN.code,
+  };
+}
 
-  private handleUnknownException(): ErrorData {
-    return {
-      status: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: ERROR_DEFINITIONS.UNKNOWN_EXCEPTION.message(),
-      error: 'UnknownException',
-      code: ERROR_DEFINITIONS.UNKNOWN_EXCEPTION.code,
-    };
+function toCauseChain(first: unknown) {
+  const chain: Record<string, unknown>[] = [];
+  let next = first;
+  while (next && chain.length < MAX_LOGGED_CAUSES) {
+    const cause = next as Error & { code?: unknown; originalError?: unknown };
+    chain.push({
+      errorType: sanitizeLogTechnicalValue(cause.name) ?? 'UnknownError',
+      // Not `code`: the log sanitizer masks that key, which holds OAuth codes elsewhere.
+      causeCode: sanitizeLogTechnicalValue(cause.code),
+      stackFrames: sanitizeStackFrames(cause.stack),
+    });
+    // auth-js keeps the real error of an AuthUnknownError in `originalError`.
+    next = cause.cause ?? cause.originalError;
   }
+  return chain;
+}
 
-  private extractHttpError(
-    response: string | object,
-    exception: HttpException,
-  ): string {
-    if (typeof response === 'string') {
-      return exception.name;
-    }
-    return (response as { error?: string }).error || exception.name;
-  }
+function isDevelopment(): boolean {
+  return process.env.NODE_ENV === 'development';
+}
 
-  private getStackInDevelopment(exception: Error): string | undefined {
-    return this.isDevelopment() ? exception.stack : undefined;
-  }
-
-  private isDevelopment(): boolean {
-    return process.env.NODE_ENV === 'development';
-  }
-
-  private logException(
-    errorData: ErrorData,
-    request: Request,
-    context: ErrorContext,
-  ): void {
-    const detailedLogging = this.isDetailedHttpLogging();
-    const path = toLogPath(request.url);
-    const normalizedPath = path?.toLowerCase();
-    const isServerError = errorData.status >= 500;
-    const loggingContext = { ...errorData.loggingContext };
-    if (errorData.status === 404) {
-      delete loggingContext.causeChain;
-      delete loggingContext.rootCause;
-      delete loggingContext.stackFrames;
-    }
-    for (const key of [
-      'requestId',
-      'method',
-      'url',
-      'statusCode',
-      'errorCode',
-      'errorType',
-      'userAgent',
-      'ip',
-      'requestBody',
-      'requestQuery',
-      'stackFrames',
-      'alertEligible',
-    ]) {
-      delete loggingContext[key];
-    }
-    const logContext = {
-      requestId: context.requestId,
-      userId: context.userId,
-      method: request.method,
-      url: path,
-      statusCode: errorData.status,
-      errorCode: errorData.code,
-      errorType: sanitizeLogTechnicalValue(errorData.error) ?? 'Error',
-      userAgent: this.isDevelopment() ? context.userAgent : undefined,
-      ip: this.isDevelopment() ? context.ip : undefined,
-      requestBody: detailedLogging ? sanitizeLogValue(request.body) : undefined,
-      requestQuery: detailedLogging
-        ? sanitizeLogValue(request.query)
-        : undefined,
-      ...loggingContext,
-      stackFrames:
-        errorData.status !== 404
-          ? sanitizeStackFrames(errorData.originalError?.stack)
-          : undefined,
-      alertEligible:
-        isServerError &&
-        (normalizedPath === '/api/v1' ||
-          normalizedPath?.startsWith('/api/v1/') === true),
-    };
-    const sanitizedLogContext = sanitizeLogValue(logContext) as Record<
-      string,
-      unknown
-    >;
-
-    if (isServerError) {
-      this.logger.error(sanitizedLogContext, 'SERVER ERROR');
-    } else if (errorData.status === 404) {
-      this.logger.info(sanitizedLogContext, 'CLIENT ERROR');
-    } else {
-      this.logger.warn(sanitizedLogContext, 'CLIENT ERROR');
-    }
-  }
-
-  private isDetailedHttpLogging(): boolean {
-    return (
-      resolveHttpLoggingDecision({
-        NODE_ENV: process.env.NODE_ENV,
-        DEBUG_HTTP_FULL: process.env.DEBUG_HTTP_FULL,
-        RAILWAY_ENVIRONMENT_NAME: process.env.RAILWAY_ENVIRONMENT_NAME,
-      }).mode === 'detailed'
-    );
-  }
+function isDetailedHttpLogging(): boolean {
+  return (
+    resolveHttpLoggingDecision({
+      NODE_ENV: process.env.NODE_ENV,
+      DEBUG_HTTP_FULL: process.env.DEBUG_HTTP_FULL,
+      RAILWAY_ENVIRONMENT_NAME: process.env.RAILWAY_ENVIRONMENT_NAME,
+    }).mode === 'detailed'
+  );
 }

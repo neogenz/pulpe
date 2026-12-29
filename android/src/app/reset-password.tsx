@@ -1,5 +1,6 @@
 import { useLinkingURL } from "expo-linking";
 import { Redirect, useRouter } from "expo-router";
+import { PASSWORD_MIN_LENGTH } from "pulpe-shared";
 import {
   type ReactNode,
   useCallback,
@@ -15,12 +16,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   beginPasswordRecovery,
   parseRecoveryTokens,
-  updatePassword,
 } from "@/core/auth/password-recovery";
+import { updatePassword } from "@/core/auth/supabase";
 import {
   isAcceptablePassword,
   PASSWORD_CRITERIA,
-  PASSWORD_MIN_LENGTH,
 } from "@/core/auth/password-rules";
 import { preferSignIn } from "@/core/navigation/landing-preference";
 import { endRecoverySession, useSessionStore } from "@/core/auth/session-store";
@@ -60,7 +60,7 @@ type Phase =
  * mid-flow. Mirrors `ResetPasswordFlowView` on iOS, whose sheet lives above the
  * navigation state for the same reason.
  *
- * The routing decision itself mirrors `ResetPasswordDeepLinkPolicy`: defer
+ * The routing decision itself mirrors `DeepLinkHandler` on iOS: defer
  * while the session is still loading, run the flow when signed out, ignore the
  * link when a real session is already open — consuming it would swap the
  * signed-in user out from under them.

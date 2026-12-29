@@ -1,10 +1,15 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import {
+  type BudgetLine,
+  buildComparison,
+  type Transaction,
+} from "pulpe-shared";
 import { AccessibilityInfo, Text } from "react-native";
 
+import { budgetLine } from "@/core/testing/budget-line";
+import { movement } from "@/core/testing/movement";
 import { contractAssets } from "@/core/testing/net-worth-accounts";
 
-import { buildComparison } from "../reconciliation";
 import {
   arrowed,
   money,
@@ -34,34 +39,22 @@ jest.mock("@/core/ui/hand-marks", () => ({
 }));
 
 const STAMP = "2026-11-18T10:00:00.000Z";
-const assurance: BudgetLine = {
+const assurance = budgetLine({
   id: "l-assurance",
-  budgetId: "budget-1",
-  templateLineId: null,
-  savingsGoalId: null,
-  assetId: null,
   name: "Assurance",
-  amount: 100,
-  kind: "expense",
   recurrence: "fixed",
-  isManuallyAdjusted: false,
-  checkedAt: null,
   createdAt: STAMP,
   updatedAt: STAMP,
-};
-const essence: Transaction = {
+});
+const essence = movement({
   id: "t-essence",
-  budgetId: "budget-1",
-  budgetLineId: null,
   name: "Essence",
   amount: 60,
-  kind: "expense",
   transactionDate: STAMP,
-  checkedAt: null,
   createdAt: STAMP,
   updatedAt: STAMP,
-};
-// Type 950 against 1 050 checked in Pulpe (spec phase 15, happy path).
+});
+// Type 950 against 1 050 checked in Pulpe.
 const happyPath = {
   onAccountsCents: 95_000,
   realizedBalance: 1050,
@@ -479,7 +472,7 @@ describe("with a separated account chosen", () => {
     chosen: [chantier],
   };
 
-  it("replaces « Sur tes comptes » by the bank, what the account holds and the budget's share (CA3)", async () => {
+  it("replaces « Sur tes comptes » by the bank, what the account holds and the budget's share", async () => {
     const view = await renderStep(buildComparison(onBank)).view;
 
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
@@ -498,7 +491,7 @@ describe("with a separated account chosen", () => {
     );
   });
 
-  it("shows an overdrawn account with a plus (CA7)", async () => {
+  it("shows an overdrawn account with a plus", async () => {
     const view = await renderStep(
       buildComparison({
         ...onBank,
@@ -513,7 +506,7 @@ describe("with a separated account chosen", () => {
   });
 });
 
-describe("the account worth the gap and the earlier rows (PUL-388)", () => {
+describe("the account worth the gap and the earlier rows", () => {
   const dupont = {
     ...contractAssets()[0],
     id: "dupont",
@@ -665,7 +658,7 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
   });
 });
 
-describe("the footer once a row was checked (PUL-398 CA9)", () => {
+describe("the footer once a row was checked", () => {
   const first = buildComparison(happyPath);
   const touchedRow = [{ row: first.suggestions[1], index: 1, isChecked: true }];
   const renderActions = (

@@ -1,5 +1,6 @@
 import {
   BudgetFormulas,
+  isPointableLine,
   type BudgetLine,
   type Transaction,
 } from "pulpe-shared";
@@ -32,7 +33,7 @@ import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 
 import { sortNewestFirst } from "../activity-window";
-import { isPointableLine, orderForChecking } from "../current-month-view-model";
+import { orderForChecking } from "../current-month-view-model";
 import {
   isPointedNow,
   lineFact,

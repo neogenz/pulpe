@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The withdrawal-option cache (PUL-329). Balances go stale faster than the goals
+/// The withdrawal-option cache. Balances go stale faster than the goals
 /// themselves, so this suite pins when the store may reuse them and when it must
 /// go back to the server.
 @MainActor
@@ -10,12 +10,10 @@ struct SavingsGoalStoreWithdrawalOptionsTests {
     private func makeGoal(id: String) -> SavingsGoal {
         SavingsGoal(
             id: id,
-            userId: "user-1",
             name: "Goal",
             targetAmount: 1000,
             targetDate: "2099-01-01",
             status: .active,
-            createdAt: Date(timeIntervalSince1970: 0),
             updatedAt: Date(timeIntervalSince1970: 0)
         )
     }

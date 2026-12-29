@@ -158,7 +158,7 @@ struct OnboardingFlow: View {
                         // Session expired or unrecoverable — purge the persisted draft so the next
                         // `OnboardingState.init()` doesn't ping-pong back to the mid-flow step via
                         // `loadFromStorage()`. Without this we get an infinite welcome → mid-step loop.
-                        state.clearStorage()
+                        OnboardingState.clearPersistedData()
                         state.wasEmailRegistered = false
                         state.currentStep = .welcome
                     }

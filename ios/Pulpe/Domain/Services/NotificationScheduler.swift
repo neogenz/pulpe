@@ -41,10 +41,24 @@ actor NotificationScheduler {
         await center.notificationSettings().authorizationStatus
     }
 
-    /// Requests alert/sound/badge authorization. Returns whether it was granted. The
-    /// OS only shows its one-shot prompt when the status is `.notDetermined`; always
-    /// call this behind a value-framed pre-permission screen, never cold.
-    func requestAuthorization() async -> Bool {
+    /// Asks for the authorization and returns whether reminders may fire. The OS shows its prompt
+    /// once: always call this behind a value-framed pre-permission screen, never cold, and a task
+    /// already superseded returns `false` without showing it. The verdict is an event only when the
+    /// prompt was really shown, because a settled status answers without asking.
+    @MainActor
+    static func askForAuthorization() async -> Bool {
+        let promptShown = await shared.authorizationStatus() == .notDetermined
+        guard !Task.isCancelled else { return false }
+        let granted = await shared.requestAuthorization()
+        if promptShown {
+            AnalyticsService.shared.capture(
+                granted ? .notificationPermissionGranted : .notificationPermissionDenied
+            )
+        }
+        return granted
+    }
+
+    private func requestAuthorization() async -> Bool {
         (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 

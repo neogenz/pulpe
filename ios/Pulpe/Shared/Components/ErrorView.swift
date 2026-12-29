@@ -3,13 +3,8 @@ import SwiftUI
 /// A page whose load failed, with a way to try again.
 struct ErrorView: View {
     let error: Error
-    let retryAction: (() async -> Void)?
+    var retryAction: (() async -> Void)?
     @State private var isRetrying = false
-
-    init(error: Error, retryAction: (() async -> Void)? = nil) {
-        self.error = error
-        self.retryAction = retryAction
-    }
 
     var body: some View {
         StatusScreen(
@@ -35,14 +30,9 @@ struct ErrorView: View {
 /// Inline error banner — white card with left accent stripe
 struct ErrorBanner: View {
     let message: String
-    let dismissAction: (() -> Void)?
+    var dismissAction: (() -> Void)?
 
     private let cornerRadius: CGFloat = 12
-
-    init(message: String, dismissAction: (() -> Void)? = nil) {
-        self.message = message
-        self.dismissAction = dismissAction
-    }
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {

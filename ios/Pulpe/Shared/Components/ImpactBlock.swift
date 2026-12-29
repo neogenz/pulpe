@@ -35,7 +35,7 @@ struct ImpactBlock: View {
     var separatedNote: String?
     /// Says which part of the budget a transfer counts in (« Compté dans tes dépenses du mois »); carries no amount so never blurred.
     var countedAsNote: String?
-    /// The accounts that move (PUL-389), under the figure; `pendingTitle` heads them while the
+    /// The accounts that move, under the figure; `pendingTitle` heads them while the
     /// movement is not checked.
     var accountLines: [AccountLine] = []
     var pendingTitle: String?
@@ -57,7 +57,7 @@ struct ImpactBlock: View {
         let currency: SupportedCurrency
         let before: Decimal
         let after: Decimal
-        /// The entry that already holds a transfer (PUL-393): the line then shows no figure.
+        /// The entry that already holds a transfer: the line then shows no figure.
         let includedIn: Date?
 
         init(_ account: MovementEffect.Account) {

@@ -1,5 +1,4 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import type { AccessibilityState } from "react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { useTheme } from "react-native-paper";
 
@@ -18,7 +17,6 @@ interface ChoiceChipProps {
   onPress: () => void;
   testID?: string;
   accessibilityLabel?: string;
-  accessibilityState?: AccessibilityState;
 }
 
 /**
@@ -35,7 +33,6 @@ export function ChoiceChip({
   onPress,
   testID,
   accessibilityLabel,
-  accessibilityState,
 }: ChoiceChipProps) {
   const theme = useTheme();
   const v2 = useV2Colors();
@@ -50,11 +47,7 @@ export function ChoiceChip({
       android_ripple={ripple}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{
-        selected: isSelected,
-        disabled,
-        ...accessibilityState,
-      }}
+      accessibilityState={{ selected: isSelected, disabled }}
       // The pill measures 32 to 36 high depending on the font; the slop brings the target to 48 at worst.
       hitSlop={{ top: SPACING.sm, bottom: SPACING.sm }}
       style={[

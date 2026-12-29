@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetLine, Transaction } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
+import { aBudgetLine, aTransaction } from '../test-helpers.js';
 import {
   availableAfterNote,
   bankBalance,
@@ -9,13 +10,15 @@ import {
   comparisonScreen,
   gapClosedByChecks,
   gapMatchingAccounts,
+  isEmptyPlan,
   isSalaryMaybeEarly,
   matchedBreakdown,
   parseAccountAmount,
   partlySpentBudgetLines,
+  planAccountLinks,
   rankedPointingCandidates,
-  reconciliationVerdict,
-  summarizeAccounts,
+  summarizeRows,
+  type RowAccount,
   type SeparatedCandidates,
 } from './account-reconciliation.js';
 import type { EffectAccount } from './movement-effect.js';
@@ -72,100 +75,79 @@ describe('parseAccountAmount', () => {
   });
 });
 
-describe('summarizeAccounts', () => {
+describe('summarizeRows', () => {
+  const own = (amountText: string) => ({ amountText, side: 'own' as const });
+  const owe = (amountText: string) => ({ amountText, side: 'owe' as const });
+  const totalOf = (...amounts: string[]) =>
+    summarizeRows(amounts.map(own)).totalCents;
+
   it('adds up in cents, so 0.1 + 0.2 is exactly 0.30', () => {
-    expect(summarizeAccounts(['0.1', '0.2'])).toEqual({
-      totalCents: 30,
-      canContinue: true,
-    });
+    expect(totalOf('0.1', '0.2')).toBe(30);
   });
 
   it('subtracts an overdrawn account', () => {
-    expect(summarizeAccounts(['1500.25', '-200,50', '0.01'])).toEqual({
-      totalCents: 129_976,
-      canContinue: true,
-    });
+    expect(totalOf('1500.25', '-200,50', '0.01')).toBe(129_976);
+    expect(totalOf('-80')).toBe(-8000);
   });
 
   it('skips blank rows, and still counts a zero balance', () => {
-    expect(summarizeAccounts(['', '12', '  '])).toEqual({
-      totalCents: 1_200,
-      canContinue: true,
-    });
-    expect(summarizeAccounts(['0'])).toEqual({
-      totalCents: 0,
-      canContinue: true,
-    });
+    expect(totalOf('', '12', '  ')).toBe(1_200);
+    expect(totalOf('0')).toBe(0);
   });
 
   it('has no total without one filled amount', () => {
-    expect(summarizeAccounts([''])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
-    expect(summarizeAccounts(['', ' '])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
+    expect(totalOf()).toBeNull();
+    expect(totalOf('')).toBeNull();
+    expect(totalOf('', ' ')).toBeNull();
   });
 
   it('withholds the total over one refused amount, even among blank rows', () => {
-    expect(summarizeAccounts(['100', '', '12.'])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
-    expect(summarizeAccounts(['', 'abc'])).toEqual({
-      totalCents: null,
-      canContinue: false,
-    });
+    expect(totalOf('100', '', '12.')).toBeNull();
+    expect(totalOf('', 'abc')).toBeNull();
   });
 
   it('keeps nine-digit balances on several accounts exact', () => {
-    expect(summarizeAccounts(Array(3).fill('999999999.99'))).toEqual({
-      totalCents: 299_999_999_997,
-      canContinue: true,
-    });
+    expect(totalOf(...Array<string>(3).fill('999999999.99'))).toBe(
+      299_999_999_997,
+    );
+  });
+
+  it('takes what I owe off what I have, whatever sign was typed', () => {
+    const expected = {
+      totalCents: 320_000,
+      haveCents: 400_000,
+      oweCents: 80_000,
+      hasOwe: true,
+    };
+
+    expect(summarizeRows([own('4000'), owe('800')])).toEqual(expected);
+    expect(summarizeRows([own('4000'), owe('-800')])).toEqual(expected);
+    expect(
+      summarizeRows([own('3000'), own('1000'), owe('750'), owe('-50')]),
+    ).toEqual(expected);
+    expect(summarizeRows([own('4000')]).hasOwe).toBe(false);
   });
 });
 
-describe('reconciliationVerdict', () => {
-  it('calls accounts equal to the balance to the cent up to date', () => {
-    expect(reconciliationVerdict(30, 0.3)).toEqual({ kind: 'upToDate' });
+describe('planAccountLinks', () => {
+  const rows = (...accounts: RowAccount[]) =>
+    accounts.map((account) => ({ account }));
+  const asset = (id: string): RowAccount => ({ kind: 'asset', id });
+
+  it('follows a picked account once, and stops following one no row holds', () => {
+    expect(
+      planAccountLinks(
+        rows(asset('kept'), asset('new'), asset('new'), { kind: 'free' }),
+        ['kept', 'dropped'],
+      ),
+    ).toEqual({ links: ['new'], unlinks: ['dropped'] });
   });
 
-  it('quantizes float noise on the balance before comparing', () => {
-    expect(reconciliationVerdict(30, 0.30000000000000004)).toEqual({
-      kind: 'upToDate',
-    });
-    expect(reconciliationVerdict(30, 0.1 + 0.2)).toEqual({ kind: 'upToDate' });
-  });
-
-  it('turns one cent more on the accounts into a one-cent income, with no tolerance', () => {
-    expect(reconciliationVerdict(125_041, 1250.4)).toEqual({
-      kind: 'income',
-      amount: 0.01,
-    });
-  });
-
-  it('turns one cent less on the accounts into a one-cent expense, never a saving', () => {
-    expect(reconciliationVerdict(125_039, 1250.4)).toEqual({
-      kind: 'expense',
-      amount: 0.01,
-    });
-  });
-
-  it('compares an overdraft against a deeper checked deficit by sign', () => {
-    expect(reconciliationVerdict(-15_000, -200)).toEqual({
-      kind: 'income',
-      amount: 50,
-    });
-  });
-
-  it('keeps a large gap exact to the cent', () => {
-    expect(reconciliationVerdict(299_999_999_997, 0)).toEqual({
-      kind: 'income',
-      amount: 2_999_999_999.97,
-    });
+  it('is empty when I finish with the accounts already followed', () => {
+    expect(isEmptyPlan(planAccountLinks(rows(asset('kept')), ['kept']))).toBe(
+      true,
+    );
+    expect(isEmptyPlan(planAccountLinks([], ['kept']))).toBe(false);
   });
 });
 
@@ -349,7 +331,7 @@ describe('rankedPointingCandidates', () => {
   });
 });
 
-// PUL-391, the ticket's data set: Compte pro holds the 5 000 checked this
+// Compte pro holds the 5 000 checked this
 // month; Chantier Dupont (20 000) and Compte commun (3 000) are separated, last
 // entered on 1 November; we compare on 12 November.
 const ENTRY = '2026-11-01T08:00:00.000Z';
@@ -380,7 +362,7 @@ describe('bankBreakdown', () => {
   const breakdown = (totalCents: number, chosen: EffectAccount[]) =>
     bankBreakdown({ totalCents, realizedBalance: 5_000, chosen });
 
-  it('CA3: 25 000 at the bank with Chantier Dupont chosen leaves 5 000 for the budget, no gap', () => {
+  it('25 000 at the bank with Chantier Dupont chosen leaves 5 000 for the budget, no gap', () => {
     expect(breakdown(2_500_000, [CHANTIER])).toEqual({
       bank: 25_000,
       deductions: [
@@ -396,7 +378,7 @@ describe('bankBreakdown', () => {
     });
   });
 
-  it('CA4: Compte commun chosen by mistake leaves 2 000 and a gap of −3 000; removed, no gap again', () => {
+  it('Compte commun chosen by mistake leaves 2 000 and a gap of −3 000; removed, no gap again', () => {
     const both = breakdown(2_500_000, [CHANTIER, COMMUN]);
     const undone = breakdown(2_500_000, [CHANTIER]);
 
@@ -408,7 +390,7 @@ describe('bankBreakdown', () => {
     expect([undone.forBudget, undone.gap]).toEqual([5_000, 0]);
   });
 
-  it('CA5: deducts the current value, after Menuisier 5 000', () => {
+  it('deducts the current value, after Menuisier 5 000', () => {
     const afterMenuisier = { ...CHANTIER, latestValue: 15_000 };
 
     expect(breakdown(2_500_000, [afterMenuisier])).toMatchObject({
@@ -445,43 +427,30 @@ describe('bankBreakdown', () => {
   });
 });
 
-describe('rankedPointingCandidates with chosen separated accounts (PUL-391)', () => {
-  function line(id: string, overrides: Partial<BudgetLine>): BudgetLine {
-    return {
+describe('rankedPointingCandidates with chosen separated accounts', () => {
+  const line = (id: string, overrides: Partial<BudgetLine>) =>
+    aBudgetLine({
       id,
       budgetId: 'novembre',
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: null,
-      accountId: null,
       name: id,
       amount: 0,
-      kind: 'expense',
       recurrence: 'one_off',
-      isManuallyAdjusted: false,
-      checkedAt: null,
       createdAt: ENTRY,
       updatedAt: ENTRY,
       ...overrides,
-    };
-  }
+    });
 
-  function real(id: string, overrides: Partial<Transaction>): Transaction {
-    return {
+  const real = (id: string, overrides: Partial<Transaction>) =>
+    aTransaction({
       id,
       budgetId: 'novembre',
-      budgetLineId: null,
-      accountId: null,
       name: id,
       amount: 0,
-      kind: 'expense',
       transactionDate: CHECKED,
       createdAt: CHECKED,
       updatedAt: CHECKED,
-      checkedAt: null,
       ...overrides,
-    };
-  }
+    });
 
   const separated = (
     budgetLines: BudgetLine[],
@@ -495,7 +464,7 @@ describe('rankedPointingCandidates with chosen separated accounts (PUL-391)', ()
     now: NOW,
   });
 
-  it('CA8: offers Carreleur on Chantier Dupont, which settles the gap', () => {
+  it('offers Carreleur on Chantier Dupont, which settles the gap', () => {
     const carreleur = line('carreleur', {
       amount: 3_000,
       accountId: 'chantier-dupont',
@@ -843,7 +812,7 @@ describe('matchedBreakdown', () => {
   });
 });
 
-describe('gapMatchingAccounts (PUL-388)', () => {
+describe('gapMatchingAccounts', () => {
   const offered = [CHANTIER, COMMUN];
   const ids = (gap: number, chosen: string[] = [], list = offered) =>
     gapMatchingAccounts(gap, list, chosen).map(({ id }) => id);
@@ -869,7 +838,7 @@ describe('gapMatchingAccounts (PUL-388)', () => {
   });
 });
 
-describe('bankBalance (PUL-388)', () => {
+describe('bankBalance', () => {
   const comptePro = { latestValue: 5_000 };
 
   it('adds the value of the separated accounts it holds', () => {
@@ -892,7 +861,7 @@ describe('bankBalance (PUL-388)', () => {
   });
 });
 
-describe('rankedPointingCandidates with an earlier month (PUL-388)', () => {
+describe('rankedPointingCandidates with an earlier month', () => {
   const carreleur = (accountId: string): Transaction => ({
     id: 'carreleur',
     budgetId: 'octobre',

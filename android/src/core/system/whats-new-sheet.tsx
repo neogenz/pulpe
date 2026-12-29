@@ -25,6 +25,7 @@ import { CURRENT_APP_VERSION } from "./system-store";
 const LEAF_OUTLINE =
   "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12";
 const LEAF_GRID = 24;
+const LEAF_SIZE = 28;
 
 /**
  * What changed since the last version this device ran. Checked once the vault
@@ -108,7 +109,7 @@ export function WhatsNewModal({
           </Text>
         </View>
         <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
-          <LeafGlyph size={28} color={theme.colors.onPrimary} />
+          <LeafGlyph color={theme.colors.onPrimary} />
         </View>
       </View>
       <Text style={[styles.lead, { color: theme.colors.onSurfaceVariant }]}>
@@ -127,15 +128,15 @@ export function WhatsNewModal({
 }
 
 /** The board's leaf in outline: the icon font only has a filled one. */
-function LeafGlyph({ size, color }: { size: number; color: string }) {
+function LeafGlyph({ color }: { color: string }) {
   const path = useMemo(() => Skia.Path.MakeFromSVGString(LEAF_OUTLINE), []);
   return (
     <Canvas
-      style={{ width: size, height: size }}
+      style={{ width: LEAF_SIZE, height: LEAF_SIZE }}
       importantForAccessibility="no-hide-descendants"
     >
       {path !== null && (
-        <Group transform={[{ scale: size / LEAF_GRID }]}>
+        <Group transform={[{ scale: LEAF_SIZE / LEAF_GRID }]}>
           <Path
             path={path}
             style="stroke"

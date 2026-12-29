@@ -1,10 +1,16 @@
 import {
+  NAME_MAX_LENGTH,
   TRANSACTION_IMPORT_MAX_OPERATIONS,
   getBudgetPeriodDates,
+  toCents,
+  toIsoDate,
+  toUnits,
   type SupportedCurrency,
+  type TransactionImportBudgetLine,
   type TransactionImportError,
   type TransactionImportOperation,
   type TransactionImportOperationStatus,
+  type TransactionImportPreview,
 } from 'pulpe-shared';
 import { TRANSACTION_CONSTANTS } from '@modules/transaction/domain/transaction.invariants';
 import type {
@@ -12,15 +18,9 @@ import type {
   ImportedKind,
   StatementOperation,
 } from './bank-statement.entity';
-import type {
-  AttachableLine,
-  ImportCandidate,
-  ImportPeriod,
-} from './transaction-import.entity';
+import type { ImportCandidate } from './transaction-import.entity';
 import { suggestMatch } from './transaction-import.matching';
 
-/** Same bound as a Réel's name (`transactionCreateSchema`). */
-const NAME_MAX_LENGTH = 100;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Bump when the material changes: old fingerprints then stop matching. */
 const FINGERPRINT_VERSION = 'v1';
@@ -42,20 +42,13 @@ export function budgetPeriodBounds(
   month: number,
   year: number,
   payDayOfMonth: number | null,
-): ImportPeriod {
+): TransactionImportPreview['period'] {
   const { startDate, endDate } = getBudgetPeriodDates(
     month,
     year,
     payDayOfMonth,
   );
   return { startDate: toIsoDate(startDate), endDate: toIsoDate(endDate) };
-}
-
-/** `getBudgetPeriodDates` builds local dates: read them back with local getters. */
-function toIsoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /** Errors about the file as a whole; when any applies, operations are not listed. */
@@ -94,7 +87,7 @@ export function validateOperations(
     valid.push({
       position: operation.position,
       date: operation.date!,
-      amount: roundToCents(operation.amount!),
+      amount: toUnits(toCents(operation.amount!)),
       kind: operation.direction!,
       name: toDisplayName(operation.label!),
       isBooked: operation.isBooked,
@@ -122,8 +115,8 @@ function operationErrorCodes(
   if (
     operation.amount === null ||
     !Number.isFinite(operation.amount) ||
-    roundToCents(operation.amount) <= 0 ||
-    roundToCents(operation.amount) > TRANSACTION_CONSTANTS.MAX_AMOUNT
+    toCents(operation.amount) <= 0 ||
+    toUnits(toCents(operation.amount)) > TRANSACTION_CONSTANTS.MAX_AMOUNT
   ) {
     codes.push('invalid_amount');
   }
@@ -144,10 +137,6 @@ function isValidIsoDate(value: string | null): value is string {
     !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === value
   );
-}
-
-function roundToCents(amount: number): number {
-  return Math.round(amount * 100) / 100;
 }
 
 /** Bank labels carry padding and line breaks; a Réel name is one short line. */
@@ -193,7 +182,7 @@ function contentIdentity(
     operation.accountId ?? '',
     operation.date,
     operation.kind,
-    Math.round(operation.amount * 100),
+    toCents(operation.amount),
     operation.name.toLowerCase(),
   ].join(FIELD_SEPARATOR);
   const occurrence = (occurrences.get(key) ?? 0) + 1;
@@ -211,8 +200,8 @@ export function classifyOperations(input: {
   operations: readonly ValidOperation[];
   fingerprints: readonly string[];
   importedFingerprints: ReadonlySet<string>;
-  period: ImportPeriod;
-  lines: readonly AttachableLine[];
+  period: TransactionImportPreview['period'];
+  lines: readonly TransactionImportBudgetLine[];
 }): {
   operations: TransactionImportOperation[];
   candidates: ImportCandidate[];
@@ -232,27 +221,19 @@ export function classifyOperations(input: {
       input.importedFingerprints.has(fingerprint) || created.has(fingerprint),
       input.period,
     );
-    if (status === 'new') created.add(fingerprint);
-    operations.push({
-      position: operation.position,
-      date: operation.date,
-      name: operation.name,
-      amount: operation.amount,
-      kind: operation.kind,
-      status,
-      suggestion:
-        status === 'new' ? suggestMatch(operation, input.lines) : null,
-    });
-    if (status === 'new') {
-      candidates.push({
-        position: operation.position,
-        date: operation.date,
-        name: operation.name,
-        amount: operation.amount,
-        kind: operation.kind,
-        fingerprint,
-      });
+    const { position, date, name, amount, kind } = operation;
+    const listed = { position, date, name, amount, kind };
+    if (status !== 'new') {
+      operations.push({ ...listed, status, suggestion: null });
+      return;
     }
+    created.add(fingerprint);
+    operations.push({
+      ...listed,
+      status,
+      suggestion: suggestMatch(operation, input.lines),
+    });
+    candidates.push({ ...listed, fingerprint });
   });
 
   return { operations, candidates };
@@ -261,7 +242,7 @@ export function classifyOperations(input: {
 function statusOf(
   operation: ValidOperation,
   isAlreadyImported: boolean,
-  period: ImportPeriod,
+  period: TransactionImportPreview['period'],
 ): TransactionImportOperationStatus {
   if (!operation.isBooked) return 'pending';
   if (isAlreadyImported) return 'already_imported';

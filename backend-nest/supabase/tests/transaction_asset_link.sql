@@ -1,34 +1,13 @@
--- Counterpart asset link on free transactions (PUL-396):
+-- Counterpart asset link on free transactions:
 -- CHECK constraints (`account_id <> asset_id`, allocated no asset, withdrawal
 -- no asset), `enforce_transaction_asset_link` trigger (owner + debt expense-only),
 -- `carry_account_to_freed_transactions` copying both `account_id` and `asset_id`
 -- (including asset-only prévisions), `update_transaction_with_tags` persisting
--- `asset_id`, a postpone keeping `asset_id`, `list_asset_movements_for` / `list_asset_movements` returning
+-- `asset_id`, a postpone keeping `asset_id`, `list_asset_movements_for` returning
 -- `asset_id`-linked free movements (with or without `account_id`), and
 -- `ON DELETE SET NULL`.
 BEGIN;
-
-CREATE FUNCTION public.test_expect_refusal(p_sql text, p_message text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_message text;
-BEGIN
-  BEGIN
-    EXECUTE p_sql;
-  EXCEPTION WHEN OTHERS THEN
-    v_message := SQLERRM;
-  END;
-  IF v_message IS NULL THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but the statement succeeded: %', p_message, p_sql;
-  END IF;
-  IF v_message <> p_message THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but got "%": %', p_message, v_message, p_sql;
-  END IF;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.test_expect_refusal(text, text) TO authenticated;
+\ir lib/expect_refusal.sql
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
 SELECT set_config('test.other_id', gen_random_uuid()::text, true);
@@ -154,7 +133,7 @@ BEGIN
     $f$UPDATE public.transaction SET kind = 'saving' WHERE id = %L$f$,
     v_tx_debt), 'Asset direction does not match the line kind');
 
-  -- ---------- 3. list_asset_movements_for & list_asset_movements ----------
+  -- ---------- 3. list_asset_movements_for ----------
   SELECT array_agg(m.movement || ':' || m.id || ':' || COALESCE(m.account_id::text, '-') || ':' || COALESCE(m.asset_id::text, '-') ORDER BY m.id)
   INTO v_listed
   FROM public.list_asset_movements_for(v_since, v_pilier_id) m;
@@ -165,23 +144,6 @@ BEGIN
     ]) x
   ) THEN
     RAISE EXCEPTION 'FAIL: list_asset_movements_for(pilier) returned %', v_listed;
-  END IF;
-
-  -- Without asset filter, list_asset_movements_for and list_asset_movements agree.
-  IF EXISTS (
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements_for(v_since)
-    EXCEPT ALL
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements(v_since)
-  ) OR EXISTS (
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements(v_since)
-    EXCEPT ALL
-    SELECT movement, id, budget_line_id, kind, amount, checked_at, account_id, asset_id
-    FROM public.list_asset_movements_for(v_since)
-  ) THEN
-    RAISE EXCEPTION 'FAIL: list_asset_movements_for and list_asset_movements must match';
   END IF;
 
   -- ---------- 4. update_transaction_with_tags preserves, sets and clears asset_id ----------

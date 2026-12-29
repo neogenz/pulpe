@@ -21,16 +21,16 @@ final class MockTransactionService: TransactionServicing {
     private(set) var createdPayloads: [TransactionCreate] = []
     var stubbedUpdated: Transaction?
     /// Transaction ids whose `toggleCheck` should throw — drives partial
-    /// bulk-check failures deterministically (PUL-259).
+    /// bulk-check failures deterministically.
     var failingToggleIds: Set<String> = []
     /// Holds each answer until the test releases it, to play taps settling out of order.
     var toggleGate: ((String) async throws -> Void)?
     /// Ids the server toggled, in order: a refused toggle is not one.
     private(set) var toggledIds: [String] = []
-    // Spread-from-existing (PUL-17 v1.1) — stubbed response + recorded inputs.
+    // Spread-from-existing — stubbed response + recorded inputs.
     var stubbedSpreadResponse: BudgetLineSpreadResponse?
     var spreadError: Error?
-    private(set) var spreadFromTxnCalls: [(id: String, periods: [SpreadFromExistingPeriod])] = []
+    private(set) var spreadFromTxnCalls: [(id: String, periods: [BudgetPeriod])] = []
 
     func deleteTransaction(id: String) async throws {
         deleteTransactionCallCount += 1
@@ -64,12 +64,11 @@ final class MockTransactionService: TransactionServicing {
 
     func spreadExistingTransaction(
         id: String,
-        periods: [SpreadFromExistingPeriod]
+        periods: [BudgetPeriod]
     ) async throws -> BudgetLineSpreadResponse {
         spreadFromTxnCalls.append((id: id, periods: periods))
         if let spreadError { throw spreadError }
         return stubbedSpreadResponse ?? BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [],
             createdBudgets: [],
             skippedMonths: []

@@ -1,6 +1,6 @@
 # 0003 — Use case = single `execute()` method
 
-**Status:** Accepted
+**Status:** Accepted, except injection by token and the use case that only forwards a call, superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -19,11 +19,11 @@ Constructor parameters are dependencies only (ports, common services, logger). `
 export class CreateBudgetLineUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY) private readonly repo: BudgetLineRepositoryPort,
-    @InjectInfoLogger(CreateBudgetLineUseCase.name) private readonly logger: InfoLogger,
+    @InjectPinoLogger(CreateBudgetLineUseCase.name) private readonly logger: InfoLogger,
   ) {}
 
   async execute(dto: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {
-    BudgetLineInvariants.validateCreate(dto);
+    assertNameNotBlank(dto.name);
     const entity = await this.repo.insert(/* ... */);
     this.logger.info({ operation: 'budgetLine.create', userId: user.id }, 'Budget line created');
     return entity;
@@ -49,4 +49,4 @@ export class CreateBudgetLineUseCase {
 
 - `backend-nest/src/modules/budget-line/application/` — 8 use case files, real example
 - `.claude/rules/00-architecture/nestjs-architecture.md`
-- ADR-0001
+- ADR-0001, ADR-0020

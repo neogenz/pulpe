@@ -11,6 +11,12 @@ const json = (value: unknown) => Response.json(value);
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, 'fetch'>>;
 afterEach(() => fetchSpy?.mockRestore());
 
+const REFUSED_BY_CIPHER = /unable to authenticate data/;
+const refusedAt = (operation: string) => ({
+  code: 'ERR_MCP_AUTHORIZATION_UNPROCESSABLE',
+  loggingContext: { operation },
+});
+
 function upstream(
   options: {
     cached?: boolean;
@@ -142,7 +148,7 @@ describe('MCP confidential upstream session', () => {
     for (const field of ['user_id', 'client_id', 'generation']) {
       expect(() =>
         store.readSession({ ...grant, [field]: crypto.randomUUID() }),
-      ).toThrow();
+      ).toThrow(REFUSED_BY_CIPHER);
     }
     const wrongKey = new ConfigService({ MCP_WRAPPING_KEY: 'ef'.repeat(32) });
     expect(() =>
@@ -150,7 +156,7 @@ describe('MCP confidential upstream session', () => {
         new SupabaseService(config),
         wrongKey,
       ).readSession(grant),
-    ).toThrow();
+    ).toThrow(REFUSED_BY_CIPHER);
     const keyless = new SupabaseMcpOAuthRepository(
       new SupabaseService(config),
       // ConfigService falls back to process.env, which the test setup fills.
@@ -164,7 +170,49 @@ describe('MCP confidential upstream session', () => {
         ...grant,
         encrypted_upstream: tampered.toString('base64'),
       }),
-    ).toThrow();
+    ).toThrow(REFUSED_BY_CIPHER);
+  });
+
+  it.each([
+    ['live', {}, true],
+    ['revoked', { revoked_at: '2026-01-01T00:00:00Z' }, false],
+    ['without its vault key', { wrapped_client_key: null }, false],
+    ['without its private session', { encrypted_upstream: null }, false],
+    ['past its end', { grant_expires_at: '2026-01-01T00:00:00Z' }, false],
+    ['of another generation', { generation: crypto.randomUUID() }, false],
+  ])('opens an access only on a connection %s', async (_, change, opened) => {
+    const generation = crypto.randomUUID();
+    const row = {
+      generation,
+      access_expires_at: '2100-01-01T00:00:00Z',
+      mcp_connection: {
+        id: crypto.randomUUID(),
+        user_id: crypto.randomUUID(),
+        client_id: 'pulpe_test',
+        mode: 'read',
+        generation,
+        wrapped_client_key: 'wrapped',
+        encrypted_upstream: 'sealed',
+        grant_expires_at: '2100-01-01T00:00:00Z',
+        revoked_at: null,
+        ...change,
+      },
+    };
+    const query = {
+      select: () => query,
+      eq: () => query,
+      is: () => query,
+      gt: () => query,
+      maybeSingle: async () => ({ data: row, error: null }),
+    };
+    const store = new SupabaseMcpOAuthRepository(
+      {
+        getServiceRoleClient: () => ({ from: () => query }),
+      } as unknown as SupabaseService,
+      new ConfigService({ MCP_WRAPPING_KEY: 'cd'.repeat(32) }),
+    );
+
+    expect((await store.forAccess('hash')) !== null).toBe(opened);
   });
 
   it.each([false, true])(
@@ -188,7 +236,7 @@ describe('MCP confidential upstream session', () => {
     const { adapter, requests } = upstream({ wrongState: true });
     await expect(
       adapter.createPrivateSession('first-party-access', 'owner-1'),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(refusedAt('privateCallback'));
     expect(requests).not.toContain('/auth/v1/oauth/token');
   });
 
@@ -196,7 +244,7 @@ describe('MCP confidential upstream session', () => {
     const { adapter } = upstream({ owner: 'owner-2' });
     await expect(
       adapter.createPrivateSession('first-party-access', 'owner-1'),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(refusedAt('privateOwner'));
   });
 
   it('refreshes the private session using the confidential client credentials', async () => {
@@ -212,7 +260,7 @@ describe('MCP confidential upstream session', () => {
     const { adapter, requests } = upstream({ redirectToken: true });
     await expect(
       adapter.refreshPrivateSession('private-refresh', 'owner-1'),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject(refusedAt('privateExchange'));
     expect(requests).toEqual(['/auth/v1/oauth/token']);
   });
 

@@ -2,6 +2,7 @@ import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
 import { useMemo } from "react";
 
 const GRID = 48;
+const SIZE = 18;
 /** The four pieces of the « G », in the colours Google gives them. */
 const PIECES = [
   {
@@ -23,7 +24,7 @@ const PIECES = [
 ] as const;
 
 /** Google's own mark, drawn as the boards draw it: four coloured pieces. */
-export function GoogleMark({ size = 18 }: { size?: number }) {
+export function GoogleMark() {
   const paths = useMemo(
     () => PIECES.map((piece) => Skia.Path.MakeFromSVGString(piece.d)),
     [],
@@ -31,10 +32,10 @@ export function GoogleMark({ size = 18 }: { size?: number }) {
 
   return (
     <Canvas
-      style={{ width: size, height: size }}
+      style={{ width: SIZE, height: SIZE }}
       importantForAccessibility="no-hide-descendants"
     >
-      <Group transform={[{ scale: size / GRID }]}>
+      <Group transform={[{ scale: SIZE / GRID }]}>
         {paths.map((path, index) =>
           path === null ? null : (
             <Path key={index} path={path} color={PIECES[index].color} />

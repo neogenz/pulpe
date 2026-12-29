@@ -1,5 +1,6 @@
 import {
   keptCounterpart,
+  NAME_MAX_LENGTH,
   type BudgetLine,
   type SupportedCurrency,
   type TransactionKind,
@@ -77,7 +78,6 @@ import {
   spreadWindowProblem,
 } from "../spread/spread-window";
 
-const NAME_MAX_LENGTH = 100;
 /** Half a year: what the board of a new forecast opens on. */
 const STARTING_SPREAD_LENGTH = 6;
 
@@ -193,13 +193,11 @@ export function BudgetLineSheet({
     {
       value: "fixed",
       label: t("vocabulary.recurrence.fixed"),
-      disabled:
-        isPlannedWithdrawal || isEveryMonthDisabled || templateId === undefined,
+      disabled: isEveryMonthDisabled || templateId === undefined,
     },
     {
       value: "one_off",
       label: t("vocabulary.recurrence.one_off"),
-      disabled: isPlannedWithdrawal,
     },
     ...(canSpread
       ? [{ value: "spread" as const, label: t("budgets.detail.spread") }]

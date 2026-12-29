@@ -17,9 +17,6 @@ packages:
   supabase-swift:
     url: https://github.com/supabase/supabase-swift
     exactVersion: "2.54.0"
-  lottie-spm:
-    url: https://github.com/airbnb/lottie-spm
-    from: "4.0.0"
   posthog-ios:
     url: https://github.com/PostHog/posthog-ios
     from: "3.97.1"
@@ -75,8 +72,6 @@ targets:
     dependencies:
       - package: supabase-swift
         product: Supabase
-      - package: lottie-spm
-        product: Lottie
       - package: posthog-ios
         product: PostHog
       - package: google-sign-in-ios
@@ -105,8 +100,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
-        INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.finance"
-        INFOPLIST_KEY_CFBundleDisplayName: Pulpe
       # Named by the App Store archive only: empty, Xcode picks the profile itself.
       configs:
         Prod:
@@ -173,7 +166,6 @@ targets:
         POSTHOG_API_KEY: $(POSTHOG_API_KEY)
         POSTHOG_HOST: $(POSTHOG_HOST)
         POSTHOG_ENABLED: $(POSTHOG_ENABLED)
-        POSTHOG_SESSION_REPLAY_ENABLED: $(POSTHOG_SESSION_REPLAY_ENABLED)
         GOOGLE_CLIENT_ID: 894420283180-534drgml29aruk8ceqr1gecc5mn66gmg.apps.googleusercontent.com
         GIDClientID: 894420283180-534drgml29aruk8ceqr1gecc5mn66gmg.apps.googleusercontent.com
 
@@ -226,7 +218,6 @@ targets:
         PRODUCT_NAME: "Pulpe Widget"
         SKIP_INSTALL: true
         TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_KEY_CFBundleDisplayName: "Pulpe Widget"
         # The intent's network body is app-only: the extension only declares the button.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
       configs:

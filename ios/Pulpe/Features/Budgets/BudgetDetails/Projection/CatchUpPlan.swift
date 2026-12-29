@@ -58,7 +58,7 @@ struct CatchUpPlan: Equatable {
         // A pointée prévision counts as fully spent (`calculateRealizedExpenses`): no margin left.
         let withMargin = expenses
             .filter { !$0.isChecked && (reste[$0.id] ?? 0) > 0 }
-            .filter { !EditBudgetLineSheet.shouldShowAlternateCurrency(for: $0, userCurrency: userCurrency) }
+            .filter { !$0.isInAlternateCurrency(for: userCurrency) }
         let candidates: [Choice] = withMargin.map { line in
             let remaining = reste[line.id] ?? 0
             return Choice(

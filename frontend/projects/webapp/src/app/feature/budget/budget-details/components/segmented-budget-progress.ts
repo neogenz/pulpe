@@ -1,19 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import type { BudgetConsumptionState } from '../view-models/budget-item-constants';
 
-const DEFAULT_SEGMENT_COUNT = 10;
-
-/**
- * Segmented progress bar component for budget consumption visualization.
- *
- * Visual structure:
- * ████████████░░░░░░░░  80%
- */
 @Component({
   selector: 'pulpe-segmented-budget-progress',
   template: `
@@ -42,13 +29,11 @@ const DEFAULT_SEGMENT_COUNT = 10;
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SegmentedBudgetProgress {
   readonly percentage = input.required<number>();
-  /** Expects an active state (not 'no-transactions') — callers must guard with hasTransactions */
   readonly consumptionState = input.required<BudgetConsumptionState>();
-  readonly segmentCount = input(DEFAULT_SEGMENT_COUNT);
+  readonly segmentCount = input(10);
   readonly height = input(6);
 
   protected readonly segments = computed(() =>

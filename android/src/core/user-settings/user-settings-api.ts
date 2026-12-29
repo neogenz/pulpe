@@ -1,28 +1,24 @@
 import {
   type UpdateUserSettings,
   updateUserSettingsSchema,
-  type UserSettings,
   userSettingsResponseSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function fetchUserSettings(): Promise<UserSettings> {
-  return api
-    .get(ENDPOINTS.userSettings, userSettingsResponseSchema)
-    .then((response) => response.data);
+export async function fetchUserSettings() {
+  return (await api.get(ENDPOINTS.userSettings, userSettingsResponseSchema))
+    .data;
 }
 
-export function updateUserSettings(
-  settings: UpdateUserSettings,
-): Promise<UserSettings> {
-  return api
-    .put(
+export async function updateUserSettings(settings: UpdateUserSettings) {
+  return (
+    await api.put(
       ENDPOINTS.userSettings,
       settings,
       userSettingsResponseSchema,
       updateUserSettingsSchema,
     )
-    .then((response) => response.data);
+  ).data;
 }

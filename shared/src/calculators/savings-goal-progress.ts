@@ -1,28 +1,26 @@
 /**
- * @fileoverview SAVINGS GOAL PROGRESS - Les 9 formules de progression (PUL-8)
+ * @fileoverview SAVINGS GOAL PROGRESS - Les 9 formules de progression
  *
  * Source de vérité métier : docs/SAVINGS.md §4. Fonctions pures, payDay-aware
  * via `getBudgetPeriodForDate`. Le backend fournit des montants DÉCHIFFRÉS ;
  * aucune formule ne divise par une cible potentiellement non déchiffrée
  * (garde `targetAmount ≤ 0`).
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js.
  */
 
 import type {
   SavingsGoalPaceStatus,
+  SavingsGoalProgress,
   SavingsGoalStatus,
   TransactionKind,
 } from '../../schemas.js';
-import { moneyDifference } from '../money.js';
+import { moneyDifference, roundUpToCentime } from '../money.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
   periodFromIndex,
   periodIndex,
   type BudgetPeriod,
 } from './budget-period.js';
+import { savingsGoalPeriods } from './savings-goal-periods.js';
 
 /** Tolérance ±5 % du statut de rythme (docs/SAVINGS.md §4.2, formule 7). */
 export const PACE_TOLERANCE_PERCENT = 5;
@@ -35,16 +33,13 @@ export const MAX_ESTIMATED_HORIZON_MONTHS = 600;
 
 /**
  * Prévision Épargne liée à l'objectif, avec la période budgétaire (month/year)
- * du budget qui la porte. `isRollover` est une garde défensive pour les
- * consommateurs client qui injectent des lignes de report virtuelles — côté
- * DB la colonne n'existe pas.
+ * du budget qui la porte.
  */
 export interface LinkedSavingLine {
   id: string;
   amount: number;
   kind: TransactionKind;
   checkedAt?: string | null;
-  isRollover?: boolean;
   month: number;
   year: number;
   /**
@@ -63,7 +58,7 @@ export interface LinkedSavingTransaction {
 }
 
 /**
- * Retrait (PUL-329) : Revenu LIBRE dont l'origine est cet objectif. Sortie de
+ * Retrait : Revenu LIBRE dont l'origine est cet objectif. Sortie de
  * STOCK, jamais une contribution négative — d'où un type distinct de
  * `LinkedSavingTransaction`, qui décrit l'entrée d'argent allouée à une
  * prévision. `month`/`year` sont la période du budget porteur (payDay-aware),
@@ -148,7 +143,7 @@ export interface SavingsGoalProgressInput {
    */
   initialAmount?: number;
   /**
-   * Retraits liés (PUL-329). Se soustraient du CONFIRMÉ dès leur création,
+   * Retraits liés. Se soustraient du CONFIRMÉ dès leur création,
    * indépendamment du pointage. Ils n'entrent jamais dans `confirmedPace` : ce
    * qu'on retire du pot ne change pas la capacité mensuelle à le remplir.
    */
@@ -162,34 +157,24 @@ export interface SavingsGoalProgressInput {
   plannedWithdrawals?: LinkedPlannedWithdrawal[];
 }
 
-export interface SavingsGoalProgressResult {
-  plannedCumulative: number;
-  /** Montant de départ + prévisions liées dans la fenêtre de contribution. */
-  plannedProjection: number;
-  confirmed: number;
-  achievementPercent: number | null;
-  monthsElapsed: number;
-  monthsRemaining: number | null;
-  isOverdue: boolean;
-  pace: number;
-  confirmedPace: number;
-  required: number | null;
-  projected: number | null;
-  paceStatus: SavingsGoalPaceStatus | null;
-  suggestCompletion: boolean | null;
-  linkedLineCount: number;
-  /** Formule 10 — écart cumulé `plannedCumulative − confirmed` (signé, jamais clampé). */
-  cumulativeGap: number;
-  /** Formule 11 — date d'atteinte au rythme confirmé, `null` si non projetable. */
-  estimatedCompletion: BudgetPeriod | null;
-  /** Écho de `input.initialAmount` (stock de départ), défaut 0. */
-  initialAmount: number;
-}
+export type SavingsGoalProgressResult = Omit<
+  SavingsGoalProgress,
+  | 'goalId'
+  | 'status'
+  | 'startDate'
+  | 'targetAmount'
+  | 'targetDate'
+  | 'months'
+  | 'originalTargetAmount'
+  | 'originalCurrency'
+  | 'targetCurrency'
+  | 'exchangeRate'
+>;
 
 /**
  * Date d'atteinte estimée au rythme CONFIRMÉ (docs/SAVINGS.md §10.2).
  * `null` si PAUSED / cible non déchiffrée / aucun pointage / horizon dégénéré.
- * Calculée même en overdue (compagnon factuel de D1).
+ * Calculée même en overdue (compagnon factuel de l'échéance dépassée).
  */
 function computeEstimatedCompletion(input: {
   status: SavingsGoalStatus;
@@ -224,9 +209,8 @@ function computeEstimatedCompletion(input: {
 export function calculatePaceStatus(
   projected: number,
   targetAmount: number,
-  tolerancePercent: number = PACE_TOLERANCE_PERCENT,
 ): SavingsGoalPaceStatus {
-  const tolerance = tolerancePercent / 100;
+  const tolerance = PACE_TOLERANCE_PERCENT / 100;
   const ratio = projected / targetAmount;
   if (ratio < 1 - tolerance) return 'behind';
   if (ratio > 1 + tolerance) return 'ahead';
@@ -250,8 +234,8 @@ export interface SuggestedMonthlyContributionInput {
 }
 
 /**
- * Suggestion « reste à épargner ÷ mois restants » à la création d'un objectif
- * (PUL-285 CA1/CA6). Même base que la formule 5 — `required = max(0, cible −
+ * Suggestion « reste à épargner ÷ mois restants » à la création d'un objectif.
+ * Même base que la formule 5 — `required = max(0, cible −
  * confirmé) / monthsRemaining` — où le confirmé à la création se réduit au
  * montant de départ : payDay-aware, mois courant ET mois d'échéance inclus.
  * Arrondi au centime SUPÉRIEUR pour que `suggestion × mois ≥ reste` (jamais de
@@ -262,63 +246,30 @@ export function suggestedMonthlyContribution(
   input: SuggestedMonthlyContributionInput,
 ): number | null {
   const now = input.now ?? new Date();
-  const indexCurrent = periodIndex(
-    getBudgetPeriodForDate(now, input.payDayOfMonth),
+  const { first, target } = savingsGoalPeriods(
+    { ...input, createdAt: now.toISOString() },
+    input.payDayOfMonth,
+    now,
   );
-  const indexStart =
-    input.startDate == null
-      ? indexCurrent
-      : periodIndex(
-          getBudgetPeriodForDate(
-            parseIsoDateLocal(input.startDate),
-            input.payDayOfMonth,
-          ),
-        );
-  const effectiveStartIndex = Math.max(indexCurrent, indexStart);
-  const indexTarget = periodIndex(
-    getBudgetPeriodForDate(
-      parseIsoDateLocal(input.targetDate),
-      input.payDayOfMonth,
-    ),
-  );
-  const monthsRemaining = indexTarget - effectiveStartIndex + 1;
+  // `targetDate` est requis ici, donc `target` existe toujours.
+  const monthsRemaining = target! - first + 1;
   if (monthsRemaining <= 0 || input.targetAmount <= 0) return null;
   const remaining = moneyDifference(
     input.targetAmount,
     input.initialAmount ?? 0,
   );
   if (remaining <= 0) return null;
-  // Le pré-round au 1/100 de centime neutralise l'artefact float binaire :
-  // sans lui, un quotient tombant PILE sur un centime (500.05) peut flotter
-  // juste au-dessus et se faire ceil au centime supérieur (500.06).
-  const cents = Math.round((remaining / monthsRemaining) * 10_000) / 100;
-  return Math.ceil(cents) / 100;
+  return roundUpToCentime(remaining / monthsRemaining);
 }
 
 export function computeSavingsGoalProgress(
   input: SavingsGoalProgressInput,
 ): SavingsGoalProgressResult {
-  const now = input.now ?? new Date();
-  const payDay = input.payDayOfMonth;
-
-  const indexCreated = periodIndex(
-    getBudgetPeriodForDate(new Date(input.createdAt), payDay),
-  );
-  const indexCurrent = periodIndex(getBudgetPeriodForDate(now, payDay));
-  const indexStart =
-    input.startDate == null
-      ? indexCreated
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(input.startDate), payDay),
-        );
-  const historicalAnchorIndex = Math.max(indexCreated, indexStart);
-  const remainingStartIndex = Math.max(indexCurrent, historicalAnchorIndex);
-  const indexTarget =
-    input.targetDate == null
-      ? null
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(input.targetDate), payDay),
-        );
+  const periods = savingsGoalPeriods(input, input.payDayOfMonth, input.now);
+  const indexCurrent = periods.current;
+  const historicalAnchorIndex = Math.max(periods.created, periods.start);
+  const remainingStartIndex = periods.first;
+  const indexTarget = periods.target;
 
   const monthsElapsed = Math.max(1, indexCurrent - historicalAnchorIndex + 1);
   const monthsRemaining =
@@ -326,11 +277,8 @@ export function computeSavingsGoalProgress(
   const isOverdue =
     indexTarget == null ? false : indexTarget - indexCurrent + 1 <= 0;
 
-  // Double garde kind=saving (le lien est déjà kind-guardé à l'écriture) +
-  // exclusion des lignes de report virtuelles côté client.
-  const allSavingLines = input.lines.filter(
-    (line) => line.kind === 'saving' && line.isRollover !== true,
-  );
+  // Double garde kind=saving (le lien est déjà kind-guardé à l'écriture).
+  const allSavingLines = input.lines.filter((line) => line.kind === 'saving');
   const savingLines = allSavingLines.filter(
     (line) => periodIndex(line) >= historicalAnchorIndex,
   );
@@ -451,7 +399,7 @@ export function computeSavingsGoalProgress(
         ? null
         : calculatePaceStatus(projected, input.targetAmount);
 
-  // D2 — suggérer « marquer terminé ? » sur le confirmé, jamais d'auto-flip.
+  // Suggérer « marquer terminé ? » sur le confirmé, jamais d'auto-flip.
   const suggestCompletion =
     input.targetAmount == null
       ? null

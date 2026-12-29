@@ -1,43 +1,50 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
-  type OnInit,
+  input,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing';
 import { PulpeTitleStrategy } from '@core/routing/title-strategy';
+import { Toasts } from '@core/toasts/toasts';
 import {
+  formatAmount,
   type TemplateLine,
-  type TemplateLinesBulkOperationsResponse,
+  type TemplateLinesPropagationSummary,
+  type TemplateUsageResponse,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
-import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { firstValueFrom } from 'rxjs';
+import { TemplateUsageDialog } from '../components/dialogs/template-usage-dialog';
 import { TemplateLinesGrid } from './components/template-lines-grid';
 import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './components/edit-template-line-dialog';
-import type { TemplateLineFormInput } from './services/template-line-store';
+import {
+  TemplatePropagationDialog,
+  type TemplatePropagationChoice,
+} from './components/template-propagation-dialog';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
-import { BudgetTemplatesDialogService } from '../budget-templates-dialog.service';
-import { TemplateDetailsStore } from './services/template-details-store';
-import { TemplateLineStore } from './services/template-line-store';
+import {
+  TemplateDetailsStore,
+  type TemplateLineDraft,
+} from './services/template-details-store';
 
 @Component({
   selector: 'pulpe-template-detail',
@@ -52,16 +59,12 @@ import { TemplateLineStore } from './services/template-line-store';
     FinancialPills,
     StateCard,
   ],
-  providers: [
-    TemplateDetailsStore,
-    TemplateLineStore,
-    BudgetTemplatesDialogService,
-  ],
+  providers: [TemplateDetailsStore],
   template: `
     <div class="flex flex-col gap-8 min-w-0" data-testid="template-detail-page">
       @if (templateDetailsStore.isLoading()) {
         <pulpe-base-loading
-          [message]="loadingMessage"
+          [message]="'template.loading' | transloco"
           size="large"
           [fullHeight]="true"
           testId="template-details-loading"
@@ -70,9 +73,9 @@ import { TemplateLineStore } from './services/template-line-store';
         <div role="alert" aria-live="assertive">
           <pulpe-state-card
             variant="error"
-            [title]="errorTitle"
-            [message]="loadingError"
-            [actionLabel]="retryLoadingLabel"
+            [title]="'common.error' | transloco"
+            [message]="'template.loadingError' | transloco"
+            [actionLabel]="'template.retryLoading' | transloco"
             (action)="templateDetailsStore.reloadTemplateDetails()"
             testId="template-details-error"
           />
@@ -84,7 +87,7 @@ import { TemplateLineStore } from './services/template-line-store';
             <button
               matIconButton
               (click)="navigateBack()"
-              [attr.aria-label]="backLabel"
+              [attr.aria-label]="'template.backLabel' | transloco"
               class="shrink-0"
             >
               <mat-icon>arrow_back</mat-icon>
@@ -112,11 +115,11 @@ import { TemplateLineStore } from './services/template-line-store';
                   mat-menu-item
                   class="warn-theme"
                   (click)="deleteTemplate()"
-                  [attr.aria-label]="deleteAriaLabel"
+                  [attr.aria-label]="'template.deleteTitle' | transloco"
                   data-testid="delete-template-detail-button"
                 >
                   <mat-icon matMenuItemIcon>delete</mat-icon>
-                  <span>{{ deleteLabel }}</span>
+                  <span>{{ 'common.delete' | transloco }}</span>
                 </button>
               </mat-menu>
             </div>
@@ -127,7 +130,7 @@ import { TemplateLineStore } from './services/template-line-store';
             aria-labelledby="financial-summary-heading"
           >
             <h2 id="financial-summary-heading" class="sr-only">
-              {{ financialSummaryHeading }}
+              {{ 'template.financialSummary' | transloco }}
             </h2>
 
             <div
@@ -141,9 +144,9 @@ import { TemplateLineStore } from './services/template-line-store';
                 [class.text-on-error-container]="!isPositiveBalance()"
               >
                 @if (isPositiveBalance()) {
-                  {{ netBalanceLabel }}
+                  {{ 'template.netBalance' | transloco }}
                 } @else {
-                  {{ deficitLabel }}
+                  {{ 'template.deficit' | transloco }}
                 }
               </p>
               <div
@@ -192,7 +195,7 @@ import { TemplateLineStore } from './services/template-line-store';
             aria-labelledby="forecasts-heading"
           >
             <h2 id="forecasts-heading" class="shrink-0 text-headline-small">
-              {{ forecastsHeading }}
+              {{ 'template.forecastsHeading' | transloco }}
             </h2>
 
             <pulpe-template-lines-grid
@@ -236,59 +239,23 @@ import { TemplateLineStore } from './services/template-line-store';
       padding-bottom: 100px;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class TemplateDetail implements OnInit {
+export default class TemplateDetail {
+  readonly templateId = input.required<string, string>({
+    transform: (id) => id.toLowerCase(),
+  });
+
   protected readonly templateDetailsStore = inject(TemplateDetailsStore);
-  readonly #templateLineStore = inject(TemplateLineStore);
   readonly #budgetTemplatesStore = inject(BudgetTemplatesStore);
-  readonly #dialogService = inject(BudgetTemplatesDialogService);
+  readonly #toasts = inject(Toasts);
   protected readonly currency = inject(UserSettingsStore).currency;
   readonly #router = inject(Router);
-  readonly #route = inject(ActivatedRoute);
   readonly #titleStrategy = inject(PulpeTitleStrategy);
   readonly #dialog = inject(MatDialog);
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
   readonly #logger = inject(Logger);
-  readonly #currencyPipe = new AppCurrencyPipe();
-
-  protected readonly loadingMessage =
-    this.#transloco.translate('template.loading');
-  protected readonly loadingError = this.#transloco.translate(
-    'template.loadingError',
-  );
-  protected readonly retryLoadingLabel = this.#transloco.translate(
-    'template.retryLoading',
-  );
-  protected readonly errorTitle = this.#transloco.translate('common.error');
-  protected readonly backLabel =
-    this.#transloco.translate('template.backLabel');
-  protected readonly deleteLabel = this.#transloco.translate('common.delete');
-  protected readonly deleteAriaLabel = this.#transloco.translate(
-    'template.deleteTitle',
-  );
-  protected readonly financialSummaryHeading = this.#transloco.translate(
-    'template.financialSummary',
-  );
-  protected readonly netBalanceLabel = this.#transloco.translate(
-    'template.netBalance',
-  );
-  protected readonly deficitLabel =
-    this.#transloco.translate('template.deficit');
-  protected readonly forecastsHeading = this.#transloco.translate(
-    'template.forecastsHeading',
-  );
-
-  ngOnInit(): void {
-    const templateId = this.#route.snapshot.paramMap.get('templateId');
-    if (!templateId) return;
-    this.templateDetailsStore.initializeTemplateId(templateId);
-  }
-
-  get #templateId(): string | null {
-    return this.#route.snapshot.paramMap.get('templateId');
-  }
+  readonly #destroyRef = inject(DestroyRef);
 
   readonly absNetBalance = computed(() =>
     Math.abs(this.templateDetailsStore.netBalance()),
@@ -299,15 +266,17 @@ export default class TemplateDetail implements OnInit {
   );
 
   protected readonly heroSubtitleParams = computed(() => ({
-    amount: this.#currencyPipe.transform(this.absNetBalance(), this.currency()),
+    amount: formatAmount(this.absNetBalance(), this.currency()),
   }));
 
   constructor() {
+    effect(() =>
+      this.templateDetailsStore.initializeTemplateId(this.templateId()),
+    );
+
     effect(() => {
       const template = this.templateDetailsStore.template();
-      if (template && template.name) {
-        this.#titleStrategy.setTitle(template.name);
-      }
+      if (template) this.#titleStrategy.setTitle(template.name);
     });
   }
 
@@ -316,54 +285,50 @@ export default class TemplateDetail implements OnInit {
   }
 
   async handleAddLine(): Promise<void> {
-    const templateId = this.#templateId;
-    const template = this.templateDetailsStore.template();
-    if (!templateId || !template) return;
-
-    const result = await this.#openLineDialog({ templateName: template.name });
-    if (!result) return;
-
-    const propagate = await this.#resolvePropagation(templateId);
-    if (propagate === null) return;
-
-    const response = await this.#templateLineStore.createLine(
-      templateId,
-      result,
-      propagate,
+    await this.#writeLine(
+      {},
+      (draft, propagate) =>
+        this.templateDetailsStore.createLine(draft, propagate),
+      'template.lineCreateSuccess',
     );
-    this.#notifyAfterMutation(response, 'template.lineCreateSuccess');
   }
 
   async handleEditLine(line: TemplateLine): Promise<void> {
-    const templateId = this.#templateId;
+    await this.#writeLine(
+      { line },
+      (draft, propagate) =>
+        this.templateDetailsStore.updateLine(line.id, draft, propagate),
+      'template.lineUpdateSuccess',
+    );
+  }
+
+  async #writeLine(
+    data: EditTemplateLineDialogData,
+    write: (
+      draft: TemplateLineDraft,
+      propagate: boolean,
+    ) => Promise<TemplateLinesPropagationSummary | null>,
+    successKey: string,
+  ): Promise<void> {
     const template = this.templateDetailsStore.template();
-    if (!templateId || !template) return;
+    if (!template) return;
 
-    const result = await this.#openLineDialog({
-      line,
-      templateName: template.name,
-    });
-    if (!result) return;
+    const draft = await this.#openLineDialog(data);
+    if (!draft) return;
 
-    const propagate = await this.#resolvePropagation(templateId);
+    const propagate = await this.#resolvePropagation(template);
     if (propagate === null) return;
 
-    const response = await this.#templateLineStore.updateLine(
-      templateId,
-      line.id,
-      result,
-      propagate,
-    );
-    this.#notifyAfterMutation(response, 'template.lineUpdateSuccess');
+    await this.#notifyAfter(write(draft, propagate), successKey);
   }
 
   async #openLineDialog(
     data: EditTemplateLineDialogData,
-  ): Promise<TemplateLineFormInput | undefined> {
+  ): Promise<TemplateLineDraft | undefined> {
     const dialogRef = this.#dialog.open<
       EditTemplateLineDialog,
       EditTemplateLineDialogData,
-      TemplateLineFormInput
+      TemplateLineDraft
     >(EditTemplateLineDialog, {
       data,
       width: '600px',
@@ -376,112 +341,143 @@ export default class TemplateDetail implements OnInit {
   }
 
   async handleDeleteLine(lineId: string): Promise<void> {
-    const templateId = this.#templateId;
-    if (!templateId) return;
-
     const line = this.templateDetailsStore
       .allLines()
       .find((l) => l.id === lineId);
-    if (!line) return;
+    const template = this.templateDetailsStore.template();
+    if (!line || !template) return;
 
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('template.deleteLineTitle'),
-        message: this.#transloco.translate('template.deleteLineConfirm'),
-        confirmText: this.#transloco.translate('common.delete'),
-        cancelText: this.#transloco.translate('common.cancel'),
-        confirmColor: 'warn' as const,
-      },
-      width: '400px',
-    });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
+    const confirmed = await this.#confirmDeletion(
+      'template.deleteLineTitle',
+      this.#transloco.translate('template.deleteLineConfirm'),
+    );
     if (!confirmed) return;
 
-    const propagate = await this.#resolvePropagation(templateId);
+    const propagate = await this.#resolvePropagation(template);
     if (propagate === null) return;
 
-    const response = await this.#templateLineStore.deleteLine(
-      templateId,
-      lineId,
-      propagate,
+    await this.#notifyAfter(
+      this.templateDetailsStore.deleteLine(lineId, propagate),
+      'template.lineDeleteSuccess',
     );
-    this.#notifyAfterMutation(response, 'template.lineDeleteSuccess');
   }
 
   async deleteTemplate(): Promise<void> {
     const template = this.templateDetailsStore.template();
-    const templateId = this.#templateId;
-    if (!template || !templateId) return;
+    if (!template) return;
 
-    let usage;
-    try {
-      usage = await this.#budgetTemplatesStore.checkUsage(templateId);
-    } catch (error) {
-      this.#logger.error('Failed to check template usage', error);
-      this.#dialogService.notifyVerificationError();
-      return;
-    }
+    const usage = await this.#checkUsage(template.id);
+    if (!usage || this.#hasLeft(template.id)) return;
 
     if (usage.isUsed) {
-      await this.#dialogService.openUsageDialog(
-        templateId,
-        template.name,
-        usage.budgets,
-      );
+      this.#dialog.open(TemplateUsageDialog, {
+        data: { templateName: template.name, budgets: usage.budgets },
+        width: '90vw',
+        maxWidth: '600px',
+      });
       return;
     }
 
-    const confirmed = await this.#dialogService.openDeleteConfirmation(
-      template.name,
+    const confirmed = await this.#confirmDeletion(
+      'template.deleteTitle',
+      this.#transloco.translate('template.deleteConfirm', {
+        name: template.name,
+      }),
     );
-    if (!confirmed) return;
+    if (!confirmed || this.#hasLeft(template.id)) return;
 
-    await this.#budgetTemplatesStore.deleteTemplate(templateId);
-    const deleteError = this.#budgetTemplatesStore.deleteTemplateError();
-    if (deleteError) {
-      this.#logger.error('Failed to delete template', deleteError);
-      this.#dialogService.notifyTemplateDeleteError();
+    try {
+      await this.#budgetTemplatesStore.deleteTemplate(template.id);
+    } catch (error) {
+      this.#logger.error('Failed to delete template', error);
+      this.#toasts.show(this.#transloco.translate('template.deleteCheckError'));
       return;
     }
 
-    this.#dialogService.notifyTemplateDeleted();
-    this.navigateBack();
+    this.#toasts.show(this.#transloco.translate('template.deleted'), {
+      action: null,
+      duration: 3000,
+    });
+    if (!this.#hasLeft(template.id)) this.navigateBack();
   }
 
-  async #resolvePropagation(templateId: string): Promise<boolean | null> {
-    const template = this.templateDetailsStore.template();
-    if (!template) return false;
+  // Angular reuses this page when the history opens another template while a dialog is pending.
+  #hasLeft(templateId: string): boolean {
+    return this.#destroyRef.destroyed || this.templateId() !== templateId;
+  }
 
-    let usage;
+  #confirmDeletion(titleKey: string, message: string): Promise<boolean> {
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate(titleKey),
+      message,
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
+    });
+  }
+
+  /** Null when the check failed: nothing may be deleted or saved without its answer. */
+  async #checkUsage(
+    templateId: string,
+  ): Promise<TemplateUsageResponse['data'] | null> {
     try {
-      usage = await this.#budgetTemplatesStore.checkUsage(templateId);
+      return await this.#budgetTemplatesStore.checkUsage(templateId);
     } catch (error) {
       this.#logger.error('Failed to check template usage', error);
-      this.#dialogService.notifyVerificationError();
+      this.#toasts.show(
+        this.#transloco.translate('template.verificationCheckError'),
+      );
       return null;
     }
+  }
 
+  /** Null when the user gave up, or when the usage could not be checked. */
+  async #resolvePropagation(template: {
+    id: string;
+    name: string;
+  }): Promise<boolean | null> {
+    const usage = await this.#checkUsage(template.id);
+    if (!usage || this.#hasLeft(template.id)) return null;
     if (!usage.isUsed) return false;
 
-    const choice = await this.#dialogService.openPropagationDialog(
-      template.name,
+    const choice = await firstValueFrom(
+      this.#dialog
+        .open<
+          TemplatePropagationDialog,
+          { templateName: string },
+          TemplatePropagationChoice | null
+        >(TemplatePropagationDialog, {
+          data: { templateName: template.name },
+          width: '520px',
+          maxWidth: '95vw',
+        })
+        .afterClosed(),
     );
-    if (choice === null) return null;
+    if (!choice || this.#hasLeft(template.id)) return null;
     return choice === 'propagate';
   }
 
-  #notifyAfterMutation(
-    response: TemplateLinesBulkOperationsResponse | undefined,
+  async #notifyAfter(
+    write: Promise<TemplateLinesPropagationSummary | null>,
     successKey: string,
-  ): void {
-    if (!response) {
-      this.#dialogService.notifyMutationError();
+  ): Promise<void> {
+    let propagation: TemplateLinesPropagationSummary | null;
+    try {
+      propagation = await write;
+    } catch {
+      this.#toasts.show(this.#transloco.translate('template.saveError'));
       return;
     }
-    this.#dialogService.notifyMutationSuccess(
-      successKey,
-      response.data.propagation,
-    );
+    const count =
+      propagation?.mode === 'propagate' ? propagation.affectedBudgetsCount : 0;
+    const key =
+      count === 0
+        ? successKey
+        : count === 1
+          ? 'template.updatedWithBudgetsSingular'
+          : 'template.updatedWithBudgetsPlural';
+    this.#toasts.show(this.#transloco.translate(key, { count }), {
+      action: null,
+      duration: 4000,
+    });
   }
 }

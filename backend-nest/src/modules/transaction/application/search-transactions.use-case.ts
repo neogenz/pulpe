@@ -1,19 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
+  periodIndex,
   type TransactionSearchResult,
-  type TransactionKind,
   type TransactionSearchQuery,
 } from 'pulpe-shared';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
-import type {
-  TransactionSearchTransactionRow,
-  TransactionSearchBudgetLineRow,
-} from '../domain/transaction.entity';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import type { TransactionSearchRow } from '../domain/transaction.entity';
 
 const MONTHS = [
   'Janvier',
@@ -30,7 +25,7 @@ const MONTHS = [
   'Décembre',
 ] as const;
 
-/** The HTTP contract plus the account, which in-process readers need. */
+/** The HTTP contract plus the account, which the MCP search needs. */
 export type TransactionSearchHit = TransactionSearchResult & {
   accountId: string | null;
 };
@@ -38,9 +33,8 @@ export type TransactionSearchHit = TransactionSearchResult & {
 @Injectable()
 export class SearchTransactionsUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    @InjectInfoLogger(SearchTransactionsUseCase.name)
+    private readonly repo: SupabaseTransactionRepository,
+    @InjectPinoLogger(SearchTransactionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -51,29 +45,21 @@ export class SearchTransactionsUseCase {
     const startedAt = performance.now();
     const searchPattern = filters.q ? this.buildSearchPattern(filters.q) : null;
 
-    const budgetIds = filters.years?.length
-      ? await this.repo.fetchBudgetIdsByYears(user.id, filters.years)
-      : null;
-
-    if (filters.years?.length && budgetIds?.length === 0) {
-      return [];
-    }
-
     const criteria = {
       userId: user.id,
       searchPattern,
-      budgetIds,
+      years: filters.years,
       tagIds: filters.tagIds ?? [],
     };
     const [transactions, budgetLines] = await Promise.all([
-      this.repo.fetchTransactionsByPattern(criteria),
-      this.repo.fetchBudgetLinesByPattern(criteria),
+      this.repo.searchTransactions(criteria),
+      this.repo.searchBudgetLines(criteria),
     ]);
 
     const allResults = [
-      ...transactions.map((t) => this.mapTransactionToResult(t)),
-      ...budgetLines.map((bl) => this.mapBudgetLineToResult(bl)),
-    ].sort((a, b) => b.year - a.year || b.month - a.month);
+      ...transactions.map((row) => this.toHit(row, 'transaction')),
+      ...budgetLines.map((row) => this.toHit(row, 'budget_line')),
+    ].sort((a, b) => periodIndex(b) - periodIndex(a));
 
     this.logger.info(
       {
@@ -94,45 +80,17 @@ export class SearchTransactionsUseCase {
     return `***=${query}`;
   }
 
-  private mapTransactionToResult(
-    t: TransactionSearchTransactionRow,
+  private toHit(
+    { budget, ...row }: TransactionSearchRow,
+    itemType: TransactionSearchHit['itemType'],
   ): TransactionSearchHit {
     return {
-      id: t.id,
-      itemType: 'transaction' as const,
-      name: t.name,
-      amount: t.amount,
-      kind: t.kind as TransactionKind,
-      recurrence: null,
-      transactionDate: t.transactionDate,
-      budgetId: t.budgetId,
-      budgetName: t.budget?.description ?? '',
-      year: t.budget?.year ?? new Date().getFullYear(),
-      month: t.budget?.month ?? 1,
-      monthLabel: MONTHS[(t.budget?.month ?? 1) - 1] ?? '',
-      tagIds: t.tagIds,
-      accountId: t.accountId,
-    };
-  }
-
-  private mapBudgetLineToResult(
-    bl: TransactionSearchBudgetLineRow,
-  ): TransactionSearchHit {
-    return {
-      id: bl.id,
-      itemType: 'budget_line' as const,
-      name: bl.name,
-      amount: bl.amount,
-      kind: bl.kind as TransactionKind,
-      recurrence: bl.recurrence,
-      transactionDate: null,
-      budgetId: bl.budgetId,
-      budgetName: bl.budget?.description ?? '',
-      year: bl.budget?.year ?? new Date().getFullYear(),
-      month: bl.budget?.month ?? 1,
-      monthLabel: MONTHS[(bl.budget?.month ?? 1) - 1] ?? '',
-      tagIds: bl.tagIds,
-      accountId: bl.accountId,
+      ...row,
+      itemType,
+      budgetName: budget.description,
+      year: budget.year,
+      month: budget.month,
+      monthLabel: MONTHS[budget.month - 1],
     };
   }
 }

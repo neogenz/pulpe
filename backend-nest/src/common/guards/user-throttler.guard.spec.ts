@@ -1,16 +1,18 @@
 import { UserThrottlerGuard } from './user-throttler.guard';
+import type { PinoLogger } from 'nestjs-pino';
 import { describe, it, expect, afterEach, beforeEach, mock } from 'bun:test';
 import {
   createMockAuthenticatedUser,
+  createMockPinoLogger,
   createMockSupabaseClient,
-} from '../../test/test-mocks';
+} from '@/test/test-mocks';
 import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { PUBLIC_THROTTLER_NAME } from '@config/throttler.config';
 
 describe('UserThrottlerGuard', () => {
   let guard: UserThrottlerGuard;
   let mockSupabaseService: SupabaseService;
-  let mockLogger: any;
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
   let mockSupabaseClient: ReturnType<
     typeof createMockSupabaseClient
   >['mockClient'];
@@ -25,19 +27,10 @@ describe('UserThrottlerGuard', () => {
 
     mockSupabaseService = {
       createAuthenticatedClient: mock(() => mockSupabaseClient as any),
-      getClient: mock(() => mockSupabaseClient as any),
       getServiceRoleClient: mock(() => mockSupabaseClient as any),
     } as any;
 
-    // Mock Pino logger
-    mockLogger = {
-      error: mock(() => {}),
-      warn: mock(() => {}),
-      info: mock(() => {}),
-      debug: mock(() => {}),
-      trace: mock(() => {}),
-      fatal: mock(() => {}),
-    };
+    mockLogger = createMockPinoLogger();
 
     // Mock ThrottlerGuard dependencies
     const mockThrottlerOptions = {} as any;
@@ -49,7 +42,7 @@ describe('UserThrottlerGuard', () => {
       mockThrottlerOptions,
       mockThrottlerStorage,
       mockReflector,
-      mockLogger,
+      mockLogger as unknown as PinoLogger,
       mockSupabaseService,
     );
   });
@@ -410,17 +403,17 @@ describe('UserThrottlerGuard', () => {
       expect(tracker1).toBe(`user:${mockUser.id}`);
       expect(tracker2).toBe(`user:${mockUser.id}`);
       expect(authCallCount).toBe(1); // Should only call Supabase once, not twice
-      expect(mockRequest.__throttlerUserCache).toBeDefined();
-      expect(mockRequest.__throttlerUserCache?.id).toBe(mockUser.id);
     });
 
-    it('should cache failed authentication (null) to prevent retries', async () => {
+    it('should not ask again about a refused token', async () => {
       // Arrange
       let authCallCount = 0;
       mockSupabaseService.createAuthenticatedClient = mock(() => {
         const { mockClient } = createMockSupabaseClient();
         authCallCount++;
-        mockClient.setMockData(null).setMockError({ message: 'Invalid token' });
+        mockClient
+          .setMockData(null)
+          .setMockError({ message: 'Invalid token', status: 401 });
         return mockClient as any;
       });
 
@@ -438,8 +431,7 @@ describe('UserThrottlerGuard', () => {
       expect(tracker1).toBeDefined();
       expect(tracker1).not.toContain('user:'); // IP-based fallback
       expect(tracker2).toBe(tracker1); // Same IP-based tracker
-      expect(authCallCount).toBe(1); // Should only try once, then use cached null
-      expect(mockRequest.__throttlerUserCache).toBe(null); // Cached failure
+      expect(authCallCount).toBe(1); // Should only try once, then remember the refusal
     });
   });
 

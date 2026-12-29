@@ -47,12 +47,12 @@ readonly selected = linkedSignal({
 `ApiClient` (`core/api/api-client.ts`), which owns the base URL, Zod parsing, transient-GET
 retries and error normalization — `httpResource()` bypasses all four.
 
-| Use Case | API | Reason |
-|----------|-----|--------|
-| Pulpe API data held by a store | `cachedResource()` over `api.<verb>$()` | `ApiClient` owns Zod, retries, error normalization; cache is shared |
-| Pulpe API data local to one component | `rxResource()` / `resource()` over `api.<verb>$()` | Nothing else reads it, so caching it buys nothing |
-| Non-HTTP async (localStorage, IndexedDB) | `resource()` | Generic async loader |
-| WebSocket/SSE streams, existing Observables | `rxResource()` | Observable-based |
+| Use Case                                    | API                                                | Reason                                                              |
+| ------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| Pulpe API data held by a store              | `cachedResource()` over `api.<verb>$()`            | `ApiClient` owns Zod, retries, error normalization; cache is shared |
+| Pulpe API data local to one component       | `rxResource()` / `resource()` over `api.<verb>$()` | Nothing else reads it, so caching it buys nothing                   |
+| Non-HTTP async (localStorage, IndexedDB)    | `resource()`                                       | Generic async loader                                                |
+| WebSocket/SSE streams, existing Observables | `rxResource()`                                     | Observable-based                                                    |
 
 **Decision Flow:**
 
@@ -74,33 +74,25 @@ Valid: logging and analytics, syncing to storage, custom DOM behaviour, third-pa
 integration. Never for propagating state between signals or deriving values — that is
 `computed()` when read-only, `linkedSignal()` when writable.
 
-## Signal Forms (Experimental — Angular 21.1+)
+One exception: a page hands its route id to a store provided above it, which cannot read the
+input itself. Write `effect(() => this.store.setBudgetId(this.id()))` in the constructor
+(`budget-details-page.ts`), not `toObservable()` with a subscription.
 
-**Migration 21.1:** `Field` directive renamed → `FormField`. Selector `[field]` →
-`[formField]`. Type `Field<T>` still exported as a **type only** (signature for field
-signals). `customError({ kind })` removed → return plain `{ kind }` from `validate()`.
+## Signal Forms
 
-```typescript
-import { form, FormField } from '@angular/forms/signals';
-
-readonly model = signal({ email: '', password: '' });
-readonly loginForm = form(this.model);
-// template: <input [formField]="loginForm.email" />
-// state:    loginForm.email().value() / .valid() / .touched()
-```
+Every form of the webapp: see `frontend-form-schemas.md` for the pattern to copy. A field is a
+signal you call: `loginForm.email().value()`, `.valid()`, `.touched()`.
 
 ## Inline templates
 
 Write the template **inline** unless the component is large enough that the file becomes hard
-to read. The webapp is near-unanimous: 171 components use inline `template:` against 4
-`templateUrl`, and only 3 component `.html` files exist in the whole app.
+to read. The webapp is near-unanimous: a `templateUrl` is the rare exception.
 
 ## Anti-Patterns
 
-| Don't | Do |
-|-------|-----|
-| `effect(() => this.b.set(this.a()))` | `b = computed(() => this.a())` or `b = linkedSignal(() => this.a())` |
-| `signal.mutate(arr => arr.push(x))` | `signal.update(arr => [...arr, x])` |
-| Read signal in constructor before init | `afterNextRender()` or `effect()` |
-| `toSignal()` without `initialValue` when sync needed | Provide `initialValue` or handle `undefined` |
-| Subscribe in a component without cleanup | `takeUntilDestroyed()` or `toSignal()` |
+| Don't                                                | Do                                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `effect(() => this.b.set(this.a()))` in one class    | `b = computed(() => this.a())` or `b = linkedSignal(() => this.a())` |
+| Read signal in constructor before init               | `afterNextRender()` or `effect()`                                    |
+| `toSignal()` without `initialValue` when sync needed | Provide `initialValue` or handle `undefined`                         |
+| Subscribe in a component without cleanup             | `takeUntilDestroyed()` or `toSignal()`                               |

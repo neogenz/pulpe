@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  trailingSlash: false,
+  // `next dev` would write its own AGENTS.md here; the instructions for agents are the root CLAUDE.md.
+  agentRules: false,
   env: {
     NEXT_PUBLIC_POSTHOG_KEY:
       process.env.PUBLIC_POSTHOG_API_KEY ||
@@ -20,7 +21,6 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   experimental: {
-    optimizePackageImports: ["lucide-react"],
     // A `not-found.tsx` cannot cover multiple root layouts, so every missing
     // route is delegated to the dedicated global document.
     globalNotFound: true,

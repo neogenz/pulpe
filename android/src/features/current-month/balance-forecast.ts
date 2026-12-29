@@ -1,4 +1,4 @@
-import { type BudgetSparse, periodFromIndex, periodIndex } from "pulpe-shared";
+import { addMonths, type BudgetSparse } from "pulpe-shared";
 
 /** As far ahead as the forecast looks, the period in force included. */
 export const FORECAST_HORIZON_MONTHS = 6;
@@ -14,15 +14,14 @@ export interface MonthlyForecast {
  * The coming months' planned end balances, from the period in force on and
  * across the new year — a forecast that stopped at December would show two
  * bars in November and none in December. A month without a budget is left out.
- * Mirrors `DashboardStore.balanceForecasts` on iOS.
+ * Mirrors `BudgetListStore.balanceForecasts` on iOS.
  */
 export function balanceForecasts(
   budgets: BudgetSparse[],
   period: { month: number; year: number },
 ): MonthlyForecast[] {
-  const start = periodIndex(period);
   return Array.from({ length: FORECAST_HORIZON_MONTHS }, (_, offset) => {
-    const { month, year } = periodFromIndex(start + offset);
+    const { month, year } = addMonths(period, offset);
     const balance = budgets.find(
       (budget) => budget.month === month && budget.year === year,
     )?.remaining;

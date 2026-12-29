@@ -4,14 +4,11 @@ import Testing
 
 @Suite("TagService contract", .serialized)
 struct TagServiceTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test
     func getAll_callsTagsEndpoint_andDecodesCatalog() async throws {
-        let recorder = TagRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
-            recorder.path = request.url?.path
-            recorder.method = request.httpMethod
+            recorder.record(request)
             let json = """
             {
               "success": true,
@@ -31,7 +28,7 @@ struct TagServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let service = TagService(apiClient: makeAPIClient())
+        let service = TagService(apiClient: makeInterceptedAPIClient())
 
         let tags = try await service.getAll()
 
@@ -39,10 +36,7 @@ struct TagServiceTests {
         #expect(recorder.path == "/tags")
         let tag = try #require(tags.first)
         #expect(tag.id == "tag-1")
-        #expect(tag.userId == "user-1")
         #expect(tag.name == "Assurance")
-        #expect(tag.createdAt == Date(timeIntervalSince1970: 1_784_138_400))
-        #expect(tag.updatedAt == Date(timeIntervalSince1970: 1_784_142_000))
     }
 
     @Test
@@ -55,7 +49,7 @@ struct TagServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let service = TagService(apiClient: makeAPIClient())
+        let service = TagService(apiClient: makeInterceptedAPIClient())
 
         let tags = try await service.getAll()
 
@@ -64,7 +58,7 @@ struct TagServiceTests {
 
     @Test
     func create_postsName_andDecodesCreatedTag() async throws {
-        let recorder = TagRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (
@@ -85,73 +79,13 @@ struct TagServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let tag = try await TagService(apiClient: makeAPIClient())
+        let tag = try await TagService(apiClient: makeInterceptedAPIClient())
             .create(TagCreate(name: "Courses"))
 
         #expect(recorder.method == "POST")
         #expect(recorder.path == "/tags")
-        let body = try #require(recorder.body)
-        let object = try #require(JSONSerialization.jsonObject(with: body) as? [String: String])
-        #expect(object == ["name": "Courses"])
+        #expect(recorder.json == ["name": "Courses"])
         #expect(tag.id == "tag-2")
         #expect(tag.name == "Courses")
-    }
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-}
-
-private final class TagRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedMethod: String?
-    private var storedBody: Data?
-
-    func record(_ request: URLRequest) {
-        let body = Self.bodyData(from: request)
-        lock.withLock {
-            storedPath = request.url?.path
-            storedMethod = request.httpMethod
-            storedBody = body
-        }
-    }
-
-    var path: String? {
-        get { lock.withLock { storedPath } }
-        set { lock.withLock { storedPath = newValue } }
-    }
-
-    var method: String? {
-        get { lock.withLock { storedMethod } }
-        set { lock.withLock { storedMethod = newValue } }
-    }
-
-    var body: Data? {
-        lock.withLock { storedBody }
-    }
-
-    private static func bodyData(from request: URLRequest) -> Data? {
-        if let body = request.httpBody { return body }
-        guard let stream = request.httpBodyStream else { return nil }
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 1024)
-        defer { buffer.deallocate() }
-        while stream.hasBytesAvailable {
-            let count = stream.read(buffer, maxLength: 1024)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-        }
-        return data
     }
 }

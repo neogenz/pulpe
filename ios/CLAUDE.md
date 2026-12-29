@@ -17,7 +17,9 @@ xcode-build-server config -scheme PulpeLocal -project Pulpe.xcodeproj  # SourceK
 xcodebuild build -scheme PulpeLocal -destination 'platform=iOS Simulator,name=Pulpe Tests' CODE_SIGNING_ALLOWED=NO
 
 # Tests — always the dedicated 'Pulpe Tests' simulator, never the booted one (a run steals
-# the device). No ,OS= pin, so the destination resolves against the installed runtime.
+# the device). Without ,OS= xcodebuild looks on the newest runtime only: when it no longer
+# finds the simulator after an Xcode update, create it there:
+#   xcrun simctl create 'Pulpe Tests' 'iPhone 17'
 xcodebuild test -scheme PulpeLocal   -destination 'platform=iOS Simulator,name=Pulpe Tests' -only-testing:PulpeTests/SomeTest   CODE_SIGNING_ALLOWED=NO
 xcodebuild test -scheme PulpeUITests -destination 'platform=iOS Simulator,name=Pulpe Tests' -only-testing:PulpeUITests/SomeTest CODE_SIGNING_ALLOWED=NO
 # UI tests need the PulpeUITests scheme — never PulpeLocal.
@@ -42,9 +44,8 @@ xcodebuild test -scheme PulpeUITests -destination 'platform=iOS Simulator,name=P
 | Description field | `FormTextField(hint:text:label:accessibilityLabel:focusBinding:field:)` — the last two are required | Manual VStack + Text + FormTextField + overlay |
 | Checked toggle | `CheckedToggle` | Custom Toggle |
 | Error display | `ErrorBanner` | Custom error HStack |
-| Currency formatting | `Decimal.asCurrency(_:)` / `.asAmount(for:)`: cents only when there are some (`50 CHF`, `50.50 CHF`) | Manual string concatenation, a `NumberFormatter` or `.formatted(...)`, or the `asCHF` shims — the app is multi-currency |
+| Currency formatting | `Decimal.asCurrency(_:)` / `.asAmount(for:)`: cents only when there are some (`50 CHF`, `50.50 CHF`) | Manual string concatenation, a `NumberFormatter` or `.formatted(...)`: the app is multi-currency |
 | Sheet presentation | `.standardSheetPresentation()` | Manual `.presentationDetents` + `.presentationBackground` |
-| List row styling | `.listRowCustomStyled()` | `.listRowBackground` + `.listRowInsets` + `.listRowSeparator` |
 | Background | `.pulpeBackground()` / `.pulpeCardBackground()` | Manual `.background(Color.surface)` |
 
 **Form sheet checklist:**

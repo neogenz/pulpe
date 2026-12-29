@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reactive state for "lisser une dépense existante" (PUL-17 v1.1 — total
+/// Reactive state for "lisser une dépense existante" (total
 /// preserving). Distinct from the additive `SpreadCalculator` (amount × N): here
 /// the source total `T` is LOCKED and redistributed into `T/N` via
 /// `SpreadSplit.splitTotalPreserving`.
@@ -114,15 +114,15 @@ final class SpreadExistingCalculator {
     }
 
     /// The chosen periods (ascending, M0 included), for the API call.
-    func periods() -> [SpreadFromExistingPeriod] {
-        selectedMonths.map { SpreadFromExistingPeriod(year: $0.year, month: $0.month) }
+    func periods() -> [BudgetPeriod] {
+        selectedMonths.map { BudgetPeriod(month: $0.month, year: $0.year) }
     }
 }
 
 extension BudgetLine {
     /// A prévision is spreadable only when it's a one-off expense/épargne that isn't already
     /// lissée, isn't a rollover, and isn't half of a withdrawal couple: spreading that deletes
-    /// the source server-side and orphans it (CA9).
+    /// the source server-side and orphans it.
     var isSpreadable: Bool {
         kind != .income
             && recurrence == .oneOff
@@ -167,7 +167,7 @@ extension SpreadExistingSource {
     }
 
     /// A source filed on a separated account leaves the disponible alone and moves its account: the
-    /// shared effect of the source becoming its tranche (CA29). `nil` for a source of the budget.
+    /// shared effect of the source becoming its tranche. `nil` for a source of the budget.
     private func separatedImpact(share: Decimal, on ledger: MonthLedger) -> MovementImpact? {
         let before: MovementEffect.Item
         switch sourceType {

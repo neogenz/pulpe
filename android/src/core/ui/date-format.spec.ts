@@ -14,7 +14,6 @@ import {
   formatMonthYearShort,
   formatNamedDayShort,
   formatRelativeDay,
-  ofMonth,
 } from "./date-format";
 
 describe("localized day labels", () => {
@@ -53,8 +52,8 @@ describe("localized day labels", () => {
     }
   });
 
-  it("keeps the French first-day ordinal by default", () => {
-    expect(formatDayMonth(new Date(2026, 7, 1))).toBe("1er août");
+  it("keeps the French first-day ordinal", () => {
+    expect(formatDayMonth(new Date(2026, 7, 1), "fr")).toBe("1er août");
     expect(formatDayMonth(new Date(2026, 7, 1), "en")).toBe("August 1");
   });
 
@@ -64,24 +63,33 @@ describe("localized day labels", () => {
     expect(formatDayMonth(new Date(2026, 7, 1), "de")).toBe("1. August");
   });
 
+  it.each([
+    ["fr", "30 nov. 2026"],
+    ["en", "Nov 30, 2026"],
+    ["de", "30. Nov. 2026"],
+    ["it", "30 nov 2026"],
+  ])("writes a full date the way %s does", (locale, date) => {
+    expect(formatIsoDate("2026-11-30", locale)).toBe(date);
+  });
+
   it("keeps the same ordinal on a full date", () => {
-    expect(formatIsoDate("2027-05-01")).toBe("1er mai 2027");
-    expect(formatIsoDate("2027-05-02")).toBe("2 mai 2027");
+    expect(formatIsoDate("2027-05-01", "fr")).toBe("1er mai 2027");
+    expect(formatIsoDate("2027-05-02", "fr")).toBe("2 mai 2027");
     expect(formatIsoDate("2027-05-01", "en")).toBe("May 1, 2027");
   });
 });
 
 describe("formatMonthYearShort", () => {
   it("abbreviates the long month names", () => {
-    expect(formatMonthYearShort(1, 2026)).toBe("janv. 2026");
-    expect(formatMonthYearShort(10, 2026)).toBe("oct. 2026");
-    expect(formatMonthYearShort(12, 2026)).toBe("déc. 2026");
+    expect(formatMonthYearShort(1, 2026, "fr")).toBe("janv. 2026");
+    expect(formatMonthYearShort(10, 2026, "fr")).toBe("oct. 2026");
+    expect(formatMonthYearShort(12, 2026, "fr")).toBe("déc. 2026");
   });
 
   it("leaves whole the ones French does not abbreviate", () => {
-    expect(formatMonthYearShort(3, 2026)).toBe("mars 2026");
-    expect(formatMonthYearShort(5, 2026)).toBe("mai 2026");
-    expect(formatMonthYearShort(8, 2026)).toBe("août 2026");
+    expect(formatMonthYearShort(3, 2026, "fr")).toBe("mars 2026");
+    expect(formatMonthYearShort(5, 2026, "fr")).toBe("mai 2026");
+    expect(formatMonthYearShort(8, 2026, "fr")).toBe("août 2026");
   });
 });
 
@@ -96,27 +104,31 @@ describe("formatMonthLabel", () => {
   });
 });
 
-describe("ofMonth", () => {
+describe("elidedKey", () => {
+  const keyOf = (month: number) =>
+    elidedKey("create", formatMonthName(month, 2026, "fr"));
+
   it("elides before the three months that start with a vowel", () => {
-    expect(ofMonth(formatMonthName(4, 2026))).toBe("d'avril");
-    expect(ofMonth(formatMonthName(8, 2026))).toBe("d'août");
-    expect(ofMonth(formatMonthName(10, 2026))).toBe("d'octobre");
+    expect([4, 8, 10].map(keyOf)).toEqual([
+      "createElided",
+      "createElided",
+      "createElided",
+    ]);
   });
 
   it("keeps the article everywhere else", () => {
-    expect(ofMonth(formatMonthName(1, 2026))).toBe("de janvier");
-    expect(ofMonth(formatMonthName(11, 2026))).toBe("de novembre");
-  });
-
-  it("picks the elided text of a whole sentence the same way", () => {
-    expect(elidedKey("create", "août")).toBe("createElided");
-    expect(elidedKey("create", "mai")).toBe("create");
+    expect([1, 11].map(keyOf)).toEqual(["create", "create"]);
   });
 
   // Labels that lead a sentence are capitalised, and the accent survives it.
   it("reads the first letter whatever its case", () => {
-    expect(ofMonth(formatMonthLabel(8, 2026))).toBe("d'Août 2026");
-    expect(ofMonth(formatMonthLabel(12, 2026))).toBe("de Décembre 2026");
+    expect(elidedKey("create", formatMonthLabel(8, 2026, "fr"))).toBe(
+      "createElided",
+    );
+    expect(elidedKey("create", "État")).toBe("createElided");
+    expect(elidedKey("create", formatMonthLabel(12, 2026, "fr"))).toBe(
+      "create",
+    );
   });
 });
 

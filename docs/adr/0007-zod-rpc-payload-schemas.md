@@ -17,7 +17,7 @@ This is catastrophic for encrypted columns (`amount`, `target_amount`, `ending_b
 
 ## Decision
 
-Every RPC whose payload includes JSONB containing ciphertexts MUST validate the payload through a strict Zod schema before calling `supabase.rpc(...)`. Schemas live in `backend-nest/src/modules/<module>/infrastructure/persistence/schemas/`. Each object schema uses `.strict()` to reject extra keys. `ZodError` is wrapped in `BusinessException` with `{ cause }`.
+Every RPC whose payload includes JSONB containing ciphertexts MUST validate the payload through a strict Zod schema before calling `supabase.rpc(...)`. Schemas live in `backend-nest/src/modules/<module>/infrastructure/persistence/schemas/`. Each object schema uses `.strict()` to reject extra keys. `parseRpcPayload` (`backend-nest/src/common/utils/rpc-payload.ts`) runs the schema and wraps the `ZodError` in a `BusinessException` with `{ cause }`.
 
 Use cases never import these schemas. They are an internal repository concern: the repo validates outbound payload, calls the RPC, returns the result.
 

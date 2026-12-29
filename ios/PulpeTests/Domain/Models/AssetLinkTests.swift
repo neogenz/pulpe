@@ -3,12 +3,12 @@ import Testing
 
 @testable import Pulpe
 
-/// The `assetId` link of a prévision (PUL-366): which kinds can carry one, the tri-state
+/// The `assetId` link of a prévision: which kinds can carry one, the tri-state
 /// PATCH contract, and the wire bodies. The key is absent unless the link was written.
 @Suite("Asset link on prévisions")
 @MainActor
 struct AssetLinkTests {
-    // MARK: - Counterpart list (PUL-392)
+    // MARK: - Counterpart list
 
     private static let book = [
         TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),
@@ -174,11 +174,11 @@ struct AssetLinkTests {
     }
 
     @Test("Propagating a template line carries the link change")
-    func propagation() {
+    func propagation() throws {
         var update = TemplateLineUpdate()
+        #expect(try json(TemplateLineUpdateWithId(id: "t", update: update))["assetId"] == nil)
         update.assetId = .some(nil)
-        #expect(EditTemplateLineSheet.propagationUpdate(id: "t", data: update).assetId == .some(nil))
-        #expect(EditTemplateLineSheet.propagationUpdate(id: "t", data: TemplateLineUpdate()).assetId == nil)
+        #expect(try json(TemplateLineUpdateWithId(id: "t", update: update))["assetId"] is NSNull)
     }
 
     // MARK: - Models

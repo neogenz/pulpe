@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -17,362 +16,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { differenceInCalendarDays } from 'date-fns';
 import {
-  availableAfterNote,
-  bankBreakdown,
-  comparisonScreen,
-  gapClosedByChecks,
-  getBudgetPeriodDates,
-  getBudgetPeriodForDate,
-  periodFromIndex,
-  periodIndex,
-  isSalaryMaybeEarly,
-  matchedBreakdown,
-  moneyDifference,
-  chosenUncheckedMovements,
-  gapMatchingAccounts,
-  rankedPointingCandidates,
-  type SeparatedCandidates,
-  type Asset,
-  type BudgetLine,
-  type ComparisonScreen,
-  type EarlierSeparatedMonth,
-  type MatchedBreakdown,
-  type SeparatedAccountMovements,
-  type SeparatedDeduction,
+  formatAmount,
+  formatAmountNumber,
+  formatMonth,
+  type Comparison,
+  type SuggestionRow,
   type SupportedCurrency,
-  type Transaction,
-  type TransactionKind,
 } from 'pulpe-shared';
 
-import {
-  calculateAllConsumptions,
-  isLineEffectivelyChecked,
-} from '@core/budget';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
-import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
 
 /** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {
-  return (new AppCurrencyPipe().transform(value, currency) ?? '')
-    .replaceAll(' ', ' ')
-    .replace('-', '−');
-}
-
-/** An item of the month that checking moves the compared figure: a movement or a prévision. */
-export interface SuggestionRow {
-  readonly source: 'transaction' | 'budgetLine';
-  readonly kind: TransactionKind;
-  readonly id: string;
-  readonly name: string;
-  readonly amount: number;
-  /** The movement's date; `null` for a prévision. */
-  readonly date: string | null;
-  /** Checking it leaves no gap, and its amount is the gap itself (spec §4.2). */
-  readonly settles: boolean;
-  /** The earlier month a separated account's item belongs to; `null` for the compared month. */
-  readonly month: { readonly month: number; readonly year: number } | null;
-  /** Its real state: a row touched in this comparison stays listed, checked or not. */
-  readonly checked: boolean;
-}
-
-/** A row tapped in this comparison, with the place it held at the first tap. */
-export interface TouchedRow {
-  readonly row: SuggestionRow;
-  readonly index: number;
-}
-
-/**
- * The ranked suggestions, where each touched row keeps its place and the
- * others fill the remaining ones in their order, without duplicates.
- */
-export function suggestionList(
-  ranked: readonly SuggestionRow[],
-  touched: readonly TouchedRow[],
-): SuggestionRow[] {
-  const touchedIds = new Set(touched.map(({ row }) => row.id));
-  const fill = ranked.filter((row) => !touchedIds.has(row.id));
-  const placed = [...touched].sort((a, b) => a.index - b.index);
-  const list: SuggestionRow[] = [];
-  let t = 0;
-  let f = 0;
-  while (t < placed.length || f < fill.length) {
-    if (
-      t < placed.length &&
-      (placed[t].index <= list.length || f >= fill.length)
-    ) {
-      list.push(placed[t++].row);
-    } else {
-      list.push(fill[f++]);
-    }
-  }
-  return list;
-}
-
-export interface Comparison {
-  /** « À la banque »: the typed total. */
-  readonly onAccounts: number;
-  /** One « Dont … » line per chosen separated account; empty keeps « Sur tes comptes ». */
-  readonly deductions: readonly SeparatedDeduction[];
-  /** « Pour ton budget »: the bank total minus the chosen accounts. */
-  readonly forBudget: number;
-  readonly compared: number;
-  /** The figure before the first check of this comparison, once a check moved it. */
-  readonly comparedBefore: number | null;
-  /** « Dans Pulpe, déjà pointé »: the month's realized balance, the Accueil's « Solde pointé ». */
-  readonly realized: number;
-  /** The realized balance at the first check of this comparison, once a check moved it. */
-  readonly realizedBefore: number | null;
-  /** A shown suggestion is a saving: « Pointe les dépenses et l'épargne ». */
-  readonly hasSaving: boolean;
-  /** « Voir les autres » was pressed: the list holds every item still to check. */
-  readonly isShowingOthers: boolean;
-  /** How much nearer zero the gap came since the first check: a check that widens it finds nothing. */
-  readonly found: number;
-  readonly gap: number;
-  /** The month compared: an earlier row shows its year when it differs. */
-  readonly period: { readonly month: number; readonly year: number };
-  /** The unchecked separated accounts worth exactly the gap: their money may be on the compared account. */
-  readonly gapMatches: readonly Pick<Asset, 'id' | 'name' | 'latestValue'>[];
-  readonly screen: ComparisonScreen;
-  readonly suggestions: readonly SuggestionRow[];
-  /** Items left to check beyond the suggestions, as the budget's « À pointer » list shows them. */
-  readonly othersCount: number;
-  readonly note: { readonly before: number; readonly after: number };
-  readonly matched: MatchedBreakdown;
-  /** The day of the month the next period starts: « Reviens comparer le 25 ». */
-  readonly nextPayDay: number;
-}
-
-export interface ComparisonInput {
-  readonly onAccountsCents: number;
-  /** The separated accounts whose money is on the compared account, at their value today. */
-  readonly chosen: readonly Asset[];
-  /** Every separated account offered by « Choisir »: the chosen ones are subtracted, the others may match the gap. */
-  readonly offered: readonly Asset[];
-  /** Every separated account's movements of the month; only the chosen ones count. */
-  readonly separatedAccounts: readonly SeparatedAccountMovements[];
-  /** The earlier months' items still to point, as the server reads them. */
-  readonly earlier: readonly EarlierSeparatedMonth[];
-  readonly period: { readonly month: number; readonly year: number };
-  readonly currency: SupportedCurrency;
-  readonly realizedBalance: number;
-  /** « Disponible à dépenser » of the month. */
-  readonly available: number;
-  readonly budgetLines: readonly BudgetLine[];
-  readonly transactions: readonly Transaction[];
-  readonly comparedBefore: number | null;
-  readonly realizedBefore: number | null;
-  readonly isDismissed: boolean;
-  /** The person is on the suggestions: no check or uncheck changes the screen. */
-  readonly isOnList: boolean;
-  readonly touched: readonly TouchedRow[];
-  /** « Voir les autres » was pressed: the month's other items to check join the list. */
-  readonly isShowingOthers: boolean;
-  readonly payDayOfMonth: number | null;
-  readonly today: Date;
-}
-
-/** Step 2's numbers and screen, from the shared rules (spec.md §4). */
-export function buildComparison(input: ComparisonInput): Comparison {
-  const { budgetLines, transactions } = input;
-  const breakdown = bankBreakdown({
-    totalCents: input.onAccountsCents,
-    realizedBalance: input.realizedBalance,
-    chosen: input.chosen,
-  });
-  const { gap, compared } = breakdown;
-  const comparedBefore =
-    input.comparedBefore === compared ? null : input.comparedBefore;
-  const everySeparated = [
-    ...input.separatedAccounts,
-    ...input.earlier.flatMap((month) => month.separatedAccounts),
-  ];
-  const earlierMonthOf = new Map(
-    input.earlier.flatMap(({ month, year, separatedAccounts }) =>
-      separatedAccounts.flatMap((account) =>
-        [...account.budgetLines, ...account.transactions].map(
-          ({ id }) => [id, { month, year }] as const,
-        ),
-      ),
-    ),
-  );
-  const separatedLines = everySeparated.flatMap((s) => s.budgetLines);
-  const separatedTransactions = everySeparated.flatMap((s) => s.transactions);
-  const separated: SeparatedCandidates = {
-    accounts: input.chosen,
-    budgetLines: separatedLines,
-    transactions: separatedTransactions,
-    baseCurrency: input.currency,
-    now: input.today.toISOString(),
-  };
-  const findItem = (source: SuggestionRow['source'], id: string) =>
-    source === 'budgetLine'
-      ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
-      : [...transactions, ...separatedTransactions].find(
-          (transaction) => transaction.id === id,
-        );
-  const ranked = rankedPointingCandidates(
-    gap,
-    budgetLines,
-    transactions,
-    input.chosen.length > 0 ? separated : undefined,
-  ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
-    const item = findItem(source, id);
-    if (!item) return [];
-    const date = 'transactionDate' in item ? item.transactionDate : null;
-    return [
-      {
-        id,
-        source,
-        kind: item.kind,
-        name: item.name,
-        amount: item.amount,
-        date,
-        // A 120 movement on a checked 100 prévision closes a 20 gap: ranked
-        // first, but not shown as the exact amount.
-        settles:
-          remainingGap === 0 &&
-          moneyDifference(item.amount, Math.abs(gap)) === 0,
-        month: earlierMonthOf.get(id) ?? null,
-        checked: false,
-      },
-    ];
-  });
-  // The budget's « À pointer » list: a checked prévision hides its movements.
-  // Only the compared month's own movements: « Voir les autres » lists them here.
-  const chosenUnchecked = chosenUncheckedMovements({
-    ...separated,
-    budgetLines: input.separatedAccounts.flatMap((s) => s.budgetLines),
-    transactions: input.separatedAccounts.flatMap((s) => s.transactions),
-  });
-  const shownLines = [...budgetLines, ...chosenUnchecked.budgetLines];
-  const shownTransactions = [...transactions, ...chosenUnchecked.transactions];
-  // Pointed movements count too: an income already consumed a withdrawal.
-  const consumption = calculateAllConsumptions(shownLines, [
-    ...transactions,
-    ...separatedTransactions,
-  ]);
-  const shownLineIds = new Set(
-    shownLines
-      .filter((line) => !isLineEffectivelyChecked(line, consumption))
-      .map((line) => line.id),
-  );
-  const toCheckIds = new Set([
-    ...shownLineIds,
-    ...shownTransactions
-      .filter(
-        (transaction) =>
-          transaction.checkedAt === null &&
-          (transaction.budgetLineId === null ||
-            shownLineIds.has(transaction.budgetLineId)),
-      )
-      .map((transaction) => transaction.id),
-  ]);
-  // A page row reads its real state; an earlier month's row, which the server
-  // no longer lists once checked, keeps the last write that went through.
-  const touchedRows = input.touched.map(({ row, index }) => {
-    const live = findItem(row.source, row.id);
-    return {
-      index,
-      row: { ...row, checked: live ? live.checkedAt != null : row.checked },
-    };
-  });
-  const suggestions = suggestionList(ranked, touchedRows);
-  const rankedIds = new Set(ranked.map((row) => row.id));
-  const others: SuggestionRow[] = [
-    ...shownLines.map((line) => ({
-      source: 'budgetLine' as const,
-      item: line,
-    })),
-    ...shownTransactions.map((transaction) => ({
-      source: 'transaction' as const,
-      item: transaction,
-    })),
-  ]
-    .filter(({ item }) => toCheckIds.has(item.id) && !rankedIds.has(item.id))
-    .map(({ source, item }) => ({
-      source,
-      id: item.id,
-      kind: item.kind,
-      name: item.name,
-      amount: item.amount,
-      date: 'transactionDate' in item ? item.transactionDate : null,
-      settles: false,
-      month: null,
-      checked: false,
-    }));
-  // The screen still reads the ranked list only: the others never decide it.
-  const shown = input.isShowingOthers
-    ? suggestionList([...ranked, ...others], touchedRows)
-    : suggestions;
-  // The next period's own start, not the day after this one's end: with a pay
-  // day of 31, February ends on the 28th in one helper and March starts on it.
-  const current = periodIndex(
-    getBudgetPeriodForDate(input.today, input.payDayOfMonth),
-  );
-  const startOf = (index: number) => {
-    const { month, year } = periodFromIndex(index);
-    return getBudgetPeriodDates(month, year, input.payDayOfMonth).startDate;
-  };
-  // On that 28th, pay day itself, the next period starts today: wait for the one after.
-  const following = startOf(current + 1);
-  const nextStart =
-    differenceInCalendarDays(following, input.today) > 0
-      ? following
-      : startOf(current + 2);
-  const { realizedBefore } = input;
-  const hasRealizedMoved =
-    realizedBefore !== null &&
-    moneyDifference(realizedBefore, input.realizedBalance) !== 0;
-  return {
-    onAccounts: breakdown.bank,
-    deductions: breakdown.deductions,
-    forBudget: breakdown.forBudget,
-    compared,
-    comparedBefore,
-    realized: input.realizedBalance,
-    realizedBefore: hasRealizedMoved ? realizedBefore : null,
-    hasSaving: suggestions.some((row) => row.kind === 'saving'),
-    isShowingOthers: input.isShowingOthers,
-    found:
-      comparedBefore === null
-        ? 0
-        : gapClosedByChecks({
-            onAccounts: breakdown.bank,
-            comparedBefore,
-            compared,
-          }),
-    gap,
-    period: input.period,
-    gapMatches: gapMatchingAccounts(
-      gap,
-      input.offered,
-      input.chosen.map(({ id }) => id),
-    ),
-    screen: comparisonScreen({
-      gap,
-      candidateCount: suggestions.filter((row) => !row.checked).length,
-      dismissed: input.isDismissed,
-      onList: input.isOnList,
-      salaryMaybeEarly: isSalaryMaybeEarly({
-        gap,
-        payDayOfMonth: input.payDayOfMonth,
-        // Today counted: the 23rd with the next period on the 25th leaves 2 days.
-        daysUntilNextPeriod: differenceInCalendarDays(nextStart, input.today),
-      }),
-    }),
-    suggestions: shown,
-    othersCount:
-      toCheckIds.size - shown.filter((row) => toCheckIds.has(row.id)).length,
-    note: availableAfterNote(input.available, gap),
-    matched: matchedBreakdown({
-      available: input.available,
-      compared: input.realizedBalance,
-    }),
-    nextPayDay: nextStart.getDate(),
-  };
+  return formatAmount(value, currency).replaceAll(' ', ' ').replace('-', '−');
 }
 
 /** The body of step 2: verdict, the two figures and the screen; the dialog's footer carries its actions. */
@@ -384,8 +41,8 @@ export function buildComparison(input: ComparisonInput): Comparison {
     MatProgressBarModule,
     NgTemplateOutlet,
     TranslocoPipe,
+    MaskedText,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let view = comparison();
     <p class="m-0 mt-3 text-sm text-on-surface-variant">
@@ -402,17 +59,14 @@ export function buildComparison(input: ComparisonInput): Comparison {
       @if (view.gap === 0) {
         {{ 'currentMonth.reconcile.compare.matched' | transloco }}
       } @else {
-        <!-- Masked: the amount only, so « Masquer les montants » keeps the words readable. -->
-        @let sentence =
-          (
-            (view.gap < 0
+        <pulpe-masked-text
+          [key]="
+            view.gap < 0
               ? 'currentMonth.reconcile.compare.less'
               : 'currentMonth.reconcile.compare.more'
-            ) | transloco: { amount: AMOUNT_SLOT }
-          ).split(AMOUNT_SLOT);
-        {{ sentence[0]
-        }}<span class="ph-no-capture">{{ money(abs(view.gap)) }}</span
-        >{{ sentence[1] }}
+          "
+          [values]="{ amount: money(abs(view.gap)) }"
+        />
       }
     </h3>
 
@@ -512,18 +166,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
               >{{ money(view.realized) }}</span
             >
             @if (view.realizedBefore !== null) {
-              @let instead =
-                (
-                  'currentMonth.reconcile.compare.instead'
-                  | transloco: { amount: AMOUNT_SLOT }
-                ).split(AMOUNT_SLOT);
-              <span class="sr-only" data-testid="reconcile-compared-instead"
-                >{{ instead[0]
-                }}<span class="ph-no-capture">{{
-                  money(view.realizedBefore)
-                }}</span
-                >{{ instead[1] }}</span
-              >
+              <pulpe-masked-text
+                class="sr-only"
+                key="currentMonth.reconcile.compare.instead"
+                [values]="{ amount: money(view.realizedBefore) }"
+                data-testid="reconcile-compared-instead"
+              />
             }
           </dd>
         </div>
@@ -539,16 +187,11 @@ export function buildComparison(input: ComparisonInput): Comparison {
               [value]="foundPercent()"
               aria-hidden="true"
             />
-            @let found =
-              (
-                'currentMonth.reconcile.compare.found'
-                | transloco: { amount: AMOUNT_SLOT }
-              ).split(AMOUNT_SLOT);
-            <span class="text-sm whitespace-nowrap text-primary"
-              >{{ found[0]
-              }}<span class="ph-no-capture">{{ money(view.found) }}</span
-              >{{ found[1] }}</span
-            >
+            <pulpe-masked-text
+              class="text-sm whitespace-nowrap text-primary"
+              key="currentMonth.reconcile.compare.found"
+              [values]="{ amount: money(view.found) }"
+            />
           </div>
         }
       </dl>
@@ -588,7 +231,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
         @case ('suggestions') {
           <!-- At gap 0 the list only stays for unchecking: asking for more checks would contradict « Pareil des deux côtés ».
                Once the others are listed, every nature shows: a lead naming one would be wrong. -->
-          @if (view.gap !== 0 && !view.isShowingOthers) {
+          @if (view.gap !== 0 && !isShowingOthers()) {
             <p
               class="m-0 mb-3 text-body-medium text-pretty"
               data-testid="reconcile-suggestions-lead"
@@ -615,31 +258,31 @@ export function buildComparison(input: ComparisonInput): Comparison {
                   type="button"
                   role="checkbox"
                   class="flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-default"
-                  [attr.aria-checked]="row.checked"
+                  [attr.aria-checked]="row.isChecked"
                   [attr.aria-disabled]="isBusy()"
                   (click)="pick(row)"
                   data-testid="reconcile-suggestion"
                 >
                   <span
                     class="flex shrink-0"
-                    [class.text-primary]="row.checked"
-                    [class.text-on-surface-variant]="!row.checked"
+                    [class.text-primary]="row.isChecked"
+                    [class.text-on-surface-variant]="!row.isChecked"
                     aria-hidden="true"
                   >
-                    <mat-icon [class.icon-filled]="row.checked">{{
-                      row.checked ? 'check_circle' : 'radio_button_unchecked'
+                    <mat-icon [class.icon-filled]="row.isChecked">{{
+                      row.isChecked ? 'check_circle' : 'radio_button_unchecked'
                     }}</mat-icon>
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span
                       class="ph-no-capture line-clamp-2 break-words text-body-large"
                       >{{
-                        row.month
+                        row.earlier
                           ? ('currentMonth.reconcile.compare.earlierRow'
                             | transloco
                               : {
                                   name: row.name,
-                                  month: monthLabel(row.month, view.period),
+                                  month: monthLabel(row.earlier),
                                 })
                           : row.name
                       }}</span
@@ -650,7 +293,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
                       >{{
                         row.date !== null
                           ? dayMonth(row.date)
-                          : row.month
+                          : row.earlier
                             ? ''
                             : ('currentMonth.reconcile.compare.plannedThisMonth'
                               | transloco)
@@ -660,7 +303,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
                   <span
                     class="ph-no-capture shrink-0 rounded-corner-small px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
                     [class]="
-                      row.settles && !row.checked
+                      row.settles && !row.isChecked
                         ? 'bg-primary-container text-on-primary-container'
                         : ''
                     "
@@ -703,18 +346,10 @@ export function buildComparison(input: ComparisonInput): Comparison {
                 (click)="removeOwe.emit()"
                 data-testid="reconcile-remove-owe-button"
               >
-                <!-- One inline run: the button lays its children out in flex,
-                     which would drop the space before the amount. -->
-                @let removeLabel =
-                  (
-                    'currentMonth.reconcile.compare.removeOwe'
-                    | transloco: { amount: AMOUNT_SLOT }
-                  ).split(AMOUNT_SLOT);
-                <span
-                  >{{ removeLabel[0]
-                  }}<span class="ph-no-capture">{{ money(owe) }}</span
-                  >{{ removeLabel[1] }}</span
-                >
+                <pulpe-masked-text
+                  key="currentMonth.reconcile.compare.removeOwe"
+                  [values]="{ amount: money(owe) }"
+                />
               </button>
             </div>
           }
@@ -782,20 +417,15 @@ export function buildComparison(input: ComparisonInput): Comparison {
               </div>
             </div>
           }
-          @let question =
-            (
-              'currentMonth.reconcile.compare.largeGapQuestion'
-              | transloco: { amount: AMOUNT_SLOT }
-            ).split(AMOUNT_SLOT);
           <p
             class="m-0 rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-4 text-body-large font-medium text-pretty"
             data-testid="reconcile-large-gap"
           >
-            {{ question[0]
-            }}<span class="ph-no-capture whitespace-nowrap">{{
-              signed(view.gap)
-            }}</span
-            >{{ question[1] }}
+            <pulpe-masked-text
+              class="[&>span]:whitespace-nowrap"
+              key="currentMonth.reconcile.compare.largeGapQuestion"
+              [values]="{ amount: signed(view.gap) }"
+            />
           </p>
         }
       }
@@ -815,15 +445,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
         </dd>
       </div>
       @for (deduction of view.deductions; track deduction.accountId) {
-        @let dont =
-          (
-            'currentMonth.reconcile.compare.separatedLine'
-            | transloco: { name: AMOUNT_SLOT }
-          ).split(AMOUNT_SLOT);
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-on-surface-variant">
-            {{ dont[0] }}<span class="ph-no-capture">{{ deduction.name }}</span
-            >{{ dont[1] }}
+            <pulpe-masked-text
+              key="currentMonth.reconcile.compare.separatedLine"
+              [values]="{ name: deduction.name }"
+            />
           </dt>
           <dd
             class="ph-no-capture m-0 whitespace-nowrap"
@@ -846,9 +473,6 @@ export function buildComparison(input: ComparisonInput): Comparison {
   `,
 })
 export class ReconcileCompareStep {
-  readonly #numberLocale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
-  );
   readonly #locale = inject(LOCALE_ID);
   readonly #injector = inject(Injector);
   readonly #dayMonth = new Intl.DateTimeFormat(this.#locale, {
@@ -864,11 +488,12 @@ export class ReconcileCompareStep {
   readonly oweTotal = input<number | null>(null);
   /** How many balances were typed: « sur ce compte » for one, « sur un de ces comptes » for several. */
   readonly balanceRows = input(1);
-  readonly checkingId = input<string | null>(null);
+  /** « Voir les autres » was pressed: the list holds every item still to check. */
+  readonly isShowingOthers = input(false);
   readonly isBusy = input(false);
 
-  readonly check = output<SuggestionRow>();
-  readonly uncheck = output<SuggestionRow>();
+  /** A row was tapped, as it stands: checked when it is to be unchecked. */
+  readonly toggled = output<SuggestionRow>();
   /** « Oui, le retirer »: the separated account whose money is on the compared account. */
   readonly takeGapMatch = output<string>();
   readonly removeOwe = output<void>();
@@ -898,11 +523,8 @@ export class ReconcileCompareStep {
 
   // aria-disabled keeps the focus on the row: a disabled button would lose it.
   protected pick(row: SuggestionRow): void {
-    if (this.isBusy()) return;
-    (row.checked ? this.uncheck : this.check).emit(row);
+    if (!this.isBusy()) this.toggled.emit(row);
   }
-
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
 
   // How far the checks of this comparison went toward the accounts.
   protected readonly foundPercent = computed(() => {
@@ -924,14 +546,12 @@ export class ReconcileCompareStep {
   }
 
   // « octobre », and « octobre 2025 » when the year is not the compared month's.
-  protected monthLabel(
-    { month, year }: { month: number; year: number },
-    period: { year: number },
-  ): string {
-    const name = new Intl.DateTimeFormat(this.#locale, {
-      month: 'long',
-    }).format(new Date(year, month - 1, 1));
-    return year === period.year ? name : `${name} ${year}`;
+  protected monthLabel(earlier: NonNullable<SuggestionRow['earlier']>): string {
+    return formatMonth(
+      earlier,
+      this.#locale,
+      earlier.showsYear ? 'long-year' : 'long',
+    );
   }
 
   protected dayMonth(date: string): string {
@@ -942,7 +562,7 @@ export class ReconcileCompareStep {
   protected sample(gap: number): { paid: string; noted: string } {
     const [paid, noted] = gap < 0 ? [3.8, 3] : [3, 3.8];
     const format = (value: number) =>
-      formatAmountNumber(value, this.#numberLocale());
+      formatAmountNumber(value, this.currency());
     return { paid: format(paid), noted: format(noted) };
   }
 }

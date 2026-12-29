@@ -6,7 +6,6 @@ import {
   apiErrorFromResponse,
   isTransientError,
   normalizeApiError,
-  NO_HTTP_RESPONSE_STATUS,
 } from "./api-error";
 
 /** Header carrying the vault client key. Injected once the vault is unlocked. */
@@ -26,7 +25,6 @@ export interface ApiClientOptions {
   /** Vault client key, or null while the vault is locked. */
   getClientKey: () => string | null;
   retryBaseDelayMs?: number;
-  timeoutMs?: number;
   fetchFn?: typeof fetch;
   onError?: (error: ApiError, context: ApiErrorContext) => void;
 }
@@ -75,7 +73,6 @@ export class ApiClient {
   readonly #getAccessToken: ApiClientOptions["getAccessToken"];
   readonly #getClientKey: ApiClientOptions["getClientKey"];
   readonly #retryBaseDelayMs: number;
-  readonly #timeoutMs: number;
   readonly #fetch: typeof fetch;
   readonly #onError: ApiClientOptions["onError"];
 
@@ -85,7 +82,6 @@ export class ApiClient {
     this.#getClientKey = options.getClientKey;
     this.#retryBaseDelayMs =
       options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS;
-    this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#fetch = options.fetchFn ?? fetch;
     this.#onError = options.onError;
   }
@@ -209,7 +205,7 @@ export class ApiClient {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
-      options.timeoutMs ?? this.#timeoutMs,
+      options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     );
 
     let response: Response;
@@ -251,7 +247,7 @@ export class ApiClient {
 
     if (response.status === HTTP_NO_CONTENT || rawBody.length === 0) {
       throw new ApiError(
-        "Le serveur a répondu sans contenu alors qu'une réponse était attendue.",
+        "EMPTY_RESPONSE_BODY",
         undefined,
         response.status,
         undefined,
@@ -318,5 +314,3 @@ export class ApiClient {
     }
   }
 }
-
-export { NO_HTTP_RESPONSE_STATUS };

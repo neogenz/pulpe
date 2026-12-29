@@ -10,13 +10,12 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*/g;
  * over the view that holds it composites ink and background into a third colour
  * nobody chose, and the text inside goes with it.
  *
- * It has been found three times under three names — `POINTED_OPACITY` at 0.55
- * on a budget line, `DIMMED_OPACITY` at 0.55 on a plan month, `PAST_OPACITY` at
- * 0.5 on a spread instalment — each one a local constant that read as a design
- * decision and measured as a failure: 2.70:1 and 2.42:1 for the metadata under
- * them, against the 4.5:1 those roles are resolved for. Each was fixed where it
- * was found, and reappeared somewhere else, because what was wrong was never
- * the number.
+ * It has been found three times — at 0.55 on a budget line and on a plan month,
+ * at 0.5 on a spread instalment — each one a local constant that read as a
+ * design decision and measured as a failure: 2.70:1 and 2.42:1 for the metadata
+ * under them, against the 4.5:1 those roles are resolved for. Each was fixed
+ * where it was found, and reappeared somewhere else, because what was wrong was
+ * never the number.
  *
  * `EMPHASIS` is the whole of the answer: `pending` is worn for the length of a
  * request and `disabled` by a control with no contrast contract left to keep,

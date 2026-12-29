@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   inject,
   signal,
@@ -8,16 +7,22 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import {
+  email,
+  form,
+  FormField,
+  FormRoot,
+  required,
+} from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AuthSessionService } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
-import { Logger } from '@core/logging/logger';
+import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
@@ -25,7 +30,8 @@ import { LoadingButton } from '@ui/loading-button';
 @Component({
   selector: 'pulpe-forgot-password',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -36,7 +42,6 @@ import { LoadingButton } from '@ui/loading-button';
     LoadingButton,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"
@@ -53,7 +58,7 @@ import { LoadingButton } from '@ui/loading-button';
 
       <pulpe-entry-header
         class="mt-4"
-        [title]="'auth.forgotPassword.title' | transloco"
+        [title]="'pageTitle.forgotPassword' | transloco"
         [subtitle]="
           isSuccess() ? '' : ('auth.forgotPassword.subtitle' | transloco)
         "
@@ -61,8 +66,7 @@ import { LoadingButton } from '@ui/loading-button';
 
       @if (!isSuccess()) {
         <form
-          [formGroup]="form"
-          (ngSubmit)="onSubmit()"
+          [formRoot]="form"
           class="space-y-4"
           data-testid="forgot-password-form"
         >
@@ -72,29 +76,23 @@ import { LoadingButton } from '@ui/loading-button';
               #emailInput
               matInput
               type="email"
-              formControlName="email"
+              [formField]="form.email"
               data-testid="email-input"
               (input)="clearError()"
               [placeholder]="'form.emailPlaceholder' | transloco"
-              [disabled]="isSubmitting()"
             />
             <mat-icon matPrefix>email</mat-icon>
-            @if (form.get('email')?.invalid && form.get('email')?.touched) {
-              <mat-error>
-                @if (form.get('email')?.hasError('required')) {
-                  {{ 'form.emailRequired' | transloco }}
-                } @else if (form.get('email')?.hasError('email')) {
-                  {{ 'form.emailInvalid' | transloco }}
-                }
-              </mat-error>
+            @if (emailErrors().required) {
+              <mat-error>{{ 'form.emailRequired' | transloco }}</mat-error>
+            } @else if (emailErrors().email) {
+              <mat-error>{{ 'form.emailInvalid' | transloco }}</mat-error>
             }
           </mat-form-field>
 
           <pulpe-error-alert [message]="errorMessage()" />
 
           <pulpe-loading-button
-            [loading]="isSubmitting()"
-            [disabled]="isSubmitting()"
+            [loading]="form().submitting()"
             [loadingText]="'auth.forgotPassword.submitting' | transloco"
             icon="send"
             testId="forgot-password-submit-button"
@@ -121,7 +119,6 @@ import { LoadingButton } from '@ui/loading-button';
           <button
             [routerLink]="['/', ROUTES.LOGIN]"
             matButton
-            color="primary"
             class="w-full"
             data-testid="back-to-login-button"
           >
@@ -134,12 +131,8 @@ import { LoadingButton } from '@ui/loading-button';
 })
 export default class ForgotPassword {
   readonly #authSession = inject(AuthSessionService);
-  readonly #formBuilder = inject(FormBuilder);
-  readonly #logger = inject(Logger);
-  readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly isSuccess = signal(false);
 
@@ -152,43 +145,35 @@ export default class ForgotPassword {
     });
   }
 
-  protected readonly form = this.#formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-  });
+  protected readonly form = form(
+    signal({ email: '' }),
+    (path) => {
+      required(path.email);
+      email(path.email);
+    },
+    { submission: { action: () => this.#sendResetLink() } },
+  );
+  protected readonly emailErrors = touchedFieldErrors(
+    () => this.form.email,
+    'required',
+    'email',
+  );
 
   protected clearError(): void {
     this.errorMessage.set('');
   }
 
-  protected async onSubmit(): Promise<void> {
-    if (!this.form.valid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.isSubmitting.set(true);
+  async #sendResetLink(): Promise<void> {
     this.clearError();
 
-    const { email } = this.form.getRawValue();
+    const { email } = this.form().value();
 
-    try {
-      const result = await this.#authSession.resetPasswordForEmail(email);
+    const result = await this.#authSession.resetPasswordForEmail(email);
 
-      if (result.success) {
-        this.isSuccess.set(true);
-      } else {
-        this.errorMessage.set(
-          result.error ||
-            this.#transloco.translate('auth.forgotPassword.errorDefault'),
-        );
-      }
-    } catch (error) {
-      this.#logger.error('Error sending reset email:', error);
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
-    } finally {
-      this.isSubmitting.set(false);
+    if (result.success) {
+      this.isSuccess.set(true);
+    } else {
+      this.errorMessage.set(result.error);
     }
   }
 }

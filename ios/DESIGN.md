@@ -269,7 +269,6 @@ The hero surface is the brand forest, never tinted by financial state. Ratios me
 | `Color.heroTile`           | `heroInk` @ `Opacity.heroTile` (0.12) | same      | surface, not a signal     |
 | `Color.heroAccentPositive` | `#7EDB83`                             | same      | 7.5:1                     |
 | `Color.heroAccentCaution`  | `#E5A33A`                             | same      | 5.9:1                     |
-| `Color.heroAccentInfo`     | `#5AA8E0`                             | same      | 4.9:1                     |
 
 The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured 2.96:1 and 2.99:1 — refused.
 
@@ -302,7 +301,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 **The One Ledger Rule.** Every list is a grouped card, rows separated by hairlines (`Color.outlineVariant`). A row is `PulpeListRow`: leading 28pt `PointCircle` (2pt `pointRing` ring; pointed = a hand-drawn tick alone, `HandTick` in `handMark` ink, the ring gone and no disc), 16pt semibold title, one 13pt `ink2` fact, trailing Poppins 700 16pt amount in ink, `RowChevron` when the row opens something, 60pt minimum. No category icons in rows. A pointed row keeps full opacity: no dim, no strikethrough. The circle is the pointing control; a leading swipe on the row is the second path to the same toggle.
 
-**The Three Families Rule.** At most three chip families are visible on a screen. Any 1-of-N choice is a `SegmentedPicker`. `PulpeChip.muted` never sits on the bare canvas. Stat tiles set side by side go in a `HeroMetricTileRow`, not in chips.
+**The Three Families Rule.** At most three chip families are visible on a screen. Any 1-of-N choice is a `SegmentedPicker`. Stat tiles set side by side go in a `HeroMetricTileRow`, not in chips.
 
 **The Home Ledger Rule.** Under the hero, everything on the page is a **titled block on a card**, never a run of rows on the bare page; « À faire » titles itself with `HomeTodoHeader`, the hand-written note included. A section names itself with `SectionHeader`, inset by `Spacing.xs` so its title starts under the page title while the cards sit 4pt further out — the section title, an optional amount under it, and, when there is somewhere to go, a **named** link (`Tout voir`, `Budget`) rather than a bare chevron. That header sits on the page background, outside the card, so the card boundary marks where the section's content starts. Under it, one card (`pulpeRowCard()` — the shared card fill plus the subtle lift) carries the rows. A row opens on its pointing circle or its name, never on a category icon. A hairline may separate rows **inside** a card and nothing else — on the bare page a rule divides nothing and reads as unfinished. Activity groups its rows by day, the day named once above its card instead of repeated under every row. `SectionHeader` owns the screen's only Dynamic Type branch; the rows below it wrap rather than re-stack. The rule is not the home's alone: `SectionHeader` lives in `Shared/Components/`, the savings-goal detail names every one of its sections with it, and budget detail carries the same rail and the same `pulpeRowCard()` — a card with the fill but no lift reads as a different radius, not as a quieter one.
 
@@ -327,8 +326,6 @@ Poppins ships as four static files, one weight each: Medium (500), SemiBold (600
 - **Title over two lines** (`titleLineHeight(_:)`): Poppins spaces its lines wide, so a wrapping title names its line height: `TitleLineHeight.display` (1.06) for Bienvenue and « Nouveau dans Pulpe », `.question` (1.15) for an onboarding question. Before iOS 26 the font keeps its own.
 - All roles scale with Dynamic Type (`relativeTo:`).
 - Poppins has no fixed-width digits: `.monospacedDigit()` on a Poppins role changes nothing, so a figure that changes under the finger can shift its width.
-
-Legacy display roles (`displayYear`, `amountHero`…) remain for screens not yet rebuilt.
 
 Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
@@ -379,17 +376,13 @@ Live in `ios/Pulpe/Shared/Components/` and `ios/Pulpe/Shared/Design/PrimaryButto
 
 ### Chips & Pills (PulpeChip atom)
 
-The Budget Detail filter rail uses `PulpeChip` (`ios/Pulpe/Shared/Components/PulpeChip.swift`) with three styles and two sizes. **Feature code never composes chips ad-hoc** — SwiftLint custom rule `no_adhoc_capsule_chip` enforces this.
+The Budget Detail filter rail uses `PulpeChip` (`ios/Pulpe/Shared/Components/PulpeChip.swift`) with three styles and one size: 36pt visual (`FrameHeight.chip`), 44pt hit area padded out and back in. **Feature code never composes chips ad-hoc** — SwiftLint custom rule `no_adhoc_capsule_chip` enforces this.
 
-- **`PulpeChip.Style.selected`:** on. `accentWash` fill, 1.5pt `pulpePrimary` ring, `accentInk` label, leading check (unless the chip has its own icon). Never solid black.
+- **`PulpeChip.Style.selected`:** on. `accentWash` fill, 1.5pt `pulpePrimary` ring, `accentInk` label, leading check. Never solid black.
 - **`PulpeChip.Style.outlined`:** off, default. `surface` fill, 1pt `outline` (line2) inset border, ink label.
-- **`PulpeChip.Style.muted`:** `Color.surfaceContainerHigh` fill, no border. Reserved for stat / informational chips on tinted hero surfaces or cards — **never on the bare `appBackground`**, where the fill is indistinguishable from the canvas (1.04:1).
-- **`PulpeChip.Style.semantic(_:)`:** **the default for any state or informational chip.** One semantic color carries both the wash (`Opacity.badgeBackground`) and the ink. Savings green (`financialSavings`) covers the whole savings-and-planning family — the goal status badge, the "Objectif : X" link on a saving prévision, and the "Lissé" / "Dépense lissée" chips. A trailing chevron takes no color of its own so it inherits the chip's ink.
-- **`PulpeChip.Style.tinted(surface:foreground:)`:** explicit fill + ink pair, no border. Reserved for the cases `.semantic` can't express, where wash and ink are deliberately different colors: the dashboard hero (`HomeHeroCard`) and the paused savings goal (neutral wash, readable secondary ink). The chosen pair must separate from the actual backdrop.
-- **`PulpeChip.Size.standard` / `.prominent`:** both 36pt visual (`FrameHeight.chip`), 44pt hit area padded out and back in; `.prominent` only widens the horizontal padding.
+- **`PulpeChip.Style.tinted(surface:foreground:)`:** explicit fill + ink pair, no border, for a chip that states a fact rather than a choice (the account in the default account sheet, « Exemple » in the Mon patrimoine guide). The pair must separate from the actual backdrop.
 - **`FactChip`:** the small read-only chip that states a fact on a row (« Par défaut », « Hors total », « Découvert »). `.neutral` by default, `.accent` for what the app picks by itself, `.over` for money past its limit. It reads as a fact, never as a control; anything that looks tappable is a `PulpeChip`. One case answers a tap: an account's « Par défaut », which explains what the default account does.
 - **No `.compact`:** Pulpe pillar `Légèreté` excludes tight density.
-- **Disabled state:** `opacity(DesignTokens.Opacity.disabled)`, no tap, no haptic. Used on filter pills with count = 0 (except `.all`).
 
 ### Segmented Choice (SegmentedPicker)
 
@@ -414,7 +407,7 @@ families around them.
   On the open iPhone Duo (`HomePanes`) the hero fills a fixed left pane, 48 % of the safe width behind a hairline, and the lists scroll alone on the right. The month and « Jour N sur M » are centred over that pane, level with the bar's buttons, and the bar carries no title. They stay there when the lists scroll and the bar steps aside, like the title of a list beside its page (`keepsTopInsetWhileScrolling`). The block is centred between the title and the curve, its gaps 10, 26 and 16pt, its sentence broken into even lines (`BalancedLines`); the pace is left to « Le calcul ». The curve touches the left edge, the hairline and the bottom of the screen: 32 % of the window, 150 to 240pt, its dates 30pt up. With no curve the block centres on the whole height; when the height is short, it scrolls under the title. The skeleton uses the same panes.
 
 - **Figures sheets (« Le calcul », « Suivi du budget »):** the figure on the paper (`HeroAmount` `.compact`) under its label, then `FormCard`s of `FormulaRow`s ending on the total, and a pinned button on `sheetFooter()`. « Suivi du budget » goes from « Pointé » to « Disponible à dépenser » by what is still to come in and out, then « Ce que tu as pointé »: Dépenses, Revenus, Épargne in ink, with the thin `ForecastBar`, ochre only past the plan. The report row of a month opens the previous month itself, pushed on the same stack.
-- **Context Link Row (`ContextLinkRow`):** Tappable card linking a detail screen to the set its subject belongs to — the occurrences of a lissage, the objectif a prévision funds. Semantic icon (`actionIcon`; the savings green for a goal, `textSecondary` otherwise) → title (`listRowTitle`, `textPrimary`, wraps rather than truncates) → `chevron.right` (`caption`, `textTertiary`). Carries its **own** surface via `pulpeCard()`, never the host's: the same row sits in a `List` and in a `ScrollView`, and a host-provided background renders it as a full-bleed system band in one and a bare line in the other. Hosting it in a `List` therefore needs `.listRowCustomStyled()` + `.listSectionSeparator(.hidden)`.
+- **Context Link Row (`ContextLinkRow`):** Tappable card linking a detail screen to the set its subject belongs to — the occurrences of a lissage, the objectif a prévision funds. Semantic icon (`actionIcon`; the savings green for a goal, `textSecondary` otherwise) → title (`listRowTitle`, `textPrimary`, wraps rather than truncates) → `chevron.right` (`caption`, `textTertiary`). Carries its **own** surface via `pulpeCard()`, never the host's: in a `List` a host-provided surface renders it as a full-bleed system band, in a `ScrollView` as a bare line.
 
 ### Inputs
 
@@ -468,7 +461,7 @@ families around them.
 
 **The No Magic Values Rule.** Every visual value flows through `DesignTokens.*` (spacing, corner radius, opacity, animation, border width, frame heights, icon sizes, chip metrics) or `Color.*` from `Color+Pulpe`. Raw `#000`, raw `Color.white`, raw padding `16`, raw radius `12`, raw `lineWidth: 2` are all **prohibited**. If no token matches, add a named token to `DesignTokens` first, then use it.
 
-**The Tap Target Rule (iOS).** Every interactive element has a 44×44pt minimum hit area (Apple HIG). The `frame(minHeight: 44)` goes on the **Button**, never inside the label — putting it on the label inflates the visible background. Pair with `.contentShape(...)` so the full hit area is tappable. Icon buttons use `IconButtonStyle()` or `CircleIconButtonStyle()` which encode this.
+**The Tap Target Rule (iOS).** Every interactive element has a 44×44pt minimum hit area (Apple HIG). The `frame(minHeight: 44)` goes on the **Button**, never inside the label — putting it on the label inflates the visible background. Pair with `.contentShape(...)` so the full hit area is tappable. Icon buttons use `IconButtonStyle()`, which encodes this.
 
 **The Form Rule.** Every add or edit form reads top to bottom in the same order: the segmented choices the form needs (nature, once/spread, total/monthly, recurrence), the hero amount with its quick chips, a "what" `FormCard` (description, tags), a "details" `FormCard` (date, pointed, goal or origin), then one primary CTA. Atoms inside a card wear `style: .row`; a form-specific block such as the spread section sits below the details card. A card that would be empty is not drawn.
 
@@ -482,8 +475,8 @@ families around them.
 - **Do** apply `.standardSheetPresentation()` on every sheet — without it, iOS 26 Liquid Glass bleeds through.
 - **Do** put `frame(minHeight: 44)` on the **Button** (not the label) and pair with `.contentShape()`.
 - **Do** keep amounts, rows and sheets in ink whatever their nature, and use `Color.financialOverBudget` for envelopes that have actually overrun.
-- **Do** use `PrimaryButtonStyle` / `SecondaryButtonStyle` / `TertiaryButtonStyle` / `DestructiveButtonStyle` / `IconButtonStyle` / `TextLinkButtonStyle` / `PlainPressedButtonStyle` / `CircleIconButtonStyle` — never hand-roll a button.
-- **Do** use Poppins (`PulpeTypography.amountHero`, `.pageTitle`, `.sectionTitle`) for display, brand titles, and amount text. Use SF Pro (system) for everything else.
+- **Do** use `PrimaryButtonStyle` / `SecondaryButtonStyle` / `TertiaryButtonStyle` / `DestructiveButtonStyle` / `IconButtonStyle` / `TextLinkButtonStyle` / `PlainPressedButtonStyle` — never hand-roll a button.
+- **Do** use Poppins (`PulpeTypography.heroAmount`, `.pageTitle`, `.sectionTitle`) for display, brand titles, and amount text. Use SF Pro (system) for everything else.
 - **Do** keep `monospacedDigit()` on every `Text` rendering a Decimal: an amount set in SF (`amountMedium`) still gets fixed-width digits, while on Poppins it changes nothing.
 - **Do** use `PulpeChip(...)` for any chip / pill / filter / badge in feature code.
 - **Do** keep green for actions and ink for reading; say "dépassé" in ocre, never red.

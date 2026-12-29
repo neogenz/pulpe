@@ -1,16 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { Asset, SupportedCurrency } from 'pulpe-shared';
+import type { Asset } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
+import { NetWorthStore } from '../services/net-worth-store';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 import { ListSettleDirective } from '@ui/list-settle';
 
@@ -28,7 +24,6 @@ import { ListSettleDirective } from '@ui/list-settle';
     PercentPipe,
     NetWorthAssetRow,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="overflow-hidden rounded-2xl bg-surface-container-low"
@@ -69,7 +64,7 @@ import { ListSettleDirective } from '@ui/list-settle';
             >
               {{ title() }}
             </span>
-            @if (total() !== null) {
+            @if (total() !== null && store.totals(); as totals) {
               <span
                 class="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1"
                 [class.mr-3]="!renamable()"
@@ -80,7 +75,10 @@ import { ListSettleDirective } from '@ui/list-settle';
                   [class.text-on-surface-variant]="!isDebts()"
                   data-testid="net-worth-section-total"
                 >
-                  <pulpe-amount [value]="total()" [currency]="baseCurrency()" />
+                  <pulpe-amount
+                    [value]="total()"
+                    [currency]="totals.baseCurrency"
+                  />
                 </span>
                 @if (ownedShare() | percent: '1.0-0'; as share) {
                   <span
@@ -102,7 +100,7 @@ import { ListSettleDirective } from '@ui/list-settle';
           <button
             matIconButton
             [matMenuTriggerFor]="typeMenu"
-            [disabled]="busy()"
+            [disabled]="store.isSaving()"
             [attr.aria-label]="
               'netWorth.type.menu' | transloco: { name: title() }
             "
@@ -135,15 +133,7 @@ import { ListSettleDirective } from '@ui/list-settle';
             >
               <pulpe-net-worth-asset-row
                 [asset]="asset"
-                [baseCurrency]="baseCurrency()"
-                [busy]="busy()"
-                [isDefault]="asset.id === defaultAccountId()"
-                [accounts]="accounts()"
-                [categoryName]="
-                  showCategory()
-                    ? (categoryNames().get(asset.categoryId) ?? null)
-                    : null
-                "
+                [showCategory]="showCategory()"
                 (action)="action.emit($event)"
               />
             </li>
@@ -176,23 +166,19 @@ import { ListSettleDirective } from '@ui/list-settle';
   `,
 })
 export class NetWorthSection {
+  protected readonly store = inject(NetWorthStore);
+
   readonly title = input.required<string>();
   /** Base-currency subtotal; `null` hides it (archives are in no total). */
   readonly total = input<number | null>(null);
   /** Share of « Ce que j'ai »; `null` hides it (debts, archives, a lone Type). */
   readonly ownedShare = input<number | null>(null);
   readonly assets = input.required<readonly Asset[]>();
-  readonly baseCurrency = input.required<SupportedCurrency>();
   readonly isDebts = input(false);
   /** A Type can be renamed from its header; the overdrafts and the archives are not Types. */
   readonly renamable = input(false);
   /** The archives and the overdrafts mix Types, so their rows name theirs. */
   readonly showCategory = input(false);
-  readonly categoryNames = input<ReadonlyMap<string, string>>(new Map());
-  /** A write is in flight: the rows' quick actions wait for it. */
-  readonly defaultAccountId = input<string | null>(null);
-  readonly accounts = input<readonly Asset[]>([]);
-  readonly busy = input(false);
   /** `null` keeps the card open for good (the archives already sit behind their own toggle). */
   readonly collapsed = input<boolean | null>(null);
   readonly action = output<AssetRowEvent>();

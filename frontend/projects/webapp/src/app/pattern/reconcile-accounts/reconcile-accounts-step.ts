@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -11,78 +10,55 @@ import {
   viewChildren,
   type ElementRef,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  applyEach,
+  form,
+  FormField,
+  maxLength,
+  validate,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  type AccountRow,
   CURRENCY_METADATA,
   parseAccountAmount,
-  summarizeAccounts,
   type Asset,
   type AssetCategory,
   type SupportedCurrency,
 } from 'pulpe-shared';
 
-import type { RowAccount } from './reconcile-account-links';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import {
+  accountSidePillClass,
   ReconcileAddAccountSheet,
   type AddAccountChoice,
   type AddAccountSheetData,
 } from './reconcile-add-account-sheet';
-import { ReconcileSheet } from './reconcile-sheet';
 
-export type AccountSide = 'own' | 'owe';
-
-export interface AccountRow {
-  readonly id: number;
-  readonly label: string;
-  readonly amountText: string;
-  readonly side: AccountSide;
-  readonly account: RowAccount;
-}
-
-const SIDES: readonly AccountSide[] = ['own', 'owe'];
-
-// Flagged once the field is left, never mid-keystroke: "12." is on its way
-// to "12.50". It never counts in the total either way.
-export const UNREADABLE_AMOUNT: ErrorStateMatcher = {
-  isErrorState: (control) =>
-    !!control?.touched &&
-    parseAccountAmount(String(control.value ?? '')).status === 'invalid',
+/** The frame of the comparison's small sheets. */
+export const RECONCILE_SHEET_FRAME = {
+  dialogSize: {
+    width: '480px',
+    // Large text or a short window: the sheet scrolls instead of leaving the screen.
+    maxHeight: 'calc(100dvh - 48px)',
+  },
+  // Lets the global styles reach the sheets' buttons (`_reconcile-dialog.scss`).
+  panelClass: 'pulpe-reconcile-sheet',
 };
 
-/** What I have minus what I owe, in cents; `null` until every amount reads. */
-export function summarizeRows(rows: readonly AccountRow[]) {
-  const amounts = summarizeAccounts(rows.map((row) => row.amountText));
-  const sideCents = (side: AccountSide) =>
-    rows
-      .filter((row) => row.side === side)
-      .reduce((sum, { amountText }) => {
-        const amount = parseAccountAmount(amountText);
-        if (amount.status !== 'valid') return sum;
-        // Each debt counts against the total whatever sign was typed.
-        return sum + (side === 'owe' ? Math.abs(amount.cents) : amount.cents);
-      }, 0);
-  const ownCents = sideCents('own');
-  const oweCents = sideCents('owe');
-  return {
-    canContinue: amounts.canContinue,
-    totalCents: amounts.totalCents === null ? null : ownCents - oweCents,
-    ownCents,
-    oweCents,
-    hasOwe: rows.some((row) => row.side === 'owe'),
-  };
-}
+type AccountSide = AccountRow['side'];
+
+const SIDES: readonly AccountSide[] = ['own', 'owe'];
 
 @Component({
   selector: 'pulpe-reconcile-accounts-step',
   imports: [
-    FormsModule,
+    FormField,
     MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
@@ -90,7 +66,6 @@ export function summarizeRows(rows: readonly AccountRow[]) {
     MatInputModule,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .amount {
       font: var(--mat-sys-title-large);
@@ -123,9 +98,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
                   #nameInput
                   matInput
                   autocomplete="off"
-                  maxlength="60"
-                  [ngModel]="row.label"
-                  (ngModelChange)="update(row.id, { label: $event })"
+                  [formField]="accountsForm[index].label"
                   data-testid="reconcile-label-input"
                 />
               </mat-form-field>
@@ -192,9 +165,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
               autocomplete="off"
               class="amount whitespace-nowrap"
               placeholder="0.00"
-              [ngModel]="row.amountText"
-              (ngModelChange)="update(row.id, { amountText: $event })"
-              [errorStateMatcher]="unreadableAmount"
+              [formField]="accountsForm[index].amountText"
               [attr.aria-label]="
                 'currentMonth.reconcile.accounts.amountOf' | transloco: { name }
               "
@@ -252,7 +223,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
 export class ReconcileAccountsStep {
   readonly #injector = inject(Injector);
   readonly #destroyRef = inject(DestroyRef);
-  readonly #sheet = inject(ReconcileSheet);
+  readonly #sheet = inject(ResponsiveSheet);
   readonly #transloco = inject(TranslocoService);
 
   readonly accounts = model.required<AccountRow[]>();
@@ -271,13 +242,20 @@ export class ReconcileAccountsStep {
     this.accounts().some((row) => row.side === 'owe'),
   );
 
-  protected readonly unreadableAmount = UNREADABLE_AMOUNT;
+  // An unreadable amount is flagged once the field is left, never mid-keystroke: "12." is
+  // on its way to "12.50". It never counts in the total either way.
+  protected readonly accountsForm = form(this.accounts, (rows) => {
+    applyEach(rows, (row) => {
+      maxLength(row.label, 60);
+      validate(row.amountText, ({ value }) =>
+        parseAccountAmount(value()).status === 'invalid'
+          ? { kind: 'unreadable' }
+          : null,
+      );
+    });
+  });
 
-  protected pillClass(side: AccountSide): string {
-    return side === 'own'
-      ? 'bg-secondary-container text-on-secondary-container'
-      : 'bg-financial-expense-light text-on-financial-light';
-  }
+  protected readonly pillClass = accountSidePillClass;
 
   protected update(id: number, changes: Partial<Omit<AccountRow, 'id'>>): void {
     this.accounts.update((rows) =>
@@ -329,15 +307,21 @@ export class ReconcileAccountsStep {
         items: available.filter((asset) => asset.categoryId === id),
       }))
       .filter((group) => group.items.length > 0);
-    const data: AddAccountSheetData = { groups };
-    const ariaLabel = this.#transloco.translate(
-      'currentMonth.reconcile.accounts.add.title',
-    );
     const choice = await this.#sheet.open<
       ReconcileAddAccountSheet,
       AddAccountSheetData,
       AddAccountChoice
-    >(ReconcileAddAccountSheet, data, ariaLabel, this.#destroyRef);
+    >(
+      ReconcileAddAccountSheet,
+      {
+        ...RECONCILE_SHEET_FRAME,
+        ariaLabel: this.#transloco.translate(
+          'currentMonth.reconcile.accounts.add.title',
+        ),
+        data: { groups },
+      },
+      this.#destroyRef,
+    );
     if (choice) this.addRow(choice);
   }
 }

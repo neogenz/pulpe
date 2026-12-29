@@ -65,10 +65,12 @@ describe('throwIfRetryableConflict', () => {
 
   it('should let every other failure reach its own handler untouched', () => {
     expect(() =>
-      throwIfRetryableConflict({ code: 'PGRST116' }, 'transaction', {}),
+      throwIfRetryableConflict({ code: 'PGRST116' }, 'transaction', {
+        operation: 'test',
+      }),
     ).not.toThrow();
     expect(() =>
-      throwIfRetryableConflict(null, 'transaction', {}),
+      throwIfRetryableConflict(null, 'transaction', { operation: 'test' }),
     ).not.toThrow();
   });
 });

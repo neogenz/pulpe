@@ -22,7 +22,6 @@ import { Amount } from "@/core/ui/amount";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { StateChip } from "@/core/ui/state-chip";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatAmount } from "@/core/ui/amount-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
@@ -34,8 +33,8 @@ import {
   SPACING,
 } from "@/core/ui/theme";
 import { EmptyCard } from "@/core/ui/empty-card";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { HighlightedSentence } from "@/core/ui/text-highlight";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { GoalFormSheet } from "@/features/savings-goals/components/goal-form-sheet";
@@ -55,14 +54,8 @@ import {
   useSavingsGoalsProgress,
 } from "@/features/savings-goals/goals-queries";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 export default function GoalsScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const theme = useTheme();
-  const hero = useHeroColors();
   const push = usePushOnce();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -92,9 +85,7 @@ export default function GoalsScreen() {
 
   if (goals.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {/* The intro, still to be seen, has no title of its own. */}
         {!isIntroVisible && header}
         <View style={styles.centered}>
@@ -114,9 +105,7 @@ export default function GoalsScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -164,7 +153,7 @@ export default function GoalsScreen() {
   return (
     // The app bar carries the status bar inset; asking the safe area for the
     // top edge too would double it.
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {header}
       {list.length === 0 ? (
         <ScrollView contentContainerStyle={styles.content}>
@@ -190,8 +179,8 @@ export default function GoalsScreen() {
             <InlineQueryError onRetry={() => void refresh()} />
           ) : (
             <HighlightedSentence
-              style={{ ...styles.total, color: hero.support }}
-              markStyle={{ ...styles.totalMark, color: hero.ink }}
+              style={{ ...styles.total, color: theme.colors.onSurfaceVariant }}
+              markStyle={{ ...styles.totalMark, color: theme.colors.onSurface }}
             >
               {total === null
                 ? BLANK_LINE

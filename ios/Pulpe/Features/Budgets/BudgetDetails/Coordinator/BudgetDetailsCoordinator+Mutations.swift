@@ -1,19 +1,16 @@
 import Foundation
 
-/// Add / update / delete (hard) mutations split from the main coordinator
-/// file to keep the class body under SwiftLint's `type_body_length` budget.
-/// All mutations follow the same shape: optimistic local apply, server call,
-/// rollback on error.
+/// Add / update mutations split from the main coordinator file to keep the
+/// class body under SwiftLint's `type_body_length` budget.
 extension BudgetDetailsCoordinator {
     /// Late-binds the app-scoped stores projecting the same budget aggregates
-    /// (list + dashboard) so every mutation below marks them stale and their
-    /// next `loadIfNeeded()` refetches (PUL-270). Called from the view's
+    /// so every mutation below marks them stale and their
+    /// next `loadIfNeeded()` refetches. Called from the view's
     /// `.task` because `@Environment` is unavailable in `init` — same
     /// precedent as `router.bind(to:)` in `MainTabView`. Strong captures on
-    /// purpose: both stores are app-scoped and outlive this coordinator.
+    /// purpose: the stores are app-scoped and outlive this coordinator.
     func bind(
         budgetListStore: BudgetListStore,
-        dashboardStore: DashboardStore,
         currentMonthStore: CurrentMonthStore,
         savingsGoalStore: SavingsGoalStore,
         assetStore: AssetStore
@@ -23,7 +20,6 @@ extension BudgetDetailsCoordinator {
         dataStore.onMutation = { [weak dataStore] in
             budgetListStore.invalidateCache()
             dataStore?.ownInvalidation = budgetListStore.invalidationGeneration
-            dashboardStore.invalidateCache()
             assetStore.invalidateCache()
             // `syncCache()` has just written the month this mutation touched. The
             // accueil's month: the accueil takes that snapshot instead of refetching,
@@ -37,7 +33,7 @@ extension BudgetDetailsCoordinator {
                 currentMonthStore.invalidateCache()
             }
             // Goals read the same budget lines: a linked saving moves the plan,
-            // and realizing an announced withdrawal (PUL-329 v2) moves the
+            // and realizing an announced withdrawal moves the
             // balance itself. Stating it here rather than at each mutation site
             // keeps the one-fact seam intact.
             savingsGoalStore.invalidateFromBudgetMutation()
@@ -53,7 +49,6 @@ extension BudgetDetailsCoordinator {
 
     func addBudgetLine(_ line: BudgetLine) {
         dataStore.appendBudgetLine(line)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
     }
@@ -72,12 +67,12 @@ extension BudgetDetailsCoordinator {
             toggle: { [self] item in
                 guard dataStore.budgetId == budgetId else { return false }
                 switch item {
-                case .transaction(let tx, _):
+                case .transaction(let tx):
                     guard let stored = dataStore.storedTransactions.first(where: { $0.id == tx.id })
                     else { return false }
                     await dispatch(.toggleTransaction(stored))
                     return dataStore.storedTransactions.first { $0.id == tx.id }?.isChecked == !stored.isChecked
-                case .budgetLine(let line, _):
+                case .budgetLine(let line):
                     guard dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) else { return false }
                     await dispatch(.confirmCheckAll(line: line, checkAll: false, context, amountsHidden: amountsHidden))
                     return dataStore.storedBudgetLines.first { $0.id == line.id }?.isChecked == !line.isChecked
@@ -99,7 +94,6 @@ extension BudgetDetailsCoordinator {
 
     func addTransaction(_ tx: Transaction) {
         dataStore.appendTransaction(tx)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
     }
@@ -108,47 +102,10 @@ extension BudgetDetailsCoordinator {
         guard !(line.isRollover ?? false) else { return }
         if dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) {
             dataStore.updateBudgetLine(line)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
         await reloadCurrentBudget()
-    }
-
-    func deleteBudgetLine(_ line: BudgetLine) async {
-        guard !(line.isRollover ?? false) else { return }
-
-        let originalLines = dataStore.storedBudgetLines
-        dataStore.removeBudgetLine(id: line.id)
-        dataStore.recomputeMetrics()
-        dataStore.syncCache()
-        dataStore.invalidateAdjacentCache()
-
-        do {
-            try await budgetLineService.deleteBudgetLine(id: line.id)
-        } catch {
-            dataStore.setBudgetLines(originalLines)
-            dataStore.recomputeMetrics()
-            dataStore.syncCache()
-            syncStore.setError(error)
-        }
-    }
-
-    func deleteTransaction(_ tx: Transaction) async {
-        let originalTransactions = dataStore.storedTransactions
-        dataStore.removeTransaction(id: tx.id)
-        dataStore.recomputeMetrics()
-        dataStore.syncCache()
-        dataStore.invalidateAdjacentCache()
-
-        do {
-            try await transactionService.deleteTransaction(id: tx.id)
-        } catch {
-            dataStore.setTransactions(originalTransactions)
-            dataStore.recomputeMetrics()
-            dataStore.syncCache()
-            syncStore.setError(error)
-        }
     }
 
     // MARK: - Form-driven server mutations
@@ -158,7 +115,7 @@ extension BudgetDetailsCoordinator {
     // through `dispatch(_:)` would require shipping the error back via a
     // callback or a transient store; instead, expose typed throwing async
     // methods on the coordinator so views never reach into
-    // `TransactionService.shared` directly (Rule 9 — feature architecture).
+    // `TransactionService.shared` directly.
 
     func createAllocatedTransaction(
         _ data: TransactionCreate
@@ -176,7 +133,6 @@ extension BudgetDetailsCoordinator {
         let updated = try await transactionService.updateTransaction(id: id, data: data)
         if dataStore.storedTransactions.contains(where: { $0.id == updated.id }) {
             dataStore.updateTransaction(updated)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
@@ -192,28 +148,27 @@ extension BudgetDetailsCoordinator {
         }
     }
 
-    // MARK: - Savings withdrawal (PUL-292)
+    // MARK: - Savings withdrawal
 
     /// Grafts the Revenu-M line of a "piocher dans son épargne" couple into the
-    /// open budget so its disponible updates instantly (CA7). The sheet already
+    /// open budget so its disponible updates instantly. The sheet already
     /// awaited the server (FX frozen, idempotency key) and hands back the
     /// confirmed income line. The paired Épargne lands in M+1 — a budget this
     /// coordinator doesn't own, possibly freshly created — so every detail cache
-    /// is wiped to force a server-authoritative refetch on navigation (CA6),
+    /// is wiped to force a server-authoritative refetch on navigation,
     /// exactly like the cross-month spread graft. `syncCache()` first, as always,
-    /// is the choke point firing `onMutation` (list/dashboard/currentMonth
-    /// invalidation, PUL-270); its optimistic cache WRITE is then superseded by
+    /// is the choke point firing `onMutation` (list, current month, goals and accounts
+    /// invalidation); its optimistic cache WRITE is then superseded by
     /// `invalidateAllCache()`.
     func graftSavingsWithdrawal(incomeLine: BudgetLine) {
         if incomeLine.budgetId == dataStore.budgetId {
             dataStore.appendBudgetLine(incomeLine)
         }
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAllCache()
     }
 
-    /// Grouped delete with explicit choice (PUL-292, CA9). Direct server call —
+    /// Grouped delete with explicit choice. Direct server call —
     /// NO soft-delete/undo (the MutationQueue only knows single lines). Applied
     /// AFTER the server confirms (no optimistic rollback): a failure leaves the
     /// local state untouched and surfaces an explicit error toast (`syncStore`'s
@@ -255,12 +210,11 @@ extension BudgetDetailsCoordinator {
         if removesSelectedLine {
             dataStore.removeBudgetLine(id: line.id)
         }
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAllCache()
     }
 
-    // MARK: - Spread from existing (PUL-17 v1.1)
+    // MARK: - Spread from existing
 
     /// Lisse une prévision existante (total préservé). The server deletes the
     /// source line and fans out N tranches in one transaction; on success we drop
@@ -270,7 +224,7 @@ extension BudgetDetailsCoordinator {
     /// source intact and the detail page open.
     func spreadBudgetLineFromExisting(
         lineId: String,
-        periods: [SpreadFromExistingPeriod],
+        periods: [BudgetPeriod],
         context: ToastContext
     ) async {
         syncStore.setLoading(true)
@@ -290,7 +244,7 @@ extension BudgetDetailsCoordinator {
     /// source is a transaction (removed locally), the N tranches are budget lines.
     func spreadTransactionFromExisting(
         txId: String,
-        periods: [SpreadFromExistingPeriod],
+        periods: [BudgetPeriod],
         context: ToastContext
     ) async {
         syncStore.setLoading(true)
@@ -318,9 +272,8 @@ extension BudgetDetailsCoordinator {
         if let m0Line = response.lines.first(where: { $0.budgetId == dataStore.budgetId }) {
             dataStore.appendBudgetLine(m0Line)
         }
-        dataStore.recomputeMetrics()
         // `syncCache()` first: it's the mutation choke point that fires `onMutation`
-        // (invalidates the list/dashboard stores, PUL-270). Its cache WRITE is
+        // (invalidates the app-scoped stores). Its cache WRITE is
         // deliberately superseded by `invalidateAllCache()` below — a cross-month
         // spread restructures N budgets the coordinator doesn't own, so every detail
         // cache is wiped to force a server-authoritative refetch rather than serve

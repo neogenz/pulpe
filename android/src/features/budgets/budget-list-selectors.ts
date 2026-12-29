@@ -1,11 +1,10 @@
-import { type BudgetSparse, periodIndex } from "pulpe-shared";
+import {
+  type BudgetPeriod,
+  type BudgetSparse,
+  periodIndex,
+} from "pulpe-shared";
 
 import { PLANNING_HORIZON_MONTHS } from "./available-months";
-
-export interface BudgetYearSection {
-  year: number;
-  budgets: BudgetSparse[];
-}
 
 /**
  * Infinite pages can overlap when a write lands between two offset requests.
@@ -21,55 +20,16 @@ export function uniqueBudgets(pages: BudgetSparse[][]): BudgetSparse[] {
   });
 }
 
-/**
- * The list as it reads: newest year first, newest month first inside it, and
- * the year the user is living in at the top whatever the calendar says — a
- * future budget belongs above the past, not after it.
- *
- * Budgets with no period are dropped rather than bucketed under a placeholder
- * year: the sparse fieldset makes both fields optional, and a row that names no
- * month cannot be opened to anything meaningful.
- */
-export function budgetYearSections(
-  budgets: BudgetSparse[],
-): BudgetYearSection[] {
-  const byYear = new Map<number, BudgetSparse[]>();
-
-  for (const budget of budgets) {
-    if (budget.month === undefined || budget.year === undefined) continue;
-    const rows = byYear.get(budget.year);
-    if (rows === undefined) {
-      byYear.set(budget.year, [budget]);
-      continue;
-    }
-    rows.push(budget);
-  }
-
-  return [...byYear.entries()]
-    .sort(([left], [right]) => right - left)
-    .map(([year, rows]) => ({
-      year,
-      budgets: [...rows].sort((a, b) => (b.month ?? 0) - (a.month ?? 0)),
-    }));
-}
-
 /** Where a budget sits relative to the month being lived in. */
 export type BudgetTiming = "past" | "current" | "future";
 
-export interface Period {
-  year: number;
-  month: number;
-}
-
 /**
- * Which of the three a month is. The list mixes all three in one scroll, and
- * they are not read the same way: the current month is the one being acted on,
- * a future one is a plan, a past one is a record. Without this they were
- * twenty identical grey cards and the user had to read the dates to find today.
+ * Which of the three a month is: the current one is being acted on, a future
+ * one is a plan, a past one is a record.
  */
 export function budgetTiming(
   budget: Pick<BudgetSparse, "month" | "year">,
-  current: Period,
+  current: BudgetPeriod,
 ): BudgetTiming {
   const year = budget.year ?? current.year;
   const month = budget.month ?? current.month;
@@ -79,51 +39,7 @@ export function budgetTiming(
     : "future";
 }
 
-/** Where a row sits in the sectioned list, and how much of the list precedes it. */
-export interface BudgetListLocation {
-  sectionIndex: number;
-  itemIndex: number;
-  /**
-   * Rows above it, year headers counted — a section header occupies a row of the
-   * virtualiser just as a card does. It is what says how far the first render
-   * has to reach for the row to exist by the time the list is asked to show it.
-   */
-  rowsAbove: number;
-}
-
-/**
- * Where the list should open, or `null` when there is nothing to move to.
- *
- * The list reads newest first, so what buries the month being lived in is the
- * *plans* above it: an account provisioned a year ahead opens twelve cards away
- * from the only month anyone can act on today. Null covers the two cases where
- * moving would be noise — the current month has no budget, and it is already the
- * first row.
- */
-export function currentBudgetLocation(
-  sections: BudgetYearSection[],
-  current: Period,
-): BudgetListLocation | null {
-  let rows = 0;
-
-  for (const [sectionIndex, section] of sections.entries()) {
-    rows += 1; // this section's year header
-    for (const [itemIndex, budget] of section.budgets.entries()) {
-      if (budgetTiming(budget, current) !== "current") continue;
-      if (sectionIndex === 0 && itemIndex === 0) return null;
-      return { sectionIndex, itemIndex, rowsAbove: rows + itemIndex };
-    }
-    rows += section.budgets.length;
-  }
-
-  return null;
-}
-
-/**
- * The same budgets read the other way round — oldest first, across years. The
- * month pager runs left to right like a calendar, where the list reads newest
- * first like a feed.
- */
+/** Oldest first, across years: the month pager runs left to right like a calendar. */
 export function budgetsInPeriodOrder(budgets: BudgetSparse[]): BudgetSparse[] {
   return budgets
     .filter((budget) => budget.month !== undefined && budget.year !== undefined)
@@ -151,7 +67,10 @@ export function budgetYears(budgets: BudgetSparse[]): number[] {
  * latest one otherwise — `BudgetListView.swift` makes the same choice, so a
  * user who planned only next year does not land on an empty one.
  */
-export function initialBudgetYear(years: number[], current: Period): number {
+export function initialBudgetYear(
+  years: number[],
+  current: BudgetPeriod,
+): number {
   if (years.includes(current.year)) return current.year;
   return years.at(-1) ?? current.year;
 }
@@ -184,7 +103,7 @@ export interface YearCell {
 export function yearCells(
   yearBudgets: BudgetSparse[],
   year: number,
-  current: Period,
+  current: BudgetPeriod,
 ): YearCell[] {
   return Array.from({ length: MONTHS_PER_YEAR }, (_, index) => {
     const month = index + 1;

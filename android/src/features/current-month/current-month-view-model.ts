@@ -8,7 +8,9 @@ import {
   calculateBalanceTrajectory,
   checkingPriority,
   type Consumption,
+  daysBetween,
   getBudgetPeriodDates,
+  isPointableLine,
   moneyDifference,
   trendBalance,
   type Transaction,
@@ -25,19 +27,11 @@ const ROLLOVER_LINE_ID_PREFIX = "rollover-";
 /** Same ceiling as the iOS dashboard card: a longer list stops being a to-do. */
 const MAX_UNCHECKED_ITEMS = 5;
 
-const MILLISECONDS_PER_DAY = 86_400_000;
-
 /** Mirror of `DesignTokens.Chart.trendPriorDays` on iOS. */
 const TREND_PRIOR_DAYS = 7;
 
 /** Order the "à pointer" card lists budget lines in, after the transactions. */
 const KIND_ORDER: TransactionKind[] = ["income", "expense", "saving"];
-
-/** The product vocabulary, from `TransactionEnums.swift`. */
-export interface DriftLine {
-  line: BudgetLine;
-  consumption: Consumption;
-}
 
 export interface CheckableItem extends CheckTarget {
   /** Unique across both lists — a line and a transaction can share an id. */
@@ -59,12 +53,6 @@ export interface CheckableItem extends CheckTarget {
       };
 }
 
-export interface SeparatedToPoint {
-  accountId: string;
-  accountName: string;
-  items: CheckableItem[];
-}
-
 export interface SavingsSummary {
   totalRealized: number;
   /** Every planned transfer reached its amount. */
@@ -79,8 +67,6 @@ export interface PeriodProgress {
 /** What has actually been pointed, as against what the month planned. */
 export interface RealizedMetrics {
   realizedIncome: number;
-  /** Every checked outflow, savings transfers included. */
-  realizedExpenses: number;
   /** Checked outflows that are really *dépense* — the planned side's twin. */
   realizedSpending: number;
   realizedSavings: number;
@@ -96,13 +82,13 @@ export interface TrendedTrajectory extends BalanceTrajectory {
 
 export interface CurrentMonthViewModel {
   metrics: ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
-  driftLines: DriftLine[];
+  driftLines: BudgetLine[];
   uncheckedCount: number;
   /** The part of `uncheckedCount` that is movements; the rest are forecasts. */
   uncheckedMovementCount: number;
   uncheckedItems: CheckableItem[];
-  /** Per separated account, in the server's order; counted in `uncheckedCount` too. */
-  separatedToPoint: SeparatedToPoint[];
+  /** Of every separated account, in the server's order; counted in `uncheckedCount` too. */
+  separatedToPoint: CheckableItem[];
   savings: SavingsSummary;
   realized: RealizedMetrics;
   periodProgress: PeriodProgress;
@@ -187,19 +173,15 @@ export function buildCurrentMonthViewModel(
   );
   const driftLines = selectDriftLines(budgetLines, transactions);
   const periodProgress = measurePeriodProgress(budget, now, payDayOfMonth);
-  const separatedToPoint = separatedAccounts
-    .map((section) => ({
-      accountId: section.accountId,
-      accountName: section.accountName,
-      items: selectUncheckedItems(
-        section.budgetLines,
-        section.transactions,
-        checkingDays,
-        periodProgress.day,
-        Infinity,
-      ),
-    }))
-    .filter(({ items }) => items.length > 0);
+  const separatedToPoint = separatedAccounts.flatMap((section) =>
+    selectUncheckedItems(
+      section.budgetLines,
+      section.transactions,
+      checkingDays,
+      periodProgress.day,
+      Infinity,
+    ),
+  );
   const trajectory = calculateBalanceTrajectory({
     budgetLines,
     transactions,
@@ -212,15 +194,10 @@ export function buildCurrentMonthViewModel(
     metrics,
     driftLines,
     uncheckedCount:
-      countUnchecked(budgetLines, transactions) +
-      separatedToPoint.reduce((sum, { items }) => sum + items.length, 0),
+      countUnchecked(budgetLines, transactions) + separatedToPoint.length,
     uncheckedMovementCount:
       transactions.filter(isUnchecked).length +
-      separatedToPoint.reduce(
-        (sum, { items }) =>
-          sum + items.filter((item) => item.source === "transaction").length,
-        0,
-      ),
+      separatedToPoint.filter((item) => item.source === "transaction").length,
     uncheckedItems: selectUncheckedItems(
       budgetLines,
       transactions,
@@ -271,7 +248,6 @@ function summarizeRealized(
 
   return {
     realizedIncome,
-    realizedExpenses,
     realizedSpending: realizedExpenses - realizedSavings,
     realizedSavings,
     realizedBalance: BudgetFormulas.calculateRealizedBalance(
@@ -294,7 +270,7 @@ function summarizeRealized(
 function selectDriftLines(
   budgetLines: BudgetLine[],
   transactions: Transaction[],
-): DriftLine[] {
+): BudgetLine[] {
   return budgetLines
     .filter((line) => line.kind === "expense" && line.isRollover !== true)
     .map((line) => ({
@@ -302,7 +278,8 @@ function selectDriftLines(
       consumption: BudgetFormulas.calculateConsumption(line, transactions),
     }))
     .filter((drift) => drift.consumption.available < 0)
-    .sort((a, b) => a.consumption.available - b.consumption.available);
+    .sort((a, b) => a.consumption.available - b.consumption.available)
+    .map(({ line }) => line);
 }
 
 /**
@@ -422,8 +399,9 @@ function summarizeSavings(
   };
 }
 
-function measurePeriodProgress(
-  budget: Budget,
+/** « Jour 10 sur 31 » of a budget's period. */
+export function measurePeriodProgress(
+  budget: BudgetPeriod,
   now: Date,
   payDayOfMonth?: number | null,
 ): PeriodProgress {
@@ -432,32 +410,10 @@ function measurePeriodProgress(
     budget.year,
     payDayOfMonth,
   );
-  const totalDays = Math.max(countDaysBetween(startDate, endDate) + 1, 1);
-  const day = countDaysBetween(startDate, now) + 1;
+  const totalDays = Math.max(daysBetween(startDate, endDate) + 1, 1);
+  const day = daysBetween(startDate, now) + 1;
 
   return { day: Math.min(Math.max(day, 1), totalDays), totalDays };
-}
-
-/**
- * Rounded rather than truncated: a period that crosses a daylight-saving change
- * spans 23 or 25 hours on one of its days, and flooring would lose it.
- */
-export function countDaysBetween(from: Date, to: Date): number {
-  return Math.round(
-    (startOfDay(to).getTime() - startOfDay(from).getTime()) /
-      MILLISECONDS_PER_DAY,
-  );
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/** A prévision the user points: not the carry-over, nor a savings withdrawal. */
-export function isPointableLine(
-  line: Pick<BudgetLine, "isRollover" | "sourceSavingsGoalId">,
-): boolean {
-  return line.isRollover !== true && line.sourceSavingsGoalId == null;
 }
 
 function isUnchecked(item: { checkedAt: string | null }): boolean {

@@ -1,70 +1,39 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { UserInvariants } from './user.invariants';
-import { BusinessException } from '@common/exceptions/business.exception';
 
-describe('UserInvariants', () => {
-  describe('validateProfileUpdate', () => {
-    it('passes for trimmed first/last name within length', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: 'Jane',
-          lastName: 'Doe',
-        }),
-      ).not.toThrow();
-    });
+const JANE = { firstName: 'Jane', lastName: 'Doe' };
 
-    it('throws when firstName is empty', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: '',
-          lastName: 'Doe',
-        }),
-      ).toThrow(BusinessException);
-    });
-
-    it('throws when firstName is whitespace only', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: '   ',
-          lastName: 'Doe',
-        }),
-      ).toThrow(BusinessException);
-    });
-
-    it('throws when lastName is empty', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: 'Jane',
-          lastName: '',
-        }),
-      ).toThrow(BusinessException);
-    });
-
-    it('throws when firstName exceeds 50 characters', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: 'a'.repeat(51),
-          lastName: 'Doe',
-        }),
-      ).toThrow(BusinessException);
-    });
-
-    it('throws when lastName exceeds 50 characters', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: 'Jane',
-          lastName: 'b'.repeat(51),
-        }),
-      ).toThrow(BusinessException);
-    });
-
-    it('passes at exactly 50 characters', () => {
-      expect(() =>
-        UserInvariants.validateProfileUpdate({
-          firstName: 'a'.repeat(50),
-          lastName: 'b'.repeat(50),
-        }),
-      ).not.toThrow();
-    });
+describe('UserInvariants.validateProfileUpdate', () => {
+  it.each([
+    ['a first name of spaces', { firstName: '   ' }, ['firstName']],
+    ['an empty last name', { lastName: '' }, ['lastName']],
+  ])('refuses %s', (_, patch, fields) => {
+    expect(() =>
+      UserInvariants.validateProfileUpdate({ ...JANE, ...patch }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ERR_REQUIRED_DATA_MISSING',
+        details: { fields },
+      }),
+    );
   });
+
+  it.each(['firstName', 'lastName'])(
+    'refuses a %s over 50 characters',
+    (key) => {
+      UserInvariants.validateProfileUpdate({ ...JANE, [key]: 'a'.repeat(50) });
+
+      expect(() =>
+        UserInvariants.validateProfileUpdate({
+          ...JANE,
+          [key]: 'a'.repeat(51),
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'ERR_VALIDATION_FAILED',
+          details: { reason: `${key} must be at most 50 characters` },
+        }),
+      );
+    },
+  );
 });

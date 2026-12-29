@@ -1,21 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_PERIOD_LOOKUP_PORT,
-  type BudgetPeriodLookupPort,
-} from '@modules/budget/domain/ports/budget-period-lookup.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { BudgetLine } from '../domain/budget-line.entity';
 
 export interface PostponeBudgetLineResult {
@@ -25,7 +16,7 @@ export interface PostponeBudgetLineResult {
 }
 
 /**
- * Postpones an eligible budget line to the next month (PUL-22).
+ * Postpones an eligible budget line to the next month.
  *
  * Eligible = unchecked + `recurrence = 'one_off'` + zero allocated
  * transactions. The line keeps its id/amount ciphertext; only `budget_id`,
@@ -35,14 +26,10 @@ export interface PostponeBudgetLineResult {
 @Injectable()
 export class PostponeBudgetLineUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_PERIOD_LOOKUP_PORT)
-    private readonly periodLookup: BudgetPeriodLookupPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(PostponeBudgetLineUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly periodLookup: ResolveNextMonthBudgetUseCase,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(PostponeBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -73,7 +60,7 @@ export class PostponeBudgetLineUseCase {
       );
     }
 
-    // A spread occurrence (PUL-17) is a one_off line bound to a cross-month group
+    // A spread occurrence is a one_off line bound to a cross-month group
     // via spreadGroupId. Moving one occurrence would leave its siblings behind and
     // break the group's month distribution — so it is not postponable (mirrors
     // `canSpread`, which excludes already-spread lines).
@@ -117,14 +104,9 @@ export class PostponeBudgetLineUseCase {
 
     const entity = await this.repo.postpone(id, sourceBudgetId, targetBudgetId);
 
-    // Cache invalidation BEFORE recalc — a stale cached list must not be locked
-    // in as authoritative against the just-moved row.
-    await this.cacheService.invalidateForUser(user.id);
-    // Independent budgets, disjoint rows — recalc in parallel (one round-trip
-    // instead of two), matching the spread / bulk-template multi-budget pattern.
-    await Promise.all([
-      this.budgetRecalculation.recalculate(sourceBudgetId),
-      this.budgetRecalculation.recalculate(targetBudgetId),
+    await this.budgetRecalculation.recalculate([
+      sourceBudgetId,
+      targetBudgetId,
     ]);
 
     this.logger.info(

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Form field that tags a saving prévision to a savings goal (PUL-12).
+/// Form field that tags a saving prévision to a savings goal.
 ///
 /// Reused by the template-line editor (primary tagging surface) and the
 /// budget-line Add/Edit sheets. Callers show it only for `kind == .saving`;
@@ -9,16 +9,16 @@ import SwiftUI
 ///
 /// Two deliberately distinct modes:
 /// - `.link` (default) — which goal a saving forecast feeds. Money goes IN.
-/// - `.withdrawal` (PUL-329) — which goal funds an income. Money goes OUT, so
+/// - `.withdrawal` — which goal funds an income. Money goes OUT, so
 ///   the list is the server-filtered set of funded goals and the field shows
 ///   what is left afterwards. There is no "Aucun objectif": once the caller
 ///   opted in, the choice is required.
-/// - `.plannedWithdrawal` (PUL-329 v2) — which goal an income FORECAST announces
+/// - `.plannedWithdrawal` — which goal an income FORECAST announces
 ///   a withdrawal from. Nothing leaves the pot yet, so every goal is listed
 ///   whatever it holds today, and the preview reads the projection of the
 ///   budget's own month rather than the current balance.
 ///
-/// PUL-313 — when the caller passes `budgetPeriod`, goals whose deadline falls
+/// When the caller passes `budgetPeriod`, goals whose deadline falls
 /// before it are listed but disabled: `enforce_savings_goal_line_link` would
 /// reject the link with a 422. Listed, not hidden — a goal that silently
 /// disappears is unexplainable. Template lines pass no period and stay
@@ -268,7 +268,7 @@ struct SavingsGoalPickerField: View {
     }
 }
 
-// MARK: - Withdrawal mode (PUL-329)
+// MARK: - Withdrawal mode
 
 /// Presentation of the funded-goal choice. Owns its own fetch: the option list
 /// carries balances, which the goals cache does not.

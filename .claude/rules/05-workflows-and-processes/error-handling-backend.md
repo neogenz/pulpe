@@ -1,188 +1,84 @@
 ---
-description: Backend error handling — BusinessException, cause chain, Log or Throw
+description: Backend errors and logs — throw BusinessException or queryFailed, one place logs
 paths:
-  - "backend-nest/src/**/*.ts"
+  - "backend-nest/**/*.ts"
 ---
 
-# Error Handling (Backend)
+# Errors and Logs (Backend)
 
-## Principle: Log or Throw, Never Both
+## Throw or log, never both
 
-In `catch` block: handle and log, or throw — never both.
+- Services, use cases and repositories **throw**. `GlobalExceptionFilter` alone calls `logger.error`, once per error, with the whole chain of causes.
+- They inject `InfoLogger` (`@common/logger`), which has no `error` nor `fatal`: logging a failure instead of throwing it does not compile.
+- Only infrastructure that cannot throw to the filter (guards, middleware, the filter itself) injects the full `PinoLogger`.
+- Why: `docs/adr/0005-error-handling-business-exception.md`.
 
-- Services **throw** `BusinessException` with context
-- `GlobalExceptionFilter` **logs** error (only place `logger.error()` called)
-- InfoLogger type enforce at compile-time: no `error` method
+## Which one to throw
 
-## BusinessException Pattern
+| Situation | Throw |
+|-----------|-------|
+| The database refused a query, or an insert or RPC came back without its row | `queryFailed(definition, error, { operation, entityId }, details?)` |
+| A business rule refuses, no row has this id (read or updated), or something else failed | `new BusinessException(definition, details?, loggingContext?, { cause })` |
 
-```typescript
-throw new BusinessException(
-  ERROR_DEFINITIONS.BUDGET_NOT_FOUND,       // Definition (code + message + httpStatus)
-  { id: budgetId },                         // Details (interpolated into client message)
-  { userId: user.id, operation: 'findOne' }, // Context (for logs, never sent to client)
-  { cause: error },                         // ES2022 cause chain
-);
-```
+Never throw `BadRequestException`, `NotFoundException` or another Nest exception: clients branch on `code`.
 
-### Parameters
+- `definition`: an entry of `ERROR_DEFINITIONS` (`@common/constants/error-definitions`): message and HTTP status. A new error is a new entry there. Its name is the code the client receives, `TAG_NOT_FOUND` gives `ERR_TAG_NOT_FOUND`, so renaming an entry breaks the installed apps (`error-definitions.spec.ts` checks the codes that iOS and the web read). A code goes in `shared/src/error-codes.ts` only when a TypeScript client compares it.
+- `details`: sent to the client and used in the message. Only ids and names the client already knows.
+- `loggingContext`: logs only. `operation` first, then the ids that are not in the URL, `severity` and `partialFailure`. Leave out what the filter already logs: `userId`, `requestId`, `method`, `url`, `errorCode`. Give `userId` only where no signed-in request exists (demo, scheduled jobs, encryption).
+- `cause`: the original error, always, as soon as there is one. Its database code is logged as `causeCode`. Never copy the error into the context.
 
-| # | Name | Purpose | Goes to client? |
-|---|------|---------|----------------|
-| 1 | `errorDef` | `ERROR_DEFINITIONS.*` with code, message factory, httpStatus | Yes (code + message) |
-| 2 | `details` | Data interpolated into message | Yes |
-| 3 | `loggingContext` | Operation name, userId, entityId — log enrichment | No (logs only) |
-| 4 | `options` | `{ cause: error }` — original error for cause chain | No (logs only) |
+## Reading a row
 
-### Rules
-
-- **Always** pass `{ cause: error }` when wrapping caught error
-- **Always** include `operation` and `userId` in `loggingContext`
-- **Never** put original error in `loggingContext` — use `cause` parameter
-- **Never** use `BadRequestException` or `NotFoundException` directly — use `BusinessException`
-
-## ERROR_DEFINITIONS
-
-Defined in `src/common/constants/error-definitions.ts`:
+A database failure is not a "not found": the first is a 500 that raises an alert, the second a 404. `requireRow` (`@common/exceptions/require-row`) throws one or the other.
 
 ```typescript
-BUDGET_NOT_FOUND: {
-  code: 'ERR_BUDGET_NOT_FOUND',
-  message: (details) => details?.id
-    ? `Budget with ID '${details.id}' not found`
-    : 'Budget not found',
-  httpStatus: HttpStatus.NOT_FOUND,
-}
+const answer = await this.supabaseProvider.client
+  .from('monthly_budget')
+  .select('*')
+  .eq('id', id)
+  .maybeSingle();
+const row = requireRow(answer, id, {
+  failed: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+  missing: ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+  operation: 'getBudget',
+});
 ```
 
-## Standard Error Response
+Updates, whose refusals have their own codes, and `.single()` reads, where a missing row is itself an error, keep their checks by hand.
 
-```json
-{
-  "success": false,
-  "statusCode": 404,
-  "timestamp": "2026-02-14T10:00:00Z",
-  "path": "/api/v1/budgets/123",
-  "method": "GET",
-  "message": "Budget with ID '123' not found",
-  "error": "BusinessException",
-  "code": "ERR_BUDGET_NOT_FOUND"
-}
-```
+Every id in a new route takes `ParseUUIDPipe`. Without it a malformed id reaches Postgres, which refuses it (`22P02`), and the client gets a 500 for its own mistake. The controllers of budget lines, transactions, savings goals and tags still lack it: adding it there turns that 500 into a 400, a change to announce.
 
-## Logging Pattern (Split Logger)
+## Translating a database refusal
 
-| Logger | Available methods | Used by |
-|--------|-------------------|---------|
-| `InfoLogger` | `info`, `debug`, `warn`, `trace` | All services |
-| `PinoLogger` | `error`, `fatal` + all above | GlobalExceptionFilter only |
-
-### Injection
+Compare `error.code` (`23505`, `23503`, `P0001`), never the code inside `message`. The helpers in `@common/utils` already translate the shared refusals: `throwIfLineWriteRefused` (concurrent write, id already taken, refused link), `throwIfRetryableConflict`, `throwIfAssetLinkRefused`, `linkTags`, `updateTaggedEntity`. For a refusal of its own, test the text our SQL raises (`P0001`) with `isRaised(error, 'Tag access denied')` and a refused tag with `isTagRefused(error)`. `parseRpcPayload` checks what an RPC takes or returns.
 
 ```typescript
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-
-@Injectable()
-export class MyService {
-  constructor(
-    @InjectInfoLogger(MyService.name)
-    private readonly logger: InfoLogger,
-  ) {}
-}
-```
-
-### Module Setup
-
-**MANDATORY:** Every class using `@InjectInfoLogger` — service or controller — need `createInfoLoggerProvider` entry. Missing one = NestJS DI error at runtime.
-
-```typescript
-import { createInfoLoggerProvider } from '@common/logger';
-
-@Module({
-  controllers: [MyController],
-  providers: [
-    MyService,
-    createInfoLoggerProvider(MyService.name),      // required — service uses @InjectInfoLogger
-    createInfoLoggerProvider(MyController.name),   // required — controller uses @InjectInfoLogger
-  ],
-})
-export class MyModule {}
-```
-
-## Correct Patterns
-
-### Throw Only (standard — most services)
-
-```typescript
-async findOne(id: string, supabase: AuthenticatedSupabaseClient) {
-  const { data, error } = await supabase.from('budget').select('*').eq('id', id).single();
-
-  if (error || !data) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-      { id },
-      { operation: 'findOne', entityId: id },
-      { cause: error },
-    );
-  }
-  return data;
-}
-```
-
-### Enrichir et Relancer (DB error -> business error)
-
-```typescript
-private handleCreationError(error: unknown, userId: string): never {
-  const message = (error as { message?: string })?.message;
-  if (message?.includes('23505')) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
-      { month, year },
-    );
-  }
-  throw new BusinessException(
-    ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-    undefined,
-    { userId },
-    { cause: error },
+if (error?.code === '23505') {
+  throw queryFailed(
+    ERROR_DEFINITIONS.TAG_ALREADY_EXISTS,
+    error,
+    { operation: 'tag.create' },
+    { name },
   );
 }
 ```
 
-### Warn for Non-Blocking Issues
+## Logging what did not fail
+
+Inject the logger with `@InjectPinoLogger(MyService.name) private readonly logger: InfoLogger`; modules declare nothing. The object goes first, the message second, in English.
 
 ```typescript
-// Degradation gracieuse — warn is appropriate
-if (!this.config.externalApiKey) {
-  this.logger.warn({}, 'External API key not configured, using fallback');
-}
+this.logger.info({ operation: 'budget.create', userId, budgetId }, 'Budget created');
 ```
 
-## Anti-Patterns
+| Level | Use |
+|-------|-----|
+| `error` | the filter and infrastructure only |
+| `warn` | degraded but handled, with the error under `err` |
+| `info` | business operations worth keeping |
+| `debug`, `trace` | development detail |
 
-```typescript
-// NEVER: Log + Throw
-catch (error) {
-  this.logger.error({ err: error }, 'Failed');  // Log
-  throw new BusinessException(...);              // AND throw = duplicate logs
-}
+## Privacy
 
-// NEVER: Exception without context
-throw new BusinessException(ERROR_DEFINITIONS.BUDGET_NOT_FOUND);
-// Missing: details, loggingContext, cause
-
-// NEVER: BadRequestException for business errors
-throw new BadRequestException('Amount too high');
-// Use: BusinessException with ERROR_DEFINITIONS
-
-// NEVER: originalError in loggingContext
-throw new BusinessException(def, details, { originalError: error });
-// Use: { cause: error } as 4th parameter
-```
-
-## Log Message Rules
-
-- Messages in **English** (indexing + search)
-- Use `err:` field for Error objects (Pino auto-serializes stack trace)
-- Include `operation`, `userId`, `duration` in structured data
-- Never log sensitive data (amounts, emails, passwords)
+- Never log amounts, labels typed by a user, emails, tokens, keys, request bodies or raw provider answers. The masking (field names in `src/common/utils/log-anonymization.ts`, headers in `src/app.module.ts`) is a second line of defence, not a permission. `src/test/redaction.spec.ts` is its executable contract.
+- `DEBUG_HTTP_FULL=true` adds HTTP detail on preview. Production ignores it.

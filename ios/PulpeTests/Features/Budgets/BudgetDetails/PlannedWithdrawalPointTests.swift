@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Pointing an announced withdrawal (PUL-329) with the ordinary gesture: ON realizes
+/// Pointing an announced withdrawal with the ordinary gesture: ON realizes
 /// what is left in one Réel, OFF deletes the one Réel after confirmation, and the
 /// line's own `checkedAt` is never touched.
 @Suite(.serialized)
@@ -12,8 +12,7 @@ struct PlannedWithdrawalPointTests {
         BudgetLine(
             id: "line-1", budgetId: "budget-1", templateLineId: nil, savingsGoalId: nil,
             name: "Apport cuisine", amount: 500, kind: .income, recurrence: .oneOff,
-            isManuallyAdjusted: false, checkedAt: nil,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            isManuallyAdjusted: false, checkedAt: nil, createdAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1", sourceSavingsGoalName: "Fonds d'urgence"
         )
     }
@@ -36,7 +35,7 @@ struct PlannedWithdrawalPointTests {
             transactionService: txService
         )
         await coord.dispatch(.addBudgetLine(announcedLine()))
-        for tx in transactions { await coord.dispatch(.addTransaction(tx)) }
+        for tx in transactions { coord.addTransaction(tx) }
         return coord
     }
 
@@ -82,7 +81,7 @@ struct PlannedWithdrawalPointTests {
         txService.stubbedCreated = realization(id: "tx-new", amount: 500)
         // Its own cache key: the Réel it creates must not leak into the other tests.
         let coord = await makeCoordinator(txService: txService, budgetId: UUID().uuidString)
-        coord.dataStore.setBudget(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
+        coord.dataStore.load(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
         _ = await coord.pointPlannedWithdrawal(announcedLine(), context: context(), payDayOfMonth: nil, now: now)
         return try #require(txService.createdPayloads.first).transactionDate
     }

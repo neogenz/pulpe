@@ -7,14 +7,8 @@ const mockBack = jest.fn();
 const mockReset = jest.fn();
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: mockBack }) }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/supabase", () => ({
   PASSWORD_RESET_REDIRECT_URL: "pulpe://reset",
   supabase: {

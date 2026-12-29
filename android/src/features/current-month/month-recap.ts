@@ -1,18 +1,16 @@
-import type { TranslateOptions } from "i18n-js";
 import {
+  addMonths,
   BudgetFormulas,
-  periodFromIndex,
-  periodIndex,
   type BudgetLine,
   type BudgetSparse,
+  isPointableLine,
+  periodFromIndex,
+  periodIndex,
   type Transaction,
 } from "pulpe-shared";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { elidedKey, formatMonthName } from "@/core/ui/date-format";
-
-import { isPointableLine } from "./current-month-view-model";
-
-type Translate = (key: string, options?: TranslateOptions) => string;
 
 /** Half a currency unit either way, inclusive: the webapp's `monthRecapOutcome`. */
 const BALANCED_MARGIN = 0.5;
@@ -50,7 +48,7 @@ export function monthRecap(
   budgets: BudgetSparse[],
   carriedOver: number,
 ): MonthRecap | null {
-  const closed = periodFromIndex(periodIndex(current) - 1);
+  const closed = addMonths(current, -1);
   const budget = budgets.find(
     (candidate) =>
       candidate.month === closed.month && candidate.year === closed.year,

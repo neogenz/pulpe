@@ -3,6 +3,7 @@ import {
   allocateMonthAmountToLines,
   isContributivePlanMonth,
   moneyDifference,
+  periodIndex,
   redistributeRemainingEffort,
   simulateSavingsPlan,
   type RedistributeRemainingEffortResult,
@@ -21,25 +22,10 @@ export interface GoalPlanWithdrawalDecision {
   destination: GoalPlanWithdrawalDestination;
 }
 
-function periodKeyOf(item: { month: number; year: number }): number {
-  return item.year * 12 + item.month;
-}
-
 const SLIDER_MIN_CEIL = 100;
-
-/** Le mouvement mensuel est signé : positif = épargne, négatif = retrait. */
-function isApplicableMonthAmount(amount: number): boolean {
-  return Number.isFinite(amount);
-}
-
-/** Le contrôle global reste un effort d'épargne uniforme, donc non négatif. */
-function isApplicableGlobalAmount(amount: number): boolean {
-  return Number.isFinite(amount) && amount >= 0;
-}
 
 /** Rounds up to the nearest power-of-ten multiple for a serene slider max. */
 function niceCeil(value: number): number {
-  if (value <= 0) return SLIDER_MIN_CEIL;
   const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
   return Math.ceil(value / magnitude) * magnitude;
 }
@@ -86,11 +72,6 @@ export class GoalPlanSimulatorStore {
   );
   readonly hasTarget = computed(() => this.targetAmount() != null);
 
-  readonly openMonthCount = computed(
-    () =>
-      this.baseline().filter((month) => isContributivePlanMonth(month)).length,
-  );
-
   /** Slider anchor (ancrage DA) — the amount that holds the deadline. */
   readonly defaultMonthlyAmount = computed(() => {
     const progress = this.#store.progress();
@@ -129,7 +110,7 @@ export class GoalPlanSimulatorStore {
     return (
       progress.status === 'ACTIVE' &&
       progress.linkedLineCount > 0 &&
-      this.openMonthCount() >= 1
+      this.baseline().some((month) => isContributivePlanMonth(month))
     );
   });
 
@@ -137,7 +118,7 @@ export class GoalPlanSimulatorStore {
     const overrides = this.#overrides();
     const result: SavingsPlanAdjustment[] = [];
     for (const month of this.baseline()) {
-      const key = periodKeyOf(month);
+      const key = periodIndex(month);
       if (overrides.has(key) && isContributivePlanMonth(month)) {
         result.push({
           month: month.month,
@@ -174,10 +155,12 @@ export class GoalPlanSimulatorStore {
     );
   });
 
-  /** Nombre de mois ouverts dont le montant simulé diffère du prévu. */
-  readonly dirtyCount = computed(
-    () => this.draft()?.months.filter((month) => month.isAdjusted).length ?? 0,
+  /** Mois ouverts dont le montant simulé diffère du prévu : ce que le récap montre et ce qui est envoyé. */
+  readonly changes = computed(() =>
+    this.draftRows().filter((month) => month.isAdjusted),
   );
+
+  readonly dirtyCount = computed(() => this.changes().length);
 
   readonly hasChanges = computed(() => this.dirtyCount() > 0);
 
@@ -193,40 +176,32 @@ export class GoalPlanSimulatorStore {
 
   // ── Actions ──
   enter(): void {
-    this.#reset();
+    this.revert();
     this.#isSimulating.set(true);
   }
 
   exit(): void {
     this.#isSimulating.set(false);
-    this.#reset();
+    this.revert();
   }
 
   /** « Repartir du plan actuel » — efface les overrides sans quitter le mode. */
   revert(): void {
-    this.#reset();
+    this.#overrides.set(new Map());
+    this.#globalAmount.set(null);
+    this.#isGlobalAmountInvalid.set(false);
+    this.#isMonthAmountInvalid.set(false);
   }
 
-  /**
-   * Une saisie refusée n'est pas corrigée en silence : elle laisse le plan tel
-   * quel et le champ garde son erreur. Clamper avec `Math.max(0, …)` écrivait
-   * un montant que l'utilisateur n'avait pas demandé et faisait disparaître le
-   * sien sans rien dire.
-   */
+  /** Signé : positif = épargne, négatif = retrait. Le champ refuse lui-même une saisie invalide. */
   setMonth(month: number, year: number, amount: number): void {
-    if (!isApplicableMonthAmount(amount)) return;
-    const key = year * 12 + month;
-    const target = this.baseline().find((item) => periodKeyOf(item) === key);
-    if (!target || !isContributivePlanMonth(target)) return;
-
-    const next = new Map(this.#overrides());
-    next.set(key, amount);
-    this.#overrides.set(next);
+    this.#overrides.update((overrides) =>
+      new Map(overrides).set(periodIndex({ month, year }), amount),
+    );
   }
 
   /** Bouger le slider écrase tous les overrides par mois (annoncé par la toolbar). */
   setGlobalAmount(amount: number): void {
-    if (!isApplicableGlobalAmount(amount)) return;
     this.#overrides.set(new Map());
     this.#globalAmount.set(amount);
   }
@@ -252,12 +227,12 @@ export class GoalPlanSimulatorStore {
     if (result.isDistributable) {
       const next = new Map(this.#overrides());
       for (const adjustment of result.adjustments) {
-        next.set(periodKeyOf(adjustment), adjustment.amount);
+        next.set(periodIndex(adjustment), adjustment.amount);
       }
       this.#overrides.set(next);
       const openAmounts = this.baseline()
         .filter((month) => isContributivePlanMonth(month))
-        .map((month) => next.get(periodKeyOf(month)) ?? month.plannedAmount);
+        .map((month) => next.get(periodIndex(month)) ?? month.plannedAmount);
       const uniformAmount = openAmounts[0];
       const isUniform = openAmounts.every((amount) => amount === uniformAmount);
       this.#globalAmount.set(isUniform ? uniformAmount : null);
@@ -268,10 +243,9 @@ export class GoalPlanSimulatorStore {
   buildApplyPayload(
     withdrawalDecisions: readonly GoalPlanWithdrawalDecision[] = [],
   ): SavingsGoalPlanApply {
-    const draft = this.draft();
     const withdrawalDestinations = new Map(
       withdrawalDecisions.map(
-        (decision) => [periodKeyOf(decision), decision.destination] as const,
+        (decision) => [periodIndex(decision), decision.destination] as const,
       ),
     );
     const monthAdjustments: SavingsGoalPlanApply['monthAdjustments'] = [];
@@ -281,52 +255,47 @@ export class GoalPlanSimulatorStore {
     const planWithdrawalAdjustments: NonNullable<
       SavingsGoalPlanApply['planWithdrawalAdjustments']
     > = [];
-    if (draft) {
-      for (const month of draft.months) {
-        if (!month.isAdjusted) continue;
-        const withdrawalDestination =
-          withdrawalDestinations.get(periodKeyOf(month)) ??
-          month.planWithdrawalDestination ??
-          'goal_only';
-        if (month.simulatedAmount < 0) {
-          planWithdrawalAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: month.simulatedAmount,
-            destination: withdrawalDestination,
-          });
-          continue;
-        }
-        if (month.replacesExistingPlanWithdrawal === true) {
-          planWithdrawalAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: 0,
-            destination: withdrawalDestination,
-          });
-        }
-        if (month.isProvisionable) {
-          // A zero-valued creation describes nothing to create. The server
-          // drops it too (older clients still send it), but there is no point
-          // spending a round-trip carrying an instruction that means nothing.
-          if (month.simulatedAmount === 0) continue;
-          missingMonthAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: month.simulatedAmount,
-          });
-          continue;
-        }
-        const allocated = allocateMonthAmountToLines(
-          month.lines.map((line) => ({
-            budgetLineId: line.budgetLineId,
-            amount: line.amount,
-            checkedAt: line.checkedAt,
-          })),
-          month.simulatedAmount,
-        );
-        monthAdjustments.push(...allocated);
+    for (const month of this.changes()) {
+      const withdrawalDestination =
+        withdrawalDestinations.get(periodIndex(month)) ??
+        month.planWithdrawalDestination ??
+        'goal_only';
+      if (month.simulatedAmount < 0) {
+        planWithdrawalAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: month.simulatedAmount,
+          destination: withdrawalDestination,
+        });
+        continue;
       }
+      if (month.replacesExistingPlanWithdrawal === true) {
+        planWithdrawalAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: 0,
+          destination: withdrawalDestination,
+        });
+      }
+      if (month.isProvisionable) {
+        // The withdrawal is removed and nothing replaces it: no line to create.
+        if (month.simulatedAmount === 0) continue;
+        missingMonthAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: month.simulatedAmount,
+        });
+        continue;
+      }
+      const allocated = allocateMonthAmountToLines(
+        month.lines.map((line) => ({
+          budgetLineId: line.budgetLineId,
+          amount: line.amount,
+          checkedAt: line.checkedAt,
+        })),
+        month.simulatedAmount,
+      );
+      monthAdjustments.push(...allocated);
     }
     return {
       monthAdjustments,
@@ -340,28 +309,13 @@ export class GoalPlanSimulatorStore {
   ): Promise<void> {
     const goal = this.#store.selectedGoal();
     if (!goal) throw new Error('No goal selected');
-    const payload = this.buildApplyPayload(withdrawalDecisions);
-    // A zero-valued gap creation can be the only "adjusted" month left after
-    // omission (see buildApplyPayload) — nothing left to persist then.
-    // `apply()` is a public store entry point: the current caller (this
-    // store's own UI) already guarantees a non-empty payload upstream, but
-    // this guard is what keeps a future caller from ever sending an empty
-    // apply request — it protects the boundary, not a producer guarantee.
-    const hasPayload =
-      payload.monthAdjustments.length > 0 ||
-      (payload.missingMonthAdjustments?.length ?? 0) > 0 ||
-      (payload.planWithdrawalAdjustments?.length ?? 0) > 0;
-    if (hasPayload) {
-      await this.#store.applyPlan(goal.id, payload);
+    // A refetch while the recap is open can leave nothing to change.
+    if (this.hasChanges()) {
+      await this.#store.applyPlan(
+        goal.id,
+        this.buildApplyPayload(withdrawalDecisions),
+      );
     }
     this.exit();
-  }
-
-  // ── Helpers ──
-  #reset(): void {
-    this.#overrides.set(new Map());
-    this.#globalAmount.set(null);
-    this.#isGlobalAmountInvalid.set(false);
-    this.#isMonthAmountInvalid.set(false);
   }
 }

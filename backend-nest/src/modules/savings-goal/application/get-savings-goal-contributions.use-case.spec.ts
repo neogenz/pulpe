@@ -1,37 +1,13 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { GetSavingsGoalContributionsUseCase } from './get-savings-goal-contributions.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoal,
-  SavingsGoalContribution,
-} from '../domain/savings-goal.entity';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SavingsGoalContribution } from '../domain/savings-goal.entity';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
-
-const goal: SavingsGoal = {
-  id: 'goal-1',
-  userId: 'user-1',
-  name: 'Maison',
-  startDate: null,
-  targetAmount: 12_000,
-  targetDate: '2099-12-15',
-  status: 'ACTIVE',
-  createdAt: '2026-01-10T08:00:00Z',
-  updatedAt: '2026-01-10T08:00:00Z',
-  originalTargetAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  initialAmount: null,
-};
+const mockUser = createMockAuthenticatedUser();
 
 const contribution: SavingsGoalContribution = {
   lineId: 'line-1',
@@ -43,51 +19,33 @@ const contribution: SavingsGoalContribution = {
   transactions: [],
 };
 
-describe('GetSavingsGoalContributionsUseCase', () => {
-  let useCase: GetSavingsGoalContributionsUseCase;
-  let mockRepo: {
-    findById: ReturnType<typeof jest.fn>;
-    findContributions: ReturnType<typeof jest.fn>;
+function build() {
+  const mockRepo = {
+    findContributions: mock().mockResolvedValue([contribution]),
   };
+  const useCase = new GetSavingsGoalContributionsUseCase(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+    createMockPinoLogger(),
+  );
+  return { mockRepo, useCase };
+}
 
-  beforeEach(async () => {
-    mockRepo = {
-      findById: jest.fn().mockResolvedValue(goal),
-      findContributions: jest.fn().mockResolvedValue([contribution]),
-    };
+describe('GetSavingsGoalContributionsUseCase', () => {
+  it('returns the contributions of the goal', async () => {
+    const { mockRepo, useCase } = build();
 
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalContributionsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
-        {
-          provide: `INFO_LOGGER:${GetSavingsGoalContributionsUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(GetSavingsGoalContributionsUseCase);
-  });
-
-  it('validates the goal then returns its contributions', async () => {
     const result = await useCase.execute('goal-1', mockUser);
 
     expect(result).toEqual([contribution]);
-    expect(mockRepo.findById).toHaveBeenCalledWith('goal-1');
     expect(mockRepo.findContributions).toHaveBeenCalledWith('goal-1');
   });
 
   it('propagates NOT_FOUND from the repository (missing or foreign goal)', async () => {
+    const { mockRepo, useCase } = build();
+
     const error = new Error('SAVINGS_GOAL_NOT_FOUND');
-    mockRepo.findById.mockRejectedValueOnce(error);
+    mockRepo.findContributions.mockRejectedValueOnce(error);
 
     await expect(useCase.execute('missing', mockUser)).rejects.toThrow(error);
-    expect(mockRepo.findContributions).not.toHaveBeenCalled();
   });
 });

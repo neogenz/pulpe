@@ -1,24 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { AssetTransferUpdate } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { assertTransferAccounts } from '@common/utils/side-accounts';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import { AssetInvariants } from '../domain/asset.invariants';
 import type { AssetTransfer } from '../domain/asset.entity';
 
-// A transfer moves no budget figure: no cached budget to invalidate.
+// A transfer moves no budget figure: no recalculation.
 @Injectable()
 export class UpdateAssetTransferUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @InjectInfoLogger(UpdateAssetTransferUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    @InjectPinoLogger(UpdateAssetTransferUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -40,7 +37,7 @@ export class UpdateAssetTransferUseCase {
         context,
       );
     }
-    // A creation line is the money that opened its account (CA14).
+    // A creation line is the money that opened its account.
     if (
       stored.isCreation &&
       (dto.fromAssetId !== undefined ||

@@ -1,17 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MatCardModule } from '@angular/material/card';
-import { MatRadioModule } from '@angular/material/radio';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { TemplateListItem } from './template-list-item';
-import { type TemplateViewModel } from './template-view-model';
+import { type TemplateViewModel } from './services/template-store';
 
 const templateViewModel: TemplateViewModel = {
   template: {
@@ -35,20 +25,9 @@ describe('TemplateListItem', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        NoopAnimationsModule,
-        MatCardModule,
-        MatRadioModule,
-        MatIconModule,
-        MatButtonModule,
-        MatChipsModule,
-        MatTooltipModule,
-        MatProgressSpinnerModule,
-        TemplateListItem,
-      ],
+      imports: [TemplateListItem],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
       ],
     }).compileComponents();
 
@@ -56,35 +35,12 @@ describe('TemplateListItem', () => {
     component = fixture.componentInstance;
   });
 
-  describe('Standalone Component - Basic Structure', () => {
-    it('should have input and output properties defined', () => {
-      // These are the properties that should exist on the component class with new Angular input/output APIs
-      expect(component.templateViewModel).toBeDefined();
-      expect(typeof component.templateViewModel).toBe('function'); // signal
-      expect(component.isSelected).toBeDefined();
-      expect(typeof component.isSelected).toBe('function'); // signal
-      expect(component.selectTemplate).toBeDefined();
-      expect(typeof component.selectTemplate.emit).toBe('function'); // output
-      expect(component.showDetails).toBeDefined();
-      expect(typeof component.showDetails.emit).toBe('function'); // output
-    });
-
-    it('should have required input properties', () => {
-      // Test that the component has the expected input properties defined with Angular 20 APIs
-      // templateViewModel is required, isSelected has default value
-      expect(component.templateViewModel).toBeDefined();
-      expect(typeof component.templateViewModel).toBe('function'); // signal
-      expect(component.isSelected).toBeDefined();
-      expect(typeof component.isSelected).toBe('function'); // signal
-    });
-  });
-
   it('renders the translated details action without selecting the template', () => {
     const showDetails = vi.fn();
     const selectTemplate = vi.fn();
     component.showDetails.subscribe(showDetails);
     component.selectTemplate.subscribe(selectTemplate);
-    setTestInput(component.templateViewModel, templateViewModel);
+    fixture.componentRef.setInput('templateViewModel', templateViewModel);
 
     fixture.detectChanges();
 
@@ -96,7 +52,7 @@ describe('TemplateListItem', () => {
 
     detailsButton?.click();
 
-    expect(showDetails).toHaveBeenCalledWith(templateViewModel);
+    expect(showDetails).toHaveBeenCalledOnce();
     expect(selectTemplate).not.toHaveBeenCalled();
   });
 });

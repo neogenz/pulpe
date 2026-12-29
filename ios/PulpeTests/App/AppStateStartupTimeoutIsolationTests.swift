@@ -2,74 +2,59 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Tests for startup timeout wiring and cancellation safety.
+/// Tests for the screen each startup result leads to and for a run superseded mid-flight.
 ///
-/// Gap 1 (fixed): `.startupTimedOut` is now wired through `applyReducerTransitionIfPossible`.
-///
-/// Gap 2 (fixed): `StartupCoordinator` uses a `currentRunId` guard before each side-effect
-/// closure. After timeout or cancel, `currentRunId` is cleared so subsequent closures from the
-/// invalidated run are blocked even though the in-flight closure may complete.
+/// `StartupCoordinator` uses a `currentRunId` guard before each side-effect closure. Once a run
+/// times out or a newer one starts, subsequent closures from the invalidated run are blocked
+/// even though the in-flight closure may complete.
 @Suite(.serialized)
 @MainActor
 struct AppStateStartupTimeoutIsolationTests {
     private let testUser = UserInfo(id: "timeout-iso-user", email: "timeout-iso@pulpe.app", firstName: "Timeout")
 
-    // MARK: - Gap 1: startupTimedOut Event Is Dead Code Through send()
+    // MARK: - Screen of each result
 
-    @Test("startupTimedOut event should transition flowState to networkUnavailable")
-    func send_startupTimedOut_fromInitializing_transitionsToNetworkUnavailable() async {
-        let sut = AppState(
-            postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
+    @Test(arguments: [
+        (StartupCoordinator.StartupResult.unauthenticated, AppRoute.login),
+        (.biometricSessionExpired, .login),
+        (.maintenance, .maintenance),
+        (.networkError("offline"), .networkError),
+        (.timeout, .networkError),
+        (.cancelled, .loading)
+    ])
+    func applyStartupResult_showsTheScreenOfTheResult(
+        result: StartupCoordinator.StartupResult,
+        expected: AppRoute
+    ) async {
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: { false }
-        )
-        // Start in .loading which maps to .initializing in flowState
-        sut.authState = .loading
-        sut.isInMaintenance = false
-        sut.isNetworkUnavailable = false
-        #expect(sut.flowState == .initializing)
+        ))
 
-        sut.send(.startupTimedOut)
-        #expect(sut.flowState == .networkUnavailable(retryable: true))
+        await sut.applyStartupResult(result)
+
+        #expect(sut.currentRoute == expected)
     }
 
-    @Test("startupTimedOut from authenticated state should be a no-op")
-    func send_startupTimedOut_fromAuthenticated_isNoOp() async {
-        let sut = AppState(
-            postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
-            biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
-            biometricCapability: { false }
-        )
-        await sut.resolvePostAuth(user: testUser)
-        #expect(sut.authState == .authenticated)
+    // MARK: - Late Side Effects Of A Superseded Run
 
-        sut.send(.startupTimedOut)
-
-        // Allow any async processing to settle
-        try? await Task.sleep(for: .milliseconds(100))
-
-        // From authenticated, the reducer returns nil for startupTimedOut (invalid transition),
-        // so it should remain authenticated regardless of whether the event is wired or not.
-        #expect(sut.authState == .authenticated)
-        #expect(sut.flowState == .authenticated)
-    }
-
-    // MARK: - Gap 2: Late Side Effects After StartupCoordinator Timeout/Cancel
-
-    @Test("After cancel, subsequent side-effect closures are blocked by runId guard")
-    func startupCoordinator_afterCancel_inFlightSideEffectStillRuns() async {
-        // Scenario: validateRegularSession hangs, cancel fires during it.
-        // After cancel, resolvePostAuth should NOT be called because the
+    @Test("Once superseded, subsequent side-effect closures are blocked by runId guard")
+    func startupCoordinator_whenSuperseded_blocksLaterSideEffects() async {
+        // Scenario: validateRegularSession hangs, a second start fires during it.
+        // The first run's resolvePostAuth should NOT be called because the
         // runId guard in makeAuthenticatedResult detects the invalidated run.
         let validationStarted = AtomicFlag()
+        let releaseFirstRun = AtomicFlag()
         let resolvePostAuthCalled = AtomicFlag()
 
         let sut = StartupCoordinator(
             checkMaintenance: { false },
             validateRegularSession: {
+                // The second run finds no session, so only the first could resolve post-auth
+                guard !validationStarted.value else { return nil }
                 validationStarted.set()
-                // Hang to give cancel time to fire
-                try? await Task.sleep(for: .milliseconds(300))
+                // Answers after it was superseded, deaf to its own cancellation
+                while !releaseFirstRun.value { await Task.yield() }
                 return UserInfo(id: "fast-user", email: "fast@pulpe.app", firstName: "Fast")
             },
             resolvePostAuth: {
@@ -93,19 +78,16 @@ struct AppStateStartupTimeoutIsolationTests {
             validationStarted.value
         }
 
-        // Cancel while validateRegularSession is in-flight
-        await sut.cancel()
+        // Supersede the first run while its validateRegularSession is in-flight
+        let secondResult = await sut.start(context: context)
+        #expect(secondResult == .unauthenticated)
 
-        // Wait for any in-flight closures to settle
-        try? await Task.sleep(for: .milliseconds(500))
+        releaseFirstRun.set()
+        #expect(await task.value == .cancelled)
 
-        _ = await task.value
-
-        // After cancel, runId is invalidated. When validateRegularSession returns,
-        // makeAuthenticatedResult's isCurrentRun guard blocks resolvePostAuth.
         #expect(
             resolvePostAuthCalled.value == false,
-            "resolvePostAuth must not be called after cancel invalidates runId"
+            "resolvePostAuth must not be called once a newer run invalidated the runId"
         )
     }
 
@@ -167,14 +149,6 @@ struct AppStateStartupTimeoutIsolationTests {
 
         if case .authenticated = secondResult { } else {
             Issue.record("Expected authenticated for second run, got \(secondResult)")
-        }
-
-        // The runId mechanism protects state, so this verifies it works
-        let state = await sut.state
-        if case .completed(.authenticated) = state {
-            // State is from the second (winning) run
-        } else {
-            Issue.record("Expected completed authenticated state, got \(state)")
         }
     }
 }

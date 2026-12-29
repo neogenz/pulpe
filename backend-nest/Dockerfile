@@ -7,10 +7,6 @@ ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
 
-# Git est requis uniquement par le postinstall Lefthook du workspace.
-RUN apt-get update && apt-get install -y --no-install-recommends git && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 
 # Copier les fichiers de configuration du monorepo
@@ -18,8 +14,8 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json ./
 COPY shared/package.json ./shared/
 COPY backend-nest/package.json ./backend-nest/
 
-# Initialiser git pour lefthook puis installer les dépendances
-RUN git init && pnpm install --frozen-lockfile
+# --ignore-scripts : le postinstall du workspace installe les hooks git, absents de l'image.
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # Build shared package
 COPY shared/ ./shared/
@@ -29,12 +25,13 @@ RUN pnpm run build
 # Build backend avec TypeScript classique (meilleure compatibilité NestJS)
 WORKDIR /app
 COPY backend-nest/ ./backend-nest/
+COPY landing/data/releases.json ./landing/data/
 WORKDIR /app/backend-nest
 RUN npx nest build
 
 # Deploy stage - Créer un artifact minimal pour production
 FROM base AS deploy
-RUN pnpm --filter=backend-nest --prod deploy --legacy /prod/backend
+RUN pnpm --filter=backend-nest --prod --ignore-scripts deploy --legacy /prod/backend
 
 # Stage production
 FROM node:24.22.1-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS production
@@ -42,6 +39,8 @@ WORKDIR /app
 
 # Copier l'artifact minimal (sans devDependencies)
 COPY --from=deploy /prod/backend ./
+# dist/modules/whats-new/domain importe ce fichier cinq dossiers plus haut, donc hors de /app.
+COPY landing/data/releases.json /landing/data/
 
 # Configuration production
 ENV NODE_ENV=production

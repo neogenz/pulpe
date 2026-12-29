@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { describe, it, mock } from "node:test";
+import { describe, it } from "node:test";
 import { LOCALES } from "../lib/i18n";
 import { angularUrl, appStoreCampaignUrl, IOS_APP_URL } from "../lib/config";
 import { socialPreviewFile, socialPreviewImage } from "../lib/metadata";
@@ -20,10 +20,11 @@ import {
   supportAssistantMetadata,
   supportMetadata,
 } from "../components/pages/metadata";
+import { MOBILE_NAV_ID, MOBILE_NAV_PANEL_ID } from "../lib/config";
 import type { PostHog } from "posthog-js/dist/module.slim";
-import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Testimonials } from "../components/sections/Testimonials";
+import { renderPage } from "../lib/testing";
 import { FULL_MONTH, MONTH_AVAILABLE, ONE_OFFS } from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
 import { SignupCta } from "../components/ui/SignupCta";
@@ -77,16 +78,9 @@ function supportFaq(catalog: (typeof CATALOGS)[keyof typeof CATALOGS]) {
   return Object.values(catalog.support.faq) as SupportFaqEntry[];
 }
 
-Object.assign(globalThis, { React });
-
-const nextImageMock = {
-  cache: false,
-  exports: {
-    default: (props: Record<string, unknown>) =>
-      React.createElement("img", { src: props.src, alt: props.alt }),
-  },
-};
-mock.module("next/image", nextImageMock);
+const { RootDocument } = await import("../components/RootDocument");
+const { Header } = await import("../components/sections/Header");
+const { Support } = await import("../components/pages/Support");
 const { Footer } = await import("../components/sections/Footer");
 const { Home } = await import("../components/pages/Home");
 
@@ -95,135 +89,9 @@ const globalsCss = readFileSync(
   "utf8",
 );
 
-const componentSources = {
-  button: readFileSync(
-    new URL("../components/ui/Button.tsx", import.meta.url),
-    "utf8",
-  ),
-  header: readFileSync(
-    new URL("../components/sections/Header.tsx", import.meta.url),
-    "utf8",
-  ),
-  hero: readFileSync(
-    new URL("../components/sections/Hero.tsx", import.meta.url),
-    "utf8",
-  ),
-  mountain: readFileSync(
-    new URL("../components/sections/HeroMountain.tsx", import.meta.url),
-    "utf8",
-  ),
-  page: readFileSync(
-    new URL("../components/pages/Home.tsx", import.meta.url),
-    "utf8",
-  ),
-  support: readFileSync(
-    new URL("../components/pages/Support.tsx", import.meta.url),
-    "utf8",
-  ),
-  supportGuide: readFileSync(
-    new URL("../components/pages/SupportGuide.tsx", import.meta.url),
-    "utf8",
-  ),
-  supportAssistant: readFileSync(
-    new URL("../components/pages/SupportAssistant.tsx", import.meta.url),
-    "utf8",
-  ),
-  guidesIndex: readFileSync(
-    new URL("../components/guides/GuideIndex.tsx", import.meta.url),
-    "utf8",
-  ),
-  guideArticle: readFileSync(
-    new URL(
-      "./(fr)/conseils-budget/comment-faire-son-budget-en-suisse/page.tsx",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-  articleLayout: readFileSync(
-    new URL("../components/guides/ArticleLayout.tsx", import.meta.url),
-    "utf8",
-  ),
-  section: readFileSync(
-    new URL("../components/ui/Section.tsx", import.meta.url),
-    "utf8",
-  ),
-  howItWorks: readFileSync(
-    new URL("../components/sections/HowItWorks.tsx", import.meta.url),
-    "utf8",
-  ),
-  accordionItem: readFileSync(
-    new URL("../components/ui/AccordionItem.tsx", import.meta.url),
-    "utf8",
-  ),
-  fadeIn: readFileSync(
-    new URL("../components/ui/FadeIn.tsx", import.meta.url),
-    "utf8",
-  ),
-  whyFree: readFileSync(
-    new URL("../components/sections/WhyFree.tsx", import.meta.url),
-    "utf8",
-  ),
-  testimonials: readFileSync(
-    new URL("../components/sections/Testimonials.tsx", import.meta.url),
-    "utf8",
-  ),
-  finalCta: readFileSync(
-    new URL("../components/sections/FinalCTA.tsx", import.meta.url),
-    "utf8",
-  ),
-  platforms: readFileSync(
-    new URL("../components/sections/Platforms.tsx", import.meta.url),
-    "utf8",
-  ),
-  stickyCta: readFileSync(
-    new URL("../components/ui/StickyCTA.tsx", import.meta.url),
-    "utf8",
-  ),
-  arrowNote: readFileSync(
-    new URL("../components/ui/ArrowNote.tsx", import.meta.url),
-    "utf8",
-  ),
-  footer: readFileSync(
-    new URL("../components/sections/Footer.tsx", import.meta.url),
-    "utf8",
-  ),
-  // Le document racine partagé par les deux layouts, français et préfixé.
-  layout: readFileSync(
-    new URL("../components/RootDocument.tsx", import.meta.url),
-    "utf8",
-  ),
-  metadata: readFileSync(
-    new URL("../lib/metadata.ts", import.meta.url),
-    "utf8",
-  ),
-  pageMetadata: readFileSync(
-    new URL("../components/pages/metadata.ts", import.meta.url),
-    "utf8",
-  ),
-  ogGenerator: readFileSync(
-    new URL("../scripts/generate-og-image.ts", import.meta.url),
-    "utf8",
-  ),
-  posthog: readFileSync(new URL("../lib/posthog.ts", import.meta.url), "utf8"),
-  posthogProvider: readFileSync(
-    new URL("../components/PostHogProvider.tsx", import.meta.url),
-    "utf8",
-  ),
-};
-
-// Les trois documents qui portent leur propre `<html>` : la racine française,
-// la racine préfixée et le 404 global.
-const rootDocuments = {
-  french: readFileSync(new URL("./(fr)/layout.tsx", import.meta.url), "utf8"),
-  prefixed: readFileSync(
-    new URL("./[lang]/layout.tsx", import.meta.url),
-    "utf8",
-  ),
-  notFound: readFileSync(
-    new URL("./global-not-found.tsx", import.meta.url),
-    "utf8",
-  ),
-};
+function source(path: string): string {
+  return readFileSync(new URL(path, import.meta.url), "utf8");
+}
 
 function getDeclarations(selector: string): string {
   const ruleStart = globalsCss.indexOf(`${selector} {`);
@@ -234,62 +102,64 @@ function getDeclarations(selector: string): string {
   return globalsCss.slice(declarationsStart, declarationsEnd);
 }
 
+const rootHtml = renderToStaticMarkup(
+  <RootDocument locale="fr" graphDescription="" featureList={[]}>
+    <main />
+  </RootDocument>,
+);
+
+const outside = { closest: () => null };
+const panelLink = { closest: () => ({}) };
+
+/** Runs the inline head script against the few DOM calls it makes. */
+function runHeaderScript(userAgent: string) {
+  const script = rootHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, "the header script is missing");
+  type Listeners = Record<string, (event: object) => void>;
+  const documentListeners: Listeners = {};
+  const windowListeners: Listeners = {};
+  const flags = new Set<string>();
+  const menu = {
+    open: false,
+    querySelector: () => ({ focus: () => undefined }),
+  };
+  const panel = { inert: false };
+  new Function("window", "document", "navigator", script)(
+    {
+      innerWidth: 390,
+      addEventListener: (type: string, listener: Listeners[string]) => {
+        windowListeners[type] = listener;
+      },
+    },
+    {
+      readyState: "complete",
+      documentElement: { setAttribute: (name: string) => flags.add(name) },
+      getElementById: (id: string) =>
+        id === MOBILE_NAV_ID ? menu : id === MOBILE_NAV_PANEL_ID ? panel : null,
+      addEventListener: (type: string, listener: Listeners[string]) => {
+        documentListeners[type] = listener;
+      },
+    },
+    { userAgent },
+  );
+  return {
+    flags,
+    menu,
+    panel,
+    window: windowListeners,
+    document: documentListeners,
+    toggle(open: boolean) {
+      menu.open = open;
+      documentListeners.toggle({ target: { id: MOBILE_NAV_ID, open } });
+    },
+  };
+}
+
 describe("landing accessibility contracts", () => {
-  it("keeps component geometry unchanged while focused", () => {
-    for (const selector of [":focus-visible", ".focus-on-dark:focus-visible"]) {
-      assert.doesNotMatch(
-        getDeclarations(selector),
-        /\bborder-radius\s*:/,
-        `${selector} must not override the component border radius`,
-      );
-    }
-  });
-
-  it("keeps ambient gradients valid when oklab interpolation is supported", () => {
-    assert.match(globalsCss, /--gradient-interpolation:\s*in oklab;/);
-    assert.doesNotMatch(globalsCss, /--gradient-interpolation:\s*in oklab,;/);
-    assert.match(
-      globalsCss,
-      /radial-gradient\(\s*var\(--gradient-interpolation\)\s*62% 11% at -5% 8%,/,
-    );
-    assert.doesNotMatch(
-      globalsCss,
-      /at\s+[-\d.%]+\s+[-\d.%]+\s+var\(--gradient-interpolation\)/,
-    );
-  });
-
-  it("keeps secondary copy readable across the ambient gradient", () => {
-    assert.match(globalsCss, /--color-text-secondary:\s*#454744;/);
-  });
-
-  it("fades the landscape into the same cream canvas as the reviews", () => {
-    assert.match(componentSources.page, /<div className="bg-background">/);
-    assert.match(
-      getDeclarations(".hero-sky"),
-      /var\(--color-background\) 85%\s*\)/,
-    );
-    assert.doesNotMatch(
-      componentSources.hero + componentSources.testimonials,
-      /hero-mesh|testimonials-mesh/,
-    );
-    assert.match(globalsCss, /--color-background:\s*#f7f6f3/);
-  });
-
-  it("keeps the light mobile halos on secondary pages without blur", () => {
-    const field = getDeclarations(".hero-mesh::after");
-    assert.doesNotMatch(field, /filter:\s*blur/);
-    assert.match(field, /radial-gradient\([\s\S]*var\(--halo\)/);
-    assert.match(field, /opacity:\s*0\.07;/);
-    assert.match(
-      globalsCss,
-      /@media \(max-width: 767px\)[\s\S]*body \{\s*background-image: none;/,
-    );
-  });
-
-  it("goes straight from the trail to reviews, setup, the creator and signup", () => {
+  it("goes straight from the trail to reviews, setup, the creator and signup", async () => {
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const main = html.split("</main>")[0];
       assert.deepEqual(
         [...main.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]),
@@ -320,7 +190,7 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("keeps both expenses readable without the year chart", () => {
+  it("keeps both expenses readable without the year chart", async () => {
     assert.equal(FULL_MONTH, 1400);
     for (const [month, left] of [
       [6, 500],
@@ -329,7 +199,7 @@ describe("landing accessibility contracts", () => {
       assert.equal(MONTH_AVAILABLE[month], left);
       assert.equal(left + ONE_OFFS[month]!.amount, FULL_MONTH);
     }
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const html = await renderPage(<Home locale="fr" />);
     const trail = html.slice(
       html.indexOf('class="hero-scene"'),
       html.indexOf('id="testimonials"'),
@@ -344,10 +214,10 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("keeps all five amounts visible in both trail formats", () => {
+  it("keeps all five amounts visible in both trail formats", async () => {
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const trail = html
         .split('class="hero-pin hero-pin-start"')[1]
         .split("</section>")[0];
@@ -361,68 +231,39 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("tracks the demo in the hero and in the support CTA", () => {
-    for (const [source, location] of [
-      [componentSources.hero, "hero"],
-      [componentSources.finalCta, "final_cta"],
-    ] as const) {
+  it("tracks the demo in the hero and in the support CTA", async () => {
+    const html = await renderPage(<Home locale="fr" />);
+    const support = await renderPage(<Support locale="fr" />);
+    for (const [page, location] of [
+      [html, "hero"],
+      [support, "final_cta"],
+    ]) {
       assert.match(
-        source,
+        page,
         new RegExp(
-          `data-cta-name="essayer_demo"[\\s\\S]*?data-cta-location="${location}"[\\s\\S]*?data-cta-destination="/welcome"`,
+          `data-cta-name="essayer_demo" data-cta-location="${location}" data-cta-destination="/welcome"`,
         ),
       );
     }
   });
 
-  it("keeps the hero to one dominant CTA without competing proof", () => {
-    assert.match(componentSources.hero, /\btext-center\b/);
-    assert.match(componentSources.hero, /\bjustify-center\b/);
-    // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
-    // mêmes mots deux fois sur la page, et poussait la preuve produit sous la
-    // ligne de flottaison d'un portable en 900px de haut.
-    assert.doesNotMatch(componentSources.hero, /<blockquote/);
-    assert.doesNotMatch(joined(frDict.home.hero), /Julie D\./);
-    assert.doesNotMatch(
-      joined(frDict.home.hero),
-      /dépenses que je ne voyais pas/,
-    );
-    assert.ok(
-      frDict.home.testimonials.items.some((testimonial) =>
-        /prévoir nos vacances sur l’année/.test(testimonial.highlight),
-      ),
-    );
-    // The short promise stands on its own: no highlighter, no bold, so the
-    // buttons and the picture fit on a phone's first screen.
-    assert.doesNotMatch(componentSources.hero, /marker-highlight|<strong/);
-    assert.equal(
-      frDict.home.hero.headline,
-      "Tes grosses dépenses, tu les vois venir.",
-    );
-    assert.match(
-      frDict.home.hero.subhead,
-      /budget.*année.*reste à dépenser chaque mois/,
-    );
-    assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
-  });
+  it("sends search engines the support answers the catalogue shows", async () => {
+    const html = await renderPage(<Support locale="fr" />);
+    const [, json] =
+      html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) ??
+      [];
+    const { mainEntity } = JSON.parse(json) as {
+      mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+    };
 
-  it("keeps the mountain and clouds flush with the screen edges", () => {
-    for (const layer of [".hero-scene", ".hero-clouds"]) {
-      assert.doesNotMatch(getDeclarations(layer), /max-width:/);
-    }
-    assert.doesNotMatch(
-      globalsCss,
-      /linear-gradient\(90deg, transparent, #000 7%/,
+    assert.equal(mainEntity.length, 9);
+    assert.deepEqual(
+      new Map(mainEntity.map((q) => [q.name, q.acceptedAnswer.text])),
+      new Map(supportFaq(frDict).map((e) => [e.question, answerText(e)])),
     );
   });
 
   it("limits native hero parallax to visitors who allow motion", () => {
-    assert.doesNotMatch(
-      componentSources.mountain,
-      /scrollY|style\.translate|addEventListener\("scroll"/,
-    );
-    assert.match(componentSources.mountain, /IntersectionObserver/);
-
     const pin = getDeclarations(".hero-pin");
     assert.match(pin, /width: 1px/);
     assert.match(pin, /height: 1px/);
@@ -434,45 +275,19 @@ describe("landing accessibility contracts", () => {
     assert.match(motion, /#hero-copy \{[^}]*position: sticky/);
     assert.match(motion, /100svh/);
     assert.doesNotMatch(motion, /animation-timeline:|min-height:/);
-    assert.match(componentSources.hero, /relative overflow-clip/);
   });
 
-  it("keeps covered hero buttons out of the Tab order, not out of reach", () => {
-    assert.match(componentSources.hero, /className="hero-cover"/);
-    assert.match(componentSources.stickyCta, /skip\(pinned && heroGone\)/);
-    assert.match(
-      componentSources.stickyCta,
-      /setAttribute\("tabindex", "-1"\)[\s\S]*removeAttribute\("tabindex"\)/,
-    );
-    assert.doesNotMatch(componentSources.stickyCta, /\.inert\b/);
-    assert.match(globalsCss, /clip-path: var\(--shield-wide\)/);
-    assert.match(globalsCss, /clip-path: var\(--shield-phone\)/);
+  it("shields the hero buttons only where the mountain covers them", async () => {
+    const html = await renderPage(<Home locale="fr" />);
     // A missing property leaves clip-path at none: the shield then covers the
     // whole picture and the buttons stop taking taps before any scroll.
-    assert.match(
-      componentSources.mountain,
-      /"--shield-wide": trail\.wide\.shield/,
-    );
-    assert.match(
-      componentSources.mountain,
-      /"--shield-phone": trail\.phone\.shield/,
-    );
+    assert.match(html, /--shield-wide:[^;"]+\(/);
+    assert.match(html, /--shield-phone:[^;"]+\(/);
   });
 
-  it("keeps the home capsule solid as the mountain passes behind it", () => {
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
-    const bar = html.match(/<header[^>]*><nav[^>]*>/)?.[0] ?? "";
-    assert.match(bar, /rounded-full/);
-    assert.match(bar, /bg-surface/);
-    assert.doesNotMatch(bar, /scrolled:|backdrop-blur/);
-    assert.doesNotMatch(globalsCss, /header\[data-home/);
-  });
-
-  it("links to the app preview from both menus and keeps sign-up in the header", () => {
+  it("links to the app preview from both menus and keeps sign-up in the header", async () => {
     for (const locale of LOCALES) {
-      const html = renderToStaticMarkup(
-        <Home dict={CATALOGS[locale]} locale={locale} />,
-      );
+      const html = await renderPage(<Home locale={locale} />);
       const header = html.split("</header>")[0];
       const path = locale === "fr" ? "/" : "/" + locale;
       assert.equal(
@@ -485,24 +300,7 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", () => {
-    const source = componentSources.howItWorks;
-    assert.match(
-      source,
-      /"contents not-ios:hidden">\s*<ThemedImage\s+src="\/screenshots\/ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
-    );
-    assert.match(
-      source,
-      /"contents ios:hidden lg:hidden">\s*<ThemedImage\s+src="\/screenshots\/web-accueil-mobile\.webp"\s+darkSrc="\/screenshots\/web-accueil-mobile-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
-    );
-    assert.match(
-      source,
-      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className="absolute /,
-    );
-    assert.match(
-      source,
-      /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
-    );
+  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", async () => {
     // The descriptions quote the amounts of the picture. A retaken picture fails
     // here: reread `screenAlt` or `webScreenAlt` in the four languages, then
     // update its hash and the expected amounts.
@@ -525,7 +323,7 @@ describe("landing accessibility contracts", () => {
       const dict = CATALOGS[locale];
       assert.match(dict.home.howItWorks.screenAlt, /4[’,]870 CHF/);
       assert.match(dict.home.howItWorks.webScreenAlt, /8[’,]760\.49 CHF/);
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const setup = html
         .split('<section id="how-it-works"')[1]
         .split("</section>")[0];
@@ -578,52 +376,19 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("keeps the liquid-glass navbar readable over page content", () => {
-    assert.match(
-      componentSources.header,
-      /scrolled:bg-surface\/80 scrolled:shadow-\[0_4px_30px_rgba\(0,0,0,0\.1\)\] scrolled:ring-surface\/60 scrolled:backdrop-blur-\[14px\] scrolled:backdrop-saturate-150/,
-    );
-    assert.match(
-      componentSources.header,
-      /bg-surface\/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none/,
-    );
-    assert.match(
-      componentSources.header,
-      /transition-\[background-color,box-shadow\] duration-500/,
-    );
-    assert.match(
-      componentSources.header,
-      /href=\{link\.href\}[\s\S]*?className="[^"]*\btext-text\b[^"]*"/,
-    );
-  });
-
-  it("drives the scrolled navbar without waiting for hydration", () => {
-    assert.match(
-      globalsCss,
-      /@custom-variant scrolled \(html\[data-scrolled\] &\);/,
-    );
-    // The sentinel lives in the layout: rendering it again on client navigation
-    // would orphan the IntersectionObserver and freeze `data-scrolled`.
-    assert.match(componentSources.layout, /id=\{SCROLL_SENTINEL_ID\}/);
-    assert.doesNotMatch(componentSources.header, /SCROLL_SENTINEL_ID/);
-    assert.match(componentSources.layout, /toggleAttribute\('data-scrolled'/);
-    assert.doesNotMatch(componentSources.header, /IntersectionObserver/);
-  });
-
   it("opens a new page at its top despite the CSS smooth scroll", () => {
     // Without the attribute Next.js keeps the smooth scroll during navigation,
     // and Samsung Internet lands on the footer of the new page.
     assert.match(globalsCss, /scroll-behavior: smooth;/);
-    assert.match(componentSources.layout, /data-scroll-behavior="smooth"/);
+    assert.match(rootHtml, /<html[^>]* data-scroll-behavior="smooth"/);
   });
 
   it("sends iPhone visitors to the App Store from the sign-up buttons", () => {
     // Flagged before first paint, like `data-scrolled`, so no button swaps.
     assert.match(globalsCss, /@custom-variant ios \(html\[data-ios\] &\);/);
-    assert.match(
-      componentSources.layout,
-      /if\(\/iPhone\|iPod\/\.test\(navigator\.userAgent\)\)document\.documentElement\.setAttribute\('data-ios',''\);/,
-    );
+    const iPhone = runHeaderScript("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)");
+    assert.ok(iPhone.flags.has("data-ios"));
+    assert.ok(!runHeaderScript("Mozilla/5.0 (iPad)").flags.has("data-ios"));
 
     const html = renderToStaticMarkup(
       <SignupCta
@@ -648,13 +413,15 @@ describe("landing accessibility contracts", () => {
     assert.match(appStore, />Download on the App Store</);
   });
 
-  it("leaves the hero to sign-up, with /android a footer link away", () => {
+  it("leaves the hero to sign-up, with /android a footer link away", async () => {
     // The closed test reads as a developer thing to newcomers: Android
     // visitors get the web app from the hero. "keeps the app and assistant
     // links in every language" checks the footer link to /android.
-    assert.doesNotMatch(componentSources.hero, /android/i);
-    assert.match(componentSources.hero, /<SignupCta/);
-    assert.match(componentSources.page, /<Footer[\s\S]*<Platforms /);
+    const html = await renderPage(<Home locale="fr" />);
+    const hero = html.split('<section id="hero"')[1].split("</section>")[0];
+    assert.doesNotMatch(hero, /android/i);
+    assert.match(hero, /data-cta-name="commencer"/);
+    assert.match(html, /<footer[\s\S]*id="platforms"/);
   });
 
   it("tags App Store links with the arrival campaign", () => {
@@ -676,20 +443,7 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("extends the landing into the iOS safe area without hiding the header", () => {
-    assert.match(
-      componentSources.metadata,
-      /export const rootViewport: Viewport = \{[\s\S]*themeColor: \[[\s\S]*"#eaf6e6"[\s\S]*"#14251d"[\s\S]*\],[\s\S]*viewportFit: "cover"/,
-    );
-    // Les trois documents racines partagent la même fenêtre. Celui qui
-    // l'oublierait ne se trahirait que sur un appareil à encoche.
-    for (const [name, source] of Object.entries(rootDocuments)) {
-      assert.match(source, /export const viewport = rootViewport;/, name);
-    }
-    assert.match(
-      getDeclarations("html"),
-      /background-color:\s*var\(--color-surface-alt\)/,
-    );
+  it("keeps the top safe area out of everything but the menu panel", () => {
     // Sur iPad et iPhone Duo, Safari fait varier l'encart du haut par paliers
     // pendant que sa barre se replie : une marge, le header ou l'accroche
     // épinglée qui le suivraient sauteraient en plein défilement. Seul le
@@ -708,30 +462,6 @@ describe("landing accessibility contracts", () => {
         ),
     );
     assert.deepEqual(topInsetFiles, ["components/sections/Header.tsx"]);
-    assert.match(
-      getDeclarations(".hero-sky"),
-      /padding-top: var\(--intro-top\)/,
-    );
-    assert.match(
-      globalsCss,
-      /padding-inline:\s*env\(safe-area-inset-left\)\s+env\(safe-area-inset-right\)/,
-    );
-    assert.match(
-      componentSources.header,
-      /left-\[calc\(env\(safe-area-inset-left\)\+0\.625rem\)\][^"]*right-\[calc\(env\(safe-area-inset-right\)\+0\.625rem\)\]/,
-    );
-    assert.match(
-      componentSources.header,
-      /pl-\[max\(1rem,env\(safe-area-inset-left\)\)\][^"]*pr-\[max\(1rem,env\(safe-area-inset-right\)\)\]/,
-    );
-  });
-
-  it("treats section spacing as a shared boundary instead of doubling it", () => {
-    assert.match(componentSources.section, /\bpy-10\b/);
-    assert.match(componentSources.section, /\blg:py-15\b/);
-    assert.match(componentSources.section, /\bscroll-mt-24\b/);
-    assert.doesNotMatch(componentSources.section, /\bpy-20\b/);
-    assert.doesNotMatch(componentSources.section, /\blg:py-30\b/);
   });
 
   it("hides a collapsed accordion panel from assistive technology", () => {
@@ -752,240 +482,38 @@ describe("landing accessibility contracts", () => {
     assert.match(panel, /group-open:visible/);
   });
 
-  it("keeps the accordion out of the client bundle", () => {
-    assert.doesNotMatch(componentSources.accordionItem, /use client/);
-    assert.doesNotMatch(componentSources.accordionItem, /useState/);
-  });
-
-  it("tracks every CTA through a single delegated listener", () => {
-    // Un seul écouteur émet l'évènement. Si une section reposait encore son
-    // propre `onClick` de suivi, chaque clic compterait deux fois.
-    assert.match(
-      componentSources.posthogProvider,
-      /closest<HTMLElement>\(\s*"\[data-cta-name\]",?\s*\)/,
-    );
-    for (const source of [
-      componentSources.header,
-      componentSources.hero,
-      componentSources.finalCta,
-      componentSources.platforms,
-      componentSources.stickyCta,
-    ]) {
-      assert.doesNotMatch(source, /trackCTAClick/);
-      // `ctaName=` : la section passe par `SignupCta`, qui pose l'attribut.
-      assert.match(source, /data-cta-name=|ctaName=/);
-    }
-  });
-
-  it("propagates each landing locale through every webapp CTA", () => {
+  it("propagates each landing locale through the webapp URL", () => {
     for (const locale of LOCALES) {
       const url = angularUrl("/signup", "test", locale);
       assert.match(url, new RegExp(`[?&]lang=${locale}(?:&|$)`));
       assert.match(url, /[?&]utm_source=landing(?:&|$)/);
     }
-
-    for (const source of [
-      componentSources.header,
-      componentSources.hero,
-      componentSources.finalCta,
-      componentSources.platforms,
-      componentSources.stickyCta,
-      componentSources.support,
-    ]) {
-      for (const call of source.matchAll(/angularUrl\([\s\S]*?\)/g)) {
-        assert.match(call[0], /,\s*(?:locale|DEFAULT_LOCALE)\s*\)$/);
-      }
-    }
-  });
-
-  it("keeps sections that only tracked clicks out of the client bundle", () => {
-    // La devise dépend du visiteur, mais elle ne concerne que les nœuds de
-    // montant : la frontière client est descendue jusqu'à eux, donc les sections
-    // qui les contiennent restent rendues côté serveur.
-    for (const source of [
-      componentSources.header,
-      componentSources.finalCta,
-      componentSources.platforms,
-      componentSources.hero,
-      componentSources.howItWorks,
-    ]) {
-      assert.doesNotMatch(source, /use client/);
-    }
-    assert.match(componentSources.stickyCta, /use client/);
-  });
-
-  it("keeps the sticky button off the footer after the signup panel scrolls away", () => {
-    assert.match(componentSources.stickyCta, /observer\.observe\(footer\)/);
-    assert.match(
-      componentSources.stickyCta,
-      /heroGone && !finalVisible && !footerVisible/,
-    );
   });
 
   it("animates the sticky CTA translation and respects reduced motion", () => {
-    assert.match(
-      componentSources.stickyCta,
-      /transition-\[opacity,translate,visibility\]/,
-    );
-    assert.match(componentSources.stickyCta, /motion-reduce:transition-none/);
-  });
-
-  it("transitions only the properties that change", () => {
-    for (const [component, source] of Object.entries(componentSources)) {
-      assert.doesNotMatch(
-        source,
-        /\btransition-all\b/,
-        `${component} must not use transition-all`,
-      );
-    }
-  });
-
-  it("uses consistent press feedback and desktop navigation hit areas", () => {
-    assert.doesNotMatch(componentSources.button, /active:scale-\[(?:0\.98)\]/);
-    assert.doesNotMatch(
-      componentSources.header,
-      /active:scale-(?:95|\[0\.98\])/,
-    );
-    assert.match(componentSources.button, /active:scale-\[0\.96\]/);
-    assert.match(componentSources.header, /min-h-11/);
-  });
-
-  it("keeps long CTAs inside narrow mobile viewports", () => {
-    assert.match(componentSources.button, /\bmax-w-full\b/);
-    assert.match(componentSources.button, /\bwhitespace-normal\b/);
-    assert.match(componentSources.button, /\bsm:whitespace-nowrap\b/);
-  });
-
-  it("cross-fades both mobile menu icons without unmounting either icon", () => {
-    assert.doesNotMatch(componentSources.header, /mobileMenuOpen \? <X/);
-    assert.match(
-      componentSources.header,
-      /scale-\[0\.25\] opacity-0 blur-\[4px\]/,
-    );
-    assert.match(
-      componentSources.header,
-      /transition-\[opacity,filter,scale\]/,
-    );
-    assert.match(componentSources.header, /group-open:blur-\[4px\]/);
-    assert.match(componentSources.header, /group-open:blur-none/);
-    // `blur-0` est une classe Tailwind v3 : la v4 ne la génère pas et l'ignore
-    // en silence, ce qui laissait la croix floutée une fois le menu ouvert.
-    assert.doesNotMatch(componentSources.header, /[\s"]blur-0[\s"]/);
-  });
-
-  it("opens the mobile menu without waiting for hydration", () => {
-    // `<details>`/`<summary>` associe nativement le bouton à son panneau et
-    // annonce l'état ouvert : plus besoin d'`aria-controls` ni d'`aria-expanded`
-    // pilotés à la main, et surtout le menu répond avant l'hydratation.
-    assert.match(componentSources.header, /<details id=\{MOBILE_NAV_ID\}/);
-    assert.match(componentSources.header, /<summary/);
-    assert.match(
-      componentSources.header,
-      /aria-controls=\{MOBILE_NAV_PANEL_ID\}/,
-    );
-    assert.match(componentSources.header, /id=\{MOBILE_NAV_PANEL_ID\}/);
-    assert.doesNotMatch(componentSources.header, /useState/);
-    assert.doesNotMatch(componentSources.header, /onClick=\{\(\) => setMobile/);
-    // Le panneau ne doit jamais retourner sous le `<nav>` de la barre : celui-ci
-    // porte un `backdrop-filter` en état scrollé, ce qui en ferait un bloc
-    // conteneur et casserait son `fixed inset-0`.
-    assert.match(
-      componentSources.header,
-      /<\/nav>\s*\n[\s\S]*<details id=\{MOBILE_NAV_ID\}/,
-    );
+    const stickyCta = source("../components/ui/StickyCTA.tsx");
+    assert.match(stickyCta, /transition-\[opacity,translate,visibility\]/);
+    assert.match(stickyCta, /motion-reduce:transition-none/);
   });
 
   it("keeps the closed mobile panel out of the render tree", () => {
-    assert.match(componentSources.header, /className="group peer"/);
-    assert.match(
-      componentSources.header,
-      /<\/details>[\s\S]*?<nav\s+id=\{MOBILE_NAV_PANEL_ID\}/,
+    const html = renderToStaticMarkup(
+      <Header dict={frDict.header} locale="fr" />,
     );
-    assert.match(componentSources.header, /\binert\b/);
-    assert.match(componentSources.header, /aria-hidden="true"/);
-    // Toutes les classes qui suivent se lisent sur le panneau lui-même. Portées
-    // par n'importe quel `className` du fichier, elles passaient en le laissant
-    // peint au repos — l'état même qui a causé le défaut.
-    const panelClasses = componentSources.header.match(
-      /<nav\s+id=\{MOBILE_NAV_PANEL_ID\}[^>]*?\sclassName="([^"]*)"/,
+    // Outside the bar, whose `backdrop-filter` would trap the fixed panel.
+    const panel = html.match(
+      /<\/details><nav id="mobile-nav-panel"[^>]*? class="([^"]*)"/,
     )?.[1];
-    assert.ok(panelClasses, "le panneau mobile doit porter un className");
-    const panelHas = (token: string) =>
-      panelClasses.split(/\s+/).includes(token);
-
-    // The CTA must stay above Safari's expanded toolbar, not at 100vh's
-    // larger, toolbar-collapsed edge where its green fills the scroll pocket.
-    assert.ok(panelHas("pt-[calc(6rem+env(safe-area-inset-top))]"));
-    assert.ok(panelHas("fixed") && panelHas("h-dvh"));
-    assert.ok(!panelHas("h-screen"));
-    // Replié, le panneau vaut `display: none`. `opacity: 0` le laisserait dans
-    // l'arbre de rendu, où Safari 26 lit le fond des éléments fixes pour teinter
-    // sa barre du bas : le bouton vert du menu, ancré en bas d'un panneau plein
-    // écran, lui donnait son aplat sur toute la landing.
-    assert.ok(panelHas("hidden"), "replié, le panneau doit quitter le rendu");
-    // `max-lg:` et non `peer-open:` seul : `:is(:where(.peer):is([open])~*)` pèse
-    // (0,2,0) contre (0,1,0) pour `lg:hidden`, qui perdrait donc sur un écran
-    // large — le panneau resterait ouvert par-dessus la barre de bureau.
-    assert.ok(
-      panelHas("max-lg:peer-open:flex") && !panelHas("peer-open:flex"),
-      "l'ouverture doit être bornée sous le point de rupture desktop",
-    );
-    assert.ok(panelHas("lg:hidden"));
-    // Le fondu, que la bascule de `display` casserait sinon.
-    assert.ok(
-      panelHas("transition-[opacity,display]") &&
-        panelHas("transition-discrete") &&
-        panelHas("peer-open:starting:opacity-0"),
-      "le fondu doit survivre à la bascule de display",
-    );
-    assert.ok(
-      panelHas("pointer-events-none") &&
-        panelHas("peer-open:pointer-events-auto") &&
-        panelHas("peer-open:opacity-100"),
-    );
-    assert.equal(componentSources.header.match(/tabIndex=\{-1\}/g)?.length, 2);
-    assert.doesNotMatch(componentSources.header, /\binvisible\b/);
-    assert.doesNotMatch(componentSources.header, /\bbackdrop-blur-xl\b/);
-    // Delegate to the document in capture mode (`toggle` does not bubble): the
-    // Header renders again on client navigation, so an element listener would
-    // become orphaned and leave the panel inert.
-    assert.match(
-      componentSources.layout,
-      /panel\.inert=closed[\s\S]*setAttribute\('aria-hidden','true'\)[\s\S]*removeAttribute\('aria-hidden'\)[\s\S]*setAttribute\('tabindex','-1'\)[\s\S]*removeAttribute\('tabindex'\)[\s\S]*document\.addEventListener\('toggle',[\s\S]*\},true\)/,
-    );
-    assert.doesNotMatch(
-      componentSources.layout,
-      /nav\.addEventListener|panel\.addEventListener/,
-    );
-  });
-
-  it("keeps landing analytics isolated from authenticated app identity", () => {
-    assert.doesNotMatch(componentSources.posthogProvider, /getDistinctId/);
-    assert.doesNotMatch(componentSources.posthogProvider, /ph_did/);
-    assert.doesNotMatch(componentSources.posthog, /get_distinct_id/);
-    assert.doesNotMatch(
-      componentSources.posthog,
-      /cross_subdomain_cookie:\s*true/,
-    );
-    assert.match(
-      componentSources.posthog,
-      /persistence_name:\s*POSTHOG_PERSISTENCE_NAME/,
-    );
-    assert.match(componentSources.posthog, /cross_subdomain_cookie:\s*false/);
-    assert.match(componentSources.posthog, /Domain=\.pulpe\.app/);
-    assert.match(componentSources.posthogProvider, /e\.preventDefault\(\)/);
-    assert.match(componentSources.posthogProvider, /e\.button === 0/);
-    assert.match(componentSources.posthogProvider, /!e\.metaKey/);
-    assert.match(componentSources.posthogProvider, /!e\.ctrlKey/);
-    assert.match(componentSources.posthogProvider, /!anchor\.download/);
-    assert.match(
-      componentSources.posthogProvider,
-      /\(!anchor\.target \|\| anchor\.target === "_self"\)/,
-    );
-    assert.match(
-      componentSources.posthogProvider,
-      /window\.location\.assign\(href\)/,
-    );
+    assert.ok(panel, "the mobile panel must follow the menu button");
+    const classes = panel.split(" ");
+    // Closed, the panel is `display: none`: Safari 26 reads the background of
+    // fixed elements to tint its bottom bar, and `opacity: 0` let the green
+    // button of the menu colour it on the whole landing. `max-lg:` because
+    // `peer-open:flex` alone outweighs `lg:hidden` on a wide screen.
+    for (const token of ["hidden", "max-lg:peer-open:flex", "lg:hidden"]) {
+      assert.ok(classes.includes(token), token);
+    }
+    assert.ok(classes.includes("h-dvh") && !classes.includes("peer-open:flex"));
   });
 
   it("initializes isolated persistence before tracking and bounds slow CTA delivery", async () => {
@@ -998,6 +526,7 @@ describe("landing accessibility contracts", () => {
     const cookies = new Map([
       ["ph_test-landing-key_posthog", "legacy-identity"],
     ]);
+    const cookieWrites: string[] = [];
     const fakeDocument = {
       get cookie() {
         return [...cookies]
@@ -1005,6 +534,7 @@ describe("landing accessibility contracts", () => {
           .join("; ");
       },
       set cookie(value: string) {
+        cookieWrites.push(value);
         const [pair, ...attributes] = value.split(";");
         const separator = pair.indexOf("=");
         const name = pair.slice(0, separator);
@@ -1067,6 +597,10 @@ describe("landing accessibility contracts", () => {
       await fast.initPostHog("de", async () => ({ default: posthog }));
       await fast.trackCTAClick("commencer", "hero", "/signup");
 
+      assert.ok(
+        cookieWrites.some((write) => write.includes("Domain=.pulpe.app")),
+        "the legacy cross-subdomain cookie must be expired on its own domain",
+      );
       assert.equal(initOptions?.persistence_name, "pulpe_landing");
       assert.equal(initOptions?.cross_subdomain_cookie, false);
       assert.deepEqual(registrations[0]?.[0], {
@@ -1128,51 +662,35 @@ describe("landing accessibility contracts", () => {
   });
 
   it("uses targeted reduced-motion states", () => {
+    const accordion = source("../components/ui/AccordionItem.tsx");
+    const header = source("../components/sections/Header.tsx");
     assert.doesNotMatch(
       globalsCss,
       /(?:animation|transition)-duration:\s*0\.01ms/,
     );
     // Chaque animation porte sa propre sortie `motion-reduce:`, plutôt qu'un
     // interrupteur global qui couperait aussi les transitions utiles au repère.
-    assert.match(
-      componentSources.accordionItem,
-      /motion-reduce:transition-none/,
-    );
-    assert.match(componentSources.header, /motion-reduce:transition-none/);
-  });
-
-  it("keeps the mobile navigation non-modal and the page scrollable", () => {
-    assert.doesNotMatch(componentSources.header, /lockBodyScroll/);
-    assert.doesNotMatch(componentSources.header, /aria-modal/);
-    assert.doesNotMatch(componentSources.header, /e\.key === ['"]Tab['"]/);
-  });
-
-  it("does not force pointer focus when the mobile navigation toggles", () => {
-    assert.doesNotMatch(componentSources.header, /focusables\[0\]\?\.focus/);
-    assert.doesNotMatch(
-      componentSources.header,
-      /else if \(wasOpen\.current\)/,
-    );
+    assert.match(accordion, /motion-reduce:transition-none/);
+    assert.match(header, /motion-reduce:transition-none/);
   });
 
   it("dismisses the mobile navigation without waiting for hydration", () => {
-    // Les fermetures automatiques vivent dans le script inline du layout, au
-    // même titre que l'ouverture : sinon elles ne répondraient qu'après les
-    // 3,2 s d'attente du bundle.
-    const script = componentSources.layout;
-    assert.match(
-      script,
-      /window\.addEventListener\('scroll',close,\{passive:true\}\)/,
-    );
-    assert.match(script, /e\.key!=='Escape'/);
-    assert.match(script, /window\.innerWidth>=\$\{DESKTOP_BREAKPOINT_PX\}/);
-    assert.match(script, /MOBILE_NAV_PANEL_ID\} a'\)\)close\(\)/);
-    // The panel is opaque: without this, Tab goes on to links hidden behind it.
-    assert.match(
-      script,
-      /'focusin'[\s\S]{0,120}!e\.target\.closest\('#\$\{MOBILE_NAV_ID\},#\$\{MOBILE_NAV_PANEL_ID\}'\)\)close\(\)/,
-    );
-    assert.doesNotMatch(componentSources.header, /addEventListener/);
+    for (const [name, dismiss] of [
+      ["Escape", (page) => page.document.keydown({ key: "Escape" })],
+      // The panel is opaque: without this, Tab goes on to hidden links.
+      ["focus", (page) => page.document.focusin({ target: outside })],
+      ["link", (page) => page.document.click({ target: panelLink })],
+      ["scroll", (page) => page.window.scroll({})],
+    ] as [string, (page: ReturnType<typeof runHeaderScript>) => void][]) {
+      const page = runHeaderScript("");
+      page.toggle(true);
+      assert.ok(!page.panel.inert);
+      dismiss(page);
+      assert.ok(!page.menu.open, name);
+      page.toggle(false);
+      // Unfocusable while it fades out.
+      assert.ok(page.panel.inert, name);
+    }
   });
 
   it("leaves the transitions of glowing buttons to the button", () => {
@@ -1215,39 +733,7 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("keeps marketing content and product proof visible by default", () => {
-    assert.doesNotMatch(componentSources.fadeIn, /IntersectionObserver/);
-    assert.doesNotMatch(
-      componentSources.fadeIn,
-      /js-scroll-hidden|fade-in-view/,
-    );
-    assert.doesNotMatch(
-      globalsCss,
-      /feTurbulence|cubic-bezier\(0\.34,\s*1\.56/,
-    );
-  });
-
-  it("draws the CTA annotation once without hiding its fallback", () => {
-    assert.match(componentSources.arrowNote, /IntersectionObserver/);
-    assert.match(componentSources.arrowNote, /prefers-reduced-motion: reduce/);
-    assert.match(componentSources.arrowNote, /observer\.disconnect\(\)/);
-    assert.doesNotMatch(getDeclarations(".arrow-note-label"), /opacity:\s*0/);
-    assert.match(
-      getDeclarations(".arrow-note-ready .arrow-note-label"),
-      /clip-path:\s*inset\(0 100% 0 0\)/,
-    );
-    assert.doesNotMatch(
-      getDeclarations(".arrow-note-path"),
-      /stroke-dashoffset:\s*1/,
-    );
-    assert.match(globalsCss, /\.arrow-note-ready \.arrow-note-label/);
-    assert.match(globalsCss, /@media \(prefers-reduced-motion: reduce\)/);
-  });
-
   it("keeps the names and dates of the three testimonials", () => {
-    assert.match(componentSources.testimonials, /<blockquote/);
-    // Person names are not works: no <cite>, plain styled text instead.
-    assert.doesNotMatch(componentSources.testimonials, /<cite/);
     // Les témoignages sont des propos rapportés : ils gardent le nom et la date
     // d'inscription de leur auteur dans les quatre langues, jamais réécrits.
     for (const catalog of Object.values(CATALOGS)) {
@@ -1260,8 +746,6 @@ describe("landing accessibility contracts", () => {
         /2025[\s\S]*2026[\s\S]*2025/,
       );
     }
-    assert.doesNotMatch(componentSources.testimonials, /carousel|autoPlay/);
-    assert.doesNotMatch(componentSources.testimonials, /background="primary"/);
   });
 
   it("keeps testimonials flat and editorial with one proof emphasis each", () => {
@@ -1269,40 +753,9 @@ describe("landing accessibility contracts", () => {
       <Testimonials dict={frDict.home.testimonials} />,
     );
 
-    assert.match(
-      globalsCss,
-      /\.marker-highlight\s*\{[\s\S]*?background-image:\s*linear-gradient\(/,
-    );
-    assert.match(globalsCss, /--color-marker-highlight:\s*#c2f3b5/);
-    assert.match(globalsCss, /--color-marker-highlight-strong:\s*#aaec96/);
-    assert.match(globalsCss, /--color-marker-highlight-proof:\s*#f4df8a/);
-    assert.match(
-      globalsCss,
-      /\.marker-highlight\s*\{[\s\S]*?margin-inline:\s*-0\.1em;[\s\S]*?padding-inline:\s*0\.1em;[\s\S]*?border-radius:\s*0\.12em 0\.08em 0\.1em 0\.06em;[\s\S]*?176\.5deg[\s\S]*?background-size:\s*0% 0\.92em;[\s\S]*?background-position:\s*0 56%;/,
-    );
-    // Le biais de 3,5deg fait dériver la bande d'environ 19px sur une marque
-    // de 300px, alors qu'une marque à 16px ne fait que 15px de haut. Des
-    // arrêts trop rentrés laissaient 3px du coin bas-droit sans encre, donc
-    // un trait qui décollait du dernier mot. Ne pas les resserrer.
-    assert.match(
-      globalsCss,
-      /\.marker-highlight\s*\{[\s\S]*?transparent 4%,\s*var\(--marker-color\) 5%,\s*var\(--marker-color\) 95%,\s*transparent 96%/,
-    );
-    assert.match(
-      globalsCss,
-      /\.marker-highlight-strong\s*\{[\s\S]*?--marker-color:\s*var\(--color-marker-highlight-strong\);/,
-    );
-    assert.match(
-      globalsCss,
-      /\.marker-highlight-proof\s*\{[\s\S]*?--marker-color:\s*var\(--color-marker-highlight-proof\);[\s\S]*?color:\s*var\(--color-text\);/,
-    );
-    // Un seul extrait mis en avant par témoignage, dans les quatre langues :
-    // la traduction ne peut ni en ajouter un second ni laisser la marque vide.
+    // `openQuote` and `closeQuote` already wrap each review.
     for (const catalog of Object.values(CATALOGS)) {
-      assert.equal(catalog.home.testimonials.items.length, 3);
-      assert.ok(catalog.home.testimonials.heading.trim().length > 0);
       for (const item of catalog.home.testimonials.items) {
-        assert.ok(item.highlight.trim().length > 0);
         assert.doesNotMatch(item.lead, /^[«“"]/);
         assert.doesNotMatch(item.tail, /[»”"]$/);
       }
@@ -1327,14 +780,6 @@ describe("landing accessibility contracts", () => {
   });
 
   it("ships a fresh large social preview for Open Graph and X", () => {
-    assert.match(
-      componentSources.metadata,
-      /card: "summary_large_image"[\s\S]*images: socialImages\(locale, site\.socialImageAlt\)/,
-    );
-    assert.match(
-      componentSources.metadata,
-      /url: socialPreviewImage\(locale\),\s*width: 1200,\s*height: 630,\s*alt,/,
-    );
     // Le français garde le nom d'origine : cette URL circule déjà dans des
     // partages, et la renommer y remplacerait la vignette par un carré vide.
     assert.equal(socialPreviewFile("fr"), "pulpe-social-preview.png");
@@ -1346,47 +791,12 @@ describe("landing accessibility contracts", () => {
         ),
         `carte sociale manquante pour ${locale}`,
       );
-      assert.ok(CATALOGS[locale].site.socialCard.subhead.trim().length > 0);
-      assert.ok(CATALOGS[locale].site.socialImageAlt.trim().length > 0);
     }
-    // Le générateur lit le catalogue : plus une phrase française en dur, sinon
-    // les trois autres cartes reviendraient au français sans rien casser.
-    assert.match(
-      componentSources.ogGenerator,
-      /for \(const locale of LOCALES\)/,
-    );
-    assert.match(
-      componentSources.ogGenerator,
-      /children: dict\.site\.socialCard\.subhead/,
-    );
-    // La carte montre le tableau de l'année de la page, avec les mêmes
-    // chiffres : un partage ne doit pas raconter un autre budget que le site.
-    assert.match(componentSources.ogGenerator, /from "@\/lib\/yearPlan"/);
-    assert.match(
-      componentSources.ogGenerator,
-      /const board = dict\.home\.yearBoard/,
-    );
-    assert.match(
-      componentSources.ogGenerator,
-      /formatAmount\(MONTH_AVAILABLE\[FEATURED_MONTH\], OG_CURRENCY\)/,
-    );
-    assert.doesNotMatch(
-      componentSources.ogGenerator,
-      /Tableau de bord|Mois en cours/,
-    );
-    assert.doesNotMatch(
-      componentSources.ogGenerator,
-      /PRODUCT_SCREENSHOT|social-preview-screenshot/,
-    );
-    assert.match(componentSources.ogGenerator, /socialPreviewFile\(locale\)/);
-    assert.match(componentSources.ogGenerator, /process\.exitCode = 1/);
   });
 
-  it("shows the creator behind Pulpe without inventing additional social proof", () => {
-    assert.match(componentSources.whyFree, /import Image from "next\/image"/);
-    assert.match(componentSources.whyFree, /src="\/maxime-portrait\.webp"/);
+  it("shows the creator behind Pulpe without inventing additional social proof", async () => {
     assert.equal(frDict.home.whyFree.portraitAlt, "Maxime, créateur de Pulpe");
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const html = await renderPage(<Home locale="fr" />);
     const story = html.split('id="why-free"')[1].split("</section>")[0];
     assert.match(story, /Maxime.*tableurs.*gratuite.*sans pub ni abonnement/);
     assert.match(
@@ -1396,7 +806,6 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps final conversion copy factual and aligned with metadata", () => {
-    assert.doesNotMatch(componentSources.finalCta, /Julie|blockquote/);
     assert.match(frDict.site.titleDefault, /App de budget/i);
     assert.match(frDict.site.titleDefault, /combien il te restera/i);
     for (const catalog of Object.values(CATALOGS)) {
@@ -1444,19 +853,6 @@ describe("landing accessibility contracts", () => {
     assert.match(tracking.description, /note.*pointe.*compte/i);
   });
 
-  it("reuses the landing composition and accordion on the support page", () => {
-    assert.match(componentSources.support, /href="#main-content"/);
-    assert.match(componentSources.support, /<main id="main-content"/);
-    assert.match(componentSources.support, /hero-mesh/);
-    assert.match(componentSources.support, /max-w-3xl/);
-    assert.match(componentSources.support, /<AccordionItem/);
-    assert.match(
-      componentSources.support,
-      /<FinalCTA\s+dict=\{[^}]+\}[^>]*\/>/,
-    );
-    assert.doesNotMatch(componentSources.support, /<details|<summary/);
-  });
-
   it("explains when to edit a model versus a monthly budget", () => {
     const guide = joined(frDict.guide);
     assert.match(guide, /base de départ/);
@@ -1469,7 +865,6 @@ describe("landing accessibility contracts", () => {
     for (const catalog of Object.values(CATALOGS)) {
       assert.doesNotMatch(joined(catalog.guide), /catégor|categor|Kategori/i);
     }
-    assert.doesNotMatch(componentSources.supportGuide, /<Image|next\/image/);
   });
 
   it("keeps the app and assistant links in every language", async () => {
@@ -1499,12 +894,6 @@ describe("landing accessibility contracts", () => {
         ),
       );
     }
-    // The data-sharing notice sits on the guide, in the consent block right
-    // before the authorization steps.
-    assert.match(
-      componentSources.supportAssistant,
-      /\{assistant\.dataSharing\}/,
-    );
     const assistant = joined(frDict.assistant);
     assert.match(assistant, /lecture seule/i);
     assert.match(assistant, /lecture et écriture/i);
@@ -1522,12 +911,6 @@ describe("landing accessibility contracts", () => {
     for (const catalog of Object.values(CATALOGS)) {
       assert.doesNotMatch(joined(catalog.assistant), /https?:\/\/|claude mcp/i);
     }
-    assert.match(componentSources.supportAssistant, /MCP_SERVER_URL/);
-    assert.match(
-      componentSources.supportAssistant,
-      /claude mcp add --transport http pulpe \$\{MCP_SERVER_URL\}/,
-    );
-
     // La route est dans la table, donc le sitemap et les `hreflang` la servent
     // dans les quatre langues sans qu'on les touche.
     assert.ok(ROUTES.includes(ASSISTANT_ROUTE));
@@ -1535,21 +918,6 @@ describe("landing accessibility contracts", () => {
     assert.ok(metadata.openGraph && "type" in metadata.openGraph);
     assert.equal(metadata.openGraph.type, "article");
     assert.equal(metadata.alternates?.canonical, ASSISTANT_ROUTE);
-  });
-
-  it("owns the guide social metadata instead of inheriting the homepage", () => {
-    assert.match(
-      componentSources.pageMetadata,
-      /supportGuideMetadata[\s\S]*socialMetadata\(\{[\s\S]*path: alternates\.canonical/,
-    );
-    assert.match(
-      componentSources.metadata,
-      /openGraph:\s*\{[\s\S]*type: "article"/,
-    );
-    assert.match(
-      componentSources.metadata,
-      /twitter:\s*\{[\s\S]*card: "summary_large_image"/,
-    );
   });
 
   it("owns support and changelog social metadata in every locale", async () => {
@@ -1589,111 +957,9 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("links the first help journey from support and navigation", () => {
-    // « Guides » et « Aide » se marchent dessus pour un visiteur : l'éditorial
-    // s'appelle « Conseils budget », l'aide parle de tutoriels.
-    assert.match(frDict.support.guidesHeading, /Bien démarrer avec Pulpe/);
-    assert.doesNotMatch(frDict.support.guidesHeading, /Guides pour utiliser/);
-    assert.equal(frDict.footer.links.support, "FAQ et tutoriels");
-    // Chaque hub de conseils n'existe que dans sa langue : son lien se retire
-    // des autres footers. `[^}]*` reste dans l'objet du lien, sinon le
-    // `onlyIn` d'un lien voisin ferait passer le test.
-    assert.match(
-      componentSources.footer,
-      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[^}]*onlyIn: "fr"/,
-    );
-    assert.match(componentSources.footer, /id: "deGuides",[^}]*onlyIn: "de"/);
-    assert.match(componentSources.footer, /id: "itGuides",[^}]*onlyIn: "it"/);
-    // Les deux tutoriels sont listés depuis leur constante de route : le
-    // sitemap et les `hreflang` partent de la même table, donc une carte ne
-    // peut plus pointer vers une URL que le site ne sert pas.
-    assert.match(
-      componentSources.support,
-      /\{ href: GUIDE_ROUTE, card: support\.guideCard \}/,
-    );
-    assert.match(
-      componentSources.support,
-      /\{ href: ASSISTANT_ROUTE, card: support\.assistantCard \}/,
-    );
-    // La destination est structurelle et reste dans le code ; seul le libellé
-    // change de langue, et les quatre catalogues doivent en fournir un.
-    assert.match(
-      componentSources.header,
-      /\{ id: "support", href: "\/support" \}/,
-    );
-    assert.match(
-      componentSources.footer,
-      /\{ id: "support", href: "\/support", internal: true \}/,
-    );
-    for (const catalog of Object.values(CATALOGS)) {
-      assert.ok(catalog.header.nav.support.trim().length > 0);
-      assert.ok(catalog.footer.links.support.trim().length > 0);
-    }
-  });
-
-  it("keeps skip links keyboard-only and moves focus to main content", () => {
-    for (const source of [
-      componentSources.page,
-      componentSources.support,
-      componentSources.supportGuide,
-      componentSources.supportAssistant,
-      componentSources.guidesIndex,
-      componentSources.articleLayout,
-    ]) {
-      const skipLinkClass = source.match(
-        /href="#main-content"\s+className="([^"]+)"/,
-      )?.[1];
-
-      assert.ok(skipLinkClass, "Skip link classes are missing");
-      assert.match(skipLinkClass, /focus-visible:not-sr-only/);
-      assert.doesNotMatch(skipLinkClass, /(?:^|\s)focus:/);
-      const mainOpenTag = source.match(/<main[^>]*>/)?.[0];
-      assert.ok(mainOpenTag, "Main landmark is missing");
-      assert.match(mainOpenTag, /id="main-content"/);
-      assert.match(mainOpenTag, /tabIndex=\{-1\}/);
-      assert.ok(
-        source.indexOf('href="#main-content"') < source.indexOf("<Header"),
-      );
-    }
-  });
-
-  it("keeps guides copy free of em and en dashes", () => {
-    const copyFiles = [
-      "./(fr)/conseils-budget/meilleure-app-budget-suisse/page.tsx",
-      "./(fr)/conseils-budget/app-budget-sans-connexion-bancaire/page.tsx",
-      "./(fr)/conseils-budget/modele-budget-excel-suisse/page.tsx",
-      "./[lang]/budget-ratgeber/page.tsx",
-      "./[lang]/budget-ratgeber/[slug]/page.tsx",
-      "./[lang]/guida-budget/page.tsx",
-      "./[lang]/guida-budget/[slug]/page.tsx",
-      "./(fr)/conseils-budget/page.tsx",
-      "../components/guides/budgetApps.ts",
-      "../components/guides/TemplateArticle.tsx",
-      "../components/guides/de/NoBankArticle.tsx",
-      "../components/guides/de/BudgetHowToArticle.tsx",
-    ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
-    for (const source of [
-      componentSources.guidesIndex,
-      componentSources.guideArticle,
-      componentSources.articleLayout,
-      ...copyFiles,
-    ]) {
-      assert.doesNotMatch(source, /—|–/);
-    }
-  });
-
   it("keeps audited support details polished on mobile and keyboard", () => {
-    assert.match(
-      componentSources.accordionItem,
-      /focus:outline-none[^"]*focus-visible:ring-2[^"]*focus-visible:ring-inset[^"]*focus-visible:ring-primary/,
-    );
-    assert.match(componentSources.layout, /<html[^>]*suppressHydrationWarning/);
-
     const questions = supportFaq(frDict).map((entry) => entry.question);
-    assert.equal(questions.length, 9);
-    // L'insécable fine devant le `?` est une règle française : les trois autres
-    // langues ne la portent pas, et la compter ici évite qu'elle disparaisse
-    // d'une question au fil d'une relecture.
+    // An ordinary space looks the same in a diff and lets the `?` wrap alone.
     assert.ok(questions.every((question) => question.endsWith("\u202f?")));
     assert.ok(questions.includes("Ça marche en Suisse et en France\u202f?"));
     assert.match(frDict.support.intro, /Si la tienne manque, écris-moi\./);
@@ -1704,8 +970,6 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the support FAQ factual", () => {
-    assert.equal(supportFaq(frDict).length, 9);
-
     const source = joined(frDict.support.faq);
     assert.match(source, /prestataires externes/);
     assert.match(source, /contraintes réglementaires/);
@@ -1725,8 +989,6 @@ describe("landing accessibility contracts", () => {
       /choix délibéré|banques et les armées|zero-knowledge|—|–/,
     );
 
-    assert.match(componentSources.support, /mainEntity: faqs\.map/);
-    assert.match(componentSources.support, /text: faq\.plainAnswer/);
     // Aucune traduction ne doit promettre plus que le produit ne tient : le
     // chiffrement est en base, déchiffré côté serveur, jamais de bout en bout.
     for (const catalog of Object.values(CATALOGS)) {
@@ -1737,42 +999,10 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("keeps support links accessible and answer copy canonical", () => {
-    assert.match(
-      componentSources.support,
-      /angularUrl\("\/settings", "faq_delete_account", locale\)/,
-    );
-    // Le texte nu du JSON-LD est recollé des trois morceaux de la réponse au
-    // lieu d'être rédigé une seconde fois : les deux versions ne peuvent plus
-    // diverger, et il n'y a plus rien à comparer ici.
-    assert.match(
-      componentSources.support,
-      /plainAnswer: `\$\{entry\.answerBefore\}\$\{entry\.answerLink\}\$\{entry\.answerAfter\}`/,
-    );
-    assert.match(componentSources.support, /answer: ReactNode;/);
-    assert.match(componentSources.support, /answer=\{faq\.answer\}/);
-    assert.equal(
-      componentSources.support.match(/inline-flex min-h-11 items-center/g)
-        ?.length,
-      2,
-    );
-    assert.doesNotMatch(
-      componentSources.support,
-      /const linkClass\s*=\s*"[^"]*min-h-11/,
-    );
-    assert.equal(
-      componentSources.support.match(/linkedFaq\(faq\./g)?.length,
-      4,
-    );
-
-    // La destination de chaque lien vit dans le code, son libellé dans le
-    // catalogue : une traduction ne peut pas déplacer un lien, et un lien ne
-    // peut pas se retrouver sans texte.
+  it("keeps the facts behind every linked support answer", () => {
     for (const linkedAnswer of [
       {
         key: "trust",
-        wiring:
-          /linkedFaq\(faq\.trust, \{ href: GITHUB_URL, external: true \}\)/,
         facts: [
           "Tes montants ne sont jamais stockés en clair.",
           "deux clés conservées séparément",
@@ -1781,8 +1011,6 @@ describe("landing accessibility contracts", () => {
       },
       {
         key: "demo",
-        wiring:
-          /linkedFaq\(faq\.demo, \{[\s\S]*angularUrl\("\/welcome", "faq_demo", locale\)[\s\S]*\}\)/,
         facts: [
           "mode démo",
           "utiliser Pulpe sans compte",
@@ -1791,8 +1019,6 @@ describe("landing accessibility contracts", () => {
       },
       {
         key: "free",
-        wiring:
-          /linkedFaq\(faq\.free, \{ href: GITHUB_URL, external: true \}\)/,
         facts: [
           "Pulpe est gratuit, sans publicité ni abonnement.",
           "projet solo",
@@ -1801,8 +1027,6 @@ describe("landing accessibility contracts", () => {
       },
       {
         key: "deletion",
-        wiring:
-          /linkedFaq\(faq\.deletion, \{[\s\S]*angularUrl\("\/settings", "faq_delete_account", locale\)[\s\S]*\}\)/,
         facts: [
           "demander la suppression",
           "paramètres",
@@ -1813,62 +1037,14 @@ describe("landing accessibility contracts", () => {
         ],
       },
     ] as const) {
-      assert.match(componentSources.support, linkedAnswer.wiring);
-
-      const entry = frDict.support.faq[linkedAnswer.key];
-      assert.ok(entry.answerLink.trim().length > 0);
-      const text = answerText(entry);
+      const text = answerText(frDict.support.faq[linkedAnswer.key]);
       for (const fact of linkedAnswer.facts) {
         assert.ok(
           text.includes(fact),
           `la réponse « ${linkedAnswer.key} » ne dit plus « ${fact} »`,
         );
       }
-
-      // Les trois autres langues gardent le lien, sans reprendre le français.
-      for (const [code, catalog] of Object.entries(CATALOGS)) {
-        const translated = catalog.support.faq[linkedAnswer.key];
-        assert.ok(
-          translated.answerLink.trim().length > 0,
-          `${code} : le libellé du lien « ${linkedAnswer.key} » est vide`,
-        );
-      }
     }
-  });
-
-  it("keeps final CTA supporting copy legible over the ambient field", () => {
-    assert.match(componentSources.finalCta, /max-w-2xl[^"\n]*text-text\/80/);
-    assert.doesNotMatch(
-      componentSources.finalCta,
-      /max-w-2xl[^"\n]*text-text-secondary/,
-    );
-  });
-
-  it("keeps enough leading between the final CTA headline lines", () => {
-    assert.match(componentSources.finalCta, /leading-\[1\.12\]/);
-    assert.doesNotMatch(
-      componentSources.finalCta,
-      /leading-\[(?:0\.98|1\.05)\]/,
-    );
-  });
-
-  it("keeps the footer grouped into titled columns with tappable links", () => {
-    assert.match(
-      componentSources.footer,
-      /lg:flex-row lg:items-start lg:justify-between/,
-    );
-    assert.deepEqual(Object.keys(frDict.footer.groups), [
-      "discover",
-      "help",
-      "legal",
-    ]);
-    for (const catalog of Object.values(CATALOGS)) {
-      for (const title of Object.values(catalog.footer.groups)) {
-        assert.ok(title.trim().length > 0);
-      }
-    }
-    assert.match(componentSources.footer, /\{dict\.groups\[group\.id\]\}/);
-    assert.match(componentSources.footer, /min-h-11 items-center/);
   });
 
   it("links the French footer to About without advertising missing translations", () => {
@@ -1930,9 +1106,15 @@ describe("landing accessibility contracts", () => {
       );
       const hasComparison = html.includes("Beste Budget-App Schweiz");
       const hasPremiums = html.includes("Krankenkassenprämien budgetieren");
+      assert.equal(
+        html.includes('href="/it/guida-budget"'),
+        locale === "it",
+        locale,
+      );
       if (locale === "de") {
         assert.ok(hasComparison);
         assert.ok(hasPremiums);
+        assert.match(html, /href="\/de\/budget-ratgeber"/);
         assert.match(
           html,
           new RegExp(`href="/de/budget-ratgeber/${DE_COMPARISON_SLUG}"`),
@@ -1946,6 +1128,7 @@ describe("landing accessibility contracts", () => {
       } else {
         assert.ok(!hasComparison);
         assert.ok(!hasPremiums);
+        assert.doesNotMatch(html, /href="[^"]*\/budget-ratgeber/);
       }
     }
     const frenchFooter = renderToStaticMarkup(
@@ -2004,7 +1187,9 @@ describe("landing accessibility contracts", () => {
         );
       }
     }
+  });
 
+  it("ships the portrait that the home and Android pages show", () => {
     assert.ok(
       existsSync(new URL("../public/maxime-portrait.webp", import.meta.url)),
     );

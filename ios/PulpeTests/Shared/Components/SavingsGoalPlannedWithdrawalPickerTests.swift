@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The preview a planned withdrawal is judged on (PUL-329 v2): the pot's expected
+/// The preview a planned withdrawal is judged on: the pot's expected
 /// balance at the BUDGET's own month, not what it holds today — a retrait planned
 /// for August is judged on August.
 ///
@@ -13,7 +13,7 @@ struct SavingsGoalPlannedWithdrawalPickerTests {
     private func month(
         _ month: Int,
         _ year: Int,
-        projected: Decimal?
+        projected: Decimal
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month,
@@ -34,27 +34,20 @@ struct SavingsGoalPlannedWithdrawalPickerTests {
         months: [SavingsGoalPlanMonth]
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
-            goalId: "goal-1",
-            status: .active,
             targetAmount: nil,
             targetDate: nil,
-            plannedCumulative: 0,
+            plannedProjection: 0,
             confirmed: confirmed,
+            initialAmount: 0,
             achievementPercent: nil,
-            monthsElapsed: 0,
             monthsRemaining: nil,
             isOverdue: false,
             pace: 0,
             confirmedPace: 0,
             required: nil,
             projected: nil,
-            paceStatus: nil,
             suggestCompletion: nil,
             linkedLineCount: 1,
-            originalTargetAmount: nil,
-            originalCurrency: nil,
-            targetCurrency: nil,
-            exchangeRate: nil,
             months: months
         )
     }
@@ -95,23 +88,6 @@ struct SavingsGoalPlannedWithdrawalPickerTests {
 
         #expect(noEarlierMonth.before == 1_000)
         #expect(noPeriod.before == 1_000)
-    }
-
-    /// A server that predates the field sends months without `projectedCumulative`;
-    /// they are skipped rather than read as zero.
-    @Test("Ignores months served without a projection")
-    func projection_skipsMonthsWithoutAProjection() {
-        let result = SavingsGoalPlannedWithdrawalPicker.projection(
-            from: progress(confirmed: 1_000, months: [
-                month(7, 2026, projected: 3_000),
-                month(8, 2026, projected: nil),
-            ]),
-            at: BudgetPeriod(month: 8, year: 2026),
-            withdrawing: 500
-        )
-
-        #expect(result.before == 3_000)
-        #expect(result.after == 2_500)
     }
 
     /// The typed amount has no rate yet. Showing "3'600 → 3'600" would announce a

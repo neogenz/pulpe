@@ -1,19 +1,16 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { of } from 'rxjs';
 
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
+import type { MovementEffectMonth } from '@pattern/movement-effect/movement-effect-block';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { TagStore } from '@core/tag';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
@@ -87,23 +84,19 @@ function configureForm({
   TestBed.configureTestingModule({
     imports: [AddTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: PostHogService, useValue: postHog },
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(assets)),
         },
       },
       { provide: TagStore, useValue: createMockTagStore() },
       {
         provide: SavingsGoalApi,
-        useValue: { cache: createMockDataCache(), getWithdrawalOptions$ },
+        useValue: { getWithdrawalOptions$ },
       },
     ],
   });
@@ -138,7 +131,7 @@ describe('AddTransactionForm', () => {
     );
   });
 
-  describe('default name (PUL-329 QA fix)', () => {
+  describe('default name', () => {
     it('should start the name field empty instead of pre-filled with "Dépense"', () => {
       const { component } = configureForm();
 
@@ -187,7 +180,7 @@ describe('AddTransactionForm', () => {
           name: 'Courses Migros',
           amount: 45.5,
           kind: 'expense',
-          tagIds: [],
+          tagIds: undefined,
         }),
       );
     });
@@ -240,7 +233,7 @@ describe('AddTransactionForm', () => {
     });
   });
 
-  describe('savings-goal source (PUL-329)', () => {
+  describe('savings-goal source', () => {
     const enableIncomeFromGoal = async (
       component: AddTransactionForm,
       fixture: {
@@ -321,8 +314,9 @@ describe('AddTransactionForm', () => {
 
       await component.submit();
 
-      expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ sourceSavingsGoalId: null }),
+      expect(createdSpy).toHaveBeenCalledOnce();
+      expect(createdSpy.mock.calls[0][0]).not.toHaveProperty(
+        'sourceSavingsGoalId',
       );
     });
   });
@@ -340,7 +334,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: true }),
+        expect.objectContaining({ checkedAt: expect.any(String) }),
       );
     });
 
@@ -356,7 +350,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: false }),
+        expect.objectContaining({ checkedAt: null }),
       );
     });
   });
@@ -467,17 +461,15 @@ describe('AddTransactionForm', () => {
       expect(createdSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: 108.97,
-          conversion: {
-            originalAmount: 100,
-            originalCurrency: 'EUR',
-            targetCurrency: 'CHF',
-            exchangeRate: 1.0897,
-          },
+          originalAmount: 100,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 1.0897,
         }),
       );
     });
   });
-  describe('account field (PUL-378)', () => {
+  describe('account field', () => {
     const fill = (component: AddTransactionForm) =>
       component['model'].update((model) => ({
         ...model,
@@ -485,7 +477,7 @@ describe('AddTransactionForm', () => {
         money: { ...model.money, amount: 80 },
       }));
 
-    it('CA1, CA3: offers « Compte », on « Aucun » without a default account, and sends the null', async () => {
+    it('offers « Compte », on « Aucun » without a default account, and sends the null', async () => {
       const { fixture, component, createdSpy } = configureForm();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -502,7 +494,7 @@ describe('AddTransactionForm', () => {
       expect(createdSpy.mock.calls[0][0].accountId).toBeNull();
     });
 
-    it('CA29, CA36: starts on the default account and sends it untouched', async () => {
+    it('starts on the default account and sends it untouched', async () => {
       const { component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
       });
@@ -514,7 +506,7 @@ describe('AddTransactionForm', () => {
       expect(createdSpy.mock.calls[0][0].accountId).toBe(COMPTE_COURANT.id);
     });
 
-    it('CA29: lets the user pick another account or « Aucun »', async () => {
+    it('lets the user pick another account or « Aucun »', async () => {
       const { component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
       });
@@ -531,7 +523,7 @@ describe('AddTransactionForm', () => {
       ]);
     });
 
-    it('CA2: with the flag off the field is absent and no accountId is sent, default or not', async () => {
+    it('with the flag off the field is absent and no accountId is sent, default or not', async () => {
       const { fixture, component, createdSpy } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
         isNetWorthEnabled: false,
@@ -550,13 +542,13 @@ describe('AddTransactionForm', () => {
     });
   });
 
-  describe('movement effect (PUL-389)', () => {
-    it('CA24, CA28: announces the Dépense once it has an amount, and follows the account', async () => {
+  describe('movement effect', () => {
+    it('announces the Dépense once it has an amount, and follows the account', async () => {
       const { fixture, component } = configureForm({
         defaultAccountId: COMPTE_COURANT.id,
         assets: [COMPTE_COURANT, CHANTIER_DUPONT],
       });
-      setTestInput(component.effectMonth, {
+      fixture.componentRef.setInput('effectMonth', {
         ledger: {
           budgetLines: [
             createMockBudgetLine({
@@ -570,7 +562,7 @@ describe('AddTransactionForm', () => {
           rollover: 0,
         },
         sectionAccountIds: [CHANTIER_DUPONT.id],
-      });
+      } satisfies MovementEffectMonth);
       fixture.detectChanges();
       await fixture.whenStable();
       const lines = (testId: string) => {

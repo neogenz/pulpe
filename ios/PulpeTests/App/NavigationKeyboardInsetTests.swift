@@ -50,7 +50,7 @@ struct NavigationKeyboardInsetTests {
     /// The files where a navigation screen is composed onto a stack. The modifier
     /// belongs at these call sites and nowhere else: from here it wraps a screen's whole
     /// chain, overlays included, so it cannot be defeated by modifier order the way an
-    /// in-body spelling was in PUL-284.
+    /// in-body spelling can.
     private static let compositionFiles = [
         "Pulpe/App/MainTabView.swift",
         "Pulpe/App/TemplatesTab.swift",
@@ -62,23 +62,10 @@ struct NavigationKeyboardInsetTests {
     /// `TabView` hosts the tab stacks; it never receives a destination's inset.
     private static let containers: Set<String> = ["TabView"]
 
-    private static func iosRoot() -> URL {
-        // This file lives in <repo>/ios/PulpeTests/App/.
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
-
-    private static func read(_ relativePath: String) -> String {
-        let url = iosRoot().appendingPathComponent(relativePath)
-        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-    }
-
     /// The screens each composition file constructs, in source order, each paired with
     /// the text that follows its construction up to the next screen.
-    private static func inventory() -> [(screen: String, trailing: String)] {
-        let sources = compositionFiles.map(read).joined(separator: "\n")
+    private static func inventory() throws -> [(screen: String, trailing: String)] {
+        let sources = try compositionFiles.map(SourceFile.read).joined(separator: "\n")
         var found: [(String, String)] = []
         for screen in expected.keys.sorted() {
             var searchRange = sources.startIndex..<sources.endIndex
@@ -102,8 +89,8 @@ struct NavigationKeyboardInsetTests {
     /// Every screen type the composition files construct, declared or not. Reading only
     /// `expected` would make the inventory self-confirming: a destination nobody ruled on
     /// is exactly the one that never appears in the map.
-    private static func constructedScreens() -> Set<String> {
-        let sources = compositionFiles.map(read).joined(separator: "\n")
+    private static func constructedScreens() throws -> Set<String> {
+        let sources = try compositionFiles.map(SourceFile.read).joined(separator: "\n")
         let pattern = "\\b([A-Z][A-Za-z0-9]*(?:View|Page|Host))\\s*\\("
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let range = NSRange(sources.startIndex..., in: sources)
@@ -118,11 +105,8 @@ struct NavigationKeyboardInsetTests {
     /// Runs before every other assertion: a scan that read nothing would otherwise
     /// satisfy each rule below vacuously and report the invariant as held.
     @Test("Composition sources are readable and name every expected screen")
-    func sourcesAreReadable() {
-        for path in Self.compositionFiles {
-            #expect(!Self.read(path).isEmpty, "Unreadable composition source: \(path)")
-        }
-        let screens = Set(Self.inventory().map(\.screen))
+    func sourcesAreReadable() throws {
+        let screens = Set(try Self.inventory().map(\.screen))
         #expect(
             screens.count >= Self.expected.count,
             "Scanned \(screens.count) screens, expected at least \(Self.expected.count)"
@@ -133,8 +117,8 @@ struct NavigationKeyboardInsetTests {
     }
 
     @Test("A destination cannot reach a stack without a ruling on the inset")
-    func everyConstructedScreenIsRuledOn() {
-        for screen in Self.constructedScreens() where Self.expected[screen] == nil {
+    func everyConstructedScreenIsRuledOn() throws {
+        for screen in try Self.constructedScreens() where Self.expected[screen] == nil {
             let why = "\(screen) is pushed onto a stack but appears in no rule — decide "
                 + "whether it refuses the stack's keyboard inset or raises one of its own"
             Issue.record("\(why)")
@@ -142,8 +126,8 @@ struct NavigationKeyboardInsetTests {
     }
 
     @Test("Every screen without an inline field refuses a foreign keyboard inset")
-    func resettingScreensCarryTheModifier() {
-        for entry in Self.inventory() where Self.expected[entry.screen] == .resets {
+    func resettingScreensCarryTheModifier() throws {
+        for entry in try Self.inventory() where Self.expected[entry.screen] == .resets {
             let why = "\(entry.screen) is composed without ignoresForeignKeyboardInset() — "
                 + "it owns no field, so it must refuse the stack's inset"
             #expect(entry.trailing.contains(".ignoresForeignKeyboardInset()"), "\(why)")
@@ -151,8 +135,8 @@ struct NavigationKeyboardInsetTests {
     }
 
     @Test("A screen that owns its field keeps the inset it raises")
-    func fieldOwningScreensStayBare() {
-        for entry in Self.inventory() where Self.expected[entry.screen] == .ownsAField {
+    func fieldOwningScreensStayBare() throws {
+        for entry in try Self.inventory() where Self.expected[entry.screen] == .ownsAField {
             let why = "\(entry.screen) owns an inline field — refusing the keyboard inset "
                 + "would put its own keyboard over its content"
             #expect(!entry.trailing.contains(".ignoresForeignKeyboardInset()"), "\(why)")
@@ -163,15 +147,10 @@ struct NavigationKeyboardInsetTests {
     /// view body, a `avoidsKeyboard` flag on the sticky CTA, and nothing at all — are why
     /// the same bug shipped five times.
     @Test("The remedy has exactly one definition")
-    func remedyHasOneSpelling() {
-        let root = Self.iosRoot().appendingPathComponent("Pulpe")
-        guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else {
-            Issue.record("Could not walk \(root.path)")
-            return
-        }
+    func remedyHasOneSpelling() throws {
         var sites: [String] = []
-        for case let url as URL in files where url.pathExtension == "swift" {
-            guard let source = try? String(contentsOf: url, encoding: .utf8) else { continue }
+        for url in SourceFile.swiftFiles(under: "Pulpe") {
+            let source = try String(contentsOf: url, encoding: .utf8)
             #expect(!source.contains("avoidsKeyboard"), "\(url.lastPathComponent) revives the avoidsKeyboard spelling")
             if source.contains("ignoresSafeArea(.keyboard") { sites.append(url.lastPathComponent) }
         }

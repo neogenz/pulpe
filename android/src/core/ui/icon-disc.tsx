@@ -16,9 +16,7 @@ interface IconDiscProps {
 
 /**
  * An icon on a disc of its own colour, which is how a row says what kind of
- * operation it is before the eye reaches the words. Three cards had written it
- * out separately, each with its own copy of the diameter and of the two hex
- * digits that make the disc faint — the same numbers, kept in step by nothing.
+ * operation it is before the eye reaches the words.
  */
 export function IconDisc({ name, tint, label }: IconDiscProps) {
   return (

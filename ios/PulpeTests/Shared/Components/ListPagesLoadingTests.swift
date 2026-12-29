@@ -213,8 +213,8 @@ struct ListPagesLoadingTests {
     }()
 
     private static let goal = SavingsGoal(
-        id: "goal", userId: "user", name: "Vacances", targetAmount: 1_200, targetDate: nil, status: .active,
-        createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+        id: "goal", name: "Vacances", targetAmount: 1_200, targetDate: nil, status: .active,
+        updatedAt: TestDataFactory.fixedDate
     )
 
     actor Reads {
@@ -233,8 +233,7 @@ struct ListPagesLoadingTests {
             case .cancelled: throw APIError.networkError(URLError(.cancelled))
             case .loaded:
                 return [BudgetTemplate(
-                    id: "model", name: "Mois type", description: nil, userId: nil, isDefault: false,
-                    createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+                    id: "model", name: "Mois type", description: nil, isDefault: false
                 )]
             }
         }
@@ -248,8 +247,7 @@ struct ListPagesLoadingTests {
         static func lines(of templateId: String) -> [TemplateLine] {
             [("salary", Decimal(900), TransactionKind.income), ("rent", 500, .expense)].map {
                 TemplateLine(
-                    id: $0.0, templateId: templateId, name: $0.0, amount: $0.1, kind: $0.2, recurrence: .fixed,
-                    description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+                    id: $0.0, templateId: templateId, name: $0.0, amount: $0.1, kind: $0.2, recurrence: .fixed
                 )
             }
         }

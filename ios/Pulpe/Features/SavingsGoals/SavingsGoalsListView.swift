@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Lists the user's savings goals (PUL-12). Creating opens the form sheet from
-/// here; a row now pushes the progression detail (PUL-8), which owns edit /
+/// Lists the user's savings goals. Creating opens the form sheet from
+/// here; a row now pushes the progression detail, which owns edit /
 /// status / delete.
 struct SavingsGoalsListView: View {
     /// The goal shown beside the list on the open iPhone Duo.
@@ -18,7 +18,7 @@ struct SavingsGoalsListView: View {
     /// The « Pour commencer » preset the form opens with.
     @State private var presetName: String?
 
-    // First-access intro (PUL-12): shown once, gated by `SavingsGoalsIntroGate`.
+    // First-access intro: shown once, gated by `SavingsGoalsIntroGate`.
     @AppStorage(SavingsGoalsIntroGate.storageKey) private var hasSeenIntro = false
     @State private var showIntro = false
     @State private var pendingCreateAfterIntro = false

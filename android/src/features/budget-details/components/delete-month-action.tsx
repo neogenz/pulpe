@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import type { BudgetDeletionImpact, SupportedCurrency } from "pulpe-shared";
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { elidedKey } from "@/core/ui/date-format";
 import { fetchBudgetDeletionImpact } from "@/features/budgets/budget-api";
 import { budgetKeys } from "@/features/budgets/budget-queries";
 import { useDeleteBudget } from "@/features/budgets/delete-budget-mutation";
 import { useLeaveDeletedMonth } from "@/features/budgets/month-navigation";
 
-import { elidesMonth } from "../month-period";
 import { ImpactConfirmSheet } from "./impact-confirm-sheet";
-
-type Translate = ReturnType<typeof useTranslation>["t"];
 
 const PREFIX = "budgets.detail.deleteMonth";
 
@@ -84,12 +83,9 @@ export function DeleteMonthAction({
         labels.length > 0
           ? t(`${PREFIX}.links`, { links: labels.join(", ") })
           : "",
-        t(
-          elidesMonth(liveMonthName)
-            ? `${PREFIX}.finalityElided`
-            : `${PREFIX}.finality`,
-          { month: liveMonthName },
-        ),
+        t(elidedKey(`${PREFIX}.finality`, liveMonthName), {
+          month: liveMonthName,
+        }),
       ]
         .filter((paragraph) => paragraph !== "")
         .join("\n")

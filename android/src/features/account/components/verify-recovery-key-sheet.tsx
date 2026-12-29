@@ -26,7 +26,7 @@ import {
   stripRecoveryKey,
   wrapAtDashes,
 } from "@/core/vault/recovery-key";
-import { checkRecoveryKey } from "@/core/vault/vault-store";
+import { verifyRecoveryKey } from "@/core/vault/vault-api";
 
 /**
  * Answers the one question a written-down key raises: is this still the right
@@ -34,11 +34,9 @@ import { checkRecoveryKey } from "@/core/vault/vault-store";
  * what makes this safe to run any time.
  */
 export function VerifyRecoveryKeySheet({
-  isVisible,
   onDismiss,
   onVerified,
 }: {
-  isVisible: boolean;
   onDismiss: () => void;
   onVerified: () => void;
 }) {
@@ -62,7 +60,7 @@ export function VerifyRecoveryKeySheet({
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      await checkRecoveryKey(stripRecoveryKey(value));
+      await verifyRecoveryKey(stripRecoveryKey(value));
       hapticSuccess();
       onVerified();
     } catch (error) {
@@ -88,7 +86,7 @@ export function VerifyRecoveryKeySheet({
 
   return (
     <FormModal
-      isVisible={isVisible}
+      isVisible
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={t("settings.security.verifyRecoveryTitle")}

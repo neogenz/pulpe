@@ -8,15 +8,14 @@ vivent dans `aidd_docs/tasks/`.
 
 - [PRODUCT.md](../PRODUCT.md) — stratégie, public et principes produit.
 - [DESIGN.md](../DESIGN.md) — règles visuelles communes.
-- [Design web](../frontend/DESIGN.md), [iOS](../ios/DESIGN.md) et
-  [landing](../landing/DESIGN.md) — extensions par plateforme.
-- [Principes UX/UI](ux-ui-principles.md) — recherche et heuristiques de conception.
+- [Design web](../frontend/DESIGN.md), [iOS](../ios/DESIGN.md),
+  [Android](../android/DESIGN.md) et [landing](../landing/DESIGN.md) — extensions par plateforme.
 
 ## Métier
 
 - [Règles métier](BUSINESS_RULES.md) — index des invariants transverses.
 - [Workflow métier](BUSINESS_WORKFLOW.md) — cycle Mois Type, budget, Prévu et Réel.
-- [Scénarios](SCENARIOS.md) — scénarios fonctionnels web et iOS.
+- [Scénarios](SCENARIOS.md) — scénarios fonctionnels de la webapp.
 - [Objectifs d'épargne](SAVINGS.md) — progression, plan et retraits.
 - [Lissage](SPREAD.md) — étalement et report d'une dépense.
 - [Consentement](CONSENT.md) — contrat de consentement à l'inscription.
@@ -26,10 +25,10 @@ vivent dans `aidd_docs/tasks/`.
 - [Architecture backend](../backend-nest/docs/ARCHITECTURE.md) et
   [ADRs](adr/README.md).
 - [Base de données](../backend-nest/docs/DATABASE.md).
-- [Logging backend](../backend-nest/docs/LOGGING.md).
-- [Cache SWR Angular](angular-cache-swr-pattern.md).
+- [Erreurs et logs backend](../.claude/rules/05-workflows-and-processes/error-handling-backend.md).
+- [Stores et cache Angular](../.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md).
 - [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md) et
-  [guide d'extension](../ios/docs/auth-flow-extension-guide.md).
+  [vérifications à la main](../ios/docs/auth-manual-checklist.md).
 
 ## Sécurité et exploitation
 
@@ -38,10 +37,8 @@ vivent dans `aidd_docs/tasks/`.
 - [CI](CI.md) — jobs et gates GitHub Actions.
 - [Déploiement](DEPLOYMENT.md) — preview, production et migrations.
 - [Troubleshooting](TROUBLESHOOTING.md).
-- [Routing Vercel](VERCEL_ROUTING.md).
 - [Configuration frontend](FRONTEND_CONFIG.md).
-- [Monitoring](MONITORING.md), [releases PostHog](POSTHOG_RELEASES.md) et
-  [upload des sourcemaps](../frontend/docs/sourcemaps-upload.md).
+- [Monitoring](MONITORING.md) — PostHog : collecte, releases et sourcemaps.
 - [Versioning produit](VERSIONING.md) et [versioning iOS](IOS_VERSIONING.md).
 
 ## Contexte agents

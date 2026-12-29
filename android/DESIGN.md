@@ -82,8 +82,8 @@ coloured ground. Every screen opens on the paper, and its figure sits flat on it
 (`HeroAmount`, sized per role: home 78, month 60, balance 36). The state shows in the ink of the
 figure (ink, or ochre with a true minus when the month is short) and in one sentence, never in a
 background. `core/ui/hero.tsx` is gone, and `direction-rules.spec.ts` refuses the names `HeroZone`,
-`ContentZone` and `HeroAppBar`. `HERO_COLORS` survives as the name of the ink set (`ink`, `support`, `positive`, `caution`) that
-a figure and its captions read in. Templates, the goal list and settings have no dominant figure and
+`ContentZone` and `HeroAppBar`. A figure reads in the theme's `onSurface` and its captions in
+`onSurfaceVariant`. Templates, the goal list and settings have no dominant figure and
 stay on the paper under `ScreenAppBar` / `TabHeader`. The status bar follows the scheme on every
 route (`RouteStatusBar`).
 
@@ -172,7 +172,7 @@ in Poppins SemiBold 17 with its period under it, one « … » menu), then `Budg
 Every list is one `LedgerCard`: rows separated by hairlines that start under the text column, each
 row opening on a 36dp disc (`IconDisc`) in the colour of its nature. A virtualized list draws the
 same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — Poppins Bold 21
-title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
+title, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
 
 On a budget, the pointing control (`PointCircle`) takes the disc's place:
 to point, an empty `pointRing` circle, never tinted by the row's nature, so it reads as a box to
@@ -237,8 +237,8 @@ Two families, per the Two-Family Rule:
 A font that fails to load must not hold the splash forever; `_layout.tsx` treats a load error
 as ready and falls back to the system face.
 
-`TABULAR_DIGITS` (`fontVariant: ["tabular-nums"]`) is still applied to amounts, as a style
-rather than a component; it has no effect on Poppins and stays until each caller is revisited.
+`TABULAR_DIGITS` (`fontVariant: ["tabular-nums"]`) steadies the figures drawn in the system face, as a
+style rather than a component; Poppins has no such figures, so an amount in a brand role does without.
 
 ## Spacing, radius, shape
 
@@ -257,7 +257,7 @@ through the theme or through the scheme-keyed export — a hard-coded hex is a d
 that only shows up on someone else's phone.
 
 The nine `Sombre-*` boards fix what changes in the dark, and each of those values is a token of `V2_COLORS`
-(the cents are `HERO_COLORS.dark.support`):
+(the cents are the theme's `onSurfaceVariant`):
 the highlight band is `#2E6B3C`, the hand tick and the curve are `#CFE8D6` (`handMark`), the area under a
 curve is `#1F3B27` (`chartArea`, `#D6F4CD` in light), the chosen segment of a picker lifts to `#4A4640`
 (`segmentOn`, white in light) and the cents of the Accueil figure take the secondary ink `#C4BCB3`.
@@ -317,8 +317,8 @@ same block with an information icon, at the top of a sheet that says what it wil
 An amount a sheet lets you try is a slider, `AmountSlider`: a rail from 0, a thumb, the whole row taking the
 touch, and for a screen reader an adjustable control that moves one step at a time. The amounts worth choosing
 are `ChoiceChip`s under it, the one that just reaches the target flagged « requis ». The goal simulator is
-the example: its chart (`GoalProjectionChart`, `variant="simulation"`), the figure, the slider, the chips, then
-the `ImpactBlock` of the first month it moves.
+the example: its chart (`PlanChart`), the figure, the slider, the chips, then the `ImpactBlock` of the first month it
+moves.
 
 A thing deleted from a page that closes leaves its word on the month under it: `Notice` with `confirms`, the
 hand-drawn tick, the message and a caption (`useRemovedLineNotice`). Only an act the server can take back

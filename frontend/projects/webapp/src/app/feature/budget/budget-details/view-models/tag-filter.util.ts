@@ -5,7 +5,7 @@ import {
 } from './table-items.view-model';
 
 /**
- * Tag-based filtering for the budget-details table/grid (PUL-18 PR4).
+ * Tag-based filtering for the budget-details table/grid.
  *
  * Both helpers are pure so the container can derive filtered rows reactively and
  * the logic stays unit-testable without a TestBed. `tagIds` lives on the main

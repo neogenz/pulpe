@@ -1,175 +1,137 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { UpdateTransactionUseCase } from './update-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
-import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import { BusinessException } from '@common/exceptions/business.exception';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { Transaction } from '../domain/transaction.entity';
+import type { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import type { TransactionUpdate } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
+import { aTransaction } from '@/test/builders';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
-const mockEntity: Transaction = {
+const mockEntity = aTransaction({
   id: 'txn-1',
-  budgetId: 'budget-1',
-  budgetLineId: null,
-  accountId: null,
-  assetId: null,
   amount: 50,
   name: 'Restaurant',
-  kind: 'expense',
   transactionDate: '2024-01-15T12:00:00Z',
-  tagIds: [],
-  checkedAt: null,
-  createdAt: '2024-01-15T12:00:00Z',
-  updatedAt: '2024-01-15T12:00:00Z',
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-};
+});
 
 const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
 const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
+const OTHER_CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000009';
 
-describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => {
-  let useCase: UpdateTransactionUseCase;
-  let mockRepo: {
-    update: ReturnType<typeof jest.fn>;
-    updateWithdrawal: ReturnType<typeof jest.fn>;
-    findMutationContext: ReturnType<typeof jest.fn>;
-    fetchBudgetLineForAllocation: ReturnType<typeof jest.fn>;
+const dto: TransactionUpdate = { amount: 75 };
+
+function build() {
+  const mockRepo = {
+    update: mock().mockResolvedValue(mockEntity),
+    updateWithdrawal: mock().mockResolvedValue(mockEntity),
+    findMutationContext: mock().mockResolvedValue({
+      budgetId: 'budget-1',
+      budgetLineId: null,
+      accountId: null,
+      assetId: null,
+      kind: 'expense',
+      amount: 50,
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
+    }),
+    fetchBudgetLineForAllocation: mock().mockResolvedValue(null),
   };
-  let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
-  let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    mockRepo = {
-      update: jest.fn().mockResolvedValue(mockEntity),
-      updateWithdrawal: jest.fn().mockResolvedValue(mockEntity),
-      findMutationContext: jest.fn().mockResolvedValue({
-        budgetId: 'budget-1',
-        budgetLineId: null,
-        accountId: null,
-        assetId: null,
-        kind: 'expense',
-        amount: 50,
-        sourceSavingsGoalId: null,
-        sourceSavingsGoalName: null,
-      }),
-      fetchBudgetLineForAllocation: jest.fn().mockResolvedValue(null),
-    };
-    mockWithdrawalPolicy = {
-      runAgainstBalance: jest
-        .fn()
-        .mockImplementation((input) => input.write(7)),
-    };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
-    mockCurrency = {
-      overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
-    };
-    mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        UpdateTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
-        { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        {
-          provide: USER_REPOSITORY,
-          useValue: {
-            findSideAccounts: async () =>
-              [
-                {
-                  id: '123e4567-e89b-42d3-a456-000000000001',
-                  separatedFromBudget: false,
-                },
-                {
-                  id: '123e4567-e89b-42d3-a456-000000000002',
-                  separatedFromBudget: false,
-                },
-                { id: CHANTIER_ID, separatedFromBudget: true },
-                {
-                  id: ARCHIVED_ID,
-                  separatedFromBudget: false,
-                  archivedAt: '2026-10-01T00:00:00.000Z',
-                },
-              ].map((account) => ({
-                direction: 'own',
-                archivedAt: null,
-                ...account,
-              })),
+  const mockWithdrawalPolicy = {
+    runAgainstBalance: mock().mockImplementation((input) => input.write(7)),
+  };
+  const mockCurrency = {
+    overrideExchangeRate: mock().mockImplementation((dto) => dto),
+  };
+  const mockBudget = { recalculate: mock().mockResolvedValue(undefined) };
+  const useCase = new UpdateTransactionUseCase(
+    mockRepo as unknown as SupabaseTransactionRepository,
+    mockCurrency as unknown as CurrencyService,
+    mockBudget as unknown as RecalculateBudgetBalancesUseCase,
+    mockWithdrawalPolicy as unknown as SavingsGoalWithdrawalPolicyService,
+    {
+      findSideAccounts: async () =>
+        [
+          {
+            id: '123e4567-e89b-42d3-a456-000000000001',
+            separatedFromBudget: false,
           },
-        },
-        {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
-          useValue: mockWithdrawalPolicy,
-        },
-        {
-          provide: `INFO_LOGGER:${UpdateTransactionUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
+          {
+            id: '123e4567-e89b-42d3-a456-000000000002',
+            separatedFromBudget: false,
           },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(UpdateTransactionUseCase);
-  });
-
-  const dto: TransactionUpdate = { amount: 75 };
-
-  it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-    const callOrder: string[] = [];
-    mockCache.invalidateForUser.mockImplementationOnce(async () => {
-      callOrder.push('invalidate');
+          { id: CHANTIER_ID, separatedFromBudget: true },
+          { id: OTHER_CHANTIER_ID, separatedFromBudget: true },
+          {
+            id: ARCHIVED_ID,
+            separatedFromBudget: false,
+            archivedAt: '2026-10-01T00:00:00.000Z',
+          },
+        ].map((account) => ({
+          direction: 'own',
+          archivedAt: null,
+          ...account,
+        })),
+    } as unknown as SupabaseUserRepository,
+    createMockPinoLogger(),
+  );
+  const allocated = (kind: 'income' | 'expense') => {
+    mockRepo.findMutationContext.mockResolvedValue({
+      budgetId: 'budget-1',
+      budgetLineId: 'line-1',
+      kind,
+      amount: 50,
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
     });
-    mockBudget.recalculate.mockImplementationOnce(async () => {
-      callOrder.push('recalculate');
+    mockRepo.fetchBudgetLineForAllocation.mockResolvedValue({
+      budgetId: 'budget-1',
+      kind: 'expense',
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
     });
+  };
+  const asActiveWithdrawal = (amount: number): void => {
+    mockRepo.findMutationContext.mockResolvedValue({
+      budgetId: 'budget-1',
+      budgetLineId: null,
+      kind: 'income',
+      amount,
+      sourceSavingsGoalId: 'goal-1',
+      sourceSavingsGoalName: 'Maison',
+    });
+  };
+  return {
+    mockRepo,
+    mockWithdrawalPolicy,
+    mockCurrency,
+    mockBudget,
+    useCase,
+    allocated,
+    asActiveWithdrawal,
+  };
+}
 
-    await useCase.execute('txn-1', dto, mockUser);
+describe('UpdateTransactionUseCase', () => {
+  it('reports a recalculation that fails after the write', async () => {
+    const { mockBudget, useCase } = build();
 
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
-  });
-
-  it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
     mockBudget.recalculate.mockRejectedValueOnce(new Error('DB unreachable'));
 
-    try {
-      await useCase.execute('txn-1', dto, mockUser);
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe(
-        'ERR_TRANSACTION_UPDATE_FAILED',
-      );
-    }
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+    await expect(useCase.execute('txn-1', dto, mockUser)).rejects.toMatchObject(
+      { code: 'ERR_TRANSACTION_UPDATE_FAILED' },
+    );
   });
 
   it('should override exchange rate before calling repo.update', async () => {
+    const { mockRepo, mockCurrency, useCase } = build();
+
     const callOrder: string[] = [];
     mockCurrency.overrideExchangeRate.mockImplementationOnce(async (d) => {
       callOrder.push('currency');
@@ -186,6 +148,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
   });
 
   it('should build a partial patch — only updated fields reach the repo', async () => {
+    const { mockRepo, useCase } = build();
+
     const partial: TransactionUpdate = { name: 'Brunch', amount: 42 };
 
     await useCase.execute('txn-1', partial, mockUser);
@@ -197,14 +161,18 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
   });
 
   it('should reject a negative amount via invariants (no repo call)', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     await expect(
       useCase.execute('txn-1', { amount: -5 }, mockUser),
-    ).rejects.toThrow(BusinessException);
+    ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_VALIDATION_FAILED' });
     expect(mockRepo.update).not.toHaveBeenCalled();
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
   it('should propagate repo.update errors without recalculation', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const repoError = new Error('row not found');
     mockRepo.update.mockRejectedValueOnce(repoError);
 
@@ -212,64 +180,45 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       repoError,
     );
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   it('should return the updated entity from the repository', async () => {
+    const { mockRepo, mockBudget, useCase } = build();
+
     const result = await useCase.execute('txn-1', dto, mockUser);
 
     expect(result).toEqual(mockEntity);
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(mockEntity.budgetId);
+    expect(mockBudget.recalculate).toHaveBeenCalledWith([mockEntity.budgetId]);
   });
 
   describe('kind of an allocated movement', () => {
-    const allocated = (kind: 'income' | 'expense') => {
-      mockRepo.findMutationContext.mockResolvedValue({
-        budgetId: 'budget-1',
-        budgetLineId: 'line-1',
-        kind,
-        amount: 50,
-        sourceSavingsGoalId: null,
-        sourceSavingsGoalName: null,
-      });
-      mockRepo.fetchBudgetLineForAllocation.mockResolvedValue({
-        id: 'line-1',
-        budgetId: 'budget-1',
-        kind: 'expense',
-        sourceSavingsGoalId: null,
-        sourceSavingsGoalName: null,
-      });
-    };
-
     it('should refuse a kind that differs from the forecast, writing nothing', async () => {
+      const { mockRepo, useCase, allocated } = build();
+
       allocated('expense');
 
-      const caught = await useCase
-        .execute('txn-1', { kind: 'income' }, mockUser)
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        'ERR_TRANSACTION_VALIDATION_FAILED',
-      );
+      await expect(
+        useCase.execute('txn-1', { kind: 'income' }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_TRANSACTION_VALIDATION_FAILED' });
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     it('should refuse a kind change when the forecast cannot be read, writing nothing', async () => {
+      const { mockRepo, useCase, allocated } = build();
+
       allocated('expense');
       mockRepo.fetchBudgetLineForAllocation.mockResolvedValue(null);
 
-      const caught = await useCase
-        .execute('txn-1', { kind: 'income' }, mockUser)
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        'ERR_BUDGET_LINE_NOT_FOUND',
-      );
+      await expect(
+        useCase.execute('txn-1', { kind: 'income' }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUDGET_LINE_NOT_FOUND' });
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     it('should let a drifted movement return to its forecast kind', async () => {
+      const { mockRepo, useCase, allocated } = build();
+
       allocated('income');
 
       await useCase.execute('txn-1', { kind: 'expense' }, mockUser);
@@ -278,6 +227,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('should not look the forecast up when the kind is unchanged', async () => {
+      const { mockRepo, useCase, allocated } = build();
+
       allocated('expense');
 
       await useCase.execute('txn-1', { kind: 'expense', amount: 60 }, mockUser);
@@ -286,6 +237,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('should change the kind of a free movement without any lookup', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute('txn-1', { kind: 'income' }, mockUser);
 
       expect(mockRepo.fetchBudgetLineForAllocation).not.toHaveBeenCalled();
@@ -293,27 +246,17 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
   });
 
-  describe('savings-goal withdrawal (PUL-329)', () => {
-    const goalId = 'goal-1';
-
-    const asActiveWithdrawal = (amount: number): void => {
-      mockRepo.findMutationContext.mockResolvedValue({
-        budgetId: 'budget-1',
-        budgetLineId: null,
-        kind: 'income',
-        amount,
-        sourceSavingsGoalId: goalId,
-        sourceSavingsGoalName: 'Maison',
-      });
-    };
-
+  describe('savings-goal withdrawal', () => {
     it('should give the previous amount back before arbitrating the new one', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase, asActiveWithdrawal } =
+        build();
+
       asActiveWithdrawal(4500);
 
       await useCase.execute('txn-1', { amount: 3500 }, mockUser);
 
       const [input] = mockWithdrawalPolicy.runAgainstBalance.mock.calls[0];
-      expect(input.goalId).toBe(goalId);
+      expect(input.goalId).toBe('goal-1');
       expect(input.debit).toBe(3500);
       expect(input.creditBack).toBe(4500);
       expect(mockRepo.updateWithdrawal).toHaveBeenCalledWith(
@@ -325,6 +268,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('should keep an amount-less edit under the revision, stock unchanged', async () => {
+      const { mockWithdrawalPolicy, useCase, asActiveWithdrawal } = build();
+
       asActiveWithdrawal(4500);
 
       await useCase.execute('txn-1', { name: 'Apport cuisine' }, mockUser);
@@ -335,20 +280,23 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('should refuse to change the kind of a goal-sourced income', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase, asActiveWithdrawal } =
+        build();
+
       asActiveWithdrawal(4500);
 
-      const caught = await useCase
-        .execute('txn-1', { kind: 'expense' }, mockUser)
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
-      );
+      await expect(
+        useCase.execute('txn-1', { kind: 'expense' }, mockUser),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
       expect(mockWithdrawalPolicy.runAgainstBalance).not.toHaveBeenCalled();
       expect(mockRepo.updateWithdrawal).not.toHaveBeenCalled();
     });
 
     it('should edit a broken link freely, with no balance to check', async () => {
+      const { mockRepo, mockWithdrawalPolicy, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -364,7 +312,31 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       expect(mockRepo.update).toHaveBeenCalledTimes(1);
     });
 
+    it('moves a broken link that still holds a counterpart to a separated account', async () => {
+      const { mockRepo, useCase } = build();
+
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: null,
+        // Two separated accounts would be refused, and no edit can clear this one.
+        assetId: OTHER_CHANTIER_ID,
+        kind: 'income',
+        amount: 4500,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: 'Maison',
+      });
+
+      await useCase.execute('txn-1', { accountId: CHANTIER_ID }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        accountId: CHANTIER_ID,
+      });
+    });
+
     it('should still forbid a kind change on a broken link', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -376,15 +348,19 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
 
       await expect(
         useCase.execute('txn-1', { kind: 'saving' }, mockUser),
-      ).rejects.toThrow(BusinessException);
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
   });
 
-  describe('account of the movement (PUL-378)', () => {
+  describe('account of the movement', () => {
     const revolutId = '123e4567-e89b-42d3-a456-000000000002';
 
-    it('CA11: moves a free movement to another account (Restaurant to Revolut)', async () => {
+    it('moves a free movement to another account (Restaurant to Revolut)', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute('txn-1', { accountId: revolutId }, mockUser);
 
       expect(mockRepo.update.mock.calls[0][1]).toEqual({
@@ -392,7 +368,9 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       });
     });
 
-    it('PUL-388: accepts a separated account, refuses an archived one being set', async () => {
+    it('accepts a separated account, refuses an archived one being set', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute('txn-1', { accountId: CHANTIER_ID }, mockUser);
       expect(mockRepo.update.mock.calls[0][1]).toEqual({
         accountId: CHANTIER_ID,
@@ -404,7 +382,9 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       expect(mockRepo.update).toHaveBeenCalledTimes(1);
     });
 
-    it('PUL-388: keeps an archived account the movement already holds', async () => {
+    it('keeps an archived account the movement already holds', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -423,18 +403,24 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('clears the account with an explicit null', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute('txn-1', { accountId: null }, mockUser);
 
       expect(mockRepo.update.mock.calls[0][1]).toEqual({ accountId: null });
     });
 
-    it('CA26: an update without the account keeps it, without tags', async () => {
+    it('an update without the account keeps it, without tags', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute('txn-1', { amount: 90 }, mockUser);
 
       expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
     });
 
-    it('CA26: an update without the account keeps it, with tags', async () => {
+    it('an update without the account keeps it, with tags', async () => {
+      const { mockRepo, useCase } = build();
+
       await useCase.execute(
         'txn-1',
         { amount: 90, tagIds: ['123e4567-e89b-42d3-a456-000000000003'] },
@@ -444,7 +430,9 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
     });
 
-    it('CA4: ignores an account sent for a movement allocated to a prévision', async () => {
+    it('ignores an account sent for a movement allocated to a prévision', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: 'line-courses',
@@ -468,11 +456,34 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
   });
 
-  describe('counterpart assetId (PUL-396)', () => {
+  describe('counterpart assetId', () => {
     const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
     const otherBudgetAccountId = '123e4567-e89b-42d3-a456-000000000002';
 
+    it('refuses an archived counterpart, before asking for an exchange rate', async () => {
+      const { mockRepo, mockCurrency, useCase } = build();
+
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: null,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await expect(
+        useCase.execute('txn-1', { assetId: ARCHIVED_ID }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockCurrency.overrideExchangeRate).not.toHaveBeenCalled();
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
     it('updates and clears assetId on a free income already carrying one', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -498,6 +509,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('clears assetId when kind changes without an explicit assetId', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
@@ -517,6 +530,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('ignores assetId on an allocated transaction', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: 'line-1',
@@ -538,6 +553,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     });
 
     it('rejects non-null assetId on a savings-goal withdrawal and omits assetId from withdrawal patch', async () => {
+      const { mockRepo, useCase } = build();
+
       mockRepo.findMutationContext.mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,

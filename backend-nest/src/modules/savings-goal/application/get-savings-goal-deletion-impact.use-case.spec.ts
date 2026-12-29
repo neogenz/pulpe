@@ -1,21 +1,15 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
+import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalDeletionImpactUseCase } from './get-savings-goal-deletion-impact.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoal,
-  SavingsGoalDeletionImpactResult,
-} from '../domain/savings-goal.entity';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SavingsGoalDeletionImpact } from 'pulpe-shared';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const user = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-} satisfies AuthenticatedUser;
+const user = createMockAuthenticatedUser() satisfies AuthenticatedUser;
 
-const goal = { id: 'goal-1' } as SavingsGoal;
 const impact = {
   goalId: 'goal-1',
   summary: {
@@ -33,71 +27,31 @@ const impact = {
   budgets: [],
   withdrawals: [],
   revision: { templateLines: [], budgetLines: [], transactions: [] },
-} satisfies SavingsGoalDeletionImpactResult;
+} satisfies SavingsGoalDeletionImpact;
+
+function build() {
+  const repo = { getDeletionImpact: mock().mockResolvedValue(impact) };
+  const useCase = new GetSavingsGoalDeletionImpactUseCase(
+    repo as unknown as SupabaseSavingsGoalRepository,
+    createMockPinoLogger(),
+  );
+  return { repo, useCase };
+}
 
 describe('GetSavingsGoalDeletionImpactUseCase', () => {
-  let useCase: GetSavingsGoalDeletionImpactUseCase;
-  let repo: {
-    findById: ReturnType<typeof jest.fn>;
-    getDeletionImpact: ReturnType<typeof jest.fn>;
-    findSeparatedLineIds: ReturnType<typeof jest.fn>;
-  };
+  it('answers the impact the repository reads', async () => {
+    const { repo, useCase } = build();
 
-  beforeEach(async () => {
-    repo = {
-      findById: jest.fn().mockResolvedValue(goal),
-      getDeletionImpact: jest.fn().mockResolvedValue(impact),
-      findSeparatedLineIds: jest.fn().mockResolvedValue(new Set()),
-    };
-    const module = await Test.createTestingModule({
-      providers: [
-        GetSavingsGoalDeletionImpactUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
-        {
-          provide: `INFO_LOGGER:${GetSavingsGoalDeletionImpactUseCase.name}`,
-          useValue: {
-            info: () => {},
-            debug: () => {},
-            warn: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-    useCase = module.get(GetSavingsGoalDeletionImpactUseCase);
-  });
-
-  it('validates ownership before returning the fresh impact', async () => {
     await expect(useCase.execute('goal-1', user)).resolves.toEqual(impact);
-    expect(repo.findById).toHaveBeenCalledWith('goal-1');
     expect(repo.getDeletionImpact).toHaveBeenCalledWith('goal-1');
   });
 
-  it('flags the lines on a separated account', async () => {
-    const line = (lineId: string) => ({ lineId, transactions: [] });
-    repo.getDeletionImpact.mockResolvedValue({
-      ...impact,
-      budgets: [{ budgetId: 'b1', lines: [line('chantier'), line('courant')] }],
-    });
-    repo.findSeparatedLineIds.mockResolvedValue(new Set(['chantier']));
+  it('propagates NOT_FOUND for a missing or foreign goal', async () => {
+    const { repo, useCase } = build();
 
-    const result = await useCase.execute('goal-1', user);
-
-    expect(result.budgets[0].lines.map((l) => l.separated)).toEqual([
-      true,
-      false,
-    ]);
-    expect(repo.findSeparatedLineIds).toHaveBeenCalledWith([
-      'chantier',
-      'courant',
-    ]);
-  });
-
-  it('does not query impact when ownership validation fails', async () => {
     const error = new Error('not found');
-    repo.findById.mockRejectedValueOnce(error);
+    repo.getDeletionImpact.mockRejectedValueOnce(error);
 
     await expect(useCase.execute('goal-1', user)).rejects.toBe(error);
-    expect(repo.getDeletionImpact).not.toHaveBeenCalled();
   });
 });

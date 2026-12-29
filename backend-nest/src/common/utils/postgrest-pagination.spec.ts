@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'bun:test';
+import type { User } from '@supabase/supabase-js';
+import { describe, it, expect, mock } from 'bun:test';
 import {
   POSTGREST_FILTER_CHUNK_SIZE,
   POSTGREST_PAGE_SIZE,
   fetchAllPages,
   fetchRowsByParentIds,
+  listAllAuthUsers,
 } from './postgrest-pagination';
 
 /** A source of `total` rows that answers `.range(from, to)` the way PostgREST does. */
@@ -126,5 +128,43 @@ describe('fetchRowsByParentIds', () => {
 
     expect(rows).toEqual([]);
     expect(called).toBe(false);
+  });
+});
+
+describe('listAllAuthUsers', () => {
+  const accounts = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ id: `user-${i}` }) as User);
+  const adminAnswering = (pageSizes: number[], error?: Error) => ({
+    listUsers: mock(async ({ page = 1 } = {}) =>
+      pageSizes[page - 1] === undefined && error
+        ? { data: { users: [] }, error }
+        : { data: { users: accounts(pageSizes[page - 1] ?? 0) }, error: null },
+    ),
+  });
+
+  it('reads every page up to the first short one', async () => {
+    const admin = adminAnswering([POSTGREST_PAGE_SIZE, 2, 5]);
+
+    const users = await listAllAuthUsers(admin as never);
+
+    expect(users).toHaveLength(POSTGREST_PAGE_SIZE + 2);
+    expect(admin.listUsers.mock.calls).toEqual([
+      [{ page: 1, perPage: POSTGREST_PAGE_SIZE }],
+      [{ page: 2, perPage: POSTGREST_PAGE_SIZE }],
+    ]);
+  });
+
+  it('fails instead of answering a partial list', async () => {
+    const admin = adminAnswering([POSTGREST_PAGE_SIZE], new Error('down'));
+
+    await expect(listAllAuthUsers(admin as never)).rejects.toThrow('down');
+  });
+
+  it('stops when the service never answers a short page', async () => {
+    const admin = adminAnswering(Array(200).fill(POSTGREST_PAGE_SIZE));
+
+    await listAllAuthUsers(admin as never);
+
+    expect(admin.listUsers).toHaveBeenCalledTimes(100);
   });
 });

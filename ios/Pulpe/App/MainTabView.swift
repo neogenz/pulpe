@@ -3,7 +3,6 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(CurrentMonthStore.self) private var currentMonthStore
-    @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     /// Bottom safe area inside a tab minus the one around the tab view: the tab bar's height,
     /// zero where the tab bar is a side rail.
@@ -241,7 +240,7 @@ struct CurrentMonthTab: View {
         editedMovement = EditedMovement(budgetId: budgetId, transactionId: transactionId)
     }
 
-    /// « À remettre » from the accueil (PUL-292): the month's budget page, where the
+    /// « À remettre » from the accueil: the month's budget page, where the
     /// new Revenu lands, with the existing withdrawal preview on top. The preview
     /// is taken over by that page (`BudgetDetailsRouter.takeSheet`) once it is on screen.
     private func openSavingsWithdrawal(_ request: SavingsWithdrawalRequest) {
@@ -263,7 +262,7 @@ struct SavingsGoalsTab: View {
     @Environment(AppState.self) private var appState
     @Environment(SavingsGoalStore.self) private var store
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// A goal's withdrawal history leads into the budgets it funded (PUL-329), so
+    /// A goal's withdrawal history leads into the budgets it funded, so
     /// this stack hosts budget screens too — and they need the same router the
     /// other two tabs provide.
     @State private var router = BudgetDetailsRouter()
@@ -480,7 +479,7 @@ private struct BudgetStackDestinations: ViewModifier {
                 .environment(\.budgetMonthsInSidebar, false)
             }
             // A saving prévision's detail can push its linked goal's
-            // progression (PUL-12) — same destination as the CurrentMonth
+            // progression — same destination as the CurrentMonth
             // stack, registered here for the budget branch.
             .navigationDestination(for: SavingsGoalDestination.self) { destination in
                 savingsGoalDestination(destination, service: savingsGoalService)

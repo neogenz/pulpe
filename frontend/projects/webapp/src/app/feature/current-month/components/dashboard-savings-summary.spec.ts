@@ -1,9 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { DashboardSavingsSummary } from './dashboard-savings-summary';
-import { setTestInput } from '../../../testing/signal-test-utils';
-import { provideTranslocoForTest } from '../../../testing/transloco-testing';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 
@@ -16,31 +13,22 @@ describe('DashboardSavingsSummary', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardSavingsSummary],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardSavingsSummary);
     component = fixture.componentInstance;
-    setTestInput(component.totalPlanned, 0);
-    setTestInput(component.totalRealized, 0);
-    setTestInput(component.checkedCount, 0);
-    setTestInput(component.totalCount, 0);
-  });
-
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
+    fixture.componentRef.setInput('totalPlanned', 0);
+    fixture.componentRef.setInput('totalRealized', 0);
+    fixture.componentRef.setInput('checkedCount', 0);
+    fixture.componentRef.setInput('totalCount', 0);
   });
 
   describe('when savings are in progress', () => {
     beforeEach(() => {
-      setTestInput(component.totalPlanned, 500);
-      setTestInput(component.totalRealized, 200);
-      setTestInput(component.checkedCount, 1);
-      setTestInput(component.totalCount, 3);
+      fixture.componentRef.setInput('totalPlanned', 500);
+      fixture.componentRef.setInput('totalRealized', 200);
+      fixture.componentRef.setInput('checkedCount', 1);
+      fixture.componentRef.setInput('totalCount', 3);
       fixture.detectChanges();
     });
 
@@ -69,7 +57,7 @@ describe('DashboardSavingsSummary', () => {
     });
 
     it('should show cents only when the amount has some', () => {
-      setTestInput(component.totalRealized, 200.5);
+      fixture.componentRef.setInput('totalRealized', 200.5);
       fixture.detectChanges();
       const text = fixture.nativeElement.textContent;
       expect(text).toContain('200.50');
@@ -80,10 +68,10 @@ describe('DashboardSavingsSummary', () => {
 
   describe('when no savings planned', () => {
     beforeEach(() => {
-      setTestInput(component.totalPlanned, 0);
-      setTestInput(component.totalRealized, 0);
-      setTestInput(component.checkedCount, 0);
-      setTestInput(component.totalCount, 0);
+      fixture.componentRef.setInput('totalPlanned', 0);
+      fixture.componentRef.setInput('totalRealized', 0);
+      fixture.componentRef.setInput('checkedCount', 0);
+      fixture.componentRef.setInput('totalCount', 0);
       fixture.detectChanges();
     });
 
@@ -107,11 +95,11 @@ describe('DashboardSavingsSummary', () => {
 
   describe('progressPercentage', () => {
     it('should show complete state when realized exceeds planned', () => {
-      setTestInput(component.totalPlanned, 100);
-      setTestInput(component.totalRealized, 150);
-      setTestInput(component.checkedCount, 2);
-      setTestInput(component.totalCount, 2);
-      setTestInput(component.allLinesPointed, true);
+      fixture.componentRef.setInput('totalPlanned', 100);
+      fixture.componentRef.setInput('totalRealized', 150);
+      fixture.componentRef.setInput('checkedCount', 2);
+      fixture.componentRef.setInput('totalCount', 2);
+      fixture.componentRef.setInput('allLinesPointed', true);
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain(
         "C'est fait pour ce mois",
@@ -119,10 +107,10 @@ describe('DashboardSavingsSummary', () => {
     });
 
     it('should show in-progress state when planned is 0 but realized exists', () => {
-      setTestInput(component.totalPlanned, 0);
-      setTestInput(component.totalRealized, 50);
-      setTestInput(component.checkedCount, 1);
-      setTestInput(component.totalCount, 1);
+      fixture.componentRef.setInput('totalPlanned', 0);
+      fixture.componentRef.setInput('totalRealized', 50);
+      fixture.componentRef.setInput('checkedCount', 1);
+      fixture.componentRef.setInput('totalCount', 1);
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('Tu as mis de côté');
     });
@@ -130,10 +118,10 @@ describe('DashboardSavingsSummary', () => {
 
   describe('when no planned but realized savings exist', () => {
     it('should show savings UI instead of empty state', () => {
-      setTestInput(component.totalPlanned, 0);
-      setTestInput(component.totalRealized, 100);
-      setTestInput(component.checkedCount, 1);
-      setTestInput(component.totalCount, 1);
+      fixture.componentRef.setInput('totalPlanned', 0);
+      fixture.componentRef.setInput('totalRealized', 100);
+      fixture.componentRef.setInput('checkedCount', 1);
+      fixture.componentRef.setInput('totalCount', 1);
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).not.toContain(
         "Pas d'épargne prévue ce mois",
@@ -146,10 +134,10 @@ describe('DashboardSavingsSummary', () => {
     // plan of zero. It answered with an empty tally and a 0% bar over an
     // amount it had just printed.
     it('should not report a ratio against a plan that does not exist', () => {
-      setTestInput(component.totalPlanned, 0);
-      setTestInput(component.totalRealized, 300);
-      setTestInput(component.checkedCount, 0);
-      setTestInput(component.totalCount, 0);
+      fixture.componentRef.setInput('totalPlanned', 0);
+      fixture.componentRef.setInput('totalRealized', 300);
+      fixture.componentRef.setInput('checkedCount', 0);
+      fixture.componentRef.setInput('totalCount', 0);
       fixture.detectChanges();
 
       const text = fixture.nativeElement.textContent;
@@ -167,10 +155,10 @@ describe('DashboardSavingsSummary', () => {
   // stays unpointed. This card announced "C'est fait pour ce mois" beside a
   // card in the same grid row still offering that line to point.
   it('should not report the month finished while a planned saving is unpointed', () => {
-    setTestInput(component.totalPlanned, 1000);
-    setTestInput(component.totalRealized, 1000);
-    setTestInput(component.checkedCount, 0);
-    setTestInput(component.totalCount, 1);
+    fixture.componentRef.setInput('totalPlanned', 1000);
+    fixture.componentRef.setInput('totalRealized', 1000);
+    fixture.componentRef.setInput('checkedCount', 0);
+    fixture.componentRef.setInput('totalCount', 1);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
@@ -184,11 +172,11 @@ describe('DashboardSavingsSummary', () => {
   // pointed. Reading completion off the count reopened the contradiction the
   // test above closes.
   it('should not report the month finished on a line that is covered but unpointed', () => {
-    setTestInput(component.totalPlanned, 500);
-    setTestInput(component.totalRealized, 500);
-    setTestInput(component.checkedCount, 1);
-    setTestInput(component.totalCount, 1);
-    setTestInput(component.allLinesPointed, false);
+    fixture.componentRef.setInput('totalPlanned', 500);
+    fixture.componentRef.setInput('totalRealized', 500);
+    fixture.componentRef.setInput('checkedCount', 1);
+    fixture.componentRef.setInput('totalCount', 1);
+    fixture.componentRef.setInput('allLinesPointed', false);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
@@ -197,9 +185,9 @@ describe('DashboardSavingsSummary', () => {
   });
 
   it('should ignore float dust when deciding completion', () => {
-    setTestInput(component.totalPlanned, 0.3);
-    setTestInput(component.totalRealized, 0.1 + 0.2);
-    setTestInput(component.allLinesPointed, true);
+    fixture.componentRef.setInput('totalPlanned', 0.3);
+    fixture.componentRef.setInput('totalRealized', 0.1 + 0.2);
+    fixture.componentRef.setInput('allLinesPointed', true);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(
@@ -208,9 +196,9 @@ describe('DashboardSavingsSummary', () => {
   });
 
   it('should keep one missing cent in progress', () => {
-    setTestInput(component.totalPlanned, 500);
-    setTestInput(component.totalRealized, 499.99);
-    setTestInput(component.allLinesPointed, true);
+    fixture.componentRef.setInput('totalPlanned', 500);
+    fixture.componentRef.setInput('totalRealized', 499.99);
+    fixture.componentRef.setInput('allLinesPointed', true);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -219,10 +207,10 @@ describe('DashboardSavingsSummary', () => {
   });
 
   it('should render the count in the singular against a plan of one', () => {
-    setTestInput(component.totalPlanned, 1000);
-    setTestInput(component.totalRealized, 400);
-    setTestInput(component.checkedCount, 0);
-    setTestInput(component.totalCount, 1);
+    fixture.componentRef.setInput('totalPlanned', 1000);
+    fixture.componentRef.setInput('totalRealized', 400);
+    fixture.componentRef.setInput('checkedCount', 0);
+    fixture.componentRef.setInput('totalCount', 1);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
@@ -232,11 +220,11 @@ describe('DashboardSavingsSummary', () => {
 
   describe('when all savings are complete (100%)', () => {
     beforeEach(() => {
-      setTestInput(component.totalPlanned, 500);
-      setTestInput(component.totalRealized, 500);
-      setTestInput(component.checkedCount, 3);
-      setTestInput(component.totalCount, 3);
-      setTestInput(component.allLinesPointed, true);
+      fixture.componentRef.setInput('totalPlanned', 500);
+      fixture.componentRef.setInput('totalRealized', 500);
+      fixture.componentRef.setInput('checkedCount', 3);
+      fixture.componentRef.setInput('totalCount', 3);
+      fixture.componentRef.setInput('allLinesPointed', true);
       fixture.detectChanges();
     });
 
@@ -272,7 +260,7 @@ describe('DashboardSavingsSummary', () => {
     });
   });
 
-  describe('savings goals navigation (CA24)', () => {
+  describe('savings goals navigation', () => {
     function clickButtonContaining(text: string): boolean {
       const buttons = fixture.debugElement.queryAll(By.css('button'));
       const target = buttons.find((b) =>
@@ -295,10 +283,10 @@ describe('DashboardSavingsSummary', () => {
     });
 
     it('emits viewSavingsGoals from the "Voir mes objectifs" affordance when savings exist', () => {
-      setTestInput(component.totalPlanned, 500);
-      setTestInput(component.totalRealized, 200);
-      setTestInput(component.checkedCount, 1);
-      setTestInput(component.totalCount, 3);
+      fixture.componentRef.setInput('totalPlanned', 500);
+      fixture.componentRef.setInput('totalRealized', 200);
+      fixture.componentRef.setInput('checkedCount', 1);
+      fixture.componentRef.setInput('totalCount', 3);
       fixture.detectChanges();
       let emitted = false;
       component.viewSavingsGoals.subscribe(() => (emitted = true));

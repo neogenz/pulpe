@@ -1,52 +1,50 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
+import type {
+  BudgetLineSavingsWithdrawalDeleteQuery,
+  SpreadOccurrence,
+} from 'pulpe-shared';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
+} from '@modules/encryption/domain/ports/encryption.port';
+import { fxFromRow, fxOrNull } from '@common/utils/currency-metadata.mapper';
+import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
+import { throwIfLineWriteRefused } from '@common/utils/line-link';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import {
-  isSavingsGoalLinkDenied,
-  isSavingsGoalLinkOutsideHorizon,
-} from '@common/utils/savings-goal-link';
+  toBudgetLine,
+  toBudgetLineWithoutTags,
+  toTransactionWithoutTags,
+} from '@common/utils/row-decoders';
 import * as tagLinks from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import type { BudgetLineRepositoryPort } from '../../domain/ports/budget-line-repository.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   BudgetLine,
   BudgetLineAccess,
-  BudgetLineCheckedTransaction,
   BudgetLineCreateInput,
   BudgetLineUpdatePatch,
   BudgetLineInsert,
   BudgetLineRow,
   BudgetLineUpdate,
-  SavingsWithdrawalDeleteScope,
   SavingsWithdrawalPairInputs,
   SpreadDeleteSource,
-  SpreadOccurrence,
   SpreadSourceLine,
-  TemplateLine,
-  TransactionRow,
 } from '../../domain/budget-line.entity';
-import type { TemplateLineRow } from '@modules/budget-template/domain/budget-template.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import {
   createBudgetLineSpreadListSchema,
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
   SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE,
-  type CreateBudgetLineSpreadItem,
 } from './schemas/rpc-payload.schemas';
-import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
-import { SavingsWithdrawalPairExistsError } from '../../domain/savings-withdrawal-conflict.error';
-import { SupabaseBudgetLineSpreadReader } from './supabase-budget-line-spread.reader';
+import { ClientKeyAlreadyUsedError } from '../../domain/client-key-already-used.error';
 
 /** Embed junction rows so every read maps to BudgetLine.tagIds in one query. */
 const BUDGET_LINE_WITH_TAGS_SELECT = '*, budget_line_tag(tag_id)';
@@ -56,13 +54,12 @@ type BudgetLineRowWithTags = BudgetLineRow & {
 };
 
 @Injectable()
-export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
+export class SupabaseBudgetLineRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseBudgetLineRepository.name)
+    @InjectPinoLogger(SupabaseBudgetLineRepository.name)
     private readonly logger: InfoLogger,
-    private readonly spreadReader: SupabaseBudgetLineSpreadReader,
   ) {}
 
   async findById(id: string): Promise<BudgetLine> {
@@ -74,15 +71,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        error,
+        { operation: 'getBudgetLine', entityId: id },
         { id },
-        {
-          operation: 'getBudgetLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
       );
     }
 
@@ -100,20 +93,14 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .eq('id', id)
       .single();
 
-    const loggingContext = {
-      operation: 'validateAccess',
-      entityId: id,
-      entityType: 'budget_line',
-      userId,
-      supabaseError: error,
-    };
+    const loggingContext = { operation: 'validateAccess', entityId: id };
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        { id },
+        error,
         loggingContext,
-        { cause: error ?? undefined },
+        { id },
       );
     }
 
@@ -126,7 +113,6 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id },
         { ...loggingContext, reason: 'user_mismatch' },
-        { cause: undefined },
       );
     }
 
@@ -136,39 +122,57 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
-  async findByBudgetId(budgetId: string): Promise<BudgetLine[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+  /**
+   * All occurrences of a spread group across their months.
+   * Cross-budget read; RLS scopes to the caller. Empty when not found/owned.
+   */
+  async findBySpreadGroupId(
+    spreadGroupId: string,
+  ): Promise<SpreadOccurrence[]> {
+    const { data, error } = await this.supabaseProvider.client
       .from('budget_line')
-      .select(BUDGET_LINE_WITH_TAGS_SELECT)
-      .eq('budget_id', budgetId)
-      .order('created_at', { ascending: false });
+      .select('*, monthly_budget!inner(month, year), transaction(amount)')
+      .eq('spread_group_id', spreadGroupId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgetLinesByBudget',
-          entityId: budgetId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBySpreadGroupId',
+        entityId: spreadGroupId,
+      });
     }
 
     if (!data?.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
+    return data.map((row) => {
+      const line = this.encryption.decryptRowAmountFields(row, dek);
+      return {
+        budgetLineId: line.id,
+        budgetId: line.budget_id,
+        month: row.monthly_budget.month,
+        year: row.monthly_budget.year,
+        name: line.name,
+        amount: line.amount,
+        consumed: row.transaction.reduce(
+          (sum, { amount }) =>
+            sum + this.encryption.tryDecryptAmount(amount, dek, 0),
+          0,
+        ),
+        transactionCount: row.transaction.length,
+        kind: line.kind,
+        checkedAt: line.checked_at,
+        ...fxFromRow(line),
+      };
+    });
   }
 
-  async findBySpreadGroupId(
-    spreadGroupId: string,
-  ): Promise<SpreadOccurrence[]> {
-    return this.spreadReader.findOccurrences(spreadGroupId);
-  }
-
+  /**
+   * Idempotent replay: the raw `BudgetLine[]` of a spread group, in the SAME
+   * shape `createSpread` returns. Distinct from `findBySpreadGroupId` (which
+   * returns the heavier `SpreadOccurrence` read model with the transaction-sum
+   * join): the replay path only needs the lines to return them verbatim and to
+   * derive the touched budgets for the healing recalculation. RLS scopes to the
+   * caller; empty when not found/owned.
+   */
   async findBudgetLinesBySpreadGroupId(
     spreadGroupId: string,
   ): Promise<BudgetLine[]> {
@@ -180,17 +184,10 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .order('created_at', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findBudgetLinesBySpreadGroup',
-          entityId: spreadGroupId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBudgetLinesBySpreadGroup',
+        entityId: spreadGroupId,
+      });
     }
 
     if (!data?.length) return [];
@@ -198,53 +195,36 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return data.map((row) => this.toEntity(row, dek));
   }
 
+  /**
+   * Decrypted spread SOURCE (a budget_line + its budget's
+   * month/year M0). Throws NOT_FOUND for another user's line, even without RLS
+   * (IDOR guard before any fan-out).
+   */
   async findSpreadSource(id: string): Promise<SpreadSourceLine> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+    const { client, user } = this.supabaseProvider;
+    const { data, error } = await client
       .from('budget_line')
-      .select('*, monthly_budget!inner(month, year, user_id)')
+      .select('*, monthly_budget!inner(month, year)')
       .eq('id', id)
+      .eq('monthly_budget.user_id', user.id)
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        error,
+        { operation: 'findSpreadSource', entityId: id },
         { id },
-        {
-          operation: 'findSpreadSource',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const row = data as BudgetLineRow & {
-      monthly_budget: { month: number; year: number; user_id: string };
-    };
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
+    const dek = await this.encryption.getDekFor(user);
     return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency:
-        decrypted.original_currency as SpreadSourceLine['originalCurrency'],
-      targetCurrency:
-        decrypted.target_currency as SpreadSourceLine['targetCurrency'],
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      spreadGroupId: decrypted.spread_group_id,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id,
+      ...toBudgetLineWithoutTags(
+        this.encryption.decryptRowAmountFields(data, dek),
+      ),
+      month: data.monthly_budget.month,
+      year: data.monthly_budget.year,
     };
   }
 
@@ -254,22 +234,13 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .from('budget_line')
       .select('budget_id')
       .eq('id', id)
-      .single();
+      .maybeSingle();
 
     if (error) {
-      // PGRST116 = "Searched for a single row but found 0 rows"
-      if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetIdForLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'fetchBudgetIdForLine',
+        entityId: id,
+      });
     }
 
     return data?.budget_id ?? null;
@@ -279,7 +250,8 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const insertRow = await this.toInsertRow(input, user);
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const insertRow = this.toInsertRow(input, encryptionKey);
 
     const { data: row, error } = await supabase
       .from('budget_line')
@@ -288,56 +260,34 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .single();
 
     if (error || !row) {
-      const loggingContext = {
-        operation: 'createBudgetLine',
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'createBudgetLine' };
 
-      if (error?.code === '23505') {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          { id: input.id },
-          loggingContext,
-          { cause: error },
-        );
-      }
+      throwIfLineWriteRefused(error, 'budget_line', loggingContext, {
+        definition: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        id: input.id,
+      });
 
-      // enforce_asset_line_link trigger: foreign asset or wrong direction.
-      throwIfAssetLinkRefused(error, loggingContext);
-
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          loggingContext,
-          { cause: error ?? undefined },
-        );
-      }
-
-      // Same trigger, horizon branch: the budget's period is past the goal's
-      // pay-day-aware deadline. Business rejection, not a server fault.
-      if (isSavingsGoalLinkOutsideHorizon(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
-
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error ?? undefined },
       );
     }
 
     if (input.tagIds?.length) {
       try {
-        await this.replaceTagLinks(row.id, input.tagIds, 'createBudgetLine');
+        const links = input.tagIds.map((tagId) => ({
+          budget_line_id: row.id,
+          tag_id: tagId,
+        }));
+        await tagLinks.linkTags(
+          supabase.from('budget_line_tag').insert(links),
+          {
+            entityId: row.id,
+            operation: 'createBudgetLine',
+            fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
+          },
+        );
       } catch (linkError) {
         // Compensation: a line without its requested tags must not survive.
         const { error: cleanupError } = await supabase
@@ -365,22 +315,15 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
-  private async replaceTagLinks(
-    budgetLineId: string,
-    tagIds: string[],
-    operation: string,
-  ): Promise<void> {
-    await tagLinks.replaceTagLinks(this.supabaseProvider.client, {
-      rpcName: 'replace_budget_line_tags',
-      entityId: budgetLineId,
-      tagIds,
-      operation,
-      entityType: 'budget_line_tag',
-      userId: this.supabaseProvider.user.id,
-      fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-    });
-  }
-
+  /**
+   * Set-based atomic fan-out — inserts N `one_off` lines (one per
+   * `input`) sharing `spreadGroupId`, via the `create_budget_lines_spread` RPC.
+   *
+   * `source` lets the total-preserving spread-from flows
+   * fold the source deletion INTO the same all-or-nothing RPC transaction, so a
+   * fan-out failure leaves the source intact and nothing created (no double-count,
+   * no money loss, no duplicate-on-retry). The additive create flow omits it.
+   */
   async createSpread(
     spreadGroupId: string,
     inputs: BudgetLineCreateInput[],
@@ -389,10 +332,17 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const rpcLines = await Promise.all(
-      inputs.map((input) => this.toSpreadRpcLine(input, user)),
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const rpcLines = inputs.map((input) =>
+      this.toSpreadRpcLine(input, encryptionKey),
     );
-    const payload = this.parseSpreadPayload(rpcLines);
+    const payload = parseRpcPayload(
+      createBudgetLineSpreadListSchema,
+      rpcLines,
+      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
+      { operation: 'createSpreadBudgetLines' },
+      { reason: 'Invalid spread RPC payload' },
+    );
 
     const { data, error } = await supabase.rpc('create_budget_lines_spread', {
       p_spread_group_id: spreadGroupId,
@@ -415,7 +365,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
    * Translates the `create_budget_lines_spread` RPC failure into the right
    * error. Each branch matches an exact message the RPC RAISEs (P0001) — named
    * via a constant in rpc-payload.schemas so the SQL↔TS coupling is greppable:
-   * - dup-group guard → a TYPED `SpreadGroupAlreadyExistsError` so the additive
+   * - dup-group guard → a TYPED `ClientKeyAlreadyUsedError` so the additive
    *   create use case catches it by `instanceof` and REPLAYs (idempotent retry),
    *   without sniffing strings in the application layer;
    * - source already consumed (concurrent double-tap / retry) → a 409 conflict
@@ -426,102 +376,41 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     error: PostgrestError | null,
     spreadGroupId: string,
   ): never {
-    throwIfAssetLinkRefused(error, {
+    throwIfLineWriteRefused(error, 'budget_line', {
       operation: 'createSpreadBudgetLines',
-      entityType: 'budget_line',
     });
-    if (isSavingsGoalLinkOutsideHorizon(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error ?? undefined },
-      );
-    }
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error ?? undefined },
-      );
-    }
     if (error?.message?.includes(SPREAD_GROUP_EXISTS_RPC_MESSAGE)) {
-      throw new SpreadGroupAlreadyExistsError(spreadGroupId);
+      throw new ClientKeyAlreadyUsedError(spreadGroupId);
     }
     if (error?.message?.includes(SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error },
-      );
-    }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-      undefined,
-      {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD, error, {
         operation: 'createSpreadBudgetLines',
-        entityType: 'budget_line',
-        supabaseError: error,
-      },
-      { cause: error ?? undefined },
-    );
-  }
-
-  private parseSpreadPayload(
-    rpcLines: CreateBudgetLineSpreadItem[],
-  ): CreateBudgetLineSpreadItem[] {
-    try {
-      return createBudgetLineSpreadListSchema.parse(rpcLines);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-          { reason: 'Invalid spread RPC payload' },
-          {
-            operation: 'createSpreadBudgetLines',
-            entityType: 'budget_line',
-            validationErrors: error.issues,
-          },
-          { cause: error },
-        );
-      }
-      throw error;
+      });
     }
+    throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
+      operation: 'createSpreadBudgetLines',
+    });
   }
 
-  private async toSpreadRpcLine(
-    input: BudgetLineCreateInput,
-    user: AuthenticatedUser,
-  ): Promise<CreateBudgetLineSpreadItem> {
-    const { amount } = await this.encryption.prepareAmountData(
-      input.amount,
-      user.id,
-      user.clientKey,
-    );
-    const originalAmount = await this.encryption.encryptOptionalAmount(
-      input.originalAmount,
-      user.id,
-      user.clientKey,
-    );
-
-    return {
-      budget_id: input.budgetId,
-      name: input.name,
-      amount,
-      kind: input.kind,
-      recurrence: input.recurrence,
-      savings_goal_id: input.savingsGoalId ?? null,
-      asset_id: input.assetId ?? null,
-      account_id: input.accountId ?? null,
-      original_amount: originalAmount,
-      original_currency: input.originalCurrency ?? null,
-      target_currency: input.targetCurrency ?? null,
-      exchange_rate: input.exchangeRate ?? null,
-    };
+  /** The insert row without the columns the RPC sets itself: its schema is strict. */
+  private toSpreadRpcLine(input: BudgetLineCreateInput, dek: Buffer) {
+    const {
+      template_line_id: _templateLineId,
+      source_savings_goal_id: _sourceSavingsGoalId,
+      is_manually_adjusted: _isManuallyAdjusted,
+      checked_at: _checkedAt,
+      ...line
+    } = this.toInsertRow(input, dek);
+    return line;
   }
 
+  /**
+   * Atomic insert of the savings-withdrawal PAIR (income on M, saving
+   * on M+1) sharing `groupId` — one multi-row statement, all-or-nothing under
+   * RLS. A replayed `groupId` violates the partial UNIQUE index
+   * `(savings_withdrawal_group_id, kind)` and throws the typed
+   * `ClientKeyAlreadyUsedError` for the use case to REPLAY.
+   */
   async createSavingsWithdrawalPair(
     groupId: string,
     inputs: SavingsWithdrawalPairInputs,
@@ -529,12 +418,9 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const [incomeRow, savingRow] = await Promise.all([
-      this.toInsertRow(inputs.income, user),
-      this.toInsertRow(inputs.saving, user),
-    ]);
-    const rows = [incomeRow, savingRow].map((row) => ({
-      ...row,
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const rows = [inputs.income, inputs.saving].map((input) => ({
+      ...this.toInsertRow(input, encryptionKey),
       savings_withdrawal_group_id: groupId,
     }));
 
@@ -555,7 +441,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
    * Translates the pair-insert failure into the right error. A 23505 on the
    * partial UNIQUE index `(savings_withdrawal_group_id, kind)` is the
    * idempotency guard firing on a replayed client key → a TYPED
-   * `SavingsWithdrawalPairExistsError` so the use case REPLAYs (no
+   * `ClientKeyAlreadyUsedError` so the use case REPLAYs (no
    * string-sniffing in the application layer). Anything else → generic 500.
    */
   private throwSavingsWithdrawalInsertError(
@@ -566,20 +452,18 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       error?.code === '23505' &&
       error.message?.includes('savings_withdrawal')
     ) {
-      throw new SavingsWithdrawalPairExistsError(groupId);
+      throw new ClientKeyAlreadyUsedError(groupId);
     }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-      undefined,
-      {
-        operation: 'createSavingsWithdrawalPair',
-        entityType: 'budget_line',
-        supabaseError: error,
-      },
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
+      operation: 'createSavingsWithdrawalPair',
+    });
   }
 
+  /**
+   * The raw lines of a savings-withdrawal group (0, 1 or 2 — the
+   * repayment may already be gone). RLS scopes to the caller; empty when not
+   * found/owned.
+   */
   async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -589,17 +473,10 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .order('created_at', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findBySavingsWithdrawalGroup',
-          entityId: groupId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBySavingsWithdrawalGroup',
+        entityId: groupId,
+      });
     }
 
     if (!data?.length) return [];
@@ -607,9 +484,14 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return data.map((row) => this.toEntity(row, dek));
   }
 
+  /**
+   * Grouped deletion in ONE statement (atomic). `pair` removes both
+   * lines; `repayment` removes only the `saving` side, the income keeps its
+   * group id (the « pris sur ton épargne » badge stays true).
+   */
   async deleteSavingsWithdrawalGroup(
     groupId: string,
-    scope: SavingsWithdrawalDeleteScope,
+    scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'],
   ): Promise<void> {
     const supabase = this.supabaseProvider.client;
     let query = supabase
@@ -622,39 +504,37 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const { error } = await query;
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED,
-        undefined,
-        {
-          operation: 'deleteSavingsWithdrawalGroup',
-          entityId: groupId,
-          entityType: 'budget_line',
-          scope,
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED, error, {
+        operation: 'deleteSavingsWithdrawalGroup',
+        entityId: groupId,
+        scope,
+      });
     }
   }
 
   async update(id: string, patch: BudgetLineUpdatePatch): Promise<BudgetLine> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toUpdateRow(patch, user);
+    const encryptionKey = await this.encryption.ensureDekFor(user);
+    const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {
-      const row = await tagLinks.updateTaggedEntity<BudgetLineRow>(supabase, {
-        rpcName: 'update_budget_line_with_tags',
-        entityId: id,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateBudgetLine',
-        entityType: 'budget_line',
-        parentNotFoundMessage: 'Budget line not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        duplicateErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-      });
+      const row = await tagLinks.updateTaggedEntity(
+        supabase.rpc('update_budget_line_with_tags', {
+          p_budget_line_id: id,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: id,
+          operation: 'updateBudgetLine',
+          resource: 'budget_line',
+          parentNotFoundMessage: 'Budget line not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
+          duplicateErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
     }
@@ -665,72 +545,33 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
           .update(updateRow)
           .eq('id', id)
           .select(BUDGET_LINE_WITH_TAGS_SELECT)
-          .single()
+          .maybeSingle()
       : supabase
           .from('budget_line')
           .select(BUDGET_LINE_WITH_TAGS_SELECT)
           .eq('id', id)
-          .single();
+          .maybeSingle();
 
     const { data: row, error } = await query;
 
-    if (error || !row) {
-      const loggingContext = {
-        operation: 'updateBudgetLine',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+    const loggingContext = { operation: 'updateBudgetLine', entityId: id };
+    if (error) {
+      throwIfLineWriteRefused(error, 'budget_line', loggingContext, {
+        definition: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        id,
+      });
 
-      throwIfRetryableConflict(error, 'budget_line', loggingContext);
-
-      // PGRST116 = "Searched for a single row but found 0 rows"
-      if (!error || error.code === 'PGRST116') {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-          { id },
-          loggingContext,
-          { cause: error ?? undefined },
-        );
-      }
-
-      if (error.code === '23505') {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          { id },
-          loggingContext,
-          { cause: error },
-        );
-      }
-
-      throwIfAssetLinkRefused(error, loggingContext);
-
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
-
-      // Same trigger, horizon branch: re-tagging a line onto a goal whose
-      // deadline precedes its budget's period.
-      if (isSavingsGoalLinkOutsideHorizon(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
-
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
+      );
+    }
+    if (!row) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        { id },
+        loggingContext,
       );
     }
 
@@ -738,6 +579,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return this.toEntity(row, dek);
   }
 
+  /**
+   * Atomic, race-guarded move of an unchecked line to another budget.
+   * The guard (`budget_id = :source AND checked_at IS NULL`) lets a concurrent
+   * check/move win exactly once. Never round-trips `amount` (ciphertext kept).
+   */
   async postpone(
     id: string,
     sourceBudgetId: string,
@@ -750,7 +596,6 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
         budget_id: targetBudgetId,
         template_line_id: null,
         is_manually_adjusted: true,
-        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .eq('budget_id', sourceBudgetId)
@@ -762,16 +607,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .single();
 
     if (error || !row) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
+        error,
+        { operation: 'postponeBudgetLine', entityId: id },
         { resource: 'budget_line' },
-        {
-          operation: 'postponeBudgetLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
@@ -787,17 +627,10 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .eq('budget_line_id', budgetLineId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'hasAllocatedTransactions',
-          entityId: budgetLineId,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'hasAllocatedTransactions',
+        entityId: budgetLineId,
+      });
     }
 
     return (count ?? 0) > 0;
@@ -808,42 +641,17 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const { error } = await supabase.from('budget_line').delete().eq('id', id);
 
     if (error) {
-      const loggingContext = {
-        operation: 'deleteBudgetLine',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'deleteBudgetLine', entityId: id };
 
       throwIfRetryableConflict(error, 'budget_line', loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED,
-        { id },
+        error,
         loggingContext,
-        { cause: error },
+        { id },
       );
     }
-  }
-
-  async fetchTemplateLineById(templateLineId: string): Promise<TemplateLine> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select(
-        'name, amount, kind, recurrence, original_amount, original_currency, target_currency, exchange_rate, id, created_at, updated_at, description, template_id, savings_goal_id, asset_id, account_id',
-      )
-      .eq('id', templateLineId)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: templateLineId,
-      });
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toTemplateLine(data, dek);
   }
 
   async toggleCheckRpc(id: string): Promise<BudgetLine> {
@@ -852,164 +660,63 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       .rpc('toggle_budget_line_check', {
         p_budget_line_id: id,
       })
+      .select(BUDGET_LINE_WITH_TAGS_SELECT)
       .single();
 
     if (error || !data) {
-      const loggingContext = {
-        operation: 'toggleCheck',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'toggleCheck', entityId: id };
 
       throwIfRetryableConflict(error, 'budget_line', loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error ?? undefined },
       );
     }
 
-    const tagIds = await tagLinks.fetchTagIds(
-      supabase,
-      {
-        junctionTable: 'budget_line_tag',
-        fkColumn: 'budget_line_id',
-      },
-      id,
-      'toggleCheck',
-      ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-    );
-
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return {
-      ...this.toEntity(data, dek),
-      tagIds,
-    };
+    return this.toEntity(data, dek);
   }
 
   async checkUncheckedTransactionsRpc(
     id: string,
-  ): Promise<BudgetLineCheckedTransaction[]> {
+  ): Promise<Omit<Transaction, 'tagIds'>[]> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase.rpc('check_unchecked_transactions', {
       p_budget_line_id: id,
     });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
-        {
-          operation: 'checkTransactions',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED, error, {
+        operation: 'checkTransactions',
+        entityId: id,
+      });
     }
 
     if (!data?.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toTransactionEntity(row, dek));
+    // This route has always answered null for the savings source of a withdrawal
+    // and for both accounts, whatever the row holds.
+    return data.map((row) => ({
+      ...toTransactionWithoutTags(
+        this.encryption.decryptRowAmountFields(row, dek),
+      ),
+      accountId: null,
+      assetId: null,
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
+    }));
   }
 
   private toEntity(row: BudgetLineRowWithTags, dek: Buffer): BudgetLine {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      templateLineId: decrypted.template_line_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      spreadGroupId: decrypted.spread_group_id,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      tagIds: (row.budget_line_tag ?? []).map((link) => link.tag_id),
-      isManuallyAdjusted: decrypted.is_manually_adjusted,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
+    return toBudgetLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private toTemplateLine(row: TemplateLineRow, dek: Buffer): TemplateLine {
-    return {
-      id: row.id,
-      templateId: row.template_id,
-      savingsGoalId: row.savings_goal_id ?? null,
-      assetId: row.asset_id ?? null,
-      accountId: row.account_id ?? null,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      originalAmount: row.original_amount
-        ? this.encryption.tryDecryptAmount(row.original_amount, dek, null)
-        : null,
-      originalCurrency:
-        row.original_currency as TemplateLine['originalCurrency'],
-      targetCurrency: row.target_currency as TemplateLine['targetCurrency'],
-      exchangeRate: row.exchange_rate,
-      kind: row.kind,
-      recurrence: row.recurrence,
-      description: row.description,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  }
-
-  private toTransactionEntity(
-    row: TransactionRow,
-    dek: Buffer,
-  ): BudgetLineCheckedTransaction {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      transactionDate: decrypted.transaction_date,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
-  }
-
-  private async toInsertRow(
+  private toInsertRow(
     input: BudgetLineCreateInput,
-    user: AuthenticatedUser,
-  ): Promise<BudgetLineInsert> {
-    const { amount: encryptedAmount } = await this.encryption.prepareAmountData(
-      input.amount,
-      user.id,
-      user.clientKey,
-    );
-
-    const encryptedOriginalAmount = await this.encryption.encryptOptionalAmount(
-      input.originalAmount,
-      user.id,
-      user.clientKey,
-    );
-
+    dek: Buffer,
+  ): BudgetLineInsert {
     return {
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
@@ -1021,88 +728,38 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
       // le pose depuis la ligne d'objectif qu'il lit déjà pour valider le tenant.
       source_savings_goal_id: input.sourceSavingsGoalId ?? null,
       name: input.name,
-      amount: encryptedAmount,
-      original_amount: encryptedOriginalAmount,
-      ...mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: input.originalCurrency,
-          targetCurrency: input.targetCurrency,
-          exchangeRate: input.exchangeRate,
-        },
-        { userId: user.id },
-      ),
       kind: input.kind,
       recurrence: input.recurrence,
       is_manually_adjusted: input.isManuallyAdjusted ?? false,
       checked_at: input.checkedAt ?? null,
+      ...encryptMoneyColumns(
+        this.encryption,
+        { amount: input.amount, ...fxOrNull(input) },
+        dek,
+      ),
     };
   }
 
-  private async toUpdateRow(
+  private toUpdateRow(
     patch: BudgetLineUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<BudgetLineUpdate> {
-    const updateData: BudgetLineUpdate = this.buildScalarUpdates(patch);
-
-    if (patch.amount !== undefined) {
-      const { amount } = await this.encryption.prepareAmountData(
-        patch.amount,
-        user.id,
-        user.clientKey,
-      );
-      updateData.amount = amount;
+    dek: Buffer,
+  ): BudgetLineUpdate {
+    const row: BudgetLineUpdate = {
+      ...definedOnly({
+        name: patch.name,
+        kind: patch.kind,
+        recurrence: patch.recurrence,
+        template_line_id: patch.templateLineId,
+        savings_goal_id: patch.savingsGoalId,
+        asset_id: patch.assetId,
+        account_id: patch.accountId,
+        is_manually_adjusted: patch.isManuallyAdjusted,
+      }),
+      ...encryptMoneyColumns(this.encryption, patch, dek),
+    };
+    if (Object.keys(row).length || patch.tagIds !== undefined) {
+      row.updated_at = new Date().toISOString();
     }
-
-    if (patch.originalAmount !== undefined) {
-      updateData.original_amount = await this.encryption.encryptOptionalAmount(
-        patch.originalAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    Object.assign(
-      updateData,
-      mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        },
-        { userId: user.id },
-      ),
-    );
-
-    if (Object.keys(updateData).length || patch.tagIds !== undefined) {
-      updateData.updated_at = new Date().toISOString();
-    }
-    return updateData;
-  }
-
-  private buildScalarUpdates(patch: BudgetLineUpdatePatch): BudgetLineUpdate {
-    const updateData: BudgetLineUpdate = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.kind !== undefined) updateData.kind = patch.kind;
-    if (patch.recurrence !== undefined)
-      updateData.recurrence = patch.recurrence;
-    if (patch.templateLineId !== undefined) {
-      updateData.template_line_id = patch.templateLineId;
-    }
-    if (patch.savingsGoalId !== undefined) {
-      updateData.savings_goal_id = patch.savingsGoalId;
-    }
-    if (patch.assetId !== undefined) {
-      updateData.asset_id = patch.assetId;
-    }
-    if (patch.accountId !== undefined) {
-      updateData.account_id = patch.accountId;
-    }
-    if (patch.isManuallyAdjusted !== undefined) {
-      updateData.is_manually_adjusted = patch.isManuallyAdjusted;
-    }
-    if (patch.checkedAt !== undefined) {
-      updateData.checked_at = patch.checkedAt;
-    }
-    return updateData;
+    return row;
   }
 }

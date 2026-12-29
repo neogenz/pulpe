@@ -1,16 +1,6 @@
--- Security regression test (PUL-272): apply_template_line_operations must reject
--- cross-user budget injection (IDOR). The function is SECURITY DEFINER so it
--- bypasses RLS; its only authorization check is template ownership. An
--- authenticated attacker who owns their own template must NOT be able to write
--- budget_line rows into another user's budget by passing the victim's budget_id
--- in budget_ids.
---
--- TDD: against the pre-fix function this test FAILS — the ghost line is injected
--- into the victim's budget and no exception is raised. After the
--- 20260610120000_secure_apply_template_line_operations hardening migration it
--- PASSES: the function raises 'Budget access denied' (P0001) and writes nothing.
---
--- Wraps in a transaction and rolls back at the end so DB state is unaffected.
+-- Owning a template must not let a user write into someone else's budget
+-- by naming its id in `p_budget_ids`. Run as the table owner, so nothing but the
+-- function's own check stands in the way.
 
 BEGIN;
 
@@ -67,10 +57,10 @@ BEGIN
   -- for the victim (silent corruption).
   v_caught := false;
   BEGIN
-    PERFORM public.apply_template_line_operations(
-      template_id := v_attacker_template_id,
-      budget_ids := ARRAY[v_victim_budget_id]::uuid[],
-      created_lines := jsonb_build_array(
+    PERFORM public.apply_template_line_operations_with_tags(
+      p_template_id := v_attacker_template_id,
+      p_budget_ids := ARRAY[v_victim_budget_id]::uuid[],
+      p_created_lines := jsonb_build_array(
         jsonb_build_object(
           'id', v_ghost_line_id,
           'name', 'GHOST',
@@ -106,10 +96,10 @@ BEGIN
   -- the attacker's own budget.
   v_caught := false;
   BEGIN
-    PERFORM public.apply_template_line_operations(
-      template_id := v_attacker_template_id,
-      budget_ids := ARRAY[v_attacker_budget_id, v_victim_budget_id]::uuid[],
-      created_lines := jsonb_build_array(
+    PERFORM public.apply_template_line_operations_with_tags(
+      p_template_id := v_attacker_template_id,
+      p_budget_ids := ARRAY[v_attacker_budget_id, v_victim_budget_id]::uuid[],
+      p_created_lines := jsonb_build_array(
         jsonb_build_object(
           'id', v_mixed_line_id,
           'name', 'GHOST_MIXED',
@@ -136,10 +126,10 @@ BEGIN
   END IF;
 
   -- ---------- NOMINAL: attacker propagating to their OWN budget still works ----------
-  PERFORM public.apply_template_line_operations(
-    template_id := v_attacker_template_id,
-    budget_ids := ARRAY[v_attacker_budget_id]::uuid[],
-    created_lines := jsonb_build_array(
+  PERFORM public.apply_template_line_operations_with_tags(
+    p_template_id := v_attacker_template_id,
+    p_budget_ids := ARRAY[v_attacker_budget_id]::uuid[],
+    p_created_lines := jsonb_build_array(
       jsonb_build_object(
         'id', v_nominal_line_id,
         'name', 'Legit Line',

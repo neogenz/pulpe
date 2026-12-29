@@ -16,8 +16,7 @@ import { DestroyRef, inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { PAGE_RELOAD } from '@core/page-reload';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -25,7 +24,7 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { StorageService } from '@core/storage/storage.service';
 import { UserSettingsStore } from '@core/user-settings';
 
-export const PAGE_RELOAD_COOLDOWN_MS = 60 * 1000;
+const PAGE_RELOAD_COOLDOWN_MS = 60 * 1000;
 
 /** Authenticated routes whose server-derived state may go stale on resume. */
 const ROUTES_REFRESHED_ON_RESUME = [
@@ -48,18 +47,15 @@ type ResumeTriggerReason =
 @Service()
 export class ResumeRefreshService {
   readonly #document = inject(DOCUMENT);
-  readonly #destroyRef = inject(DestroyRef);
   readonly #router = inject(Router);
   readonly #authStore = inject(AuthStore);
   readonly #authSession = inject(AuthSessionService);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
   readonly #reload = inject(PAGE_RELOAD);
   readonly #storage = inject(StorageService);
 
-  #isInitialized = false;
   #isRefreshInFlight = false;
 
   readonly #onPageShow = (event: PageTransitionEvent): void => {
@@ -85,16 +81,12 @@ export class ResumeRefreshService {
     }
   };
 
-  initialize(): void {
-    if (this.#isInitialized) return;
-    this.#isInitialized = true;
-
+  constructor() {
     const win = this.#document.defaultView!;
     win.addEventListener('pageshow', this.#onPageShow);
-
-    this.#destroyRef.onDestroy(() => {
-      win.removeEventListener('pageshow', this.#onPageShow);
-    });
+    inject(DestroyRef).onDestroy(() =>
+      win.removeEventListener('pageshow', this.#onPageShow),
+    );
   }
 
   /**
@@ -144,9 +136,8 @@ export class ResumeRefreshService {
         return;
       }
 
-      this.#budgetApi.cache.invalidate(['budget']);
-      this.#budgetTemplatesApi.cache.invalidate(['templates']);
-      // Eager refetch rather than an invalidation like the two above: settings
+      this.#cache.written();
+      // Eager refetch rather than an invalidation like the one above: settings
       // are already painted on resume, so stale currency and pay-day formatting
       // would stay on screen until the next read.
       this.#userSettingsStore.reload();
@@ -181,18 +172,13 @@ export class ResumeRefreshService {
   // Per-tab cooldown via sessionStorage — fresh tab = no cooldown (correct for new sessions).
   #shouldReload(): boolean {
     const lastReload = Number(
-      this.#storage.getString(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN, 'session') ??
-        0,
+      this.#storage.get(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN) ?? 0,
     );
     if (!Number.isFinite(lastReload) || lastReload <= 0) return true;
     return Date.now() - lastReload >= PAGE_RELOAD_COOLDOWN_MS;
   }
 
   #markReload(): void {
-    this.#storage.setString(
-      STORAGE_KEYS.PAGE_RELOAD_COOLDOWN,
-      String(Date.now()),
-      'session',
-    );
+    this.#storage.set(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN, String(Date.now()));
   }
 }

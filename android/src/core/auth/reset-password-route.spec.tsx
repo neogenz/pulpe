@@ -2,11 +2,9 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 
 import ResetPasswordScreen from "@/app/reset-password";
-import {
-  beginPasswordRecovery,
-  updatePassword,
-} from "@/core/auth/password-recovery";
+import { beginPasswordRecovery } from "@/core/auth/password-recovery";
 import { endRecoverySession } from "@/core/auth/session-store";
+import { updatePassword } from "@/core/auth/supabase";
 
 const mockBackHandlers: Parameters<typeof BackHandler.addEventListener>[1][] =
   [];
@@ -24,21 +22,15 @@ jest.mock("expo-linking", () => ({
 jest.mock("@/core/auth/password-recovery", () => ({
   beginPasswordRecovery: jest.fn(),
   parseRecoveryTokens: jest.fn(() => ({ accessToken: "a", refreshToken: "b" })),
-  updatePassword: jest.fn(),
 }));
+jest.mock("@/core/auth/supabase", () => ({ updatePassword: jest.fn() }));
 jest.mock("@/core/auth/session-store", () => ({
   endRecoverySession: jest.fn(),
   useSessionStore: (selector: (state: { status: string }) => unknown) =>
     selector({ status: mockStatus }),
 }));
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/ui/keyboard-inset", () => ({ useKeyboardHeight: () => 0 }));
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: jest.requireActual("react-native").View,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
 
 const mockedBeginRecovery = jest.mocked(beginPasswordRecovery);
 const mockedUpdatePassword = jest.mocked(updatePassword);

@@ -3,6 +3,7 @@ import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
 import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
+import { setLocale } from "@/core/i18n/locale-store";
 import {
   COMPTE_COURANT,
   DUPONT,
@@ -35,15 +36,7 @@ jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
     createElement(View, { testID: `icon-${name}` });
 });
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 const t = (key: string, options?: Record<string, unknown>) =>
   jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);
@@ -72,7 +65,7 @@ describe("the verdict of the impact block", () => {
     // The same amount to the centime, whatever the float sums leave.
     ["neutral", 0.1 + 0.2, 0.3, "trending-neutral"],
   ] as const)(
-    "PUL-409 shows the web's trend icon for a %s move",
+    "shows the web's trend icon for a %s move",
     async (tone, before, after, icon) => {
       const view = await render(
         <PaperProvider>
@@ -91,7 +84,7 @@ describe("the verdict of the impact block", () => {
     },
   );
 
-  it("PUL-409 keeps the sentence and the old figure plain, and reads before then after", async () => {
+  it("keeps the sentence and the old figure plain, and reads before then after", async () => {
     const view = await render(
       <PaperProvider>
         <ImpactBlock
@@ -121,7 +114,7 @@ describe("the verdict of the impact block", () => {
   const sizeOf = (element: { props: { style?: unknown } }) =>
     StyleSheet.flatten(element.props.style as TextStyle).fontSize;
 
-  it("PUL-409 keeps the figures small under a sentence that states the move", async () => {
+  it("keeps the figures small under a sentence that states the move", async () => {
     const view = await render(
       <PaperProvider>
         <ImpactBlock
@@ -139,7 +132,7 @@ describe("the verdict of the impact block", () => {
     );
   });
 
-  it("PUL-409 keeps the figures at the title's size under a title that only names them", async () => {
+  it("keeps the figures at the title's size under a title that only names them", async () => {
     const view = await render(
       <PaperProvider>
         <ImpactBlock
@@ -161,7 +154,7 @@ describe("the verdict of the impact block", () => {
 });
 
 describe("the account lines of the impact block", () => {
-  it("CA26 turns ochre with a minus below zero", async () => {
+  it("turns ochre with a minus below zero", async () => {
     const view = await renderBlock([
       {
         accountId: DUPONT,
@@ -178,7 +171,7 @@ describe("the account lines of the impact block", () => {
     );
   });
 
-  it("CA26 keeps the ink plain while the account stays positive", async () => {
+  it("keeps the ink plain while the account stays positive", async () => {
     const view = await renderBlock([
       {
         accountId: DUPONT,
@@ -195,7 +188,7 @@ describe("the account lines of the impact block", () => {
     );
   });
 
-  it("CA26 reads an account in another currency in its own", async () => {
+  it("reads an account in another currency in its own", async () => {
     const view = await renderBlock([
       {
         accountId: LYON,
@@ -209,7 +202,7 @@ describe("the account lines of the impact block", () => {
     expectAccountLine(view, LYON, /^1\s000\s€$/, /^790\s€$/, /^−210\s€$/);
   });
 
-  it("CA26 says what is left owed on a debt", async () => {
+  it("says what is left owed on a debt", async () => {
     const view = await renderBlock([
       {
         accountId: COMPTE_COURANT,
@@ -224,7 +217,7 @@ describe("the account lines of the impact block", () => {
     expectAccountLine(view, COMPTE_COURANT, "0", "300", "+300");
   });
 
-  it("CA28 is read by the screen reader as one label", async () => {
+  it("is read by the screen reader as one label", async () => {
     const view = await renderBlock([
       {
         accountId: DUPONT,
@@ -242,7 +235,7 @@ describe("the account lines of the impact block", () => {
     ).toBe(true);
   });
 
-  it("PUL-396: renders eyebrow and separatedNote visually and inside accessibilityLabel", async () => {
+  it("renders eyebrow and separatedNote visually and inside accessibilityLabel", async () => {
     const view = await render(
       <PaperProvider>
         <ImpactBlock
@@ -269,7 +262,7 @@ describe("the account lines of the impact block", () => {
   });
 });
 
-describe("the account part of the block (PUL-409)", () => {
+describe("the account part of the block", () => {
   const line = {
     accountId: DUPONT,
     label: "Chantier Dupont",
@@ -374,7 +367,7 @@ describe("the account part of the block (PUL-409)", () => {
   });
 });
 
-describe("the account lines of a transfer (PUL-393 CA10)", () => {
+describe("the account lines of a transfer", () => {
   it("says which entry already holds the transfer, without a figure", async () => {
     const view = await renderBlock([
       {
@@ -433,8 +426,8 @@ describe("the account lines of a transfer (PUL-393 CA10)", () => {
   });
 });
 
-describe("deleting « Carreleur » once pointed (CA29)", () => {
-  it("CA29 gives Chantier Dupont back its 3 000 and leaves the disponible alone", () => {
+describe("deleting « Carreleur » once pointed", () => {
+  it("gives Chantier Dupont back its 3 000 and leaves the disponible alone", () => {
     const carreleur = {
       id: "carreleur",
       name: "Carreleur",
@@ -474,12 +467,7 @@ describe("deleting « Carreleur » once pointed (CA29)", () => {
   });
 });
 
-describe("the optional secondary choice of the confirmation sheet (PUL-390)", () => {
-  jest.mock("react-native-safe-area-context", () => ({
-    ...jest.requireActual("react-native-safe-area-context"),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-  }));
-
+describe("the optional secondary choice of the confirmation sheet", () => {
   async function renderSheet(
     secondary: { secondaryLabel?: string; onSecondary?: () => void } = {},
   ) {

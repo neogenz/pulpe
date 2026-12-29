@@ -27,7 +27,6 @@ struct PreferencesUITestHarness: View {
     @State private var userSettingsStore: UserSettingsStore
     @State private var currentMonthStore = CurrentMonthStore()
     @State private var budgetListStore = BudgetListStore()
-    @State private var dashboardStore = DashboardStore()
     @State private var tagStore = TagStore()
     @State private var assetStore = AssetStore()
     @State private var featureFlagsStore = FeatureFlagsStore()
@@ -65,7 +64,6 @@ struct PreferencesUITestHarness: View {
         .environment(userSettingsStore)
         .environment(currentMonthStore)
         .environment(budgetListStore)
-        .environment(dashboardStore)
         .environment(tagStore)
         .environment(assetStore)
         .environment(featureFlagsStore)

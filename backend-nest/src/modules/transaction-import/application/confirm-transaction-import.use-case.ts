@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
   TransactionImportDecision,
   TransactionImportResult,
@@ -6,23 +6,15 @@ import type {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  TRANSACTION_IMPORT_REPOSITORY,
-  type TransactionImportRepositoryPort,
-} from '../domain/ports/transaction-import-repository.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { PlannedImport } from '../domain/transaction-import.entity';
 import { planImport } from '../domain/transaction-import.matching';
-import { TransactionImportAnalyzer } from './transaction-import-analyzer';
+import { PreviewTransactionImportUseCase } from './preview-transaction-import.use-case';
 
 /**
  * Creates the file's new operations as Réels — all of them or none. Those the
@@ -35,15 +27,11 @@ import { TransactionImportAnalyzer } from './transaction-import-analyzer';
 @Injectable()
 export class ConfirmTransactionImportUseCase {
   constructor(
-    private readonly analyzer: TransactionImportAnalyzer,
-    @Inject(TRANSACTION_IMPORT_REPOSITORY)
-    private readonly repo: TransactionImportRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(ConfirmTransactionImportUseCase.name)
+    private readonly previewImport: PreviewTransactionImportUseCase,
+    private readonly repo: SupabaseTransactionImportRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly userRepo: SupabaseUserRepository,
+    @InjectPinoLogger(ConfirmTransactionImportUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -53,9 +41,10 @@ export class ConfirmTransactionImportUseCase {
     decisions: readonly TransactionImportDecision[],
     user: AuthenticatedUser,
   ): Promise<TransactionImportResult> {
-    const { preview, candidates, lines } = await this.analyzer.analyze(
+    const { preview, candidates } = await this.previewImport.execute(
       content,
       budgetId,
+      user,
     );
 
     if (preview.errors.length > 0) {
@@ -64,7 +53,6 @@ export class ConfirmTransactionImportUseCase {
         { errorCount: preview.errors.length },
         {
           operation: 'transactionImport.confirm',
-          userId: user.id,
           budgetId,
           errorCodes: [...new Set(preview.errors.map((error) => error.code))],
         },
@@ -74,7 +62,7 @@ export class ConfirmTransactionImportUseCase {
     const plan = planImport({
       candidates,
       decisions,
-      lines,
+      lines: preview.budgetLines,
       checkedAt: new Date().toISOString(),
     });
     if ('problem' in plan) {
@@ -83,7 +71,6 @@ export class ConfirmTransactionImportUseCase {
         { reason: `${plan.problem} at operation ${plan.position}` },
         {
           operation: 'transactionImport.confirm.planImport',
-          userId: user.id,
           budgetId,
           problem: plan.problem,
         },
@@ -100,26 +87,16 @@ export class ConfirmTransactionImportUseCase {
     }
 
     await this.insertAll(budgetId, planned);
-    // Before the recalculation: if it fails, no cached list may hide the rows.
-    await this.cacheService.invalidateForUser(user.id);
-
-    try {
-      await this.budgetRecalculation.recalculate(budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.confirm.recalcAfterInsert',
-          severity: 'critical',
-          partialFailure: true,
-          userId: user.id,
-          budgetId,
-          createdCount: planned.length,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED,
+      {
+        operation: 'transactionImport.confirm.recalcAfterInsert',
+        budgetId,
+        createdCount: planned.length,
+      },
+    );
 
     this.logger.info(
       {
@@ -137,7 +114,7 @@ export class ConfirmTransactionImportUseCase {
     return { createdCount: planned.length, attachedCount, skippedCount };
   }
 
-  /** CA32: a bank import never names an account, free Réels take the default. */
+  /** A bank import never names an account, free Réels take the default. */
   private async insertAll(
     budgetId: string,
     planned: readonly PlannedImport[],

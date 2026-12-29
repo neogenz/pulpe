@@ -11,10 +11,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
       params === undefined ? key : `${key}:${JSON.stringify(params)}`,
   }),
 }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticSelection: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 jest.mock("@/core/ui/amount-field", () => {
   const { Text } = jest.requireActual("react-native");
   return {
@@ -100,6 +96,7 @@ function planMonth(month: number, year: number): SavingsGoalPlanMonth {
     confirmedAmount: 0,
     plannedCumulative: 0,
     confirmedCumulative: 0,
+    projectedCumulative: 0,
     lines: [],
   };
 }

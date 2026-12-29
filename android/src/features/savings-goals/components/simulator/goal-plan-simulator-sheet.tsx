@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import {
   currentPlanMovement,
   getBudgetPeriodForDate,
+  parseIsoDateLocal,
   periodIndex,
 } from "pulpe-shared";
 import { Text, useTheme } from "react-native-paper";
@@ -29,7 +30,6 @@ import {
   LEGEND_LABEL,
   SHEET_VERDICT,
   SPACING,
-  TABULAR_DIGITS,
 } from "@/core/ui/theme";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
@@ -37,7 +37,6 @@ import {
   elidedKey,
   formatMonthLabel,
   formatMonthName,
-  parseIsoDate,
 } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 
@@ -117,7 +116,7 @@ export function GoalPlanSimulatorSheet({
     progress.targetDate === null
       ? null
       : getBudgetPeriodForDate(
-          parseIsoDate(progress.targetDate),
+          parseIsoDateLocal(progress.targetDate),
           payDayOfMonth,
         );
   const isEarly =
@@ -291,7 +290,7 @@ export function GoalPlanSimulatorSheet({
                 <Text variant="titleLarge">{t("goals.simulator.varied")}</Text>
               ) : (
                 <View style={styles.figure}>
-                  <Text style={[BRAND_TYPE.paceFigure, TABULAR_DIGITS]}>
+                  <Text style={BRAND_TYPE.paceFigure}>
                     {formatAmount(uniform, currency)}
                   </Text>
                   <Text
@@ -446,7 +445,7 @@ function MonthRow({
           `goals.simulator.${month.isLocked ? "alreadyClosed" : "notEditable"}`,
         )}
         trailing={
-          <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+          <Text style={BRAND_TYPE.rowAmount}>
             {formatAmount(month.simulatedAmount, currency)}
           </Text>
         }

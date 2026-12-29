@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { createPinoLoggerConfig } from '../app.module';
+import { sanitizeLogValue } from '../common/utils/log-anonymization';
 import { ResponseLoggerMiddleware } from '../common/middleware/response-logger.middleware';
 
 // Mock helpers
@@ -185,15 +186,6 @@ describe('Sensitive Data Redaction Test', () => {
           remaining: 'FINANCIAL_VALUE_SENTINEL',
           visible: 'yes',
         },
-        body: {
-          nested: [
-            {
-              recoveryKey: 'RECOVERY_SENTINEL',
-              targetAmount: 'FINANCIAL_VALUE_SENTINEL',
-            },
-          ],
-          visible: 'yes',
-        },
       } as any);
       const output = JSON.stringify(serialized);
 
@@ -201,9 +193,20 @@ describe('Sensitive Data Redaction Test', () => {
       expect(output).not.toContain('HEADER_SENTINEL');
       expect(output).not.toContain('CLIENT_KEY_SENTINEL');
       expect(output).not.toContain('QUERY_SENTINEL');
-      expect(output).not.toContain('RECOVERY_SENTINEL');
       expect(output).not.toContain('FINANCIAL_VALUE_SENTINEL');
       expect(output).toContain('yes');
+    });
+
+    it('masks secrets and amounts deep inside a logged body', () => {
+      expect(
+        sanitizeLogValue({
+          nested: [{ recoveryKey: 'word word', targetAmount: 1200 }],
+          visible: 'yes',
+        }),
+      ).toEqual({
+        nested: [{ recoveryKey: '[REDACTED]', targetAmount: '[REDACTED]' }],
+        visible: 'yes',
+      });
     });
 
     it('uses the standard serializer for either production signal', () => {
@@ -247,11 +250,7 @@ describe('Sensitive Data Redaction Test', () => {
         config.pinoHttp.customSuccessMessage(request, response, 12),
       ).not.toContain('QUERY_SENTINEL');
       expect(
-        config.pinoHttp.customErrorMessage(
-          request,
-          response,
-          new Error('failed'),
-        ),
+        config.pinoHttp.customErrorMessage(request, response),
       ).not.toContain('QUERY_SENTINEL');
     });
 
@@ -272,7 +271,6 @@ describe('Sensitive Data Redaction Test', () => {
           message: config.pinoHttp.customErrorMessage(
             { method: 'GET', url: `/api/test?q=${sentinel}` } as any,
             { statusCode: 500 } as any,
-            error,
           ),
         };
         const output = JSON.stringify(serialized);
@@ -283,7 +281,8 @@ describe('Sensitive Data Redaction Test', () => {
       }
     });
 
-    it('captures the real Express json-to-send chain once as a sanitized object', async () => {
+    /** An Express app whose answers go through the detailed logger of the preview, and what it logged. */
+    const loggedApp = () => {
       const responseLogs: Array<{
         response: { statusCode: number; body: unknown };
       }> = [];
@@ -305,6 +304,11 @@ describe('Sensitive Data Redaction Test', () => {
       app.use((req: Request, res: Response, next: NextFunction) =>
         middleware.use(req, res, next),
       );
+      return { app, responseLogs };
+    };
+
+    it('captures the real Express json-to-send chain once as a sanitized object', async () => {
+      const { app, responseLogs } = loggedApp();
       app.get('/response', (_req: Request, res: Response) => {
         res.json({
           visible: 'yes',
@@ -331,27 +335,7 @@ describe('Sensitive Data Redaction Test', () => {
     });
 
     it('captures a direct Express send without changing status or payload', async () => {
-      const responseLogs: Array<{
-        response: { statusCode: number; body: unknown };
-      }> = [];
-      const logger = {
-        debug: (entry: (typeof responseLogs)[number]) =>
-          responseLogs.push(entry),
-      };
-      const middleware = new ResponseLoggerMiddleware(
-        {
-          get: (key: string) =>
-            ({
-              NODE_ENV: 'preview',
-              DEBUG_HTTP_FULL: 'true',
-            })[key],
-        } as ConfigService,
-        logger as any,
-      );
-      const app = new ExpressAdapter().getInstance() as Express;
-      app.use((req: Request, res: Response, next: NextFunction) =>
-        middleware.use(req, res, next),
-      );
+      const { app, responseLogs } = loggedApp();
       app.get('/response', (_req: Request, res: Response) => {
         res.status(202).send('diagnostic visible');
       });
@@ -414,11 +398,8 @@ describe('Sensitive Data Redaction Test', () => {
     });
 
     it('should omit the request body entirely outside development', () => {
-      // The denylist below covers only password/token/secret/authorization/auth.
-      // Vault key material (clientKey, oldClientKey, newClientKey, recoveryKey)
-      // and financial amounts are NOT covered, and pino's `req.body.*` redact
-      // paths do not reach this hand-built log object. Production must
-      // therefore carry no body at all rather than a partially-redacted one.
+      // Bodies are masked from a list of field names, which a new field can
+      // miss: production must carry no body at all.
       process.env.NODE_ENV = 'production';
       const request = createMockRequest({
         body: { clientKey: 'ab'.repeat(32), recoveryKey: 'RECOVERY-KEY' },
@@ -650,55 +631,6 @@ describe('Sensitive Data Redaction Test', () => {
       expect(logContext.requestBody.token).toBe('[REDACTED]');
       expect(logContext.requestBody.Password).toBe('[REDACTED]');
       expect(logContext.requestBody.TOKEN).toBe('[REDACTED]');
-    });
-  });
-
-  describe('Configuration Verification', () => {
-    it('should verify redaction is properly configured in development and production', () => {
-      // Test development environment
-      process.env.NODE_ENV = 'development';
-      const _configService = new ConfigService();
-
-      // In a real scenario, we would verify the pino configuration
-      // For now, we document that redaction should work in both environments
-      expect(process.env.NODE_ENV).toBe('development');
-
-      // Test production environment
-      process.env.NODE_ENV = 'production';
-      expect(process.env.NODE_ENV).toBe('production');
-
-      // Reset to original state
-      delete process.env.NODE_ENV;
-    });
-
-    it('should list all sensitive fields that are configured for redaction', () => {
-      const expectedSensitiveFields = [
-        'password',
-        'token',
-        'secret',
-        'authorization',
-        'auth',
-      ];
-
-      // These are the fields that the GlobalExceptionFilter should redact
-      expectedSensitiveFields.forEach((field) => {
-        expect(typeof field).toBe('string');
-        expect(field.length).toBeGreaterThan(0);
-      });
-
-      // Document that HTTP-level redaction is configured in app.module.ts
-      const httpRedactionPaths = [
-        'req.headers.authorization',
-        'req.headers.cookie',
-        'req.body.password',
-        'req.body.token',
-        'res.headers["set-cookie"]',
-      ];
-
-      httpRedactionPaths.forEach((path) => {
-        expect(typeof path).toBe('string');
-        expect(path.length).toBeGreaterThan(0);
-      });
     });
   });
 });

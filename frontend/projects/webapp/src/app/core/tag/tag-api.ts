@@ -1,19 +1,14 @@
 import { inject, Service } from '@angular/core';
-import { type Observable } from 'rxjs';
 import {
   type TagCreate,
-  type TagDeleteResponse,
   type TagHistoryQuery,
-  type TagHistoryResponse,
-  type TagListResponse,
-  type TagResponse,
   type TagUpdate,
   tagCreateSchema,
-  tagDeleteResponseSchema,
   tagHistoryResponseSchema,
   tagListResponseSchema,
   tagResponseSchema,
   tagUpdateSchema,
+  deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
 import { DataCache } from 'ngx-ziflux';
@@ -27,18 +22,11 @@ export class TagApi {
     expireTime: 600_000,
   });
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
-  getAll$(): Observable<TagListResponse> {
+  getAll$() {
     return this.#api.get$('/tags', tagListResponseSchema);
   }
 
-  getHistory$(
-    tagId: string,
-    query: TagHistoryQuery,
-  ): Observable<TagHistoryResponse> {
+  getHistory$(tagId: string, query: TagHistoryQuery) {
     const search = new URLSearchParams({
       months: String(query.months),
       endMonth: String(query.endMonth),
@@ -50,11 +38,11 @@ export class TagApi {
     );
   }
 
-  create$(tag: TagCreate): Observable<TagResponse> {
+  create$(tag: TagCreate) {
     return this.#api.post$('/tags', tag, tagResponseSchema, tagCreateSchema);
   }
 
-  update$(id: string, tag: TagUpdate): Observable<TagResponse> {
+  update$(id: string, tag: TagUpdate) {
     return this.#api.patch$(
       `/tags/${encodeURIComponent(id)}`,
       tag,
@@ -63,10 +51,10 @@ export class TagApi {
     );
   }
 
-  delete$(id: string): Observable<TagDeleteResponse> {
+  delete$(id: string) {
     return this.#api.delete$(
       `/tags/${encodeURIComponent(id)}`,
-      tagDeleteResponseSchema,
+      deleteResponseSchema,
     );
   }
 }

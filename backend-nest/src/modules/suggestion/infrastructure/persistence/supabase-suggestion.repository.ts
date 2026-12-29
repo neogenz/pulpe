@@ -1,17 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import type {
-  NewSuggestion,
-  SuggestionRepositoryPort,
-} from '../../domain/ports/suggestion-repository.port';
+import type { NewSuggestion } from '../../domain/suggestion.entity';
 
 // Clients may only insert their own rows: counting and writing the ticket
 // number go through the service role.
 @Injectable()
-export class SupabaseSuggestionRepository implements SuggestionRepositoryPort {
+export class SupabaseSuggestionRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
@@ -31,12 +28,9 @@ export class SupabaseSuggestionRepository implements SuggestionRepositoryPort {
       });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED,
-        undefined,
-        { userId: suggestion.userId, operation: 'suggestion.insert' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED, error, {
+        operation: 'suggestion.insert',
+      });
     }
   }
 
@@ -49,12 +43,9 @@ export class SupabaseSuggestionRepository implements SuggestionRepositoryPort {
       .gte('created_at', since.toISOString());
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED,
-        undefined,
-        { userId, operation: 'suggestion.count' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED, error, {
+        operation: 'suggestion.count',
+      });
     }
     return count ?? 0;
   }

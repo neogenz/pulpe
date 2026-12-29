@@ -1,70 +1,42 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { SearchTransactionsUseCase } from './search-transactions.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import {
+  createMockPinoLogger,
+  createMockAuthenticatedUser,
+} from '@/test/test-mocks';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
+
+function build() {
+  const mockRepo = {
+    searchTransactions: mock().mockResolvedValue([]),
+    searchBudgetLines: mock().mockResolvedValue([]),
+  };
+  const mockLogger = createMockPinoLogger();
+  const useCase = new SearchTransactionsUseCase(
+    mockRepo as unknown as SupabaseTransactionRepository,
+    mockLogger,
+  );
+  const executeQuery = (query: string) =>
+    useCase.execute({ q: query }, mockUser);
+  const transactionPattern = () =>
+    mockRepo.searchTransactions.mock.calls[0][0].searchPattern;
+  return { mockRepo, mockLogger, useCase, executeQuery, transactionPattern };
+}
 
 describe('SearchTransactionsUseCase', () => {
-  let useCase: SearchTransactionsUseCase;
-  let mockRepo: {
-    fetchTransactionsByPattern: ReturnType<typeof jest.fn>;
-    fetchBudgetLinesByPattern: ReturnType<typeof jest.fn>;
-    fetchBudgetIdsByYears: ReturnType<typeof jest.fn>;
-  };
-  let mockLogger: {
-    info: ReturnType<typeof jest.fn>;
-  };
-
-  beforeEach(async () => {
-    mockRepo = {
-      fetchTransactionsByPattern: jest.fn().mockResolvedValue([]),
-      fetchBudgetLinesByPattern: jest.fn().mockResolvedValue([]),
-      fetchBudgetIdsByYears: jest.fn().mockResolvedValue([]),
-    };
-    mockLogger = {
-      info: jest.fn(),
-    };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        SearchTransactionsUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        {
-          provide: `INFO_LOGGER:${SearchTransactionsUseCase.name}`,
-          useValue: {
-            error: () => {},
-            warn: () => {},
-            info: mockLogger.info,
-            debug: () => {},
-            trace: () => {},
-          },
-        },
-      ],
-    }).compile();
-
-    useCase = module.get(SearchTransactionsUseCase);
-  });
-
   describe('literal standalone PostgREST search pattern', () => {
-    const executeQuery = (query: string) =>
-      useCase.execute({ q: query }, mockUser);
-    const transactionPattern = () =>
-      mockRepo.fetchTransactionsByPattern.mock.calls[0][0].searchPattern;
-
     it('should use PostgreSQL literal mode without the obsolete .or() quotes', async () => {
+      const { executeQuery, transactionPattern } = build();
+
       await executeQuery('Restaurant');
       expect(transactionPattern()).toBe('***=Restaurant');
     });
 
     it('keeps punctuation, quotes, backslashes, wildcards and regex directives literal', async () => {
+      const { mockRepo, executeQuery } = build();
+
       const queries = [
         'a, b.c: d (e)',
         'a\\b',
@@ -78,27 +50,31 @@ describe('SearchTransactionsUseCase', () => {
         await expect(executeQuery(q)).resolves.toEqual([]);
       }
       expect(
-        mockRepo.fetchTransactionsByPattern.mock.calls.map(
+        mockRepo.searchTransactions.mock.calls.map(
           ([criteria]) => criteria.searchPattern,
         ),
       ).toEqual(queries.map((q) => `***=${q}`));
     });
 
     it('should pass identical pattern to both transaction and budget-line repo calls', async () => {
+      const { mockRepo, executeQuery } = build();
+
       await executeQuery('hello, world');
 
       const txPattern =
-        mockRepo.fetchTransactionsByPattern.mock.calls[0][0].searchPattern;
+        mockRepo.searchTransactions.mock.calls[0][0].searchPattern;
       const blPattern =
-        mockRepo.fetchBudgetLinesByPattern.mock.calls[0][0].searchPattern;
+        mockRepo.searchBudgetLines.mock.calls[0][0].searchPattern;
       expect(txPattern).toBe(blPattern);
     });
   });
 
   describe('tag ids', () => {
     it('should carry the tag ids of each transaction and budget line into its result', async () => {
+      const { mockRepo, useCase } = build();
+
       const budget = { description: 'Janvier', year: 2026, month: 1 };
-      mockRepo.fetchTransactionsByPattern.mockResolvedValue([
+      mockRepo.searchTransactions.mockResolvedValue([
         {
           id: 'transaction-1',
           name: 'Result',
@@ -110,7 +86,7 @@ describe('SearchTransactionsUseCase', () => {
           tagIds: ['tag-1', 'tag-2'],
         },
       ]);
-      mockRepo.fetchBudgetLinesByPattern.mockResolvedValue([
+      mockRepo.searchBudgetLines.mockResolvedValue([
         {
           id: 'line-1',
           name: 'Result',
@@ -135,37 +111,33 @@ describe('SearchTransactionsUseCase', () => {
   });
 
   describe('filter criteria', () => {
-    it('should scope text and tag filters to budgets from selected years', async () => {
-      mockRepo.fetchBudgetIdsByYears.mockResolvedValue([
-        'budget-1',
-        'budget-2',
-      ]);
+    it('should scope text and tag filters to the selected years', async () => {
+      const { mockRepo, useCase } = build();
 
       await useCase.execute(
         { q: 'Courses', years: [2025, 2026], tagIds: ['tag-1'] },
         mockUser,
       );
 
-      expect(mockRepo.fetchBudgetIdsByYears).toHaveBeenCalledWith(
-        mockUser.id,
-        [2025, 2026],
-      );
-      expect(mockRepo.fetchTransactionsByPattern).toHaveBeenCalledWith({
+      const criteria = {
         userId: mockUser.id,
         searchPattern: '***=Courses',
-        budgetIds: ['budget-1', 'budget-2'],
+        years: [2025, 2026],
         tagIds: ['tag-1'],
-      });
+      };
+      expect(mockRepo.searchTransactions).toHaveBeenCalledWith(criteria);
+      expect(mockRepo.searchBudgetLines).toHaveBeenCalledWith(criteria);
     });
 
     it('logs only aggregate diagnostics, never search, tag, or user values', async () => {
+      const { mockRepo, mockLogger, useCase } = build();
+
       const querySentinel = 'MARCHAND_ET_DETTE_SENTINEL';
       const tagSentinel = 'TAG_SENTINEL';
       const userSentinel = 'USER_SENTINEL';
       const user = { ...mockUser, id: userSentinel };
 
-      mockRepo.fetchBudgetIdsByYears.mockResolvedValue(['budget-1']);
-      mockRepo.fetchTransactionsByPattern.mockResolvedValue([
+      mockRepo.searchTransactions.mockResolvedValue([
         {
           id: 'transaction-1',
           name: 'Result',

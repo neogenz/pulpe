@@ -4,6 +4,7 @@ import {
   createBudgetLineMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
 
 test.describe('Mobile scroll behavior', () => {
   test.beforeEach(async ({ authenticatedPage: page }) => {
@@ -15,9 +16,7 @@ test.describe('Mobile scroll behavior', () => {
     await page.route('**/api/v1/budgets', (route) => {
       if (route.request().method() === 'GET') {
         route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
+          json: {
             success: true,
             data: [
               {
@@ -30,7 +29,7 @@ test.describe('Mobile scroll behavior', () => {
                 updatedAt: '2025-01-01T00:00:00Z',
               },
             ],
-          }),
+          },
         });
       } else {
         route.continue();
@@ -84,13 +83,7 @@ test.describe('Mobile scroll behavior', () => {
       ],
     });
 
-    await page.route('**/api/v1/budgets/*/details', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockResponse),
-      }),
-    );
+    await mockJson(page, '**/api/v1/budgets/*/details', mockResponse);
 
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');

@@ -1,9 +1,10 @@
 // Le séparateur de milliers est écrit en dur plutôt que dérivé d'un
 // `Intl.NumberFormat('de-CH')` : l'ICU de Node rend U+0027 (`1'200`) là où celui
-// de Chrome rend U+2019 (`1’200`). La landing est un export statique dont le
-// hero re-rend côté client après détection de la devise, donc passer par Intl
-// donnerait deux textes différents pour le même montant entre le HTML prérendu
-// et l'hydratation — et un désaccord avec l'app, qui rend U+2019 partout.
+// de Chrome rend U+2019 (`1’200`). Le hero de la
+// landing, prérendu, re-rend côté client après détection de la devise, donc
+// passer par Intl donnerait deux textes différents pour le même montant entre le
+// HTML prérendu et l'hydratation — et un désaccord avec l'app, qui rend U+2019
+// partout.
 //
 // fr-FR est cohérent entre les deux moteurs (U+202F, déjà insécable), mais il
 // est fixé ici aussi pour que les deux devises se lisent au même endroit. Les
@@ -12,10 +13,10 @@
 // de trace dans le diff.
 const CURRENCIES = {
   CHF: { group: "’", unit: "CHF" },
-  EUR: { group: " ", unit: "€" },
+  EUR: { group: "\u202f", unit: "€" },
 } as const;
 
-const NON_BREAKING_SPACE = " ";
+const NON_BREAKING_SPACE = "\u00a0";
 
 export type LandingCurrency = keyof typeof CURRENCIES;
 

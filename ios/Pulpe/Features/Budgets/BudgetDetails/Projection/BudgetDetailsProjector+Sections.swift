@@ -3,15 +3,13 @@ import Foundation
 // MARK: - Section + free-transaction builders
 
 /// Pure section/free-item builders for `BudgetDetailsProjector.project(...)`.
-/// Split out of the projector to keep every BudgetDetails file ≤350 LOC
-/// (feature architecture rule #8). All filtering/mapping stays in the
-/// projection layer — never in a view body.
+/// Split out of the projector to keep every BudgetDetails file ≤350 LOC.
+/// All filtering/mapping stays in the projection layer — never in a view body.
 extension BudgetDetailsProjector {
     static func makeSections(
         dataStore: BudgetDataStore,
         filtersStore: FiltersStore,
         syncStore: SyncStateStore,
-        searchText: String,
         consumptionByLineId: [String: BudgetFormulas.Consumption],
         free: [BudgetDetailsScreenState.FreeTransactionItem] = []
     ) -> [BudgetDetailsScreenState.Section] {
@@ -22,11 +20,7 @@ extension BudgetDetailsProjector {
             consumptionByLineId: consumptionByLineId
         )
         for section in displayed {
-            linesByKind[section.kind] = filtersStore.filteredLines(
-                section.items,
-                searchText: searchText,
-                transactions: dataStore.transactions
-            )
+            linesByKind[section.kind] = section.items
         }
         let freeByKind = Dictionary(grouping: free) { $0.transaction.kind }
         // The kind filter of the month menu hides an unplanned movement like a forecast.
@@ -83,13 +77,12 @@ extension BudgetDetailsProjector {
     static func makeFreeItems(
         dataStore: BudgetDataStore,
         filtersStore: FiltersStore,
-        syncStore: SyncStateStore,
-        searchText: String
+        syncStore: SyncStateStore
     ) -> [BudgetDetailsScreenState.FreeTransactionItem] {
         let syncing = syncStore.syncingTransactionIds
-        return filtersStore.combinedFilteredFreeTransactions(
+        return FiltersStore.applyCheckedFilter(
             dataStore.freeTransactions,
-            searchText: searchText
+            filter: filtersStore.checkedFilter
         ).map { tx in
             BudgetDetailsScreenState.FreeTransactionItem(
                 transaction: tx,

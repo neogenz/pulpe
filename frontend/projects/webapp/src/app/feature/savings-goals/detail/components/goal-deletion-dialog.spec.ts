@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -8,9 +8,10 @@ import type {
   SavingsGoalDeletionCommand,
   SavingsGoalDeletionImpact,
 } from 'pulpe-shared';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { SavingsGoalStore } from '../../services/savings-goals-store';
+import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import { UserSettingsStore } from '@core/user-settings';
 import {
   GoalDeletionDialog,
   type GoalDeletionDialogData,
@@ -109,28 +110,29 @@ describe('GoalDeletionDialog', () => {
   let component: GoalDeletionDialog;
   let impact: SavingsGoalDeletionImpact;
   const close = vi.fn();
-  const fetchDeletionImpact = vi.fn();
+  const getDeletionImpact$ = vi.fn();
+  const answer = () => of({ success: true, data: impact });
 
   async function createDialog(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [GoalDeletionDialog],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
             goalId: uuid(9),
             goalName: 'Vacances',
-            currency: 'CHF',
-            locale: 'fr-CH',
-            payDayOfMonth: 25,
           } satisfies GoalDeletionDialogData,
         },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
         {
-          provide: SavingsGoalStore,
-          useValue: { fetchDeletionImpact },
+          provide: UserSettingsStore,
+          useValue: { currency: signal('CHF'), payDayOfMonth: signal(25) },
+        },
+        {
+          provide: SavingsGoalApi,
+          useValue: { getDeletionImpact$ },
         },
       ],
     }).compileComponents();
@@ -148,7 +150,7 @@ describe('GoalDeletionDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     impact = makeImpact();
-    fetchDeletionImpact.mockResolvedValue(impact);
+    getDeletionImpact$.mockReturnValue(answer());
   });
 
   it('loads a fresh preview and defaults to deleting only the goal', async () => {
@@ -156,7 +158,7 @@ describe('GoalDeletionDialog', () => {
 
     query('goal-deletion-confirm').nativeElement.click();
 
-    expect(fetchDeletionImpact).toHaveBeenCalledWith(uuid(9));
+    expect(getDeletionImpact$).toHaveBeenCalledWith(uuid(9));
     expect(close).toHaveBeenCalledWith({
       mode: 'goal_only',
       revision: impact.revision,
@@ -210,7 +212,7 @@ describe('GoalDeletionDialog', () => {
 
   it('renders every one of 76 budgets inside the keyboard-scrollable region', async () => {
     impact = makeImpact(76);
-    fetchDeletionImpact.mockResolvedValue(impact);
+    getDeletionImpact$.mockReturnValue(answer());
 
     await createDialog();
 
@@ -224,7 +226,7 @@ describe('GoalDeletionDialog', () => {
     expect(list.nativeElement.className).toContain('overflow-y-auto');
   });
 
-  describe('withdrawals kept by every mode (PUL-329)', () => {
+  describe('withdrawals kept by every mode', () => {
     const LONG_NAME =
       'Apport pour la rénovation complète de la cuisine et de la salle de bain';
 
@@ -253,7 +255,7 @@ describe('GoalDeletionDialog', () => {
           },
         ],
       };
-      fetchDeletionImpact.mockResolvedValue(impact);
+      getDeletionImpact$.mockReturnValue(answer());
     });
 
     it('lists the preserved incomes as negative amounts with their total', async () => {
@@ -314,7 +316,7 @@ describe('GoalDeletionDialog', () => {
           transactionTotal: 0,
         },
       };
-      fetchDeletionImpact.mockResolvedValue(impact);
+      getDeletionImpact$.mockReturnValue(answer());
 
       await createDialog();
 
@@ -346,9 +348,10 @@ describe('GoalDeletionDialog', () => {
   });
 
   it('shows a retry state without enabling deletion when preview loading fails', async () => {
-    fetchDeletionImpact
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(impact);
+    const retried = new Subject<{ data: SavingsGoalDeletionImpact }>();
+    getDeletionImpact$
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(retried);
 
     await createDialog();
 
@@ -356,10 +359,17 @@ describe('GoalDeletionDialog', () => {
     expect(query('goal-deletion-confirm').nativeElement.disabled).toBe(true);
 
     query('goal-deletion-retry').nativeElement.click();
+    fixture.detectChanges();
+
+    expect(query('goal-deletion-loading')).toBeTruthy();
+    expect(query('goal-deletion-error')).toBeFalsy();
+    expect(query('goal-deletion-confirm').nativeElement.disabled).toBe(true);
+
+    retried.next({ data: impact });
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fetchDeletionImpact).toHaveBeenCalledTimes(2);
+    expect(getDeletionImpact$).toHaveBeenCalledTimes(2);
     expect(query('goal-deletion-summary')).toBeTruthy();
     expect(query('goal-deletion-confirm').nativeElement.disabled).toBe(false);
   });

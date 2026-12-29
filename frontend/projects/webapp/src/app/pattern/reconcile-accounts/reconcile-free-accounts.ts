@@ -6,7 +6,7 @@ import {
 
 /** Names and sides only: what saves typing next time, never an amount. */
 export function readFreeAccounts(storage: StorageService): FreeAccount[] {
-  return storage.get<FreeAccount[]>(STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS) ?? [];
+  return storage.get(STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS) ?? [];
 }
 
 export function saveFreeAccounts(

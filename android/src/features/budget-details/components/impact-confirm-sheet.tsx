@@ -13,9 +13,11 @@ import {
 } from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import { elidedKey } from "@/core/ui/date-format";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import {
@@ -33,7 +35,6 @@ import type {
   ImpactTone,
   MonthEffect,
 } from "../month-impact";
-import { elidesMonth } from "../month-period";
 
 /** The base currency reads bare, as the disponible does; another keeps its code. */
 export function accountFigure(
@@ -183,7 +184,7 @@ export function ImpactBlock({
         ]
           .filter((part) => part !== null)
           .join(", "),
-        // One reading, as the epic asks: the verdict, then each account.
+        // One reading: the verdict, then each account.
         ...(accounts.length > 0 && pendingLabel !== undefined
           ? [pendingLabel]
           : []),
@@ -419,8 +420,6 @@ interface ImpactConfirmSheetProps {
   /** One line break = one paragraph. */
   message?: string;
   impact?: ImpactBlockContent;
-  /** One line under the message, e.g. « Tu auras quelques secondes pour annuler. » */
-  note?: string;
   currency: SupportedCurrency;
   /** Red primary: the action removes something. */
   isDestructive?: boolean;
@@ -452,7 +451,6 @@ export function ImpactConfirmSheet({
   title,
   message,
   impact,
-  note,
   currency,
   isDestructive = false,
   confirmLabel,
@@ -471,7 +469,6 @@ export function ImpactConfirmSheet({
       onDismiss={onDismiss}
       title={title}
       message={isLoading ? loadingLabel : message}
-      note={isLoading ? undefined : note}
       isDestructive={isDestructive}
       confirmLabel={confirmLabel}
       onConfirm={onConfirm}
@@ -488,19 +485,14 @@ export function ImpactConfirmSheet({
   );
 }
 
-type Translate = ReturnType<typeof useTranslation>["t"];
-
 /** « Ton disponible de novembre » / « Ton disponible d'avril »: the block's caption when it names the month. */
 export function availableOfTitle(t: Translate, monthName: string): string {
-  return t(
-    elidesMonth(monthName)
-      ? "budgets.impact.availableOfElided"
-      : "budgets.impact.availableOf",
-    { month: monthName },
-  );
+  return t(elidedKey("budgets.impact.availableOf", monthName), {
+    month: monthName,
+  });
 }
 
-/** Explicit « hors budget » note when a movement's primary account is separated (PUL-396). */
+/** Explicit « hors budget » note when a movement's primary account is separated. */
 export function separatedAccountNote(
   t: Translate,
   accountName: string | undefined,

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The effect of noting, editing or deleting a transfer between accounts (PUL-393).
+/// The effect of noting, editing or deleting a transfer between accounts.
 ///
 /// MIROIR TS : `transferEffect` of `shared/src/calculators/movement-effect.ts`, and for the value
 /// rules `shared/src/calculators/account-value.ts`. Toute modif ici se fait aussi là-bas, tests

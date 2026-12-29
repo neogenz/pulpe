@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   getBudgetPeriodForDate,
@@ -9,30 +10,25 @@ import {
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
   SavingsGoal,
+  SavingsGoalLedger,
   SavingsGoalUpdatePatch,
 } from '../domain/savings-goal.entity';
-import { selectEligibleSavingsGoalFutureLines } from './get-savings-goal-future-lines.use-case';
+import {
+  firstReleasablePeriodIndex,
+  selectEligibleSavingsGoalFutureLines,
+} from './get-savings-goal-future-lines.use-case';
 
 @Injectable()
 export class UpdateSavingsGoalUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(UpdateSavingsGoalUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(UpdateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -41,20 +37,22 @@ export class UpdateSavingsGoalUseCase {
     dto: SavingsGoalUpdate,
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    let current: SavingsGoal | undefined;
+    let ledger: SavingsGoalLedger | undefined;
     if (dto.startDate !== undefined || dto.targetDate !== undefined) {
-      current = await this.repo.findById(id);
-      this.validateMergedInterval(current, dto, user.id);
+      ledger = await this.repo.findLedger(id);
+      this.validateMergedInterval(ledger.goal, dto);
     }
-    const patch = this.buildPatch(dto);
+    const { reconciliation, ...patch } = dto;
     const entity =
-      current &&
-      this.isTargetPeriodAdvance(current, dto, user.payDayOfMonth ?? null)
+      ledger?.goal.targetDate &&
+      patch.targetDate &&
+      this.isEarlierPeriod(patch.targetDate, ledger.goal.targetDate, user)
         ? await this.updateWithDeadlineReconciliation(
             id,
-            current,
-            dto,
-            patch,
+            { ...patch, targetDate: patch.targetDate },
+            reconciliation,
+            ledger.goal.targetDate,
+            ledger.lines,
             user,
           )
         : await this.repo.update(id, patch);
@@ -67,55 +65,39 @@ export class UpdateSavingsGoalUseCase {
     return entity;
   }
 
-  private isTargetPeriodAdvance(
-    current: SavingsGoal,
-    dto: SavingsGoalUpdate,
-    payDayOfMonth: number | null,
-  ): dto is SavingsGoalUpdate & { targetDate: string } {
-    if (
-      typeof current.targetDate !== 'string' ||
-      typeof dto.targetDate !== 'string'
-    ) {
-      return false;
-    }
-    const currentTargetPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(
-        parseIsoDateLocal(current.targetDate),
-        payDayOfMonth,
-      ),
-    );
-    const nextTargetPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(parseIsoDateLocal(dto.targetDate), payDayOfMonth),
-    );
-    return nextTargetPeriodIndex < currentTargetPeriodIndex;
+  private isEarlierPeriod(
+    date: string,
+    than: string,
+    user: AuthenticatedUser,
+  ): boolean {
+    const indexOf = (value: string) =>
+      periodIndex(
+        getBudgetPeriodForDate(parseIsoDateLocal(value), user.payDayOfMonth),
+      );
+    return indexOf(date) < indexOf(than);
   }
 
   private async updateWithDeadlineReconciliation(
     id: string,
-    current: SavingsGoal,
-    dto: SavingsGoalUpdate & { targetDate: string },
-    patch: SavingsGoalUpdatePatch,
+    patch: SavingsGoalUpdatePatch & { targetDate: string },
+    reconciliation: SavingsGoalUpdate['reconciliation'],
+    expectedTargetDate: string,
+    lines: SavingsGoalLedger['lines'],
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const expectedTargetDate = current.targetDate;
-    if (expectedTargetDate === null) {
-      return this.repo.update(id, patch);
-    }
-    const payDayOfMonth = user.payDayOfMonth ?? null;
-    const lines = await this.repo.findLinkedSavingLines(id);
+    const { payDayOfMonth } = user;
     const candidates = selectEligibleSavingsGoalFutureLines(
       lines,
       payDayOfMonth,
-      dto.targetDate,
+      patch.targetDate,
     );
-    if (candidates.length > 0 && !dto.reconciliation) {
+    if (candidates.length > 0 && !reconciliation) {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_REQUIRED,
         undefined,
         {
           operation: 'savingsGoal.update.reconciliationRequired',
-          entityId: current.id,
-          userId: user.id,
+          entityId: id,
           candidateLineIds: candidates.map((line) => line.id),
         },
       );
@@ -123,75 +105,33 @@ export class UpdateSavingsGoalUseCase {
 
     const result = await this.repo.reconcileTargetDate(id, {
       patch,
-      reconciliation: dto.reconciliation ?? {
+      reconciliation: reconciliation ?? {
         mode: 'freeze',
         budgetLineIds: [],
       },
       expectedTargetDate,
+      minPeriodIndex: firstReleasablePeriodIndex(
+        payDayOfMonth,
+        patch.targetDate,
+      ),
     });
 
-    await this.refreshAfterCommit(result.touchedBudgetIds, id, user.id);
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.update.refreshAfterReconciliation',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+      },
+    );
     return result.goal;
-  }
-
-  private async refreshAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    if (budgetIds.length === 0) return;
-
-    try {
-      await this.cacheService.invalidateForUser(userId);
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.update.refreshAfterReconciliation',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
-  }
-
-  private buildPatch(dto: SavingsGoalUpdate): SavingsGoalUpdatePatch {
-    const patch: SavingsGoalUpdatePatch = {};
-    if (dto.name !== undefined) patch.name = dto.name;
-    if (dto.startDate !== undefined) patch.startDate = dto.startDate;
-    if (dto.targetAmount !== undefined) patch.targetAmount = dto.targetAmount;
-    if (dto.targetDate !== undefined) patch.targetDate = dto.targetDate;
-    if (dto.status !== undefined) patch.status = dto.status;
-    if (dto.originalTargetAmount !== undefined) {
-      patch.originalTargetAmount = dto.originalTargetAmount;
-    }
-    if (dto.initialAmount !== undefined) {
-      patch.initialAmount = dto.initialAmount;
-    }
-    if (dto.originalCurrency !== undefined) {
-      patch.originalCurrency = dto.originalCurrency;
-    }
-    if (dto.targetCurrency !== undefined) {
-      patch.targetCurrency = dto.targetCurrency;
-    }
-    if (dto.exchangeRate !== undefined) patch.exchangeRate = dto.exchangeRate;
-    return patch;
   }
 
   private validateMergedInterval(
     current: SavingsGoal,
     dto: SavingsGoalUpdate,
-    userId: string,
   ): void {
     const startDate =
       dto.startDate === undefined ? current.startDate : dto.startDate;
@@ -204,11 +144,7 @@ export class UpdateSavingsGoalUseCase {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       { rule: 'savings_goal_start_date_before_target_date' },
-      {
-        operation: 'savingsGoal.update',
-        entityId: current.id,
-        userId,
-      },
+      { operation: 'savingsGoal.update', entityId: current.id },
     );
   }
 }

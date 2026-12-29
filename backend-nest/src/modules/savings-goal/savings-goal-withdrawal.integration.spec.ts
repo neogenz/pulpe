@@ -1,5 +1,5 @@
 /**
- * PUL-329 — retirer d'un objectif d'épargne, sur le vrai Postgres local.
+ * Retirer d'un objectif d'épargne, sur le vrai Postgres local.
  *
  * La règle de solde vit dans `SavingsGoalWithdrawalPolicyService` et ses tests
  * unitaires ; ce que seule une vraie base prouve, c'est que la révision fait
@@ -20,27 +20,18 @@
  * Se saute proprement si Supabase local est injoignable (et lève seulement sur
  * le run d'intégration dédié, pour qu'il ne passe jamais à vide).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { beforeAll, expect, it } from 'bun:test';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import { randomUUID } from 'node:crypto';
-import { Buffer } from 'node:buffer';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
-  ensureSupabaseAvailable,
-  IS_DEDICATED_INTEGRATION_RUN,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { InfoLogger } from '@common/logger';
+  describeWithDatabase,
+  type DatabaseUser,
+} from '@/test/integration-harness';
+import { fakeEncryption } from '@/test/fake-encryption';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
@@ -53,224 +44,154 @@ import { GetSavingsGoalProgressUseCase } from './application/get-savings-goal-pr
 import { GetSavingsGoalWithdrawalsUseCase } from './application/get-savings-goal-withdrawals.use-case';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from './application/get-savings-goal-withdrawal-options.use-case';
 
-const PASSWORD = 'test-password-123';
-const CIPHER_PREFIX = 'enc:';
+const logger = createMockPinoLogger();
 
-const encrypt = (amount: number): string => `${CIPHER_PREFIX}${amount}`;
-const decrypt = (cipher: string | null, fallback: number): number =>
-  typeof cipher === 'string' && cipher.startsWith(CIPHER_PREFIX)
-    ? Number(cipher.slice(CIPHER_PREFIX.length))
-    : fallback;
-
-const encryptionStub = {
-  ensureUserDEK: async () => Buffer.alloc(32),
-  getDekFor: async () => Buffer.alloc(32),
-  getUserDEK: async () => Buffer.alloc(32),
-  encryptAmount: (amount: number) => encrypt(amount),
-  prepareAmountData: async (amount: number) => ({ amount: encrypt(amount) }),
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : encrypt(amount),
-  decryptAmount: (cipher: string) => {
-    if (!cipher.startsWith(CIPHER_PREFIX)) throw new Error('bad ciphertext');
-    return Number(cipher.slice(CIPHER_PREFIX.length));
-  },
-  tryDecryptAmount: (cipher: string | null, _dek: Buffer, fallback: number) =>
-    decrypt(cipher, fallback),
-  decryptRowAmountFields: (row: {
-    amount: string | null;
-    original_amount: string | null;
-  }) => ({
-    ...row,
-    amount: decrypt(row.amount, 0),
-    original_amount:
-      row.original_amount === null ? null : decrypt(row.original_amount, 0),
-  }),
-} as unknown as EncryptionPort;
-
-const noopLogger = {
-  info: () => {},
-  debug: () => {},
-  warn: () => {},
-  trace: () => {},
-} as unknown as InfoLogger;
-
-const cacheStub = {
-  invalidateForUser: async () => {},
-} as unknown as CacheService;
-const recalcStub = { recalculate: async () => {} } as BudgetRecalculationPort;
+const recalcStub = doubleOf<RecalculateBudgetBalancesUseCase>({
+  recalculate: async () => [],
+});
 const currencyStub = {
   overrideExchangeRate: async <T>(dto: T) => dto,
 } as unknown as CurrencyService;
 const userRepoStub = {
-  findSettings: async () => ({
-    payDayOfMonth: null,
-    currency: 'CHF' as const,
-    showCurrencySelector: false,
-  }),
   findDefaultAccountId: async () => null,
-} as unknown as UserRepositoryPort;
+} as unknown as SupabaseUserRepository;
 
 const period = (() => {
   const now = new Date();
   return { month: now.getMonth() + 1, year: now.getFullYear() };
 })();
 
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-let userId = '';
-let budgetId = '';
-let suite: ReturnType<typeof buildSuite>;
+describeWithDatabase('savings-goal withdrawals (local Supabase)', (db) => {
+  const encryption = fakeEncryption();
 
-function buildSuite(client: SupabaseClient<Database>, id: string) {
-  const authUser = {
-    id,
-    email: 'x@test.local',
-    accessToken: 'token',
-    clientKey: Buffer.alloc(32),
-  } as unknown as AuthenticatedUser;
-  const provider = {
-    get client() {
-      return client as unknown as AuthenticatedSupabaseClient;
-    },
-    get user() {
-      return authUser;
-    },
-  } as unknown as AuthenticatedSupabaseProvider;
+  let userId = '';
+  let budgetId = '';
+  let suite: ReturnType<typeof buildSuite>;
 
-  const goalRepo = new SupabaseSavingsGoalRepository(provider, encryptionStub);
-  const txRepo = new SupabaseTransactionRepository(
-    provider,
-    encryptionStub,
-    noopLogger,
-  );
-  const policy = new SavingsGoalWithdrawalPolicyService(goalRepo);
+  function buildSuite({ authUser, provider }: DatabaseUser) {
+    const goalRepo = new SupabaseSavingsGoalRepository(provider, encryption);
+    const txRepo = new SupabaseTransactionRepository(
+      provider,
+      encryption,
+      logger,
+    );
+    const policy = new SavingsGoalWithdrawalPolicyService(goalRepo);
 
-  return {
-    authUser,
-    goalRepo,
-    create: new CreateTransactionUseCase(
-      txRepo,
-      cacheStub,
-      currencyStub,
-      recalcStub,
-      policy,
-      userRepoStub,
-      noopLogger,
-    ),
-    update: new UpdateTransactionUseCase(
-      txRepo,
-      cacheStub,
-      currencyStub,
-      recalcStub,
-      policy,
-      userRepoStub,
-      noopLogger,
-    ),
-    remove: new RemoveTransactionUseCase(
-      txRepo,
-      cacheStub,
-      recalcStub,
-      policy,
-      noopLogger,
-    ),
-    toggle: new ToggleTransactionCheckUseCase(txRepo, cacheStub, noopLogger),
-    progress: new GetSavingsGoalProgressUseCase(
+    return {
+      authUser,
       goalRepo,
-      new SupabaseBudgetTemplateRepository(
-        provider,
-        encryptionStub,
-        noopLogger,
+      txRepo,
+      create: new CreateTransactionUseCase(
+        txRepo,
+        currencyStub,
+        recalcStub,
+        policy,
+        userRepoStub,
+        logger,
       ),
-      noopLogger,
-    ),
-    history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),
-    options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, userRepoStub),
-  };
-}
+      update: new UpdateTransactionUseCase(
+        txRepo,
+        currencyStub,
+        recalcStub,
+        policy,
+        userRepoStub,
+        logger,
+      ),
+      remove: new RemoveTransactionUseCase(txRepo, recalcStub, logger),
+      toggle: new ToggleTransactionCheckUseCase(txRepo, logger),
+      progress: new GetSavingsGoalProgressUseCase(
+        goalRepo,
+        new SupabaseBudgetTemplateRepository(provider, encryption),
+        logger,
+      ),
+      history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),
+      options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, logger),
+    };
+  }
 
-/** Un pot dont le stock initial est le seul apport : `confirmé = initial − retraits`. */
-async function seedGoal(name: string, initialAmount: number): Promise<string> {
-  const goalId = randomUUID();
-  const { error } = await admin.from('savings_goal').insert({
-    id: goalId,
-    user_id: userId,
-    name,
-    target_amount: encrypt(50_000),
-    target_date: '2099-12-01',
-    status: 'ACTIVE',
-    initial_amount: encrypt(initialAmount),
-  });
-  if (error) throw new Error(`seedGoal: ${error.message}`);
-  return goalId;
-}
-
-function withdraw(goalId: string, amount: number, name = 'Apport travaux') {
-  return suite.create.execute(
-    {
-      budgetId,
+  /** Un pot dont le stock initial est le seul apport : `confirmé = initial − retraits`. */
+  async function seedGoal(
+    name: string,
+    initialAmount: number,
+  ): Promise<string> {
+    const goalId = randomUUID();
+    await db.insert('savings_goal', {
+      id: goalId,
+      user_id: userId,
       name,
-      amount,
-      kind: 'income',
-      transactionDate: new Date().toISOString(),
-      sourceSavingsGoalId: goalId,
-    },
-    suite.authUser,
-  );
-}
+      target_amount: 'enc:50000',
+      target_date: '2099-12-01',
+      initial_amount: `enc:${initialAmount}`,
+    });
+    return goalId;
+  }
 
-const confirmedOf = async (goalId: string): Promise<number> =>
-  (await suite.progress.execute(goalId, suite.authUser)).computed.confirmed;
+  function withdraw(goalId: string, amount: number, name = 'Apport travaux') {
+    return suite.create.execute(
+      {
+        budgetId,
+        name,
+        amount,
+        kind: 'income',
+        transactionDate: new Date().toISOString(),
+        sourceSavingsGoalId: goalId,
+      },
+      suite.authUser,
+    );
+  }
 
-beforeAll(async () => {
-  const resolved = await ensureSupabaseAvailable().catch((error) => {
-    if (IS_DEDICATED_INTEGRATION_RUN) throw error;
-    return null;
-  });
-  if (!resolved) return;
-  env = resolved;
-  admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
+  const confirmedOf = async (goalId: string): Promise<number> =>
+    (await suite.progress.execute(goalId, suite.authUser)).computed.confirmed;
 
-  const email = `sg-withdrawal-${randomUUID()}@test.local`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-  userId = data.user.id;
+  beforeAll(async () => {
+    const user = await db.user();
+    userId = user.id;
 
-  const client = createClient<Database>(env.apiUrl, env.anonKey);
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email,
-    password: PASSWORD,
-  });
-  if (signInError) throw new Error(`signIn: ${signInError.message}`);
+    const templateId = randomUUID();
+    budgetId = randomUUID();
+    await db.insert('template', {
+      id: templateId,
+      user_id: userId,
+      name: 'T',
+      is_default: true,
+    });
+    await db.insert('monthly_budget', {
+      id: budgetId,
+      user_id: userId,
+      template_id: templateId,
+      month: period.month,
+      year: period.year,
+    });
 
-  const templateId = randomUUID();
-  budgetId = randomUUID();
-  await admin
-    .from('template')
-    .insert({ id: templateId, user_id: userId, name: 'T', is_default: true });
-  await admin.from('monthly_budget').insert({
-    id: budgetId,
-    user_id: userId,
-    template_id: templateId,
-    month: period.month,
-    year: period.year,
-    description: '',
+    suite = buildSuite(user);
   });
 
-  suite = buildSuite(client, userId);
-});
+  it('keeps the other goal available at and beyond the withdrawal page limit', async () => {
+    const goalId = await seedGoal('Maison', 1001);
+    const other = await seedGoal('Voyage', 500);
+    const withdrawal = {
+      budget_id: budgetId,
+      source_savings_goal_id: goalId,
+      source_savings_goal_name: 'Maison',
+      name: 'Retrait',
+      amount: 'enc:1',
+      kind: 'income' as const,
+      transaction_date: new Date().toISOString(),
+    };
+    await db.insert('transaction', Array(1000).fill(withdrawal));
+    expect(await confirmedOf(goalId)).toBe(1);
+    await withdraw(goalId, 1);
+    expect(await confirmedOf(goalId)).toBe(0);
+    const options = await suite.options.execute(suite.authUser);
+    expect(options.find((item) => item.goalId === other)?.availableAmount).toBe(
+      500,
+    );
+    expect(options.some((item) => item.goalId === goalId)).toBe(false);
+    const impact = await suite.goalRepo.getDeletionImpact(goalId);
+    expect(impact.summary.withdrawalTotal).toBe(1001);
+  });
 
-afterAll(async () => {
-  if (!env || !userId) return;
-  await admin.auth.admin.deleteUser(userId).catch(() => undefined);
-});
-
-describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
   it('takes the withdrawal out of the stock, and lists it in the history', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Maison', 10_000);
 
     const income = await withdraw(goalId, 4_500);
@@ -299,22 +220,16 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
   });
 
   it('refuses one cent over the balance, and writes nothing', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Limite', 1_000);
 
-    const caught = await withdraw(goalId, 1_000.01).catch(
-      (error: unknown) => error,
-    );
-
-    expect((caught as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE.code,
-    );
+    await expect(withdraw(goalId, 1_000.01)).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE',
+    });
     expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
     expect(await confirmedOf(goalId)).toBe(1_000);
   });
 
   it('lets the whole pot out, then stops offering it as a source', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Vidé', 1_000);
 
     await withdraw(goalId, 1_000);
@@ -325,7 +240,6 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
   });
 
   it('never lets two concurrent withdrawals both take the same money', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Concurrence', 1_000);
 
     const results = await Promise.allSettled([
@@ -345,7 +259,6 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
   });
 
   it('gives back exactly what an edit lowers, then the rest on delete', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Aller-retour', 10_000);
     const income = await withdraw(goalId, 4_500);
 
@@ -360,8 +273,50 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
     expect((await suite.history.execute(goalId)).withdrawals).toEqual([]);
   });
 
+  it('gives the money back once when two deletions race, and refuses a balance read before them', async () => {
+    const goalId = await seedGoal('Deux suppressions', 1_000);
+    const income = await withdraw(goalId, 400);
+    const { balanceRevision } = await suite.goalRepo.findLedger(goalId);
+
+    await Promise.all([
+      suite.remove.execute(income.id, suite.authUser),
+      suite.remove.execute(income.id, suite.authUser),
+    ]);
+
+    expect(await confirmedOf(goalId)).toBe(1_000);
+    await expect(
+      suite.txRepo.insertWithdrawal(
+        {
+          budgetId,
+          name: 'Solde périmé',
+          amount: 600,
+          kind: 'income',
+          transactionDate: new Date().toISOString(),
+          sourceSavingsGoalId: goalId,
+        },
+        balanceRevision,
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_CONFLICT',
+    });
+  });
+
+  it('answers the tags of the income it checks or edits', async () => {
+    const goalId = await seedGoal('Étiquettes', 1_000);
+    const income = await withdraw(goalId, 400);
+    const tagId = randomUUID();
+    await db.insert('tag', { id: tagId, user_id: userId, name: 'Toit' });
+    const edit = (dto: Parameters<typeof suite.update.execute>[1]) =>
+      suite.update.execute(income.id, dto, suite.authUser);
+
+    expect((await edit({ tagIds: [tagId] })).tagIds).toEqual([tagId]);
+    expect((await edit({ name: 'Toiture' })).tagIds).toEqual([tagId]);
+    const checked = await suite.toggle.execute(income.id, suite.authUser);
+    expect(checked.tagIds).toEqual([tagId]);
+    expect((await edit({ tagIds: [] })).tagIds).toEqual([]);
+  });
+
   it('leaves the stock alone when the income is checked or unchecked', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Pointage', 1_000);
     const income = await withdraw(goalId, 400);
 
@@ -374,12 +329,11 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
   });
 
   it('keeps the income readable and editable once the goal is gone', async () => {
-    if (!env) return;
     const goalId = await seedGoal('Supprimé', 1_000);
     const income = await withdraw(goalId, 400, 'Apport vacances');
 
     // `ON DELETE SET NULL` : la provenance survit à l'objectif sous forme de nom.
-    await admin.from('savings_goal').delete().eq('id', goalId);
+    await db.admin.from('savings_goal').delete().eq('id', goalId);
 
     const edited = await suite.update.execute(
       income.id,
@@ -391,12 +345,11 @@ describe('PUL-329 — savings-goal withdrawals (local Supabase)', () => {
     expect(edited.amount).toBe(450);
     expect(edited.kind).toBe('income');
 
-    const caught = await suite.update
-      .execute(income.id, { kind: 'expense' }, suite.authUser)
-      .catch((error: unknown) => error);
-    expect((caught as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID.code,
-    );
+    await expect(
+      suite.update.execute(income.id, { kind: 'expense' }, suite.authUser),
+    ).rejects.toMatchObject({
+      code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+    });
 
     await suite.remove.execute(income.id, suite.authUser);
   });

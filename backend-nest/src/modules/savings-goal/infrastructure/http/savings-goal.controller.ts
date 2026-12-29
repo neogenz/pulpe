@@ -7,43 +7,19 @@ import {
   Body,
   Param,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
-  ApiQuery,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
-} from '@nestjs/swagger';
-import {
-  type SavingsGoalResponse,
-  type SavingsGoalListResponse,
-  type SavingsGoalDeleteResponse,
-  type SavingsGoalProgressResponse,
-  type SavingsGoalContributionsResponse,
-  type SavingsGoalPlanApplyResponse,
-  type SavingsGoalFutureLinesResponse,
-  type SavingsGoalGenerationStopResponse,
-  type SavingsGoalDeletionImpactResponse,
-  type SavingsGoalWithdrawalOptionsResponse,
-  type SavingsGoalWithdrawalsResponse,
-} from 'pulpe-shared';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto } from '@common/dto/response.dto';
 import {
   SavingsGoalCreateDto,
   SavingsGoalUpdateDto,
   SavingsGoalResponseDto,
   SavingsGoalListResponseDto,
-  SavingsGoalDeleteResponseDto,
   SavingsGoalProgressResponseDto,
   SavingsGoalContributionsResponseDto,
   SavingsGoalPlanApplyDto,
@@ -70,20 +46,14 @@ import { ApplySavingsGoalGenerationStopUseCase } from '../../application/apply-s
 import { GetSavingsGoalDeletionImpactUseCase } from '../../application/get-savings-goal-deletion-impact.use-case';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from '../../application/get-savings-goal-withdrawal-options.use-case';
 import { GetSavingsGoalWithdrawalsUseCase } from '../../application/get-savings-goal-withdrawals.use-case';
-import { SavingsGoalMapper } from '../mappers/savings-goal.mapper';
+import {
+  toFutureLinesApi,
+  toProgressApi,
+} from '../mappers/savings-goal.mapper';
 
 @ApiTags('Savings Goals')
-@ApiBearerAuth()
 @Controller({ path: 'savings-goals', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class SavingsGoalController {
   constructor(
     private readonly findAllUseCase: FindAllSavingsGoalsUseCase,
@@ -99,7 +69,6 @@ export class SavingsGoalController {
     private readonly deletionImpactUseCase: GetSavingsGoalDeletionImpactUseCase,
     private readonly withdrawalOptionsUseCase: GetSavingsGoalWithdrawalOptionsUseCase,
     private readonly withdrawalsUseCase: GetSavingsGoalWithdrawalsUseCase,
-    private readonly mapper: SavingsGoalMapper,
   ) {}
 
   @Get()
@@ -111,9 +80,9 @@ export class SavingsGoalController {
   })
   async findAll(
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalListResponse> {
+  ): Promise<SavingsGoalListResponseDto> {
     const entities = await this.findAllUseCase.execute(user);
-    return { success: true, data: this.mapper.toApiList(entities) };
+    return { success: true, data: entities };
   }
 
   @Post()
@@ -126,9 +95,9 @@ export class SavingsGoalController {
   async create(
     @Body() createDto: SavingsGoalCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.createUseCase.execute(createDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   // DÉCLARÉE AVANT toute route paramétrée : `:id` avalerait
@@ -136,7 +105,7 @@ export class SavingsGoalController {
   @Get('withdrawal-options')
   @ApiOperation({
     summary:
-      "Objectifs proposables comme origine d'un revenu — solde disponible strictement positif (PUL-329)",
+      "Objectifs proposables comme origine d'un revenu — solde disponible strictement positif",
   })
   @ApiResponse({
     status: 200,
@@ -145,7 +114,7 @@ export class SavingsGoalController {
   })
   async withdrawalOptions(
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalWithdrawalOptionsResponse> {
+  ): Promise<SavingsGoalWithdrawalOptionsResponseDto> {
     const options = await this.withdrawalOptionsUseCase.execute(user);
     return { success: true, data: options };
   }
@@ -153,9 +122,8 @@ export class SavingsGoalController {
   @Get(':id/withdrawals')
   @ApiOperation({
     summary:
-      "Retraits d'un objectif — revenus dont l'argent est sorti du pot, du plus récent au plus ancien (PUL-329)",
+      "Retraits d'un objectif — revenus dont l'argent est sorti du pot, du plus récent au plus ancien",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Retraits récupérés avec succès',
@@ -163,7 +131,7 @@ export class SavingsGoalController {
   })
   async withdrawals(
     @Param('id') id: string,
-  ): Promise<SavingsGoalWithdrawalsResponse> {
+  ): Promise<SavingsGoalWithdrawalsResponseDto> {
     const readModel = await this.withdrawalsUseCase.execute(id);
     return {
       success: true,
@@ -176,9 +144,8 @@ export class SavingsGoalController {
   @Get(':id/progress')
   @ApiOperation({
     summary:
-      "Progression d'un objectif — prévu cumulé, confirmé (pointé), rythme, projection (PUL-8)",
+      "Progression d'un objectif — prévu cumulé, confirmé (pointé), rythme, projection",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Progression calculée avec succès',
@@ -187,17 +154,16 @@ export class SavingsGoalController {
   async progress(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalProgressResponse> {
+  ): Promise<SavingsGoalProgressResponseDto> {
     const computation = await this.progressUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toProgressApi(computation) };
+    return { success: true, data: toProgressApi(computation) };
   }
 
   @Get(':id/contributions')
   @ApiOperation({
     summary:
-      'Contributions à un objectif — prévisions liées + leurs transactions, groupées par ligne (PUL-12)',
+      'Contributions à un objectif — prévisions liées + leurs transactions, groupées par ligne',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Contributions récupérées avec succès',
@@ -206,20 +172,15 @@ export class SavingsGoalController {
   async contributions(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalContributionsResponse> {
+  ): Promise<SavingsGoalContributionsResponseDto> {
     const contributions = await this.contributionsUseCase.execute(id, user);
-    return {
-      success: true,
-      data: this.mapper.toContributionsApi(contributions),
-    };
+    return { success: true, data: contributions };
   }
 
   @Post(':id/plan')
   @ApiOperation({
-    summary:
-      'Applique un plan simulé aux prévisions liées non pointées (PUL-12)',
+    summary: 'Applique un plan simulé aux prévisions liées non pointées',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Plan appliqué avec succès',
@@ -229,7 +190,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() applyDto: SavingsGoalPlanApplyDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalPlanApplyResponse> {
+  ): Promise<SavingsGoalPlanApplyResponseDto> {
     const result = await this.applyPlanUseCase.execute(id, applyDto, user);
     return {
       success: true,
@@ -242,9 +203,8 @@ export class SavingsGoalController {
   @Get(':id/future-lines')
   @ApiOperation({
     summary:
-      'Prévisions liées futures candidates à figer/retirer à l’arrêt de génération (PUL-285)',
+      'Prévisions liées futures candidates à figer/retirer à l’arrêt de génération',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiQuery({
     name: 'targetDate',
     required: false,
@@ -260,21 +220,20 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Query() query: SavingsGoalFutureLinesQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalFutureLinesResponse> {
+  ): Promise<SavingsGoalFutureLinesResponseDto> {
     const lines = await this.futureLinesUseCase.execute(
       id,
       user,
       query.targetDate,
     );
-    return { success: true, data: this.mapper.toFutureLinesApi(lines) };
+    return { success: true, data: toFutureLinesApi(lines) };
   }
 
   @Post(':id/generation-stop')
   @ApiOperation({
     summary:
-      'Applique la décision advisory figer/retirer sur les prévisions liées futures (PUL-285)',
+      'Applique la décision advisory figer/retirer sur les prévisions liées futures',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Décision appliquée avec succès',
@@ -284,7 +243,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() stopDto: SavingsGoalGenerationStopDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalGenerationStopResponse> {
+  ): Promise<SavingsGoalGenerationStopResponseDto> {
     const result = await this.generationStopUseCase.execute(id, stopDto, user);
     return { success: true, data: result };
   }
@@ -292,9 +251,8 @@ export class SavingsGoalController {
   @Get(':id/deletion-impact')
   @ApiOperation({
     summary:
-      "Prévisualise toutes les prévisions et transactions affectées par la suppression de l'objectif (PUL-319)",
+      "Prévisualise toutes les prévisions et transactions affectées par la suppression de l'objectif",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Impact de suppression récupéré avec succès',
@@ -303,34 +261,31 @@ export class SavingsGoalController {
   async deletionImpact(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeletionImpactResponse> {
+  ): Promise<SavingsGoalDeletionImpactResponseDto> {
     const impact = await this.deletionImpactUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toDeletionImpactApi(impact) };
+    return { success: true, data: impact };
   }
 
   @Post(':id/deletion')
   @ApiOperation({
-    summary:
-      "Supprime l'objectif selon le périmètre prévisualisé et validé (PUL-319)",
+    summary: "Supprime l'objectif selon le périmètre prévisualisé et validé",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Objectif supprimé avec succès',
-    type: SavingsGoalDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async removeWithImpact(
     @Param('id') id: string,
     @Body() command: SavingsGoalDeletionCommandDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user, command);
     return { success: true, message: 'Savings goal deleted successfully' };
   }
 
   @Get(':id')
   @ApiOperation({ summary: "Récupère un objectif d'épargne par son ID" })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif récupéré avec succès',
@@ -339,16 +294,15 @@ export class SavingsGoalController {
   async findOne(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
   @ApiOperation({
     summary: "Modifie un objectif d'épargne (dont changement de statut)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif modifié avec succès',
@@ -358,25 +312,24 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() updateDto: SavingsGoalUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')
   @ApiOperation({
     summary: 'Supprime un objectif et délie ses prévisions (jamais supprimées)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif supprimé avec succès',
-    type: SavingsGoalDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Savings goal deleted successfully' };
   }

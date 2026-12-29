@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// A separated prévision deleted inside the undo window (PUL-389): the disponible stays put and a
+/// A separated prévision deleted inside the undo window: the disponible stays put and a
 /// reload keeps the separated sections.
 @Suite(.serialized)
 @MainActor

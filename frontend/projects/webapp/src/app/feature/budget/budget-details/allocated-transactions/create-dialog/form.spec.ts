@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { signal } from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { of } from 'rxjs';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
@@ -16,7 +12,7 @@ import type { SupportedCurrency, TransactionCreate } from 'pulpe-shared';
 
 import {
   CreateAllocatedTransactionForm,
-  type CreateAllocatedTransactionFormData,
+  type CreateAllocatedTransactionData,
 } from './form';
 
 const TEST_BUDGET_LINE_ID = '11111111-1111-4111-8111-111111111111';
@@ -24,8 +20,8 @@ const TEST_BUDGET_ID = '22222222-2222-4222-8222-222222222222';
 const TEST_TAG_ID = '33333333-3333-4333-8333-333333333333';
 
 const createFormData = (
-  overrides: Partial<CreateAllocatedTransactionFormData['budgetLine']> = {},
-): CreateAllocatedTransactionFormData => ({
+  overrides: Partial<CreateAllocatedTransactionData['budgetLine']> = {},
+): CreateAllocatedTransactionData => ({
   budgetLine: {
     id: TEST_BUDGET_LINE_ID,
     budgetId: TEST_BUDGET_ID,
@@ -35,10 +31,11 @@ const createFormData = (
     frequency: 'monthly',
     savingsGoalId: null,
     ...overrides,
-  } as CreateAllocatedTransactionFormData['budgetLine'],
+  } as CreateAllocatedTransactionData['budgetLine'],
   budgetMonth: new Date().getMonth() + 1,
   budgetYear: new Date().getFullYear(),
   payDayOfMonth: null,
+  submit: () => Promise.resolve(),
 });
 
 interface SetupResult {
@@ -48,7 +45,7 @@ interface SetupResult {
 }
 
 const setupForm = (
-  data: CreateAllocatedTransactionFormData = createFormData(),
+  data: CreateAllocatedTransactionData = createFormData(),
   converter: { convertWithMetadata: ReturnType<typeof vi.fn> } = {
     convertWithMetadata: vi.fn().mockImplementation(async (amount: number) => ({
       convertedAmount: amount,
@@ -59,17 +56,14 @@ const setupForm = (
   TestBed.configureTestingModule({
     imports: [CreateAllocatedTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       provideNativeDateAdapter(),
-      ...provideTranslocoForTest(),
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
     ],
   });
 
   const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-  setTestInput(fixture.componentInstance.data, data);
+  fixture.componentRef.setInput('data', data);
   fixture.detectChanges();
 
   const createdSpy = vi.fn<(tx: TransactionCreate) => void>();
@@ -99,10 +93,7 @@ const setupWithCurrency = ({
   TestBed.configureTestingModule({
     imports: [CreateAllocatedTransactionForm],
     providers: [
-      provideZonelessChangeDetection(),
-      provideAnimationsAsync(),
       provideNativeDateAdapter(),
-      ...provideTranslocoForTest(),
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
@@ -110,7 +101,7 @@ const setupWithCurrency = ({
   });
 
   const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-  setTestInput(fixture.componentInstance.data, createFormData());
+  fixture.componentRef.setInput('data', createFormData());
   fixture.detectChanges();
 
   const createdSpy = vi.fn<(tx: TransactionCreate) => void>();
@@ -156,12 +147,12 @@ describe('CreateAllocatedTransactionForm', () => {
       );
     });
 
-    it('should not emit when form is invalid', async () => {
+    it('should not emit for a blank name', async () => {
       const { component, createdSpy } = setupForm();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: '   ',
+        money: { ...m.money, amount: 20 },
       }));
 
       await component.submit();
@@ -391,7 +382,7 @@ describe('CreateAllocatedTransactionForm', () => {
         ...createFormData(),
         budgetMonth: 1,
         budgetYear: 2020,
-      } as CreateAllocatedTransactionFormData);
+      } as CreateAllocatedTransactionData);
 
       expect(component['minDate']().getMonth()).toBe(0);
       expect(component['minDate']().getFullYear()).toBe(2020);
@@ -406,7 +397,7 @@ describe('CreateAllocatedTransactionForm', () => {
         budgetMonth: 7,
         budgetYear: 2025,
         payDayOfMonth: 25,
-      } as CreateAllocatedTransactionFormData);
+      } as CreateAllocatedTransactionData);
 
       expect(component['minDate']().getDate()).toBe(25);
       expect(component['maxDate']().getDate()).toBe(24);
@@ -494,6 +485,31 @@ describe('CreateAllocatedTransactionForm — currency create rules', () => {
     expect(component['conversionError']()).toBe(true);
   });
 
+  it('should send nothing once closed while the rate is loading', async () => {
+    let rateArrives!: (conversion: object) => void;
+    const submit = vi.fn().mockResolvedValue(undefined);
+    const { fixture, component } = setupForm(
+      { ...createFormData(), submit },
+      {
+        convertWithMetadata: vi.fn(
+          () => new Promise((resolve) => (rateArrives = resolve)),
+        ),
+      },
+    );
+    component['model'].update((m) => ({
+      ...m,
+      name: 'Taxi',
+      money: { amount: 20, inputCurrency: 'EUR' },
+    }));
+
+    const submitted = component.submit();
+    fixture.destroy();
+    rateArrives({ convertedAmount: 19, metadata: null });
+    await submitted;
+
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('should omit metadata fields from payload when inputCurrency equals userCurrency', async () => {
     const { component, createdSpy, converter } = setupWithCurrency({
       userCurrency: 'CHF',
@@ -533,7 +549,7 @@ describe('CreateAllocatedTransactionForm — currency create rules', () => {
   });
 });
 
-// PUL-329 v2 — realizing an announced withdrawal is copying the forecast over:
+// Realizing an announced withdrawal is copying the forecast over:
 // the entry opens prefilled with what is left to take out, next to the goal it
 // will debit. The source is shown, never chosen — the backend inherits it from
 // the line, so this form must not carry it.
@@ -541,7 +557,7 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
   const GOAL_ID = '44444444-4444-4444-8444-444444444444';
 
   const setupRealization = (
-    realization: CreateAllocatedTransactionFormData['withdrawalRealization'],
+    realization: CreateAllocatedTransactionData['withdrawalRealization'],
     confirmed = 3_600,
   ) => {
     const getProgress$ = vi
@@ -551,10 +567,7 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
     TestBed.configureTestingModule({
       imports: [CreateAllocatedTransactionForm],
       providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
         provideNativeDateAdapter(),
-        ...provideTranslocoForTest(),
         {
           provide: CurrencyConverterService,
           useValue: {
@@ -569,16 +582,16 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
         { provide: TagStore, useValue: createMockTagStore() },
         {
           provide: SavingsGoalApi,
-          useValue: { cache: createMockDataCache(), getProgress$ },
+          useValue: { getProgress$ },
         },
       ],
     });
 
     const fixture = TestBed.createComponent(CreateAllocatedTransactionForm);
-    setTestInput(fixture.componentInstance.data, {
+    fixture.componentRef.setInput('data', {
       ...createFormData({ kind: 'income', amount: 500 }),
       withdrawalRealization: realization,
-    });
+    } satisfies CreateAllocatedTransactionData);
     fixture.detectChanges();
 
     const createdSpy = vi.fn<(tx: TransactionCreate) => void>();

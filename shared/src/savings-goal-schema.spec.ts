@@ -15,6 +15,7 @@ import {
   templateLineSchema,
   type SavingsGoalPlanApply,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const UUID = '00000000-0000-0000-0000-000000000000';
 const UUID_2 = '00000000-0000-4000-8000-000000000002';
@@ -38,7 +39,7 @@ function isoDateOffsetMonths(months: number): string {
     .slice(0, 10);
 }
 
-describe('PUL-329 — savingsGoalPlannedWithdrawalSchema', () => {
+describe('savingsGoalPlannedWithdrawalSchema', () => {
   const plannedWithdrawal = {
     budgetLineId: UUID,
     budgetId: UUID_2,
@@ -67,7 +68,7 @@ describe('PUL-329 — savingsGoalPlannedWithdrawalSchema', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalCreateSchema', () => {
+describe('savingsGoalCreateSchema', () => {
   const base = {
     name: 'Vacances 2027',
     targetAmount: 3000,
@@ -75,24 +76,18 @@ describe('PUL-12 — savingsGoalCreateSchema', () => {
   };
 
   test('rejects priority (removed from product)', () => {
-    const result = savingsGoalCreateSchema.safeParse({
-      ...base,
-      priority: 'HIGH',
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((i) => i.code === 'unrecognized_keys'),
-      ).toBe(true);
-    }
+    expect(
+      refusals(savingsGoalCreateSchema, { ...base, priority: 'HIGH' }),
+    ).toEqual(['unrecognized_keys priority']);
   });
 
   test('rejects a past targetDate', () => {
-    const result = savingsGoalCreateSchema.safeParse({
-      ...base,
-      targetDate: isoDateOffsetDays(-1),
-    });
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalCreateSchema, {
+        ...base,
+        targetDate: isoDateOffsetDays(-1),
+      }),
+    ).toEqual(['targetDate custom Target date cannot be in the past']);
   });
 
   test("accepts today's date (deadline month is still contributive)", () => {
@@ -112,11 +107,15 @@ describe('PUL-12 — savingsGoalCreateSchema', () => {
   });
 
   test('rejects a non-ISO-date targetDate (length is not a date)', () => {
-    const result = savingsGoalCreateSchema.safeParse({
-      ...base,
-      targetDate: 'not-a-date',
-    });
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalCreateSchema, {
+        ...base,
+        targetDate: 'not-a-date',
+      }),
+    ).toEqual([
+      'targetDate invalid_format',
+      'targetDate custom Target date exceeds the 120-period planning horizon',
+    ]);
   });
 
   test('accepts the 120th contributive period and rejects the next one', () => {
@@ -127,15 +126,17 @@ describe('PUL-12 — savingsGoalCreateSchema', () => {
       }).success,
     ).toBe(true);
     expect(
-      savingsGoalCreateSchema.safeParse({
+      refusals(savingsGoalCreateSchema, {
         ...base,
         targetDate: isoDateOffsetMonths(120),
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'targetDate custom Target date exceeds the 120-period planning horizon',
+    ]);
   });
 });
 
-describe('PUL-12 — savingsGoalSchema (read) drops priority', () => {
+describe('savingsGoalSchema (read) drops priority', () => {
   test('parses a row without priority', () => {
     const now = new Date().toISOString();
     const result = savingsGoalSchema.safeParse({
@@ -155,7 +156,7 @@ describe('PUL-12 — savingsGoalSchema (read) drops priority', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalUpdateSchema keeps PATCH semantics', () => {
+describe('savingsGoalUpdateSchema keeps PATCH semantics', () => {
   test('does not default status to ACTIVE on partial updates', () => {
     const result = savingsGoalUpdateSchema.safeParse({ name: 'Maison bis' });
     expect(result.success).toBe(true);
@@ -172,14 +173,17 @@ describe('PUL-12 — savingsGoalUpdateSchema keeps PATCH semantics', () => {
   });
 
   test('rejects an explicitly updated targetDate beyond the 120th period', () => {
-    const result = savingsGoalUpdateSchema.safeParse({
-      targetDate: isoDateOffsetMonths(120),
-    });
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalUpdateSchema, {
+        targetDate: isoDateOffsetMonths(120),
+      }),
+    ).toEqual([
+      'targetDate custom Target date exceeds the 120-period planning horizon',
+    ]);
   });
 });
 
-describe('PUL-314 — optional savings interval contract', () => {
+describe('optional savings interval contract', () => {
   test('accepts a creation with only the required name', () => {
     const result = savingsGoalCreateSchema.safeParse({ name: 'Matelas' });
 
@@ -207,12 +211,12 @@ describe('PUL-314 — optional savings interval contract', () => {
 
   test('rejects startDate after targetDate when both are present', () => {
     expect(
-      savingsGoalCreateSchema.safeParse({
+      refusals(savingsGoalCreateSchema, {
         name: 'Matelas',
         startDate: isoDateOffsetDays(31),
         targetDate: isoDateOffsetDays(30),
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['startDate custom Start date cannot be after target date']);
   });
 
   test('accepts omission, null, or a value for each interval field on update', () => {
@@ -246,15 +250,17 @@ describe('PUL-314 — optional savings interval contract', () => {
   });
 
   test('rejects duplicate line IDs in an update reconciliation', () => {
-    const result = savingsGoalUpdateSchema.safeParse({
-      targetDate: isoDateOffsetDays(15),
-      reconciliation: {
-        mode: 'remove',
-        budgetLineIds: [UUID, UUID],
-      },
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalUpdateSchema, {
+        targetDate: isoDateOffsetDays(15),
+        reconciliation: {
+          mode: 'remove',
+          budgetLineIds: [UUID, UUID],
+        },
+      }),
+    ).toEqual([
+      'reconciliation custom Une prévision apparaît deux fois dans la décision.',
+    ]);
   });
 
   test('accepts an exact reconciliation snapshot containing more than 120 lines', () => {
@@ -277,10 +283,10 @@ describe('PUL-314 — optional savings interval contract', () => {
       }).success,
     ).toBe(true);
     expect(
-      savingsGoalFutureLinesQuerySchema.safeParse({
+      refusals(savingsGoalFutureLinesQuerySchema, {
         targetDate: 'not-a-date',
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['targetDate invalid_format']);
   });
 
   test('reads an objective without start, target, or deadline', () => {
@@ -334,7 +340,7 @@ describe('PUL-314 — optional savings interval contract', () => {
   });
 });
 
-describe('PUL-293 — savingsGoalCreateSchema.initialAmount', () => {
+describe('savingsGoalCreateSchema.initialAmount', () => {
   const base = {
     name: 'Vacances 2027',
     targetAmount: 3000,
@@ -366,15 +372,16 @@ describe('PUL-293 — savingsGoalCreateSchema.initialAmount', () => {
   });
 
   test('rejects a negative initialAmount', () => {
-    const result = savingsGoalCreateSchema.safeParse({
-      ...base,
-      initialAmount: -1,
-    });
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalCreateSchema, {
+        ...base,
+        initialAmount: -1,
+      }),
+    ).toEqual(['initialAmount too_small']);
   });
 });
 
-describe('PUL-293 — savingsGoalUpdateSchema.initialAmount', () => {
+describe('savingsGoalUpdateSchema.initialAmount', () => {
   test('accepts an absent initialAmount (PATCH semantics: not sent = unchanged)', () => {
     const result = savingsGoalUpdateSchema.safeParse({ name: 'Maison bis' });
     expect(result.success).toBe(true);
@@ -389,12 +396,13 @@ describe('PUL-293 — savingsGoalUpdateSchema.initialAmount', () => {
   });
 
   test('rejects a negative initialAmount', () => {
-    const result = savingsGoalUpdateSchema.safeParse({ initialAmount: -1 });
-    expect(result.success).toBe(false);
+    expect(refusals(savingsGoalUpdateSchema, { initialAmount: -1 })).toEqual([
+      'initialAmount too_small',
+    ]);
   });
 });
 
-describe('PUL-293 — savingsGoalProgressSchema.initialAmount default', () => {
+describe('savingsGoalProgressSchema.initialAmount default', () => {
   const validProgress = {
     goalId: UUID,
     status: 'ACTIVE' as const,
@@ -432,7 +440,7 @@ describe('PUL-293 — savingsGoalProgressSchema.initialAmount default', () => {
   });
 });
 
-describe('PUL-319 — savings goal deletion contract', () => {
+describe('savings goal deletion contract', () => {
   const now = new Date().toISOString();
   const emptyRevision = {
     templateLines: [],
@@ -456,14 +464,16 @@ describe('PUL-319 — savings goal deletion contract', () => {
   test('rejects duplicate entities in the preview revision', () => {
     const duplicate = { id: UUID, updatedAt: now };
     expect(
-      savingsGoalDeletionCommandSchema.safeParse({
+      refusals(savingsGoalDeletionCommandSchema, {
         mode: 'goal_only',
         revision: {
           ...emptyRevision,
           budgetLines: [duplicate, duplicate],
         },
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'revision.budgetLines custom Une entité apparaît deux fois dans la révision de suppression.',
+    ]);
   });
 
   test('accepts a non-empty unique revision and rejects an unknown mode', () => {
@@ -477,11 +487,11 @@ describe('PUL-319 — savings goal deletion contract', () => {
       }).success,
     ).toBe(true);
     expect(
-      savingsGoalDeletionCommandSchema.safeParse({
+      refusals(savingsGoalDeletionCommandSchema, {
         mode: 'delete_everything',
         revision: emptyRevision,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['mode invalid_value']);
   });
 
   test('accepts a complete impact spanning 76 budgets without truncation', () => {
@@ -545,17 +555,18 @@ describe('PUL-319 — savings goal deletion contract', () => {
   });
 });
 
-describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
+describe('savingsGoalPlanApplySchema final contract', () => {
   test('accepts a signed plan-only withdrawal while keeping contribution amounts non-negative', () => {
     const withdrawal = savingsGoalPlanApplySchema.safeParse({
       planWithdrawalAdjustments: [{ month: 9, year: 2026, amount: -4500 }],
     });
-    const invalidContribution = savingsGoalPlanApplySchema.safeParse({
-      monthAdjustments: [{ budgetLineId: UUID, amount: -4500 }],
-    });
 
     expect(withdrawal.success).toBe(true);
-    expect(invalidContribution.success).toBe(false);
+    expect(
+      refusals(savingsGoalPlanApplySchema, {
+        monthAdjustments: [{ budgetLineId: UUID, amount: -4500 }],
+      }),
+    ).toEqual(['monthAdjustments.0.amount too_small']);
   });
 
   test('accepts an atomic linked-income destination without allowing a negative saving line', () => {
@@ -575,12 +586,12 @@ describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
 
   test('rejects an unknown withdrawal destination', () => {
     expect(
-      savingsGoalPlanApplySchema.safeParse({
+      refusals(savingsGoalPlanApplySchema, {
         planWithdrawalAdjustments: [
           { month: 9, year: 2026, amount: -450, destination: 'saving_line' },
         ],
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['planWithdrawalAdjustments.0.destination invalid_value']);
   });
 
   test('accepts zero as the explicit removal of a plan-only withdrawal', () => {
@@ -592,17 +603,12 @@ describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
   });
 
   test('rejects templateAdjustments as an unknown key', () => {
-    const result = savingsGoalPlanApplySchema.safeParse({
-      monthAdjustments: [{ budgetLineId: UUID, amount: 1000 }],
-      templateAdjustments: [],
-    });
-
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((issue) => issue.code === 'unrecognized_keys'),
-      ).toBe(true);
-    }
+    expect(
+      refusals(savingsGoalPlanApplySchema, {
+        monthAdjustments: [{ budgetLineId: UUID, amount: 1000 }],
+        templateAdjustments: [],
+      }),
+    ).toEqual(['unrecognized_keys templateAdjustments']);
   });
 
   test('accepts a typed web payload with a materialized adjustment', () => {
@@ -642,74 +648,46 @@ describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
 
   test('rejects duplicate missing periods', () => {
     expect(
-      savingsGoalPlanApplySchema.safeParse({
+      refusals(savingsGoalPlanApplySchema, {
         missingMonthAdjustments: [
           { month: 8, year: 2026, amount: 1000 },
           { month: 8, year: 2026, amount: 900 },
         ],
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['custom Une période absente apparaît deux fois dans le plan.']);
   });
 });
 
-describe('PUL-12 — template line schemas carry savingsGoalId', () => {
-  test('templateLineCreateSchema accepts a uuid savingsGoalId', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
-      savingsGoalId: UUID,
-      name: 'Épargne maison',
-      amount: 500,
-      kind: 'saving',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
+describe('template line schemas carry savingsGoalId', () => {
+  const line = {
+    name: 'Épargne',
+    amount: 200,
+    kind: 'saving',
+    recurrence: 'fixed',
+    description: '',
+  };
 
-  test('templateLineCreateSchema accepts a null savingsGoalId', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
+  // `null` is how a client unlinks a line from its goal.
+  test.each([
+    [
+      'templateLineCreateSchema',
+      templateLineCreateSchema,
+      { templateId: UUID, ...line },
+    ],
+    [
+      'templateLineCreateWithoutTemplateIdSchema',
+      templateLineCreateWithoutTemplateIdSchema,
+      line,
+    ],
+    ['templateLineUpdateSchema', templateLineUpdateSchema, {}],
+  ])('%s keeps a uuid, null or no savingsGoalId', (_name, schema, base) => {
+    expect(schema.parse({ ...base, savingsGoalId: UUID })).toMatchObject({
+      savingsGoalId: UUID,
+    });
+    expect(schema.parse({ ...base, savingsGoalId: null })).toMatchObject({
       savingsGoalId: null,
-      name: 'Loyer',
-      amount: 1500,
-      kind: 'expense',
-      recurrence: 'fixed',
-      description: '',
     });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineCreateSchema omitting savingsGoalId is valid', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
-      name: 'Salaire',
-      amount: 5000,
-      kind: 'income',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineCreateWithoutTemplateIdSchema accepts savingsGoalId', () => {
-    const result = templateLineCreateWithoutTemplateIdSchema.safeParse({
-      savingsGoalId: UUID,
-      name: 'Épargne',
-      amount: 200,
-      kind: 'saving',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineUpdateSchema accepts savingsGoalId (incl. null to untag)', () => {
-    expect(
-      templateLineUpdateSchema.safeParse({ savingsGoalId: UUID }).success,
-    ).toBe(true);
-    expect(
-      templateLineUpdateSchema.safeParse({ savingsGoalId: null }).success,
-    ).toBe(true);
+    expect(schema.safeParse(base).success).toBe(true);
   });
 
   test('templateLineSchema (read) includes savingsGoalId', () => {

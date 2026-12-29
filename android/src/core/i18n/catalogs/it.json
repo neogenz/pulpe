@@ -551,7 +551,6 @@
     "email": "Indirizzo email",
     "emailExample": "tu@esempio.it",
     "edit": "Modifica",
-    "error": "Si è verificato un errore",
     "loading": "Caricamento…",
     "loadErrorHint": "Controlla la connessione e riprova.",
     "moreOptions": "Altre opzioni",
@@ -1333,7 +1332,6 @@
   },
   "netWorth": {
     "title": "Il mio patrimonio",
-    "add": "Aggiungi",
     "addAsset": "Aggiungi un bene",
     "addAccessibility": "Aggiungi un bene",
     "emptyTitle": "Il tuo patrimonio comincia qui",

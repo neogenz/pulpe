@@ -1,9 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import {
   CURRENCY_METADATA,
   type SupportedCurrency,
@@ -15,7 +10,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 @Component({
   selector: 'pulpe-currency-suffix',
   imports: [MatSelectModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (showSelector()) {
       <mat-select

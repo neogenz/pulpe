@@ -2,7 +2,6 @@ import type {
   SupportedCurrency,
   Transaction,
   TransactionCreate,
-  TransactionUpdate,
 } from "pulpe-shared";
 
 /** What an amount typed in the other currency becomes in the display currency. */
@@ -40,15 +39,7 @@ export function withConversion(
   payload: TransactionCreate,
   conversion: MovementConversion | null,
 ): TransactionCreate {
-  if (conversion === null) return payload;
-  return {
-    ...payload,
-    amount: conversion.amount,
-    originalAmount: conversion.originalAmount,
-    originalCurrency: conversion.originalCurrency,
-    targetCurrency: conversion.targetCurrency,
-    exchangeRate: conversion.exchangeRate,
-  };
+  return conversion === null ? payload : { ...payload, ...conversion };
 }
 
 /** The figure and currency a booked movement was typed in. */
@@ -58,8 +49,7 @@ export interface ForeignLeg {
 }
 
 /**
- * Port of `EditTransactionLogic.shouldShowAlternateCurrency` / `initialAmount`:
- * a movement booked from another currency is edited in that currency, `null`
+ * A movement booked from another currency is edited in that currency, `null`
  * for one typed in the display currency.
  */
 export function foreignLegOf(
@@ -75,24 +65,4 @@ export function foreignLegOf(
     return null;
   }
   return { amount: originalAmount, currency: originalCurrency };
-}
-
-/** The booked amount and the foreign leg that moved with it, as one update. */
-export function conversionUpdate(
-  conversion: MovementConversion,
-): Pick<
-  TransactionUpdate,
-  | "amount"
-  | "originalAmount"
-  | "originalCurrency"
-  | "targetCurrency"
-  | "exchangeRate"
-> {
-  return {
-    amount: conversion.amount,
-    originalAmount: conversion.originalAmount,
-    originalCurrency: conversion.originalCurrency,
-    targetCurrency: conversion.targetCurrency,
-    exchangeRate: conversion.exchangeRate,
-  };
 }

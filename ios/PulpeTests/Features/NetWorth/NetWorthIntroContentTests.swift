@@ -38,23 +38,22 @@ struct NetWorthIntroContentTests {
         #expect(NetWorthIntroAction.primaryAction(step: input.step, isEmpty: input.isEmpty) == expected)
     }
 
-    @Test func onlyTheFirstOutcomeOfAnOpeningCounts() {
-        var completion = NetWorthIntroCompletion()
-        #expect(completion.finish(.completed(.done)) == .completed(.done))
-        // The sheet then disappears and reports a skip: it must not send a second event.
-        #expect(completion.finish(.skipped(.update)) == nil)
-    }
-
+    @MainActor
     @Test func outcomesMapToTheSharedContract() {
-        let completed = NetWorthIntroOutcome.completed(.add)
-        #expect(completed.event == .netWorthIntroCompleted)
-        #expect(completed.properties(source: .auto)["action"] as? String == "add_asset")
-        #expect(NetWorthIntroOutcome.completed(.done).properties(source: .help)["action"] as? String == "close")
+        // The final button, then the sheet disappears and reports a skip: it must not send a second event.
+        let completed = stepGuideEmissions(
+            source: .auto, outcomes: [NetWorthIntroOutcome.completed(.add), .skipped(.update)]
+        ).sent
+        #expect(completed.map(\.event) == [.netWorthIntroViewed, .netWorthIntroCompleted])
+        #expect(completed.first?.properties as? [String: String] == ["source": "auto"])
+        #expect(completed.last?.properties as? [String: String] == ["source": "auto", "action": "add_asset"])
+        #expect(NetWorthIntroOutcome.completed(.done).details as? [String: String] == ["action": "close"])
 
-        let skipped = NetWorthIntroOutcome.skipped(.netWorth)
-        #expect(skipped.event == .netWorthIntroSkipped)
-        #expect(skipped.properties(source: .help)["step"] as? Int == 1)
-        #expect(skipped.properties(source: .help)["source"] as? String == "help")
+        let skipped = stepGuideEmissions(source: .help, outcomes: [NetWorthIntroOutcome.skipped(.netWorth)]).sent
+        #expect(skipped.map(\.event) == [.netWorthIntroViewed, .netWorthIntroSkipped])
+        #expect(skipped.last?.properties.count == 2)
+        #expect(skipped.last?.properties["step"] as? Int == 1)
+        #expect(skipped.last?.properties["source"] as? String == "help")
     }
 
     @Test func sceneDurationCoversTheLastBeat() {

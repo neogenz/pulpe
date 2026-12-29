@@ -1,12 +1,30 @@
 import {
   API_ERROR_CODES,
+  asksBudgetFunding,
   type Asset,
   type AssetBudgetImpact,
+  type AssetCategoryChoice,
+  assetDraftFrom,
+  assetEdit,
+  budgetShare,
+  CATEGORY_NAME_MAX_LENGTH,
+  choiceForName,
   CURRENCY_METADATA,
+  defaultChoice,
+  emptyAssetDraft,
   FEATURE_FLAGS,
+  type GuideSource,
+  heldBy,
   isAccountOffered,
+  isAssetDraftValid,
+  NAME_MAX_LENGTH,
+  needsBudgetFundingAnswer,
   type NetWorth,
+  signedValue,
   type SupportedCurrency,
+  typeOptions,
+  withCountsInBudget,
+  withFundingSource,
 } from "pulpe-shared";
 import { useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
@@ -41,29 +59,13 @@ import {
 import { SPACING } from "@/core/ui/theme";
 
 import {
-  type AssetCategoryChoice,
   assetCreatePayload,
-  assetDraftFrom,
-  assetEdit,
-  asksBudgetFunding,
-  choiceForName,
-  defaultChoice,
-  emptyAssetDraft,
   fundingChoices,
-  heldBy,
   holdingChoices,
-  isAssetDraftValid,
-  needsBudgetFundingAnswer,
-  budgetShare,
-  signedValue,
   STARTER_KEYS,
-  typeOptions,
-  withCountsInBudget,
-  withFundingSource,
 } from "../asset-form-draft";
 import { AccountField } from "./account-field";
 import { budgetImpactMessage } from "../budget-impact-message";
-import type { SeparatedGuideSource } from "../separated-guide";
 import {
   hasSeenSeparatedGuide,
   markSeparatedGuideSeen,
@@ -78,8 +80,6 @@ import {
   useUpdateAsset,
 } from "../net-worth-queries";
 
-const NAME_MAX_LENGTH = 100;
-const TYPE_MAX_LENGTH = 30;
 const CURRENCIES = Object.keys(CURRENCY_METADATA) as SupportedCurrency[];
 
 interface AssetFormSheetProps {
@@ -148,9 +148,7 @@ export function AssetFormSheet({
     impact: AssetBudgetImpact | null;
   } | null>(null);
   // The guide over the form; the form steps aside and its draft waits here.
-  const [guideSource, setGuideSource] = useState<SeparatedGuideSource | null>(
-    null,
-  );
+  const [guideSource, setGuideSource] = useState<GuideSource | null>(null);
 
   const options = optionsFor(draft.direction);
   const isSubmittable =
@@ -175,7 +173,7 @@ export function AssetFormSheet({
   }
 
   // Never two modals at once: nothing opens over the guide or the announcement.
-  function openGuide(source: SeparatedGuideSource) {
+  function openGuide(source: GuideSource) {
     if (guideSource !== null || announcement !== null) return;
     Keyboard.dismiss();
     markSeparatedGuideSeen();
@@ -705,7 +703,7 @@ export function AssetFormSheet({
             autoFocus
             label={t("netWorth.typeName")}
             value={typedType}
-            maxLength={TYPE_MAX_LENGTH}
+            maxLength={CATEGORY_NAME_MAX_LENGTH}
             onChangeText={(name) => {
               setTypedType(name);
               change({ category: choiceForName(name, categories) });

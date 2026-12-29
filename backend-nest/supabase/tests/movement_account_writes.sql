@@ -1,32 +1,10 @@
--- The account of a movement through the RPCs that rewrite every column
--- (PUL-378): `update_budget_line_with_tags` and `update_transaction_with_tags`
+-- The account of a movement through the RPCs that rewrite every column:
+-- `update_budget_line_with_tags` and `update_transaction_with_tags`
 -- keep it when the patch has no key, write it, clear it on null; the two
 -- savings-goal withdrawal RPCs write and keep it, and stay SECURITY DEFINER.
 -- Run as the owner (`authenticated`). Rolled back at the end.
 BEGIN;
-
--- Runs one statement as the current role and checks the exact refusal message.
-CREATE FUNCTION public.test_expect_refusal(p_sql text, p_message text)
-RETURNS void
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_message text;
-BEGIN
-  BEGIN
-    EXECUTE p_sql;
-  EXCEPTION WHEN OTHERS THEN
-    v_message := SQLERRM;
-  END;
-  IF v_message IS NULL THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but the statement succeeded: %', p_message, p_sql;
-  END IF;
-  IF v_message <> p_message THEN
-    RAISE EXCEPTION 'FAIL: expected "%" but got "%": %', p_message, v_message, p_sql;
-  END IF;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.test_expect_refusal(text, text) TO authenticated;
+\ir lib/expect_refusal.sql
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
 SELECT set_config('test.other_asset_id', gen_random_uuid()::text, true);
@@ -88,8 +66,8 @@ BEGIN
   INSERT INTO public.savings_goal (id, user_id, name, status)
   VALUES (v_goal_id, v_owner_id, 'Voyage', 'ACTIVE');
 
-  -- « Restaurant » 80 on Compte courant (CA5) and « Épargne mensuelle » 500
-  -- from Compte courant, « Versée sur » Livret (CA7).
+  -- « Restaurant » 80 on Compte courant and « Épargne mensuelle » 500
+  -- from Compte courant, « Versée sur » Livret.
   INSERT INTO public.transaction (id, budget_id, name, amount, kind, account_id)
   VALUES (v_restaurant, v_budget_id, 'Restaurant', 'c80', 'expense', v_compte_id);
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, account_id, asset_id)
@@ -97,14 +75,14 @@ BEGIN
           v_compte_id, v_livret_id);
 
   -- ---------- 1. update_transaction_with_tags ----------
-  -- CA26: a patch without the key keeps the account.
+  -- A patch without the key keeps the account.
   PERFORM public.update_transaction_with_tags(
     v_restaurant, jsonb_build_object('name', 'Restaurant du coin'), ARRAY[]::uuid[]);
   SELECT account_id INTO v_account FROM public.transaction WHERE id = v_restaurant;
   IF v_account IS DISTINCT FROM v_compte_id THEN
     RAISE EXCEPTION 'FAIL [1a]: an absent key must keep the account, got %', v_account;
   END IF;
-  -- CA11: Restaurant moves to Revolut.
+  -- Restaurant moves to Revolut.
   PERFORM public.update_transaction_with_tags(
     v_restaurant, jsonb_build_object('account_id', v_revolut_id), ARRAY[]::uuid[]);
   SELECT account_id INTO v_account FROM public.transaction WHERE id = v_restaurant;
@@ -135,7 +113,7 @@ BEGIN
   IF v_account IS DISTINCT FROM v_revolut_id THEN
     RAISE EXCEPTION 'FAIL [2b]: the account must move to Revolut, got %', v_account;
   END IF;
-  -- CA25: the account cannot be the asset it already feeds.
+  -- The account cannot be the asset it already feeds.
   PERFORM public.test_expect_refusal(format(
     $f$SELECT public.update_budget_line_with_tags(%L, jsonb_build_object('account_id', %L::uuid), ARRAY[]::uuid[])$f$,
     v_epargne, v_livret_id),
@@ -145,11 +123,11 @@ BEGIN
   IF (SELECT account_id FROM public.budget_line WHERE id = v_epargne) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL [2c]: an explicit null must clear the account';
   END IF;
-  RAISE NOTICE 'PASS [2] update_budget_line_with_tags keeps, writes, clears and refuses CA25';
+  RAISE NOTICE 'PASS [2] update_budget_line_with_tags keeps, writes, clears the account and refuses the one it feeds';
 
   -- ---------- 3. Withdrawal RPCs ----------
   SELECT balance_revision INTO v_revision FROM public.savings_goal WHERE id = v_goal_id;
-  -- « Retrait » 1 000 from Voyage onto Compte courant (CA9 shape).
+  -- « Retrait » 1 000 from Voyage onto Compte courant.
   SELECT (public.create_savings_goal_withdrawal(
     v_goal_id, v_revision,
     jsonb_build_object('budget_id', v_budget_id, 'name', 'Retrait', 'amount', 'c1000',

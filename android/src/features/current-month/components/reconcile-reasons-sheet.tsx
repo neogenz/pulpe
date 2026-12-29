@@ -281,11 +281,7 @@ export function ReconcileReasonsSheet({
       <Text
         accessibilityRole="header"
         textBreakStrategy="balanced"
-        style={[
-          BRAND_TYPE.sheetHeading,
-          TABULAR_DIGITS,
-          { color: theme.colors.onSurface },
-        ]}
+        style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
       >
         {t("home.reconcile.reasons.title", {
           // A plain space before the currency: at a large font it goes to the

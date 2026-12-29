@@ -20,7 +20,6 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthName } from "@/core/ui/date-format";
 import { HandTick } from "@/core/ui/hand-marks";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { FormCard } from "@/core/ui/sheet-parts";
 import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
@@ -68,7 +67,6 @@ export function SpreadOccurrencesSheet({
     [occurrences.data, viewedPeriod, livePeriod],
   );
   const tracker = useMemo(() => spreadTracker(items), [items]);
-  const hero = useHeroColors();
   const isLivePeriodViewed =
     livePeriod.month === viewedPeriod.month &&
     livePeriod.year === viewedPeriod.year;
@@ -106,7 +104,7 @@ export function SpreadOccurrencesSheet({
 
           <ProgressBar
             progress={tracker.progressPercent / PERCENT}
-            color={hero.ink}
+            color={theme.colors.onSurface}
             style={styles.progress}
           />
 

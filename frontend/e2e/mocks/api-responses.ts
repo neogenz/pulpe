@@ -1,256 +1,127 @@
 /**
- * Type-safe mock API responses for E2E tests
- *
- * All response shapes follow Zod schemas from shared/schemas.ts
- * for Zod runtime validation compatibility.
+ * What the mocked API answers when a test does not override the route,
+ * checked against the shared contracts.
  */
 
+import type { Request } from '@playwright/test';
+import type {
+  BudgetListResponse,
+  BudgetTemplateListResponse,
+  BudgetTemplateResponse,
+  TemplateLineListResponse,
+} from 'pulpe-shared';
 import { TEST_CONFIG } from '../config/test-config';
-import { TEST_UUIDS } from '../helpers/api-mocks';
+import { createBudgetDetailsMock, TEST_UUIDS } from '../helpers/api-mocks';
 
-// Define typed interfaces for API responses
-export interface MockAuthResponse {
-  user: {
-    id: string;
-    email: string;
-  };
-  session?: {
-    access_token: string;
-    user: {
-      id: string;
-      email: string;
-    };
-  };
-}
-
-// Follows budgetListResponseSchema from shared/schemas.ts:510-514
-export interface MockBudgetResponse {
-  success: true;
-  data: Array<{
-    id: string;
-    userId: string;
-    templateId: string;
-    month: number;
-    year: number;
-    description: string;
-    endingBalance: number | null;
-    rollover?: number;
-    remaining?: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-}
-
-// Follows budgetDetailsResponseSchema from shared/schemas.ts:527-535
-export interface MockBudgetDetailsResponse {
-  success: true;
-  data: {
-    budget: MockBudgetResponse['data'][0];
-    transactions: Array<{
-      id: string;
-      budgetId: string;
-      budgetLineId: string | null;
-      name: string;
-      amount: number;
-      kind: 'income' | 'expense' | 'saving';
-      transactionDate: string;
-      createdAt: string;
-      updatedAt: string;
-      checkedAt: string | null;
-    }>;
-    budgetLines: Array<{
-      id: string;
-      budgetId: string;
-      name: string;
-      amount: number;
-      kind: 'income' | 'expense' | 'saving';
-      recurrence: 'fixed' | 'one_off';
-      isManuallyAdjusted: boolean;
-      templateLineId: string | null;
-      savingsGoalId: string | null;
-      assetId: string | null;
-      checkedAt: string | null;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    history: null;
-  };
-}
-
-export interface MockTemplateResponse {
-  success: true;
-  data: Array<{
-    id: string;
-    name: string;
-    description?: string;
-    userId?: string;
-    isDefault: boolean;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-}
-
-export interface MockTemplateDetailResponse {
-  success: true;
-  data: {
-    id: string;
-    name: string;
-    description?: string;
-    userId?: string;
-    isDefault?: boolean;
-    createdAt: string;
-    updatedAt: string;
-  };
-}
-
-export interface MockTemplateLinesResponse {
-  success: true;
-  data: Array<{
-    id: string;
-    templateId: string;
-    savingsGoalId: string | null;
-    assetId: string | null;
-    name: string;
-    amount: number;
-    kind: 'income' | 'expense' | 'saving';
-    recurrence: 'fixed' | 'one_off';
-    description: string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-}
-
-export interface MockGenericResponse {
-  success: boolean;
-  data: Record<string, unknown>;
-}
-
-// Factory functions for creating mock responses
-export const createMockAuthResponse = (): MockAuthResponse => ({
-  user: {
-    id: TEST_CONFIG.USER.ID,
-    email: TEST_CONFIG.USER.EMAIL,
-  },
-  session: {
-    access_token: TEST_CONFIG.TOKENS.ACCESS,
-    user: {
-      id: TEST_CONFIG.USER.ID,
-      email: TEST_CONFIG.USER.EMAIL,
-    },
-  },
+const templateLine = (
+  id: string,
+  name: string,
+  amount: number,
+  kind: 'income' | 'expense' | 'saving',
+): TemplateLineListResponse['data'][number] => ({
+  id,
+  templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
+  savingsGoalId: null,
+  assetId: null,
+  name,
+  amount,
+  kind,
+  recurrence: 'fixed',
+  description: '',
+  createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
+  updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
 });
 
-export const createMockBudgetResponse = (): MockBudgetResponse => ({
-  success: true,
-  data: [TEST_CONFIG.BUDGETS.CURRENT_MONTH],
-});
+const RECOVERY_KEY = { recoveryKey: 'AAAA-BBBB-CCCC-DDDD' };
+const EMPTY_LIST = { success: true, data: [] };
+const VERSIONS = { minVersion: '0.0.1', latestVersion: '0.0.1' };
 
-export const createMockBudgetDetailsResponse =
-  (): MockBudgetDetailsResponse => ({
-    success: true,
-    data: {
+type Answer = object | null | ((request: Request) => object);
+
+/** The first row that matches answers, so a precise URL comes before the one it contains. `null` is a 204. */
+export const DEFAULT_API: readonly [
+  method: 'GET' | 'PUT' | 'ANY',
+  url: RegExp,
+  answer: Answer,
+][] = [
+  ['ANY', /maintenance\/status/, { maintenanceMode: false, message: null }],
+  ['ANY', /budgets\/exists/, { hasBudget: true }],
+  ['ANY', /transactions\/exists/, { hasTransaction: false }],
+  [
+    'ANY',
+    /budgets.*\/details/,
+    createBudgetDetailsMock(TEST_CONFIG.BUDGETS.CURRENT_MONTH.id, {
       budget: TEST_CONFIG.BUDGETS.CURRENT_MONTH,
-      transactions: [],
-      budgetLines: [],
-      history: null,
+    }),
+  ],
+  [
+    'ANY',
+    /budgets/,
+    {
+      success: true,
+      data: [TEST_CONFIG.BUDGETS.CURRENT_MONTH],
+    } satisfies BudgetListResponse,
+  ],
+  ['GET', /users\/settings/, { success: true, data: { payDayOfMonth: null } }],
+  [
+    'PUT',
+    /users\/settings/,
+    (request) => ({ success: true, data: request.postDataJSON() }),
+  ],
+  [
+    'ANY',
+    /encryption\/salt/,
+    { salt: '0'.repeat(32), kdfIterations: 1, hasRecoveryKey: true },
+  ],
+  ['ANY', /encryption\/(setup|regenerate)-recovery/, RECOVERY_KEY],
+  ['ANY', /encryption\/validate-key/, null],
+  [
+    'ANY',
+    /encryption\/change-pin/,
+    {
+      keyCheck: 'e2e-mock-key-check',
+      recoveryKey: 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGHH-IIJJ',
     },
-  });
-
-export const createMockTemplateResponse = (): MockTemplateResponse => ({
-  success: true,
-  data: [TEST_CONFIG.TEMPLATES.DEFAULT],
-});
-
-export const createMockTemplateDetailResponse =
-  (): MockTemplateDetailResponse => ({
-    success: true,
-    data: TEST_CONFIG.TEMPLATES.DEFAULT,
-  });
-
-export const createMockTemplateLinesResponse =
-  (): MockTemplateLinesResponse => ({
-    success: true,
-    data: [
-      {
-        id: TEST_UUIDS.LINE_1,
-        templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-        savingsGoalId: null,
-        assetId: null,
-        name: 'Salaire',
-        amount: 5000,
-        kind: 'income',
-        recurrence: 'fixed',
-        description: '',
-        createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
-        updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
-      },
-      {
-        id: TEST_UUIDS.LINE_2,
-        templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-        savingsGoalId: null,
-        assetId: null,
-        name: 'Loyer',
-        amount: 1800,
-        kind: 'expense',
-        recurrence: 'fixed',
-        description: '',
-        createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
-        updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
-      },
-      {
-        id: TEST_UUIDS.LINE_3,
-        templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-        savingsGoalId: null,
-        assetId: null,
-        name: 'Courses',
-        amount: 600,
-        kind: 'expense',
-        recurrence: 'fixed',
-        description: '',
-        createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
-        updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
-      },
-      {
-        id: TEST_UUIDS.LINE_4,
-        templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-        savingsGoalId: null,
-        assetId: null,
-        name: 'Transport',
-        amount: 200,
-        kind: 'expense',
-        recurrence: 'fixed',
-        description: '',
-        createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
-        updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
-      },
-      {
-        id: TEST_UUIDS.LINE_5,
-        templateId: TEST_CONFIG.TEMPLATES.DEFAULT.id,
-        savingsGoalId: null,
-        assetId: null,
-        name: 'Épargne',
-        amount: 500,
-        kind: 'saving',
-        recurrence: 'fixed',
-        description: '',
-        createdAt: TEST_CONFIG.TEMPLATES.DEFAULT.createdAt,
-        updatedAt: TEST_CONFIG.TEMPLATES.DEFAULT.updatedAt,
-      },
-    ],
-  });
-
-export const createMockSuccessResponse = (): MockGenericResponse => ({
-  success: true,
-  data: {},
-});
-
-// Centralized mock responses
-export const MOCK_API_RESPONSES = {
-  auth: createMockAuthResponse(),
-  budgets: createMockBudgetResponse(),
-  budgetDetails: createMockBudgetDetailsResponse(),
-  templates: createMockTemplateResponse(),
-  templateDetail: createMockTemplateDetailResponse(),
-  templateLines: createMockTemplateLinesResponse(),
-  success: createMockSuccessResponse(),
-} as const;
+  ],
+  [
+    'ANY',
+    /app\/version/,
+    {
+      success: true,
+      data: { android: VERSIONS, ios: VERSIONS, web: VERSIONS },
+    },
+  ],
+  ['GET', /\/tags(\?.*)?$/, EMPTY_LIST],
+  ['GET', /\/savings-goals\/[^/]+\/withdrawals(\?.*)?$/, EMPTY_LIST],
+  ['GET', /\/savings-goals(\?.*)?$/, EMPTY_LIST],
+  [
+    'ANY',
+    /budget-templates\/[^/]+\/lines/,
+    {
+      success: true,
+      data: [
+        templateLine(TEST_UUIDS.LINE_1, 'Salaire', 5000, 'income'),
+        templateLine(TEST_UUIDS.LINE_2, 'Loyer', 1800, 'expense'),
+        templateLine(TEST_UUIDS.LINE_3, 'Courses', 600, 'expense'),
+        templateLine(TEST_UUIDS.LINE_4, 'Transport', 200, 'expense'),
+        templateLine(TEST_UUIDS.LINE_5, 'Épargne', 500, 'saving'),
+      ],
+    } satisfies TemplateLineListResponse,
+  ],
+  [
+    'ANY',
+    /budget-templates\/[^/]+$/,
+    {
+      success: true,
+      data: TEST_CONFIG.TEMPLATES.DEFAULT,
+    } satisfies BudgetTemplateResponse,
+  ],
+  [
+    'ANY',
+    /budget-templates/,
+    {
+      success: true,
+      data: [TEST_CONFIG.TEMPLATES.DEFAULT],
+    } satisfies BudgetTemplateListResponse,
+  ],
+];

@@ -13,7 +13,6 @@ import {
   type OAuthTokenRevocationRequest,
   type OAuthTokens,
 } from '@modelcontextprotocol/sdk/shared/auth.js';
-import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import {
   InvalidClientMetadataError,
   InvalidGrantError,
@@ -25,11 +24,9 @@ import {
   SupabaseMcpOAuthRepository,
   hashMcpCredential,
   type McpOAuthGrant,
-} from '../persistence/supabase-mcp-oauth.repository';
-import {
-  SupabaseOAuthAuthorizationAdapter,
   type PrivateMcpSession,
-} from './supabase-oauth-authorization.adapter';
+} from '../persistence/supabase-mcp-oauth.repository';
+import { SupabaseOAuthAuthorizationAdapter } from './supabase-oauth-authorization.adapter';
 
 const SCOPES = ['mcp'];
 const registrationSchema = OAuthClientMetadataSchema.extend({
@@ -47,6 +44,11 @@ const registrationSchema = OAuthClientMetadataSchema.extend({
 });
 const credential = (kind: 'at' | 'rt'): string =>
   `mcp_${kind}_${randomBytes(32).toString('base64url')}`;
+
+/** What a request to `/mcp` carries once its bearer is verified. */
+export type McpAuthInfo = Awaited<
+  ReturnType<McpOAuthProvider['verifyAccessToken']>
+>;
 
 /** The SDK owns OAuth parsing/PKCE. Only Pulpe opaque credentials cross this boundary. */
 @Injectable()
@@ -204,7 +206,7 @@ export class McpOAuthProvider implements OAuthServerProvider {
     return this.#tokens(pair, client);
   }
 
-  async verifyAccessToken(token: string): Promise<AuthInfo> {
+  async verifyAccessToken(token: string) {
     if (!this.enabled) throw new InvalidTokenError('MCP is not configured');
     if (!/^mcp_at_[A-Za-z0-9_-]{43}$/.test(token))
       throw new InvalidTokenError('Invalid MCP token');
@@ -221,8 +223,10 @@ export class McpOAuthProvider implements OAuthServerProvider {
       expiresAt: active.expiresAt,
       extra: {
         userId: active.grant.user_id,
-        generation: active.grant.generation,
         upstreamAccessToken: session.accessToken,
+        connectionId: active.grant.id,
+        mode: active.mode,
+        wrappedClientKey: active.wrappedClientKey,
       },
     };
   }

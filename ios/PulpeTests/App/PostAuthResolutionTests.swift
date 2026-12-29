@@ -57,7 +57,7 @@ struct PostAuthResolutionRouterTests {
         #expect(destination == .needsPinEntry(needsRecoveryKeyConsent: false))
 
         let resolver = StubPostAuthResolver(destination: destination)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         await sut.resolvePostAuth(user: user)
 
@@ -82,8 +82,8 @@ struct PostAuthResolutionRouterTests {
         #expect(destination == .needsPinSetup)
 
         let resolver = StubPostAuthResolver(destination: destination)
-        let sut = AppState(postAuthResolver: resolver)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         await sut.resolvePostAuth(user: user)
 
@@ -107,7 +107,7 @@ struct PostAuthResolutionRouterTests {
         #expect(destination == .needsPinEntry(needsRecoveryKeyConsent: true))
 
         let resolver = StubPostAuthResolver(destination: destination)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         await sut.resolvePostAuth(user: user)
 
@@ -159,7 +159,7 @@ struct PostAuthResolutionRouterTests {
     @Test("anti-flash: auth state stays loading while post-auth resolution is pending")
     func staysLoadingDuringPendingResolution() async {
         let resolver = DeferredPostAuthResolver()
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         let task = Task {
             await sut.resolvePostAuth(user: user)
@@ -178,14 +178,14 @@ struct PostAuthResolutionRouterTests {
     func existingUserWithBiometricEnabled_doesNotAutoTriggerEnrollment() async {
         let resolver = StubPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: true),
             biometricCapability: { true },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -197,11 +197,11 @@ struct PostAuthResolutionRouterTests {
     @Test("post-auth PIN entry disables biometric auto unlock, even when preference exists")
     func postAuthPinEntry_disablesBiometricAutoUnlock() async {
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: true),
             biometricCapability: { true }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -214,14 +214,14 @@ struct PostAuthResolutionRouterTests {
     func existingUserWithoutBiometricPreference_directAuthenticatedRouteDoesNotAutoTrigger() async {
         let resolver = StubPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -234,14 +234,14 @@ struct PostAuthResolutionRouterTests {
     func biometricEnrollment_acceptanceTriggersSingleOSPrompt() async {
         let resolver = StubPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -255,14 +255,14 @@ struct PostAuthResolutionRouterTests {
     func pinSuccess_autoTriggersBiometricEnrollmentOnce() async {
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -281,7 +281,7 @@ struct PostAuthResolutionRouterTests {
 
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
@@ -289,7 +289,7 @@ struct PostAuthResolutionRouterTests {
                 await authSpy.recordCall()
                 throw DenialError()
             }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -315,7 +315,7 @@ struct PostAuthResolutionRouterTests {
 
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
@@ -323,7 +323,7 @@ struct PostAuthResolutionRouterTests {
                 await authSpy.recordCall()
                 throw DenialError()
             }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -341,14 +341,14 @@ struct PostAuthResolutionRouterTests {
     func pinSuccess_withoutBiometricCapability_skipsAutomaticEnrollment() async {
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { false },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -363,13 +363,13 @@ struct PostAuthResolutionRouterTests {
     func biometricPreferenceEnabled_restoresClientKeyAfterPinEntry() async {
         let resolver = StubPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false))
         let keyStoreSpy = BiometricClientKeyStoreSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: true),
             storeBiometricKey: {
                 await keyStoreSpy.recordCallAndReturnTrue()
             }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -386,11 +386,11 @@ struct PostAuthResolutionRouterTests {
     @Test("inconsistent authenticated path prioritizes recovery consent over biometric enrollment")
     func inconsistentAuthenticated_prioritizesRecoveryConsentPrompt() async {
         let resolver = StubPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true))
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -403,14 +403,14 @@ struct PostAuthResolutionRouterTests {
     func recoveryKeyConsentCompletion_triggersAutomaticBiometricEnrollment() async {
         let resolver = StubPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: true))
         let authSpy = BiometricAuthenticateSpy()
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: resolver,
             biometricPreferenceStore: makeBiometricPreferenceStore(initial: false),
             biometricCapability: { true },
             biometricAuthenticate: {
                 await authSpy.recordCall()
             }
-        )
+        ))
 
         await sut.bootstrap()
         await sut.resolvePostAuth(user: user)
@@ -434,12 +434,12 @@ struct PostAuthResolutionRouterTests {
             initial: true,
             delayMilliseconds: 80
         )
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: delayedKeychain,
                 defaults: StubBiometricPreferenceDefaults(initial: false)
             )
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -456,7 +456,7 @@ struct PostAuthResolutionRouterTests {
         let resolver = StubPostAuthResolver(
             destination: .needsPinEntry(needsRecoveryKeyConsent: false)
         )
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: completing onboarding
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -471,7 +471,7 @@ struct PostAuthResolutionRouterTests {
     func freshAccount_routesToPinSetup() async {
         // Given: vault is empty (new user, no key_check)
         let resolver = StubPostAuthResolver(destination: .needsPinSetup)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: completing onboarding
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -485,7 +485,7 @@ struct PostAuthResolutionRouterTests {
     func vaultCheckFailure_showsPostAuthError() async {
         // Given: vault-status check fails (network/server error)
         let resolver = StubPostAuthResolver(destination: .vaultCheckFailed)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: completing onboarding
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -499,7 +499,7 @@ struct PostAuthResolutionRouterTests {
     func sessionExpired_showsPostAuthError() async {
         // Given: session is expired (401 + refresh failed)
         let resolver = StubPostAuthResolver(destination: .unauthenticatedSessionExpired)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: completing onboarding
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -513,7 +513,7 @@ struct PostAuthResolutionRouterTests {
     func vaultCheckFailure_loginRoutesToPinEntry() async {
         // Given: vault check fails during login (network error)
         let resolver = StubPostAuthResolver(destination: .vaultCheckFailed)
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: resolving post-auth for existing user
         await sut.resolvePostAuth(user: user)
@@ -530,7 +530,7 @@ struct PostAuthResolutionRouterTests {
             .vaultCheckFailed,
             .needsPinSetup
         ])
-        let sut = AppState(postAuthResolver: sequentialResolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: sequentialResolver))
 
         // When: onboarding fails
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -550,7 +550,7 @@ struct PostAuthResolutionRouterTests {
         let resolver = StubPostAuthResolver(
             destination: .authenticated(needsRecoveryKeyConsent: false)
         )
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: completing onboarding
         await sut.completeOnboarding(user: user, onboardingData: onboardingData, signupMethod: "email")
@@ -563,7 +563,7 @@ struct PostAuthResolutionRouterTests {
     func authState_isLoadingDuringVaultCheck() async {
         // Given: deferred resolver
         let resolver = DeferredPostAuthResolver()
-        let sut = AppState(postAuthResolver: resolver)
+        let sut = AppState(dependencies: .init(postAuthResolver: resolver))
 
         // When: starting onboarding completion
         let task = Task {

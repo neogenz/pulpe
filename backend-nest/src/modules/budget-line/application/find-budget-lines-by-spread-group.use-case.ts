@@ -1,26 +1,22 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
-import type { SpreadOccurrence } from '../domain/budget-line.entity';
-import type { BudgetLineSpreadOccurrencesPort } from '../domain/ports/budget-line-allocation.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import type { SpreadOccurrence } from 'pulpe-shared';
 
 /**
- * PUL-17 Lot C: read all occurrences of a spread group across their months.
+ * Read all occurrences of a spread group across their months.
  * RLS scopes the repo query to the caller, so an empty result means the group
  * does not exist OR is not owned → 404 (no ownership leak).
  */
 @Injectable()
-export class FindBudgetLinesBySpreadGroupUseCase implements BudgetLineSpreadOccurrencesPort {
+export class FindBudgetLinesBySpreadGroupUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @InjectInfoLogger(FindBudgetLinesBySpreadGroupUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    @InjectPinoLogger(FindBudgetLinesBySpreadGroupUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -34,11 +30,7 @@ export class FindBudgetLinesBySpreadGroupUseCase implements BudgetLineSpreadOccu
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id: spreadGroupId },
-        {
-          operation: 'findBudgetLinesBySpreadGroup',
-          entityId: spreadGroupId,
-          userId: user.id,
-        },
+        { operation: 'findBudgetLinesBySpreadGroup', entityId: spreadGroupId },
       );
     }
 

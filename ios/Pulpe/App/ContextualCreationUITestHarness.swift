@@ -8,7 +8,6 @@ struct ContextualCreationUITestHarness: View {
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
     @State private var budgetListStore: BudgetListStore
-    @State private var dashboardStore = DashboardStore()
     @State private var userSettingsStore = UserSettingsStore()
     @State private var savingsGoalStore = SavingsGoalStore()
     @State private var tagStore = TagStore()
@@ -24,10 +23,8 @@ struct ContextualCreationUITestHarness: View {
         let now = Date()
         let period = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: nil)
         let budget = Budget(
-            id: budgetId, month: period.month, year: period.year,
-            description: "Budget UI Test", userId: "ui-test-user", templateId: "ui-test-template",
-            endingBalance: 2_500, rollover: nil, remaining: 2_500, previousBudgetId: nil,
-            createdAt: now, updatedAt: now
+            id: budgetId, month: period.month, year: period.year, templateId: "ui-test-template",
+            rollover: nil, remaining: 2_500, previousBudgetId: nil
         )
         // Right after onboarding nothing has been pointed at all — not even the income the
         // template opened the budget with. That one difference is what makes the Accueil's
@@ -38,15 +35,13 @@ struct ContextualCreationUITestHarness: View {
                 id: "ui-test-income", budgetId: budgetId,
                 templateLineId: nil, savingsGoalId: nil, name: "Revenu",
                 amount: 5_000, kind: .income, recurrence: .fixed,
-                isManuallyAdjusted: false, checkedAt: isFreshSignup ? nil : now,
-                createdAt: now, updatedAt: now
+                isManuallyAdjusted: false, checkedAt: isFreshSignup ? nil : now, createdAt: now
             ),
             BudgetLine(
                 id: "ui-test-expense", budgetId: budgetId,
                 templateLineId: nil, savingsGoalId: nil, name: "Logement",
                 amount: 2_500, kind: .expense, recurrence: .fixed,
-                isManuallyAdjusted: false, checkedAt: nil,
-                createdAt: now, updatedAt: now
+                isManuallyAdjusted: false, checkedAt: nil, createdAt: now
             ),
         ]
         let transactions = marketingGainTransactions(budgetId: budgetId, period: period, now: now)
@@ -58,8 +53,8 @@ struct ContextualCreationUITestHarness: View {
         FirstTransactionTracker.shared.answerForTesting(hasTransaction: !isFreshSignup)
         #endif
 
-        // Warm on purpose: these tests exercise contextual creation and the home, and
-        // `testHomeShortcutPushesTheBudgetDetail` opens the page without a stub service.
+        // Warm on purpose: these tests exercise contextual creation and the home, and the
+        // month's page opens there without a stub service.
         // The cold list → page path is `BudgetOpensFromListUITests`, on its own harness.
         BudgetDetailCache.shared.invalidateAll()
         BudgetDetailCache.shared.store(
@@ -90,7 +85,6 @@ struct ContextualCreationUITestHarness: View {
             .environment(uiPreferences)
             .environment(currentMonthStore)
             .environment(budgetListStore)
-            .environment(dashboardStore)
             .environment(userSettingsStore)
             .environment(savingsGoalStore)
             .injectingNetWorthStores()
@@ -171,10 +165,8 @@ struct ContextualCreationUITestHarness: View {
         let payDay = isShiftedPeriod ? 27 : nil
         let budgetMonth = isShiftedPeriod ? 3 : 7
         let budget = Budget(
-            id: budgetId, month: budgetMonth, year: 2026,
-            description: "Chart UI Test", userId: "ui-test-user", templateId: "ui-test-template",
-            endingBalance: 2_500, rollover: nil, remaining: 2_500, previousBudgetId: nil,
-            createdAt: referenceDate, updatedAt: referenceDate
+            id: budgetId, month: budgetMonth, year: 2026, templateId: "ui-test-template",
+            rollover: nil, remaining: 2_500, previousBudgetId: nil
         )
         // The fixture states its data and lets the formulas say what the card shows. Hand-set
         // metrics beside a computed trajectory would let the screenshots show a hero that
@@ -296,8 +288,7 @@ struct ContextualCreationUITestHarness: View {
             recurrence: .fixed,
             isManuallyAdjusted: false,
             checkedAt: nil,
-            createdAt: Self.date(year: 2026, month: 1, day: 1),
-            updatedAt: Self.date(year: 2026, month: 1, day: 1)
+            createdAt: Self.date(year: 2026, month: 1, day: 1)
         )
     }
 
@@ -316,10 +307,8 @@ struct ContextualCreationUITestHarness: View {
             amount: amount,
             kind: kind,
             transactionDate: date,
-            category: nil,
             checkedAt: date,
-            createdAt: date,
-            updatedAt: date
+            createdAt: date
         )
     }
 
@@ -391,9 +380,8 @@ private func marketingGainTransactions(
         let date = start.addingTimeInterval(elapsed * entry.progress)
         return Transaction(
             id: "marketing-\(entry.id)", budgetId: budgetId, budgetLineId: nil,
-            name: entry.name, amount: entry.amount, kind: entry.kind,
-            transactionDate: date, category: nil, checkedAt: date,
-            createdAt: date, updatedAt: date
+            name: entry.name, amount: entry.amount, kind: entry.kind, transactionDate: date, checkedAt: date,
+            createdAt: date
         )
     }
 }

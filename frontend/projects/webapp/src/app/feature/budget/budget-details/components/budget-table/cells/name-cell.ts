@@ -1,12 +1,6 @@
 import { CounterpartLine } from '../../counterpart-line';
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -18,7 +12,10 @@ import { SpreadBadge } from '@ui/spread-badge';
 import { SavingsWithdrawalBadge } from '@ui/savings-withdrawal-badge';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TagIndicator } from '@ui/tag-indicator';
-import { TransactionLabelPipe } from '@ui/transaction-display';
+import {
+  TransactionIconPipe,
+  TransactionLabelPipe,
+} from '@ui/transaction-display';
 import { formatMatchAnnotation } from '../../../view-models/budget-item-constants';
 import type {
   BudgetLineTableItem,
@@ -38,25 +35,20 @@ import type {
     SavingsWithdrawalBadge,
     SavingsGoalSourceLine,
     TagIndicator,
+    TransactionIconPipe,
     TransactionLabelPipe,
   ],
   template: `
     <div class="flex items-start gap-2">
       <span class="flex h-8 shrink-0 items-center">
-        @if (line().metadata.isNestedUnderEnvelope) {
-          <mat-icon class="text-sm! text-outline shrink-0">
-            subdirectory_arrow_right
-          </mat-icon>
-        } @else {
-          <mat-icon
-            class="text-base! shrink-0"
-            [pulpeFinancialKind]="line().data.kind"
-            [matTooltip]="line().data.kind | transactionLabel"
-            matTooltipPosition="above"
-          >
-            {{ line().metadata.kindIcon }}
-          </mat-icon>
-        }
+        <mat-icon
+          class="text-base! shrink-0"
+          [pulpeFinancialKind]="line().data.kind"
+          [matTooltip]="line().data.kind | transactionLabel"
+          matTooltipPosition="above"
+        >
+          {{ line().data.kind | transactionIcon }}
+        </mat-icon>
       </span>
       <div class="flex min-w-0 flex-1 items-start gap-3">
         <div class="flex min-w-0 flex-1 flex-col">
@@ -64,7 +56,7 @@ import type {
             class="ph-no-capture flex min-h-8 items-center gap-1 text-body-medium font-semibold"
             [pulpeFinancialKind]="line().data.kind"
           >
-            {{ line().metadata.displayName }}
+            {{ line().data.name }}
             @if (line().metadata.isPropagationLocked) {
               <mat-icon
                 class="text-base! text-outline"
@@ -81,14 +73,6 @@ import type {
               <pulpe-savings-withdrawal-badge />
             }
           </span>
-          @if (line().metadata.envelopeName) {
-            <span
-              class="flex items-center gap-1 text-label-small text-on-surface-variant ph-no-capture"
-            >
-              <mat-icon class="text-sm!">folder</mat-icon>
-              {{ line().metadata.envelopeName }}
-            </span>
-          }
           @if (line().metadata.savingsWithdrawalOriginLabel; as originLabel) {
             <span
               class="flex items-center gap-1 text-label-small text-on-surface-variant"
@@ -153,7 +137,6 @@ import type {
       </div>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NameCell {
   readonly #userSettings = inject(UserSettingsStore);
@@ -171,7 +154,7 @@ export class NameCell {
   });
 
   // Le lien actif porte les deux champs, le lien cassé garde le nom seul : le
-  // nom suffit donc à décider si la ligne d'origine s'affiche (PUL-329).
+  // nom suffit donc à décider si la ligne d'origine s'affiche.
   readonly source = computed(() => {
     const data = this.line().data;
     if (!('sourceSavingsGoalName' in data) || !data.sourceSavingsGoalName) {

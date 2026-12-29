@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import {
-  budgetKeys,
-  invalidateAfterBudgetWrite,
-} from "@/features/budgets/budget-queries";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
+  refreshAllMonths,
+  refreshMonth,
+} from "@/features/budgets/refresh-after-write";
 
 import {
   createSavingsWithdrawal,
@@ -17,15 +16,11 @@ import {
  * that moved.
  */
 export function useCreateSavingsWithdrawal() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: createSavingsWithdrawal,
-    onSuccess: ({ createdBudget }) => {
-      void (createdBudget === null
-        ? invalidateAfterBudgetWrite(queryClient)
-        : queryClient.invalidateQueries({ queryKey: budgetKeys.all }));
-      void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+    onSuccess: ({ createdBudget }, _input, _none, { client }) => {
+      const refresh = createdBudget === null ? refreshMonth : refreshAllMonths;
+      void refresh(client);
     },
   });
 }
@@ -35,13 +30,10 @@ export function useCreateSavingsWithdrawal() {
  * the half being kept or dropped is never the one on screen.
  */
 export function useDeleteSavingsWithdrawal() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: deleteSavingsWithdrawal,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
-      void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+    onSuccess: (_data, _input, _none, { client }) => {
+      void refreshAllMonths(client);
     },
   });
 }

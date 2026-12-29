@@ -11,7 +11,6 @@ protocol SessionDataResetting {
 final class LiveSessionDataResetter: SessionDataResetting {
     private let currentMonthStore: CurrentMonthStore
     private let budgetListStore: BudgetListStore
-    private let dashboardStore: DashboardStore
     private let userSettingsStore: UserSettingsStore
     private let savingsGoalStore: SavingsGoalStore
     private let tagStore: TagStore
@@ -21,7 +20,6 @@ final class LiveSessionDataResetter: SessionDataResetting {
     init(
         currentMonthStore: CurrentMonthStore,
         budgetListStore: BudgetListStore,
-        dashboardStore: DashboardStore,
         userSettingsStore: UserSettingsStore,
         savingsGoalStore: SavingsGoalStore,
         tagStore: TagStore,
@@ -30,7 +28,6 @@ final class LiveSessionDataResetter: SessionDataResetting {
     ) {
         self.currentMonthStore = currentMonthStore
         self.budgetListStore = budgetListStore
-        self.dashboardStore = dashboardStore
         self.userSettingsStore = userSettingsStore
         self.savingsGoalStore = savingsGoalStore
         self.tagStore = tagStore
@@ -41,13 +38,12 @@ final class LiveSessionDataResetter: SessionDataResetting {
     func resetStores() {
         currentMonthStore.reset()
         budgetListStore.reset()
-        dashboardStore.reset()
         userSettingsStore.reset()
         savingsGoalStore.reset()
         tagStore.reset()
         assetStore.reset()
         featureFlagsStore.reset()
-        // App-wide rather than injected: every create surface reports to it (PUL-306).
+        // App-wide rather than injected: every create surface reports to it.
         FirstTransactionTracker.shared.reset()
         ReconcileFreeAccountsStore.shared.clear()
         ReconcileDraftStore.shared.keep(nil)

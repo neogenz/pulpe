@@ -1,15 +1,14 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import { useTipsStore } from "@/core/tips/tips-store";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 
-import type { CheckableItem, DriftLine } from "../current-month-view-model";
+import type { CheckableItem } from "../current-month-view-model";
 import { HomeTodoCard } from "./home-todo-card";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 
 const recap = { title: "Novembre est terminé", subtitle: "" };
 const card = (props: Partial<ComponentProps<typeof HomeTodoCard>>) => (
@@ -46,7 +45,7 @@ it("never points at the closed month, only at a row to deal with", async () => {
   expect(view.getByText(recap.title)).toBeTruthy();
   expect(view.queryByText("home.todo.hint", hint)).toBeNull();
 
-  const drifts = [{ line: { name: "Courses" } }] as DriftLine[];
+  const drifts = [budgetLine({ name: "Courses" })];
   await view.rerender(card({ uncheckedCount: 0, drifts }));
   expect(view.getByText("home.todo.hint", hint)).toBeTruthy();
 });
@@ -81,7 +80,7 @@ it("drops the overrun of a row with the amounts it gives away", async () => {
 it("opens the overruns and what is left to point each on their own page", async () => {
   const onCatchUp = jest.fn();
   const onPoint = jest.fn();
-  const drifts = [{ line: { name: "Courses" } }] as DriftLine[];
+  const drifts = [budgetLine({ name: "Courses" })];
   const view = await render(card({ drifts, onCatchUp, onPoint }));
 
   await fireEvent.press(view.getByTestId("home-todo-drift"));

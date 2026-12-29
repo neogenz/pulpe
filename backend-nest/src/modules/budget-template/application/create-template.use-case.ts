@@ -1,126 +1,76 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  type BudgetTemplateCreate,
-  type TemplateLineCreateWithoutTemplateId,
-  budgetTemplateCreateSchema,
-} from 'pulpe-shared';
+import type { BudgetTemplateCreate } from 'pulpe-shared';
+import { assertNameNotBlank } from '@common/utils/required-name';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
-import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import { assertAccountsForCreate, readOnce } from '@common/utils/side-accounts';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
-import type {
-  TemplateLineRpcInput,
-  TemplateWithLines,
+import {
+  toTemplateLineCreateInput,
+  type TemplateWithLines,
 } from '../domain/budget-template.entity';
 
 @Injectable()
 export class CreateTemplateUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseBudgetTemplateRepository,
+    private readonly userRepo: SupabaseUserRepository,
     private readonly currencyService: CurrencyService,
-    @InjectInfoLogger(CreateTemplateUseCase.name)
+    @InjectPinoLogger(CreateTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(
-    createDto: BudgetTemplateCreate,
+    dto: BudgetTemplateCreate,
     user: AuthenticatedUser,
   ): Promise<TemplateWithLines> {
     const startTime = Date.now();
 
-    const validated = budgetTemplateCreateSchema.parse(createDto);
+    assertNameNotBlank(dto.name);
+    dto.lines.forEach((line) => BudgetTemplateInvariants.validateLine(line));
 
-    const count = await this.repo.countForUser(user.id);
-    BudgetTemplateInvariants.validateTemplateLimit(count);
-
-    if (
-      validated.lines.some(
-        (line) => line.accountId != null || line.assetId != null,
-      )
-    ) {
-      const accounts = await this.repo.findSideAccounts();
-      const context = { operation: 'create', userId: user.id };
-      for (const line of validated.lines) {
-        await assertAccountChoice(
-          async () => accounts,
-          line.accountId,
-          null,
-          context,
-        );
-        await assertCounterpartChoice(
-          async () => accounts,
-          {
-            kind: line.kind,
-            accountId: line.accountId ?? null,
-            assetId: line.assetId ?? null,
-          },
-          null,
-          context,
-        );
-      }
+    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
+    for (const line of dto.lines) {
+      await assertAccountsForCreate(loadAccounts, line, {
+        operation: 'create',
+      });
     }
 
     const overriddenLines = await Promise.all(
-      validated.lines.map((line) =>
-        this.currencyService.overrideExchangeRate(line),
-      ),
+      dto.lines.map((line) => this.currencyService.overrideExchangeRate(line)),
     );
 
-    // After every check and rate fetch: a refused template must not unset the current default.
-    if (validated.isDefault) {
+    // The database enforces the limit too late for this case: a refused
+    // template must not unset the current default.
+    if (dto.isDefault) {
+      BudgetTemplateInvariants.validateTemplateLimit(
+        await this.repo.countForUser(user.id),
+      );
       await this.repo.resetDefaultTemplates(user.id, null);
     }
 
-    const template = await this.repo.createTemplateWithLines({
+    const created = await this.repo.createTemplateWithLines({
       userId: user.id,
-      name: validated.name,
-      description: validated.description,
-      isDefault: validated.isDefault ?? false,
-      lines: overriddenLines.map((line) => this.toRpcInput(line)),
+      name: dto.name,
+      description: dto.description,
+      isDefault: dto.isDefault,
+      lines: overriddenLines.map(toTemplateLineCreateInput),
     });
-
-    const lines = await this.repo.findLinesByTemplateId(template.id);
 
     this.logger.info(
       {
         operation: 'create',
         userId: user.id,
-        entityId: template.id,
+        entityId: created.template.id,
         duration: Date.now() - startTime,
       },
       'Template created successfully',
     );
 
-    return { template, lines };
-  }
-
-  private toRpcInput(
-    line: TemplateLineCreateWithoutTemplateId,
-  ): TemplateLineRpcInput {
-    return {
-      savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
-      assetId: line.assetId,
-      accountId: line.accountId,
-      tagIds: line.tagIds ?? [],
-      name: line.name,
-      amount: line.amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      description: line.description ?? '',
-      originalAmount: line.originalAmount ?? null,
-      originalCurrency: line.originalCurrency ?? null,
-      targetCurrency: line.targetCurrency ?? null,
-      exchangeRate: line.exchangeRate ?? null,
-    };
+    return created;
   }
 }

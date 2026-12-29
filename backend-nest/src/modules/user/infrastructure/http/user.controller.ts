@@ -1,14 +1,11 @@
-import { Controller, Get, Put, Delete, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Put, Delete, Body } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiBearerAuth,
   ApiBadRequestResponse,
-  ApiUnauthorizedResponse,
-  ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import { AuthGuard } from '@common/guards/auth.guard';
+import { RequiresSignedInUser } from '@common/decorators/requires-signed-in-user.decorator';
 import {
   User,
   type AuthenticatedUser,
@@ -23,29 +20,20 @@ import {
 } from './dto/user-profile.dto';
 import { GetUserProfileUseCase } from '../../application/get-user-profile.use-case';
 import { UpdateUserProfileUseCase } from '../../application/update-user-profile.use-case';
-import { GetUserSettingsUseCase } from '../../application/get-user-settings.use-case';
 import { UpdateUserSettingsUseCase } from '../../application/update-user-settings.use-case';
 import { ScheduleAccountDeletionUseCase } from '../../application/schedule-account-deletion.use-case';
+import { SupabaseUserRepository } from '../persistence/supabase-user.repository';
 
 @ApiTags('User')
-@ApiBearerAuth()
 @Controller({ path: 'users', version: '1' })
-@UseGuards(AuthGuard)
-@ApiUnauthorizedResponse({
-  description: 'Authentication required',
-  type: ErrorResponseDto,
-})
-@ApiInternalServerErrorResponse({
-  description: 'Internal server error',
-  type: ErrorResponseDto,
-})
+@RequiresSignedInUser()
 export class UserController {
   constructor(
     private readonly getProfileUseCase: GetUserProfileUseCase,
     private readonly updateProfileUseCase: UpdateUserProfileUseCase,
-    private readonly getSettingsUseCase: GetUserSettingsUseCase,
     private readonly updateSettingsUseCase: UpdateUserSettingsUseCase,
     private readonly scheduleAccountDeletionUseCase: ScheduleAccountDeletionUseCase,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
   @Get('me')
@@ -100,7 +88,7 @@ export class UserController {
     type: UserSettingsResponseDto,
   })
   async getSettings(): Promise<UserSettingsResponseDto> {
-    const settings = await this.getSettingsUseCase.execute();
+    const settings = await this.users.findSettings();
     return { success: true as const, data: settings };
   }
 
@@ -131,8 +119,8 @@ export class UserController {
   @ApiOperation({
     summary: 'Request account deletion',
     description:
-      'Schedules the user account for deletion after a 3-day grace period. User is immediately signed out. ' +
-      'Idempotent: returns existing scheduledDeletionAt if already scheduled.',
+      'Schedules the user account for deletion after a 3-day grace period. User is immediately signed out, ' +
+      'then refused as blocked.',
   })
   @ApiResponse({
     status: 200,
@@ -142,13 +130,11 @@ export class UserController {
   async deleteAccount(
     @User() user: AuthenticatedUser,
   ): Promise<DeleteAccountResponseDto> {
-    const result = await this.scheduleAccountDeletionUseCase.execute(user);
     return {
       success: true as const,
-      message: result.alreadyScheduled
-        ? 'Ton compte est déjà programmé pour suppression'
-        : 'Ton compte sera supprimé dans 3 jours',
-      scheduledDeletionAt: result.scheduledDeletionAt,
+      message: 'Ton compte sera supprimé dans 3 jours',
+      scheduledDeletionAt:
+        await this.scheduleAccountDeletionUseCase.execute(user),
     };
   }
 }

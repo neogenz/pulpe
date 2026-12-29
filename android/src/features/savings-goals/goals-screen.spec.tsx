@@ -16,6 +16,12 @@ const mockGoals = {
   isError: false,
   refetch: jest.fn(async () => undefined),
 };
+const mockSettings = {
+  data: { currency: "CHF", payDayOfMonth: 1 } as object | undefined,
+  isPending: false,
+  isError: false,
+  refetch: jest.fn(async () => undefined),
+};
 const mockProgress: Record<string, unknown> = {};
 let mockHasProgressFailed = false;
 let mockHasSeenIntro = true;
@@ -41,11 +47,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
-  useUserSettings: () => ({
-    data: { currency: "CHF", payDayOfMonth: 1 },
-    isPending: false,
-    isError: false,
-  }),
+  useUserSettings: () => mockSettings,
 }));
 jest.mock("@/features/savings-goals/goals-queries", () => ({
   useSavingsGoals: () => mockGoals,
@@ -95,6 +97,10 @@ beforeEach(() => {
   useAmountVisibility.setState({ areAmountsHidden: false });
   mockGoals.data = [];
   mockGoals.isPending = false;
+  Object.assign(mockSettings, {
+    data: { currency: "CHF", payDayOfMonth: 1 },
+    isError: false,
+  });
   mockHasSeenIntro = true;
   mockHasProgressFailed = false;
   mockFontScale = 1;
@@ -115,6 +121,16 @@ it("shows no title before the intro, which has none", async () => {
   const view = await renderScreen();
 
   expect(view.queryByText("goals.list.title")).toBeNull();
+});
+
+it("says the settings could not be read before it plays the intro", async () => {
+  Object.assign(mockSettings, { data: undefined, isError: true });
+  mockHasSeenIntro = false;
+  const view = await renderScreen();
+
+  await fireEvent.press(view.getByText("common.retry"));
+
+  expect(mockSettings.refetch).toHaveBeenCalledTimes(1);
 });
 
 it("offers the first goal and three starting points when there is none", async () => {

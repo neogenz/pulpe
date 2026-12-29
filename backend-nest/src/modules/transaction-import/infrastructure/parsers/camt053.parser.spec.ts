@@ -225,10 +225,8 @@ describe('Camt053Parser', () => {
       MalformedStatementError,
     );
     expect(() =>
-      parser.parse(
-        `<?xml version="1.0"?><!DOCTYPE d [<!ENTITY a "x">]>${sample}`,
-      ),
-    ).toThrow(MalformedStatementError);
+      parser.parse(sample.replace('?>', '?><!DOCTYPE d [<!ENTITY a "x">]>')),
+    ).toThrow('DTD declarations are not allowed');
     expect(() =>
       parser.parse(
         '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.04"><BkToCstmrStmt/></Document>',

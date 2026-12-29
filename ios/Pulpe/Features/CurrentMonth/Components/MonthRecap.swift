@@ -1,6 +1,6 @@
 import Foundation
 
-/// The month that just closed, read once the next one has opened (PUL-111). Same rule as
+/// The month that just closed, read once the next one has opened. Same rule as
 /// the webapp's `previousMonthRecap`: income and expenses come from the sparse budget
 /// list, the carry-over and the new month's start from the current budget, whose
 /// `rollover` is by definition where the closed month ended.
@@ -51,17 +51,16 @@ extension MonthRecap {
     /// The previous period of `current`, or `nil` when it has no budget — the user's
     /// first month included.
     init?(closingBefore current: Budget, among budgets: [BudgetSparse], metrics: BudgetFormulas.Metrics) {
-        let previousMonth = current.month == 1 ? 12 : current.month - 1
-        let previousYear = current.month == 1 ? current.year - 1 : current.year
-        guard let closed = budgets.first(where: { $0.month == previousMonth && $0.year == previousYear }) else {
+        let previous = BudgetPeriodCalculator.addMonths(BudgetPeriod(month: current.month, year: current.year), -1)
+        guard let closed = budgets.first(where: { $0.month == previous.month && $0.year == previous.year }) else {
             return nil
         }
         let income = closed.totalIncome ?? 0
         let expenses = closed.totalExpenses ?? 0
         self.init(
             budgetId: closed.id,
-            month: previousMonth,
-            year: previousYear,
+            month: previous.month,
+            year: previous.year,
             openedMonth: current.month,
             income: income,
             expenses: expenses,

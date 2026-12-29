@@ -7,7 +7,6 @@ import {
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import type { AppVersionResponse } from 'pulpe-shared';
 import { buildAppVersionResponse } from './app-version-payload';
 import { IosVersionGateService } from './ios-version-gate.service';
 import { AppVersionResponseDto } from './dto/app-version-swagger.dto';
@@ -22,7 +21,8 @@ import { AppVersionResponseDto } from './dto/app-version-swagger.dto';
  * Rate-limited by the global `UserThrottlerGuard` via the `public` throttler
  * (20 req/min/IP in prod). Response is cacheable for 5 minutes — version
  * values change rarely and an old cached payload is harmless. iOS values come
- * from `IosVersionGateService` (App Store-tracked), web values from env.
+ * from `IosVersionGateService` (App Store-tracked), the latest web version from
+ * the built artifact, the others from env.
  */
 @ApiTags('App')
 @Controller({ path: 'app', version: '1' })
@@ -52,7 +52,7 @@ export class AppVersionController {
     description: 'Version requirements per platform',
     type: AppVersionResponseDto,
   })
-  getVersion(): AppVersionResponse {
+  getVersion(): AppVersionResponseDto {
     return buildAppVersionResponse(
       this.configService,
       this.iosVersionGate.resolve(),

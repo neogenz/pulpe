@@ -2,7 +2,6 @@
 
 # Dependencies (tous projets)
 **/node_modules
-**/.dart_tool
 **/packages
 npm-debug.log
 yarn-error.log
@@ -20,16 +19,12 @@ pnpm-debug.log
 **/.angular/cache
 .sass-cache/
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings
 
-# Flutter specific
+# Native apps
 **/*.lock
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
-**/ios/Flutter/flutter_export_environment.sh
 **/android/.gradle/
 
 # Hono/Node specific
@@ -62,11 +57,9 @@ Thumbs.db
 
 # Logs
 *.log
-frontend/deps/
 
 # Turborepo
 .turbo/
-**/.turbo/
 
 backend-nest/supabase/.temp/*
 backend-nest/schema.sql
@@ -102,15 +95,9 @@ docs/angular-full.txt
 
 # Generated build info files
 frontend/projects/webapp/src/environments/build-info.ts
-frontend/projects/webapp/src/environments/build-info.development.ts
 docs/angular-architecture-doc.md
 .vercel
 
-# PNPM store should not be versioned
-.pnpm-store/
-**/.pnpm-store/
-
-.pnpm-store/backend-nest/env.development
 **/env.development
 docs/angular-architecture-for-enterprise.md
 
@@ -149,10 +136,7 @@ icon/
 # Inspiration screenshots (licensing issues - local only)
 inspiration-screenshots/
 
-resources/*
 supabase-migration/
-
-supabase-migration-20260210/
 /resources/
 
 *.p8

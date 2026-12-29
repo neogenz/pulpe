@@ -7,6 +7,7 @@ import {
   transactionSchema,
   transactionUpdateSchema,
 } from '../schemas.js';
+import { aTransaction, refusals } from './test-helpers.js';
 
 const GOAL_ID = '123e4567-e89b-12d3-a456-426614174000';
 const BUDGET_ID = '223e4567-e89b-12d3-a456-426614174000';
@@ -23,16 +24,7 @@ const buildCreatePayload = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const buildTransaction = (overrides: Record<string, unknown> = {}) => ({
-  id: TRANSACTION_ID,
-  budgetId: BUDGET_ID,
-  budgetLineId: null,
-  name: 'Achat vélo',
-  amount: 4500,
-  kind: 'income',
-  transactionDate: NOW,
-  createdAt: NOW,
-  updatedAt: NOW,
-  checkedAt: null,
+  ...aTransaction({ kind: 'income' }),
   ...overrides,
 });
 
@@ -54,68 +46,90 @@ describe('transactionCreateSchema source link', () => {
   it.each(['expense', 'saving'] as const)(
     'should reject a %s carrying a source goal',
     (kind) => {
-      const result = transactionCreateSchema.safeParse(
-        buildCreatePayload({ kind, sourceSavingsGoalId: GOAL_ID }),
-      );
-
-      expect(result.success).toBe(false);
+      expect(
+        refusals(
+          transactionCreateSchema,
+          buildCreatePayload({ kind, sourceSavingsGoalId: GOAL_ID }),
+        ),
+      ).toEqual([
+        'sourceSavingsGoalId custom Seul un revenu peut provenir d’un objectif d’épargne.',
+      ]);
     },
   );
 
   it('should reject an allocated income carrying a source goal', () => {
-    const result = transactionCreateSchema.safeParse(
-      buildCreatePayload({
-        budgetLineId: BUDGET_LINE_ID,
-        sourceSavingsGoalId: GOAL_ID,
-      }),
-    );
+    expect(
+      refusals(
+        transactionCreateSchema,
+        buildCreatePayload({
+          budgetLineId: BUDGET_LINE_ID,
+          sourceSavingsGoalId: GOAL_ID,
+        }),
+      ),
+    ).toEqual([
+      'sourceSavingsGoalId custom Un revenu provenant d’un objectif d’épargne ne peut pas être alloué à une prévision.',
+    ]);
+  });
 
-    expect(result.success).toBe(false);
+  it('should reject a source goal together with a counterpart account', () => {
+    expect(
+      refusals(
+        transactionCreateSchema,
+        buildCreatePayload({
+          sourceSavingsGoalId: GOAL_ID,
+          assetId: BUDGET_ID,
+        }),
+      ),
+    ).toEqual([
+      'assetId custom Un revenu provenant d’un objectif d’épargne ne peut pas aussi être tiré d’un compte.',
+    ]);
   });
 
   it('should reject a non-positive amount on a linked income', () => {
-    const result = transactionCreateSchema.safeParse(
-      buildCreatePayload({ amount: 0, sourceSavingsGoalId: GOAL_ID }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        transactionCreateSchema,
+        buildCreatePayload({ amount: 0, sourceSavingsGoalId: GOAL_ID }),
+      ),
+    ).toEqual(['amount too_small']);
   });
 
   it('should reject the server-owned name snapshot from the client', () => {
-    const result = transactionCreateSchema.safeParse(
-      buildCreatePayload({
-        sourceSavingsGoalId: GOAL_ID,
-        sourceSavingsGoalName: 'Maison',
-      }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        transactionCreateSchema,
+        buildCreatePayload({
+          sourceSavingsGoalId: GOAL_ID,
+          sourceSavingsGoalName: 'Maison',
+        }),
+      ),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalName']);
   });
 });
 
 describe('transactionUpdateSchema keeps the source link immutable', () => {
   it('should reject an attempt to set a source goal', () => {
-    const result = transactionUpdateSchema.safeParse({
-      sourceSavingsGoalId: GOAL_ID,
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(transactionUpdateSchema, {
+        sourceSavingsGoalId: GOAL_ID,
+      }),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalId']);
   });
 
   it('should reject an attempt to clear a source goal', () => {
-    const result = transactionUpdateSchema.safeParse({
-      sourceSavingsGoalId: null,
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(transactionUpdateSchema, {
+        sourceSavingsGoalId: null,
+      }),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalId']);
   });
 
   it('should reject an attempt to rewrite the name snapshot', () => {
-    const result = transactionUpdateSchema.safeParse({
-      sourceSavingsGoalName: 'Autre objectif',
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(transactionUpdateSchema, {
+        sourceSavingsGoalName: 'Autre objectif',
+      }),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalName']);
   });
 
   it('should still accept the editable fields', () => {
@@ -169,14 +183,15 @@ describe('transactionSchema source states', () => {
   });
 
   it('should reject an empty name snapshot', () => {
-    const result = transactionSchema.safeParse(
-      buildTransaction({
-        sourceSavingsGoalId: GOAL_ID,
-        sourceSavingsGoalName: '',
-      }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        transactionSchema,
+        buildTransaction({
+          sourceSavingsGoalId: GOAL_ID,
+          sourceSavingsGoalName: '',
+        }),
+      ),
+    ).toEqual(['sourceSavingsGoalName too_small']);
   });
 });
 
@@ -202,11 +217,12 @@ describe('savingsGoalWithdrawalOptionSchema', () => {
   );
 
   it('should reject an empty balance', () => {
-    const result = savingsGoalWithdrawalOptionSchema.safeParse(
-      buildOption({ availableAmount: 0 }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        savingsGoalWithdrawalOptionSchema,
+        buildOption({ availableAmount: 0 }),
+      ),
+    ).toEqual(['availableAmount too_small']);
   });
 });
 
@@ -238,11 +254,9 @@ describe('savingsGoalWithdrawalSchema', () => {
   });
 
   it('should reject a negative transport amount', () => {
-    const result = savingsGoalWithdrawalSchema.safeParse(
-      buildWithdrawal({ amount: -4500 }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(savingsGoalWithdrawalSchema, buildWithdrawal({ amount: -4500 })),
+    ).toEqual(['amount too_small']);
   });
 
   it('should accept a zero amount so an undecryptable row degrades instead of failing the payload', () => {

@@ -1,35 +1,26 @@
 import {
-  afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
   LOCALE_ID,
   output,
-  signal,
 } from '@angular/core';
 import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
 import {
-  type ChartThemeColors,
-  resolveChartThemeColors,
   colorWithAlpha,
   formatShortMonth,
-  formatCurrency,
-  formatCurrencyForAria,
-  CHART_FONT_FAMILY,
-  resolveChartAnimation,
-  formatAxisTick,
+  injectChartTheme,
+  moneyChartOptions,
 } from '@core/chart/chart-theme';
+import { formatAmount } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-dashboard-history-chart',
@@ -49,20 +40,12 @@ import {
       <div
         class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center min-h-[300px]"
       >
-        <!-- The failure is asked about first, and the empty state last, on its
-             own evidence rather than on the negation of the other two. hasData
-             also waits on the theme, which only resolves after the first render, so
-             a trailing @else claimed "Pas encore d'historique" for one frame to
-             every user who has six months of it — "not yet painted" rendered as
-             "you have nothing", the exact conflation the error branch below
-             exists to undo. That frame now draws an empty panel instead. -->
+        <!-- The failure first and the empty state last, on its own condition:
+             hasData also waits for the theme, so a trailing @else would say
+             « no history yet » for one frame. -->
         @if (hasError()) {
-          <!-- "Pas encore d'historique" was shown here whether the user had no
-               history or the request for it failed, because a failed fetch
-               reaches this component as the same empty array. Told he had no
-               past, a user with six months of it has no reason to retry — and
-               no way to, since the page's own reload button lives in a header
-               far above this card. -->
+          <!-- A failed request arrives here as an empty list, which would read
+               as a user without history. -->
           <pulpe-state-card
             [compact]="true"
             testId="history-chart-error"
@@ -73,15 +56,11 @@ import {
           />
         } @else if (hasData()) {
           <div class="flex-1 relative w-full h-full">
-            <!-- A bare <canvas> is absent from the accessibility tree: the
-                 product's own differentiator did not exist without sight. -->
-            <!-- The label spells out the figures the ticks and tooltips
-                 are careful to mask, and posthog-js blocks an element from
-                 the replay only by this class — an attribute is serialized
-                 whole, so the amounts were travelling in the one part of the
-                 chart rrweb does record. The amounts-visible class keeps
-                 the blur rule that shares ph-no-capture off a chart that
-                 already masks itself. -->
+            <!-- A bare <canvas> is absent from the accessibility tree. -->
+            <!-- The label spells out the amounts, and a session replay
+                 records attributes unless the element carries
+                 ph-no-capture. amounts-visible keeps the blur off a chart
+                 that masks itself. -->
             <canvas
               baseChart
               role="img"
@@ -108,11 +87,8 @@ import {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardHistoryChart {
-  readonly #doc = inject(DOCUMENT);
-  readonly #themeService = inject(ThemeService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
@@ -136,16 +112,7 @@ export class DashboardHistoryChart {
     'currentMonth.historyAvgIncomeLabel',
   );
 
-  readonly #theme = signal<ChartThemeColors | null>(null);
-
-  constructor() {
-    // The class on <html> flips when the OS theme changes, so the colours
-    // read from it must be resolved again, not only once at first render.
-    afterRenderEffect(() => {
-      this.#themeService.isDark();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
-    });
-  }
+  readonly #theme = injectChartTheme();
 
   readonly hasData = computed(
     () => this.#theme() !== null && this.history().length > 0,
@@ -158,16 +125,9 @@ export class DashboardHistoryChart {
     const theme = this.#theme();
     const hasSavingsData = data.some((d) => d.savings > 0);
 
-    // The last column is the month the reader is standing in, and it is short
-    // however many days are left in it. At the weight of the five finished
-    // months beside it, a partial total reads as spending going down. The
-    // subtitle has always said the month is not over and the aria-label says it
-    // too; this is the sighted reader being told the same thing.
-    //
-    // 0.8 and no lighter. Amber is the tightest of the three hues, and against
-    // this panel it composites to 3.29:1 here — WCAG asks 3:1 of a graphic that
-    // carries meaning, and 0.7 would drop it to 2.79. A column faint enough to
-    // miss is a worse lie than one that overstates.
+    // The last month is not over, so its columns are lighter: at full weight it
+    // would read as spending going down. Not below 0.8, where amber is at
+    // 3.29:1: WCAG asks 3:1.
     const dimCurrentMonth = (color: string) =>
       data.map((_, index) =>
         index === data.length - 1 ? colorWithAlpha(color, 0.8) : color,
@@ -225,20 +185,16 @@ export class DashboardHistoryChart {
     };
   });
 
-  // Mirrors what the bars and the dashed line draw — the three series, the
-  // average the line marks, and the latest month, which is the point a sighted
-  // reader lands on first.
+  // The three series, their average and the latest month, as the chart draws
+  // them.
   protected readonly chartAriaLabel = computed(() => {
     const data = this.history();
     if (data.length === 0) return '';
     const currency = this.#userSettings.currency();
     const last = data[data.length - 1];
 
-    // The toggle masks the Y ticks and the tooltips; this was the third
-    // reading of the same figures and it ignored the toggle entirely, so a
-    // screen reader announced the exact amounts of a chart deliberately
-    // rendered unreadable. The window it describes still is: hiding amounts
-    // is not hiding the chart.
+    // The spoken label obeys the hide-amounts toggle too; how many months it
+    // covers stays readable.
     if (this.#amountsVisibility.amountsHidden()) {
       return this.#transloco.translate('currentMonth.historyChartAriaHidden', {
         count: data.length,
@@ -251,106 +207,31 @@ export class DashboardHistoryChart {
       count: data.length,
       first: formatShortMonth(data[0].month, this.#locale),
       last: formatShortMonth(last.month, this.#locale),
-      avgIncome: formatCurrencyForAria(
+      avgIncome: formatAmount(
         data.reduce((sum, d) => sum + d.income, 0) / data.length,
         currency,
+        'code',
       ),
-      lastIncome: formatCurrencyForAria(last.income, currency),
-      lastExpenses: formatCurrencyForAria(last.expenses, currency),
-      lastSavings: formatCurrencyForAria(last.savings, currency),
+      lastIncome: formatAmount(last.income, currency, 'code'),
+      lastExpenses: formatAmount(last.expenses, currency, 'code'),
+      lastSavings: formatAmount(last.savings, currency, 'code'),
     });
   });
 
   readonly chartOptions = computed<ChartConfiguration['options']>(() => {
-    const theme = this.#theme();
-    const isHidden = this.#amountsVisibility.amountsHidden();
-    const currency = this.#userSettings.currency();
-    const tickColor = theme?.tickColor || undefined;
-    const gridColor = theme?.gridColor || undefined;
-    const tooltipBg = theme?.tooltipBg || undefined;
-
+    const options = moneyChartOptions({
+      theme: this.#theme(),
+      amountsHidden: this.#amountsVisibility.amountsHidden(),
+      currency: this.#userSettings.currency(),
+      tickSize: 12,
+    });
+    const { x, y } = options.scales;
     return {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: resolveChartAnimation(),
-      plugins: {
-        legend: {
-          display: true,
-          position: 'top',
-          align: 'end',
-          labels: {
-            usePointStyle: true,
-            boxWidth: 8,
-            boxHeight: 8,
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-        tooltip: {
-          mode: 'index',
-          intersect: false,
-          backgroundColor: tooltipBg,
-          titleFont: { family: CHART_FONT_FAMILY },
-          bodyFont: { family: CHART_FONT_FAMILY },
-          callbacks: {
-            label: (context) => {
-              let label = context.dataset.label || '';
-              if (label) {
-                label += ': ';
-              }
-              if (context.parsed.y !== null) {
-                label += isHidden
-                  ? '•••••'
-                  : formatCurrency(context.parsed.y, currency);
-              }
-              return label;
-            },
-          },
-        },
-      },
+      ...options,
+      interaction: { mode: 'index', intersect: false },
       scales: {
-        x: {
-          display: true,
-          grid: {
-            display: false,
-          },
-          border: {
-            display: false,
-          },
-          ticks: {
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-        y: {
-          display: true,
-          grid: {
-            color: gridColor,
-          },
-          border: {
-            display: false,
-            dash: [4, 4],
-          },
-          ticks: {
-            callback: (value) => {
-              if (isHidden) return '•';
-              if (typeof value !== 'number') return value;
-              return formatAxisTick(value, currency);
-            },
-            font: {
-              family: CHART_FONT_FAMILY,
-            },
-            color: tickColor,
-          },
-        },
-      },
-      interaction: {
-        intersect: false,
-        mode: 'index',
+        x: { ...x, border: { display: false } },
+        y: { ...y, border: { display: false, dash: [4, 4] } },
       },
     };
   });

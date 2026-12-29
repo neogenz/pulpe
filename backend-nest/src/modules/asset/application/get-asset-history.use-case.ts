@@ -1,32 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  type AssetHistoryQuery,
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
-} from 'pulpe-shared';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { type AssetHistoryQuery } from 'pulpe-shared';
+import { accountCurrency } from '@common/utils/account-currency';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
-import {
-  EXCHANGE_RATE_PORT,
-  type ExchangeRatePort,
-} from '../domain/ports/exchange-rate.port';
+import { CurrencyService } from '@modules/currency/currency.service';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
   assetHistory,
   computeNetWorth,
   historyRank,
   monthEndValue,
 } from '../domain/asset.formulas';
+import { requireAsset } from '../domain/asset.invariants';
 import type {
   AssetHistoryEntry,
   AssetHistoryPage,
@@ -37,13 +24,9 @@ import type {
 @Injectable()
 export class GetAssetHistoryUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @Inject(EXCHANGE_RATE_PORT)
-    private readonly exchangeRates: ExchangeRatePort,
-    @InjectInfoLogger(GetAssetHistoryUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    private readonly currencyService: CurrencyService,
+    @InjectPinoLogger(GetAssetHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -57,34 +40,29 @@ export class GetAssetHistoryUseCase {
     query: AssetHistoryQuery,
     user: AuthenticatedUser,
   ): Promise<AssetHistoryPage> {
-    const [assets, settings, snapshots] = await Promise.all([
-      this.repo.findAllWithLatestValue(),
-      this.userRepo.findSettings(),
+    const [assets, snapshots] = await Promise.all([
+      this.repo.findAll(),
       this.repo.findSnapshots(id),
     ]);
-    const asset = assets.find(
+    const stored = assets.find(
       (candidate) => candidate.id === id && candidate.archivedAt === null,
     );
-    if (!asset) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        { id },
-        { operation: 'assetHistory.get', userId: user.id, entityId: id },
-      );
-    }
-
-    const baseCurrency = settings.currency;
-    // The current budget, as `get_current_month` reads it: today in Zurich.
-    const { month, year } = getBudgetPeriodForDate(
-      parseIsoDateLocal(formatBusinessCalendarDate()),
-      user.payDayOfMonth,
+    const latest = snapshots.at(-1);
+    const asset: AssetWithValue = requireAsset(
+      stored &&
+        latest && {
+          ...stored,
+          recordedValue: latest.value,
+          latestRecordedAt: latest.recordedAt,
+        },
+      id,
+      'assetHistory.get',
     );
+    const baseCurrency = accountCurrency(user.currency, this.logger);
+    const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [movements, transfers, monthMovements, rate] = await Promise.all([
-      this.repo.findMovementsSince(
-        snapshots.at(0)?.recordedAt ?? asset.latestRecordedAt,
-        id,
-      ),
-      // All of them: a transfer before the first entry is listed too (CA10).
+      this.repo.findMovementsSince(snapshots[0].recordedAt, id),
+      // All of them: a transfer before the first entry is listed too.
       this.repo.findTransfers({ assetId: id }),
       this.monthMovementsOf(id, month, year, user),
       asset.currency === baseCurrency
@@ -150,7 +128,11 @@ export class GetAssetHistoryUseCase {
     user: AuthenticatedUser,
   ): Promise<number | undefined> {
     try {
-      return await this.exchangeRates.getRate(asset.currency, baseCurrency);
+      const { rate } = await this.currencyService.getRate(
+        asset.currency,
+        baseCurrency,
+      );
+      return rate;
     } catch (error) {
       // No rate: the value stays the last entry and the effects are null.
       this.logger.warn(

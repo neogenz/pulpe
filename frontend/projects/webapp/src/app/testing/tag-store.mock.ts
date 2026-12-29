@@ -30,9 +30,9 @@ export function createMockTagStore(initialTags: Tag[] = []): MockTagStore {
     tagNameById,
     resolveNames: (tagIds) =>
       (tagIds ?? []).flatMap((id) => tagNameById().get(id) ?? []),
-    addTag: vi.fn().mockResolvedValue({}),
-    renameTag: vi.fn().mockResolvedValue(null),
-    deleteTag: vi.fn().mockResolvedValue(null),
+    addTag: vi.fn(),
+    renameTag: vi.fn(),
+    deleteTag: vi.fn(),
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     setTags(tags: Tag[]): void {
       tagsValue.set(tags);

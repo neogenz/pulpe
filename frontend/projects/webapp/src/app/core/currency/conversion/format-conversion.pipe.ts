@@ -1,10 +1,11 @@
 import { Pipe, type PipeTransform, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
+import type { SupportedCurrency } from 'pulpe-shared';
 import { formatConversion } from './format-conversion';
 
 interface ConversionSource {
   originalAmount?: number | null;
-  originalCurrency?: string | null;
+  originalCurrency?: SupportedCurrency | null;
   exchangeRate?: number | null;
 }
 

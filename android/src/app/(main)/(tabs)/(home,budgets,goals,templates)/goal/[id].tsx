@@ -1,10 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  getBudgetPeriodDates,
-  isContributivePlanMonth,
-  type SupportedCurrency,
-} from "pulpe-shared";
+import { getBudgetPeriodDates, isContributivePlanMonth } from "pulpe-shared";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
@@ -14,13 +10,13 @@ import { Menu } from "@/core/ui/menu";
 import { NavTitle } from "@/core/ui/nav-title";
 import { Notice } from "@/core/ui/notice";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useCardSurface, useHeroColors } from "@/core/ui/scheme-colors";
+import { useCardSurface } from "@/core/ui/scheme-colors";
 
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useBudgetList } from "@/features/budgets/budget-queries";
@@ -52,7 +48,6 @@ import {
   historySummary,
   monthRuns,
   pastRuns,
-  pastTotal,
   planTitle,
   repairTitle,
   thisMonth,
@@ -65,21 +60,15 @@ import {
 } from "@/features/savings-goals/plan-simulator";
 import { projectionSeries } from "@/features/savings-goals/projection-series";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 /**
  * One goal, and how far along it is. Everything the card shows is computed
  * server-side from the forecasts that fund the goal, so the screen never has to
  * know which budgets those are.
  */
 export default function GoalDetailScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const cardSurface = useCardSurface();
-  const hero = useHeroColors();
   const queryClient = useQueryClient();
   const { locale, t } = useTranslation();
   const settings = useUserSettings();
@@ -122,15 +111,16 @@ export default function GoalDetailScreen() {
 
   if (goal.isPending || progress.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <View style={styles.hero}>
           {/* Not on the page itself: its label outlived the loading, and
               TalkBack read the whole page as « Chargement… ». */}
           <View
-            style={[styles.bone, { backgroundColor: hero.tile }]}
+            style={[
+              styles.bone,
+              { backgroundColor: theme.colors.surfaceVariant },
+            ]}
             accessible
             accessibilityRole="progressbar"
             accessibilityLabel={t("common.loading")}
@@ -146,9 +136,7 @@ export default function GoalDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -170,9 +158,7 @@ export default function GoalDetailScreen() {
 
   if (goal.data === undefined) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="target-variant"
@@ -305,7 +291,7 @@ export default function GoalDetailScreen() {
       : () => router.push(`/budget/${thisMonthBudgetId}`);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={goal.data.name}
         caption={summary?.dateLine ?? undefined}
@@ -444,7 +430,9 @@ export default function GoalDetailScreen() {
             <GoalUpcoming
               title={t("goals.detail.history")}
               testID="goal-history"
-              total={summary?.isOrdinary === true ? pastTotal(past) : null}
+              total={
+                summary?.isOrdinary === true ? (past[0]?.amount ?? null) : null
+              }
               items={past.map((run) => ({
                 id: `past-${run.months[0].year}-${run.months[0].month}`,
                 sortKey: run.months[0].year * 100 + run.months[0].month,

@@ -1,8 +1,8 @@
 import { splitTotalPreserving } from 'pulpe-shared';
-import type { SpreadTranche } from './ports/budget-line-spread.port';
+import type { SpreadTranche } from './spread-fan-out.entity';
 
 /**
- * Additive-spread tranche builder (PUL-287, server-side build).
+ * Additive-spread tranche builder (server-side build).
  *
  * Interpretation B — PURE replication, NO division/redistribution: every target
  * month receives exactly `perMonthAmount` (and the single `perMonthOriginalAmount`
@@ -27,7 +27,7 @@ export function buildSpreadTranches(
 }
 
 /**
- * Total-mode tranche builder (PUL-17 dual-mode create, total branch).
+ * Total-mode tranche builder (the create flow has a per-month and a total mode).
  *
  * The client types the WHOLE amount to smooth (`totalAmount`) and picks N months;
  * the server DIVIDES it here, cents-preserving, via `splitTotalPreserving`

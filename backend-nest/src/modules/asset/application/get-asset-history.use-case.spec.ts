@@ -4,15 +4,18 @@ import {
   describe,
   expect,
   it,
-  jest,
   setSystemTime,
+  type Mock,
+  mock,
 } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
-import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import {
+  createMockAuthenticatedUser,
+  createMockExchangeRate,
+  createMockPinoLogger,
+  doubleOf,
+} from '@/test/test-mocks';
 import type {
   AssetHistoryEntry,
   AssetMovements,
@@ -24,13 +27,9 @@ import type {
 } from '../domain/asset.entity';
 import { GetAssetHistoryUseCase } from './get-asset-history.use-case';
 import { GetNetWorthUseCase } from './get-net-worth.use-case';
+import { anAsset } from '@/test/builders';
 
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+const user = createMockAuthenticatedUser();
 
 const COURANT_ID = '00000000-0000-4000-8000-0000000000c0';
 const LIVRET_ID = '00000000-0000-4000-8000-0000000000c1';
@@ -41,19 +40,15 @@ const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function asset(overrides: Partial<AssetWithValue>): AssetWithValue {
-  return {
+  return anAsset({
     id: COURANT_ID,
     categoryId: 'cat-1',
     name: 'Compte courant',
-    currency: 'CHF',
-    direction: 'own',
-    separatedFromBudget: false,
     inPulpe: true,
-    archivedAt: null,
     recordedValue: 5_000,
     latestRecordedAt: NOV_1,
     ...overrides,
-  };
+  });
 }
 
 function line(
@@ -75,7 +70,7 @@ function line(
   };
 }
 
-// PUL-379 jeu d'essai: entries of 4 800 on 1 October and 5 000 on 1 November.
+// Entries of 4 800 on 1 October and 5 000 on 1 November.
 const SNAPSHOTS: AssetSnapshot[] = [
   { id: uuid(1), value: 4_800, recordedAt: OCT_1 },
   { id: uuid(2), value: 5_000, recordedAt: NOV_1 },
@@ -108,19 +103,13 @@ function label(entry: AssetHistoryEntry) {
 describe('GetAssetHistoryUseCase', () => {
   let assets: AssetWithValue[];
   let movements: AssetMovements;
-  let findMovementsSince: ReturnType<typeof jest.fn>;
+  let findMovementsSince: ReturnType<typeof mock>;
   let transfers: AssetTransfer[];
-  let findTransfers: ReturnType<typeof jest.fn>;
-  let findMonthMovements: ReturnType<typeof jest.fn>;
-  let getRate: ReturnType<typeof jest.fn>;
-  let logger: {
-    info: jest.Mock;
-    debug: jest.Mock;
-    warn: jest.Mock;
-    trace: jest.Mock;
-  };
-  let repo: AssetRepositoryPort;
-  let userRepo: UserRepositoryPort;
+  let findTransfers: ReturnType<typeof mock>;
+  let findMonthMovements: ReturnType<typeof mock>;
+  let getRate: Mock<CurrencyService['getRate']>;
+  let logger: ReturnType<typeof createMockPinoLogger>;
+  let repo: SupabaseAssetRepository;
   let useCase: GetAssetHistoryUseCase;
 
   beforeEach(() => {
@@ -129,34 +118,26 @@ describe('GetAssetHistoryUseCase', () => {
       asset({ id: LIVRET_ID, name: 'Livret', recordedValue: 10_000 }),
     ];
     movements = contractMovements();
-    findMovementsSince = jest.fn(async () => movements);
+    findMovementsSince = mock(async () => movements);
     transfers = [];
-    findTransfers = jest.fn(async () => transfers);
-    findMonthMovements = jest.fn(
+    findTransfers = mock(async () => transfers);
+    findMonthMovements = mock(
       async (): Promise<MonthMovements> => ({ lines: [], freeMovements: [] }),
     );
-    getRate = jest.fn();
-    logger = {
-      info: jest.fn(),
-      debug: jest.fn(),
-      warn: jest.fn(),
-      trace: jest.fn(),
-    };
+    getRate = mock();
+    logger = createMockPinoLogger();
     repo = {
-      findAllCategories: jest.fn(async () => []),
-      findAllWithLatestValue: jest.fn(async () => assets),
-      findSnapshots: jest.fn(async () => SNAPSHOTS),
+      findAllCategories: mock(async () => []),
+      findAll: mock(async () => assets),
+      findAllWithLatestValue: mock(async () => assets),
+      findSnapshots: mock(async () => SNAPSHOTS),
       findMovementsSince,
       findTransfers,
       findMonthMovements,
-    } as unknown as AssetRepositoryPort;
-    userRepo = {
-      findSettings: jest.fn(async () => ({ currency: 'CHF' })),
-    } as unknown as UserRepositoryPort;
+    } as unknown as SupabaseAssetRepository;
     useCase = new GetAssetHistoryUseCase(
       repo,
-      userRepo,
-      { getRate } as unknown as ExchangeRatePort,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     );
   });
@@ -164,11 +145,10 @@ describe('GetAssetHistoryUseCase', () => {
   const read = (cursor?: string, limit = 30) =>
     useCase.execute(COURANT_ID, { limit, cursor }, user);
 
-  it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
+  it('the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
-      userRepo,
-      { getRate } as unknown as ExchangeRatePort,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     ).execute(user);
 
@@ -189,7 +169,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(findMovementsSince).toHaveBeenCalledWith(OCT_1, COURANT_ID);
   });
 
-  it('CA3, CA5: the whole history in one page, the effects above the last entry adding up to 4 420', async () => {
+  it('the whole history in one page, the effects above the last entry adding up to 4 420', async () => {
     const { asset: header, entries, nextCursor } = await read();
 
     expect(entries.map(label)).toEqual([
@@ -212,7 +192,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(open).toBe(header.value - header.recordedValue);
   });
 
-  it('CA11: pages of 2 follow each other until nextCursor is null', async () => {
+  it('pages of 2 follow each other until nextCursor is null', async () => {
     const pages: string[][] = [];
     let cursor: string | undefined;
     do {
@@ -228,7 +208,7 @@ describe('GetAssetHistoryUseCase', () => {
     ]);
   });
 
-  it('CA11: a movement checked between two pages goes on top and does not shift the next page', async () => {
+  it('a movement checked between two pages goes on top and does not shift the next page', async () => {
     const first = await read(undefined, 2);
     movements.lines.push(
       line(14, 'Remboursement', 'income', 50, '2026-11-20T10:00:00.000Z'),
@@ -243,27 +223,49 @@ describe('GetAssetHistoryUseCase', () => {
     ]);
   });
 
-  it('CA11: a cursor past the last entry gives an empty last page', async () => {
+  it('a cursor past the last entry gives an empty last page', async () => {
     const page = await read(`0.1.${uuid(99)}`, 2);
 
     expect(page).toMatchObject({ entries: [], nextCursor: null });
   });
 
+  it('an asset without any entry has no detail (404)', async () => {
+    repo.findSnapshots = async () => [];
+
+    await expect(read()).rejects.toMatchObject({
+      code: 'ERR_ASSET_NOT_FOUND',
+    });
+  });
+
   it.each([
     ['archived', { archivedAt: '2026-11-15T00:00:00.000Z' }],
     ['unknown or another user’s', { id: uuid(42) }],
-  ])('CA15: an %s asset has no detail (404)', async (_, overrides) => {
+  ])('an %s asset has no detail (404)', async (_, overrides) => {
     assets = [asset(overrides)];
 
     await expect(read()).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+      code: 'ERR_ASSET_NOT_FOUND',
     });
     expect(findMovementsSince).not.toHaveBeenCalled();
   });
 
-  it("CA14: a EUR asset shows its effects in euros at today's rate", async () => {
+  it('converts into the currency of the signed-in account', async () => {
+    getRate.mockResolvedValue(createMockExchangeRate(1.05));
+
+    const { asset: header } = await useCase.execute(
+      COURANT_ID,
+      { limit: 30 },
+      { ...user, currency: 'EUR' },
+    );
+
+    expect(getRate).toHaveBeenCalledWith('CHF', 'EUR');
+    // 5 000 CHF × 1.05 + 4 420 € of budget movements.
+    expect(header.convertedValue).toBe(9_670.01);
+  });
+
+  it("a EUR asset shows its effects in euros at today's rate", async () => {
     assets = [asset({ currency: 'EUR' })];
-    getRate.mockResolvedValue(0.8);
+    getRate.mockResolvedValue(createMockExchangeRate(0.8));
 
     const { entries } = await read();
 
@@ -271,7 +273,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(entries[1]).toMatchObject({ name: 'Restaurant', effect: -100 });
   });
 
-  it('CA14: without a rate the value is the last entry and the effects are null', async () => {
+  it('without a rate the value is the last entry and the effects are null', async () => {
     assets = [asset({ currency: 'EUR' })];
     getRate.mockRejectedValue(new Error('Currency API unavailable'));
 
@@ -282,7 +284,7 @@ describe('GetAssetHistoryUseCase', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
-  describe('a transfer on the detail (PUL-393)', () => {
+  describe('a transfer on the detail', () => {
     const ARCHIVED_ID = uuid(50);
     const virement = (
       overrides: Partial<AssetTransfer> = {},
@@ -361,7 +363,7 @@ describe('GetAssetHistoryUseCase', () => {
     });
   });
 
-  describe('the month-end projection (PUL-380)', () => {
+  describe('the month-end projection', () => {
     const PHARMACIE = {
       kind: 'expense' as const,
       amount: 40,
@@ -401,7 +403,7 @@ describe('GetAssetHistoryUseCase', () => {
       expect(findMonthMovements).toHaveBeenCalledWith(COURANT_ID, 12, 2026);
     });
 
-    it('CA4, CA9: projects November only, Impôts of December left out', async () => {
+    it('projects November only, Impôts of December left out', async () => {
       setSystemTime(new Date('2026-11-12T10:00:00.000Z'));
       findMonthMovements.mockImplementation(
         async (_id: string, month: number): Promise<MonthMovements> =>
@@ -419,11 +421,11 @@ describe('GetAssetHistoryUseCase', () => {
       });
     });
 
-    it('CA7: nothing to come this month, no projection', async () => {
+    it('nothing to come this month, no projection', async () => {
       expect((await read()).monthEndProjection).toBeNull();
     });
 
-    it('CA8: the asset and its history are the same with or without the month', async () => {
+    it('the asset and its history are the same with or without the month', async () => {
       const without = await read();
       findMonthMovements.mockResolvedValue({
         lines: [IMPOTS],
@@ -438,7 +440,7 @@ describe('GetAssetHistoryUseCase', () => {
       expect(withMonth.nextCursor).toBe(without.nextCursor);
     });
 
-    it('CA8: the month unreadable, the history still shows without a projection', async () => {
+    it('the month unreadable, the history still shows without a projection', async () => {
       const without = await read();
       findMonthMovements.mockRejectedValue(
         new Error('budget_line unavailable'),

@@ -27,6 +27,19 @@ function occurrence(
   };
 }
 
+const track = (
+  occurrences: SpreadOccurrence[],
+  viewedMonth: number,
+  liveMonth: number,
+) =>
+  spreadTracker(
+    spreadOccurrenceItems(
+      occurrences,
+      { year: 2026, month: viewedMonth },
+      { year: 2026, month: liveMonth },
+    ),
+  );
+
 describe('spreadOccurrenceItems', () => {
   it('orders the months and marks where the reader stands', () => {
     const items = spreadOccurrenceItems(
@@ -42,6 +55,22 @@ describe('spreadOccurrenceItems', () => {
     expect(items.map((item) => item.occurrence.month)).toEqual([7, 8, 9]);
     expect(items.map((item) => item.isPast)).toEqual([true, false, false]);
     expect(items.map((item) => item.isViewed)).toEqual([false, true, false]);
+  });
+
+  it('orders by year before month', () => {
+    const items = spreadOccurrenceItems(
+      [
+        occurrence({ month: 7 }),
+        occurrence({ month: 12, year: 2025 }),
+        occurrence({ month: 3 }),
+      ],
+      VIEWED,
+      LIVE,
+    );
+
+    expect(
+      items.map(({ occurrence: { year, month } }) => `${year}-${month}`),
+    ).toEqual(['2025-12', '2026-3', '2026-7']);
   });
 
   // The viewed month and the month being lived in are different axes: reading
@@ -128,6 +157,122 @@ describe('spreadTracker', () => {
     expect(tracker?.remainingToProvision).toBe(0);
     expect(tracker?.perRemainingMonth).toBeNull();
     expect(tracker?.progressPercent).toBe(100);
+  });
+
+  it('counts what a past or pointed month really cost, and its tranche otherwise', () => {
+    const tracker = track(
+      [
+        occurrence({ month: 6, consumed: 280, transactionCount: 2 }),
+        occurrence({ month: 7 }),
+        occurrence({ month: 8, consumed: 90, transactionCount: 1 }),
+        occurrence({
+          month: 9,
+          consumed: 310,
+          transactionCount: 1,
+          checkedAt: '2026-08-05T00:00:00.000Z',
+        }),
+      ],
+      8,
+      8,
+    );
+
+    expect(tracker?.cumulatedAmount).toBe(280 + 300 + 310);
+  });
+
+  it('spreads what a past month left short over the months still open', () => {
+    const tracker = track(
+      [
+        occurrence({ month: 5, amount: 100 }),
+        occurrence({
+          month: 6,
+          amount: 100,
+          consumed: 50,
+          transactionCount: 2,
+        }),
+        occurrence({ month: 7, amount: 100 }),
+      ],
+      6,
+      7,
+    );
+
+    expect(tracker).toMatchObject({
+      remainingToProvision: 150,
+      perRemainingMonth: 150,
+    });
+  });
+
+  it('leaves a gap with no monthly amount when no month is open', () => {
+    const tracker = track(
+      [
+        occurrence({
+          month: 5,
+          amount: 100,
+          consumed: 60,
+          transactionCount: 1,
+        }),
+        occurrence({ month: 6, amount: 100 }),
+      ],
+      6,
+      12,
+    );
+
+    expect(tracker).toMatchObject({
+      remainingToProvision: 40,
+      perRemainingMonth: null,
+    });
+  });
+
+  it('stops at 100 % and asks for nothing more once more than planned was spent', () => {
+    const tracker = track(
+      [
+        occurrence({ month: 7, consumed: 700, transactionCount: 1 }),
+        occurrence({ month: 9 }),
+      ],
+      8,
+      8,
+    );
+
+    expect(tracker).toMatchObject({
+      cumulatedAmount: 700,
+      totalAmount: 600,
+      progressPercent: 100,
+      remainingToProvision: 0,
+      perRemainingMonth: null,
+    });
+  });
+
+  // 100 over three months is 33.34 then 33.33 twice: the first tranche carries
+  // the cent the division leaves over.
+  it('sums the real tranches, not a tranche times the months', () => {
+    const occurrences = [
+      occurrence({ month: 5, amount: 33.34 }),
+      occurrence({ month: 6, amount: 33.33 }),
+      occurrence({ month: 7, amount: 33.33 }),
+    ];
+
+    expect(track(occurrences, 6, 7)?.cumulatedAmount).toBeCloseTo(66.67, 5);
+    expect(track(occurrences, 5, 5)?.perMonthAmount).toBe(33.34);
+    expect(track(occurrences, 6, 5)?.perMonthAmount).toBe(33.33);
+  });
+
+  it('gives the last tranche as the monthly amount when the viewed month has none', () => {
+    const occurrences = [
+      occurrence({ month: 5, amount: 100 }),
+      occurrence({ month: 6, amount: 333 }),
+    ];
+
+    expect(track(occurrences, 2, 2)?.perMonthAmount).toBe(333);
+  });
+
+  it('ranks the viewed month whatever is already realized', () => {
+    const occurrences = [5, 6, 7].map((month) => occurrence({ month }));
+
+    expect(track(occurrences, 6, 1)).toMatchObject({
+      currentIndex: 2,
+      cumulatedAmount: 0,
+    });
+    expect(track(occurrences, 5, 12)?.currentIndex).toBe(1);
+    expect(track(occurrences, 4, 4)?.currentIndex).toBe(0);
   });
 
   it('has nothing to track without occurrences', () => {

@@ -17,7 +17,7 @@ struct AssetFormSheet: View {
     @State private var isTypingType = false
     @State private var errorMessage: String?
     @State private var pendingAnnouncement: Announcement?
-    @State private var guideSource: SeparatedGuideSource?
+    @State private var guideSource: StepGuideSource?
     @State private var isCheckingImpact = false
     @AppStorage(SeparatedGuideGate.storageKey) private var hasSeenSeparatedGuide = false
     @FocusState private var focus: Field?
@@ -272,7 +272,7 @@ struct AssetFormSheet: View {
     private func saveEdit(_ edit: AssetEdit, of asset: Asset) async throws {
         let losesDefault = defaultAccountWarning != nil
         try await store.save(id: asset.id, edit)
-        // The server cleared the default account when it separated it (CA5).
+        // The server cleared the default account when it separated it.
         if losesDefault { await userSettingsStore.forceRefresh() }
     }
 
@@ -353,8 +353,8 @@ extension AssetFormSheet {
         return impact.announces ? Announcement(edit: edit, impact: impact) : nil
     }
 
-    /// « Compter dans mon budget du mois » (PUL-389): off, the movements of this account leave every
-    /// budget total and only its own value moves. « Comment ça marche ? » opens the guide (PUL-394).
+    /// « Compter dans mon budget du mois »: off, the movements of this account leave every
+    /// budget total and only its own value moves. « Comment ça marche ? » opens the guide.
     private var countsInBudgetBlock: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             FormCard {
@@ -404,7 +404,7 @@ extension AssetFormSheet {
     }
 
     /// One sheet at a time: never over the announcement, nor while the guide is already up.
-    private func openGuide(_ source: SeparatedGuideSource) {
+    private func openGuide(_ source: StepGuideSource) {
         guard guideSource == nil, pendingAnnouncement == nil, !isCheckingImpact else { return }
         focus = nil
         hasSeenSeparatedGuide = true

@@ -51,10 +51,10 @@ actor KeychainManager {
 
     // MARK: - Legacy Token Slot Cleanup
     //
-    // PUL-132 moved live session storage to `PulpeAuthStorage` (Supabase SDK
+    // The live session lives in `PulpeAuthStorage` (Supabase SDK
     // `AuthLocalStorage`). Nothing writes the `access_token` / `refresh_token`
     // keychain slots in production anymore. `clearTokens()` is kept as a
-    // defensive cleanup for installations migrating from the pre-PUL-132 dual-slot
+    // defensive cleanup for installations migrating from the older dual-slot
     // layout (called from `AuthService.logout`).
 
     func clearTokens() {
@@ -97,10 +97,6 @@ actor KeychainManager {
 
     func getBiometricClientKey() throws -> String? {
         try getBiometric(key: biometricClientKeyKey)
-    }
-
-    func getBiometricClientKey(context: LAContext) throws -> String? {
-        try getBiometric(key: biometricClientKeyKey, context: context)
     }
 
     func clearBiometricClientKey() {
@@ -198,20 +194,6 @@ actor KeychainManager {
 
     func clearLastUsedEmail() {
         delete(key: lastUsedEmailKey)
-    }
-
-    // MARK: - Generic Value Storage (for Supabase SDK)
-
-    func saveValue(_ value: String, forKey key: String) {
-        save(key: key, value: value)
-    }
-
-    func getValue(forKey key: String) -> String? {
-        get(key: key)
-    }
-
-    func removeValue(forKey key: String) {
-        delete(key: key)
     }
 
     // MARK: - Private Keychain Operations
@@ -338,10 +320,7 @@ actor KeychainManager {
     private func getBiometric(key: String) throws -> String? {
         let context = LAContext()
         context.interactionNotAllowed = false
-        return try getBiometric(key: key, context: context)
-    }
 
-    private func getBiometric(key: String, context: LAContext) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -372,7 +351,6 @@ actor KeychainManager {
         }
     }
 }
-// swiftlint:enable type_body_length
 
 // MARK: - Protocol Conformance
 

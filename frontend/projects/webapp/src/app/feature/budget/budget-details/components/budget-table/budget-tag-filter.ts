@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -26,7 +25,7 @@ import {
   type MatSelectionListChange,
 } from '@angular/material/list';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { normalizeText } from '@core/normalize-text';
+import { foldForSearch } from 'pulpe-shared';
 
 const MAX_INLINE_TAGS = 5;
 
@@ -102,16 +101,15 @@ interface TagFilterDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BudgetTagFilterDialog {
   protected readonly data = inject<TagFilterDialogData>(MAT_DIALOG_DATA);
   protected readonly search = signal('');
   protected readonly selectedTagIds = signal(new Set(this.data.selectedTagIds));
   protected readonly filteredTags = computed(() => {
-    const query = normalizeText(this.search().trim());
+    const query = foldForSearch(this.search().trim());
     return this.data.tags.filter((tag) =>
-      normalizeText(tag.name).includes(query),
+      foldForSearch(tag.name).includes(query),
     );
   });
   readonly #dialogRef =
@@ -146,7 +144,7 @@ class BudgetTagFilterDialog {
 }
 
 /**
- * Multi-select tag filter for the budget-details table/grid (PUL-18 PR4).
+ * Multi-select tag filter for the budget-details table/grid.
  * Mirrors `pulpe-budget-table-checked-filter` but allows selecting several tags;
  * the host filters rows to those carrying at least one selected tag.
  */
@@ -208,7 +206,6 @@ class BudgetTagFilterDialog {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetTagFilter {
   readonly #dialog = inject(MatDialog);

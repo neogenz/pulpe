@@ -1,5 +1,6 @@
 import {
   keptCounterpart,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
   type TemplateLine,
   type TransactionKind,
@@ -54,16 +55,7 @@ import {
   templateStartEffect,
 } from "../template-vm";
 
-const NAME_MAX_LENGTH = 100;
-
-const KIND_ICONS = {
-  expense: "arrow-up",
-  income: "arrow-down",
-  saving: "piggy-bank-outline",
-} as const;
-
 interface TemplateLineSheetProps {
-  isVisible: boolean;
   onDismiss: () => void;
   templateId: string;
   currency: SupportedCurrency;
@@ -91,7 +83,6 @@ interface TemplateLineSheetProps {
  * into months the user has already arranged.
  */
 export function TemplateLineSheet({
-  isVisible,
   onDismiss,
   templateId,
   currency,
@@ -333,7 +324,7 @@ export function TemplateLineSheet({
   return (
     <>
       <FormModal
-        isVisible={isVisible && !isPropagationVisible}
+        isVisible={!isPropagationVisible}
         onDismiss={dismiss}
         isBusy={mutation.isPending}
         title={t(`templates.lines.${isEditing ? "editTitle" : "createTitle"}`)}
@@ -378,10 +369,7 @@ export function TemplateLineSheet({
         <SegmentedPicker
           value={kind}
           onValueChange={changeKind}
-          buttons={kindOptions(t).map((button) => ({
-            ...button,
-            icon: KIND_ICONS[button.value],
-          }))}
+          buttons={kindOptions(t)}
         />
 
         <View style={styles.block}>
@@ -474,7 +462,7 @@ export function TemplateLineSheet({
       </FormModal>
 
       <FormModal
-        isVisible={isVisible && isPropagationVisible}
+        isVisible={isPropagationVisible}
         onDismiss={() => setPropagationVisible(false)}
         onBack={() => setPropagationVisible(false)}
         showsBackButton

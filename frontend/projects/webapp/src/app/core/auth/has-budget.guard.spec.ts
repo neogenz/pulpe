@@ -8,14 +8,14 @@ import {
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { hasBudgetGuard } from './has-budget.guard';
-import { BudgetApi } from '@core/budget';
+import { BUDGET_LIST_KEY, BudgetApi } from '@core/budget';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 
 describe('hasBudgetGuard', () => {
   let mockBudgetApi: {
     checkBudgetExists$: ReturnType<typeof vi.fn>;
-    getCachedBudgetExists: ReturnType<typeof vi.fn>;
   };
   let mockRouter: { createUrlTree: ReturnType<typeof vi.fn> };
   let mockLogger: { error: ReturnType<typeof vi.fn> };
@@ -29,7 +29,6 @@ describe('hasBudgetGuard', () => {
 
     mockBudgetApi = {
       checkBudgetExists$: vi.fn(),
-      getCachedBudgetExists: vi.fn().mockReturnValue(null),
     };
 
     mockRouter = {
@@ -95,11 +94,17 @@ describe('hasBudgetGuard', () => {
   });
 
   describe('cache behavior', () => {
+    const cacheList = (
+      budgets: { id: string }[],
+      { fresh }: { fresh: boolean },
+    ) => {
+      const cache = TestBed.inject(MoneyCache);
+      cache.set(BUDGET_LIST_KEY, budgets);
+      if (!fresh) cache.written();
+    };
+
     it('should return true immediately when fresh cache indicates user has budget', async () => {
-      mockBudgetApi.getCachedBudgetExists.mockReturnValue({
-        data: true,
-        fresh: true,
-      });
+      cacheList([{ id: 'b1' }], { fresh: true });
 
       const result = await TestBed.runInInjectionContext(() =>
         hasBudgetGuard(mockRoute, mockState),
@@ -110,10 +115,7 @@ describe('hasBudgetGuard', () => {
     });
 
     it('should redirect immediately when fresh cache indicates no budget', async () => {
-      mockBudgetApi.getCachedBudgetExists.mockReturnValue({
-        data: false,
-        fresh: true,
-      });
+      cacheList([], { fresh: true });
 
       const result = await TestBed.runInInjectionContext(() =>
         hasBudgetGuard(mockRoute, mockState),
@@ -124,10 +126,7 @@ describe('hasBudgetGuard', () => {
     });
 
     it('should trust stale cache when data is true (budget does not disappear)', async () => {
-      mockBudgetApi.getCachedBudgetExists.mockReturnValue({
-        data: true,
-        fresh: false,
-      });
+      cacheList([{ id: 'b1' }], { fresh: false });
 
       const result = await TestBed.runInInjectionContext(() =>
         hasBudgetGuard(mockRoute, mockState),
@@ -138,10 +137,7 @@ describe('hasBudgetGuard', () => {
     });
 
     it('should revalidate via API when stale cache says no budget', async () => {
-      mockBudgetApi.getCachedBudgetExists.mockReturnValue({
-        data: false,
-        fresh: false,
-      });
+      cacheList([], { fresh: false });
       mockBudgetApi.checkBudgetExists$.mockReturnValue(of(true));
 
       const result = await TestBed.runInInjectionContext(() =>

@@ -81,8 +81,3 @@ export async function beginPasswordRecovery(
     throw error;
   }
 }
-
-export async function updatePassword(newPassword: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) throw error;
-}

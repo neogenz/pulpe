@@ -16,11 +16,13 @@ import {
   createTransfer,
   deleteAsset,
   deleteTransfer,
+  fetchAssetBudgetImpact,
   updateAsset,
   updateTransfer,
 } from "./net-worth-api";
+import { netWorthKeys } from "./net-worth-keys";
 import {
-  netWorthKeys,
+  useAssetBudgetImpact,
   useCreateAsset,
   useCreateCrossSideTransfer,
   useCreateTransfer,
@@ -42,6 +44,7 @@ jest.mock("./net-worth-api", () => ({
   createTransfer: jest.fn(),
   updateTransfer: jest.fn(),
   deleteTransfer: jest.fn(),
+  fetchAssetBudgetImpact: jest.fn(),
 }));
 jest.mock("@/core/vault/vault-store", () => ({
   useVaultStore: (select: (state: { status: string }) => unknown) =>
@@ -78,7 +81,7 @@ afterEach(() => {
 });
 afterAll(() => queryClient.clear());
 
-describe("the budget reads after a side change or a deletion (PUL-390)", () => {
+describe("the budget reads after a side change or a deletion", () => {
   it("drops the budgets and the templates once the side changes", async () => {
     const { result } = await renderHook(() => useUpdateAsset(), { wrapper });
 
@@ -119,7 +122,7 @@ describe("the budget reads after a side change or a deletion (PUL-390)", () => {
   });
 });
 
-describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
+describe("writing a transfer", () => {
   const body = {
     fromAssetId: ID,
     toAssetId: "00000000-0000-4000-8000-0000000000e2",
@@ -170,7 +173,7 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
     expect(invalidated).not.toContainEqual(budgetKeys.all);
   });
 
-  it("PUL-396: cross-side transfer creates a transaction and actively invalidates netWorthKeys.all + budget + goals", async () => {
+  it("cross-side transfer creates a transaction and actively invalidates netWorthKeys.all + budget + goals", async () => {
     jest.mocked(createTransaction).mockResolvedValue({} as never);
     const filtersSeen: unknown[] = [];
     jest
@@ -200,14 +203,13 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
 
     expect(createTransaction).toHaveBeenCalledWith(payload);
     expect(filtersSeen).toContainEqual({ queryKey: netWorthKeys.all });
-    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.details() });
-    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.list() });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.all });
     expect(filtersSeen).toContainEqual({ queryKey: goalKeys.all });
   });
 
   // The answer was lost but the row landed: the retry with the same id reads
   // it back instead of moving the money a second time.
-  it("PUL-396: a cross-side transfer whose answer was lost is read back under its client id", async () => {
+  it("a cross-side transfer whose answer was lost is read back under its client id", async () => {
     const payload = {
       id: "00000000-0000-4000-8000-0000000000e3",
       budgetId: "00000000-0000-4000-8000-0000000000e4",
@@ -241,11 +243,19 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
 
     expect(fetchTransaction).toHaveBeenCalledWith(payload.id);
     expect(saved).toBe(written);
-    expect(invalidated).toContainEqual(budgetKeys.details());
+    expect(invalidated).toContainEqual(budgetKeys.all);
   });
 });
 
-describe("creating an account (PUL-393 CA11)", () => {
+it("asks what a deletion brings back into the budget", async () => {
+  jest.mocked(fetchAssetBudgetImpact).mockResolvedValue({} as never);
+
+  await renderHook(() => useAssetBudgetImpact(ID), { wrapper });
+
+  expect(fetchAssetBudgetImpact).toHaveBeenCalledWith(ID, false);
+});
+
+describe("creating an account", () => {
   const created = {
     name: "Chantier Martin",
     categoryId: ID,

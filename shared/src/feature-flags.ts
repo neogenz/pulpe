@@ -36,20 +36,18 @@ export const ANALYTICS_PROPERTIES = {
  * never what the API accepts. Remove a key once its feature ships to everyone.
  */
 export const FEATURE_FLAGS = {
-  /** Shows the bank-statement import on a budget's details (PUL-25). */
+  /** Shows the bank-statement import on a budget's details. */
   TRANSACTION_IMPORT: 'transaction_import',
-  /** Shows « Mon patrimoine » in the main navigation (PUL-366). */
+  /** Shows « Mon patrimoine » in the main navigation. */
   NET_WORTH: 'net_worth',
   /** Shows the Android closed-test invitation on the web dashboard. */
   ANDROID_BETA_INVITE: 'android_beta_invite',
 } as const;
 
 /**
- * PostHog event names — cross-platform source of truth (web + iOS).
- *
- * Event values follow `object_action` past-tense `snake_case`. iOS mirrors
- * via `AnalyticsEvent` raw values. Adding an event here does not auto-add it
- * on iOS — keep `AnalyticsEvent.swift` in sync.
+ * PostHog event names of the web, iOS and Android apps: past-tense
+ * `object_action` in `snake_case`. `pnpm test:public-surface` fails when
+ * `AnalyticsEvent.swift` holds a name that is not here.
  */
 export const ANALYTICS_EVENTS = {
   /** Fires when the iOS app enters the foreground. Properties: none. */
@@ -123,8 +121,8 @@ export const ANALYTICS_EVENTS = {
   TRANSACTION_CREATED: 'transaction_created',
   /**
    * Fires when an entry is recorded while the server said the account held
-   * none yet — the activation step that follows `first_budget_created`
-   * (PUL-306). Every create surface reports it, so it fires once per account
+   * none yet — the activation step that follows `first_budget_created`.
+   * Every create surface reports it, so it fires once per account
    * unless two devices record their first entry from the same stale answer.
    * Properties: `type` (`'income' | 'expense' | 'saving'`), `source`
    * (`'activation_prompt'` for the first-expense invitation, `'add_button'` for

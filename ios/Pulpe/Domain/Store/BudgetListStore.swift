@@ -2,17 +2,12 @@ import Foundation
 import OSLog
 
 @Observable @MainActor
-final class BudgetListStore: StoreProtocol {
+final class BudgetListStore {
     // MARK: - State
 
     private(set) var budgets: [BudgetSparse] = []
     private(set) var isLoading = false
     private(set) var error: APIError?
-
-    /// Returns true if the store has an error and no budget data to display
-    var hasError: Bool {
-        error != nil && budgets.isEmpty
-    }
 
     /// Nothing to list yet, and not because there is nothing.
     var isAwaitingFirstLoad: Bool {
@@ -49,7 +44,7 @@ final class BudgetListStore: StoreProtocol {
         self.budgets = initialBudgets
     }
 
-    // MARK: - Smart Loading (StoreProtocol)
+    // MARK: - Smart Loading
 
     func loadIfNeeded() async {
         if let loadTask {
@@ -82,7 +77,7 @@ final class BudgetListStore: StoreProtocol {
 
             do {
                 let fields = "month,year,remaining,totalIncome,totalExpenses,totalSavings,rollover"
-                let fetchedBudgets = try await budgetService.getBudgetsSparse(fields: fields, limit: nil, year: nil)
+                let fetchedBudgets = try await budgetService.getBudgetsSparse(fields: fields, year: nil)
 
                 // Check for cancellation before updating state
                 try Task.checkCancellation()

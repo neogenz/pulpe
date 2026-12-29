@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from 'bun:test';
-import { createRequestIdGenerator, UUID_V4_PATTERN } from './request-id';
+import { generateRequestId, UUID_V4_PATTERN } from './request-id';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 type Req = IncomingMessage & {
@@ -26,72 +26,66 @@ const createReq = (overrides: Partial<Req> = {}): Req =>
 const VALID_V4 = '550e8400-e29b-41d4-a716-446655440000';
 const ANOTHER_VALID_V4 = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
 
-describe('createRequestIdGenerator', () => {
+describe('generateRequestId', () => {
   it('should reuse req.id when already set by upstream middleware', () => {
-    const generator = createRequestIdGenerator();
     const req = createReq({ id: 'upstream-id-123' });
     const { res, setHeader } = createRes();
 
-    const result = generator(req, res);
+    const result = generateRequestId(req, res);
 
     expect(result).toBe('upstream-id-123');
     expect(setHeader).not.toHaveBeenCalled();
   });
 
   it('should reuse the incoming x-request-id header when valid UUID v4', () => {
-    const generator = createRequestIdGenerator();
     const req = createReq({ headers: { 'x-request-id': VALID_V4 } });
     const { res, setHeader } = createRes();
 
-    const result = generator(req, res);
+    const result = generateRequestId(req, res);
 
     expect(result).toBe(VALID_V4);
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', VALID_V4);
   });
 
   it('should pick the first value when x-request-id is an array of valid UUIDs', () => {
-    const generator = createRequestIdGenerator();
     const req = createReq({
       headers: { 'x-request-id': [VALID_V4, ANOTHER_VALID_V4] },
     });
     const { res, setHeader } = createRes();
 
-    const result = generator(req, res);
+    const result = generateRequestId(req, res);
 
     expect(result).toBe(VALID_V4);
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', VALID_V4);
   });
 
   it('should generate a UUID v4 when no header is provided', () => {
-    const generator = createRequestIdGenerator();
     const req = createReq();
     const { res, setHeader } = createRes();
 
-    const result = generator(req, res);
+    const result = generateRequestId(req, res);
 
     expect(result).toMatch(UUID_V4_PATTERN);
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', result);
   });
 
   it('should generate a fresh UUID for each invocation when no header is provided', () => {
-    const generator = createRequestIdGenerator();
     const firstReq = createReq();
     const secondReq = createReq();
     const { res: firstRes } = createRes();
     const { res: secondRes } = createRes();
 
-    const firstId = generator(firstReq, firstRes);
-    const secondId = generator(secondReq, secondRes);
+    const firstId = generateRequestId(firstReq, firstRes);
+    const secondId = generateRequestId(secondReq, secondRes);
 
     expect(firstId).not.toBe(secondId);
   });
 
   it('should fall back to generation when x-request-id is an empty string', () => {
-    const generator = createRequestIdGenerator();
     const req = createReq({ headers: { 'x-request-id': '' } });
     const { res, setHeader } = createRes();
 
-    const result = generator(req, res);
+    const result = generateRequestId(req, res);
 
     expect(result).toMatch(UUID_V4_PATTERN);
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', result);
@@ -118,11 +112,10 @@ describe('createRequestIdGenerator', () => {
 
     for (const [label, payload] of MALICIOUS_INPUTS) {
       it(`should reject ${label} and generate a fresh UUID v4`, () => {
-        const generator = createRequestIdGenerator();
         const req = createReq({ headers: { 'x-request-id': payload } });
         const { res, setHeader } = createRes();
 
-        const result = generator(req, res);
+        const result = generateRequestId(req, res);
 
         expect(result).not.toBe(payload);
         expect(result).toMatch(UUID_V4_PATTERN);
@@ -131,13 +124,12 @@ describe('createRequestIdGenerator', () => {
     }
 
     it('should reject array whose first value is malicious and fall back to generation', () => {
-      const generator = createRequestIdGenerator();
       const req = createReq({
         headers: { 'x-request-id': ['malicious\r\nvalue', VALID_V4] },
       });
       const { res, setHeader } = createRes();
 
-      const result = generator(req, res);
+      const result = generateRequestId(req, res);
 
       expect(result).not.toBe('malicious\r\nvalue');
       expect(result).not.toBe(VALID_V4);

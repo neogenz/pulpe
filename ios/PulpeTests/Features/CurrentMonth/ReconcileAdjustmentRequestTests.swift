@@ -2,24 +2,22 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-391 CA10: the gap the reconciliation notes names no account, so the server gives it the default
+/// The gap the reconciliation notes names no account, so the server gives it the default
 /// one. Driven through the real write — `ReconcileAccountsFlow` → `TransactionService` → `APIClient` —
 /// down to the bytes of the request: an explicit null would keep the gap off every account.
-@Suite("CA10: the reconciliation gap goes out without an account key", .serialized)
+@Suite("the reconciliation gap goes out without an account key", .serialized)
 @MainActor
 struct ReconcileAdjustmentRequestTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test("the gap's POST body has no account key")
     func submitAdjustment_postsNoAccountKey() async throws {
-        let recorder = AdjustmentRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 201), try Self.echo())
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let service = TransactionService(apiClient: makeAPIClient(), onCreated: { _ in })
+        let service = TransactionService(apiClient: makeInterceptedAPIClient(), onCreated: { _ in })
         let flow = ReconcileAccountsFlow(
             budgetId: "budget-current",
             entryName: "Écart avec mes comptes",
@@ -36,7 +34,7 @@ struct ReconcileAdjustmentRequestTests {
         #expect(recorder.method == "POST")
         #expect(recorder.path == "/transactions")
         let body = try #require(recorder.json)
-        #expect(!body.keys.contains("accountId"))
+        #expect(body["accountId"] == nil)
         #expect(body["name"] as? String == "Écart avec mes comptes")
         #expect(body["kind"] as? String == "expense")
         #expect((body["amount"] as? NSNumber)?.decimalValue == 80)
@@ -52,49 +50,5 @@ struct ReconcileAdjustmentRequestTests {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return Data(#"{"success":true,"data":"#.utf8) + (try encoder.encode(transaction)) + Data("}".utf8)
-    }
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-}
-
-private final class AdjustmentRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var request: URLRequest?
-    private var body: Data?
-
-    func record(_ request: URLRequest) {
-        let body = request.httpBody ?? request.httpBodyStream.map(Self.drain)
-        lock.withLock {
-            self.request = request
-            self.body = body
-        }
-    }
-
-    var method: String? { lock.withLock { request?.httpMethod } }
-    var path: String? { lock.withLock { request?.url?.path } }
-    var json: [String: Any]? {
-        lock.withLock { body }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-    }
-
-    private static func drain(_ stream: InputStream) -> Data {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 1024)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-        }
-        return data
     }
 }

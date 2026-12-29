@@ -1,13 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ANIMATION_MODULE_TYPE, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
@@ -15,23 +12,18 @@ import type {
   BudgetLineTableItem,
   TransactionTableItem,
 } from '../../../view-models/table-items.view-model';
+import { createBudgetLineTableItem } from '../../../view-models/budget-item-data-builder';
 import { NameCell } from './name-cell';
 
-const linkedLine: BudgetLineTableItem = {
-  data: createMockBudgetLine({
+const linkedLine: BudgetLineTableItem = createBudgetLineTableItem({
+  budgetLine: createMockBudgetLine({
     id: 'line-1',
     name: 'Projet vacances',
     kind: 'saving',
     savingsGoalId: 'goal-1',
   }),
-  metadata: {
-    itemType: 'budget_line',
-    cumulativeBalance: 0,
-    kindIcon: 'savings',
-    allocationLabel: 'Ajouter une épargne',
-    displayName: 'Projet vacances',
-  },
-};
+  transactions: [],
+});
 
 describe('NameCell', () => {
   let fixture: ComponentFixture<NameCell>;
@@ -39,10 +31,9 @@ describe('NameCell', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [NameCell, NoopAnimationsModule],
+      imports: [NameCell],
       providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
         { provide: UserSettingsStore, useValue: { currency: signal('CHF') } },
         {
           provide: TagStore,
@@ -53,12 +44,12 @@ describe('NameCell', () => {
 
     fixture = TestBed.createComponent(NameCell);
     component = fixture.componentInstance;
-    setTestInput(component.line, linkedLine);
+    fixture.componentRef.setInput('line', linkedLine);
   });
 
   it('shows the current name and reacts to a cached rename', async () => {
-    setTestInput(
-      component.savingsGoalNameById,
+    fixture.componentRef.setInput(
+      'savingsGoalNameById',
       new Map([['goal-1', 'Vacances']]),
     );
     fixture.detectChanges();
@@ -71,8 +62,8 @@ describe('NameCell', () => {
       'savings',
     );
 
-    setTestInput(
-      component.savingsGoalNameById,
+    fixture.componentRef.setInput(
+      'savingsGoalNameById',
       new Map([['goal-1', 'Voyage au Japon']]),
     );
     await fixture.whenStable();
@@ -80,7 +71,7 @@ describe('NameCell', () => {
   });
 
   it('does not render an affordance for an unknown goal id', () => {
-    setTestInput(component.savingsGoalNameById, new Map());
+    fixture.componentRef.setInput('savingsGoalNameById', new Map());
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelector(
@@ -89,7 +80,23 @@ describe('NameCell', () => {
     ).toBeNull();
   });
 
-  describe('savings-goal source (PUL-329)', () => {
+  it('shows a padlock only on a forecast that the template no longer changes', async () => {
+    const icons = (): string[] =>
+      Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('mat-icon'),
+      ).map((icon) => icon.textContent!.trim());
+    await fixture.whenStable();
+    expect(icons()).not.toContain('lock');
+
+    fixture.componentRef.setInput('line', {
+      ...linkedLine,
+      metadata: { ...linkedLine.metadata, isPropagationLocked: true },
+    });
+    await fixture.whenStable();
+    expect(icons()).toContain('lock');
+  });
+
+  describe('savings-goal source', () => {
     const LONG_NAME =
       'Objectif de rénovation complète de la cuisine et de la salle de bain';
 
@@ -108,15 +115,13 @@ describe('NameCell', () => {
       metadata: {
         itemType: 'transaction',
         cumulativeBalance: 0,
-        kindIcon: 'trending_up',
         allocationLabel: '',
-        displayName: 'Apport cuisine',
       },
     });
 
     it('hands the whole active source down to the shared line', () => {
-      setTestInput(
-        component.line,
+      fixture.componentRef.setInput(
+        'line',
         sourcedIncome({
           sourceSavingsGoalId: 'goal-1',
           sourceSavingsGoalName: LONG_NAME,
@@ -133,8 +138,8 @@ describe('NameCell', () => {
     });
 
     it('reports a deleted goal as broken while keeping its last known name', () => {
-      setTestInput(
-        component.line,
+      fixture.componentRef.setInput(
+        'line',
         sourcedIncome({
           sourceSavingsGoalId: null,
           sourceSavingsGoalName: 'Maison',
@@ -146,7 +151,7 @@ describe('NameCell', () => {
     });
 
     it('renders nothing for an ordinary transaction', () => {
-      setTestInput(component.line, sourcedIncome({}));
+      fixture.componentRef.setInput('line', sourcedIncome({}));
       fixture.detectChanges();
 
       expect(component.source()).toBeNull();

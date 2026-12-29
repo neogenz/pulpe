@@ -1,11 +1,9 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import type { BudgetPeriod, BudgetPeriodDates } from 'pulpe-shared';
 import { DashboardHero } from './dashboard-hero';
-import { setTestInput } from '@app/testing/signal-test-utils';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import localeFR from '@angular/common/locales/fr';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 registerLocaleData(localeDE);
 registerLocaleData(localeFR);
@@ -17,34 +15,34 @@ describe('DashboardHero', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardHero],
-      providers: [
-        provideZonelessChangeDetection(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardHero);
     component = fixture.componentInstance;
 
-    setTestInput(component.available, 0);
-    setTestInput(component.expenses, 0);
-    setTestInput(component.remaining, 0);
-    setTestInput(component.budgetConsumedPercentage, 0);
-    setTestInput(component.realizedExpenses, 0);
-    setTestInput(component.realizedPercentage, 0);
-    setTestInput(component.periodDates, {
-      startDate: new Date(),
-      endDate: new Date(),
-    });
-    setTestInput(component.paceStatus, 'on-track');
+    fixture.componentRef.setInput('available', 0);
+    fixture.componentRef.setInput('expenses', 0);
+    fixture.componentRef.setInput('remaining', 0);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 0);
+    fixture.componentRef.setInput('realizedExpenses', 0);
+    fixture.componentRef.setInput('realizedPercentage', 0);
+    fixture.componentRef.setInput('period', {
+      month: 1,
+      year: 2026,
+    } satisfies BudgetPeriod);
+    fixture.componentRef.setInput('periodDates', {
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+    } satisfies BudgetPeriodDates);
+    fixture.componentRef.setInput('paceStatus', 'on-track');
   });
 
   // The gloss that used to concede "épargne comprise" retires for good on the
   // first pointing; this line does not, which is the whole reason it exists.
   it('should name what was set aside inside what already left', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.realizedExpenses, 1400);
-    setTestInput(component.realizedSavings, 500);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('realizedExpenses', 1400);
+    fixture.componentRef.setInput('realizedSavings', 500);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -53,9 +51,9 @@ describe('DashboardHero', () => {
   });
 
   it('should stay silent about savings in a month that set nothing aside', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.realizedExpenses, 1400);
-    setTestInput(component.realizedSavings, 0);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('realizedExpenses', 1400);
+    fixture.componentRef.setInput('realizedSavings', 0);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
@@ -66,9 +64,9 @@ describe('DashboardHero', () => {
   // Under a cent the line would print "0" — and "dont 0 CHF mis de côté" is a
   // sentence about money saying none.
   it('should stay silent about savings too small to print', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.realizedExpenses, 1400);
-    setTestInput(component.realizedSavings, 0.004);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('realizedExpenses', 1400);
+    fixture.componentRef.setInput('realizedSavings', 0.004);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
@@ -77,9 +75,9 @@ describe('DashboardHero', () => {
   });
 
   it('should print the cents of savings too small for a whole unit', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.realizedExpenses, 1400);
-    setTestInput(component.realizedSavings, 0.4);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('realizedExpenses', 1400);
+    fixture.componentRef.setInput('realizedSavings', 0.4);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
@@ -87,20 +85,14 @@ describe('DashboardHero', () => {
     );
   });
 
-  it('should expose remaining from input', () => {
-    setTestInput(component.remaining, 600);
-
-    expect(component.remaining()).toBe(600);
-  });
-
   // The share arrives rounded, so a month 22 CHF short of its ceiling read 100%
   // and the bar dropped its "Disponible" segment and legend key — forty pixels
   // under a headline printing 22 CHF as available to spend.
   it('should keep a sliver of the bar for an amount the headline still shows', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.expenses, 4978);
-    setTestInput(component.remaining, 22);
-    setTestInput(component.budgetConsumedPercentage, 100);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('expenses', 4978);
+    fixture.componentRef.setInput('remaining', 22);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 100);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -109,10 +101,10 @@ describe('DashboardHero', () => {
   });
 
   it('should draw no free share once nothing is left', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.expenses, 5000);
-    setTestInput(component.remaining, 0);
-    setTestInput(component.budgetConsumedPercentage, 100);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('expenses', 5000);
+    fixture.componentRef.setInput('remaining', 0);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 100);
     fixture.detectChanges();
 
     expect(
@@ -121,8 +113,8 @@ describe('DashboardHero', () => {
   });
 
   it('should ignore a sub-cent residual when choosing the hero state', () => {
-    setTestInput(component.available, 1000);
-    setTestInput(component.remaining, -9e-13);
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('remaining', -9e-13);
     fixture.detectChanges();
 
     expect(component.isPlanOverAvailable()).toBe(false);
@@ -136,9 +128,9 @@ describe('DashboardHero', () => {
   });
 
   it('should show a real cent-level CHF deficit', () => {
-    setTestInput(component.available, 1000);
-    setTestInput(component.remaining, -0.05);
-    setTestInput(component.paceStatus, 'within-plan');
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('remaining', -0.05);
+    fixture.componentRef.setInput('paceStatus', 'within-plan');
     fixture.detectChanges();
 
     expect(component.isPlanOverAvailable()).toBe(true);
@@ -151,9 +143,9 @@ describe('DashboardHero', () => {
   });
 
   it('should localize a one-cent EUR deficit with a comma', () => {
-    setTestInput(component.currency, 'EUR');
-    setTestInput(component.available, 1000);
-    setTestInput(component.remaining, -0.01);
+    fixture.componentRef.setInput('currency', 'EUR');
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('remaining', -0.01);
     fixture.detectChanges();
 
     expect(
@@ -165,23 +157,23 @@ describe('DashboardHero', () => {
   });
 
   it('should call the month over budget once more has gone out than came in', () => {
-    setTestInput(component.available, 1000);
-    setTestInput(component.expenses, 1200);
-    setTestInput(component.remaining, -200);
-    setTestInput(component.budgetConsumedPercentage, 100);
-    setTestInput(component.realizedExpenses, 1100);
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('expenses', 1200);
+    fixture.componentRef.setInput('remaining', -200);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+    fixture.componentRef.setInput('realizedExpenses', 1100);
 
     expect(component.isOverBudget()).toBe(true);
     expect(component.isWarning()).toBe(false);
   });
 
   it('should warn on the pace, not on the plan', () => {
-    setTestInput(component.available, 1000);
-    setTestInput(component.expenses, 950);
-    setTestInput(component.remaining, 50);
-    setTestInput(component.budgetConsumedPercentage, 95);
-    setTestInput(component.realizedExpenses, 300);
-    setTestInput(component.paceStatus, 'tight');
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('expenses', 950);
+    fixture.componentRef.setInput('remaining', 50);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 95);
+    fixture.componentRef.setInput('realizedExpenses', 300);
+    fixture.componentRef.setInput('paceStatus', 'tight');
 
     expect(component.isOverBudget()).toBe(false);
     expect(component.isWarning()).toBe(true);
@@ -191,12 +183,12 @@ describe('DashboardHero', () => {
   // income to a plan, which is every month a disciplined saver has. The colour
   // is read off the ledger now; the plan stays in the legend.
   it('should stay calm on a tight plan the user is respecting', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.expenses, 4700);
-    setTestInput(component.remaining, 300);
-    setTestInput(component.budgetConsumedPercentage, 94);
-    setTestInput(component.realizedExpenses, 900);
-    setTestInput(component.paceStatus, 'on-track');
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('expenses', 4700);
+    fixture.componentRef.setInput('remaining', 300);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 94);
+    fixture.componentRef.setInput('realizedExpenses', 900);
+    fixture.componentRef.setInput('paceStatus', 'on-track');
 
     expect(component.isWarning()).toBe(false);
     expect(component.isOverBudget()).toBe(false);
@@ -208,10 +200,10 @@ describe('DashboardHero', () => {
   // payday the range would only restate the heading.
   describe('period range', () => {
     it('should show the window when the period does not sit on the month', () => {
-      setTestInput(component.periodDates, {
+      fixture.componentRef.setInput('periodDates', {
         startDate: new Date(2026, 0, 27),
         endDate: new Date(2026, 1, 26),
-      });
+      } satisfies BudgetPeriodDates);
       fixture.detectChanges();
 
       // Locale-agnostic: TestBed runs on the default LOCALE_ID, the app on
@@ -233,11 +225,14 @@ describe('DashboardHero', () => {
     // its midpoint falls on 30 May and naming the card from that midpoint said
     // "mai" over June's figures — in eleven months out of twelve.
     it('should name the month it is showing, not the one its midpoint falls in', () => {
-      setTestInput(component.periodDates, {
+      fixture.componentRef.setInput('periodDates', {
         startDate: new Date(2026, 4, 15),
         endDate: new Date(2026, 5, 14),
-      });
-      setTestInput(component.period, { month: 6, year: 2026 });
+      } satisfies BudgetPeriodDates);
+      fixture.componentRef.setInput('period', {
+        month: 6,
+        year: 2026,
+      } satisfies BudgetPeriod);
       fixture.detectChanges();
 
       const june = new Intl.DateTimeFormat(undefined, {
@@ -251,10 +246,10 @@ describe('DashboardHero', () => {
     });
 
     it('should stay quiet when the period is the calendar month', () => {
-      setTestInput(component.periodDates, {
+      fixture.componentRef.setInput('periodDates', {
         startDate: new Date(2026, 7, 1),
         endDate: new Date(2026, 7, 31),
-      });
+      } satisfies BudgetPeriodDates);
       fixture.detectChanges();
 
       expect(component['periodRange']()).toBe('');
@@ -272,16 +267,16 @@ describe('DashboardHero', () => {
   // left the percentage at 0 passed against an input tuple the store cannot
   // produce, while the real one fell through to "presque entièrement engagé".
   it('should name the deficit rather than reassure while nothing is pointed', () => {
-    setTestInput(component.available, 5000);
-    setTestInput(component.expenses, 5500);
-    setTestInput(component.remaining, -500);
-    setTestInput(component.budgetConsumedPercentage, 100);
-    setTestInput(component.planExceedsAvailable, false);
-    setTestInput(component.realizedExpenses, 0);
-    setTestInput(component.hasRecordedActivity, true);
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('expenses', 5500);
+    fixture.componentRef.setInput('remaining', -500);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+    fixture.componentRef.setInput('planExceedsAvailable', false);
+    fixture.componentRef.setInput('realizedExpenses', 0);
+    fixture.componentRef.setInput('hasRecordedActivity', true);
     // Nothing was pointed, so no franc counts as unplanned spending and the
     // pace has nothing to judge — which is what puts this month in the branch.
-    setTestInput(component.paceStatus, 'within-plan');
+    fixture.componentRef.setInput('paceStatus', 'within-plan');
     fixture.detectChanges();
 
     expect(component['statusMessage']()).not.toBe(
@@ -299,14 +294,14 @@ describe('DashboardHero', () => {
   // is what it is measured against. Gated on "anything at all was pointed", it
   // also fired for fifty francs pointed against three thousand of income.
   it('should claim an outflow beyond income only once it really passed income', () => {
-    setTestInput(component.available, 1000);
-    setTestInput(component.expenses, 1400);
-    setTestInput(component.remaining, -400);
-    setTestInput(component.budgetConsumedPercentage, 100);
-    setTestInput(component.planExceedsAvailable, false);
-    setTestInput(component.realizedExpenses, 1200);
-    setTestInput(component.hasRecordedActivity, true);
-    setTestInput(component.paceStatus, 'within-plan');
+    fixture.componentRef.setInput('available', 1000);
+    fixture.componentRef.setInput('expenses', 1400);
+    fixture.componentRef.setInput('remaining', -400);
+    fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+    fixture.componentRef.setInput('planExceedsAvailable', false);
+    fixture.componentRef.setInput('realizedExpenses', 1200);
+    fixture.componentRef.setInput('hasRecordedActivity', true);
+    fixture.componentRef.setInput('paceStatus', 'within-plan');
     fixture.detectChanges();
 
     expect(component['statusMessage']()).toBe(
@@ -314,18 +309,12 @@ describe('DashboardHero', () => {
     );
   });
 
-  it('should expose budgetConsumedPercentage from input', () => {
-    setTestInput(component.budgetConsumedPercentage, 100);
-
-    expect(component.budgetConsumedPercentage()).toBe(100);
-  });
-
   describe('progress legend', () => {
     it('should name the untouched segment without restating the headline amount', () => {
-      setTestInput(component.available, 4800);
-      setTestInput(component.expenses, 3491);
-      setTestInput(component.remaining, 1309);
-      setTestInput(component.budgetConsumedPercentage, 73);
+      fixture.componentRef.setInput('available', 4800);
+      fixture.componentRef.setInput('expenses', 3491);
+      fixture.componentRef.setInput('remaining', 1309);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 73);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -341,11 +330,11 @@ describe('DashboardHero', () => {
     // The first key is the one whose amount a reader most often comes to
     // check, and this gloss is the only place the hero says what it counts.
     it('should define the spent key even when nothing is engaged', () => {
-      setTestInput(component.available, 4800);
-      setTestInput(component.expenses, 2400);
-      setTestInput(component.realizedExpenses, 2400);
-      setTestInput(component.realizedPercentage, 50);
-      setTestInput(component.budgetConsumedPercentage, 50);
+      fixture.componentRef.setInput('available', 4800);
+      fixture.componentRef.setInput('expenses', 2400);
+      fixture.componentRef.setInput('realizedExpenses', 2400);
+      fixture.componentRef.setInput('realizedPercentage', 50);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 50);
       fixture.detectChanges();
 
       const note = (fixture.nativeElement as HTMLElement).querySelector(
@@ -356,11 +345,11 @@ describe('DashboardHero', () => {
     });
 
     it('should add the engaged gloss only while that segment is drawn', () => {
-      setTestInput(component.available, 4800);
-      setTestInput(component.expenses, 3600);
-      setTestInput(component.realizedExpenses, 2400);
-      setTestInput(component.realizedPercentage, 50);
-      setTestInput(component.budgetConsumedPercentage, 75);
+      fixture.componentRef.setInput('available', 4800);
+      fixture.componentRef.setInput('expenses', 3600);
+      fixture.componentRef.setInput('realizedExpenses', 2400);
+      fixture.componentRef.setInput('realizedPercentage', 50);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 75);
       fixture.detectChanges();
 
       const note = (fixture.nativeElement as HTMLElement).querySelector(
@@ -371,10 +360,10 @@ describe('DashboardHero', () => {
     });
 
     it('should drop the untouched key once the budget is fully consumed', () => {
-      setTestInput(component.available, 4800);
-      setTestInput(component.expenses, 4800);
-      setTestInput(component.remaining, 0);
-      setTestInput(component.budgetConsumedPercentage, 100);
+      fixture.componentRef.setInput('available', 4800);
+      fixture.componentRef.setInput('expenses', 4800);
+      fixture.componentRef.setInput('remaining', 0);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -385,9 +374,9 @@ describe('DashboardHero', () => {
 
   describe('rollover decomposition', () => {
     it('should caption the amount with its label', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 1000);
-      setTestInput(component.rolloverAmount, 500);
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 1000);
+      fixture.componentRef.setInput('rolloverAmount', 500);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -396,9 +385,9 @@ describe('DashboardHero', () => {
     });
 
     it('should hide rollover when rolloverAmount is 0', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 1000);
-      setTestInput(component.rolloverAmount, 0);
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 1000);
+      fixture.componentRef.setInput('rolloverAmount', 0);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -407,9 +396,9 @@ describe('DashboardHero', () => {
     });
 
     it('should show negative rollover with minus sign attached to number', () => {
-      setTestInput(component.available, 4500);
-      setTestInput(component.expenses, 1000);
-      setTestInput(component.rolloverAmount, -500);
+      fixture.componentRef.setInput('available', 4500);
+      fixture.componentRef.setInput('expenses', 1000);
+      fixture.componentRef.setInput('rolloverAmount', -500);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -420,9 +409,9 @@ describe('DashboardHero', () => {
     });
 
     it('should show positive rollover with plus sign', () => {
-      setTestInput(component.available, 5500);
-      setTestInput(component.expenses, 1000);
-      setTestInput(component.rolloverAmount, 500);
+      fixture.componentRef.setInput('available', 5500);
+      fixture.componentRef.setInput('expenses', 1000);
+      fixture.componentRef.setInput('rolloverAmount', 500);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -432,28 +421,16 @@ describe('DashboardHero', () => {
   });
 
   describe('pace indicator', () => {
-    it('should expose paceStatus from input as on-track', () => {
-      setTestInput(component.paceStatus, 'on-track');
-
-      expect(component.paceStatus()).toBe('on-track');
-    });
-
-    it('should expose paceStatus from input as tight', () => {
-      setTestInput(component.paceStatus, 'tight');
-
-      expect(component.paceStatus()).toBe('tight');
-    });
-
     // The pace verdict is deaf to savings by design, so a month whose only
     // activity was a transfer arrives here as 'unknown'. It used to answer
     // "Rien de saisi ce mois" forty pixels above a legend key reading
     // "Pointé 800" and a bar with a filled segment.
     it('should not claim an empty month when what left the account was foreseen', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.realizedExpenses, 800);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.budgetConsumedPercentage, 60);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('realizedExpenses', 800);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 60);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -467,11 +444,11 @@ describe('DashboardHero', () => {
     // saisi. Nothing has gone out yet either, so the answer is neither of the
     // two the card had.
     it('should not claim an empty month for activity that is not outflow', () => {
-      setTestInput(component.available, 5500);
-      setTestInput(component.realizedExpenses, 0);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.budgetConsumedPercentage, 60);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5500);
+      fixture.componentRef.setInput('realizedExpenses', 0);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 60);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       // It says what it measures — outflow — rather than "rien de pointé",
@@ -487,11 +464,11 @@ describe('DashboardHero', () => {
     });
 
     it('should say nothing was recorded when the ledger really is empty', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.realizedExpenses, 0);
-      setTestInput(component.hasRecordedActivity, false);
-      setTestInput(component.budgetConsumedPercentage, 60);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('realizedExpenses', 0);
+      fixture.componentRef.setInput('hasRecordedActivity', false);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 60);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -499,7 +476,7 @@ describe('DashboardHero', () => {
     });
 
     it('should render the pace verdict when spending outruns the month', () => {
-      setTestInput(component.paceStatus, 'tight');
+      fixture.componentRef.setInput('paceStatus', 'tight');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -511,12 +488,12 @@ describe('DashboardHero', () => {
     // period range prints only for a payday off the 1st. "Tu dépenses plus vite
     // que le mois ne passe" asked the reader to take the second half on trust.
     it('should show how far the month has run beside the verdict', () => {
-      setTestInput(component.periodDates, {
+      fixture.componentRef.setInput('periodDates', {
         startDate: new Date(2026, 5, 1),
         endDate: new Date(2026, 5, 30),
-      });
-      setTestInput(component.elapsedDayOfPeriod, 12);
-      setTestInput(component.paceStatus, 'tight');
+      } satisfies BudgetPeriodDates);
+      fixture.componentRef.setInput('elapsedDayOfPeriod', 12);
+      fixture.componentRef.setInput('paceStatus', 'tight');
       fixture.detectChanges();
 
       const verdict = (fixture.nativeElement as HTMLElement).querySelector(
@@ -529,7 +506,7 @@ describe('DashboardHero', () => {
     // now also carries the period window, which is its own fact and stands
     // whether or not a day has been counted.
     it('should stay quiet about the day when none was counted', () => {
-      setTestInput(component.elapsedDayOfPeriod, 0);
+      fixture.componentRef.setInput('elapsedDayOfPeriod', 0);
       fixture.detectChanges();
 
       expect(
@@ -544,12 +521,12 @@ describe('DashboardHero', () => {
     // happened, so it was printed every day of every month and this sentence —
     // the only one about what the user actually did — was never reached.
     it('should let the pace verdict outrank a merely tight plan', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 950);
-      setTestInput(component.remaining, 50);
-      setTestInput(component.budgetConsumedPercentage, 95);
-      setTestInput(component.realizedExpenses, 400);
-      setTestInput(component.paceStatus, 'tight');
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 950);
+      fixture.componentRef.setInput('remaining', 50);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 95);
+      fixture.componentRef.setInput('realizedExpenses', 400);
+      fixture.componentRef.setInput('paceStatus', 'tight');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -560,12 +537,12 @@ describe('DashboardHero', () => {
     // A plan leaving almost nothing free is the one true thing the card has to
     // say once the pace is not alarming.
     it('should fall back to the plan when nothing has gone beyond it', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 950);
-      setTestInput(component.remaining, 50);
-      setTestInput(component.budgetConsumedPercentage, 95);
-      setTestInput(component.realizedExpenses, 0);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 950);
+      fixture.componentRef.setInput('remaining', 50);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 95);
+      fixture.componentRef.setInput('realizedExpenses', 0);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -577,13 +554,13 @@ describe('DashboardHero', () => {
     // replaced it with "Ton rythme tient." — above a bar still filled to 96%.
     // Spending more turned the warning into reassurance.
     it('should keep warning on a nearly spent plan once a franc goes unplanned', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 4810);
-      setTestInput(component.remaining, 190);
-      setTestInput(component.budgetConsumedPercentage, 96);
-      setTestInput(component.realizedExpenses, 10);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.paceStatus, 'on-track');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 4810);
+      fixture.componentRef.setInput('remaining', 190);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 96);
+      fixture.componentRef.setInput('realizedExpenses', 10);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('paceStatus', 'on-track');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -597,13 +574,13 @@ describe('DashboardHero', () => {
     // the calm gradient, captioned "disponible à dépenser", beside a sentence
     // hedging that the budget was "presque" entirely committed.
     it('should not stay calm on a plan that asks for more than the month has', () => {
-      setTestInput(component.available, 4000);
-      setTestInput(component.expenses, 4500);
-      setTestInput(component.remaining, -500);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 900);
-      setTestInput(component.planExceedsAvailable, true);
-      setTestInput(component.paceStatus, 'on-track');
+      fixture.componentRef.setInput('available', 4000);
+      fixture.componentRef.setInput('expenses', 4500);
+      fixture.componentRef.setInput('remaining', -500);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 900);
+      fixture.componentRef.setInput('planExceedsAvailable', true);
+      fixture.componentRef.setInput('paceStatus', 'on-track');
       fixture.detectChanges();
 
       expect(component.isOverBudget()).toBe(false);
@@ -618,11 +595,11 @@ describe('DashboardHero', () => {
     });
 
     it('should say the month went over once spending passed what came in', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 1200);
-      setTestInput(component.remaining, -200);
-      setTestInput(component.realizedExpenses, 1100);
-      setTestInput(component.paceStatus, 'tight');
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 1200);
+      fixture.componentRef.setInput('remaining', -200);
+      fixture.componentRef.setInput('realizedExpenses', 1100);
+      fixture.componentRef.setInput('paceStatus', 'tight');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -635,14 +612,14 @@ describe('DashboardHero', () => {
     // by itself: red gradient, "ouvre ton budget pour voir ce qui a dépassé",
     // for the money the user had just set aside.
     it('should not call the month over budget when savings opened the deficit', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 5300);
-      setTestInput(component.remaining, -300);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 500);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.planExceedsAvailable, false);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 5300);
+      fixture.componentRef.setInput('remaining', -300);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 500);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('planExceedsAvailable', false);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       expect(component.isOverBudget()).toBe(false);
@@ -656,14 +633,14 @@ describe('DashboardHero', () => {
     // card told a user whose prévisions fit with 200 to spare that their plan
     // was too big, and sent them to trim one.
     it('should not blame the plan for a deficit the plan did not open', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 5300);
-      setTestInput(component.remaining, -300);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 500);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.planExceedsAvailable, false);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 5300);
+      fixture.componentRef.setInput('remaining', -300);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 500);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('planExceedsAvailable', false);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -680,13 +657,13 @@ describe('DashboardHero', () => {
     });
 
     it('should still blame the plan when the plan really is too big', () => {
-      setTestInput(component.available, 4000);
-      setTestInput(component.expenses, 4500);
-      setTestInput(component.remaining, -500);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 900);
-      setTestInput(component.planExceedsAvailable, true);
-      setTestInput(component.paceStatus, 'on-track');
+      fixture.componentRef.setInput('available', 4000);
+      fixture.componentRef.setInput('expenses', 4500);
+      fixture.componentRef.setInput('remaining', -500);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 900);
+      fixture.componentRef.setInput('planExceedsAvailable', true);
+      fixture.componentRef.setInput('paceStatus', 'on-track');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -699,13 +676,13 @@ describe('DashboardHero', () => {
     // unpointed spending was enough to buy the confident sentence and not
     // enough to be measured by it.
     it('should not claim everything was foreseen before anything is pointed', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 4400);
-      setTestInput(component.remaining, 600);
-      setTestInput(component.budgetConsumedPercentage, 88);
-      setTestInput(component.realizedExpenses, 0);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 4400);
+      fixture.componentRef.setInput('remaining', 600);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 88);
+      fixture.componentRef.setInput('realizedExpenses', 0);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
@@ -721,14 +698,14 @@ describe('DashboardHero', () => {
     // user to trim a prévision in the one state that guarantees every prévision
     // fits.
     it('should not blame the plan in the state that proves the plan fit', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 5500);
-      setTestInput(component.remaining, -500);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 5500);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.planExceedsAvailable, false);
-      setTestInput(component.paceStatus, 'tight');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 5500);
+      fixture.componentRef.setInput('remaining', -500);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 5500);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('planExceedsAvailable', false);
+      fixture.componentRef.setInput('paceStatus', 'tight');
       fixture.detectChanges();
 
       expect(component.isOverBudget()).toBe(true);
@@ -745,14 +722,14 @@ describe('DashboardHero', () => {
     // exceeded, not one free franc spent, and a third of the total deliberately
     // set aside. The plan is the problem, and the card has a sentence for it.
     it('should blame the plan, not the user, when a pointed plan tips the month over', () => {
-      setTestInput(component.available, 5000);
-      setTestInput(component.expenses, 5100);
-      setTestInput(component.remaining, -100);
-      setTestInput(component.budgetConsumedPercentage, 100);
-      setTestInput(component.realizedExpenses, 5100);
-      setTestInput(component.hasRecordedActivity, true);
-      setTestInput(component.planExceedsAvailable, true);
-      setTestInput(component.paceStatus, 'within-plan');
+      fixture.componentRef.setInput('available', 5000);
+      fixture.componentRef.setInput('expenses', 5100);
+      fixture.componentRef.setInput('remaining', -100);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 100);
+      fixture.componentRef.setInput('realizedExpenses', 5100);
+      fixture.componentRef.setInput('hasRecordedActivity', true);
+      fixture.componentRef.setInput('planExceedsAvailable', true);
+      fixture.componentRef.setInput('paceStatus', 'within-plan');
       fixture.detectChanges();
 
       expect(component.isOverBudget()).toBe(false);
@@ -764,8 +741,8 @@ describe('DashboardHero', () => {
 
   describe('heroClick output', () => {
     it('should emit heroClick when the open-month control is clicked', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 400);
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 400);
       fixture.detectChanges();
 
       let emitted = false;
@@ -783,8 +760,8 @@ describe('DashboardHero', () => {
     // inside one — where it first shipped — it covered that row and nothing
     // else, and the whole-card tap the card has always had was quietly gone.
     it('should mount the control as a direct child of the card', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 400);
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 400);
       fixture.detectChanges();
 
       const container = fixture.nativeElement.querySelector('.hero-container');
@@ -796,8 +773,8 @@ describe('DashboardHero', () => {
 
   describe('reconcileClick output', () => {
     it('should open the reconciliation from its own control, never the month', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 400);
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 400);
       fixture.detectChanges();
       const reconcile = vi.fn();
       const openMonth = vi.fn();
@@ -819,8 +796,8 @@ describe('DashboardHero', () => {
     // one of those rows would be painted under the stretched control and every
     // tap on it would open the month instead.
     it('should stack above the control stretched over the card', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 400);
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 400);
       fixture.detectChanges();
 
       const container = fixture.nativeElement.querySelector('.hero-container');
@@ -837,11 +814,11 @@ describe('DashboardHero', () => {
 
   describe('accessibility tree', () => {
     it('should keep the month heading and the engaged hint readable', () => {
-      setTestInput(component.available, 1000);
-      setTestInput(component.expenses, 400);
+      fixture.componentRef.setInput('available', 1000);
+      fixture.componentRef.setInput('expenses', 400);
       // The hint is gated on the segment it defines, so the fixture has to
       // draw one for the paragraph to be in the tree at all.
-      setTestInput(component.budgetConsumedPercentage, 40);
+      fixture.componentRef.setInput('budgetConsumedPercentage', 40);
       fixture.detectChanges();
 
       // The card used to be a role="button", and ARIA prunes the roles and

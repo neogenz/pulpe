@@ -1,5 +1,17 @@
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
+
+/** One of our SQL functions or triggers RAISEd this text. */
+export function isRaised(error: unknown, text: string): boolean {
+  const { code, message } = (error ?? {}) as {
+    code?: string;
+    message?: string;
+  };
+  return code === 'P0001' && Boolean(message?.includes(text));
+}
 
 /**
  * SQLSTATE class 40 — PostgreSQL rolled the whole transaction back because
@@ -31,7 +43,7 @@ export function isRetryableTransactionConflict(error: unknown): boolean {
  * Le premier réflexe de tout gestionnaire d'erreur qui écrit sur une table
  * reliée à un objectif d'épargne.
  *
- * Depuis PUL-329, une écriture ordinaire sur une ligne ou une transaction
+ * Une écriture ordinaire sur une ligne ou une transaction
  * rattachée à un objectif prend son propre verrou puis celui de l'objectif, via
  * les triggers de révision — l'ordre inverse des RPC objectif, qui verrouillent
  * l'objectif d'abord. Les deux se croisent, PostgreSQL annule un côté entier.
@@ -45,13 +57,13 @@ export function isRetryableTransactionConflict(error: unknown): boolean {
 export function throwIfRetryableConflict(
   error: unknown,
   resource: string,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   if (!isRetryableTransactionConflict(error)) return;
-  throw new BusinessException(
+  throw queryFailed(
     ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
-    { resource },
+    error,
     loggingContext,
-    { cause: error ?? undefined },
+    { resource },
   );
 }

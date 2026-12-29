@@ -14,7 +14,6 @@ struct EditBudgetLineSheetTests {
         amount: Decimal = 100,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
         exchangeRate: Decimal? = nil,
         kind: TransactionKind = .expense,
         assetId: String? = nil
@@ -31,83 +30,81 @@ struct EditBudgetLineSheetTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             assetId: assetId,
             originalAmount: originalAmount,
             originalCurrency: originalCurrency,
-            targetCurrency: targetCurrency,
             exchangeRate: exchangeRate
         )
     }
 
-    // MARK: - shouldShowAlternateCurrency
+    // MARK: - isInAlternateCurrency
 
-    @Test("Case 1: alternate currency (EUR line, CHF user) — picker shown")
-    func shouldShowAlternateCurrency_differentCurrencies_returnsTrue() {
+    @Test("alternate currency (EUR line, CHF user) — picker shown")
+    func isInAlternateCurrency_differentCurrencies_returnsTrue() {
         let line = Self.makeLine(originalCurrency: .eur)
 
-        #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf) == true)
+        #expect(line.isInAlternateCurrency(for: .chf) == true)
     }
 
-    @Test("Case 2: same currency (EUR line, EUR user) — picker hidden")
-    func shouldShowAlternateCurrency_sameCurrency_returnsFalse() {
+    @Test("same currency (EUR line, EUR user) — picker hidden")
+    func isInAlternateCurrency_sameCurrency_returnsFalse() {
         let line = Self.makeLine(originalCurrency: .eur)
 
-        #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .eur) == false)
+        #expect(line.isInAlternateCurrency(for: .eur) == false)
     }
 
-    @Test("Case 3: mono-currency line (no originalCurrency) — picker hidden")
-    func shouldShowAlternateCurrency_nilOriginal_returnsFalse() {
+    @Test("mono-currency line (no originalCurrency) — picker hidden")
+    func isInAlternateCurrency_nilOriginal_returnsFalse() {
         let line = Self.makeLine(originalCurrency: nil)
 
-        #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf) == false)
+        #expect(line.isInAlternateCurrency(for: .chf) == false)
     }
 
-    // MARK: - initialAmount
+    // MARK: - editableAmount
 
-    @Test("Case 1: alternate currency — uses originalAmount")
-    func initialAmount_alternateCurrency_returnsOriginalAmount() {
+    @Test("alternate currency — uses originalAmount")
+    func editableAmount_alternateCurrency_returnsOriginalAmount() {
         let line = Self.makeLine(
             amount: 95,              // converted CHF
             originalAmount: 100,      // source EUR
             originalCurrency: .eur
         )
 
-        #expect(EditBudgetLineSheet.initialAmount(for: line, userCurrency: .chf) == 100)
+        #expect(line.editableAmount(for: .chf) == 100)
     }
 
-    @Test("Case 2: same currency — uses line.amount")
-    func initialAmount_sameCurrency_returnsLineAmount() {
+    @Test("same currency — uses line.amount")
+    func editableAmount_sameCurrency_returnsLineAmount() {
         let line = Self.makeLine(
             amount: 100,
             originalAmount: 100,
             originalCurrency: .eur
         )
 
-        #expect(EditBudgetLineSheet.initialAmount(for: line, userCurrency: .eur) == 100)
+        #expect(line.editableAmount(for: .eur) == 100)
     }
 
-    @Test("Case 3: mono-currency — uses line.amount")
-    func initialAmount_monoCurrency_returnsLineAmount() {
+    @Test("mono-currency — uses line.amount")
+    func editableAmount_monoCurrency_returnsLineAmount() {
         let line = Self.makeLine(amount: 42, originalCurrency: nil)
 
-        #expect(EditBudgetLineSheet.initialAmount(for: line, userCurrency: .chf) == 42)
+        #expect(line.editableAmount(for: .chf) == 42)
     }
 
     @Test("alternate currency but missing originalAmount — falls back to line.amount")
-    func initialAmount_alternateWithoutOriginal_fallsBack() {
+    func editableAmount_alternateWithoutOriginal_fallsBack() {
         let line = Self.makeLine(
             amount: 95,
             originalAmount: nil,
             originalCurrency: .eur
         )
 
-        #expect(EditBudgetLineSheet.initialAmount(for: line, userCurrency: .chf) == 95)
+        #expect(line.editableAmount(for: .chf) == 95)
     }
 
     // MARK: - buildUpdate — mono-currency (conversion = nil)
 
-    @Test("Case 5: mono-currency submit omits all currency metadata")
+    @Test("mono-currency submit omits all currency metadata")
     func buildUpdate_monoCurrency_omitsCurrencyFields() {
         let update = EditBudgetLineSheet.buildUpdate(
             id: "line-1",
@@ -130,7 +127,7 @@ struct EditBudgetLineSheetTests {
 
     // MARK: - buildUpdate — alternate currency
 
-    @Test("Case 6: alternate currency submit includes fresh conversion metadata")
+    @Test("alternate currency submit includes fresh conversion metadata")
     func buildUpdate_alternateCurrency_includesConversionMetadata() {
         let conversion = CurrencyConversion(
             convertedAmount: 95,
@@ -170,17 +167,17 @@ struct EditBudgetLineSheetTests {
         #expect(update.tagIds == ["tag-1"])
     }
 
-    // MARK: - Matrix (cases 1-7)
+    // MARK: - Matrix
 
-    @Test("Case 4: helper reports an alternate currency")
-    func shouldShowAlternateCurrency_reportsAlternateCurrency() {
+    @Test("helper reports an alternate currency")
+    func isInAlternateCurrency_reportsAlternateCurrency() {
         let line = Self.makeLine(originalCurrency: .eur)
 
-        #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf) == true)
+        #expect(line.isInAlternateCurrency(for: .chf) == true)
     }
 
     @Test(
-        "Matrix: shouldShowAlternateCurrency across cases 1-3",
+        "Matrix: isInAlternateCurrency across line and user currencies",
         arguments: [
             (SupportedCurrency.eur as SupportedCurrency?, SupportedCurrency.chf, true),
             (SupportedCurrency.eur as SupportedCurrency?, SupportedCurrency.eur, false),
@@ -189,37 +186,14 @@ struct EditBudgetLineSheetTests {
             (SupportedCurrency.chf as SupportedCurrency?, SupportedCurrency.eur, true)
         ]
     )
-    func matrix_shouldShowAlternateCurrency(
+    func matrix_isInAlternateCurrency(
         lineCurrency: SupportedCurrency?,
         userCurrency: SupportedCurrency,
         expected: Bool
     ) {
         let line = Self.makeLine(originalCurrency: lineCurrency)
 
-        #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: userCurrency) == expected)
-    }
-
-    // MARK: - Case 7: init snapshot stability
-
-    @Test("Case 7: helper is pure — repeated calls with stable inputs are deterministic")
-    func shouldShowAlternateCurrency_isPure() {
-        // `isAlternateCurrency` is captured via `@State(initialValue: Self.shouldShowAlternateCurrency(...))`
-        // at init time. `@State` evaluates the initial value exactly once per view identity,
-        // so later mutations of `userSettingsStore.currency` cannot flip the flag mid-edit.
-        // This test pins the pure helper's determinism — the snapshot guarantee flows from
-        // SwiftUI's @State contract plus the init-time evaluation.
-        let line = Self.makeLine(originalCurrency: .eur)
-
-        let firstCall = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-        let secondCall = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-
-        #expect(firstCall == true)
-        #expect(firstCall == secondCall)
-
-        // And critically: once captured with userCurrency=.chf, the snapshot must NOT
-        // switch to `false` just because we ask again with userCurrency=.eur.
-        let withSameUserCurrency = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-        #expect(withSameUserCurrency == true)
+        #expect(line.isInAlternateCurrency(for: userCurrency) == expected)
     }
 
     // MARK: - Dependencies smoke test
@@ -262,13 +236,13 @@ struct EditBudgetLineSheetTests {
         #expect(EditBudgetLineSheet.assetChange(line: income, kind: .expense, assetId: nil) == .some(nil))
     }
 
-    @Test("A Dépense turned into an Épargne that keeps Compte commun sends it (CA9)")
+    @Test("A Dépense turned into an Épargne that keeps Compte commun sends it")
     func assetChange_keptLinkIsSent() {
         let expense = Self.makeLine(kind: .expense, assetId: "commun")
         #expect(EditBudgetLineSheet.assetChange(line: expense, kind: .saving, assetId: "commun") == .some("commun"))
     }
 
-    @Test("Changing only the amount sends no assetId, even for a stored separated link (CA14)")
+    @Test("Changing only the amount sends no assetId, even for a stored separated link")
     func assetChange_amountOnlySendsNothing() {
         let expense = Self.makeLine(kind: .expense, assetId: "commun")
         #expect(EditBudgetLineSheet.assetChange(line: expense, kind: .expense, assetId: "commun") == nil)

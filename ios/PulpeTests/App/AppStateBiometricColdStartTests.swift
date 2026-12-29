@@ -29,13 +29,13 @@ struct AppStateBiometricColdStartTests {
             defaults: MockBiometricPreferenceStore(enabled: false)
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: biometricStore,
             biometricCapability: { true },
             biometricAuthenticate: { },
             resolveBiometricKey: { "mock-client-key" }
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -52,13 +52,13 @@ struct AppStateBiometricColdStartTests {
             defaults: MockBiometricPreferenceStore(enabled: false)
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: biometricStore,
             biometricCapability: { true },
             biometricAuthenticate: { },
             resolveBiometricKey: { nil }
-        )
+        ))
 
         #expect(sut.biometricEnabled == false, "Biometric should be disabled from preference store")
     }
@@ -72,10 +72,10 @@ struct AppStateBiometricColdStartTests {
             defaults: MockBiometricPreferenceStore(enabled: false)
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: biometricStore,
             biometricCapability: { true }
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -89,10 +89,10 @@ struct AppStateBiometricColdStartTests {
             defaults: MockBiometricPreferenceStore(enabled: false)
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: biometricStore,
             biometricCapability: { true }
-        )
+        ))
 
         #expect(sut.biometricEnabled == false)
     }
@@ -110,10 +110,10 @@ struct AppStateBiometricColdStartTests {
             defaults: MockBiometricPreferenceStore(enabled: false)
         )
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: biometricStore,
             biometricCapability: { true }
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -130,7 +130,7 @@ struct AppStateBiometricColdStartTests {
         let faceIDAttempted = AtomicFlag()
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -142,7 +142,7 @@ struct AppStateBiometricColdStartTests {
             },
             validateBiometricKey: { _ in true },
             nowProvider: { now.value }
-        )
+        ))
 
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
@@ -161,7 +161,7 @@ struct AppStateBiometricColdStartTests {
     func foregroundAfterGrace_faceIDCancel_fallsToPIN() async {
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -169,7 +169,7 @@ struct AppStateBiometricColdStartTests {
             ),
             resolveBiometricKey: { nil }, // Simulate Face ID cancel/fail
             nowProvider: { now.value }
-        )
+        ))
 
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
@@ -189,7 +189,7 @@ struct AppStateBiometricColdStartTests {
         // the same fallback as a cancelled Face ID prompt.
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -197,7 +197,7 @@ struct AppStateBiometricColdStartTests {
             ),
             resolveBiometricKey: { nil }, // Lockout: LAContext fails, wrapper returns nil
             nowProvider: { now.value }
-        )
+        ))
 
         sut.biometricEnabled = true
         await authenticateViaPinEntry(sut)
@@ -217,14 +217,14 @@ struct AppStateBiometricColdStartTests {
         let faceIDAttempted = AtomicFlag()
         let now = AtomicProperty(Date(timeIntervalSince1970: 0))
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: pinResolver,
             resolveBiometricKey: {
                 faceIDAttempted.set()
                 return "mock-client-key"
             },
             nowProvider: { now.value }
-        )
+        ))
 
         sut.biometricEnabled = false
         await authenticateViaPinEntry(sut)
@@ -245,7 +245,7 @@ struct AppStateBiometricColdStartTests {
     func checkAuthState_loadsReturningUserFlag_beforeUnauthenticated() async {
         let keychain = MockKeychainStore(lastUsedEmail: "test@test.com")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: false),
@@ -253,7 +253,7 @@ struct AppStateBiometricColdStartTests {
             ),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -285,10 +285,10 @@ struct AppStateBiometricColdStartTests {
         UserDefaults.standard.set(true, forKey: "pulpe-has-launched-before")
         defer { UserDefaults.standard.removeObject(forKey: "pulpe-has-launched-before") }
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
         await sut.bootstrap()
 
         #expect(accounts.allSatisfy { !legacyKeychainItemExists(account: $0) })
@@ -296,14 +296,14 @@ struct AppStateBiometricColdStartTests {
 
     @Test("checkAuthState clears biometric state when no regular session exists")
     func checkAuthState_biometricEnabled_noSession_clearsBiometricState() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
                 defaults: MockBiometricPreferenceStore(enabled: false)
             ),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -349,7 +349,7 @@ struct AppStateBiometricColdStartTests {
     @Test("checkAuthState with biometric enabled + valid regular session routes to PIN")
     func checkAuthState_biometricEnabled_regularSessionValid_routesToPin() async {
         let user = UserInfo(id: "user-regular-fallback", email: "regular@pulpe.app", firstName: "Max")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: BiometricPreferenceStore(
                 keychain: MockBiometricPreferenceStore(enabled: true),
@@ -357,7 +357,7 @@ struct AppStateBiometricColdStartTests {
             ),
             validateRegularSession: { user },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -379,13 +379,13 @@ struct AppStateBiometricColdStartTests {
         _ readResult: LastUsedEmailReadResult
     ) async {
         let user = UserInfo(id: "locked-marker-user", email: "locked@pulpe.app", firstName: "Max")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(readResult: readResult),
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { user },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -396,14 +396,14 @@ struct AppStateBiometricColdStartTests {
 
     @Test("No session with a locked email marker routes to returning-user login")
     func checkAuthState_noSession_lockedMarker_routesToLogin() async {
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: MockKeychainStore(
                 readResult: .temporarilyUnavailable(errSecInteractionNotAllowed)
             ),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -417,11 +417,11 @@ struct AppStateBiometricColdStartTests {
     func login_setsHasReturningUser() async {
         let keychain = MockKeychainStore()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             postAuthResolver: MockPostAuthResolver(destination: .needsPinEntry(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         // Wait for init to complete
         try? await Task.sleep(for: .milliseconds(100))
@@ -437,11 +437,11 @@ struct AppStateBiometricColdStartTests {
         let keychain = MockKeychainStore()
 
         let user = UserInfo(id: "user-1", email: "onboard@pulpe.app", firstName: "Max")
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             postAuthResolver: MockPostAuthResolver(destination: .needsPinSetup),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         try? await Task.sleep(for: .milliseconds(100))
         #expect(sut.hasReturningUser == false)
@@ -463,10 +463,10 @@ struct AppStateBiometricColdStartTests {
     func enterSignupFlow_flipsReturningUserWithoutClearingEmail() async {
         let keychain = MockKeychainStore(lastUsedEmail: "keep@pulpe.app")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore()
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -483,12 +483,12 @@ struct AppStateBiometricColdStartTests {
     func checkAuthState_noSession_savedEmail_returningUser() async {
         let keychain = MockKeychainStore(lastUsedEmail: "returning@pulpe.app")
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -500,12 +500,12 @@ struct AppStateBiometricColdStartTests {
     func checkAuthState_noSession_noEmail_newUser() async {
         let keychain = MockKeychainStore()
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.checkAuthState()
 
@@ -521,7 +521,7 @@ struct AppStateBiometricColdStartTests {
         await clientKeyManager.store("test-key-for-restore", enableBiometric: false)
         defer { Task { await clientKeyManager.clearAll() } }
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             clientKeyManager: clientKeyManager,
             keychainManager: MockKeychainStore(),
             postAuthResolver: MockPostAuthResolver(
@@ -529,7 +529,7 @@ struct AppStateBiometricColdStartTests {
             ),
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             storeBiometricKey: { true }
-        )
+        ))
 
         await sut.bootstrap()
         sut.hasReturningUser = true
@@ -556,12 +556,12 @@ struct AppStateBiometricColdStartTests {
             UserDefaults.standard.removeObject(forKey: "pulpe-has-launched-before")
         }
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             validateRegularSession: { throw URLError(.notConnectedToInternet) },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.bootstrap()
 
@@ -594,12 +594,12 @@ struct AppStateBiometricColdStartTests {
             UserDefaults.standard.removeObject(forKey: "pulpe-has-launched-before")
         }
 
-        let sut = AppState(
+        let sut = AppState(dependencies: .init(
             keychainManager: keychain,
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             validateRegularSession: { nil },
             maintenanceChecking: { false }
-        )
+        ))
 
         await sut.bootstrap()
 

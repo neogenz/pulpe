@@ -58,9 +58,9 @@ describe('isUnverifiedDemoSessionRequest', () => {
     expect(result).toBe(false);
   });
 
-  it('returns false for the dev-only demo cleanup endpoint', () => {
+  it('returns false for a demo path that opens no session', () => {
     const result = isUnverifiedDemoSessionRequest(
-      predicateContext({ url: '/api/v1/demo/cleanup', body: {} }),
+      predicateContext({ url: '/api/v1/demo/other', body: {} }),
     );
 
     expect(result).toBe(false);

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Which goal an income FORECAST announces a withdrawal from (PUL-329 v2).
+/// Which goal an income FORECAST announces a withdrawal from.
 ///
 /// Presented by `SavingsGoalPickerField` in `.plannedWithdrawal` mode; split into
 /// its own file because that one is already at its length budget.
@@ -46,19 +46,16 @@ struct SavingsGoalPlannedWithdrawalPicker: View {
         }
     }
 
-    /// The last month at or before `period` that carries a projection, falling
-    /// back to the confirmed balance when the plan has no such row — an undated
-    /// goal, or a budget opened before the plan window starts.
+    /// The last month at or before `period`, falling back to the confirmed
+    /// balance when the plan has no such row — an undated goal, or a budget
+    /// opened before the plan window starts.
     static func projection(
         from progress: SavingsGoalProgress,
         at period: BudgetPeriod?,
         withdrawing amount: Decimal?
     ) -> Projection {
         let upToPeriod = period.map { period in
-            progress.months.filter { month in
-                BudgetPeriodCalculator.comparePeriods(month.period, period) <= 0
-                    && month.projectedCumulative != nil
-            }
+            progress.months.filter { BudgetPeriodCalculator.comparePeriods($0.period, period) <= 0 }
         } ?? []
         let before = (upToPeriod.last?.projectedCumulative ?? progress.confirmed).rounded(2)
         return Projection(

@@ -1,26 +1,26 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  computed,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
+import { debounce, form, FormField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { startWith, debounceTime, map } from 'rxjs';
-import type { SupportedCurrency } from 'pulpe-shared';
-import { TemplateListItem } from './template-list-item';
-import { type TemplateViewModel } from './template-view-model';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Toasts } from '@core/toasts/toasts';
+import { UserSettingsStore } from '@core/user-settings';
 import { SearchBar } from '@ui/search-bar';
+import type { BudgetTemplate } from 'pulpe-shared';
+import { TemplateStore } from './services/template-store';
+import {
+  TemplateDetailsDialog,
+  type TemplateDetailsDialogData,
+} from './template-details-dialog';
+import { TemplateListItem } from './template-list-item';
 
 @Component({
   selector: 'pulpe-templates-list',
   imports: [
+    FormField,
     MatIconModule,
     MatButtonModule,
     MatRadioModule,
@@ -34,13 +34,12 @@ import { SearchBar } from '@ui/search-bar';
     <pulpe-search-bar
       class="mb-2 md:mb-4 [&>div]:bg-surface-container-highest"
       [placeholder]="'template.searchLabel' | transloco"
-      [value]="searchControl.value"
-      (valueChange)="searchControl.setValue($event)"
+      [formField]="searchForm.query"
     />
 
     <!-- Templates List -->
     <div class="template-list">
-      @if (isLoading()) {
+      @if (store.isLoading()) {
         <div class="flex justify-center items-center h-[200px]">
           <mat-progress-spinner
             mode="indeterminate"
@@ -50,7 +49,7 @@ import { SearchBar } from '@ui/search-bar';
             class="pulpe-loading-indicator"
           ></mat-progress-spinner>
         </div>
-      } @else if (hasError()) {
+      } @else if (store.error()) {
         <div
           class="flex flex-col items-center justify-center h-[200px] text-error"
         >
@@ -58,7 +57,7 @@ import { SearchBar } from '@ui/search-bar';
           <p class="text-label-large">
             {{ 'template.loadErrorShort' | transloco }}
           </p>
-          <button matButton (click)="retryRequested.emit()">
+          <button matButton (click)="store.reloadTemplates()">
             {{ 'common.retry' | transloco }}
           </button>
         </div>
@@ -76,8 +75,8 @@ import { SearchBar } from '@ui/search-bar';
         </div>
       } @else {
         <mat-radio-group
-          [value]="selectedTemplateId()"
-          (change)="onTemplateSelect($event.value)"
+          [value]="store.selectedTemplateId()"
+          (change)="store.selectTemplate($event.value)"
           class="flex flex-col gap-2 md:gap-3"
           data-testid="template-selection-radio-group"
         >
@@ -88,11 +87,11 @@ import { SearchBar } from '@ui/search-bar';
             <pulpe-template-list-item
               [templateViewModel]="templateViewModel"
               [isSelected]="
-                selectedTemplateId() === templateViewModel.template.id
+                store.selectedTemplateId() === templateViewModel.template.id
               "
               [currency]="currency()"
-              (selectTemplate)="onTemplateSelect($event)"
-              (showDetails)="onShowDetails(templateViewModel)"
+              (selectTemplate)="store.selectTemplate($event)"
+              (showDetails)="openDetails(templateViewModel.template)"
               [attr.data-testid]="
                 'template-card-' + templateViewModel.template.id
               "
@@ -113,55 +112,47 @@ import { SearchBar } from '@ui/search-bar';
       overflow-y: auto;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplatesList {
-  // Inputs
-  readonly templates = input<TemplateViewModel[]>([]);
-  readonly selectedTemplateId = input<string | null>(null);
-  readonly isLoading = input<boolean>(false);
-  readonly hasError = input<boolean>(false);
-  readonly currency = input<SupportedCurrency>('CHF');
+  protected readonly store = inject(TemplateStore);
+  protected readonly currency = inject(UserSettingsStore).currency;
+  readonly #dialog = inject(MatDialog);
+  readonly #toasts = inject(Toasts);
 
-  // Outputs
-  readonly templateSelected = output<string>();
-  readonly templateDetailsRequested = output<TemplateViewModel>();
-  readonly retryRequested = output<void>();
-
-  // Local search state
-  readonly searchControl = new FormControl('', { nonNullable: true });
-  readonly searchTerm = toSignal(
-    this.searchControl.valueChanges.pipe(
-      startWith(''),
-      debounceTime(300),
-      map((term) => term.toLowerCase().trim()),
-    ),
-    { initialValue: '' },
+  protected readonly searchForm = form(signal({ query: '' }), (path) =>
+    debounce(path.query, 300),
+  );
+  protected readonly searchTerm = computed(() =>
+    this.searchForm.query().value().toLowerCase().trim(),
   );
 
-  // Filtered templates based on search
-  readonly filteredTemplates = computed(() => {
-    const allTemplates = this.templates();
+  protected readonly filteredTemplates = computed(() => {
     const search = this.searchTerm();
+    const templates = this.store.templates();
+    if (!search) return templates;
 
-    if (!search) {
-      return allTemplates;
-    }
-
-    return allTemplates.filter((templateViewModel) => {
-      const template = templateViewModel.template;
-      return (
+    return templates.filter(
+      ({ template }) =>
         template.name.toLowerCase().includes(search) ||
-        template.description?.toLowerCase().includes(search)
-      );
-    });
+        template.description?.toLowerCase().includes(search),
+    );
   });
 
-  onTemplateSelect(templateId: string): void {
-    this.templateSelected.emit(templateId);
-  }
-
-  onShowDetails(templateViewModel: TemplateViewModel): void {
-    this.templateDetailsRequested.emit(templateViewModel);
+  protected async openDetails(template: BudgetTemplate): Promise<void> {
+    try {
+      const data: TemplateDetailsDialogData = {
+        template,
+        templateLines: await this.store.loadTemplateLines(template.id),
+      };
+      this.#dialog.open(TemplateDetailsDialog, {
+        data,
+        width: '600px',
+        maxWidth: '95vw',
+        maxHeight: '85vh',
+        autoFocus: 'first-tabbable',
+      });
+    } catch (error) {
+      this.#toasts.error(error, { duration: 8000 });
+    }
   }
 }

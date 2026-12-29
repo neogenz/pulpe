@@ -1,121 +1,56 @@
 import type {
-  SupportedCurrency,
-  TemplateLinesPropagationSummary,
+  BudgetTemplate,
+  TemplateLine as TemplateLineApi,
+  TemplateLineCreateWithoutTemplateId,
+  TemplateLineUpdate,
 } from 'pulpe-shared';
-import type {
-  Database,
-  Tables,
-  TablesInsert,
-} from '../../../types/database.types';
+import {
+  type ClearableFx,
+  type Fx,
+  fxOrNull,
+} from '@common/utils/currency-metadata.mapper';
+import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
+import type { Tables } from '../../../types/database.types';
 
 export type TemplateRow = Tables<'template'>;
-export type TemplateInsert = TablesInsert<'template'>;
-export type TemplateUpdate = Partial<TablesInsert<'template'>>;
 
 export type TemplateLineRow = Tables<'template_line'>;
-export type TemplateLineInsert = TablesInsert<'template_line'>;
 
-export type MonthlyBudgetRow = Tables<'monthly_budget'>;
-
-export type TransactionKindEnum =
-  Database['public']['Enums']['transaction_kind'];
-export type TransactionRecurrenceEnum =
-  Database['public']['Enums']['transaction_recurrence'];
+export type { BudgetTemplate };
 
 /**
- * Domain entity for a budget template — camelCase, plain types.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
+ * The API shape itself, decrypted by the repository: controllers send it as is.
+ * The keys the schema leaves optional for an older server are always set here.
  */
-export interface BudgetTemplate {
-  id: string;
-  userId: string | null;
-  name: string;
-  description: string | null;
-  isDefault: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
+export type TemplateLine = TemplateLineApi &
+  Required<Pick<TemplateLineApi, 'accountId' | 'tagIds'>>;
 
 /**
- * Domain entity for a template line — camelCase, decrypted plain numbers.
- *
- * Canonical owner of the template-line shape. Budget-line keeps a local
- * projection instead of importing this domain; update that projection when this
- * shape changes.
+ * A new line in plain amounts, the repository encrypts them. The four FX fields
+ * are required: the strict `create_template_with_lines` payload refuses a
+ * missing key.
  */
-export interface TemplateLine {
-  id: string;
-  templateId: string;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string | null;
-  /** PUL-18 — tag ids attached to the line (resolved to names client-side). */
-  tagIds: string[];
-  createdAt: string;
-  updatedAt: string;
+export type TemplateLineCreateInput = Omit<
+  TemplateLineCreateWithoutTemplateId,
+  keyof Fx
+> &
+  Required<Fx>;
+
+/** A goal only lives on a saving line; what the client left out is stored as null. */
+export function toTemplateLineCreateInput(
+  line: ClearableFx<TemplateLineCreateWithoutTemplateId>,
+): TemplateLineCreateInput {
+  return {
+    ...line,
+    ...fxOrNull(line),
+    savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
+    assetId: line.assetId ?? null,
+    accountId: line.accountId ?? null,
+  };
 }
 
-/**
- * Repo write patch for partial template updates.
- */
-export interface BudgetTemplateUpdatePatch {
-  name?: string;
-  description?: string | null;
-  isDefault?: boolean;
-}
-
-/**
- * Repo write input for individual template line inserts. Plain numbers — repo encrypts internally.
- */
-export interface TemplateLineCreateInput {
-  templateId: string;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string;
-  /** PUL-18 — tags to attach to the line. Absent/empty = no tags. */
-  tagIds?: string[];
-}
-
-/**
- * Repo write patch for partial template-line updates. Plain numbers — repo encrypts internally.
- *
- * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
- */
-export interface TemplateLineUpdatePatch {
-  name?: string;
-  amount?: number;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKindEnum;
-  recurrence?: TransactionRecurrenceEnum;
-  description?: string;
-  /** PUL-18 — present replaces the line's exact tag set; absent leaves tags untouched. */
-  tagIds?: string[];
-}
+/** An absent key leaves the column alone, null clears it. Present `tagIds` replace the whole set. */
+export type TemplateLineUpdatePatch = ClearableFx<TemplateLineUpdate>;
 
 /**
  * Input shape for `create_template_with_lines` RPC orchestration. Plain numbers —
@@ -126,64 +61,15 @@ export interface CreateTemplateWithLinesInput {
   name: string;
   description: string | undefined;
   isDefault: boolean;
-  lines: TemplateLineRpcInput[];
+  lines: TemplateLineCreateInput[];
 }
 
-/**
- * Plain-number line shape used for both `create_template_with_lines` payloads and
- * `apply_template_line_operations` create payloads. Repo encrypts amounts internally.
- */
-export interface TemplateLineRpcInput {
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string;
-  /** PUL-18 — tags written atomically with the template and its lines. */
-  tagIds?: string[];
-}
-
-/**
- * Plain-number patch shape for `apply_template_line_operations` updated_lines.
- * Repo encrypts amounts internally and validates the Zod RPC payload before
- * calling the RPC.
- *
- * `null` semantics: only FX-pair fields (`originalAmount`, `originalCurrency`,
- * `targetCurrency`, `exchangeRate`) accept `null` — used when caller wants to
- * clear an existing FX conversion. Core fields (`name`, `amount`, `description`,
- * `kind`, `recurrence`) reject `null` because the wire schema
- * (`templateLineUpdateSchema`) is `.optional()` only — `undefined` means
- * "preserve existing", and clearing makes no business sense for these.
- */
-export interface TemplateLineRpcUpdate {
+/** One line of `apply_template_line_operations_with_tags`: a created line carries every field, an updated one what changes. */
+export type TemplateLineRpcUpdate = TemplateLineUpdatePatch & {
   id: string;
   /** Budget occurrences skipped when this line is first propagated. */
   excludedBudgetIds?: string[];
-  name?: string;
-  amount?: number;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKindEnum;
-  recurrence?: TransactionRecurrenceEnum;
-  description?: string;
-  /**
-   * PUL-18 — tags stay outside the scalar JSONB and travel as dedicated pairs
-   * in the same atomic wrapper. Present replaces the set; absent preserves it.
-   */
-  tagIds?: string[];
-}
+};
 
 /**
  * Bulk operations input for the atomic scalar + tag wrapper. Both updated and
@@ -198,13 +84,6 @@ export interface BulkTemplateLineOperationsInput {
   createdLines: TemplateLineRpcUpdate[];
 }
 
-export interface TemplateUsageBudget {
-  id: string;
-  month: number;
-  year: number;
-  description: string;
-}
-
 /**
  * Composite — a template with its lines, returned by create flows.
  */
@@ -213,18 +92,7 @@ export interface TemplateWithLines {
   lines: TemplateLine[];
 }
 
-/**
- * Result of `bulk-template-line-operations` use case — entities returned
- * for created/updated, IDs for deleted, plus propagation summary metadata.
- */
-export interface BulkTemplateLineOperationsResult {
-  deletedIds: string[];
-  updatedLines: TemplateLine[];
-  createdLines: TemplateLine[];
-  propagation: TemplateLinesPropagationSummary;
-}
-
-/** The template lines of one separated account (PUL-388). */
+/** The template lines of one separated account. */
 export interface SeparatedTemplateLines {
   accountId: string;
   accountName: string;
@@ -235,4 +103,16 @@ export interface SeparatedTemplateLines {
 export interface TemplateLinesBySide {
   lines: TemplateLine[];
   separatedAccounts: SeparatedTemplateLines[];
+}
+
+/**
+ * Result of a bulk template-line operations RPC. The repo encrypts inputs,
+ * invokes the RPC atomically (all template + budget writes in a single SQL
+ * transaction), then re-fetches and decrypts the affected template_line rows
+ * before returning.
+ */
+export interface BulkTemplateLineOperationsRepoResult {
+  affectedBudgetIds: string[];
+  updatedLines: TemplateLine[];
+  createdLines: TemplateLine[];
 }

@@ -4,12 +4,10 @@ import OSLog
 /// Decoded shape of `GET /api/v1/app/version` — mirrors `appVersionResponseSchema`
 /// in `shared/schemas.ts`.
 struct AppVersionResponse: Decodable, Sendable {
-    let success: Bool
     let data: AppVersionData
 
     struct AppVersionData: Decodable, Sendable {
         let ios: PlatformVersion
-        let web: PlatformVersion
     }
 
     struct PlatformVersion: Decodable, Sendable {

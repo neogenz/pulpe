@@ -1,4 +1,2 @@
-ALTER TABLE public.savings_goal
-  ADD COLUMN start_date date NULL,
-  ALTER COLUMN target_date DROP NOT NULL,
-  ALTER COLUMN target_amount DROP NOT NULL;
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20260726120000_savings_goal_optional_interval.sql
+SELECT 1;

@@ -1,7 +1,7 @@
 ---
-description: "TypeScript class member conventions and patterns"
+description: "Class members and import paths of the web app"
 paths:
-  - "**/*.ts"
+  - "frontend/**/*.ts"
 ---
 
 # Coding Rules
@@ -22,7 +22,7 @@ private readonly _count = signal(0);
 private readonly http = inject(HttpClient);
 ```
 
-> ⚠️ **Exception NG1053** — the Angular compiler rejects `#` on `viewChild` / `viewChildren` / `contentChild` / `contentChildren` / `input` / `output` / `model`. Use TS `private` (or `protected` when the template reads it) on those members. See `.claude/rules/03-frameworks-and-libraries/angular-signals.md`.
+> ⚠️ **Exception NG1053** — the Angular compiler rejects `#` on `viewChild` / `viewChildren` / `contentChild` / `contentChildren` / `input` / `output` / `model`. A query takes TS `private` (or `protected` when the template reads it); an input or output is `readonly`, implicitly public, because the parent binds it. See `.claude/rules/03-frameworks-and-libraries/angular-signals.md`.
 
 ### Readonly Properties
 
@@ -40,19 +40,19 @@ doubled = computed(() => this.#count() * 2);
 
 ### Component View Bindings
 
-Use `protected` for component members accessed in templates instead of `public`:
+Use `protected` for component members only the template reads. Inputs and outputs stay public, the parent binds them:
 
 ```typescript
 @Component({
   template: `<button (click)="onClick()">{{ label() }}</button>`
 })
-export class ButtonComponent {
+export class ActionButton {
+  readonly label = input.required<string>();
+
   // Good - protected for template access
-  protected readonly label = input.required<string>();
   protected onClick() { /* ... */ }
 
   // Bad - public for template access
-  public readonly label = input.required<string>();
   public onClick() { /* ... */ }
 }
 ```

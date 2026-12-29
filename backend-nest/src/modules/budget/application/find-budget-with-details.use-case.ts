@@ -1,21 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { waitForAll } from '@common/utils/wait-for-all';
 import {
+  BudgetFormulas,
   PAY_DAY_MIN,
-  compareBudgetPeriods,
   getBudgetPeriodDates,
+  periodIndex,
 } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   Budget,
-  BudgetLineDecrypted,
   BudgetWithDetails,
+  BudgetWithRelations,
 } from '../domain/budget.entity';
 import { driftHistory } from '../domain/drift-history';
 import { checkingDays } from '../domain/checking-days';
@@ -24,11 +22,8 @@ import { separatedSections } from '../domain/separated-sections';
 @Injectable()
 export class FindBudgetWithDetailsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
-    private readonly recalculateUseCase: RecalculateBudgetBalancesUseCase,
-    @InjectInfoLogger(FindBudgetWithDetailsUseCase.name)
+    private readonly repo: SupabaseBudgetRepository,
+    @InjectPinoLogger(FindBudgetWithDetailsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -38,49 +33,31 @@ export class FindBudgetWithDetailsUseCase {
   async execute(
     budgetId: string,
     user: AuthenticatedUser,
-    { fresh = false }: { fresh?: boolean } = {},
-  ): Promise<BudgetWithDetails> {
-    // `fresh`: a read racing a toggle could otherwise put the old state back in the cache.
-    // It also skips the history, which the comparison refresh never reads.
-    if (fresh) return this.fetchBudgetWithDetails(budgetId, user, false);
-    const clientKeyHash = user.clientKey.toString('hex').slice(0, 16);
-    const cacheKey = `budgets:detail:${clientKeyHash}:${budgetId}`;
-    return this.cacheService.getOrSet(user.id, cacheKey, 30_000, () =>
-      this.fetchBudgetWithDetails(budgetId, user),
-    );
-  }
-
-  private async fetchBudgetWithDetails(
-    budgetId: string,
-    user: AuthenticatedUser,
-    withHistory = true,
   ): Promise<BudgetWithDetails> {
     const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
-    const data = await this.repo.fetchBudgetData(budgetId);
-    const { budget } = data;
+    // In this order: an unknown budget answers 404 even when the list also fails.
+    const [data, budgets] = await waitForAll([
+      this.repo.fetchBudgetData(budgetId),
+      this.repo.fetchBudgets(),
+    ]);
+
     const { budgetLines, transactions, separatedAccounts } = separatedSections(
       data.budgetLines,
       data.transactions,
       data.accounts,
     );
+    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
+      budgets,
+      budgetId,
+    );
 
-    let historyMs = 0;
-    const timedHistory = async () => {
-      const start = performance.now();
-      const result = await this.computeHistory(
-        budget,
-        budgetLines,
-        payDayOfMonth,
-      );
-      historyMs = performance.now() - start;
-      return result;
-    };
-    const noHistory = { history: undefined, checkingDays: undefined };
-
-    const [rolloverData, history] = await Promise.all([
-      this.recalculateUseCase.getRollover(budgetId, payDayOfMonth),
-      withHistory ? timedHistory() : noHistory,
-    ]);
+    const historyStart = performance.now();
+    const history = await this.computeHistory(
+      { ...data, budgetLines },
+      budgets,
+      payDayOfMonth,
+    );
+    const historyMs = performance.now() - historyStart;
 
     this.logger.info(
       {
@@ -94,12 +71,12 @@ export class FindBudgetWithDetailsUseCase {
     );
 
     return {
-      budget,
+      budget: data.budget,
       budgetLines,
       transactions,
       separatedAccounts,
-      rollover: rolloverData.rollover,
-      previousBudgetId: rolloverData.previousBudgetId,
+      rollover,
+      previousBudgetId,
       ...history,
     };
   }
@@ -112,13 +89,13 @@ export class FindBudgetWithDetailsUseCase {
    * returns null rather than throwing.
    *
    * All previous budgets (not just the newest 12) are handed to
-   * `fetchHistoryData` — `driftHistory` slices to the newest 12 CLOSED months
+   * `driftHistory`, which slices to the newest 12 CLOSED months
    * after filtering, so an unchecked recent budget never evicts an older
    * closed one from the sample.
    */
   private async computeHistory(
-    budget: Budget,
-    lines: BudgetLineDecrypted[],
+    { budget, budgetLines, accounts }: BudgetWithRelations,
+    budgets: Budget[],
     payDayOfMonth: number,
   ): Promise<Pick<BudgetWithDetails, 'history' | 'checkingDays'>> {
     const empty = { history: null, checkingDays: {} };
@@ -131,18 +108,22 @@ export class FindBudgetWithDetailsUseCase {
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     if (today < startDate || today > endDate) return empty;
-    if (budget.userId === null) return empty;
 
     try {
-      const previous = (
-        await this.repo.fetchAllBudgetsForRollover(budget.userId)
-      )
-        .filter((b) => compareBudgetPeriods(b, budget) < 0)
-        .sort((a, b) => compareBudgetPeriods(b, a));
-      const months = await this.repo.fetchHistoryData(previous);
+      const previous = budgets.filter(
+        (b) => periodIndex(b) < periodIndex(budget),
+      );
+      const movements = await this.repo.fetchMonthMovements(
+        { ids: previous.map(({ id }) => id) },
+        accounts,
+      );
+      const months = previous.flatMap(({ id, month, year }) => {
+        const own = movements.get(id);
+        return own ? [{ month, year, ...own }] : [];
+      });
       return {
         history: driftHistory(months, payDayOfMonth, now),
-        checkingDays: checkingDays(lines, months, budget, payDayOfMonth),
+        checkingDays: checkingDays(budgetLines, months, budget, payDayOfMonth),
       };
     } catch (error) {
       this.logger.warn(

@@ -3,27 +3,22 @@ import {
   Post,
   HttpCode,
   HttpStatus,
-  UseGuards,
   Body,
   Ip,
   ForbiddenException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { DevOnlyGuard } from '@common/guards/dev-only.guard';
 import { TurnstileService } from '@common/services/turnstile.service';
 import { CreateDemoSessionUseCase } from '../../application/create-demo-session.use-case';
-import { CleanupDemoUsersByAgeUseCase } from '../../application/cleanup-demo-users-by-age.use-case';
 import { CreateDemoSessionDto } from './dto/create-demo-session.dto';
 import { DemoSessionResponseDto } from './dto/demo-session-response.dto';
-import { DemoCleanupResponseDto } from './dto/demo-cleanup-response.dto';
 
 @ApiTags('Demo')
 @Controller({ path: 'demo', version: '1' })
 export class DemoController {
   constructor(
     private readonly createDemoSession: CreateDemoSessionUseCase,
-    private readonly cleanupDemoUsersByAge: CleanupDemoUsersByAgeUseCase,
     private readonly turnstileService: TurnstileService,
   ) {}
 
@@ -61,33 +56,5 @@ export class DemoController {
     }
 
     return await this.createDemoSession.execute();
-  }
-
-  @Post('cleanup')
-  @UseGuards(DevOnlyGuard)
-  @HttpCode(HttpStatus.OK)
-  @ApiTags('Demo (Dev Only)')
-  @ApiOperation({
-    summary: 'Delete all demo users (development only)',
-    description:
-      'Deletes all demo users regardless of age. Only accessible in development and test environments.',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Demo users cleaned up successfully',
-    type: DemoCleanupResponseDto,
-  })
-  @ApiResponse({
-    status: 403,
-    description: 'Forbidden - Only available in development mode',
-  })
-  @ApiResponse({ status: 500, description: 'Internal server error' })
-  async cleanupAllDemoUsers(): Promise<DemoCleanupResponseDto> {
-    const result = await this.cleanupDemoUsersByAge.execute(0);
-    return {
-      success: true,
-      data: result,
-      message: `${result.deleted} demo user(s) deleted, ${result.failed} failed`,
-    };
   }
 }

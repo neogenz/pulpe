@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 
 /// Test double for `BudgetServicing`. Drives `BudgetDetailsCoordinator`'s reload
-/// paths so the reload-vs-optimistic-mutation race (PUL-257) can be asserted
+/// paths so the reload-vs-optimistic-mutation race can be asserted
 /// deterministically.
 ///
 /// `@MainActor`-isolated (not an `actor`) on purpose: tests are `@MainActor`, so
@@ -101,7 +101,7 @@ final class MockBudgetService: BudgetServicing {
         return stubbedDetails
     }
 
-    func getBudgetsSparse(fields: String, limit: Int?, year: Int?) async throws -> [BudgetSparse] {
+    func getBudgetsSparse(fields: String, year: Int?) async throws -> [BudgetSparse] {
         getBudgetsSparseCallCount += 1
         didEnterSparse = true
         let response = (stubbedSparse, sparseError)

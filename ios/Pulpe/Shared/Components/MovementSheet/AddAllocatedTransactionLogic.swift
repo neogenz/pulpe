@@ -17,7 +17,7 @@ enum AddAllocatedTransactionLogic {
         let tagIds: [String]?
     }
 
-    /// Realizing an announced withdrawal (PUL-329 v2) is copying the forecast:
+    /// Realizing an announced withdrawal is copying the forecast:
     /// its name and what is left to take out are prefilled, the real amount stays
     /// free to diverge. `nil` on any other line, which starts empty as before.
     struct RealizationPrefill: Equatable {
@@ -46,35 +46,6 @@ enum AddAllocatedTransactionLogic {
             name: line.name,
             remainingAmount: remaining
         )
-    }
-
-    static func isFormValid(name: String, amount: Decimal?, isLoading: Bool) -> Bool {
-        guard let amount, amount > 0 else { return false }
-        return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-    }
-
-    /// Whether the user has started typing — used to gate the validation hint
-    /// so it doesn't flash on the first frame.
-    static func hasStartedFilling(name: String, amount: Decimal?) -> Bool {
-        (amount ?? 0) > 0 || !name.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    /// Inline hint surfaced under the submit button when the form is invalid
-    /// but the user has begun filling. Returns `nil` when the form is valid,
-    /// loading, or pristine.
-    static func validationHint(
-        canSubmit: Bool,
-        isLoading: Bool,
-        hasStartedFilling: Bool,
-        amount: Decimal?,
-        name: String
-    ) -> String? {
-        guard !canSubmit, !isLoading, hasStartedFilling else { return nil }
-        if (amount ?? 0) <= 0 { return AppLocale.string("Ajoute un montant") }
-        if name.trimmingCharacters(in: .whitespaces).isEmpty {
-            return AppLocale.string("Ajoute une description")
-        }
-        return nil
     }
 
     /// Builds the API payload for the create call. When `input.conversion` is

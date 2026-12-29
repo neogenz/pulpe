@@ -11,7 +11,7 @@ import OSLog
 /// disrupt a working app.
 @Observable @MainActor
 final class WhatsNewStore {
-    /// Last iOS version shipped before PUL-186 started persisting a seen marker.
+    /// Last iOS version shipped before the app persisted a seen marker.
     static let migrationBaselineVersion = "1.0.4"
 
     private(set) var entries: [WhatsNewEntry] = []
@@ -53,9 +53,9 @@ final class WhatsNewStore {
         if let persistedVersion = flagsStore.lastSeenVersion {
             lastSeenVersion = persistedVersion
         } else if flagsStore.wasInstalledBeforeWhatsNew {
-            // Existing installations predate the PUL-186 key. Start from the
+            // Existing installations predate the seen marker. Start from the
             // last marketing version released before the feature, so the first
-            // PUL-186-capable update is not mistaken for a fresh installation.
+            // update that has it is not mistaken for a fresh installation.
             lastSeenVersion = Self.migrationBaselineVersion
         } else {
             // Defensive fallback for injected/custom flag stores. Production's
@@ -78,13 +78,12 @@ final class WhatsNewStore {
         }
 
         do {
-            let response = try await service.fetch(
+            let entries = try await service.fetch(
                 currentVersion: currentVersion,
                 lastSeenVersion: lastSeenVersion,
                 locale: locale
-            )
+            ).entries
             guard generation == sessionGeneration else { return }
-            let entries = response.data.entries
             guard !entries.isEmpty else {
                 // Upgrade happened but nothing user-facing between the two
                 // versions: advance the marker silently so we don't re-query on
@@ -111,17 +110,13 @@ final class WhatsNewStore {
 
     /// The newest published release note, fetched on demand (Compte > Nouveautés). Leaves the
     /// seen marker and the launch presentation untouched; `nil` when offline or nothing is published.
-    static func latestEntry(
-        service: WhatsNewServiceProtocol = WhatsNewService.shared,
-        currentVersion: String = AppConfiguration.appVersion,
-        locale: SupportedLocale = AppLocale.current
-    ) async -> WhatsNewEntry? {
-        let response = try? await service.fetch(
-            currentVersion: currentVersion,
+    static func latestEntry() async -> WhatsNewEntry? {
+        let data = try? await WhatsNewService.shared.fetch(
+            currentVersion: AppConfiguration.appVersion,
             lastSeenVersion: "0.0.0",
-            locale: locale
+            locale: AppLocale.current
         )
-        return response?.data.entries.suffix(1).first
+        return data?.entries.last
     }
 
     func invalidateSession() {

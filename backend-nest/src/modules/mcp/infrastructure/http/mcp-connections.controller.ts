@@ -10,19 +10,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type {
-  McpActivityListResponse,
-  McpConnectionListResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import {
   type AuthenticatedUser,
   User,
 } from '@common/decorators/user.decorator';
-import { ListActivityUseCase } from '../../application/list-activity.use-case';
-import { ListConnectionsUseCase } from '../../application/list-connections.use-case';
 import { RevokeConnectionUseCase } from '../../application/revoke-connection.use-case';
+import { SupabaseMcpActivityRepository } from '../persistence/supabase-mcp-activity.repository';
+import { SupabaseMcpConnectionRepository } from '../persistence/supabase-mcp-connection.repository';
 import {
   McpActivityListResponseDto,
   McpActivityQueryDto,
@@ -40,8 +36,8 @@ import {
 @SkipClientKey()
 export class McpConnectionsController {
   constructor(
-    private readonly listConnections: ListConnectionsUseCase,
-    private readonly listActivity: ListActivityUseCase,
+    private readonly connections: SupabaseMcpConnectionRepository,
+    private readonly activities: SupabaseMcpActivityRepository,
     private readonly revokeConnection: RevokeConnectionUseCase,
   ) {}
 
@@ -50,8 +46,8 @@ export class McpConnectionsController {
   @ApiResponse({ status: 200, type: McpConnectionListResponseDto })
   async list(
     @User() user: AuthenticatedUser,
-  ): Promise<McpConnectionListResponse> {
-    return { success: true, data: await this.listConnections.execute(user.id) };
+  ): Promise<McpConnectionListResponseDto> {
+    return { success: true, data: await this.connections.listActive(user.id) };
   }
 
   @Get(':id/activity')
@@ -60,11 +56,11 @@ export class McpConnectionsController {
   async activity(
     @User() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: McpActivityQueryDto,
-  ): Promise<McpActivityListResponse> {
+    @Query() { limit }: McpActivityQueryDto,
+  ): Promise<McpActivityListResponseDto> {
     return {
       success: true,
-      data: await this.listActivity.execute(user.id, id, query),
+      data: await this.activities.listByConnection(user.id, id, limit),
     };
   }
 

@@ -43,9 +43,11 @@ Après une migration, appliquer la migration locale puis régénérer
 
 ## Architecture
 
-Les dépendances pointent de `infrastructure → application → domain`. Les contrôleurs exposent
-des DTOs Zod, les use cases dépendent de ports et les repositories possèdent la frontière de
-persistance et de chiffrement.
+Chaque module a trois couches : `domain/` n'importe aucune autre couche, et un use case n'importe
+jamais un point d'entrée (contrôleur, mapper, outil MCP, tâche planifiée). Il injecte par leur
+classe ses repositories et les use cases des autres modules, voir
+l'[ADR-0020](../docs/adr/0020-class-as-injection-token.md). Les contrôleurs exposent des DTOs Zod
+et les repositories possèdent la frontière de persistance et de chiffrement.
 
 Swagger est l'inventaire des endpoints ; ne maintenir aucun catalogue parallèle dans ce
 README.
@@ -62,6 +64,6 @@ README.
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Base de données](docs/DATABASE.md)
-- [Logging](docs/LOGGING.md)
+- [Erreurs et logs](../.claude/rules/05-workflows-and-processes/error-handling-backend.md)
 - [ADRs](../docs/adr/README.md)
 - [Chiffrement](../docs/ENCRYPTION.md)

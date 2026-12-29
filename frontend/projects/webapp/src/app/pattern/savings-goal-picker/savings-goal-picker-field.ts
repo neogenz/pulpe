@@ -1,9 +1,9 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  LOCALE_ID,
   output,
   signal,
 } from '@angular/core';
@@ -15,8 +15,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, map } from 'rxjs';
 import { cachedResource } from 'ngx-ziflux';
-import { formatDate } from 'date-fns';
 import {
+  formatMonth,
   getBudgetPeriodForDate,
   moneyDifference,
   parseIsoDateLocal,
@@ -24,23 +24,25 @@ import {
   type BudgetPeriod,
 } from 'pulpe-shared';
 
-import type { SavingsGoalProgress } from 'pulpe-shared';
-
+import { MoneyCache } from '@core/cache/money-cache';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import {
+  injectSavingsGoalListResource,
+  injectSavingsGoalProgressResource,
+} from '@core/savings-goal/savings-goal-resources';
 import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
 
 /**
  * Reusable "Objectif" picker.
  *
  * Three modes, deliberately distinct:
- * - `link` (default) — the 3 CA26 saving-line surfaces: which goal a saving
+ * - `link` (default) — the three saving-line surfaces: which goal a saving
  *   forecast contributes to. Money goes IN.
- * - `withdrawal` (PUL-329) — which goal funds an income. Money goes OUT, so the
+ * - `withdrawal` — which goal funds an income. Money goes OUT, so the
  *   list is restricted to goals with a positive balance and the field shows what
  *   is left after the withdrawal.
- * - `plannedWithdrawal` (PUL-329 v2) — which goal a FORECAST income will be
+ * - `plannedWithdrawal` — which goal a FORECAST income will be
  *   taken from. Nothing leaves the pot yet, so the list is NOT restricted to
  *   today's funded goals and an insufficient balance only warns: the money has
  *   months to arrive. The preview reads the projection of the budget's own
@@ -51,7 +53,7 @@ import { dateFnsLocaleFor } from '@core/locale';
  * first option maps to `null` ("Aucun objectif"); in `withdrawal` mode the
  * choice is required, so there is no such option.
  *
- * PUL-313 — when the caller supplies the budget's period, goals whose deadline
+ * When the caller supplies the budget's period, goals whose deadline
  * falls before it are listed but disabled: the `enforce_savings_goal_line_link`
  * trigger would reject the link. Listed, not hidden — a goal that silently
  * disappears is unexplainable. Template lines carry no period and stay
@@ -60,7 +62,6 @@ import { dateFnsLocaleFor } from '@core/locale';
  */
 @Component({
   selector: 'pulpe-savings-goal-picker-field',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   imports: [
     MatFormFieldModule,
@@ -318,41 +319,23 @@ export class SavingsGoalPickerField {
 
   readonly #api = inject(SavingsGoalApi);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly currency = this.#settings.currency;
 
-  // Shares the SavingsGoalApi DataCache (key ['savings-goals','list']) with
-  // SavingsGoalStore: dedups the fetch across pickers/list and picks up store
-  // invalidations.
-  readonly #goalsResource = cachedResource({
-    cache: this.#api.cache,
-    cacheKey: ['savings-goals', 'list'],
-    params: () => (this.mode() === 'withdrawal' ? undefined : {}),
-    loader: () => this.#api.getAll$().pipe(map((r) => r.data ?? [])),
-  });
+  readonly #goalsResource = injectSavingsGoalListResource(
+    () => this.mode() !== 'withdrawal',
+  );
 
-  // Planned mode only: the projection of the picked goal, shared with the
-  // savings-goals feature under the same cache key so a mutation there
-  // refreshes this preview too.
-  readonly #plannedProgressResource = cachedResource<
-    SavingsGoalProgress,
-    { goalId: string }
-  >({
-    cache: this.#api.cache,
-    cacheKey: (params) => ['savings-goals', 'progress', params.goalId],
-    params: () => {
-      const goalId = this.value();
-      if (this.mode() !== 'plannedWithdrawal' || !goalId) return undefined;
-      return { goalId };
-    },
-    loader: ({ params }) =>
-      this.#api.getProgress$(params.goalId).pipe(map((r) => r.data)),
-  });
+  // Planned mode only: the projection of the picked goal.
+  readonly #plannedProgressResource = injectSavingsGoalProgressResource(() =>
+    this.mode() === 'plannedWithdrawal' ? this.value() : null,
+  );
 
   // Server-filtered: only goals with a positive confirmed balance, whatever
   // their status. The client never rebuilds that eligibility.
   readonly #withdrawalOptionsResource = cachedResource({
-    cache: this.#api.cache,
+    cache: inject(MoneyCache),
     cacheKey: ['savings-goals', 'withdrawal-options'],
     params: () => (this.mode() === 'withdrawal' ? {} : undefined),
     loader: () => this.#api.getWithdrawalOptions$().pipe(map((r) => r.data)),
@@ -402,14 +385,11 @@ export class SavingsGoalPickerField {
     const period = this.budgetPeriod();
     const upToPeriod = period
       ? progress.months.filter(
-          (month) =>
-            periodIndex(month) <= periodIndex(period) &&
-            month.projectedCumulative !== undefined,
+          (month) => periodIndex(month) <= periodIndex(period),
         )
       : [];
     const before = moneyDifference(
-      upToPeriod[upToPeriod.length - 1]?.projectedCumulative ??
-        progress.confirmed,
+      upToPeriod.at(-1)?.projectedCumulative ?? progress.confirmed,
       0,
     );
     return {
@@ -465,10 +445,6 @@ export class SavingsGoalPickerField {
   protected readonly goalOptions = computed(() => {
     const period = this.budgetPeriod();
     const payDay = this.#settings.payDayOfMonth();
-    const locale = dateFnsLocaleFor(
-      this.#settings.locale(),
-      this.#settings.currency(),
-    );
 
     return this.goals().map((goal) => {
       if (!period || !goal.targetDate) {
@@ -483,11 +459,7 @@ export class SavingsGoalPickerField {
         id: goal.id,
         name: goal.name,
         deadlineLabel: isOutsideHorizon
-          ? formatDate(
-              new Date(deadline.year, deadline.month - 1, 1),
-              'MMMM yyyy',
-              { locale },
-            )
+          ? formatMonth(deadline, this.#locale)
           : null,
       };
     });

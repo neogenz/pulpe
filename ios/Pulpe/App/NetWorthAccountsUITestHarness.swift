@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The net-worth account screens (PUL-376) on fixed data, flag on, for the accessibility audit
+/// The net-worth account screens on fixed data, flag on, for the accessibility audit
 /// and the captures: « Mon patrimoine » and an element's detail, the « Compte » field in each
 /// sheet, « Préférences » and « Compte ». `UITEST_NET_WORTH_SCREEN` picks the screen; theme and
 /// text size follow the simulator. `reconcileResume` is the Accueil locked on each return from
-/// the background, with my accounts slow to load (PUL-395).
+/// the background, with my accounts slow to load.
 struct NetWorthAccountsUITestHarness: View {
     enum Screen: String {
         case list, detail, preferences, account, movement, addLine, templateLine, reconcileResume
@@ -16,7 +16,6 @@ struct NetWorthAccountsUITestHarness: View {
     @State private var featureFlagsStore: FeatureFlagsStore
     @State private var currentMonthStore = CurrentMonthStore()
     @State private var budgetListStore = BudgetListStore()
-    @State private var dashboardStore = DashboardStore()
     @State private var savingsGoalStore = SavingsGoalStore()
     @State private var tagStore = TagStore()
     @State private var uiPreferences = UIPreferencesState()
@@ -51,12 +50,9 @@ struct NetWorthAccountsUITestHarness: View {
 
         #if DEBUG
         let store = CurrentMonthStore()
-        let now = Date()
         let budget = Budget(
-            id: Self.budgetId, month: period.month, year: period.year,
-            description: "Budget UI Test", userId: "ui-test-user", templateId: "ui-test-template",
-            endingBalance: 2_500, rollover: nil, remaining: 2_500, previousBudgetId: nil,
-            createdAt: now, updatedAt: now
+            id: Self.budgetId, month: period.month, year: period.year, templateId: "ui-test-template",
+            rollover: nil, remaining: 2_500, previousBudgetId: nil
         )
         store.populateForTesting(budget: budget)
         _currentMonthStore = State(initialValue: store)
@@ -79,7 +75,6 @@ struct NetWorthAccountsUITestHarness: View {
             .environment(featureFlagsStore)
             .environment(currentMonthStore)
             .environment(budgetListStore)
-            .environment(dashboardStore)
             .environment(savingsGoalStore)
             .environment(tagStore)
             .environment(appVersionStore)
@@ -138,8 +133,7 @@ struct NetWorthAccountsUITestHarness: View {
                 EditTemplateLineSheet(
                     templateLine: TemplateLine(
                         id: "template-line", templateId: "template", name: "Épargne mensuelle",
-                        amount: 500, kind: .saving, recurrence: .fixed, description: "",
-                        createdAt: Date(), updatedAt: Date(),
+                        amount: 500, kind: .saving, recurrence: .fixed,
                         assetId: "raiffeisen", accountId: "courant"
                     ),
                     templateName: "Mon modèle",
@@ -182,7 +176,7 @@ private actor NetWorthUITestSettingsService: UserSettingsServicing {
 }
 
 /// A default current account with a month-end projection, an overdraft, an element with no
-/// exchange rate, a savings account and a debt: every badge and line the epic adds.
+/// exchange rate, a savings account and a debt: every badge and line a row can carry.
 private struct NetWorthUITestAssetService: AssetServicing {
     var readDelay: Duration = .zero
 

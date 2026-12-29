@@ -9,6 +9,7 @@ import {
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { assetHistoryKey, loadAssetHistory$ } from '@core/asset/asset-history';
 
 interface LaterPages {
@@ -33,7 +34,7 @@ export class AssetHistoryStore {
   });
 
   readonly firstPage = cachedResource<AssetHistory, { id: string }>({
-    cache: this.#api.cache,
+    cache: inject(MoneyCache),
     cacheKey: ({ id }) => assetHistoryKey(id),
     params: () => {
       const id = this.#assetId();

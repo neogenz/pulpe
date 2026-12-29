@@ -1,29 +1,17 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach } from 'vitest';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { OriginalAmountLine } from './original-amount-line';
 
 describe('OriginalAmountLine', () => {
   let fixture: ComponentFixture<OriginalAmountLine>;
-  let component: OriginalAmountLine;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OriginalAmountLine],
-      providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
-      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OriginalAmountLine);
-    component = fixture.componentInstance;
   });
 
   const render = (inputs: {
@@ -32,15 +20,21 @@ describe('OriginalAmountLine', () => {
     displayCurrency?: 'CHF' | 'EUR';
     tooltipText?: string;
   }): HTMLElement | null => {
-    setTestInput(component.displayCurrency, inputs.displayCurrency ?? 'EUR');
+    fixture.componentRef.setInput(
+      'displayCurrency',
+      inputs.displayCurrency ?? 'EUR',
+    );
     if ('originalAmount' in inputs) {
-      setTestInput(component.originalAmount, inputs.originalAmount);
+      fixture.componentRef.setInput('originalAmount', inputs.originalAmount);
     }
     if ('originalCurrency' in inputs) {
-      setTestInput(component.originalCurrency, inputs.originalCurrency);
+      fixture.componentRef.setInput(
+        'originalCurrency',
+        inputs.originalCurrency,
+      );
     }
     if ('tooltipText' in inputs) {
-      setTestInput(component.tooltipText, inputs.tooltipText ?? '');
+      fixture.componentRef.setInput('tooltipText', inputs.tooltipText ?? '');
     }
     TestBed.flushEffects();
     fixture.detectChanges();

@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// Push detail page for a budget line (DM2.1.c spec).
+/// Push detail page for a budget line.
 ///
-/// Replaces the legacy bottom sheet (`BudgetLineDetailSheet`) with a full-page
-/// drill-down inside the parent `NavigationStack`. The page reads its model
-/// reactively from `BudgetDetailsViewModel` (injected via
-/// `.environment(viewModel)` on the navigation destination), so external
-/// mutations — sync, FX rate refresh, transaction toggle — flow back into the
+/// The page reads its model reactively from `BudgetDetailsProjector.screenState`, so
+/// external mutations — sync, FX rate refresh, transaction toggle — flow back into the
 /// view through Observation tracking.
 ///
 /// Edits and additions push deeper into the same stack:
@@ -17,7 +14,7 @@ import SwiftUI
 /// second card, and what can be done to the prévision in a last one.
 ///
 /// When the underlying line is removed (deleted or filtered out by sync), the
-/// page auto-pops via `dismiss()` from the empty branch — no stale state.
+/// page auto-pops through `AutoPopView` from the empty branch — no stale state.
 struct BudgetLineDetailPage: View {
     let lineId: String
     let tagNamesById: [String: String]
@@ -29,7 +26,6 @@ struct BudgetLineDetailPage: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
     @Environment(\.amountsHidden) var amountsHidden
-    @Environment(\.dismiss) var dismiss
 
     @State private var pendingDelete: BudgetLine?
     @State private var pendingPostpone: BudgetLine?
@@ -245,7 +241,7 @@ private extension BudgetLineDetailPage {
         .plainPressedButtonStyle()
     }
 
-    /// Without next month's budget the row stays, greyed, and says what is missing (CA5).
+    /// Without next month's budget the row stays, greyed, and says what is missing.
     @ViewBuilder
     func postponeRow(line: BudgetLine) -> some View {
         let screenState = projector.screenState
@@ -272,7 +268,7 @@ private extension BudgetLineDetailPage {
 
     func deleteRow(line: BudgetLine, hasMovements: Bool) -> some View {
         Button(role: .destructive) {
-            // Linked line → explicit choice alert, not single-line delete (CA9).
+            // Linked line → explicit choice alert, not single-line delete.
             if line.savingsWithdrawalGroupId == nil {
                 pendingDelete = line
             } else {
@@ -317,7 +313,7 @@ private extension BudgetLineDetailPage {
     func deleteBudgetLine(_ line: BudgetLine) {
         // Soft-delete removes the line synchronously; the empty branch auto-pops.
         // No `dismiss()` — racing auto-pop can double-pop the parent. A linked
-        // line is diverted by the coordinator to the choice alert (CA9).
+        // line is diverted by the coordinator to the choice alert.
         let ctx = ToastContext(
             toastManager: appState.toastManager,
             presentationCurrency: userSettingsStore.currency,
@@ -327,7 +323,7 @@ private extension BudgetLineDetailPage {
     }
 
     // Optimistic remove → the page auto-pops once the line leaves the store; the
-    // coordinator surfaces an error toast on failure (PUL-22).
+    // coordinator surfaces an error toast on failure.
     func postpone(_ line: BudgetLine) {
         let ctx = ToastContext(
             toastManager: appState.toastManager,

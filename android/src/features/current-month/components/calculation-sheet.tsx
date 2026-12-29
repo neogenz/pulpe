@@ -10,7 +10,7 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
-import { formatAmount } from "@/core/ui/amount-format";
+import { formatAmount, formatSignedAmount } from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { formatMonthName } from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
@@ -29,11 +29,7 @@ import {
 } from "@/core/ui/theme";
 
 import { toCents } from "../balance-scrub";
-import {
-  calculationRows,
-  formulaAmount,
-  gapCauses,
-} from "../calculation-presentation";
+import { calculationRows, gapCauses } from "../calculation-presentation";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
 import {
   type HeroPresentation,
@@ -84,7 +80,7 @@ export function CalculationSheet({
   const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
   const muted = { color: theme.colors.onSurfaceVariant };
   const { metrics, realized, trajectory } = viewModel;
-  const formula = (value: number) => formulaAmount(value, currency, areHidden);
+  const formula = (value: number) => formatSignedAmount(value, currency);
 
   const rows = calculationRows(t, {
     budgetLines,

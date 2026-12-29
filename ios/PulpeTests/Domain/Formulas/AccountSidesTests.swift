@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-389 — the twin of `shared/src/calculators/account-sides.spec.ts`: the ticket's data set,
+/// The twin of `shared/src/calculators/account-sides.spec.ts`: the same data set,
 /// plus a debt of the budget so the « owe » group is not empty.
 @Suite("AccountSides")
 struct AccountSidesTests {
@@ -45,7 +45,6 @@ struct AccountSidesTests {
     private func templateLine(_ id: String, account: String?) -> TemplateLine {
         TemplateLine(
             id: id, templateId: "t", name: id, amount: 0, kind: .expense, recurrence: .fixed,
-            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
             accountId: account
         )
     }
@@ -64,7 +63,7 @@ struct AccountSidesTests {
     // MARK: - accountChoices
 
     @Test
-    func accountChoices_ca7_accountListsTheBudgetAccountsThenTheSeparatedOnes() {
+    func accountChoices_accountListsTheBudgetAccountsThenTheSeparatedOnes() {
         let choices = AccountSides.accountChoices(Self.accounts, request: .account(selectedId: nil))
 
         #expect(ids(choices.own) == ["compte-courant"])
@@ -73,7 +72,7 @@ struct AccountSidesTests {
     }
 
     @Test
-    func accountChoices_ca5_defaultAccountNeverOffersASeparatedAccount() {
+    func accountChoices_defaultAccountNeverOffersASeparatedAccount() {
         let choices = AccountSides.accountChoices(Self.accounts, request: .defaultAccount)
 
         #expect(ids(choices.own) == ["compte-courant"])
@@ -82,7 +81,7 @@ struct AccountSidesTests {
     }
 
     @Test
-    func accountChoices_ca18_anArchivedAccountStaysOnlyAsTheStoredChoiceInItsGroup() {
+    func accountChoices_anArchivedAccountStaysOnlyAsTheStoredChoiceInItsGroup() {
         let accounts = [
             Self.account("compte-courant", .own, separated: false, archivedAt: Self.archivedAt),
             Self.account("chantier-dupont", .own, separated: true, archivedAt: Self.archivedAt),
@@ -100,10 +99,10 @@ struct AccountSidesTests {
         #expect(ids(storedBudget.own) == ["compte-courant"])
     }
 
-    /// The ticket's data set (PUL-391), plus a separated debt, an archived separated account, a
+    /// The same data set, plus a separated debt, an archived separated account, a
     /// separated account in EUR and a debt of the budget, as in `account-sides.spec.ts`.
     @Test
-    func accountChoices_pul391_reconcileOffersBudgetLinesAndActiveSeparatedOwnInTheBudgetCurrency() {
+    func accountChoices_reconcileOffersBudgetLinesAndActiveSeparatedOwnInTheBudgetCurrency() {
         let accounts = [
             Self.account("compte-pro", .own, separated: false),
             Self.account("chantier-dupont", .own, separated: true),
@@ -155,7 +154,7 @@ struct AccountSidesTests {
     }
 
     @Test
-    func movementSide_ca14_aMovementWithoutAnAccountStaysInTheBudget() {
+    func movementSide_aMovementWithoutAnAccountStaysInTheBudget() {
         #expect(side(nil) == .budget)
     }
 
@@ -166,7 +165,7 @@ struct AccountSidesTests {
     }
 
     @Test
-    func movementSide_ca12_aRealFollowsTheAccountOfItsPrevision() {
+    func movementSide_aRealFollowsTheAccountOfItsPrevision() {
         #expect(side(nil, budgetLineId: "carreleur") == .separated)
         #expect(side(nil, budgetLineId: "salaire") == .budget)
     }
@@ -191,7 +190,7 @@ struct AccountSidesTests {
     // MARK: - splitBySide
 
     @Test
-    func splitBySide_ca11_givesEachSeparatedAccountItsMovementsRealsWithTheirPrevision() {
+    func splitBySide_givesEachSeparatedAccountItsMovementsRealsWithTheirPrevision() {
         let salaire = line("salaire", account: "compte-courant")
         let carreleur = line("carreleur", account: "chantier-dupont")
         let carreleurReal = transaction("carreleur-real", account: nil, budgetLineId: "carreleur")
@@ -212,7 +211,7 @@ struct AccountSidesTests {
     }
 
     @Test
-    func splitBySide_ca21_splitsTemplateLinesTheSameWay() {
+    func splitBySide_splitsTemplateLinesTheSameWay() {
         let salaire = templateLine("salaire", account: "compte-courant")
         let assurance = templateLine("assurance", account: "chantier-dupont")
 
@@ -260,7 +259,7 @@ struct AccountSidesTests {
         #expect(separated.isEmpty)
     }
 
-    // MARK: - « Son argent est sur » (PUL-388)
+    // MARK: - « Son argent est sur »
 
     private static func holder(
         _ id: String,

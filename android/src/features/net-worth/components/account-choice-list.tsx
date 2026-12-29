@@ -22,7 +22,7 @@ interface AccountChoiceListProps {
 
 /**
  * « Aucun », then what I have, what I owe, and the accounts apart from the budget: the one list behind the
- * « Compte » of a form and the « Compte par défaut » setting (CA1, CA28).
+ * « Compte » of a form and the « Compte par défaut » setting.
  */
 export function AccountChoiceList({
   choices,
@@ -50,7 +50,7 @@ export function AccountChoiceList({
     >
       <View style={styles.groups}>
         {none !== null && (
-          <Card mode="contained">
+          <Card>
             <RadioButton.Item
               testID="account-none"
               value={NONE}

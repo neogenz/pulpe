@@ -7,7 +7,7 @@ import {
   type TransferItem,
 } from './movement-effect.js';
 
-// The transfer data set of PUL-393, the same in MovementEffectTransferTests.swift:
+// The transfer data set, the same in MovementEffectTransferTests.swift:
 // we are on 12 November 2026 at 09:00 UTC, base CHF, 1 EUR = 0.94 CHF.
 const NOW = '2026-11-12T09:00:00.000Z';
 const MARTIN_ENTRY = '2026-11-12T08:30:00.000Z';
@@ -131,7 +131,7 @@ describe('transferCounts', () => {
     expect(transferCounts(move(), 'b', at)).toBe(false);
   });
 
-  it('CA11: a creation line also counts at the entry for its « Vers », not its « De »', () => {
+  it('a creation line also counts at the entry for its « Vers », not its « De »', () => {
     const creation = move({ isCreation: true });
 
     expect(transferCounts(creation, 'b', at)).toBe(true);
@@ -140,7 +140,7 @@ describe('transferCounts', () => {
 });
 
 describe('transferEffect', () => {
-  it('CA2: a transfer moves both accounts and leaves the disponible alone', () => {
+  it('a transfer moves both accounts and leaves the disponible alone', () => {
     const result = effect(null, transfer(600, 'compte-courant', 'revolut'));
 
     expect(result?.available).toEqual({ before: 0, after: 0, delta: 0 });
@@ -151,7 +151,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA6: between two separated accounts', () => {
+  it('between two separated accounts', () => {
     const result = effect(
       null,
       transfer(2000, 'chantier-dupont', 'chantier-martin'),
@@ -163,7 +163,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA8: editing the amount moves only the difference', () => {
+  it('editing the amount moves only the difference', () => {
     const accounts = withValues({ 'compte-courant': 4400, revolut: 800 });
     const result = effect(
       transfer(600, 'compte-courant', 'revolut'),
@@ -177,7 +177,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA9: deleting gives the money back', () => {
+  it('deleting gives the money back', () => {
     const accounts = withValues({ 'compte-courant': 4300, revolut: 900 });
     const result = effect(
       transfer(700, 'compte-courant', 'revolut'),
@@ -191,7 +191,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA10: a transfer dated before the entry of Revolut is already in it', () => {
+  it('a transfer dated before the entry of Revolut is already in it', () => {
     const result = effect(
       null,
       transfer(600, 'compte-courant', 'revolut', {
@@ -210,7 +210,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA10: moving the date to before the entry leaves only the account that already holds it', () => {
+  it('moving the date to before the entry leaves only the account that already holds it', () => {
     const result = effect(
       transfer(600, 'compte-courant', 'revolut', {
         transferredAt: '2026-11-09T23:00:00.000Z',
@@ -230,7 +230,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  it('CA11: a creation line takes the money from its source only, until the account exists', () => {
+  it('a creation line takes the money from its source only, until the account exists', () => {
     const result = effect(
       null,
       transfer(3000, 'compte-courant', null, { isCreation: true }),
@@ -241,7 +241,7 @@ describe('transferEffect', () => {
     ]);
   });
 
-  describe('a creation line of Chantier Martin (CA14, CA15)', () => {
+  describe('a creation line of Chantier Martin', () => {
     const creation = (amount: number) =>
       transfer(amount, 'compte-courant', 'chantier-martin', {
         transferredAt: MARTIN_ENTRY,
@@ -249,14 +249,14 @@ describe('transferEffect', () => {
       });
     const accounts = withValues({ 'compte-courant': 2000 });
 
-    it('CA14: editing its amount moves both accounts', () => {
+    it('editing its amount moves both accounts', () => {
       expect(lines(effect(creation(3000), creation(3500), accounts))).toEqual([
         { name: 'Compte courant', before: 2000, after: 1500 },
         { name: 'Chantier Martin', before: 3000, after: 3500 },
       ]);
     });
 
-    it('CA14: a later entry of Chantier Martin already holds the change', () => {
+    it('a later entry of Chantier Martin already holds the change', () => {
       const later = accounts.map((a) =>
         a.id === 'chantier-martin'
           ? { ...a, latestRecordedAt: '2026-11-12T08:45:00.000Z' }
@@ -274,7 +274,7 @@ describe('transferEffect', () => {
       ]);
     });
 
-    it('CA15: deleting it gives the money back and empties the account', () => {
+    it('deleting it gives the money back and empties the account', () => {
       expect(lines(effect(creation(3000), null, accounts))).toEqual([
         { name: 'Compte courant', before: 2000, after: 5000 },
         { name: 'Chantier Martin', before: 3000, after: 0 },

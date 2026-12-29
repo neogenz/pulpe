@@ -1,47 +1,35 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
-import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
+import { API_ERROR_CODES, type Asset } from 'pulpe-shared';
+import { buildAsset, buildNetWorth } from '@app/testing/net-worth-fixtures';
+import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi } from '@core/budget';
-import { createMockDataCache } from '@core/testing';
-import { NetWorthStore, type TransferWrite } from './net-worth-store';
+import { TransactionApi } from '@core/transaction/transaction-api';
+import { MoneyCache } from '@core/cache/money-cache';
+import { UserSettingsStore } from '@core/user-settings';
+import { NetWorthStore } from './net-worth-store';
+import { settled } from '@app/testing/settled';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const ASSET_ID = '22222222-2222-4222-8222-222222222222';
 const NEW_CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
 
-function makeAsset(overrides: Partial<Asset> = {}): Asset {
-  return {
+const makeAsset = (overrides: Partial<Asset> = {}) =>
+  buildAsset({
     id: ASSET_ID,
     categoryId: CHECKING,
     name: 'UBS',
-    currency: 'CHF',
-    direction: 'own',
     inPulpe: true,
-    separatedFromBudget: false,
-    archivedAt: null,
     recordedValue: 1000,
     latestValue: 1000,
-    latestRecordedAt: '2026-11-03T10:00:00.000Z',
     convertedValue: 1000,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
-const netWorth: NetWorth = {
-  totals: {
-    baseCurrency: 'CHF',
-    gross: 1000,
-    debts: 0,
-    net: 1000,
-    incomplete: false,
-  },
-  categories: [{ id: CHECKING, name: 'Comptes', total: 1000 }],
-  assets: [
+const netWorth = buildNetWorth(
+  [
     makeAsset(),
     makeAsset({
       id: '44444444-4444-4444-8444-444444444444',
@@ -49,29 +37,27 @@ const netWorth: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
-  rates: {},
-};
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  { gross: 1000, net: 1000 },
+  [{ id: CHECKING, name: 'Comptes', total: 1000 }],
+);
 
 describe('NetWorthStore', () => {
-  const cache = createMockDataCache();
-  const budgetCache = createMockDataCache();
+  /** Whether the accounts, the months and the templates have all to be read again. */
+  const areAged = () =>
+    [
+      ['assets', 'net-worth'],
+      ['budget', 'list'],
+      ['templates', 'list'],
+    ].every((key) => TestBed.inject(MoneyCache).get(key)?.fresh === false);
   let api: Record<string, ReturnType<typeof vi.fn>>;
-  let budgetApi: { createTransaction$: ReturnType<typeof vi.fn> };
+  let transactionApi: { create$: ReturnType<typeof vi.fn> };
   let store: NetWorthStore;
+  const reloadSettings = vi.fn();
 
   beforeEach(() => {
-    cache.get.mockReturnValue(null);
-    cache.set.mockClear();
-    cache.invalidate.mockClear();
-    budgetCache.get.mockReturnValue(null);
-    budgetCache.set.mockClear();
-    budgetCache.invalidate.mockClear();
-    budgetApi = {
-      createTransaction$: vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: {} })),
+    reloadSettings.mockClear();
+    transactionApi = {
+      create$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
     };
 
     api = {
@@ -107,17 +93,25 @@ describe('NetWorthStore', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         NetWorthStore,
-        { provide: AssetApi, useValue: { ...api, cache } },
-        { provide: BudgetApi, useValue: { ...budgetApi, cache: budgetCache } },
+        { provide: AssetApi, useValue: api },
+        { provide: TransactionApi, useValue: transactionApi },
+        { provide: UserSettingsStore, useValue: { reload: reloadSettings } },
+        {
+          provide: PostHogService,
+          useValue: { isFeatureEnabled: () => true },
+        },
       ],
     });
+    const cache = TestBed.inject(MoneyCache);
+    cache.set(['assets', 'net-worth'], netWorth);
+    cache.set(['budget', 'list'], []);
+    cache.set(['templates', 'list'], []);
     store = TestBed.inject(NetWorthStore);
   });
 
   it('exposes the API figures untouched and splits active from archived assets', async () => {
-    await settle();
+    await settled();
 
     expect(store.totals()).toEqual(netWorth.totals);
     expect(store.categories()).toEqual(netWorth.categories);
@@ -129,14 +123,16 @@ describe('NetWorthStore', () => {
   });
 
   it('is empty without assets', async () => {
+    TestBed.inject(MoneyCache).written();
     api['getNetWorth$'].mockReturnValue(
       of({
         success: true,
         data: { ...netWorth, categories: [], assets: [] },
       }),
     );
-    await settle();
+    await settled();
 
+    expect(api['getNetWorth$']).toHaveBeenCalledOnce();
     expect(store.isEmpty()).toBe(true);
   });
 
@@ -150,14 +146,14 @@ describe('NetWorthStore', () => {
         separatedFromBudget: false,
         value: 150,
       },
-      category: { id: CHECKING },
+      category: { kind: 'existing', id: CHECKING },
     });
 
     expect(api['createCategory$']).not.toHaveBeenCalled();
     expect(api['create$']).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Cash', categoryId: CHECKING }),
     );
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('creates a starter category once, then the asset inside it', async () => {
@@ -170,7 +166,7 @@ describe('NetWorthStore', () => {
         separatedFromBudget: false,
         value: 500,
       },
-      category: { name: 'Placements' },
+      category: { kind: 'starter', name: 'Placements' },
     });
 
     expect(api['createCategory$']).toHaveBeenCalledTimes(1);
@@ -195,18 +191,18 @@ describe('NetWorthStore', () => {
           separatedFromBudget: false,
           value: 500,
         },
-        category: { name: 'Placements' },
+        category: { kind: 'starter', name: 'Placements' },
       }),
     ).rejects.toThrow('boom');
 
     expect(api['createCategory$']).toHaveBeenCalledTimes(1);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('patches the name and the resolved Type, without a snapshot, when the value is unchanged', async () => {
     await store.saveAsset(ASSET_ID, {
       updates: { name: 'UBS Pro' },
-      category: { name: 'Placements' },
+      category: { kind: 'starter', name: 'Placements' },
     });
 
     expect(api['update$']).toHaveBeenCalledWith(ASSET_ID, {
@@ -226,9 +222,11 @@ describe('NetWorthStore', () => {
   });
 
   it('reuses a Type that no element shows any more instead of creating a duplicate', async () => {
-    await settle();
+    await settled();
 
-    await store.saveAsset(ASSET_ID, { category: { name: 'comptes' } });
+    await store.saveAsset(ASSET_ID, {
+      category: { kind: 'starter', name: 'comptes' },
+    });
 
     expect(api['createCategory$']).not.toHaveBeenCalled();
     expect(api['update$']).toHaveBeenCalledWith(ASSET_ID, {
@@ -315,17 +313,18 @@ describe('NetWorthStore', () => {
     }>();
     api['recordSnapshots$'].mockReturnValueOnce(pending);
     const first = store.saveAsset(ASSET_ID, { value: 100 });
-    const writes: TransferWrite[] = [
-      {
-        kind: 'create',
-        transfer: { fromAssetId: ASSET_ID, toAssetId: CHECKING, amount: 600 },
-      },
-      { kind: 'update', id: ASSET_ID, updates: { amount: 700 } },
-      { kind: 'delete', id: ASSET_ID },
-    ];
 
-    for (const write of writes) {
-      await expect(store.saveTransfer(write)).rejects.toThrow('in flight');
+    for (const write of [
+      () =>
+        store.addTransfer({
+          fromAssetId: ASSET_ID,
+          toAssetId: CHECKING,
+          amount: 600,
+        }),
+      () => store.updateTransfer(ASSET_ID, { amount: 700 }),
+      () => store.removeTransfer(ASSET_ID),
+    ]) {
+      await expect(write()).rejects.toThrow('in flight');
     }
     pending.next({
       success: true,
@@ -339,17 +338,17 @@ describe('NetWorthStore', () => {
     expect(api['deleteTransfer$']).not.toHaveBeenCalled();
   });
 
-  it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {
+  it('refreshes the accounts and every history after a transfer', async () => {
     await store.addTransfer({
       fromAssetId: ASSET_ID,
       toAssetId: CHECKING,
       amount: 600,
     });
 
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
-  it('writes a cross-side transfer as a transaction and invalidates both [budget] and [assets]', async () => {
+  it('writes a cross-side transfer as a transaction and ages the months and the accounts', async () => {
     const transaction = {
       budgetId: CHECKING,
       name: 'Virement vers 3ème pilier',
@@ -361,11 +360,10 @@ describe('NetWorthStore', () => {
       checkedAt: '2026-11-12T09:00:00.000Z',
     };
 
-    await store.saveTransfer({ kind: 'createCrossSide', transaction });
+    await store.addCrossSideTransfer(transaction);
 
-    expect(budgetApi.createTransaction$).toHaveBeenCalledWith(transaction);
-    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(transactionApi.create$).toHaveBeenCalledWith(transaction);
+    expect(areAged()).toBe(true);
   });
 
   const crossSide = {
@@ -379,7 +377,7 @@ describe('NetWorthStore', () => {
   };
 
   it('counts a retried cross-side transfer whose id is already saved as written, once', async () => {
-    budgetApi.createTransaction$.mockReturnValue(
+    transactionApi.create$.mockReturnValue(
       throwError(
         () =>
           new ApiError(
@@ -392,19 +390,54 @@ describe('NetWorthStore', () => {
     );
 
     await expect(
-      store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
+      store.addCrossSideTransfer(crossSide),
     ).resolves.toBeUndefined();
-    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('still refuses a cross-side transfer the server rejects for another reason', async () => {
-    budgetApi.createTransaction$.mockReturnValue(
+    transactionApi.create$.mockReturnValue(
       throwError(() => new ApiError('refused', 'ERR_VALIDATION', 400, null)),
     );
 
-    await expect(
-      store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
-    ).rejects.toBeInstanceOf(ApiError);
+    await expect(store.addCrossSideTransfer(crossSide)).rejects.toBeInstanceOf(
+      ApiError,
+    );
+  });
+
+  describe('the default account, which the server clears', () => {
+    it.each([
+      ['archiving', () => store.setArchived(ASSET_ID, true)],
+      ['unarchiving', () => store.setArchived(ASSET_ID, false)],
+      ['deleting', () => store.deleteAsset(ASSET_ID)],
+    ])('is read again after %s, even refused', async (_name, write) => {
+      await write();
+      expect(reloadSettings).toHaveBeenCalledTimes(1);
+
+      const refused = throwError(() => new Error('boom'));
+      api['update$'].mockReturnValue(refused);
+      api['delete$'].mockReturnValue(refused);
+      await expect(write()).rejects.toThrow('boom');
+      expect(reloadSettings).toHaveBeenCalledTimes(2);
+    });
+
+    it('is read again once an account is set apart, not for another edit nor a refused one', async () => {
+      await store.saveAsset(ASSET_ID, { value: 9_000 });
+      await store.saveAsset(ASSET_ID, {
+        updates: { separatedFromBudget: false },
+      });
+      expect(reloadSettings).not.toHaveBeenCalled();
+
+      await store.saveAsset(ASSET_ID, {
+        updates: { separatedFromBudget: true },
+      });
+      expect(reloadSettings).toHaveBeenCalledTimes(1);
+
+      api['update$'].mockReturnValue(throwError(() => new Error('boom')));
+      await expect(
+        store.saveAsset(ASSET_ID, { updates: { separatedFromBudget: true } }),
+      ).rejects.toThrow('boom');
+      expect(reloadSettings).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -1,7 +1,2 @@
--- Migration: Add key_check column for vault code verification
--- Stores AES-256-GCM(DEK, "pulpe-key-check") — a canary ciphertext used to
--- verify that a given clientKey produces the correct DEK before granting access.
-
-ALTER TABLE public.user_encryption_key
-  ADD COLUMN IF NOT EXISTS key_check TEXT,
-  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+-- pulpe:squashed-into 20261126120000. History: git show v0.67.0:backend-nest/supabase/migrations/20260202100000_add_key_check_column.sql
+SELECT 1;

@@ -296,8 +296,7 @@ struct PinRecoveryFlowTests {
         let encryption = StubPinRecoveryEncryption(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: true
+                kdfIterations: 1
             ),
             recoverError: recoverError,
             getSaltError: getSaltError,
@@ -395,9 +394,9 @@ struct PinRecoveryFlowTests {
     }
 }
 
-// MARK: - Bug 4: PIN Recovery Error Handling Regression Tests
+// MARK: - PIN Recovery Error Handling Regression Tests
 
-/// Regression tests for Bug 4: PIN recovery error handling.
+/// Regression tests for PIN recovery error handling.
 /// Verifies that each error type routes to the correct step:
 /// - validationError: resets to recovery key step (key is invalid)
 /// - networkError: stays on confirmPin step (retryable)
@@ -417,8 +416,7 @@ struct PinRecoveryErrorHandlingTests {
         let encryption = StubPinRecoveryEncryption(
             saltResponse: EncryptionSaltResponse(
                 salt: Self.validSalt,
-                kdfIterations: 1,
-                hasRecoveryKey: true
+                kdfIterations: 1
             ),
             recoverError: recoverError,
             getSaltError: getSaltError

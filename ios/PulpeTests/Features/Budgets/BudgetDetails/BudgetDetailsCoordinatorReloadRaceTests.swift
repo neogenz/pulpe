@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Regression harness for PUL-257 — `reloadCurrentBudget()` had no coalescing,
+/// `reloadCurrentBudget()` had no coalescing,
 /// so a reload whose network fetch finished AFTER a concurrent optimistic
 /// mutation would blindly `applyDetails(...)` and silently revert it (lost
 /// toggle / add / edit on fast month-nav or a detached post-save reload).
@@ -126,7 +126,7 @@ struct BudgetDataStoreGenerationTests {
 
         // Swapping the budget must bump so an in-flight reload of the previous
         // month is dropped on arrival — the keystone of the detached-reload
-        // defense that `.task(id:)` cancellation can't reach (PUL-257 / PUL-258).
+        // defense that `.task(id:)` cancellation can't reach.
         store.prepareNavigation(to: "gen-nav-other")
 
         #expect(store.mutationGeneration == start + 1)

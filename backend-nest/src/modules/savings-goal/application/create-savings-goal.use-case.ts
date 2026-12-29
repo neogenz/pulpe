@@ -1,45 +1,29 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
+  savingsGoalPeriods,
   periodIndex,
   type SavingsGoalCreate,
 } from 'pulpe-shared';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-  type SpreadTranche,
-} from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '@modules/budget-template/domain/ports/budget-template-repository.port';
-import {
-  TEMPLATE_LINE_PROPAGATION_PORT,
-  type TemplateLinePropagationPort,
-} from '@modules/budget-template/domain/ports/template-line-propagation.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import type { SpreadTranche } from '@modules/budget-line/domain/spread-fan-out.entity';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 
 @Injectable()
 export class CreateSavingsGoalUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly templateRepo: BudgetTemplateRepositoryPort,
-    @Inject(TEMPLATE_LINE_PROPAGATION_PORT)
-    private readonly templateLinePropagation: TemplateLinePropagationPort,
-    @InjectInfoLogger(CreateSavingsGoalUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
+    private readonly bulkTemplateLines: BulkTemplateLineOperationsUseCase,
+    @InjectPinoLogger(CreateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -47,24 +31,14 @@ export class CreateSavingsGoalUseCase {
     dto: SavingsGoalCreate,
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const entity = await this.repo.insert({
-      name: dto.name,
-      startDate: dto.startDate ?? null,
-      targetAmount: dto.targetAmount ?? null,
-      targetDate: dto.targetDate ?? null,
-      status: dto.status ?? 'ACTIVE',
-      originalTargetAmount: dto.originalTargetAmount ?? null,
-      originalCurrency: dto.originalCurrency ?? null,
-      targetCurrency: dto.targetCurrency ?? null,
-      exchangeRate: dto.exchangeRate ?? null,
-      initialAmount: dto.initialAmount ?? null,
-    });
+    const { monthlyContribution, ...input } = dto;
+    const entity = await this.repo.insert(input);
 
     let baselineCreated = false;
-    if (dto.monthlyContribution != null) {
+    if (monthlyContribution != null) {
       baselineCreated = await this.createContributionPlan(
         entity,
-        dto.monthlyContribution,
+        monthlyContribution,
         user,
       );
     }
@@ -74,7 +48,7 @@ export class CreateSavingsGoalUseCase {
         savingsGoalId: entity.id,
         userId: user.id,
         operation: 'savingsGoal.create',
-        autoDecompose: dto.monthlyContribution != null,
+        autoDecompose: monthlyContribution != null,
         baselineCreated,
       },
       'Savings goal created',
@@ -97,7 +71,7 @@ export class CreateSavingsGoalUseCase {
           )
         : await this.materializeContributions(goal, monthlyContribution, user);
     } catch (err) {
-      this.rethrowCommittedBaselineFailure(err, goal.id, user.id);
+      this.rethrowCommittedBaselineFailure(err, goal.id);
       this.logger.warn(
         {
           operation: 'savingsGoal.autoDecompose',
@@ -129,25 +103,34 @@ export class CreateSavingsGoalUseCase {
       return false;
     }
 
-    await this.templateLinePropagation.createLineAndPropagate({
+    await this.bulkTemplateLines.execute(
       templateId,
-      userId: user.id,
-      payDayOfMonth: user.payDayOfMonth ?? null,
-      name: goal.name,
-      amount: monthlyContribution,
-      kind: 'saving',
-      recurrence: 'fixed',
-      savingsGoalId: goal.id,
-    });
+      {
+        create: [
+          {
+            name: goal.name,
+            amount: monthlyContribution,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: goal.id,
+          },
+        ],
+        update: [],
+        delete: [],
+        propagateToBudgets: true,
+      },
+      user,
+    );
     return true;
   }
 
   /**
-   * PUL-316 — un objectif daté est un engagement BORNÉ, donc il se matérialise
+   * Un objectif daté est un engagement BORNÉ, donc il se matérialise
    * en prévisions `one_off` liées, une par mois budgété du mois courant à
    * l'échéance incluse. Le Mois Type reste intact : y poser une récurrence
    * signifierait « tous les mois, indéfiniment », ce qui contredit l'échéance et
-   * fausse le solde net du modèle au-delà d'elle (PUL-311, PUL-312).
+   * fausse le solde net du modèle au-delà d'elle.
    *
    * Créer un objectif ne crée AUCUN budget : seuls les mois déjà budgétés
    * reçoivent leur prévision. Les mois plus lointains restent des trous du plan,
@@ -166,7 +149,7 @@ export class CreateSavingsGoalUseCase {
     const tranches = await this.budgetedTranches(
       goal,
       monthlyContribution,
-      user.payDayOfMonth ?? null,
+      user.payDayOfMonth,
     );
     if (tranches.length === 0) {
       this.logger.warn(
@@ -219,33 +202,14 @@ export class CreateSavingsGoalUseCase {
     monthlyContribution: number,
     payDayOfMonth: number | null,
   ): Promise<SpreadTranche[]> {
-    if (goal.targetDate == null) return [];
-
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startIndex =
-      goal.startDate == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(currentIndex, createdIndex, startIndex);
-    const targetIndex = periodIndex(
-      getBudgetPeriodForDate(parseIsoDateLocal(goal.targetDate), payDayOfMonth),
-    );
+    const { first, target } = savingsGoalPeriods(goal, payDayOfMonth);
+    if (target == null) return [];
 
     const budgetedPeriods = await this.repo.findMaterializedPeriods();
     return budgetedPeriods
       .filter((period) => {
         const index = periodIndex(period);
-        return index >= minPeriodIndex && index <= targetIndex;
+        return index >= first && index <= target;
       })
       .sort((a, b) => periodIndex(a) - periodIndex(b))
       .map((period) => ({
@@ -258,7 +222,6 @@ export class CreateSavingsGoalUseCase {
   private rethrowCommittedBaselineFailure(
     error: unknown,
     savingsGoalId: string,
-    userId: string,
   ): void {
     if (
       !(error instanceof BusinessException) ||
@@ -274,7 +237,6 @@ export class CreateSavingsGoalUseCase {
         severity: 'critical',
         partialFailure: true,
         affectedBudgetIds: error.loggingContext.affectedBudgetIds,
-        userId,
         savingsGoalId,
       },
       { cause: error },

@@ -1,7 +1,7 @@
--- Virements entre mes comptes (PUL-393): a transfer is the owner's alone, its
--- two accounts are the owner's through composite foreign keys, its amount is
--- never blank, deleting one account keeps the line for the other, and deleting
--- the user removes it.
+-- Virements entre mes comptes: a transfer is the owner's alone, its
+-- two accounts are the owner's through composite foreign keys and never the
+-- same one, its amount is never blank, deleting one account keeps the line for
+-- the other, and deleting the user removes it.
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);

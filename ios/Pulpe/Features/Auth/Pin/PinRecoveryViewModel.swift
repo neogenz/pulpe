@@ -8,14 +8,14 @@ final class PinRecoveryViewModel {
     // MARK: - Public State
 
     private(set) var step: RecoveryStep = .enterRecoveryKey
-    private(set) var digits: [Int] = []
-    private(set) var isError = false
-    private(set) var errorMessage: String?
-    private(set) var isProcessing = false
+    var digits: [Int] { entry.digits }
+    var isProcessing: Bool { entry.isSubmitting }
+    var isError: Bool { entry.isError }
+    var errorMessage: String? { entry.errorMessage }
+    var hapticError: Bool { entry.hapticError }
     private(set) var requiresReauthentication = false
     private(set) var newRecoveryKey: String?
     private(set) var hapticSuccess = false
-    private(set) var hapticError = false
     private(set) var hapticStepAdvance = false
     var showRecoverySheet = false
     var showRecoveryKeyWarning = false
@@ -31,7 +31,7 @@ final class PinRecoveryViewModel {
 
     private var recoveryKey = ""
     private var firstPin: String?
-    private var errorResetTask: Task<Void, Never>?
+    private let entry = PinDigitEntry()
     private let cryptoService: any PinCryptoKeyDerivation
     private let encryptionAPI: any PinEncryptionRecovery
     private let clientKeyManager: any PinClientKeyStorage
@@ -56,9 +56,9 @@ final class PinRecoveryViewModel {
         guard !isError || input != recoveryKeyInput else { return }
 
         if RecoveryKeyFormatter.containsInvalidCharacters(input) {
-            errorMessage = AppLocale.string("Ta clé contient des caractères invalides")
+            entry.errorMessage = AppLocale.string("Ta clé contient des caractères invalides")
         } else {
-            errorMessage = nil
+            entry.errorMessage = nil
         }
 
         let formatted = RecoveryKeyFormatter.format(input)
@@ -69,34 +69,18 @@ final class PinRecoveryViewModel {
     func submitRecoveryKey() {
         guard isRecoveryKeyValid else { return }
         step = .createPin
-        errorMessage = nil
+        entry.errorMessage = nil
         requiresReauthentication = false
     }
 
     // MARK: - PIN Input Actions
 
     func appendDigit(_ digit: Int) {
-        guard digits.count < pinLength, !isProcessing, !isError else { return }
-        digits.append(digit)
-
-        guard digits.count == pinLength else { return }
-        // Locks the numpad for the whole auto-submission, settle beat included.
-        isProcessing = true
-        Task { await autoSubmit() }
+        entry.append(digit, submit: handlePinComplete)
     }
 
     func deleteLastDigit() {
-        guard !digits.isEmpty, !isProcessing else { return }
-        digits.removeLast()
-        clearError()
-    }
-
-    /// Lets the last dot land on screen before the step swaps or the error
-    /// fires — the beat the validate button used to provide.
-    private func autoSubmit() async {
-        defer { isProcessing = false }
-        try? await Task.sleep(for: DesignTokens.Animation.pinAutoSubmitSettle)
-        await handlePinComplete()
+        entry.deleteLast()
     }
 
     func goBack() {
@@ -105,15 +89,15 @@ final class PinRecoveryViewModel {
             recoveryKeyInput = ""
             recoveryKey = ""
             step = .enterRecoveryKey
-            digits = []
+            entry.clear()
             firstPin = nil
         case .confirmPin:
             step = .createPin
-            digits = []
+            entry.clear()
         default:
             break
         }
-        clearError()
+        entry.clearError()
     }
 
     // MARK: - PIN Flow
@@ -121,27 +105,23 @@ final class PinRecoveryViewModel {
     private func handlePinComplete() async {
         switch step {
         case .createPin:
-            firstPin = pinString
+            firstPin = entry.pin
             step = .confirmPin
-            digits = []
+            entry.clear()
             hapticStepAdvance.toggle()
         case .confirmPin:
-            if pinString == firstPin {
+            if entry.pin == firstPin {
                 await executeRecovery()
             } else {
-                showError(AppLocale.string("Les codes ne correspondent pas"))
+                entry.showError(AppLocale.string("Les codes ne correspondent pas"))
             }
         default:
             break
         }
     }
 
-    private var pinString: String { digits.map(String.init).joined() }
-
     // MARK: - Recovery Execution
 
-    /// The numpad lock belongs to `autoSubmit()`, which holds it from the last
-    /// digit until this returns — nothing here touches `isProcessing`.
     private func executeRecovery() async {
         step = .processing
         requiresReauthentication = false
@@ -174,7 +154,7 @@ final class PinRecoveryViewModel {
             handleRecoveryError(error)
         } catch {
             retryFromCurrentStep()
-            showError(AppLocale.string("Une erreur est survenue, réessaie"))
+            entry.showError(AppLocale.string("Une erreur est survenue, réessaie"))
         }
     }
 
@@ -198,29 +178,29 @@ final class PinRecoveryViewModel {
         case .unauthorized, .forbidden:
             requiresReauthentication = true
             step = .confirmPin
-            digits = []
-            showError(AppLocale.string("Ta session a expiré, reconnecte-toi"))
+            entry.clear()
+            entry.showError(AppLocale.string("Ta session a expiré, reconnecte-toi"))
         case .recoveryKeyInvalid:
             resetToRecoveryKeyStep()
-            showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
+            entry.showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
         case .validationError:
             resetToRecoveryKeyStep()
-            showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
+            entry.showError(AppLocale.string("Clé de récupération invalide, vérifie que tu as bien copié la clé"))
         case .rateLimited:
             retryFromCurrentStep()
-            showError(AppLocale.string("Trop de tentatives, patiente un moment"))
+            entry.showError(AppLocale.string("Trop de tentatives, patiente un moment"))
         case .networkError:
             retryFromCurrentStep()
-            showError(AppLocale.string("Erreur de connexion, réessaie"))
+            entry.showError(AppLocale.string("Erreur de connexion, réessaie"))
         default:
             retryFromCurrentStep()
-            showError(AppLocale.string("Une erreur est survenue, réessaie"))
+            entry.showError(AppLocale.string("Une erreur est survenue, réessaie"))
         }
     }
 
     private func retryFromCurrentStep() {
         step = .confirmPin
-        digits = []
+        entry.clear()
         // Keep firstPin and recoveryKey intact — user can retry without re-entering
     }
 
@@ -228,27 +208,8 @@ final class PinRecoveryViewModel {
         recoveryKeyInput = ""
         recoveryKey = ""
         step = .enterRecoveryKey
-        digits = []
+        entry.clear()
         firstPin = nil
         requiresReauthentication = false
-    }
-
-    private func showError(_ message: String) {
-        errorMessage = message
-        isError = true
-        digits = []
-        hapticError.toggle()
-
-        errorResetTask?.cancel()
-        errorResetTask = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            clearError()
-        }
-    }
-
-    private func clearError() {
-        isError = false
-        errorMessage = nil
     }
 }

@@ -14,27 +14,15 @@ struct PulpeChipTests {
 
     @Test func init_withAllOptionalsProvided_compilesAndStoresValues() {
         let chip = PulpeChip(
-            icon: "checkmark.square",
             label: "Pointé",
             count: 3,
             style: .outlined,
-            size: .standard,
-            isDisabled: false,
             trailing: { Image(systemName: "chevron.down") }
         )
 
-        #expect(chip.icon == "checkmark.square")
         #expect(chip.label == "Pointé")
         #expect(chip.count == 3)
         #expect(chip.style == .outlined)
-        #expect(chip.size == .standard)
-        #expect(chip.isDisabled == false)
-    }
-
-    @Test func init_disabledFlag_isStored() {
-        let chip = PulpeChip(label: "Épargne", isDisabled: true)
-
-        #expect(chip.isDisabled == true)
     }
 
     @Test func init_emptyTrailing_defaultsToEmptyView() {
@@ -45,62 +33,20 @@ struct PulpeChipTests {
         #expect(chip.count == 4)
     }
 
-    // MARK: - Style equality
-
-    @Test("Style values are distinct", arguments: [
-        (PulpeChip<EmptyView>.Style.selected, PulpeChip<EmptyView>.Style.outlined),
-        (PulpeChip<EmptyView>.Style.selected, PulpeChip<EmptyView>.Style.muted),
-        (PulpeChip<EmptyView>.Style.outlined, PulpeChip<EmptyView>.Style.muted)
-    ])
-    func style_distinctValues_areNotEqual(
-        pair: (PulpeChip<EmptyView>.Style, PulpeChip<EmptyView>.Style)
-    ) {
-        #expect(pair.0 != pair.1)
-    }
-
-    @Test func style_equalValues_areEqual() {
-        #expect(PulpeChip<EmptyView>.Style.selected == .selected)
-        #expect(PulpeChip<EmptyView>.Style.outlined == .outlined)
-        #expect(PulpeChip<EmptyView>.Style.muted == .muted)
-    }
-
-    // MARK: - Size equality
-
-    @Test func size_distinctValues_areNotEqual() {
-        #expect(PulpeChip<EmptyView>.Size.standard != PulpeChip<EmptyView>.Size.prominent)
-    }
-
-    @Test func size_equalValues_areEqual() {
-        #expect(PulpeChip<EmptyView>.Size.standard == .standard)
-        #expect(PulpeChip<EmptyView>.Size.prominent == .prominent)
-    }
-
     // MARK: - Body construction
 
-    @Test func body_constructsForAllStyleSizeCombinations() {
-        let combos: [(PulpeChip<EmptyView>.Style, PulpeChip<EmptyView>.Size)] = [
-            (.selected, .standard),
-            (.selected, .prominent),
-            (.outlined, .standard),
-            (.outlined, .prominent),
-            (.muted, .standard),
-            (.muted, .prominent)
+    @Test func body_constructsForEveryStyle() {
+        let styles: [PulpeChip<EmptyView>.Style] = [
+            .selected, .outlined, .tinted(surface: .accentWash, foreground: .accentInk)
         ]
-
-        for (style, size) in combos {
-            let chip = PulpeChip(
-                label: "Test",
-                style: style,
-                size: size
-            )
+        for style in styles {
             // Body access type-checks → the SwiftUI graph compiles for every variant.
-            _ = chip.body
+            _ = PulpeChip(label: "Test", style: style).body
         }
     }
 
     @Test func body_withTrailingContent_compiles() {
         let chip = PulpeChip(
-            icon: "list.bullet",
             label: "Tout voir",
             count: 12,
             style: .outlined,

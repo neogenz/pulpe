@@ -1,8 +1,7 @@
 name: iOS Distribution
 
 # L'identité complète de l'intention, lisible dans la liste des runs sans
-# ouvrir les logs. Doit rester en lockstep avec releaseIdentity() dans
-# .github/scripts/resolve-release-state.mjs.
+# ouvrir les logs.
 run-name: "📲 iOS ${{ inputs.channel }} v${{ inputs.marketing_version }} (${{ inputs.build_number }}) ${{ inputs.source_sha }}"
 
 on:
@@ -63,6 +62,7 @@ jobs:
       ASC_CLI_VERSION: "6.5.3"
       ASC_BYPASS_KEYCHAIN: "true"
       ASC_STRICT_AUTH: "true"
+      ASC_APP_ID: "6758464920"
       ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -70,6 +70,13 @@ jobs:
       EXPECTED_MARKETING_VERSION: ${{ inputs.marketing_version }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       CHANNEL: ${{ inputs.channel }}
+      # Inline because the job checks out source_sha: an older commit has no such script.
+      BUILD_STATE: >-
+        [.data[] | select(.attributes.version == env.BUILD_NUMBER) | .attributes]
+        | if length == 0 then "not_found"
+        elif length > 1 or .[0].expired != false then "invalid"
+        else { PROCESSING: "processing", VALID: "valid" }[.[0].processingState] // "invalid"
+        end
 
     steps:
       - name: Checkout immutable source
@@ -84,19 +91,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Internal uses the existing exact staging proof; release uses the caller DAG.
-          proof_branch="main"
           case "$CHANNEL" in
-            internal)
-              expected_branch="main"
-              scheme="PulpeProd"
-              configuration="Prod"
-              ;;
-            release)
-              expected_branch="production"
-              scheme="PulpeProd"
-              configuration="Prod"
-              ;;
+            internal) expected_branch="main" ;;
+            release) expected_branch="production" ;;
             *)
               echo "::error::Unsupported distribution channel: $CHANNEL"
               exit 1
@@ -143,7 +140,7 @@ jobs:
             git fetch origin "refs/tags/v$product_version:refs/tags/v$product_version"
             test "$(git cat-file -t "refs/tags/v$product_version")" = tag
             test "$(git rev-parse "refs/tags/v$product_version^{commit}")" = "$SOURCE_SHA"
-            node ../.github/scripts/validate-app-store-release.mjs --file app-store-release.json --product-version "$product_version" --marketing-version "$EXPECTED_MARKETING_VERSION" --build-number "$BUILD_NUMBER" >/dev/null
+            node ../.github/scripts/validate-app-store-release.mjs --file app-store-release.json --product-version "$product_version" --marketing-version "$EXPECTED_MARKETING_VERSION" --build-number "$BUILD_NUMBER"
           else
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
             test "$GITHUB_REF" = refs/heads/main
@@ -170,42 +167,23 @@ jobs:
             exit 1
           fi
 
-          {
-            echo "branch=$expected_branch"
-            echo "proof_branch=$proof_branch"
-            echo "scheme=$scheme"
-            echo "configuration=$configuration"
-            echo "marketing_version=$actual_marketing_version"
-            echo "provenance_channel=$CHANNEL"
-            echo "provenance_branch=$GITHUB_REF_NAME"
-          } >> "$GITHUB_OUTPUT"
+          echo "branch=$expected_branch" >> "$GITHUB_OUTPUT"
 
-      - name: Require immutable deployment proof for source SHA
+      # A release is called by the staging run itself; an internal build must find it.
+      - name: Require a staging proof of the source SHA from the last 14 days
         if: inputs.channel == 'internal'
         env:
           GH_TOKEN: ${{ github.token }}
-          PROOF_BRANCH: ${{ steps.release.outputs.proof_branch }}
         run: |
           set -euo pipefail
-          proof_workflow=staging-proof.yml
-          proof_event=push
-          proof_job="✅ Staging Ready (shadow)"
-          proof_artifact="staging-proof-{sha}-run-{run_id}-attempt-{attempt}"
-          node ../.github/scripts/resolve-workflow-proof.mjs \
-            --workflow "$proof_workflow" \
-            --event "$proof_event" \
-            --branch "$PROOF_BRANCH" \
-            --sha "$SOURCE_SHA" \
-            --job "$proof_job" \
-            --artifact-template "$proof_artifact" \
-            >/dev/null
-
-      - name: Setup Ruby
-        # The App Store status queries below run .github/scripts/app-store-build-status.rb,
-        # which needs a Ruby the runner image does not promise. With no `ruby-version` given the
-        # action reads .ruby-version at the repo root — `defaults.run.working-directory`
-        # only applies to `run:` steps, so this step still resolves from there.
-        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+          proof=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow staging-proof.yml \
+            --branch main --event push --commit "$SOURCE_SHA" --status success \
+            --created ">=$(date -u -v-14d +%Y-%m-%dT%H:%M:%SZ)" \
+            --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$proof" ]; then
+            echo "::error::No successful staging proof of $SOURCE_SHA in the last 14 days"
+            exit 1
+          fi
 
       - name: Prepare App Store status credential
         env:
@@ -222,7 +200,6 @@ jobs:
           # The asc CLI only reads its own variable name; without it every asc call fails with missing authentication.
           echo "ASC_PRIVATE_KEY_PATH=$asc_key_path" >> "$GITHUB_ENV"
       - name: Install verified App Store Connect CLI
-        if: github.event_name == 'push'
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -251,13 +228,12 @@ jobs:
         id: asc
         run: |
           set -euo pipefail
-          state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+          state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
           if [ "$CHANNEL" = release ] && [ "$state" != not_found ]; then
             echo "::error::Exact release build already exists; inspect remote state, never upload or submit again automatically"
             exit 1
           fi
           echo "state=$state" >> "$GITHUB_OUTPUT"
-          echo "ASC_INITIAL_STATE=$state" >> "$GITHUB_ENV"
           if [ "$state" = invalid ]; then
             echo "::error::App Store Connect reports this exact build as invalid"
             exit 1
@@ -266,7 +242,13 @@ jobs:
         if: steps.asc.outputs.state == 'not_found'
         run: |
           set -euo pipefail
-          state=$(ruby ../.github/scripts/app-store-build-status.rb --marketing-version-status app.pulpe.ios "$EXPECTED_MARKETING_VERSION")
+          state=$(asc versions list --platform IOS --paginate | jq -er '
+            def numeric: split(".") | map(tonumber) + [0, 0] | .[:3];
+            (env.EXPECTED_MARKETING_VERSION | numeric) as $target
+            | [.data[].attributes | .numeric = (.versionString | numeric)]
+            | if any(.[]; .numeric >= $target and (.appStoreState == "READY_FOR_SALE" or .appVersionState == "READY_FOR_DISTRIBUTION")) then "closed"
+              elif all(.[] | select(.numeric == $target); .appStoreState == .appVersionState and (.appStoreState | IN("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED"))) then "open"
+              else "invalid" end')
           case "$state" in
             open) ;;
             closed)
@@ -282,8 +264,8 @@ jobs:
         if: steps.asc.outputs.state == 'not_found'
         run: |
           set -euo pipefail
-          expected_build=$(ruby ../.github/scripts/app-store-build-status.rb --next-build-number app.pulpe.ios "$EXPECTED_MARKETING_VERSION")
-          if [ "$expected_build" = invalid ]; then
+          if ! expected_build=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate \
+            | jq -er '[.data[].attributes.version | tonumber] | if length == (unique | length) then (max // 0) + 1 else empty end'); then
             echo "::error::App Store Connect returned invalid build data for marketing version $EXPECTED_MARKETING_VERSION"
             exit 1
           fi
@@ -295,22 +277,21 @@ jobs:
         if: steps.asc.outputs.state != 'not_found'
         env:
           GH_TOKEN: ${{ github.token }}
-          PROVENANCE_CHANNEL: ${{ steps.release.outputs.provenance_channel }}
-          PROVENANCE_BRANCH: ${{ steps.release.outputs.provenance_branch }}
         run: |
           node ../.github/scripts/resolve-ios-distribution-intent.mjs \
             --sha "$SOURCE_SHA" \
             --marketing-version "$EXPECTED_MARKETING_VERSION" \
             --build-number "$BUILD_NUMBER" \
-            --channel "$PROVENANCE_CHANNEL" \
-            --automation-branch "$PROVENANCE_BRANCH" \
+            --channel "$CHANNEL" \
+            --automation-branch "$GITHUB_REF_NAME" \
             >/dev/null
       - name: Poll App Store build processing
         if: steps.asc.outputs.state == 'processing'
         run: |
+          set -euo pipefail
           for _ in {1..30}; do
             sleep 60
-            state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+            state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
             [ "$state" = valid ] && exit 0
             [ "$state" = processing ] || { echo "::error::App Store build became $state"; exit 1; }
           done
@@ -464,8 +445,8 @@ jobs:
           archive_path="$RUNNER_TEMP/Pulpe.xcarchive"
           xcodebuild archive \
             -project Pulpe.xcodeproj \
-            -scheme "${{ steps.release.outputs.scheme }}" \
-            -configuration "${{ steps.release.outputs.configuration }}" \
+            -scheme PulpeProd \
+            -configuration Prod \
             -destination 'generic/platform=iOS' \
             -archivePath "$archive_path" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
@@ -584,35 +565,10 @@ jobs:
           set -euo pipefail
           upload_options="$RUNNER_TEMP/UploadOptions.plist"
           upload_path="$RUNNER_TEMP/upload"
-          cat > "$upload_options" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>destination</key>
-            <string>upload</string>
-            <key>manageAppVersionAndBuildNumber</key>
-            <false/>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>app.pulpe.ios</key>
-              <string>Pulpe App Store CI</string>
-              <key>app.pulpe.ios.widget</key>
-              <string>Pulpe Widget App Store CI</string>
-            </dict>
-            <key>signingCertificate</key>
-            <string>Apple Distribution</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>uploadSymbols</key>
-            <true/>
-          </dict>
-          </plist>
-          PLIST
+          cp "$RUNNER_TEMP/ExportOptions.plist" "$upload_options"
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' "$upload_options"
+          plutil -lint "$upload_options"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :destination' "$upload_options")" = upload
 
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE_PATH" \
@@ -625,23 +581,15 @@ jobs:
       - name: Poll uploaded App Store build
         if: steps.asc.outputs.state == 'not_found'
         run: |
+          set -euo pipefail
           for _ in {1..30}; do
             sleep 60
-            state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+            state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
             [ "$state" = valid ] && exit 0
             [ "$state" = processing ] || [ "$state" = not_found ] || { echo "::error::Uploaded App Store build is $state"; exit 1; }
           done
           echo "::error::Uploaded App Store build processing timed out"
           exit 1
-      - name: Create iOS distribution proof
-        run: |
-          python3 -c 'import json,os; json.dump({"repository":os.environ["GITHUB_REPOSITORY"],"source_sha":os.environ["SOURCE_SHA"],"marketing_version":os.environ["EXPECTED_MARKETING_VERSION"],"build_number":os.environ["BUILD_NUMBER"],"channel":os.environ["CHANNEL"],"state":"valid","uploaded":os.environ["ASC_INITIAL_STATE"]=="not_found","run_id":int(os.environ["GITHUB_RUN_ID"]),"run_attempt":int(os.environ["GITHUB_RUN_ATTEMPT"])},open(os.environ["RUNNER_TEMP"]+"/ios-distribution-proof.json","w"))'
-      - name: Upload iOS distribution proof
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-distribution-proof-${{ inputs.marketing_version }}-${{ inputs.build_number }}-${{ inputs.source_sha }}
-          path: ${{ runner.temp }}/ios-distribution-proof.json
-          retention-days: 30
       - name: Create PostHog release
         if: github.event_name == 'push'
         continue-on-error: true
@@ -689,15 +637,14 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$SOURCE_SHA"
-          build_id=$(ruby ../.github/scripts/app-store-build-status.rb --build-id app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+          build_id=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate \
+            | jq -er "if ($BUILD_STATE) == \"valid\" then .data[] | select(.attributes.version == env.BUILD_NUMBER).id else empty end")
           test -n "$build_id"
           node ../.github/scripts/submit-app-store.mjs "$build_id"
 
       - name: Distribution summary
         env:
           DISTRIBUTION_BRANCH: ${{ steps.release.outputs.branch }}
-          DISTRIBUTION_MARKETING_VERSION: ${{ steps.release.outputs.marketing_version }}
-          DISTRIBUTION_SCHEME: ${{ steps.release.outputs.scheme }}
         run: |
           {
             echo "### iOS distribution valid"
@@ -705,9 +652,9 @@ jobs:
             echo "- Channel: \`$CHANNEL\`"
             echo "- Source: \`$SOURCE_SHA\`"
             echo "- Branch: \`$DISTRIBUTION_BRANCH\`"
-            echo "- Marketing version: \`$DISTRIBUTION_MARKETING_VERSION\`"
+            echo "- Marketing version: \`$EXPECTED_MARKETING_VERSION\`"
             echo "- Build: \`$BUILD_NUMBER\`"
-            echo "- Scheme: \`$DISTRIBUTION_SCHEME\`"
+            echo "- Scheme: \`PulpeProd\`"
             echo ""
             echo "App Store Connect processing is verified here; App Store submission is verified for release; internal TestFlight group assignment remains separate."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -740,11 +687,8 @@ jobs:
             "$RUNNER_TEMP/pulpe-widget-app-store.mobileprovision" \
             "$RUNNER_TEMP/pulpe-app-store.plist" \
             "$RUNNER_TEMP/pulpe-widget-app-store.plist" \
-            "$RUNNER_TEMP/ci-workflow-runs.json" \
-            "$RUNNER_TEMP/ci-workflow-jobs.json" \
             "$RUNNER_TEMP/original-keychains.txt" \
             "$RUNNER_TEMP/ios-distribution-intent.json" \
-            "$RUNNER_TEMP/ios-distribution-proof.json" \
             "$RUNNER_TEMP/asc"
           rm -rf \
             "$RUNNER_TEMP/Pulpe.xcarchive" \

@@ -2,6 +2,8 @@ import { render } from "@testing-library/react-native";
 import type { Transaction } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
+import { movement } from "@/core/testing/movement";
+
 import { TransactionRow } from "./transaction-row";
 
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -13,20 +15,8 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 
 const NOW = new Date(2026, 10, 7, 12);
-function movementOn(date: string): Transaction {
-  return {
-    id: "coffee",
-    budgetId: "budget-1",
-    budgetLineId: null,
-    name: "Café Lomi",
-    amount: 6.5,
-    kind: "expense",
-    transactionDate: date,
-    checkedAt: null,
-    createdAt: date,
-    updatedAt: date,
-  } as Transaction;
-}
+const movementOn = (transactionDate: string) =>
+  movement({ name: "Café Lomi", amount: 6.5, transactionDate });
 
 const today = movementOn("2026-11-07T00:00:00.000Z");
 

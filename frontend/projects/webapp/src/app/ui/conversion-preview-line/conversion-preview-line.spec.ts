@@ -1,10 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { LOCALE_ID } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
-
-import { setTestInput } from '@app/testing/signal-test-utils';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import {
   ConversionPreviewLine,
@@ -13,37 +9,31 @@ import {
 
 describe('ConversionPreviewLine', () => {
   let fixture: ComponentFixture<ConversionPreviewLine>;
-  let component: ConversionPreviewLine;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ConversionPreviewLine],
-      providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'fr-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'fr-CH' }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ConversionPreviewLine);
-    component = fixture.componentInstance;
   });
 
   const render = (inputs: {
     amount?: number | null;
-    inputCurrency?: 'CHF' | 'EUR' | null;
     displayCurrency?: 'CHF' | 'EUR';
     rate?: number | null;
     cachedDate?: string | null;
     status?: ConversionPreviewStatus;
   }): HTMLElement | null => {
-    setTestInput(component.amount, inputs.amount ?? null);
-    setTestInput(component.inputCurrency, inputs.inputCurrency ?? null);
-    setTestInput(component.displayCurrency, inputs.displayCurrency ?? 'EUR');
-    setTestInput(component.rate, inputs.rate ?? null);
-    setTestInput(component.cachedDate, inputs.cachedDate ?? null);
-    setTestInput(component.status, inputs.status ?? 'hidden');
+    fixture.componentRef.setInput('amount', inputs.amount ?? null);
+    fixture.componentRef.setInput(
+      'displayCurrency',
+      inputs.displayCurrency ?? 'EUR',
+    );
+    fixture.componentRef.setInput('rate', inputs.rate ?? null);
+    fixture.componentRef.setInput('cachedDate', inputs.cachedDate ?? null);
+    fixture.componentRef.setInput('status', inputs.status ?? 'hidden');
     TestBed.flushEffects();
     fixture.detectChanges();
     return fixture.nativeElement.querySelector(
@@ -160,20 +150,15 @@ describe('ConversionPreviewLine fallback date locale', () => {
   it('formats the cached date from the interface locale, not the currency', async () => {
     await TestBed.configureTestingModule({
       imports: [ConversionPreviewLine],
-      providers: [
-        provideZonelessChangeDetection(),
-        provideAnimationsAsync(),
-        ...provideTranslocoForTest(),
-        { provide: LOCALE_ID, useValue: 'de-CH' },
-      ],
+      providers: [{ provide: LOCALE_ID, useValue: 'de-CH' }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(ConversionPreviewLine);
-    setTestInput(fixture.componentInstance.amount, 108);
-    setTestInput(fixture.componentInstance.rate, 1.08);
-    setTestInput(fixture.componentInstance.cachedDate, '2026-04-22');
-    setTestInput(fixture.componentInstance.displayCurrency, 'EUR');
-    setTestInput(fixture.componentInstance.status, 'fallback');
+    fixture.componentRef.setInput('amount', 108);
+    fixture.componentRef.setInput('rate', 1.08);
+    fixture.componentRef.setInput('cachedDate', '2026-04-22');
+    fixture.componentRef.setInput('displayCurrency', 'EUR');
+    fixture.componentRef.setInput('status', 'fallback');
     TestBed.flushEffects();
     fixture.detectChanges();
 

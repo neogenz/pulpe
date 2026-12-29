@@ -1,65 +1,72 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  PrecomputedBudgetRecalculationPort,
-  EndingBalanceResult,
-} from '../domain/ports/budget-recalculation.port';
-import type { BudgetAvailablePreviewPort } from '../domain/ports/budget-available-preview.port';
-import {
-  calculateEndingBalanceFromMetrics,
-  calculateRolloverFromBudgets,
-} from '../domain/budget.formulas';
+import { waitForAll } from '@common/utils/wait-for-all';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { EndingBalanceResult } from '../domain/budget.entity';
+
+/** Recalculation split in two, for a write that must not fail halfway. */
+export type PrecomputedBudgetRecalculation = Pick<
+  RecalculateBudgetBalancesUseCase,
+  'computeEndingBalances' | 'persistEndingBalances'
+>;
 
 @Injectable()
-export class RecalculateBudgetBalancesUseCase
-  implements PrecomputedBudgetRecalculationPort, BudgetAvailablePreviewPort
-{
+export class RecalculateBudgetBalancesUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(RecalculateBudgetBalancesUseCase.name)
+    private readonly repo: SupabaseBudgetRepository,
+    @InjectPinoLogger(RecalculateBudgetBalancesUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
-  async recalculate(budgetId: string): Promise<void> {
-    const endingBalance = await this.#calculateOrKeep(budgetId);
-    if (endingBalance === null) return;
-
-    await this.repo.persistEndingBalance(budgetId, endingBalance);
-
-    this.logger.info(
-      { budgetId, operation: 'balance.recalculated' },
-      'Ending balance recalculated and persisted',
-    );
+  /** Stores the `ending_balance` of these months and returns what was stored. */
+  async recalculate(
+    budgetIds: readonly string[],
+  ): Promise<EndingBalanceResult[]> {
+    const endingBalances = await this.computeEndingBalances(budgetIds);
+    await this.persistEndingBalances(endingBalances);
+    return endingBalances;
   }
 
+  /**
+   * The `ending_balance` of each budget once `sideAccounts` apply (the stored
+   * accounts by default), written nowhere, so a failure leaves nothing behind.
+   * A budget holding an undecryptable amount (e.g. a legacy cross-DEK row) is
+   * left out and keeps its stored balance: one bad row neither stores a wrong
+   * total nor fails the caller.
+   */
   async computeEndingBalances(
     budgetIds: readonly string[],
-    sideAccounts: readonly NamedSideAccount[],
+    sideAccounts?: readonly NamedSideAccount[],
   ): Promise<EndingBalanceResult[]> {
-    const results = await Promise.all(
-      budgetIds.map(async (budgetId) => ({
-        budgetId,
-        endingBalance: await this.#calculateOrKeep(budgetId, sideAccounts),
-      })),
+    const movements = await this.repo.fetchMonthMovements(
+      { ids: budgetIds },
+      sideAccounts,
     );
-    return results.filter(
-      (result): result is EndingBalanceResult => result.endingBalance !== null,
-    );
+    return [...movements].flatMap(([budgetId, month]) => {
+      if (month.hasUnreadableAmount) {
+        this.logger.warn(
+          { budgetId, operation: 'balance.recalc.skipped_undecryptable' },
+          'Skipped ending balance recalculation: an amount could not be decrypted — last balance preserved',
+        );
+        return [];
+      }
+      const { endingBalance } = BudgetFormulas.calculateAllMetrics(
+        month.budgetLines,
+        month.transactions,
+      );
+      return [{ budgetId, endingBalance }];
+    });
   }
 
   async persistEndingBalances(
     results: readonly EndingBalanceResult[],
   ): Promise<void> {
-    await Promise.all(
+    if (results.length === 0) return;
+    // Every write ends before a failure is thrown, so a rollback never races one.
+    await waitForAll(
       results.map(({ budgetId, endingBalance }) =>
         this.repo.persistEndingBalance(budgetId, endingBalance),
       ),
@@ -74,103 +81,49 @@ export class RecalculateBudgetBalancesUseCase
     );
   }
 
-  /** `null` when an amount cannot be decrypted: the stored balance is kept. */
-  async #calculateOrKeep(
-    budgetId: string,
-    sideAccounts?: readonly NamedSideAccount[],
-  ): Promise<number | null> {
-    try {
-      const { budgetLines, transactions } =
-        await this.repo.fetchBudgetDataForRecalc(budgetId, sideAccounts);
-      return calculateEndingBalanceFromMetrics(budgetLines, transactions);
-    } catch (error) {
-      // An undecryptable amount (e.g. a legacy cross-DEK row) is skipped and logged instead of failing the caller, so one bad row neither persists a wrong balance nor blocks every recalculation or preview of this budget.
-      if (this.#isDecryptFailure(error)) {
-        this.logger.warn(
-          { budgetId, operation: 'balance.recalc.skipped_undecryptable' },
-          'Skipped ending balance recalculation: an amount could not be decrypted — last balance preserved',
-        );
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  #isDecryptFailure(error: unknown): boolean {
-    return (
-      error instanceof BusinessException &&
-      error.code === ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED.code
-    );
-  }
-
+  /**
+   * « Disponible à dépenser » of `month`/`year` as stored now and once
+   * `sideAccounts` apply: the `ending_balance` of every budget of `budgetIds`
+   * and of that month is recomputed with them, the others stay as stored.
+   * Nothing is written. `null` without a budget that month.
+   */
   async previewAvailable(input: {
-    userId: string;
     month: number;
     year: number;
-    payDayOfMonth: number;
     budgetIds: readonly string[];
     sideAccounts: readonly NamedSideAccount[];
   }): Promise<{ before: number; after: number } | null> {
-    const budgets = await this.repo.fetchAllBudgetsForRollover(input.userId);
+    const budgets = await this.repo.fetchBudgets();
     const current = budgets.find(
       (budget) => budget.month === input.month && budget.year === input.year,
     );
     if (!current) return null;
 
     const availableWith = async (
-      recomputed: ReadonlySet<string>,
+      budgetIds: string[],
       sideAccounts?: readonly NamedSideAccount[],
     ) => {
-      const rows = await Promise.all(
-        budgets.map(async (budget) => ({
-          id: budget.id,
-          month: budget.month,
-          year: budget.year,
-          endingBalance: recomputed.has(budget.id)
-            ? ((await this.#calculateOrKeep(budget.id, sideAccounts)) ??
-              budget.endingBalance)
-            : budget.endingBalance,
-        })),
+      const recomputed = new Map(
+        (await this.computeEndingBalances(budgetIds, sideAccounts)).map(
+          ({ budgetId, endingBalance }) => [budgetId, endingBalance],
+        ),
       );
       return BudgetFormulas.calculateRollover(
-        rows,
+        budgets.map((budget) => ({
+          ...budget,
+          endingBalance: recomputed.get(budget.id) ?? budget.endingBalance,
+        })),
         current.id,
-        input.payDayOfMonth,
       ).availableToSpend;
     };
 
     const [before, after] = await Promise.all([
-      availableWith(new Set([current.id])),
+      availableWith([current.id]),
       availableWith(
-        new Set([...input.budgetIds, current.id]),
+        [...new Set([...input.budgetIds, current.id])],
         input.sideAccounts,
       ),
     ]);
     return { before, after };
-  }
-
-  async getRollover(
-    budgetId: string,
-    payDayOfMonth: number,
-  ): Promise<{ rollover: number; previousBudgetId: string | null }> {
-    const userId = await this.repo.fetchBudgetUserId(budgetId);
-    const allBudgets = await this.repo.fetchAllBudgetsForRollover(userId);
-
-    if (!allBudgets.length) {
-      return { rollover: 0, previousBudgetId: null };
-    }
-
-    const budgetsForFormula = allBudgets.map((b) => ({
-      id: b.id,
-      month: b.month,
-      year: b.year,
-      endingBalance: b.endingBalance ?? 0,
-    }));
-
-    return calculateRolloverFromBudgets(
-      budgetsForFormula,
-      budgetId,
-      payDayOfMonth,
-    );
   }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// PUL-306 — whether the account has recorded anything yet, asked of the server so another
+/// Whether the account has recorded anything yet, asked of the server so another
 /// device's entries count. Every create surface reports here, which is what lets
 /// `first_transaction_created` mark the account's first entry whichever screen recorded it.
 @Observable @MainActor

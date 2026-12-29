@@ -1,19 +1,12 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import { V2_COLORS, FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
+import { setLocale } from "@/core/i18n/locale-store";
+import { V2_COLORS, FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { MonthSplit, monthGauge } from "./month-split";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({
-    locale: "fr",
-    t: (key: string, options?: Record<string, unknown>) =>
-      jest
-        .requireActual("@/core/i18n/i18n")
-        .translateForLocale("fr", key, options),
-  }),
-}));
+beforeAll(() => setLocale("fr"));
 
 // The two months of the boards: 6’540 of income, 79 % then 101 % of it committed.
 const NORMAL = { expenses: 4094.8, savings: 1088, available: 1357.2 };
@@ -51,7 +44,7 @@ async function renderSplit(
   expensesLabel?: string,
 ) {
   return render(
-    <PaperProvider>
+    <PaperProvider theme={pulpeLightTheme}>
       <MonthSplit {...parts} currency="CHF" expensesLabel={expensesLabel} />
     </PaperProvider>,
   );
@@ -125,12 +118,12 @@ describe("MonthSplit", () => {
       props: { style: Record<string, unknown> };
     }[];
     expect(ink.props.style).toMatchObject({
-      backgroundColor: HERO_COLORS.light.ink,
+      backgroundColor: pulpeLightTheme.colors.onSurface,
       width: expect.stringMatching(/^79\.2/),
     });
     expect(joint.props.style).toMatchObject({
       width: 2,
-      backgroundColor: HERO_COLORS.light.surfaceTop,
+      backgroundColor: pulpeLightTheme.colors.background,
     });
   });
 

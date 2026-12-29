@@ -1,4 +1,4 @@
 export * from './budget-api';
-export * from './budget-calculator';
 export * from './budget-line-consumption';
-export * from './budget-sections';
+export * from './budget-month';
+export * from './budget-resources';

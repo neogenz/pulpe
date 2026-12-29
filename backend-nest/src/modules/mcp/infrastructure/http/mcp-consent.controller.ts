@@ -8,10 +8,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type {
-  McpConsentDetailsResponse,
-  McpConsentRedirectResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import {
@@ -19,7 +15,6 @@ import {
   User,
 } from '@common/decorators/user.decorator';
 import { ApproveConnectionUseCase } from '../../application/approve-connection.use-case';
-import { DenyConnectionUseCase } from '../../application/deny-connection.use-case';
 import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
@@ -44,7 +39,6 @@ export class McpConsentController {
     @Inject(OAUTH_AUTHORIZATION_PORT)
     private readonly authorizations: OAuthAuthorizationPort,
     private readonly approveConnection: ApproveConnectionUseCase,
-    private readonly denyConnection: DenyConnectionUseCase,
   ) {}
 
   @SkipClientKey()
@@ -54,13 +48,10 @@ export class McpConsentController {
   })
   @ApiResponse({ status: 200, type: McpConsentDetailsResponseDto })
   async getDetails(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
-  ): Promise<McpConsentDetailsResponse> {
-    const { clientName, redirectHost } = await this.authorizations.getDetails(
-      authorizationId,
-      user.accessToken,
-    );
+  ): Promise<McpConsentDetailsResponseDto> {
+    const { clientName, redirectHost } =
+      await this.authorizations.getDetails(authorizationId);
     return { clientName, redirectHost };
   }
 
@@ -71,17 +62,14 @@ export class McpConsentController {
     @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
     @Body() body: McpConsentApproveRequestDto,
-  ): Promise<McpConsentRedirectResponse> {
-    try {
-      const redirectUrl = await this.approveConnection.execute({
+  ): Promise<McpConsentRedirectResponseDto> {
+    return {
+      redirectUrl: await this.approveConnection.execute(
         authorizationId,
-        mode: body.mode,
+        body.mode,
         user,
-      });
-      return { redirectUrl };
-    } finally {
-      user.clientKey.fill(0);
-    }
+      ),
+    };
   }
 
   @SkipClientKey()
@@ -89,14 +77,10 @@ export class McpConsentController {
   @ApiOperation({ summary: 'Refuse the request; nothing is stored' })
   @ApiResponse({ status: 201, type: McpConsentRedirectResponseDto })
   async deny(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
-  ): Promise<McpConsentRedirectResponse> {
+  ): Promise<McpConsentRedirectResponseDto> {
     return {
-      redirectUrl: await this.denyConnection.execute(
-        authorizationId,
-        user.accessToken,
-      ),
+      redirectUrl: await this.authorizations.deny(authorizationId),
     };
   }
 }

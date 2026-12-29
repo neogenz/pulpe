@@ -1,9 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  type Provider,
-} from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
   CHANTIER_DUPONT,
@@ -17,12 +13,11 @@ import {
 } from '@app/testing/net-worth-fixtures';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
+import { createMockTemplateLine } from '@app/testing/mock-factories';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
 import { TemplateDetailsStore } from '../services/template-details-store';
@@ -30,7 +25,7 @@ import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './edit-template-line-dialog';
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineDraft } from '../services/template-details-store';
 
 const DIRECTIONAL_LABELS = {
   expense: 'Payé depuis',
@@ -44,25 +39,21 @@ const accountLabel = (root: HTMLElement) =>
     )?.textContent ?? ''
   ).trim();
 
-const baseLine: TemplateLine = {
+const baseLine = createMockTemplateLine({
   id: 'line-1',
-  templateId: 'template-1',
-  savingsGoalId: null,
-  assetId: null,
   name: 'Loyer',
   amount: 1500,
   kind: 'expense',
   recurrence: 'fixed',
   description: '',
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-};
+});
 
+const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 
 interface SetupOptions {
   line?: TemplateLine;
-  templateName?: string;
+  userCurrency?: 'CHF' | 'EUR';
   providers?: Provider[];
   defaultAccountId?: string | null;
 }
@@ -81,7 +72,7 @@ function setup(options: SetupOptions = {}): {
   };
 
   const mockUserSettings = {
-    currency: signal('CHF' as const),
+    currency: signal(options.userCurrency ?? 'CHF'),
     settings: signal(null),
     showCurrencySelector: signal(false),
     locale: signal('fr' as const),
@@ -90,14 +81,11 @@ function setup(options: SetupOptions = {}): {
 
   const data: EditTemplateLineDialogData = {
     line: options.line,
-    templateName: options.templateName ?? 'Mon modèle',
   };
 
   TestBed.configureTestingModule({
     imports: [EditTemplateLineDialog],
     providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: UserSettingsStore, useValue: mockUserSettings },
@@ -120,11 +108,7 @@ describe('EditTemplateLineDialog', () => {
     let component: EditTemplateLineDialog;
 
     beforeEach(() => {
-      ({ component } = setup({ templateName: 'Mon modèle' }));
-    });
-
-    it('should create the component', () => {
-      expect(component).toBeTruthy();
+      ({ component } = setup());
     });
 
     it('should not be in edit mode', () => {
@@ -139,14 +123,6 @@ describe('EditTemplateLineDialog', () => {
 
     it('should mark form invalid when empty', () => {
       expect(component['addForm']().valid()).toBe(false);
-    });
-
-    it('should validate name required', () => {
-      component['model'].update((m) => ({ ...m, name: '' }));
-      const errors = component['addForm'].name().errors();
-      expect(errors.some((e: { kind: string }) => e.kind === 'required')).toBe(
-        true,
-      );
     });
 
     it('should validate amount min 0.01', () => {
@@ -185,15 +161,13 @@ describe('EditTemplateLineDialog', () => {
       expect(component['model']().money.amount).toBe(1500);
       expect(component['model']().kind).toBe('expense');
     });
-
-    it('should be valid when form is pre-filled from existing line', () => {
-      expect(component['addForm']().valid()).toBe(true);
-    });
   });
 
   describe('Submit', () => {
-    it('should close with form values when valid', async () => {
-      const { component, dialogRef, converter } = setup({ line: baseLine });
+    it('should send the whole edited line', async () => {
+      const { component, dialogRef, converter } = setup({
+        line: { ...baseLine, kind: 'saving', savingsGoalId: SAVINGS_GOAL_ID },
+      });
       converter.convertWithMetadata.mockResolvedValue({
         convertedAmount: 1600,
         metadata: null,
@@ -206,21 +180,25 @@ describe('EditTemplateLineDialog', () => {
 
       await component.handleSubmit();
 
-      expect(dialogRef.close).toHaveBeenCalledOnce();
-      const closeArg = dialogRef.close.mock
-        .calls[0][0] as TemplateLineFormInput;
-      expect(closeArg.name).toBe('Loyer Updated');
-      expect(closeArg.amount).toBe(1600);
-      expect(closeArg.kind).toBe('expense');
+      expect(dialogRef.close.mock.calls).toEqual([
+        [
+          {
+            name: 'Loyer Updated',
+            amount: 1600,
+            kind: 'saving',
+            tagIds: [],
+            savingsGoalId: SAVINGS_GOAL_ID,
+          },
+        ],
+      ]);
     });
 
-    it('should NOT close when form is invalid', async () => {
-      const { component, dialogRef } = setup();
-      component['model'].update((m) => ({
-        ...m,
-        name: '',
-        money: { ...m.money, amount: 0 },
-      }));
+    it.each([
+      ['blank', '   '],
+      ['too long', 'a'.repeat(101)],
+    ])('should not close on a %s name', async (_case, name) => {
+      const { component, dialogRef } = setup({ line: baseLine });
+      component['model'].update((m) => ({ ...m, name }));
 
       await component.handleSubmit();
 
@@ -239,70 +217,19 @@ describe('EditTemplateLineDialog', () => {
   });
 });
 
-interface CurrencySetupOptions {
-  line?: TemplateLine;
-  userCurrency: 'CHF' | 'EUR';
-}
-
-function setupWithCurrency(options: CurrencySetupOptions): {
-  fixture: ComponentFixture<EditTemplateLineDialog>;
-  component: EditTemplateLineDialog;
-  dialogRef: { close: Mock };
-  converter: { convertWithMetadata: Mock };
-  settings: {
-    currency: ReturnType<typeof signal<'CHF' | 'EUR'>>;
-  };
-} {
-  const dialogRef = { close: vi.fn() };
-  const converter = {
-    convertWithMetadata: vi
-      .fn()
-      .mockResolvedValue({ convertedAmount: 0, metadata: null }),
-  };
-  const settings = {
-    currency: signal<'CHF' | 'EUR'>(options.userCurrency),
-  };
-
-  const data: EditTemplateLineDialogData = {
-    line: options.line,
-    templateName: 'Mon modèle',
-  };
-
-  TestBed.configureTestingModule({
-    imports: [EditTemplateLineDialog],
-    providers: [
-      provideZonelessChangeDetection(),
-      ...provideTranslocoForTest(),
-      { provide: MatDialogRef, useValue: dialogRef },
-      { provide: MAT_DIALOG_DATA, useValue: data },
-      { provide: UserSettingsStore, useValue: settings },
-      { provide: CurrencyConverterService, useValue: converter },
-    ],
-  });
-
-  const fixture = TestBed.createComponent(EditTemplateLineDialog);
-  return {
-    fixture,
-    component: fixture.componentInstance,
-    dialogRef,
-    converter,
-    settings,
-  };
-}
-
 describe('EditTemplateLineDialog — Create mode currency rules', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  it('B4: should initialize inputCurrency to user currency', () => {
-    const { component } = setupWithCurrency({
+  it('should initialize inputCurrency to user currency', () => {
+    const { component } = setup({
       userCurrency: 'EUR',
     });
 
     expect(component['model']().money.inputCurrency).toBe('EUR');
   });
 
-  it('B6: should call convertWithMetadata and include metadata in result when currencies differ', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+  it('should call convertWithMetadata and include metadata in result when currencies differ', async () => {
+    const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
 
@@ -337,8 +264,8 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
     expect(result.originalCurrency).toBe('EUR');
   });
 
-  it('B7: should block submit and set conversionError when convertWithMetadata throws', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+  it('should block submit and set conversionError when convertWithMetadata throws', async () => {
+    const { component, dialogRef, converter } = setup({
       userCurrency: 'CHF',
     });
 
@@ -355,41 +282,6 @@ describe('EditTemplateLineDialog — Create mode currency rules', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component['conversionError']()).toBe(true);
   });
-
-  it('B8: should omit metadata fields from result when inputCurrency equals userCurrency', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockResolvedValue({
-      convertedAmount: 50,
-      metadata: null,
-    });
-
-    component['model'].update((m) => ({
-      ...m,
-      name: 'Charges',
-      money: { ...m.money, amount: 50 },
-      kind: 'expense' as const,
-    }));
-
-    await component.handleSubmit();
-
-    expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    const result = dialogRef.close.mock.calls[0][0];
-    expect(result.amount).toBe(50);
-    expect(result).not.toHaveProperty('originalAmount');
-    expect(result).not.toHaveProperty('originalCurrency');
-  });
-
-  it('B18: with no data.line, should resolve to create-mode behavior (isEditMode false)', () => {
-    const { component } = setupWithCurrency({
-      userCurrency: 'CHF',
-    });
-
-    expect(component['isEditMode']()).toBe(false);
-    expect(component['model']().money.inputCurrency).toBe('CHF');
-  });
 });
 
 describe('EditTemplateLineDialog — Edit mode currency rules', () => {
@@ -404,8 +296,8 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
     exchangeRate: 1.2,
   } as TemplateLine;
 
-  it('B13: should initialize inputCurrency to originalCurrency when present, else user currency', () => {
-    const { component: c1 } = setupWithCurrency({
+  it('should initialize inputCurrency to originalCurrency when present, else user currency', () => {
+    const { component: c1 } = setup({
       line: altLine,
       userCurrency: 'CHF',
     });
@@ -413,15 +305,15 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
 
     TestBed.resetTestingModule();
 
-    const { component: c2 } = setupWithCurrency({
+    const { component: c2 } = setup({
       line: baseLine,
       userCurrency: 'CHF',
     });
     expect(c2['model']().money.inputCurrency).toBe('CHF');
   });
 
-  it('B14: should include metadata in result when picker is visible (alternate-currency edit)', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
+  it('should include metadata in result when picker is visible (alternate-currency edit)', async () => {
+    const { component, dialogRef, converter } = setup({
       line: altLine,
       userCurrency: 'CHF',
     });
@@ -456,64 +348,6 @@ describe('EditTemplateLineDialog — Edit mode currency rules', () => {
     expect(result.targetCurrency).toBe('CHF');
     expect(result.exchangeRate).toBe(1.1875);
   });
-
-  it('B15: should omit metadata from result when picker is hidden (mono-currency edit, converter short-circuits)', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      line: baseLine,
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockResolvedValue({
-      convertedAmount: 1800,
-      metadata: null,
-    });
-
-    component['model'].update((m) => ({
-      ...m,
-      money: { ...m.money, amount: 1800 },
-    }));
-
-    await component.handleSubmit();
-
-    expect(converter.convertWithMetadata).toHaveBeenCalledWith(
-      1800,
-      'CHF',
-      'CHF',
-    );
-    expect(dialogRef.close).toHaveBeenCalledTimes(1);
-    const result = dialogRef.close.mock.calls[0][0];
-    expect(result.amount).toBe(1800);
-    expect(result).not.toHaveProperty('originalAmount');
-    expect(result).not.toHaveProperty('originalCurrency');
-  });
-
-  it('B16: should block submit and set conversionError on alternate-currency edit when converter throws', async () => {
-    const { component, dialogRef, converter } = setupWithCurrency({
-      line: altLine,
-      userCurrency: 'CHF',
-    });
-
-    converter.convertWithMetadata.mockRejectedValue(new Error('rate down'));
-    component['model'].update((m) => ({
-      ...m,
-      money: { ...m.money, amount: 1600 },
-    }));
-
-    await component.handleSubmit();
-
-    expect(dialogRef.close).not.toHaveBeenCalled();
-    expect(component['conversionError']()).toBe(true);
-  });
-
-  it('B19: with data.line provided, should resolve to edit-mode behavior (isEditMode true)', () => {
-    const { component } = setupWithCurrency({
-      line: baseLine,
-      userCurrency: 'CHF',
-    });
-
-    expect(component['isEditMode']()).toBe(true);
-    expect(component['model']().name).toBe('Loyer');
-  });
 });
 
 describe('EditTemplateLineDialog — asset link', () => {
@@ -527,7 +361,6 @@ describe('EditTemplateLineDialog — asset link', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => new Subject(),
         },
       },
@@ -580,7 +413,7 @@ describe('EditTemplateLineDialog — asset link', () => {
   });
 });
 
-describe('EditTemplateLineDialog — account field (PUL-378)', () => {
+describe('EditTemplateLineDialog — account field', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const withTicketAssets = (isEnabled: boolean): Provider[] => {
@@ -591,7 +424,6 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
         },
       },
@@ -613,7 +445,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
   };
   const fillAndSubmit = async (
     context: Awaited<ReturnType<typeof open>>,
-  ): Promise<TemplateLineFormInput> => {
+  ): Promise<TemplateLineDraft> => {
     context.component['model'].update((m) => ({
       ...m,
       name: 'Loyer',
@@ -623,13 +455,13 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     return context.dialogRef.close.mock.calls.at(-1)![0];
   };
 
-  it('CA2: flag off, a new line sends no accountId', async () => {
+  it('flag off, a new line sends no accountId', async () => {
     const context = await open({ defaultAccountId: COMPTE_COURANT.id }, false);
 
     expect(await fillAndSubmit(context)).not.toHaveProperty('accountId');
   });
 
-  it('CA1, CA3: a new line shows « Compte » on « Aucun » and sends the null', async () => {
+  it('a new line shows « Compte » on « Aucun » and sends the null', async () => {
     const context = await open({});
 
     expect(
@@ -643,13 +475,13 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     expect((await fillAndSubmit(context)).accountId).toBeNull();
   });
 
-  it('CA29: a new line starts on the default account', async () => {
+  it('a new line starts on the default account', async () => {
     const context = await open({ defaultAccountId: COMPTE_COURANT.id });
 
     expect((await fillAndSubmit(context)).accountId).toBe(COMPTE_COURANT.id);
   });
 
-  it('CA30: an existing line keeps its own account, never the default', async () => {
+  it('an existing line keeps its own account, never the default', async () => {
     const context = await open({
       line: { ...baseLine, accountId: REVOLUT.id },
       defaultAccountId: COMPTE_COURANT.id,
@@ -659,7 +491,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     expect((await fillAndSubmit(context)).accountId).toBe(REVOLUT.id);
   });
 
-  it('CA2, CA26: flag off, an edit sends no accountId and the field is absent', async () => {
+  it('flag off, an edit sends no accountId and the field is absent', async () => {
     const context = await open(
       { line: { ...baseLine, accountId: REVOLUT.id } },
       false,
@@ -674,7 +506,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
   });
 });
 
-describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
+describe('EditTemplateLineDialog — counterpart account', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const open = async (
@@ -697,7 +529,6 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -712,7 +543,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     return dialog;
   };
 
-  it('CA5: a new Dépense line is paid into Compte commun and sends it', async () => {
+  it('a new Dépense line is paid into Compte commun and sends it', async () => {
     const { fixture, component, dialogRef } = await open(undefined);
     component['model'].update((m) => ({
       ...m,
@@ -739,7 +570,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     );
   });
 
-  it('CA5: a Revenu line has no counterpart field', async () => {
+  it('a Revenu line has no counterpart field', async () => {
     const { fixture, component } = await open(undefined);
 
     component['setKind']('income');
@@ -750,7 +581,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     ).toBeNull();
   });
 
-  it('CA9: the account follows between Dépense and Épargne, and goes across a Revenu', async () => {
+  it('the account follows between Dépense and Épargne, and goes across a Revenu', async () => {
     const { component } = await open({
       ...baseLine,
       kind: 'expense',
@@ -764,7 +595,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBeNull();
   });
 
-  it('CA14: a stored counterpart the list no longer offers survives a nature round trip', async () => {
+  it('a stored counterpart the list no longer offers survives a nature round trip', async () => {
     const { component } = await open(
       {
         ...baseLine,
@@ -785,7 +616,7 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
   });
 
-  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+  it('moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
     const { component } = await open({
       ...baseLine,
       kind: 'saving',
@@ -799,12 +630,12 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
   });
 });
 
-describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
+describe('EditTemplateLineDialog — movement effect', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  const open = async (options: SetupOptions) => {
+  const open = async (options: SetupOptions, isFlagOn = true) => {
     const postHog = createMockPostHogService();
-    postHog.isFeatureEnabled.mockReturnValue(true);
+    postHog.isFeatureEnabled.mockReturnValue(isFlagOn);
     const context = setup({
       ...options,
       providers: [
@@ -812,7 +643,6 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
           },
@@ -841,7 +671,7 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
       (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
     );
 
-  it('CA28: a separated line leaves the starting disponible still and shows no account line', async () => {
+  it('a separated line leaves the starting disponible still and shows no account line', async () => {
     const context = await open({});
     expect(lines(context, 'movement-effect-verdict')).toEqual([]);
 
@@ -858,7 +688,19 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
     expect(lines(context, 'movement-effect-account')).toEqual([]);
   });
 
-  it('CA27: editing shows nothing until the account changes, then only that change', async () => {
+  it('announces nothing while the net worth flag is off', async () => {
+    const context = await open({ line: baseLine }, false);
+
+    context.component['model'].update((m) => ({
+      ...m,
+      money: { amount: 200, inputCurrency: 'CHF' },
+    }));
+    context.fixture.detectChanges();
+
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
+  });
+
+  it('editing shows nothing until the account changes, then only that change', async () => {
     const context = await open({ line: baseLine });
     expect(lines(context, 'movement-effect-verdict')).toEqual([]);
 

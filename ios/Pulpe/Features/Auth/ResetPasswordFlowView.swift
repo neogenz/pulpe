@@ -255,8 +255,8 @@ final class ResetPasswordFlowViewModel {
         defer { isPreparing = false }
 
         do {
-            let context = try await dependencies.beginPasswordRecovery(callbackURL)
-            recoveryEmail = context.email.isEmpty ? nil : context.email
+            let email = try await dependencies.beginPasswordRecovery(callbackURL)
+            recoveryEmail = email.isEmpty ? nil : email
             shouldCleanupOnDismiss = true
         } catch {
             invalidLinkMessage = AppLocale.string(
@@ -310,7 +310,7 @@ final class ResetPasswordFlowViewModel {
 }
 
 struct ResetPasswordDependencies: Sendable {
-    var beginPasswordRecovery: @Sendable (URL) async throws -> PasswordRecoveryContext
+    var beginPasswordRecovery: @Sendable (URL) async throws -> String
     var updatePassword: @Sendable (String) async throws -> Void
 
     static let live = ResetPasswordDependencies(

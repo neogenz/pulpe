@@ -12,14 +12,10 @@ enum DesignTokens {
     // MARK: - Corner Radius
 
     enum CornerRadius {
-        /// No corner rounding
-        static let none: CGFloat = 0
         /// Progress bars, thin indicators (4pt)
         static let xs: CGFloat = 4
         /// Small elements: badges, chips (8pt)
         static let sm: CGFloat = 8
-        /// Progress bars with visible rounding (10pt)
-        static let progressBar: CGFloat = 10
         /// Form card (18pt) and per-row inline card — V2 `fcard`
         static let card: CGFloat = 18
         /// Card surface (22pt) — V2 `card`
@@ -40,8 +36,6 @@ enum DesignTokens {
         static let lg: CGFloat = 30
         /// Extra large: hero cards (32pt)
         static let xl: CGFloat = 32
-        /// Hairline: thin separators in Form (1pt)
-        static let hairline: CGFloat = 1
     }
 
     // MARK: - Spacing
@@ -72,20 +66,10 @@ enum DesignTokens {
     // MARK: - Tracking (Letter Spacing)
 
     enum Tracking {
-        /// Large display numbers (year headers)
-        static let display: CGFloat = -3
-        /// Hero amounts (year recap big number)
-        static let hero: CGFloat = -1.2
         /// V2 large title (34pt)
         static let pageTitle: CGFloat = -0.4
         /// V2 hero figure (52pt)
         static let heroV2: CGFloat = -2
-        /// Section titles
-        static let title: CGFloat = -0.6
-        /// Uppercase labels — standard
-        static let uppercase: CGFloat = 0.7
-        /// Uppercase labels — wide
-        static let uppercaseWide: CGFloat = 1
     }
 
     // MARK: - Border Width
@@ -118,12 +102,6 @@ enum DesignTokens {
             radius: 8,
             y: 4
         )
-        /// Input fields (auth, currency)
-        static let input = ShadowStyle(
-            color: .black.opacity(0.04),
-            radius: 6,
-            y: 2
-        )
         /// Toast notifications
         static let toast = ShadowStyle(
             color: .black.opacity(0.1),
@@ -145,12 +123,6 @@ enum DesignTokens {
     // MARK: - Opacity
 
     enum Opacity {
-        /// Barely visible tints
-        static let faint: Double = 0.04
-        /// Subtle highlight backgrounds
-        static let highlightBackground: Double = 0.08
-        /// Toast shadow, subtle borders
-        static let shadow: Double = 0.1
         /// Badge and chip backgrounds, icon backgrounds
         static let badgeBackground: Double = 0.12
         /// Sparkline fills, accent highlights
@@ -159,12 +131,8 @@ enum DesignTokens {
         static let secondary: Double = 0.2
         /// Strong accents, selected states
         static let strong: Double = 0.3
-        /// Onboarding progress indicator — completed-segment track fill
-        static let progressTrackActive: Double = 0.32
         /// Heavy overlays
         static let heavy: Double = 0.5
-        /// The skeleton pulse's low point, shared with the projection while an entry settles.
-        static let settling: Double = 0.4
         /// Translucent metric tile on the forest hero surface (`Color.heroTile`)
         static let heroTile: Double = 0.12
         /// Unselected bars of the forecast chart: the savings green on white still clears the
@@ -189,8 +157,6 @@ enum DesignTokens {
         static let badge: CGFloat = 36
         /// Small inline icons
         static let compact: CGFloat = 28
-        /// Widget action button (plus circle in widget footers)
-        static let widgetAction: CGFloat = 44
         /// Social login button icons (Apple logo, Google logo)
         static let socialButton: CGFloat = 20
         /// Brand logo on auth/onboarding screens
@@ -229,12 +195,8 @@ enum DesignTokens {
         static let input: CGFloat = 50
         /// Chip and segmented-control segment visual height (V2: 36pt)
         static let chip: CGFloat = 36
-        /// Progress bar track
-        static let progressBar: CGFloat = 8
         /// Thin separator lines
         static let separator: CGFloat = 1
-        /// Inline vertical divider inside a horizontally scrollable filter bar
-        static let dividerInline: CGFloat = 22
     }
 
     // MARK: - Numpad
@@ -343,40 +305,19 @@ enum DesignTokens {
     enum Blur {
         /// A masked amount: at the board's 11pt, the hero figure still read.
         static let sensitiveAmount: CGFloat = 18
-        /// Height of the gradient fade at the top of scrollable content
-        static let topFadeHeight: CGFloat = 60
-        /// Height of the gradient fade at the bottom of scrollable content
-        static let bottomFadeHeight: CGFloat = 80
-        /// Strong variable-blur radius for emphasized scroll-edge backdrops
-        /// (e.g. sticky pager). Higher than `ProgressiveBlurEdge` default (8)
-        /// so content underneath is fully obscured rather than softly blurred.
-        static let maxRadiusStrong: CGFloat = 20
     }
 
     // MARK: - Chip Metrics
 
     /// Spacing tokens for `PulpeChip` (Shared/Components/PulpeChip.swift).
-    /// Two sizes — `Standard` (default chips: filter pills, menu triggers) and
-    /// `Prominent` (CTA chips). No `.compact` size on purpose: Pulpe DA pillar
-    /// "Légèreté" forbids tight density.
+    /// No `.compact` size on purpose: Pulpe DA pillar "Légèreté" forbids tight density.
     enum ChipMetrics {
-        enum Standard {
-            /// Horizontal padding inside the capsule
-            static let horizontalPadding: CGFloat = 14
-            /// Gap between elements inside the chip (icon → label → count → trailing)
-            static let interElementGap: CGFloat = Spacing.tightGap
-            /// Gap between adjacent chips on a rail
-            static let interChipGap: CGFloat = Spacing.sm
-        }
-
-        enum Prominent {
-            static let horizontalPadding: CGFloat = Spacing.xl
-            static let interElementGap: CGFloat = Spacing.sm
-            static let interChipGap: CGFloat = Spacing.md
-        }
-
-        /// Leading state-dot diameter (`PulpeChip(dotColor:)`).
-        static let stateDotSize: CGFloat = Spacing.tightGap
+        /// Horizontal padding inside the capsule
+        static let horizontalPadding: CGFloat = 14
+        /// Gap between elements inside the chip (check → label → count → trailing)
+        static let interElementGap: CGFloat = Spacing.tightGap
+        /// Gap between adjacent chips on a rail
+        static let interChipGap: CGFloat = Spacing.sm
     }
 
     // MARK: - Skeleton
@@ -396,12 +337,8 @@ enum DesignTokens {
         static let greetingWidth = longTextWidth
         /// A single line of placeholder text.
         static let lineHeight: CGFloat = 18
-        static let controlHeight: CGFloat = 36
-        static let amountHeight: CGFloat = 44
         /// Stroke standing for a curve, a little wider than the curve's own.
         static let curveWidth: CGFloat = 8
-        /// Projected month-end home summary.
-        static let heroHeight: CGFloat = 240
     }
 
     // MARK: - Text Scale
@@ -446,8 +383,6 @@ enum DesignTokens {
         static let height: CGFloat = 5
         /// Thick progress bar height
         static let thickHeight: CGFloat = 8
-        /// Circular progress stroke width
-        static let circularLineWidth: CGFloat = 6
         /// Hero card progress bar height (larger for visibility on colored backgrounds)
         static let heroHeight: CGFloat = 10
         /// Narrowest part of a flush gauge the eye still catches.

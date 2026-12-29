@@ -1,60 +1,41 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  type AssetCreate,
-  getBudgetPeriodForDate,
-  offersBudgetFunding,
-  parseIsoDateLocal,
-} from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { type AssetCreate, offersBudgetFunding } from 'pulpe-shared';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { accountCurrency } from '@common/utils/account-currency';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import {
   assertFollowable,
   assertFundingAccount,
   assertHoldingAccount,
+  readOnce,
 } from '@common/utils/side-accounts';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { AssetInvariants } from '../domain/asset.invariants';
 import type { Asset } from '../domain/asset.entity';
 
 @Injectable()
 export class CreateAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(CreateAssetUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(CreateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(dto: AssetCreate, user: AuthenticatedUser): Promise<Asset> {
-    const context = { operation: 'asset.create', userId: user.id };
+    const context = { operation: 'asset.create' };
     AssetInvariants.validateValue(dto.direction, dto.value);
     assertFollowable(
       { ...dto, archivedAt: null, inPulpe: false },
       dto,
       context,
     );
-    let accounts: Promise<Asset[]> | undefined;
-    const loadAccounts = () => (accounts ??= this.repo.findAll());
+    const loadAccounts = readOnce(() => this.repo.findAll());
     await assertFundingAccount(loadAccounts, dto, context);
     await assertHoldingAccount(
       loadAccounts,
@@ -99,11 +80,10 @@ export class CreateAssetUseCase {
     ) {
       return undefined;
     }
-    const { currency: baseCurrency } = await this.userRepo.findSettings();
     const asked = offersBudgetFunding({
       fundedFromAssetId: dto.fundedFromAssetId,
       currency: dto.currency,
-      baseCurrency,
+      baseCurrency: accountCurrency(user.currency, this.logger),
     });
     if (asked !== (dto.fundedFromBudget !== undefined)) {
       throw this.#refused(
@@ -115,10 +95,7 @@ export class CreateAssetUseCase {
     }
     if (!dto.fundedFromBudget) return undefined;
 
-    const { month, year } = getBudgetPeriodForDate(
-      parseIsoDateLocal(formatBusinessCalendarDate()),
-      user.payDayOfMonth,
-    );
+    const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const budgetId = await this.repo.findBudgetId(month, year);
     if (!budgetId) {
       throw new BusinessException(
@@ -134,8 +111,7 @@ export class CreateAssetUseCase {
    * The Dépense is committed with the account: a failed recalculation leaves
    * it written, and the next one fixes the month. It is logged, not answered as
    * a failure, because asset creation has no idempotency id and a retry would
-   * create the account and its Dépense twice. The cache is cleared either way,
-   * so the month never hides the line for 30 s.
+   * create the account and its Dépense twice.
    */
   async #refreshBudget(
     budgetId: string,
@@ -143,7 +119,7 @@ export class CreateAssetUseCase {
     user: AuthenticatedUser,
   ): Promise<void> {
     try {
-      await this.budgetRecalculation.recalculate(budgetId);
+      await this.budgetRecalculation.recalculate([budgetId]);
     } catch (err) {
       this.logger.warn(
         {
@@ -157,8 +133,6 @@ export class CreateAssetUseCase {
         },
         'Asset created, budget not recalculated',
       );
-    } finally {
-      await this.cacheService.invalidateForUser(user.id);
     }
   }
 

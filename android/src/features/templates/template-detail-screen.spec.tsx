@@ -341,20 +341,34 @@ it("keeps the question open with the reason when a removal fails", async () => {
   expect(view.getByText("Loyer")).toBeTruthy();
 });
 
-it("cannot be cancelled while the removal is on its way", async () => {
-  jest
-    .mocked(api.deleteTemplateLine)
-    .mockReturnValue(new Promise(() => undefined));
-  const view = await loaded();
-  await askToRemoveRent(view);
-  await fireEvent.press(view.getByText("templates.detail.confirmDelete"));
+it.each([
+  [
+    "a forecast",
+    jest.mocked(api.deleteTemplateLine),
+    askToRemoveRent,
+    "templates.detail.deleteLineTitle",
+  ],
+  [
+    "the model",
+    jest.mocked(api.deleteTemplate),
+    (view: View) => fireEvent.press(view.getByText("templates.detail.delete")),
+    "templates.detail.deleteTemplateTitle:Mois type",
+  ],
+])(
+  "cannot be cancelled while the removal of %s is on its way",
+  async (_what, request, ask, title) => {
+    request.mockReturnValue(new Promise(() => undefined));
+    const view = await loaded();
+    await ask(view);
+    await fireEvent.press(view.getByText("templates.detail.confirmDelete"));
 
-  const cancel = view.getByRole("button", { name: "common.cancel" });
-  await waitFor(() => expect(cancel).toBeDisabled());
-  await fireEvent.press(cancel);
+    const cancel = view.getByRole("button", { name: "common.cancel" });
+    await waitFor(() => expect(cancel).toBeDisabled());
+    await fireEvent.press(cancel);
 
-  expect(view.getByText("templates.detail.deleteLineTitle")).toBeTruthy();
-});
+    expect(view.getByText(title)).toBeTruthy();
+  },
+);
 
 it("lets nothing change until it knows which budgets an edit would reach", async () => {
   jest.mocked(api.fetchTemplateUsage).mockRejectedValueOnce(new Error("x"));

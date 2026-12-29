@@ -1,80 +1,86 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { McpTool, McpToolResult } from '../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../domain/ports/mcp-connection-repository.port';
-import type { McpActivityRepositoryPort } from '../domain/ports/mcp-activity-repository.port';
-import {
-  CallToolUseCase,
-  McpToolNotAvailableError,
-} from './call-tool.use-case';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { McpTool } from '../domain/mcp-tool.entity';
+import type { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
+import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
+import { CallToolUseCase } from './call-tool.use-case';
 import { ListToolsUseCase } from './list-tools.use-case';
 
-const connection = {
+const connection: ActiveMcpConnection = {
   id: 'connection',
   mode: 'read_write',
-} as ActiveMcpConnection;
+};
 
-function setup(execute: () => Promise<McpToolResult>, mode = 'read_write') {
+const user = createMockAuthenticatedUser({ id: 'owner' });
+
+function setup(execute: McpTool['execute'], mode = 'read_write') {
   const tool = { name: 'add_movement', mode, execute } as unknown as McpTool;
   const record = mock(async (..._args: unknown[]) => undefined);
-  const useCase = new CallToolUseCase(new ListToolsUseCase([tool]), {
-    record,
-  } as unknown as McpActivityRepositoryPort);
+  const useCase = new CallToolUseCase(
+    { record } as unknown as SupabaseMcpActivityRepository,
+    { user } as unknown as AuthenticatedSupabaseProvider,
+  );
   const outcomes = () =>
     record.mock.calls.map((call) => (call[0] as { outcome: string }).outcome);
-  return { useCase, outcomes };
+  const call = () => useCase.execute(connection, tool, {});
+  return { call, record, outcomes };
 }
 
 describe('CallToolUseCase', () => {
   it('records a write once, as ok, and returns the tool reply', async () => {
-    const { useCase, outcomes } = setup(async () => ({ text: 'Ajouté.' }));
+    const execute = mock(async (..._args: unknown[]) => ({ text: 'Ajouté.' }));
+    const { call, record, outcomes } = setup(execute);
 
-    const result = await useCase.execute(
-      connection,
-      'owner',
-      'add_movement',
-      {},
-    );
+    const result = await call();
 
     expect(result.text).toBe('Ajouté.');
+    expect(execute).toHaveBeenCalledWith({}, user);
+    expect(record.mock.calls[0]![0]).toMatchObject({
+      userId: 'owner',
+      tool: 'add_movement',
+    });
     expect(outcomes()).toEqual(['ok']);
   });
 
   it('records a refused write as error and rethrows the tool error', async () => {
     const refusal = new Error('refused');
-    const { useCase, outcomes } = setup(async () => {
+    const { call, outcomes } = setup(async () => {
       throw refusal;
     });
 
-    await expect(
-      useCase.execute(connection, 'owner', 'add_movement', {}),
-    ).rejects.toBe(refusal);
+    await expect(call()).rejects.toBe(refusal);
     expect(outcomes()).toEqual(['error']);
   });
 
   it('records nothing for a reply that changed nothing', async () => {
-    const { useCase, outcomes } = setup(async () => ({
+    const { call, outcomes } = setup(async () => ({
       text: 'Information manquante',
       wrote: false,
     }));
 
-    await useCase.execute(connection, 'owner', 'add_movement', {});
+    await call();
 
     expect(outcomes()).toEqual([]);
   });
 
   it('records nothing for a read tool', async () => {
-    const { useCase, outcomes } = setup(async () => ({ text: 'Mois' }), 'read');
+    const { call, outcomes } = setup(async () => ({ text: 'Mois' }), 'read');
 
-    await useCase.execute(connection, 'owner', 'add_movement', {});
+    await call();
 
     expect(outcomes()).toEqual([]);
   });
 
-  it('refuses a tool the connection does not list', async () => {
-    const { useCase } = setup(async () => ({ text: '' }));
+  it('lists the write tools to a write connection only', () => {
+    const list = new ListToolsUseCase([
+      { name: 'get_month', mode: 'read' },
+      { name: 'add_movement', mode: 'read_write' },
+    ] as McpTool[]);
+    const names = (mode: ActiveMcpConnection['mode']) =>
+      list.execute(mode).map((tool) => tool.name);
 
-    await expect(
-      useCase.execute(connection, 'owner', 'delete_tag', {}),
-    ).rejects.toBeInstanceOf(McpToolNotAvailableError);
+    expect(names('read')).toEqual(['get_month']);
+    expect(names('read_write')).toEqual(['get_month', 'add_movement']);
   });
 });

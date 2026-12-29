@@ -6,15 +6,8 @@ import { setupVaultPin } from "@/core/vault/vault-store";
 
 import { usePinCeremony } from "./use-pin-ceremony";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/i18n/i18n", () => ({ translate: (key: string) => key }));
-jest.mock("@/core/ui/haptics", () => ({
-  hapticCommit: jest.fn(),
-  hapticFailure: jest.fn(),
-  hapticSuccess: jest.fn(),
-}));
 jest.mock("@/core/vault/vault-store", () => ({ setupVaultPin: jest.fn() }));
 jest.mock("./pin-pad", () => ({ PIN_LENGTH: 4 }));
 

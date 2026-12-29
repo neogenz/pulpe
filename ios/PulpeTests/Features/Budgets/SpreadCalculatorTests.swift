@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot A — the reactive "Lisser" calculator (interpretation B: montant/mois
+/// The reactive "Lisser" calculator (interpretation B: montant/mois
 /// répliqué). These tests pin the selected-month math: window enumeration, per-month
 /// deselection WITHOUT redistribution, the 36-month cap, inverted-window blocking,
 /// the empty-selection block, and the `total = perMonth × selectedCount` echo.
@@ -24,7 +24,7 @@ struct SpreadCalculatorTests {
     }
 
     @Test func anchor_usesPassedPeriod_notDeviceCurrentMonth() {
-        // PUL-17 P1: opening the add sheet from a budget whose month differs from
+        // Opening the add sheet from a budget whose month differs from
         // the device's current month must anchor the spread to the OPENED budget's
         // period, not `Date()`. The window then starts on that month (+2 following).
         let sut = SpreadCalculator(anchorMonth: 3, anchorYear: 2026)

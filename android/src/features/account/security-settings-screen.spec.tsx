@@ -30,14 +30,8 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
 }));
-jest.mock("react-native-safe-area-context", () => ({
-  ...jest.requireActual("react-native-safe-area-context"),
-  SafeAreaView: jest.requireActual("react-native").View,
-}));
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
+jest.mock("@/core/i18n/locale-store");
 jest.mock("@/core/auth/auth-error", () => ({
   isInvalidCredentials: (error: unknown) => error === mockInvalidCredentials,
 }));
@@ -62,7 +56,6 @@ jest.mock("@/features/account/account-queries", () => ({
   useDeleteAccount: () => mockDelete,
   useUserProfile: () => mockProfile,
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
 // The real module reads `ENV`, which has no variables under Jest.
 jest.mock("@/core/vault/auto-lock", () => ({ AUTO_LOCK_DELAY_MINUTES: 5 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
@@ -238,6 +231,7 @@ it("enables biometrics and reports a recoverable authentication failure", async 
   expect(
     await view.findByText("settings.security.biometricEnableError"),
   ).toBeTruthy();
+  expect(view.getByLabelText("settings.security.biometric")).toBeEnabled();
 });
 
 it("disables biometrics only after an explicit confirmation", async () => {
@@ -343,6 +337,26 @@ it("says biometrics stayed off when the enrolment is declined", async () => {
   expect(
     await view.findByText("settings.security.biometricEnableError"),
   ).toBeTruthy();
+});
+
+it("holds the biometric question until the keystore has answered", async () => {
+  mockVault.isBiometricAvailable = true;
+  let answer = (_value: undefined) => {};
+  mockDisableBiometrics.mockReturnValueOnce(
+    new Promise<undefined>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  const view = await render(<Screen />);
+  await toggle(view.getByLabelText("settings.security.biometric"), false);
+  await fireEvent.press(
+    view.getByText("settings.security.biometricDisableAction"),
+  );
+
+  expect(view.getByRole("button", { name: "common.cancel" })).toBeDisabled();
+  await act(() => answer(undefined));
+  expect(view.queryByRole("button", { name: "common.cancel" })).toBeNull();
+  expect(view.getByLabelText("settings.security.biometric")).toBeEnabled();
 });
 
 it("says biometrics could not be turned off", async () => {

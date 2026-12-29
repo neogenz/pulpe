@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Realizing an announced withdrawal (PUL-329 v2): the forecast is copied into a
+/// Realizing an announced withdrawal: the forecast is copied into a
 /// real allocated income — the only movement that debits the goal — and the row
 /// reads it as pointed once that income covers the forecast.
 struct AddAllocatedTransactionRealizationTests {
@@ -23,7 +23,6 @@ struct AddAllocatedTransactionRealizationTests {
             isManuallyAdjusted: false,
             checkedAt: nil,
             createdAt: TestDataFactory.fixedDate,
-            updatedAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: goalId,
             sourceSavingsGoalName: goalName
         )
@@ -107,7 +106,7 @@ struct AddAllocatedTransactionRealizationTests {
             id: "line-1", budgetId: "budget-1", templateLineId: nil, savingsGoalId: nil,
             name: "Apport cuisine", amount: 500, kind: .income, recurrence: .oneOff,
             isManuallyAdjusted: false, checkedAt: TestDataFactory.fixedCheckedDate,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            createdAt: TestDataFactory.fixedDate,
             sourceSavingsGoalId: "goal-1", sourceSavingsGoalName: "Fonds d'urgence"
         )
 

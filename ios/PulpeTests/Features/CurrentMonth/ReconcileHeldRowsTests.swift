@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// What a followed account's typed amount checks among the separated accounts (PUL-388).
+/// What a followed account's typed amount checks among the separated accounts.
 @MainActor
 struct ReconcileHeldRowsTests {
     private static let now = Date(timeIntervalSince1970: 1_790_000_000)
@@ -87,7 +87,7 @@ struct ReconcileHeldRowsTests {
         #expect(observerNotified, "unchecking Chantier must redraw « Choisir » and the comparison")
     }
 
-    @Test("R1: Compte commun checked by hand stays when Compte pro is typed, with Chantier Dupont")
+    @Test("Compte commun checked by hand stays when Compte pro is typed, with Chantier Dupont")
     func manualChoice_ofAnUnheldAccount_staysWhenAHolderStartsBeingCompared() {
         let flow = makeHoldingFlow()
         flow.toggleSeparated(id: "commun")
@@ -96,7 +96,7 @@ struct ReconcileHeldRowsTests {
         #expect(flow.chosenSeparatedIds == ["chantier", "commun"])
     }
 
-    @Test("R2: after a change by hand, removing the Compte pro row still unchooses Chantier Dupont")
+    @Test("after a change by hand, removing the Compte pro row still unchooses Chantier Dupont")
     func manualChoice_isForgottenWhenItsHolderLeaves() async throws {
         let flow = makeFlowWithCourant()
         flow.accounts[0].amountText = "25000"
@@ -114,7 +114,7 @@ struct ReconcileHeldRowsTests {
         #expect(comparison.deductions.isEmpty)
     }
 
-    @Test("R3: unchecked by hand, Chantier Dupont stays unchosen when Compte pro goes from 25000 to 25001")
+    @Test("unchecked by hand, Chantier Dupont stays unchosen when Compte pro goes from 25000 to 25001")
     func manualChoice_staysWhileTheHolderStaysCompared() {
         let flow = makeHoldingFlow()
         flow.accounts[0].amountText = "25000"
@@ -153,7 +153,7 @@ struct ReconcileHeldRowsTests {
         #expect(flow.balanceRowCount == 2)
     }
 
-    @Test("R4: clearing the Compte pro amount unchooses Chantier Dupont again")
+    @Test("clearing the Compte pro amount unchooses Chantier Dupont again")
     func rowAmount_clearedUnchoosesAfterBeingTyped() {
         let flow = makeHoldingFlow()
         flow.accounts[0].amountText = "25000"

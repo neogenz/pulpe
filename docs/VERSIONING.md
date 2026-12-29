@@ -24,11 +24,9 @@ Les commits techniques (`chore:`, `refactor:`, `test:`, `ci:`, `docs:`, `style:`
 
 ## Sous-packages
 
-Les cinq sous-packages JS/TS sont dans le groupe `fixed` de
-[Changesets](https://github.com/changesets/changesets). À chaque release, frontend,
-landing, backend, shared et Android prennent tous la version produit racine, même si
-un seul package a changé. Le manifeste Expo `android/app.json` est ensuite synchronisé
-sur cette cible. Ils ne génèrent aucun tag séparé ; seul `vX.Y.Z` existe.
+À chaque release, frontend, landing, backend, shared, Android et le manifeste Expo
+`android/app.json` prennent tous la version produit racine, même si un seul package a
+changé. Ils ne génèrent aucun tag séparé ; seul `vX.Y.Z` existe.
 
 ## iOS
 
@@ -67,7 +65,7 @@ Règles :
 ## Workflow
 
 ```text
-git log → proposition approuvée → branche release/vX.Y.Z → bump fixed-mode
+git log → proposition approuvée → branche release/vX.Y.Z → bump des sept versions
 → PR de préparation vers main approuvée → preuve staging → publish
 → pointeur production + preuve production → tag vX.Y.Z + GitHub Release
 ```
@@ -146,7 +144,7 @@ Un plancher en attente est un relèvement de `MIN_*` que la release suivante doi
 
 1. **Publier la cible AVANT le bump de son `MIN_*`.** La webapp doit déjà être publique sur Vercel. La version Android doit déjà être disponible sur Play pour l'audience concernée avant de relever `MIN_ANDROID_VERSION`. Côté iOS, le plancher servi est borné par la version App Store réellement téléchargeable.
 2. **Laisser le preflight publier son contexte immuable.** Après preuve que le frontend
-   exact est public, Railway déploie `main` en tant qu'unique owner du backend. La
+   exact est public, Railway déploie `production` en tant qu'unique owner du backend. La
    version web est celle de l'artifact ; aucun opérateur ne synchronise de variable ni
    ne redéploie le service dans le chemin normal. `LATEST_IOS_VERSION` ne se bump pas :
    le backend suit l'App Store. Après disponibilité sur Play, mettre
@@ -167,14 +165,13 @@ Un plancher en attente est un relèvement de `MIN_*` que la release suivante doi
 
 ### Checklist avant bump `MIN_*`
 
-- [ ] La version cible est-elle disponible sur **toutes** les distributions concernées (App Store review OK, webapp déployée en prod, Android disponible sur Play pour l'audience visée) ?
+- [ ] La version cible est-elle disponible sur **toutes** les distributions concernées (webapp déployée en prod, Android disponible sur Play pour l'audience visée ; le plancher iOS attend seul l'App Store) ?
 - [ ] Les anciens clients ont-ils un CTA fonctionnel pour récupérer (store / reload) ?
 - [ ] Le microcopy de blocage côté client est-il à jour ?
 - [ ] Quel volume d'users sera bloqué (versions courantes en circulation) ?
 
 ### Anti-patterns
 
-- Bumper `MIN_IOS_VERSION` avant l'approbation App Store → users bloqués sur une version inexistante.
 - Bumper `MIN_ANDROID_VERSION` avant la disponibilité sur Play → users Android bloqués sans mise à jour récupérable.
 - Bumper `LATEST_IOS_VERSION` sans avoir publié la build iOS → suggestion iOS qui pointe vers du vide.
 - Modifier l'env Railway sans tracer la raison (PR description, run book) — l'audit disparaît.

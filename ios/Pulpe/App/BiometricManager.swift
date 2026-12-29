@@ -194,12 +194,6 @@ final class BiometricManager {
         await _validateKey(clientKeyHex)
     }
 
-    // MARK: - Capability
-
-    func canEnroll() -> Bool {
-        capability()
-    }
-
     // MARK: - Post-Auth Sync
 
     /// Re-creates the biometric client-key slot after PIN authentication.
@@ -254,7 +248,7 @@ final class BiometricManager {
             } catch let error as APIError where isValidationIncomplete(error) {
                 // The validate-key check could not be COMPLETED. Tolerate so the
                 // already-locally-passed Face ID unlock proceeds, instead of wiping the client
-                // key + disabling biometric (PUL-280). APIClient wraps every URLSession failure
+                // key + disabling biometric. APIClient wraps every URLSession failure
                 // into APIError.networkError, so a raw URLError never surfaces here.
                 Logger.auth.info("Biometric key validation skipped: \(error.localizedDescription)")
                 return true
@@ -277,11 +271,11 @@ final class BiometricManager {
     ///
     /// - `.networkError`: APIClient wraps every URLSession failure into it, including a
     ///   cancelled in-flight request from a foreground bounce (URLError.cancelled) — races
-    ///   and transport events, not verdicts (PUL-280).
+    ///   and transport events, not verdicts.
     /// - `.maintenance`: the 503 the maintenance middleware returns for every route. The
     ///   server is reachable but deliberately unavailable, so it never even looked at the
     ///   key. Reading it as a verdict wiped the client key and disabled Face ID for every
-    ///   biometric user, on every maintenance window (PUL-337).
+    ///   biometric user, on every maintenance window.
     /// - `.rateLimited`: validate-key accepts 5 calls per minute, wrong PIN codes and other
     ///   devices included. Past that the server answers 429 before looking at the key.
     ///

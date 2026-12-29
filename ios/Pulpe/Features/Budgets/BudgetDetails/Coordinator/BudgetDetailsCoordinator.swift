@@ -26,10 +26,9 @@ final class BudgetDetailsCoordinator {
         budgetService: any BudgetServicing = BudgetService.shared,
         budgetLineService: any BudgetLineServicing = BudgetLineService.shared,
         transactionService: any TransactionServicing = TransactionService.shared,
-        cache: BudgetDetailCache = .shared,
         defaults: UserDefaults = .standard
     ) {
-        self.dataStore = BudgetDataStore(budgetId: budgetId, cache: cache)
+        self.dataStore = BudgetDataStore(budgetId: budgetId)
         self.filtersStore = FiltersStore(defaults: defaults)
         self.syncStore = SyncStateStore()
         self.mutationQueue = MutationQueue()
@@ -40,18 +39,9 @@ final class BudgetDetailsCoordinator {
 
     // MARK: - Dispatch
 
-    /// Single mutation entrypoint. Routes by action category.
+    // No `default` case: a new action must say here what it does.
+    // swiftlint:disable:next cyclomatic_complexity
     func dispatch(_ action: BudgetDetailsAction) async {
-        if await dispatchLoadOrFilter(action) { return }
-        if await dispatchToggle(action) { return }
-        if await dispatchBudgetLineMutation(action) { return }
-        if await dispatchTransactionMutation(action) { return }
-        if await dispatchPostpone(action) { return }
-        if await dispatchMonthDeletion(action) { return }
-        await dispatchSideEffect(action)
-    }
-
-    private func dispatchLoadOrFilter(_ action: BudgetDetailsAction) async -> Bool {
         switch action {
         case .loadDetails(let force):
             await loadDetails(force: force)
@@ -60,83 +50,69 @@ final class BudgetDetailsCoordinator {
         case .prepareNavigation(let id):
             await commitPendingSoftDeletionsBeforeNavigation()
             dataStore.prepareNavigation(to: id)
+
         case .setCheckedFilter(let filter):
             filtersStore.setCheckedFilter(filter)
         case .setTypeFilter(let filter):
             filtersStore.setTypeFilter(filter)
         case .setFilterRailHidden(let hidden):
             filtersStore.setRailHidden(hidden)
-        default:
-            return false
-        }
-        return true
-    }
 
-    private func dispatchToggle(_ action: BudgetDetailsAction) async -> Bool {
-        switch action {
         case .toggleLine(let line, let ctx, let amountsHidden):
-            let succeeded = await toggleBudgetLine(line)
-            if succeeded {
+            if await toggleBudgetLine(line) {
                 showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: amountsHidden)
             }
         case .confirmCheckAll(let line, let checkAll, let ctx, let amountsHidden):
-            switch await confirmToggle(for: line, checkAll: checkAll) {
-            case .lineNotToggled:
-                break
-            case .allChecked:
-                showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: amountsHidden)
-            case .partialTransactionFailure:
-                ctx.toastManager.show(
-                    AppLocale.string("Certaines lignes n'ont pas pu être pointées — réessaie"),
-                    type: .error
-                )
-            }
+            await confirmCheckAll(line, checkAll: checkAll, context: ctx, amountsHidden: amountsHidden)
         case .toggleTransaction(let tx):
             await toggleTransaction(tx)
-        default:
-            return false
-        }
-        return true
-    }
 
-    private func dispatchBudgetLineMutation(_ action: BudgetDetailsAction) async -> Bool {
-        switch action {
         case .addBudgetLine(let line):
             addBudgetLine(line)
         case .updateBudgetLine(let line):
             await updateBudgetLine(line)
         case .softDeleteBudgetLine(let line, let ctx):
             softDeleteBudgetLine(line, context: ctx)
-        case .deleteBudgetLine(let line):
-            await deleteBudgetLine(line)
         case .spreadBudgetLineFromExisting(let lineId, let periods, let ctx):
             await spreadBudgetLineFromExisting(lineId: lineId, periods: periods, context: ctx)
         case .createSavingsWithdrawal(let incomeLine):
             graftSavingsWithdrawal(incomeLine: incomeLine)
         case .deleteSavingsWithdrawal(let line, let scope, let ctx):
             await deleteSavingsWithdrawal(line: line, scope: scope, context: ctx)
-        default:
-            return false
-        }
-        return true
-    }
 
-    private func dispatchTransactionMutation(_ action: BudgetDetailsAction) async -> Bool {
-        switch action {
-        case .addTransaction(let tx):
-            addTransaction(tx)
         case .addReconciliationAdjustment(let tx):
             await addReconciliationAdjustment(tx)
         case .softDeleteTransaction(let tx, let ctx):
             softDeleteTransaction(tx, context: ctx)
-        case .deleteTransaction(let tx):
-            await deleteTransaction(tx)
         case .spreadTransactionFromExisting(let txId, let periods, let ctx):
             await spreadTransactionFromExisting(txId: txId, periods: periods, context: ctx)
-        default:
-            return false
+
+        case .postponeBudgetLine, .postponeTransaction:
+            _ = await dispatchPostpone(action)
+        case .deleteMonth(let id, let confirmLinks, let ctx, let onDeleted):
+            await deleteMonth(budgetId: id, confirmLinks: confirmLinks, context: ctx, onDeleted: onDeleted)
+        case .resetCheckAllState:
+            syncStore.resetCheckAllState()
         }
-        return true
+    }
+
+    private func confirmCheckAll(
+        _ line: BudgetLine,
+        checkAll: Bool,
+        context: ToastContext,
+        amountsHidden: Bool
+    ) async {
+        switch await confirmToggle(for: line, checkAll: checkAll) {
+        case .lineNotToggled:
+            break
+        case .allChecked:
+            showCheckToastIfNeeded(for: line, context: context, amountsHidden: amountsHidden)
+        case .partialTransactionFailure:
+            context.toastManager.show(
+                AppLocale.string("Certaines lignes n'ont pas pu être pointées — réessaie"),
+                type: .error
+            )
+        }
     }
 
     // MARK: - Loading
@@ -160,7 +136,7 @@ final class BudgetDetailsCoordinator {
         let generation = dataStore.mutationGeneration
         do {
             async let detailsTask = budgetService.getBudgetWithDetails(id: dataStore.budgetId)
-            async let budgetsTask = budgetService.getBudgetsSparse(fields: "month,year", limit: nil, year: nil)
+            async let budgetsTask = budgetService.getBudgetsSparse(fields: "month,year", year: nil)
 
             let (details, budgets) = try await (detailsTask, budgetsTask)
 
@@ -168,8 +144,8 @@ final class BudgetDetailsCoordinator {
                 try await DesignTokens.Animation.ensureMinimumSkeletonTime(since: loadStart)
             }
 
-            // Drop the snapshot if an optimistic mutation landed mid-fetch (PUL-257).
-            // Strip rows pending soft-deletion — the server still has them (PUL-271).
+            // Drop the snapshot if an optimistic mutation landed mid-fetch.
+            // Strip rows pending soft-deletion — the server still has them.
             dataStore.applyDetails(filteringPendingSoftDeletions(from: details), ifGenerationMatches: generation)
             dataStore.applyAllBudgets(budgets)
         } catch where error.isCancellationOrURLCancellation {
@@ -188,11 +164,11 @@ final class BudgetDetailsCoordinator {
 
         // Capture the generation BEFORE the fetch so an optimistic mutation
         // landing mid-flight drops the stale snapshot instead of reverting it
-        // (PUL-257) — guards the detached reload fired after an edit save.
+        // — guards the detached reload fired after an edit save.
         let generation = dataStore.mutationGeneration
         do {
             let details = try await budgetService.getBudgetWithDetails(id: dataStore.budgetId)
-            // Strip rows pending soft-deletion — the server still has them (PUL-271).
+            // Strip rows pending soft-deletion — the server still has them.
             dataStore.applyDetails(filteringPendingSoftDeletions(from: details), ifGenerationMatches: generation)
         } catch where error.isCancellationOrURLCancellation {
             // Leaving the month cancels its request; URLSession reports that as a network
@@ -257,7 +233,6 @@ final class BudgetDetailsCoordinator {
             .map { (original: $0, written: line.toggled()) }
         if let flip {
             dataStore.updateBudgetLine(flip.written)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
@@ -267,7 +242,6 @@ final class BudgetDetailsCoordinator {
             return true
         } catch {
             dataStore.setBudgetLines(dataStore.storedBudgetLines.undoing(flip))
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
             return false
@@ -330,7 +304,6 @@ final class BudgetDetailsCoordinator {
             .map { (original: $0, written: transaction.toggled()) }
         if let flip {
             dataStore.updateTransaction(flip.written)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
@@ -339,7 +312,6 @@ final class BudgetDetailsCoordinator {
             _ = try await transactionService.toggleCheck(id: transaction.id)
         } catch {
             dataStore.setTransactions(dataStore.storedTransactions.undoing(flip))
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
         }

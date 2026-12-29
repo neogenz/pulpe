@@ -291,7 +291,7 @@ private final class MockWhatsNewService: WhatsNewServiceProtocol {
         currentVersion: String,
         lastSeenVersion: String,
         locale: SupportedLocale
-    ) async throws -> WhatsNewResponse {
+    ) async throws -> WhatsNewData {
         fetchCallCount += 1
         lastRequest = Request(
             currentVersion: currentVersion,
@@ -310,7 +310,7 @@ private final class MockWhatsNewService: WhatsNewServiceProtocol {
         }
         switch outcome {
         case .success(let entries):
-            return WhatsNewResponse(success: true, data: .init(entries: entries))
+            return WhatsNewData(entries: entries)
         case .failure(let error):
             throw error
         }

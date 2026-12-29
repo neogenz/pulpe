@@ -1,27 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { computeSavingsGoalProgress, moneyDifference } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoalWithdrawalPolicyPort,
-  SavingsGoalWithdrawalWrite,
-} from '../domain/ports/savings-goal-withdrawal-policy.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SavingsGoalWithdrawalWrite } from '../domain/savings-goal.entity';
+import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /** Un seul nouvel essai : au-delà, l'objectif est disputé, pas ralenti. */
 const MAX_ATTEMPTS = 2;
 
-interface Balance {
-  confirmed: number;
-  revision: number;
-}
-
 /**
- * La règle de solde des retraits (PUL-329) : on ne sort d'un objectif que ce
+ * La règle de solde des retraits : on ne sort d'un objectif que ce
  * qu'il contient.
  *
  * Le solde est calculé en clair côté serveur — les colonnes de montant sont
@@ -30,19 +19,26 @@ interface Balance {
  * quoi que ce soit a bougé entre la validation et l'écriture.
  */
 @Injectable()
-export class SavingsGoalWithdrawalPolicyService implements SavingsGoalWithdrawalPolicyPort {
-  constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-  ) {}
+export class SavingsGoalWithdrawalPolicyService {
+  constructor(private readonly repo: SupabaseSavingsGoalRepository) {}
 
+  /**
+   * Lit le solde, refuse un prélèvement qui le dépasse, puis exécute `write`
+   * avec la révision lue. Une révision devenue périmée — ou un conflit
+   * PostgreSQL rejouable — déclenche UNE relecture et un seul nouvel essai :
+   * le montant est revalidé contre le solde frais, donc un retrait concurrent
+   * qui a vidé le pot ressort en solde insuffisant, pas en conflit trompeur.
+   */
   async runAgainstBalance<T>(input: SavingsGoalWithdrawalWrite<T>): Promise<T> {
     for (let attempt = 1; ; attempt++) {
-      const balance = await this.readBalance(input.goalId, input.user);
-      this.assertSufficient(balance.confirmed, input);
+      const ledger = await this.repo.findLedger(input.goalId);
+      const { confirmed } = computeSavingsGoalProgress(
+        toProgressInput(ledger, input.user.payDayOfMonth),
+      );
+      this.assertSufficient(confirmed, input);
 
       try {
-        return await input.write(balance.revision);
+        return await input.write(ledger.balanceRevision);
       } catch (error) {
         if (attempt >= MAX_ATTEMPTS || !isBalanceConflict(error)) throw error;
         // Le solde relu peut avoir fondu entre-temps : le tour suivant le
@@ -50,54 +46,6 @@ export class SavingsGoalWithdrawalPolicyService implements SavingsGoalWithdrawal
         // solde insuffisant et non en conflit, qui ne dirait rien à personne.
       }
     }
-  }
-
-  /**
-   * Révision d'ABORD, matière du solde ensuite : toute écriture concurrente
-   * incrémente la révision, donc celle qu'on emporte ne peut que devenir
-   * périmée — et la RPC refuse. Lue après les lignes, elle certifierait au
-   * contraire un solde déjà dépassé, et l'écriture passerait.
-   */
-  private async readBalance(
-    goalId: string,
-    user: AuthenticatedUser,
-  ): Promise<Balance> {
-    const revision = await this.repo.findBalanceRevision(goalId);
-    if (revision === null) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        { id: goalId },
-        {
-          operation: 'savingsGoal.withdrawal.readBalance',
-          entityId: goalId,
-          userId: user.id,
-        },
-      );
-    }
-
-    // La révision est déjà lue et validée ; le reste ne se contraint plus entre
-    // soi, y compris la ligne de l'objectif — ses champs nourrissent le calcul,
-    // ils n'arbitrent rien. Les laisser en séquence coûtait un aller-retour.
-    const [goal, { lines, transactions }, withdrawals] = await Promise.all([
-      this.repo.findById(goalId),
-      this.repo.findLinkedContributions(goalId),
-      this.repo.findLinkedWithdrawals(goalId),
-    ]);
-
-    const { confirmed } = computeSavingsGoalProgress({
-      targetAmount: goal.targetAmount,
-      status: goal.status,
-      createdAt: goal.createdAt,
-      startDate: goal.startDate,
-      targetDate: goal.targetDate,
-      payDayOfMonth: user.payDayOfMonth ?? null,
-      initialAmount: goal.initialAmount ?? 0,
-      lines,
-      transactions,
-      withdrawals,
-    });
-
-    return { confirmed, revision };
   }
 
   /**
@@ -110,11 +58,9 @@ export class SavingsGoalWithdrawalPolicyService implements SavingsGoalWithdrawal
     confirmed: number,
     input: SavingsGoalWithdrawalWrite<unknown>,
   ): void {
-    // Rien n'est prélevé : le solde n'a rien à défendre, et la révision porte
-    // seule la garantie de concurrence sur ce chemin. Une suppression arrive
-    // ici avec `debit: 0` — c'est le geste qui REND l'argent au pot, refuser
-    // parce que le stock est déjà négatif laisserait la transaction en
-    // cul-de-sac, sans aucun chemin pour la réparer.
+    // Rien n'est prélevé : le montant d'un retrait devenu illisible se lit 0, et
+    // refuser son édition parce que le stock est déjà négatif le laisserait en
+    // cul-de-sac.
     if (input.debit <= 0) return;
 
     const available = confirmed + (input.creditBack ?? 0);
@@ -128,7 +74,6 @@ export class SavingsGoalWithdrawalPolicyService implements SavingsGoalWithdrawal
       {
         operation: 'savingsGoal.withdrawal.assertSufficient',
         entityId: input.goalId,
-        userId: input.user.id,
       },
     );
   }

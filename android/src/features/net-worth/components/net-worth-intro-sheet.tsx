@@ -1,4 +1,10 @@
-import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  INTRO_STEPS,
+  introTotals,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, useTheme } from "react-native-paper";
@@ -12,8 +18,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { captureEvent } from "@/core/observability/analytics";
+import { captureEvent } from "@/core/observability/analytics-client";
 import { Amount } from "@/core/ui/amount";
 import { formatSampleCurrency } from "@/core/ui/amount-format";
 import { HandTick } from "@/core/ui/hand-marks";
@@ -35,11 +42,8 @@ import {
   countAt,
   INTRO_LAST_BEATS,
   INTRO_SAMPLE,
-  INTRO_STEPS,
-  introTotals,
   primaryAction,
   type IntroAction,
-  type IntroSource,
   type IntroStep,
 } from "../net-worth-intro";
 
@@ -48,7 +52,7 @@ export type IntroOutcome =
   | { kind: "skipped"; step: number };
 
 interface NetWorthIntroSheetProps {
-  source: IntroSource;
+  source: GuideSource;
   isEmpty: boolean;
   currency: SupportedCurrency;
   /** Fires once per opening; the parent unmounts the sheet. */
@@ -142,7 +146,7 @@ export function NetWorthIntroSheet({
 function sceneLabel(
   step: IntroStep,
   currency: SupportedCurrency,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: Translate,
 ): string {
   const money = (value: number) => formatSampleCurrency(value, currency);
   return t(`netWorth.intro.steps.${step}.scene`, {
@@ -232,13 +236,10 @@ function useSlideIn(
   });
 }
 
+const COUNT_UP_MS = 900;
+
 /** A number rolling from `from` to `to`, starting after `delayMs`. */
-function useCountUp(
-  from: number,
-  to: number,
-  delayMs: number,
-  durationMs = 900,
-) {
+function useCountUp(from: number, to: number, delayMs: number) {
   const isReduced = useReducedMotion();
   const [value, setValue] = useState(isReduced ? to : from);
   useEffect(() => {
@@ -247,13 +248,13 @@ function useCountUp(
     let start: number | undefined;
     const tick = (now: number) => {
       start ??= now + delayMs;
-      const progress = (now - start) / durationMs;
+      const progress = (now - start) / COUNT_UP_MS;
       setValue(countAt(from, to, progress));
       if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [from, to, delayMs, durationMs, isReduced]);
+  }, [from, to, delayMs, isReduced]);
   return value;
 }
 

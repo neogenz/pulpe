@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  AttachableLine,
-  ImportCandidate,
-} from './transaction-import.entity';
+import type { TransactionImportBudgetLine } from 'pulpe-shared';
+import type { ImportCandidate } from './transaction-import.entity';
 import { planImport, suggestMatch } from './transaction-import.matching';
 
-const line = (overrides: Partial<AttachableLine>): AttachableLine => ({
+const line = (
+  overrides: Partial<TransactionImportBudgetLine>,
+): TransactionImportBudgetLine => ({
   id: 'line',
   separatedAccountName: null,
   name: 'Prévision',

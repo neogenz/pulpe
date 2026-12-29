@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import {
-  provideZonelessChangeDetection,
-  signal,
-  computed,
-} from '@angular/core';
-import { PLATFORM_ID } from '@angular/core';
+import { signal, computed } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import type { CaptureResult } from 'posthog-js';
@@ -13,10 +8,8 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from './posthog';
 import { POSTHOG_PRIVACY_CONFIG } from './posthog-privacy-config';
 import { ApplicationConfiguration } from '../config/application-configuration';
-import { Logger } from '../logging/logger';
 import { StorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
-import { createMockLogger } from '../../testing/mock-posthog';
 
 let beforeSendHandler:
   | ((event: CaptureResult | null) => CaptureResult | null)
@@ -100,7 +93,6 @@ describe('PostHogService', () => {
     environmentSignal = signal('test');
 
     const mockAppConfig = {
-      postHog: postHogSignal,
       environment: environmentSignal,
       supabaseUrl: signal('https://test.supabase.co'),
       supabaseAnonKey: signal('test-key'),
@@ -119,11 +111,8 @@ describe('PostHogService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         PostHogService,
         { provide: ApplicationConfiguration, useValue: mockAppConfig },
-        { provide: Logger, useValue: createMockLogger() },
-        { provide: PLATFORM_ID, useValue: 'browser' },
         {
           provide: Router,
           useValue: {
@@ -165,7 +154,7 @@ describe('PostHogService', () => {
         save_referrer: false,
       }),
     );
-    expect(service.isInitialized()).toBe(true);
+    expect(service.canCapture()).toBe(true);
     expect(posthog.register).toHaveBeenCalledWith(
       expect.objectContaining({
         environment: 'test',
@@ -246,7 +235,7 @@ describe('PostHogService', () => {
     ] as (request: Record<string, unknown>) => Record<string, unknown>;
 
     const sanitized = sanitizeCapturedUrl({
-      name: 'https://app.local/budgets/123?token=private&safe=1#access_token=private',
+      name: 'https://app.local/budget/123?token=private&safe=1#access_token=private',
       requestHeaders: { authorization: 'private' },
       responseHeaders: { 'set-cookie': 'private' },
       requestBody: 'private request',
@@ -254,7 +243,7 @@ describe('PostHogService', () => {
       status: 200,
     });
 
-    expect(sanitized['name']).toBe('https://app.local/budgets/[id]');
+    expect(sanitized['name']).toBe('https://app.local/budget/[id]');
     expect(sanitized['status']).toBe(200);
     expect(sanitized).not.toHaveProperty('requestHeaders');
     expect(sanitized).not.toHaveProperty('responseHeaders');
@@ -294,6 +283,30 @@ describe('PostHogService', () => {
       autocapture: false,
     });
     expect(posthog.capture).toHaveBeenCalledWith('$pageview');
+  });
+
+  it('lets a computed follow a flag that PostHog resolves late', async () => {
+    const posthog = (await import('posthog-js')).default;
+    vi.mocked(posthog.isFeatureEnabled).mockReturnValue(false);
+    await service.initialize();
+    const isOn = computed(() => service.isFeatureEnabled('net_worth'));
+    expect(isOn()).toBe(false);
+
+    vi.mocked(posthog.isFeatureEnabled).mockReturnValue(true);
+    vi.mocked(posthog.onFeatureFlags).mock.calls[0][0]([], {});
+
+    expect(isOn()).toBe(true);
+  });
+
+  it('starts tracking once, however often it is asked to', async () => {
+    const posthog = (await import('posthog-js')).default;
+
+    await service.initialize();
+    service.enableTracking();
+    service.enableTracking();
+
+    expect(posthog.set_config).toHaveBeenCalledOnce();
+    expect(posthog.capture).toHaveBeenCalledOnce();
   });
 
   it('waits for the initial NavigationEnd before capturing a cold-start pageview', async () => {
@@ -688,14 +701,18 @@ describe('PostHogService', () => {
     expect(service.diagnosticSharingEnabled()).toBe(true);
   });
 
-  it('starts requested tracking after opting in from an initially disabled state', async () => {
+  it('ignores a request to track while opted out, and obeys it after the opt-in', async () => {
     const posthogModule = await import('posthog-js');
     const posthog = posthogModule.default;
     optedOut = true;
     await service.initialize();
 
     service.enableTracking();
+    routerEvents.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
+    expect(posthog.capture).not.toHaveBeenCalled();
+
     service.setDiagnosticSharingEnabled(true);
+    service.enableTracking();
     vi.mocked(posthog.capture).mockClear();
 
     routerEvents.next(new NavigationEnd(2, '/settings', '/settings'));
@@ -715,6 +732,7 @@ describe('PostHogService', () => {
       service.enableTracking();
       service.setDiagnosticSharingEnabled(false);
       service.setDiagnosticSharingEnabled(true);
+      service.enableTracking();
       vi.mocked(posthog.capture).mockClear();
 
       button.click();
@@ -809,10 +827,10 @@ describe('PostHogService', () => {
         authToken: 'token-value',
         nested: {
           savings: 999,
-          url: 'https://app.test/budgets/abc-123?transactionId=tx-456&safe=true',
+          url: 'https://app.test/budget/abc-123?transactionId=tx-456&safe=true',
         },
         $current_url:
-          'https://app.test/transactions/tx-789?templateId=temp-321#details',
+          'https://app.test/api/v1/transactions/tx-789?templateId=temp-321#details',
       },
       $set: {
         expense: 300,
@@ -829,10 +847,10 @@ describe('PostHogService', () => {
     expect(result?.properties?.['password']).toBeUndefined();
     expect(result?.properties?.['authToken']).toBeUndefined();
     expect(result?.properties?.['nested']).toEqual({
-      url: 'https://app.test/budgets/[id]',
+      url: 'https://app.test/budget/[id]',
     });
     expect(result?.properties?.['$current_url']).toBe(
-      'https://app.test/transactions/[id]',
+      'https://app.test/api/v1/transactions/[id]',
     );
     expect(result?.$set?.['expense']).toBeUndefined();
     expect(result?.$set_once?.['income']).toBeUndefined();
@@ -934,13 +952,11 @@ describe('PostHogService — Angular Router bootstrap', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         provideRouter([{ path: 'budgets/:id', children: [] }]),
         PostHogService,
         {
           provide: ApplicationConfiguration,
           useValue: {
-            postHog: postHogSignal,
             environment: signal('test'),
             supabaseUrl: signal('https://test.supabase.co'),
             supabaseAnonKey: signal('test-key'),
@@ -951,17 +967,14 @@ describe('PostHogService — Angular Router bootstrap', () => {
             })),
           },
         },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: StorageService,
           useValue: {
             get: vi.fn(() => null),
-            getString: vi.fn(() => null),
-            setString: vi.fn(),
+            set: vi.fn(),
             remove: vi.fn(),
           },
         },
-        { provide: PLATFORM_ID, useValue: 'browser' },
       ],
     });
     const service = TestBed.inject(PostHogService);
@@ -992,13 +1005,11 @@ describe('PostHogService — dev feature-flag override', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
         PostHogService,
         {
           provide: ApplicationConfiguration,
           useValue: { environment, postHogConfig: computed(() => null) },
         },
-        { provide: Logger, useValue: createMockLogger() },
         {
           provide: StorageService,
           useValue: {
@@ -1007,7 +1018,6 @@ describe('PostHogService — dev feature-flag override', () => {
             ),
           },
         },
-        { provide: PLATFORM_ID, useValue: 'browser' },
       ],
     });
   });

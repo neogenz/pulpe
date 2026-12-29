@@ -5,6 +5,7 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { mockJson } from '../../utils/api';
 
 /**
  * E2E Tests for Current Month Transactions
@@ -44,9 +45,10 @@ test.describe('Current Month Transactions', () => {
     authenticatedPage,
     currentMonthPage,
   }) => {
-    await authenticatedPage.route(
+    await mockJson(
+      authenticatedPage,
       '**/api/v1/savings-goals/withdrawal-options',
-      (route) => route.fulfill({ json: { success: true, data: [] } }),
+      { success: true, data: [] },
     );
     await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
       const response = createBudgetDetailsMock(budgetId, {
@@ -55,11 +57,7 @@ test.describe('Current Month Transactions', () => {
         transactions: [],
       });
 
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
+      void route.fulfill({ json: response });
     });
 
     await authenticatedPage.setViewportSize({ width: 768, height: 1024 });
@@ -76,9 +74,7 @@ test.describe('Current Month Transactions', () => {
       await authenticatedPage.getByTestId('add-transaction-fab').click();
 
       const surface = authenticatedPage.locator(
-        viewport.expectedSurface === 'dialog'
-          ? 'pulpe-add-transaction-dialog'
-          : 'pulpe-add-transaction-bottom-sheet',
+        `mat-${viewport.expectedSurface}-container pulpe-add-transaction-dialog`,
       );
       await expect(surface).toBeVisible();
 
@@ -212,11 +208,7 @@ test.describe('Current Month Transactions', () => {
         transactions: hasCreated ? [newTransaction] : [],
       });
 
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
+      void route.fulfill({ json: response });
     });
 
     // Mock POST /transactions
@@ -225,64 +217,16 @@ test.describe('Current Month Transactions', () => {
         hasCreated = true;
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: newTransaction }),
+          json: { success: true, data: newTransaction },
         });
       } else {
         void route.fallback();
       }
     });
 
-    // Mock GET /budgets/:id (called after optimistic update)
-    await authenticatedPage.route('**/api/v1/budgets/' + budgetId, (route) => {
-      if (route.request().url().includes('/details')) {
-        void route.fallback();
-        return;
-      }
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            id: budgetId,
-            month: currentMonth,
-            year: currentYear,
-            userId: TEST_UUIDS.USER_1,
-            rollover: 0,
-          },
-        }),
-      });
-    });
-
     await currentMonthPage.goto();
 
-    // Open the adaptive transaction surface via FAB
-    await authenticatedPage.getByTestId('add-transaction-fab').click();
-
-    // Fill the transaction form
-    const form = authenticatedPage.getByTestId('transaction-form');
-    await expect(form).toBeVisible();
-
-    // Wait for the surface opening animation and initial focus to settle
-    const amountInput = authenticatedPage.locator(
-      '[data-testid="transaction-form"] [data-testid="amount-input-value"]',
-    );
-    await expect(amountInput).toBeFocused();
-
-    await amountInput.fill('15');
-    await authenticatedPage
-      .getByTestId('transaction-description-input')
-      .clear();
-    await authenticatedPage
-      .getByTestId('transaction-description-input')
-      .fill('Cafe');
-
-    // Submit
-    await authenticatedPage.getByTestId('transaction-submit-button').click();
-
-    // The transaction surface should close
-    await expect(form).toBeHidden();
+    await currentMonthPage.addTransaction('15', 'Cafe');
 
     // Transaction should appear in the recent transactions block
     const recentTransactions = authenticatedPage.getByTestId(
@@ -333,11 +277,7 @@ test.describe('Current Month Transactions', () => {
           : [existingTransaction],
       });
 
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
+      void route.fulfill({ json: response });
     });
 
     await authenticatedPage.route('**/api/v1/transactions', (route) => {
@@ -345,34 +285,11 @@ test.describe('Current Month Transactions', () => {
         hasCreated = true;
         void route.fulfill({
           status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: newTransaction }),
+          json: { success: true, data: newTransaction },
         });
       } else {
         void route.fallback();
       }
-    });
-
-    // Mock GET /budgets/:id
-    await authenticatedPage.route('**/api/v1/budgets/' + budgetId, (route) => {
-      if (route.request().url().includes('/details')) {
-        void route.fallback();
-        return;
-      }
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            id: budgetId,
-            month: currentMonth,
-            year: currentYear,
-            userId: TEST_UUIDS.USER_1,
-            rollover: 0,
-          },
-        }),
-      });
     });
 
     await currentMonthPage.goto();

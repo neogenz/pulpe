@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { StateCard } from './state-card';
 
 describe('StateCard', () => {
-  it('keeps empty states quiet while preserving action, loading and error feedback', async () => {
+  it('keeps empty states quiet while preserving action and error feedback', async () => {
     const fixture = TestBed.createComponent(StateCard);
     fixture.componentRef.setInput('variant', 'empty');
     fixture.componentRef.setInput('title', 'Pas encore de prévisions');
@@ -27,12 +27,8 @@ describe('StateCard', () => {
     );
     expect(root.querySelector('button')!.disabled).toBe(true);
 
-    fixture.componentRef.setInput('variant', 'loading');
-    await fixture.whenStable();
-    expect(root.querySelector('mat-progress-spinner')).not.toBeNull();
     fixture.componentRef.setInput('variant', 'error');
     await fixture.whenStable();
-    expect(root.querySelector('mat-progress-spinner')).toBeNull();
     expect(root.querySelector('mat-icon')?.textContent).toBe('error_outline');
   });
 });

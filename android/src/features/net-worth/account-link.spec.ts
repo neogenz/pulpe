@@ -1,4 +1,4 @@
-import { accountChoices, isAccountOffered } from "pulpe-shared";
+import { accountChoices } from "pulpe-shared";
 
 import {
   CARTE,
@@ -23,55 +23,13 @@ const list = { list: "account" } as const;
 const choices = accountChoices(assets, list);
 const separated = contractAssets([{}, { separatedFromBudget: true }]);
 
-describe("the « Compte » list comes from the shared function (CA7, CA18)", () => {
-  it("lists what I have, then what I owe, then the separated ones", () => {
-    const grouped = accountChoices(separated, list);
-    expect(grouped.own.map((asset) => asset.name)).toEqual([
-      "Compte courant",
-      "Livret",
-    ]);
-    expect(grouped.owe.map((asset) => asset.name)).toEqual([
-      "Leasing",
-      "Carte de crédit",
-    ]);
-    expect(grouped.separated.map((asset) => asset.name)).toEqual(["Revolut"]);
-  });
-
-  it("keeps the archived account a movement already has, in its own group (CA18)", () => {
-    const archived = contractAssets([
-      {},
-      { separatedFromBudget: true, archivedAt: "2026-11-02T00:00:00.000Z" },
-    ]);
-    expect(accountChoices(archived, list).separated.map((a) => a.id)).toEqual(
-      [],
-    );
-    expect(
-      accountChoices(archived, {
-        list: "account",
-        selectedId: REVOLUT,
-      }).separated.map((a) => a.id),
-    ).toEqual([REVOLUT]);
-  });
-});
-
-describe("the default account is never separated (CA5)", () => {
-  it("leaves a separated account out of the setting and its menu entry", () => {
-    const request = { list: "defaultAccount" } as const;
-    const offered = accountChoices(separated, request);
-    expect(offered.separated).toEqual([]);
-    expect([...offered.own, ...offered.owe].map((a) => a.id)).not.toContain(
-      REVOLUT,
-    );
-    expect(isAccountOffered(separated, request, REVOLUT)).toBe(false);
-    expect(isAccountOffered(separated, request, LIVRET)).toBe(true);
-  });
-
+describe("the default account is never separated", () => {
   it("does not start a movement on a separated default", () => {
     expect(startAccount(REVOLUT, accountChoices(separated, list))).toBeNull();
   });
 });
 
-describe("isAccountFieldShown (CA4)", () => {
+describe("isAccountFieldShown", () => {
   it("is absent with the flag off or with no account to choose from", () => {
     expect(isAccountFieldShown(true, choices)).toBe(true);
     expect(isAccountFieldShown(false, choices)).toBe(false);
@@ -92,7 +50,7 @@ describe("isAccountFieldShown (CA4)", () => {
   });
 });
 
-describe("startAccount (CA3, CA29, CA33)", () => {
+describe("startAccount", () => {
   it("starts on « Aucun » without a default", () => {
     expect(startAccount(null, choices)).toBeNull();
   });
@@ -103,7 +61,7 @@ describe("startAccount (CA3, CA29, CA33)", () => {
     expect(startAccount(REVOLUT, choices)).toBe(REVOLUT);
   });
 
-  it("ignores a default that is no longer active (CA35)", () => {
+  it("ignores a default that is no longer active", () => {
     const withoutRevolut = accountChoices(
       contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
       list,
@@ -111,7 +69,7 @@ describe("startAccount (CA3, CA29, CA33)", () => {
     expect(startAccount(REVOLUT, withoutRevolut)).toBeNull();
   });
 
-  it("never starts on the element the line already feeds (CA45)", () => {
+  it("never starts on the element the line already feeds", () => {
     const withoutLivret = accountChoices(assets, {
       ...list,
       linkedId: LIVRET,
@@ -121,7 +79,7 @@ describe("startAccount (CA3, CA29, CA33)", () => {
   });
 });
 
-describe("accountChange (CA26)", () => {
+describe("accountChange", () => {
   it("omits the account while the field is untouched", () => {
     expect(accountChange(COMPTE_COURANT, COMPTE_COURANT)).toEqual({});
     expect(accountChange(null, null)).toEqual({});
@@ -135,7 +93,7 @@ describe("accountChange (CA26)", () => {
   });
 });
 
-describe("assetChange (CA9, CA13, CA14)", () => {
+describe("assetChange", () => {
   const expense = { kind: "expense", assetId: COMPTE_COMMUN } as const;
 
   it("sends nothing while the counterpart and the nature are untouched", () => {
@@ -163,7 +121,7 @@ describe("assetChange (CA9, CA13, CA14)", () => {
   });
 });
 
-describe("default account in « Mon patrimoine » (CA47, CA34)", () => {
+describe("default account in « Mon patrimoine »", () => {
   const [compteCourant, revolut] = assets;
 
   it("badges the default and takes it from the menu", () => {
@@ -180,7 +138,7 @@ describe("default account in « Mon patrimoine » (CA47, CA34)", () => {
     expect(defaultAfterConfirm(compteCourant, "set")).toBe(COMPTE_COURANT);
   });
 
-  it("never badges an archived element (CA35)", () => {
+  it("never badges an archived element", () => {
     expect(
       isDefaultAccount(
         { ...compteCourant, archivedAt: "2026-11-02T00:00:00.000Z" },

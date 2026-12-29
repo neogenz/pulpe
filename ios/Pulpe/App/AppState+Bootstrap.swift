@@ -111,7 +111,7 @@ extension AppState {
         )
     }
 
-    private func applyStartupResult(_ result: StartupCoordinator.StartupResult) async {
+    func applyStartupResult(_ result: StartupCoordinator.StartupResult) async {
         authDebug("AUTH_STARTUP_RESULT", "result=\(result)")
         switch result {
         case .authenticated(let user, let destination):

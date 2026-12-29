@@ -1,23 +1,17 @@
 import {
   type AssetCategoryCreate,
   assetCategoryCreateSchema,
-  type AssetCategoryRecord,
   assetCategoryResponseSchema,
   type AssetCategoryUpdate,
   assetCategoryUpdateSchema,
   type AssetCreate,
   assetCreateSchema,
-  assetDeleteResponseSchema,
-  type AssetBudgetImpact,
   assetBudgetImpactResponseSchema,
-  type AssetHistory,
   assetHistoryResponseSchema,
-  type AssetRecord,
   assetResponseSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
   assetSnapshotsResponseSchema,
-  type AssetTransfer,
   type AssetTransferCreate,
   assetTransferCreateSchema,
   assetTransferResponseSchema,
@@ -25,68 +19,70 @@ import {
   assetTransferUpdateSchema,
   type AssetUpdate,
   assetUpdateSchema,
-  type NetWorth,
   netWorthResponseSchema,
+  deleteResponseSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function fetchNetWorth(): Promise<NetWorth> {
-  return api
-    .get(ENDPOINTS.assets, netWorthResponseSchema)
-    .then((response) => response.data);
+export async function fetchNetWorth() {
+  return (await api.get(ENDPOINTS.assets, netWorthResponseSchema)).data;
 }
 
 /** One page of an element's history, newest first; `cursor` is the previous page's `nextCursor`. */
-export function fetchAssetHistory(
+export async function fetchAssetHistory(
   assetId: string,
   cursor: string | null,
-): Promise<AssetHistory> {
-  return api
-    .get(ENDPOINTS.assetHistory(assetId), assetHistoryResponseSchema, {
+) {
+  return (
+    await api.get(ENDPOINTS.assetHistory(assetId), assetHistoryResponseSchema, {
       cursor: cursor ?? undefined,
     })
-    .then((response) => response.data);
+  ).data;
 }
 
 /** What saving `separatedFromBudget` would move, read before anything is written. */
-export function fetchAssetBudgetImpact(
+export async function fetchAssetBudgetImpact(
   assetId: string,
   separatedFromBudget: boolean,
-): Promise<AssetBudgetImpact> {
-  return api
-    .get(
+) {
+  return (
+    await api.get(
       ENDPOINTS.assetBudgetImpact(assetId),
       assetBudgetImpactResponseSchema,
       { separatedFromBudget: String(separatedFromBudget) },
     )
-    .then((response) => response.data);
+  ).data;
 }
 
-export function createAsset(payload: AssetCreate): Promise<AssetRecord> {
-  return api
-    .post<
-      { data: AssetRecord },
-      AssetCreate
-    >(ENDPOINTS.assets, payload, assetResponseSchema, assetCreateSchema)
-    .then((response) => response.data);
+export async function createAsset(payload: AssetCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.assets,
+      payload,
+      assetResponseSchema,
+      assetCreateSchema,
+    )
+  ).data;
 }
 
-export function updateAsset(input: {
+export async function updateAsset(input: {
   assetId: string;
   changes: AssetUpdate;
-}): Promise<AssetRecord> {
-  return api
-    .patch<
-      { data: AssetRecord },
-      AssetUpdate
-    >(ENDPOINTS.asset(input.assetId), input.changes, assetResponseSchema, assetUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.asset(input.assetId),
+      input.changes,
+      assetResponseSchema,
+      assetUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteAsset(assetId: string): Promise<unknown> {
-  return api.delete(ENDPOINTS.asset(assetId), assetDeleteResponseSchema);
+  return api.delete(ENDPOINTS.asset(assetId), deleteResponseSchema);
 }
 
 export function recordAssetSnapshots(
@@ -100,52 +96,56 @@ export function recordAssetSnapshots(
   );
 }
 
-export function createTransfer(
-  payload: AssetTransferCreate,
-): Promise<AssetTransfer> {
-  return api
-    .post<
-      { data: AssetTransfer },
-      AssetTransferCreate
-    >(ENDPOINTS.assetTransfers, payload, assetTransferResponseSchema, assetTransferCreateSchema)
-    .then((response) => response.data);
+export async function createTransfer(payload: AssetTransferCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.assetTransfers,
+      payload,
+      assetTransferResponseSchema,
+      assetTransferCreateSchema,
+    )
+  ).data;
 }
 
-export function updateTransfer(input: {
+export async function updateTransfer(input: {
   id: string;
   changes: AssetTransferUpdate;
-}): Promise<AssetTransfer> {
-  return api
-    .patch<
-      { data: AssetTransfer },
-      AssetTransferUpdate
-    >(ENDPOINTS.assetTransfer(input.id), input.changes, assetTransferResponseSchema, assetTransferUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.assetTransfer(input.id),
+      input.changes,
+      assetTransferResponseSchema,
+      assetTransferUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteTransfer(id: string): Promise<unknown> {
-  return api.delete(ENDPOINTS.assetTransfer(id), assetDeleteResponseSchema);
+  return api.delete(ENDPOINTS.assetTransfer(id), deleteResponseSchema);
 }
 
-export function createAssetCategory(
-  payload: AssetCategoryCreate,
-): Promise<AssetCategoryRecord> {
-  return api
-    .post<
-      { data: AssetCategoryRecord },
-      AssetCategoryCreate
-    >(ENDPOINTS.assetCategories, payload, assetCategoryResponseSchema, assetCategoryCreateSchema)
-    .then((response) => response.data);
+export async function createAssetCategory(payload: AssetCategoryCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.assetCategories,
+      payload,
+      assetCategoryResponseSchema,
+      assetCategoryCreateSchema,
+    )
+  ).data;
 }
 
-export function renameAssetCategory(input: {
+export async function renameAssetCategory(input: {
   categoryId: string;
   changes: AssetCategoryUpdate;
-}): Promise<AssetCategoryRecord> {
-  return api
-    .patch<
-      { data: AssetCategoryRecord },
-      AssetCategoryUpdate
-    >(ENDPOINTS.assetCategory(input.categoryId), input.changes, assetCategoryResponseSchema, assetCategoryUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.assetCategory(input.categoryId),
+      input.changes,
+      assetCategoryResponseSchema,
+      assetCategoryUpdateSchema,
+    )
+  ).data;
 }

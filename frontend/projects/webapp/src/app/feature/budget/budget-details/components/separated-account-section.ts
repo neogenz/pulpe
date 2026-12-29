@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
@@ -8,7 +8,6 @@ import { AppCurrencyPipe } from '@core/currency';
   selector: 'pulpe-separated-account-section',
   imports: [TranslocoPipe, AppCurrencyPipe],
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="flex flex-col gap-3"

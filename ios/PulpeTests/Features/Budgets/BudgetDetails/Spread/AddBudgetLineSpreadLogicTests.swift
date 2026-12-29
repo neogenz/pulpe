@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-17 Lot A — the add-budget-line "Lisser" submit wiring.
+/// The add-budget-line "Lisser" submit wiring.
 ///
 /// `AddBudgetLineSheet.addSpread()` is a thin orchestration over
 /// `AddBudgetLineSpreadLogic` + the injectable `AddBudgetLineDependencies`. These
@@ -164,7 +164,7 @@ struct AddBudgetLineSpreadLogicTests {
         #expect(data.totalOriginalAmount == nil)
     }
 
-    // MARK: - Idempotency key (PUL-17): carried into the DTO + reused across retries
+    // MARK: - Idempotency key: carried into the DTO + reused across retries
 
     @Test
     func buildCreate_carriesTheIntentSpreadGroupId() {
@@ -256,7 +256,7 @@ struct AddBudgetLineSpreadLogicTests {
             name: "X",
             kind: .expense,
             mode: .perMonth,
-            months: [SpreadMonthRef(year: 2026, month: 6)],
+            months: [BudgetPeriod(month: 6, year: 2026)],
             perMonthAmount: 80
         )
 
@@ -272,11 +272,11 @@ struct AddBudgetLineSpreadLogicTests {
         #expect(recorder.invalidationFired == false)
     }
 
-    // MARK: - P2: refresh the currently-open budget on spread success
+    // MARK: - Refresh the currently-open budget on spread success
 
     @Test
     func onSuccess_feedsTheOpenBudgetOccurrenceBackThroughOnAdd() {
-        // PUL-17 P2: when a tranche lands in the CURRENTLY-open budget, that exact
+        // When a tranche lands in the CURRENTLY-open budget, that exact
         // occurrence is fed back through `onAdd` so the active detail screen
         // refreshes via the coordinator (same seam as the single-line path).
         let openBudgetId = "budget-open"
@@ -337,10 +337,9 @@ struct AddBudgetLineSpreadLogicTests {
     @Test
     func successMessage_savingKind_keepsConditionalSuffixes() {
         let response = BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: [TestDataFactory.createBudgetLine(id: "s-0", kind: .saving)],
             createdBudgets: [TestDataFactory.createBudget(id: "b-0")],
-            skippedMonths: [SpreadSkippedMonth(month: 1, year: 2026)]
+            skippedMonths: [BudgetPeriod(month: 1, year: 2026)]
         )
 
         #expect(
@@ -353,7 +352,6 @@ struct AddBudgetLineSpreadLogicTests {
 
     nonisolated private static func makeResponse(lines: [BudgetLine]) -> BudgetLineSpreadResponse {
         BudgetLineSpreadResponse(
-            spreadGroupId: UUID(),
             lines: lines,
             createdBudgets: [],
             skippedMonths: []
@@ -365,7 +363,6 @@ struct AddBudgetLineSpreadLogicTests {
         createdCount: Int = 0,
         skippedCount: Int = 0
     ) -> BudgetLineSpreadResponse {
-        let groupId = UUID()
         let lines = (0..<lineCount).map { index in
             TestDataFactory.createBudgetLine(id: "line-\(index)", name: "Impôts")
         }
@@ -373,10 +370,9 @@ struct AddBudgetLineSpreadLogicTests {
             TestDataFactory.createBudget(id: "budget-\(index)")
         }
         let skipped = (0..<skippedCount).map { index in
-            SpreadSkippedMonth(month: index + 1, year: 2026)
+            BudgetPeriod(month: index + 1, year: 2026)
         }
         return BudgetLineSpreadResponse(
-            spreadGroupId: groupId,
             lines: lines,
             createdBudgets: createdBudgets,
             skippedMonths: skipped

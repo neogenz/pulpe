@@ -19,7 +19,7 @@ extension CurrentMonthView {
 
     var dashboardContent: some View {
         // Pinned to the width offered, read before anything inside is laid out: nothing can
-        // widen the page and let it pan sideways (#704). Neither `containerRelativeFrame` nor
+        // widen the page and let it pan sideways. Neither `containerRelativeFrame` nor
         // a width kept in state: both held the open iPhone Duo's width once it closed.
         GeometryReader { geometry in
             ScrollView {
@@ -58,7 +58,6 @@ extension CurrentMonthView {
             metrics: store.metrics,
             fallbackPlannedBalance: store.plannedRemaining,
             trajectory: store.balanceTrajectory,
-            isSettling: store.isSettling,
             hasOverrunForecasts: !store.driftLines.isEmpty,
             onCover: requestSavingsWithdrawal == nil ? nil : { coverWithSavings() },
             onTapCalculation: { activeSheet = .calculation },
@@ -128,8 +127,8 @@ extension CurrentMonthView {
 
     private func openItem(_ item: CurrentMonthStore.CheckableItem) {
         switch item {
-        case .transaction(let transaction, _): editTransaction(transaction)
-        case .budgetLine(let line, _): appState.pushOnActiveStack(BudgetDestination.details(budgetId: line.budgetId))
+        case .transaction(let transaction): editTransaction(transaction)
+        case .budgetLine(let line): appState.pushOnActiveStack(BudgetDestination.details(budgetId: line.budgetId))
         }
     }
 

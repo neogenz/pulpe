@@ -14,13 +14,13 @@ struct AppStateLogoutTests {
         biometricEnabled: Bool = false,
         biometricCapability: @escaping @Sendable () -> Bool = { false }
     ) -> AppState {
-        AppState(
+        AppState(dependencies: .init(
             postAuthResolver: MockPostAuthResolver(destination: destination),
             biometricPreferenceStore: biometricEnabled
                 ? AppStateTestFactory.biometricEnabledStore()
                 : AppStateTestFactory.biometricDisabledStore(),
             biometricCapability: biometricCapability
-        )
+        ))
     }
 
     // MARK: - Basic Logout Tests
@@ -216,7 +216,7 @@ struct AppStateLogoutTests {
     @Test("logout transitions from multiple auth states to unauthenticated")
     func logout_transitionsFromNeedsPinSetup() async throws {
         let sut = Self.makeAuthenticatedSUT(destination: .needsPinSetup)
-        sut.pendingOnboardingData = BudgetTemplateCreateFromOnboarding()
+        sut.onboardingBootstrapper.arrangePendingOnboarding()
 
         let user = UserInfo(id: "user-pin-setup", email: "pinsetup@pulpe.app", firstName: "PinSetup")
         await sut.resolvePostAuth(user: user)

@@ -1,11 +1,10 @@
 import Foundation
 
-/// Postpone (report to next month) extension — PUL-22. Moving an unchecked,
+/// Postpone (report to next month) extension. Moving an unchecked,
 /// one-off line / a free transaction to next month's budget is a hard server
 /// mutation with no undo (unlike soft-delete): the row leaves the current
-/// month entirely. Mirrors the `deleteBudgetLine` / `deleteTransaction` shape
-/// in `+Mutations.swift` — optimistic local remove → server call → rollback on
-/// error — plus a success toast naming the target month.
+/// month entirely. Optimistic local remove → server call → rollback on error,
+/// plus a success toast naming the target month.
 extension BudgetDetailsCoordinator {
     /// Routes the two postpone actions. Lives here (not the main coordinator's
     /// `dispatch*` chain) so the postpone concern stays self-contained and the
@@ -29,14 +28,13 @@ extension BudgetDetailsCoordinator {
     @discardableResult
     func postponeBudgetLine(_ line: BudgetLine, context: ToastContext) async -> Bool {
         // The view gates eligibility (unchecked, one-off, no allocated tx) and
-        // CA5 (next-month budget exists). This guard only rejects the virtual
+        // that next month's budget exists. This guard only rejects the virtual
         // rollover line, which is never a real server entity.
         guard !(line.isRollover ?? false) else { return false }
 
         let originalLines = dataStore.storedBudgetLines
         let targetMonth = dataStore.nextMonthLabel
         dataStore.removeBudgetLine(id: line.id)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         // Next month gained the line; previous month is unaffected here but the
         // helper invalidates both adjacent entries so the target refetches.
@@ -50,7 +48,6 @@ extension BudgetDetailsCoordinator {
             return true
         } catch {
             dataStore.setBudgetLines(originalLines)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
             // `syncStore.error` only renders for terminal LOAD errors — surface
@@ -67,7 +64,6 @@ extension BudgetDetailsCoordinator {
         let originalTransactions = dataStore.storedTransactions
         let targetMonth = dataStore.nextMonthLabel
         dataStore.removeTransaction(id: transaction.id)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
@@ -79,7 +75,6 @@ extension BudgetDetailsCoordinator {
             return true
         } catch {
             dataStore.setTransactions(originalTransactions)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
             // `syncStore.error` only renders for terminal LOAD errors — surface

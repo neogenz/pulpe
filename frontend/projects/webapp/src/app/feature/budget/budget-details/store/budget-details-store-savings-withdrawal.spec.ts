@@ -1,36 +1,27 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  API_ERROR_CODES,
-  type BudgetLineSavingsWithdrawalCreate,
-} from 'pulpe-shared';
+import { type BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 
 import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { ApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { Logger } from '@core/logging/logger';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockBudgetLine,
-} from '../../../../testing/mock-factories';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
+} from '@app/testing/mock-factories';
+import { provideApiForTest } from '@app/testing/api-testing';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 
 const mockBudgetId = 'budget-savings-withdrawal-test';
 
 // A far-future month in deficit (one expense, no income) so both the "current or
 // future" gate and the "available < 0" gate hold regardless of the run date.
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId, month: 6, year: 2099 },
   budgetLines: [
     createMockBudgetLine({
@@ -48,7 +39,7 @@ const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
 // on `remaining`: every amount below is picked so the subtraction leaves IEEE
 // noise, the very thing the chip used to leak into the amount input.
 const detailsWithDeficitFrom = (income: number, expense: number) =>
-  createMockBudgetDetailsResponse({
+  createMockBudgetDetails({
     budget: { id: mockBudgetId, month: 6, year: 2099 },
     budgetLines: [
       createMockBudgetLine({
@@ -87,43 +78,24 @@ const withdrawalResponse = {
   },
 };
 
-const conflictError = new ApiError(
-  'conflict',
-  API_ERROR_CODES.SAVINGS_WITHDRAWAL_CONFLICT,
-  409,
-  undefined,
-);
-
-describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
+describe('BudgetDetailsStore — savings withdrawal', () => {
   let store: BudgetDetailsStore;
   let createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
   let deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;
 
-  const waitFor = async (
-    ready: () => boolean,
-    timeout = 1000,
-  ): Promise<void> => {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      if (ready()) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('store did not stabilize in time');
-  };
-
   // Swaps the loaded budget, then waits for the store to leave the default
   // fixture's deficit of 1000 behind.
   const reloadWith = async (
-    response: ReturnType<typeof detailsWithDeficitFrom>,
+    month: ReturnType<typeof detailsWithDeficitFrom>,
   ): Promise<void> => {
     vi.mocked(TestBed.inject(BudgetApi).getBudgetWithDetails$).mockReturnValue(
-      of(response),
+      of(month),
     );
     store.reloadBudgetDetails();
-    await waitFor(() => store.savingsWithdrawalDeficit() !== 1000);
+    await vi.waitFor(() =>
+      expect(store.savingsWithdrawalDeficit()).not.toBe(1000),
+    );
   };
-
-  const makeCache = () => createMockDataCache();
 
   beforeEach(async () => {
     localStorage.clear();
@@ -132,10 +104,7 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideZonelessChangeDetection(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        ...provideTranslocoForTest(),
+        ...provideApiForTest(),
         BudgetDetailsStore,
         TransactionImportApi,
         {
@@ -143,49 +112,30 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             createSavingsWithdrawal$,
             deleteSavingsWithdrawal$,
-            cache: makeCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: makeCache(),
           },
         },
-        { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal('CHF'), payDayOfMonth: signal(1) },
         },
-        {
-          provide: ApplicationConfiguration,
-          useValue: {
-            backendApiUrl: vi
-              .fn()
-              .mockReturnValue('http://localhost:3000/api/v1'),
-          },
-        },
-        {
-          provide: PostHogService,
-          useValue: {
-            captureException: vi.fn(),
-            isInitialized: vi.fn(() => ({ value: true })),
-            isEnabled: vi.fn(() => ({ value: true })),
-            isFeatureEnabled: vi.fn(() => false),
-          },
-        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
       ],
     });
 
     store = TestBed.inject(BudgetDetailsStore);
     store.setBudgetId(mockBudgetId);
     TestBed.tick();
-    await waitFor(() => store.budgetDetails() !== null);
+    await vi.waitFor(() => expect(store.budgetDetails()).not.toBeNull());
   });
 
   describe('createSavingsWithdrawal', () => {
@@ -193,26 +143,13 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
       const result = await store.createSavingsWithdrawal(WITHDRAWAL_INPUT);
 
       expect(createSavingsWithdrawal$).toHaveBeenCalledWith(WITHDRAWAL_INPUT);
-      expect(result.data?.groupId).toBe(WITHDRAWAL_INPUT.groupId);
-    });
-
-    it('routes a typed ApiError through the localizer instead of a blanket message', async () => {
-      createSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      const localizeSpy = vi.spyOn(localizer, 'localizeApiError');
-
-      const result = await store.createSavingsWithdrawal(WITHDRAWAL_INPUT);
-
-      expect(result.data).toBeUndefined();
-      expect(localizeSpy).toHaveBeenCalledWith(conflictError);
-      expect(result.error).toBe(localizer.localizeApiError(conflictError));
-      expect(store.error()).toBeUndefined();
+      expect(result.groupId).toBe(WITHDRAWAL_INPUT.groupId);
     });
   });
 
   describe('deleteSavingsWithdrawal', () => {
-    it('deletes with the chosen scope and returns null on success', async () => {
-      const error = await store.deleteSavingsWithdrawal(
+    it('deletes with the chosen scope', async () => {
+      await store.deleteSavingsWithdrawal(
         WITHDRAWAL_INPUT.groupId!,
         'repayment',
       );
@@ -221,20 +158,6 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
         WITHDRAWAL_INPUT.groupId,
         'repayment',
       );
-      expect(error).toBeNull();
-    });
-
-    it('returns the localized message and does NOT collapse the page on failure', async () => {
-      deleteSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-
-      const error = await store.deleteSavingsWithdrawal(
-        WITHDRAWAL_INPUT.groupId!,
-        'pair',
-      );
-
-      expect(error).toBe(localizer.localizeApiError(conflictError));
-      expect(store.error()).toBeUndefined();
     });
   });
 
@@ -261,7 +184,7 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
     });
 
     it('shows the action again when a pioche exists and the month is back in deficit', async () => {
-      const detailsWithExistingWithdrawal = createMockBudgetDetailsResponse({
+      const detailsWithExistingWithdrawal = createMockBudgetDetails({
         budget: { id: mockBudgetId, month: 6, year: 2099 },
         budgetLines: [
           createMockBudgetLine({

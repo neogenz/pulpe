@@ -32,8 +32,7 @@ struct DeleteMonthMenu: ViewModifier {
 
     // MARK: - Rules
 
-    /// True when the month comes after the live period. Not `Date.isFutureMonth`: it reads
-    /// the calendar month and ignores the pay day, which moves the live period.
+    /// True when the month comes after the live period, which the pay day moves off the calendar month.
     static func isFutureMonth(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> Bool {
         BudgetPeriodCalculator.comparePeriods(
             BudgetPeriod(month: month, year: year),

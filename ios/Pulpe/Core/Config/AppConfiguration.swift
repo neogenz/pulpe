@@ -52,12 +52,6 @@ enum AppConfiguration {
         optionalValue(for: "GOOGLE_CLIENT_ID")
     }
 
-    // MARK: - Feature Flags
-
-    static var isDemoModeEnabled: Bool {
-        environment != .production
-    }
-
     // MARK: - PostHog Analytics
 
     static var postHogApiKey: String? {
@@ -75,10 +69,6 @@ enum AppConfiguration {
         optionalValue(for: "POSTHOG_ENABLED") == "true"
     }
 
-    static var isPostHogSessionReplayEnabled: Bool {
-        optionalValue(for: "POSTHOG_SESSION_REPLAY_ENABLED") == "true"
-    }
-
     // MARK: - App Info
 
     static var appVersion: String {
@@ -87,10 +77,6 @@ enum AppConfiguration {
 
     static var buildNumber: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-    }
-
-    static var bundleIdentifier: String {
-        Bundle.main.bundleIdentifier ?? "app.pulpe.ios"
     }
 
     // MARK: - Timeouts
@@ -111,26 +97,22 @@ enum AppConfiguration {
     /// Short duration to ensure multi-device sync stays fresh
     static let shortCacheValidity: TimeInterval = 30
 
-    /// Cache validity for historical/aggregated data (dashboard trends)
-    /// Longer duration since this data changes less frequently
-    static let longCacheValidity: TimeInterval = 300
-
     /// Debounce delay for widget sync to avoid excessive reloads
     static let widgetSyncDebounceDelay: TimeInterval = 1.0
 
     // MARK: - Security
 
-    /// Grace period before requiring PIN re-entry after backgrounding (RG-006)
+    /// Grace period before requiring PIN re-entry after backgrounding
     static let backgroundGracePeriod: Duration = .seconds(30)
 
     /// Upper bound on the foreground biometric unlock (`resolveKey` + `validateKey`) so a hung
-    /// Face ID prompt or stalled validation cannot freeze the privacy shield indefinitely
-    /// (PUL-279). Aligned with `requestTimeout`; on timeout the app routes to PIN entry.
+    /// Face ID prompt or stalled validation cannot freeze the privacy shield indefinitely.
+    /// Aligned with `requestTimeout`; on timeout the app routes to PIN entry.
     static let foregroundUnlockTimeout: Duration = .seconds(requestTimeout)
 
-    /// Upper bound on the maintenance probe run before a foreground unlock (PUL-337).
+    /// Upper bound on the maintenance probe run before a foreground unlock.
     /// Deliberately shorter than `requestTimeout`: this probe is spent BEFORE
-    /// `foregroundUnlockTimeout`, so it adds to the privacy shield PUL-279 bounded at 10s —
+    /// `foregroundUnlockTimeout`, so it adds to the 10s bound of the privacy shield —
     /// 13s worst case, not 20s. The probe only steers the route, so giving up early costs
     /// nothing but showing the PIN screen the user would have seen anyway.
     static let maintenanceProbeTimeout: Duration = .seconds(3)
@@ -180,8 +162,6 @@ enum AppConfiguration {
         case "POSTHOG_HOST":
             return "https://eu.i.posthog.com"
         case "POSTHOG_ENABLED":
-            return "false"
-        case "POSTHOG_SESSION_REPLAY_ENABLED":
             return "false"
         case "GOOGLE_CLIENT_ID":
             return "test-google-client-id"

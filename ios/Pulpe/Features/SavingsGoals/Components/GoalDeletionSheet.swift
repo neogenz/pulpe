@@ -27,7 +27,7 @@ struct GoalDeletionPresentation {
     }
 
     /// Read straight off the impact, never off the selection: an income drawn
-    /// from the goal survives every mode (PUL-329), so the toggles must not be
+    /// from the goal survives every mode, so the toggles must not be
     /// able to take it out of the list the sheet announces.
     var withdrawals: [SavingsGoalWithdrawal] {
         impact?.withdrawals ?? []
@@ -56,7 +56,7 @@ struct GoalDeletionPresentation {
     }
 }
 
-/// Exhaustive deletion preview (PUL-319). Summary and destructive action stay
+/// Exhaustive deletion preview. Summary and destructive action stay
 /// fixed while the impact list uses LazyVStack, including large histories; at accessibility
 /// sizes all three scroll together.
 struct GoalDeletionSheet: View {
@@ -324,7 +324,10 @@ private extension GoalDeletionSheet {
 
     private func budgetSection(_ budget: SavingsGoalDeletionBudget) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(MonthYear(month: budget.month, year: budget.year).formatted)
+            Text(
+                Date.from(month: budget.month, year: budget.year)?.monthYearFormatted
+                    ?? String(format: "%02d.%d", budget.month, budget.year)
+            )
                 .font(PulpeTypography.cardTitle)
                 .foregroundStyle(Color.textPrimary)
 
@@ -349,7 +352,7 @@ private extension GoalDeletionSheet {
 
     /// Shown for every deletion mode, with no per-row action: an income drawn
     /// from this goal already landed in a budget the user has lived through, so
-    /// it is never a candidate for deletion (PUL-329). The block states what
+    /// it is never a candidate for deletion. The block states what
     /// survives instead of offering a choice that does not exist.
     private var withdrawalsSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {

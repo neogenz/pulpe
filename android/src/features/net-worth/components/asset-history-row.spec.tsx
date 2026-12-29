@@ -61,7 +61,7 @@ beforeEach(() => {
   mockLocale = "fr";
 });
 
-describe("a transfer line in the history (PUL-393 CA3, CA8)", () => {
+describe("a transfer line in the history", () => {
   it("is named from its label, never from the server's name, and opens on a tap", async () => {
     const { view, onOpenTransfer } = await row(
       entry({ kind: "to", name: "Revolut" }),

@@ -2,11 +2,11 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// Coverage for PUL-277 — pointing a *free* transaction (no `budgetLineId`)
+/// Pointing a *free* transaction (no `budgetLineId`)
 /// from the budget detail screen. The `.toggleTransaction` action and its
 /// optimistic-apply / rollback path already existed, but had no UI caller (and
 /// thus no test) before this feature wired a `PointCircle` onto free-transaction
-/// rows. These lock the persistence contract behind CA2: the toggle is applied
+/// rows. These lock the persistence contract: the toggle is applied
 /// optimistically and reverted when the server call fails.
 @Suite(.serialized)
 @MainActor
@@ -19,7 +19,7 @@ struct BudgetDetailsToggleTransactionTests {
         )
         let tx = TestDataFactory.createTransaction(id: "viewed-tx", budgetId: budgetId)
         let line = TestDataFactory.createBudgetLine(id: "viewed-line", budgetId: budgetId)
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
         await coord.dispatch(.addBudgetLine(line))
         let home = CurrentMonthStore()
         let homeTx = TestDataFactory.createTransaction(id: "home-tx", budgetId: "home-budget")
@@ -71,7 +71,7 @@ struct BudgetDetailsToggleTransactionTests {
             transactionService: txService
         )
         let freeTx = TestDataFactory.createTransaction(id: "tx-free", isChecked: false)
-        await coord.dispatch(.addTransaction(freeTx))
+        coord.addTransaction(freeTx)
 
         await coord.dispatch(.toggleTransaction(freeTx))
 
@@ -87,7 +87,7 @@ struct BudgetDetailsToggleTransactionTests {
             transactionService: txService
         )
         let freeTx = TestDataFactory.createTransaction(id: "tx-free", isChecked: false)
-        await coord.dispatch(.addTransaction(freeTx))
+        coord.addTransaction(freeTx)
 
         await coord.dispatch(.toggleTransaction(freeTx))
 
