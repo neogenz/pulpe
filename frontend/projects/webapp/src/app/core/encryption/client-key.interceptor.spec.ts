@@ -106,6 +106,23 @@ describe('clientKeyInterceptor', () => {
     req.flush([]);
   });
 
+  it.each(['/config.json', '/i18n/fr.json'])(
+    'should not send the key to the web host while the API address is unknown (%s)',
+    (url) => {
+      vi.spyOn(
+        TestBed.inject(ApplicationConfiguration),
+        'backendApiUrl',
+      ).mockReturnValue('');
+      clientKeyService.setDirectKey(validKeyHex);
+
+      http.get(url).subscribe();
+
+      const req = httpTesting.expectOne(url);
+      expect(req.request.headers.has('X-Client-Key')).toBe(false);
+      req.flush({});
+    },
+  );
+
   it('should not override an existing X-Client-Key header', () => {
     clientKeyService.setDirectKey(validKeyHex);
 
