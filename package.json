@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.4",
-    "bun": "1.4.3",
+    "bun": "1.4.4",
     "dependency-cruiser": "^17.4.0",
     "lefthook": "^1.9.2",
     "prettier": "^3.5.3",
