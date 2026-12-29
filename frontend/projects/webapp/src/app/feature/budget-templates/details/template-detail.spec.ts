@@ -737,6 +737,47 @@ describe('TemplateDetail', () => {
     });
   });
 
+  describe('when another template takes the page during a usage check', () => {
+    async function leaveDuring(
+      action: 'deleteTemplate' | 'handleAddLine',
+      close = false,
+    ) {
+      const fixture = await createFixture();
+      let answerUsage!: () => void;
+      mockBudgetTemplatesStore.checkUsage.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerUsage = () =>
+            resolve({ isUsed: false, budgetCount: 0, budgets: [] });
+        }),
+      );
+      const work = fixture.componentInstance[action]();
+      await vi.waitFor(() =>
+        expect(mockBudgetTemplatesStore.checkUsage).toHaveBeenCalled(),
+      );
+      if (close) fixture.destroy();
+      else fixture.componentRef.setInput('templateId', 'template-456');
+      answerUsage();
+      await work;
+    }
+
+    it('should delete neither template', async () => {
+      answer(true);
+      await leaveDuring('deleteTemplate');
+      expect(mockBudgetTemplatesStore.deleteTemplate).not.toHaveBeenCalled();
+    });
+
+    it('should ask nothing once the page is closed', async () => {
+      await leaveDuring('deleteTemplate', true);
+      expect(mockDialog.open).not.toHaveBeenCalled();
+    });
+
+    it('should leave the new template unchanged', async () => {
+      answer({ name: 'Loyer' });
+      await leaveDuring('handleAddLine');
+      expect(mockStore.createLine).not.toHaveBeenCalled();
+    });
+  });
+
   describe('deleteTemplate', () => {
     it('should do nothing when template is null', async () => {
       storeTemplateDetails.set(null);
@@ -765,30 +806,36 @@ describe('TemplateDetail', () => {
       expect(navigateSpy).not.toHaveBeenCalled();
     });
 
-    it('should delete the template, show success snackbar and navigate back when confirmed', async () => {
-      answer(true);
+    it.each(['template-123', 'TEMPLATE-123'])(
+      'should confirm, delete %s and return to the list',
+      async (id) => {
+        answer(true);
 
-      const fixture = await createFixture();
-      const router = TestBed.inject(Router);
-      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        const fixture = await createFixture();
+        fixture.componentRef.setInput('templateId', id);
+        const router = TestBed.inject(Router);
+        const navigateSpy = vi
+          .spyOn(router, 'navigate')
+          .mockResolvedValue(true);
 
-      await fixture.componentInstance.deleteTemplate();
+        await fixture.componentInstance.deleteTemplate();
 
-      expect(mockBudgetTemplatesStore.deleteTemplate).toHaveBeenCalledWith(
-        'template-123',
-      );
-      const [dialogComponent, config] = mockDialog.open.mock.calls[0];
-      expect(dialogComponent).toBe(ConfirmationDialog);
-      expect(config.data.title).toBe('Supprimer le modèle');
-      expect(config.data.message).toContain('Mon Modèle');
-      expect(config.data.confirmColor).toBe('warn');
-      expect(mockSnackBar.open).toHaveBeenCalledExactlyOnceWith(
-        'Modèle supprimé',
-        undefined,
-        { duration: 3000 },
-      );
-      expect(navigateSpy).toHaveBeenCalledWith(['/', 'budget-templates']);
-    });
+        expect(mockBudgetTemplatesStore.deleteTemplate).toHaveBeenCalledWith(
+          'template-123',
+        );
+        const [dialogComponent, config] = mockDialog.open.mock.calls[0];
+        expect(dialogComponent).toBe(ConfirmationDialog);
+        expect(config.data.title).toBe('Supprimer le modèle');
+        expect(config.data.message).toContain('Mon Modèle');
+        expect(config.data.confirmColor).toBe('warn');
+        expect(mockSnackBar.open).toHaveBeenCalledExactlyOnceWith(
+          'Modèle supprimé',
+          undefined,
+          { duration: 3000 },
+        );
+        expect(navigateSpy).toHaveBeenCalledWith(['/', 'budget-templates']);
+      },
+    );
 
     it('should not delete nor navigate when the user cancels the confirmation dialog', async () => {
       answer(false);

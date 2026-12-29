@@ -166,6 +166,31 @@ describeWithDatabase('savings-goal withdrawals (local Supabase)', (db) => {
     suite = buildSuite(user);
   });
 
+  it('keeps the other goal available at and beyond the withdrawal page limit', async () => {
+    const goalId = await seedGoal('Maison', 1001);
+    const other = await seedGoal('Voyage', 500);
+    const withdrawal = {
+      budget_id: budgetId,
+      source_savings_goal_id: goalId,
+      source_savings_goal_name: 'Maison',
+      name: 'Retrait',
+      amount: 'enc:1',
+      kind: 'income' as const,
+      transaction_date: new Date().toISOString(),
+    };
+    await db.insert('transaction', Array(1000).fill(withdrawal));
+    expect(await confirmedOf(goalId)).toBe(1);
+    await withdraw(goalId, 1);
+    expect(await confirmedOf(goalId)).toBe(0);
+    const options = await suite.options.execute(suite.authUser);
+    expect(options.find((item) => item.goalId === other)?.availableAmount).toBe(
+      500,
+    );
+    expect(options.some((item) => item.goalId === goalId)).toBe(false);
+    const impact = await suite.goalRepo.getDeletionImpact(goalId);
+    expect(impact.summary.withdrawalTotal).toBe(1001);
+  });
+
   it('takes the withdrawal out of the stock, and lists it in the history', async () => {
     const goalId = await seedGoal('Maison', 10_000);
 

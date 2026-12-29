@@ -236,8 +236,7 @@ describe('TemplateDetailsStore line writes', () => {
         {
           provide: BudgetTemplatesApi,
           useValue: {
-            getById$: () =>
-              of({ data: { id: TEMPLATE_ID, name: 'Mois type' } }),
+            getById$: (id: string) => of({ data: { id, name: 'Mois type' } }),
             getTemplateTransactions$: getLines$,
             bulkOperationsTemplateLines$: bulk$,
           },
@@ -252,6 +251,18 @@ describe('TemplateDetailsStore line writes', () => {
     store.initializeTemplateId(TEMPLATE_ID);
     await settled();
   }
+
+  it('should keep a late response out of the next template', async () => {
+    await open();
+    const response = new Subject<TemplateLinesBulkOperationsResponse>();
+    bulk$.mockReturnValue(response);
+    const write = store.createLine(input, false);
+    store.initializeTemplateId('other');
+    await settled();
+    answer({ created: [createLine({ id: 'late' })] }).subscribe(response);
+    await write;
+    expect(lineIds()).toEqual(['line-1']);
+  });
 
   it('shows a new line at once, then under the id the server gave it', async () => {
     await open();

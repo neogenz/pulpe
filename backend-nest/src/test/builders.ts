@@ -225,6 +225,7 @@ export const aSavingsGoalRow = (
   target_date: '2026-12-31',
   initial_amount: null,
   balance_revision: 0,
+  priority: null,
   status: 'ACTIVE',
   original_target_amount: null,
   original_currency: null,

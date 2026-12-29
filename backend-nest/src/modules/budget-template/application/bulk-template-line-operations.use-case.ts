@@ -75,23 +75,26 @@ export class BulkTemplateLineOperationsUseCase {
 
     await this.repo.validateAccess(templateId, user.id);
 
-    const { delete: deleteIds, update: rawUpdates, create: rawCreates } = dto;
+    const deleteIds = dto.delete.map((id) => id.toLowerCase());
+    const rawUpdates = dto.update.map((line) => ({
+      ...line,
+      id: line.id.toLowerCase(),
+    }));
+    const rawCreates = dto.create;
     [...rawUpdates, ...rawCreates].forEach((line) =>
       BudgetTemplateInvariants.validateLine(line),
     );
 
+    const updateIds = rawUpdates.map((line) => line.id);
+    const ids = [...deleteIds, ...updateIds];
+    const lines = ids.length
+      ? await this.repo.findLinesByTemplateId(templateId, ids)
+      : [];
     const storedLines: StoredLines = new Map(
-      deleteIds.length || rawUpdates.length
-        ? (await this.repo.findLinesByTemplateId(templateId)).map(
-            (line) => [line.id, line] as const,
-          )
-        : [],
+      lines.map((line) => [line.id, line]),
     );
     assertLinesExist(deleteIds, storedLines);
-    assertLinesExist(
-      rawUpdates.map((line) => line.id),
-      storedLines,
-    );
+    assertLinesExist(updateIds, storedLines);
 
     await this.assertAccountChoices(rawUpdates, rawCreates, storedLines);
 

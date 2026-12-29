@@ -33,11 +33,19 @@ export class FindAllSparseBudgetsUseCase {
     fields: readonly string[],
     filter: MonthFilter,
   ): Promise<BudgetMonthSummary[]> {
+    const page = this.repo.fetchBudgets(filter);
+    // A new month can shift an offset between the page read and its movements.
+    const movementsForPage = async () => {
+      if (!fieldsRequireAggregates(fields))
+        return new Map<string, MonthMovements>();
+      if (filter.limit === undefined)
+        return this.repo.fetchMonthMovements(filter);
+      const ids = (await page).map(({ id }) => id);
+      return this.repo.fetchMonthMovements({ ids });
+    };
     const [budgets, movements, budgetsForRollover] = await waitForAll([
-      this.repo.fetchBudgets(filter),
-      fieldsRequireAggregates(fields)
-        ? this.repo.fetchMonthMovements(filter)
-        : new Map<string, MonthMovements>(),
+      page,
+      movementsForPage(),
       fieldsRequireRollover(fields) ? this.#budgetsForRollover(user) : [],
     ]);
 

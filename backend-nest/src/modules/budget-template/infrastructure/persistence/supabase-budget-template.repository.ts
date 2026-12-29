@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
+import {
+  fetchAllPages,
+  fetchRowsByParentIds,
+} from '@common/utils/postgrest-pagination';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -206,22 +210,30 @@ export class SupabaseBudgetTemplateRepository {
     }
   }
 
-  async findLinesByTemplateId(templateId: string): Promise<TemplateLine[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-      .eq('template_id', templateId)
-      .order('name', { ascending: true });
-
-    if (error) {
+  async findLinesByTemplateId(
+    templateId: string,
+    ids?: string[],
+  ): Promise<TemplateLine[]> {
+    const select = () =>
+      this.supabaseProvider.client
+        .from('template_line')
+        .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
+        .eq('template_id', templateId)
+        .order('name')
+        .order('id');
+    let data: TemplateLineRowWithTags[];
+    try {
+      data = ids
+        ? await fetchRowsByParentIds(ids, (chunk) => select().in('id', chunk))
+        : await fetchAllPages((from, to) => select().range(from, to));
+    } catch (error) {
       throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
         operation: 'findLinesByTemplateId',
         entityId: templateId,
       });
     }
 
-    if (!data?.length) return [];
+    if (!data.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return data.map((row) => this.toEntity(row, dek));
   }

@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
@@ -240,7 +241,9 @@ import {
   `,
 })
 export default class TemplateDetail {
-  readonly templateId = input.required<string>();
+  readonly templateId = input.required<string, string>({
+    transform: (id) => id.toLowerCase(),
+  });
 
   protected readonly templateDetailsStore = inject(TemplateDetailsStore);
   readonly #budgetTemplatesStore = inject(BudgetTemplatesStore);
@@ -252,6 +255,7 @@ export default class TemplateDetail {
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
   readonly #logger = inject(Logger);
+  readonly #destroyRef = inject(DestroyRef);
 
   readonly absNetBalance = computed(() =>
     Math.abs(this.templateDetailsStore.netBalance()),
@@ -306,12 +310,13 @@ export default class TemplateDetail {
     ) => Promise<TemplateLinesPropagationSummary | null>,
     successKey: string,
   ): Promise<void> {
-    if (!this.templateDetailsStore.template()) return;
+    const template = this.templateDetailsStore.template();
+    if (!template) return;
 
     const draft = await this.#openLineDialog(data);
     if (!draft) return;
 
-    const propagate = await this.#resolvePropagation();
+    const propagate = await this.#resolvePropagation(template);
     if (propagate === null) return;
 
     await this.#notifyAfter(write(draft, propagate), successKey);
@@ -339,7 +344,8 @@ export default class TemplateDetail {
     const line = this.templateDetailsStore
       .allLines()
       .find((l) => l.id === lineId);
-    if (!line) return;
+    const template = this.templateDetailsStore.template();
+    if (!line || !template) return;
 
     const confirmed = await this.#confirmDeletion(
       'template.deleteLineTitle',
@@ -347,7 +353,7 @@ export default class TemplateDetail {
     );
     if (!confirmed) return;
 
-    const propagate = await this.#resolvePropagation();
+    const propagate = await this.#resolvePropagation(template);
     if (propagate === null) return;
 
     await this.#notifyAfter(
@@ -360,8 +366,8 @@ export default class TemplateDetail {
     const template = this.templateDetailsStore.template();
     if (!template) return;
 
-    const usage = await this.#checkUsage();
-    if (!usage) return;
+    const usage = await this.#checkUsage(template.id);
+    if (!usage || this.#hasLeft(template.id)) return;
 
     if (usage.isUsed) {
       this.#dialog.open(TemplateUsageDialog, {
@@ -378,10 +384,10 @@ export default class TemplateDetail {
         name: template.name,
       }),
     );
-    if (!confirmed) return;
+    if (!confirmed || this.#hasLeft(template.id)) return;
 
     try {
-      await this.#budgetTemplatesStore.deleteTemplate(this.templateId());
+      await this.#budgetTemplatesStore.deleteTemplate(template.id);
     } catch (error) {
       this.#logger.error('Failed to delete template', error);
       this.#toasts.show(this.#transloco.translate('template.deleteCheckError'));
@@ -392,7 +398,12 @@ export default class TemplateDetail {
       action: null,
       duration: 3000,
     });
-    this.navigateBack();
+    if (!this.#hasLeft(template.id)) this.navigateBack();
+  }
+
+  // Angular reuses this page when the history opens another template while a dialog is pending.
+  #hasLeft(templateId: string): boolean {
+    return this.#destroyRef.destroyed || this.templateId() !== templateId;
   }
 
   #confirmDeletion(titleKey: string, message: string): Promise<boolean> {
@@ -405,9 +416,11 @@ export default class TemplateDetail {
   }
 
   /** Null when the check failed: nothing may be deleted or saved without its answer. */
-  async #checkUsage(): Promise<TemplateUsageResponse['data'] | null> {
+  async #checkUsage(
+    templateId: string,
+  ): Promise<TemplateUsageResponse['data'] | null> {
     try {
-      return await this.#budgetTemplatesStore.checkUsage(this.templateId());
+      return await this.#budgetTemplatesStore.checkUsage(templateId);
     } catch (error) {
       this.#logger.error('Failed to check template usage', error);
       this.#toasts.show(
@@ -418,12 +431,12 @@ export default class TemplateDetail {
   }
 
   /** Null when the user gave up, or when the usage could not be checked. */
-  async #resolvePropagation(): Promise<boolean | null> {
-    const template = this.templateDetailsStore.template();
-    if (!template) return false;
-
-    const usage = await this.#checkUsage();
-    if (!usage) return null;
+  async #resolvePropagation(template: {
+    id: string;
+    name: string;
+  }): Promise<boolean | null> {
+    const usage = await this.#checkUsage(template.id);
+    if (!usage || this.#hasLeft(template.id)) return null;
     if (!usage.isUsed) return false;
 
     const choice = await firstValueFrom(
@@ -439,7 +452,8 @@ export default class TemplateDetail {
         })
         .afterClosed(),
     );
-    return choice ? choice === 'propagate' : null;
+    if (!choice || this.#hasLeft(template.id)) return null;
+    return choice === 'propagate';
   }
 
   async #notifyAfter(

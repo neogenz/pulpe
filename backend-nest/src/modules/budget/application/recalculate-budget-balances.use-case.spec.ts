@@ -71,6 +71,13 @@ describe('RecalculateBudgetBalancesUseCase', () => {
   });
 
   describe('recalculate', () => {
+    it('persists the balance under the UUID returned by PostgreSQL', async () => {
+      const id = 'a1111111-1111-4111-8111-111111111111';
+      mockRepo.fetchMonthMovements.mockResolvedValue(new Map([[id, MONTH]]));
+      await useCase.recalculate([id.toUpperCase()]);
+      expect(mockRepo.persistEndingBalance).toHaveBeenCalledWith(id, 400);
+    });
+
     it('should persist current-month delta only (income − expenses), no rollover added', async () => {
       await useCase.recalculate([BUDGET_ID]);
 

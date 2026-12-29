@@ -256,9 +256,36 @@ describe('BudgetApi', () => {
     expect((error as ApiError).status).toBe(409);
   });
 
+  it.each([true, false])(
+    'should request missing totals from the previous API (success: %s)',
+    async (success) => {
+      const result = firstValueFrom(api.getAllBudgets$());
+      httpTesting
+        .expectOne(`${API_URL}/budgets`)
+        .flush({ success: true, data: [budget] });
+      const url = `${API_URL}/budgets?fields=totalIncome,totalExpenses,totalSavings`;
+      const totals = { totalIncome: 200, totalExpenses: 60, totalSavings: 0 };
+      const request = httpTesting.expectOne(url);
+      if (success) {
+        request.flush({
+          success,
+          data: [{ id: BUDGET_ID, month: 12, ...totals }],
+        });
+      } else {
+        request.flush({}, { status: 400, statusText: 'Bad Request' });
+      }
+      expect(await result).toMatchObject([
+        { ...budget, ...(success ? totals : {}) },
+      ]);
+    },
+  );
+
   it('getAllBudgets$ returns the months from the oldest to the newest', async () => {
     const monthOf = (month: number, year: number) => ({
       ...budget,
+      totalIncome: 0,
+      totalSavings: 0,
+      totalExpenses: 0,
       id: `550e8400-e29b-41d4-a716-4466554400${month + 10}`,
       month,
       year,

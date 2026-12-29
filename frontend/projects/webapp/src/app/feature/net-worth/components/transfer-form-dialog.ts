@@ -798,23 +798,26 @@ export class TransferFormDialog {
     const budgetId = this.targetBudget()?.id;
     if (!budgetId) return;
     this.fxSubmitError.set(false);
+    // The account pickers can still change while the exchange rate loads.
+    const draft = this.#draft();
+    const accounts = this.#assets();
+    const name = this.description();
     await this.#save(async () => {
       const transaction = await this.#submitter.convert(
         amount,
         this.currency(),
         (convertedAmount, fx): TransactionCreate => {
           const now = new Date();
-          const draft = this.#draft();
           return {
             id: this.#crossSideTransactionId,
             ...crossSideTransactionCreate({
-              accounts: this.#assets(),
+              accounts,
               // Still today when the dialog stayed open past midnight.
               draft: isSameDay(draft.day, this.today)
                 ? { ...draft, day: now }
                 : draft,
               budgetId,
-              name: this.description(),
+              name,
               now,
               conversion: { amount: convertedAmount, ...fx },
             }),

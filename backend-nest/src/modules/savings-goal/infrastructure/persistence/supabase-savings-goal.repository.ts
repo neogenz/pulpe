@@ -117,8 +117,7 @@ const sumAmounts = (rows: readonly { amount: number }[]): number =>
   rows.reduce((total, row) => total + row.amount, 0);
 
 /**
- * Everything a goal's balance and plan are computed from, in one SQL statement:
- * no write can land between two of these tables. `budget_line` points at
+ * The first page of every relation shares one SQL snapshot. `budget_line` points at
  * `savings_goal` twice, so each embed names its foreign key. No `!inner` on the
  * lines: a goal that has none must still come back.
  */
@@ -145,7 +144,7 @@ const CONTRIBUTION_COLUMNS = `lines:budget_line!budget_line_savings_goal_id_fkey
   )`;
 
 /** Each column under its name in the answer; the revision is read with the rows it certifies. */
-const DELETION_IMPACT_COLUMNS = `id,
+const DELETION_IMPACT_COLUMNS = `id, balance_revision,
   templateLines:template_line!template_line_savings_goal_id_fkey(
     lineId:id, name, amount, recurrence, updatedAt:updated_at,
     template!inner(templateId:id, templateName:name)
@@ -173,11 +172,9 @@ const toRevision = (rows: { id: string; updatedAt: string }[]) =>
     .map(({ id, updatedAt }) => ({ id, updatedAt }))
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 
-type DeletionImpactRow = NonNullable<
-  Awaited<
-    ReturnType<SupabaseSavingsGoalRepository['selectDeletionImpact']>
-  >['data']
->;
+type DeletionImpactRow = QueryData<
+  ReturnType<SupabaseSavingsGoalRepository['selectDeletionImpact']>
+>[number];
 
 type LedgerRow = QueryData<
   ReturnType<SupabaseSavingsGoalRepository['selectLedgers']>
@@ -305,7 +302,7 @@ export class SupabaseSavingsGoalRepository {
 
   async getDeletionImpact(goalId: string): Promise<SavingsGoalDeletionImpact> {
     const operation = 'getSavingsGoalDeletionImpact';
-    const answer = await this.selectDeletionImpact(goalId);
+    const answer = await this.selectDeletionImpact(goalId).maybeSingle();
     const row = requireRow(answer, goalId, {
       failed: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
       missing: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
@@ -314,6 +311,7 @@ export class SupabaseSavingsGoalRepository {
 
     try {
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+      await this.completeGoal(row);
       return this.toDeletionImpact(row, dek);
     } catch (error) {
       if (error instanceof BusinessException) throw error;
@@ -352,8 +350,7 @@ export class SupabaseSavingsGoalRepository {
         ...newestFirst,
         referencedTable: 'withdrawals',
       })
-      .order('id', { referencedTable: 'withdrawals' })
-      .maybeSingle();
+      .order('id', { referencedTable: 'withdrawals' });
   }
 
   /** Returns the budgets whose lines or movements went, each once. */
@@ -387,6 +384,7 @@ export class SupabaseSavingsGoalRepository {
     });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    await this.completeGoal(row);
     return this.toLedger(row, dek);
   }
 
@@ -404,6 +402,7 @@ export class SupabaseSavingsGoalRepository {
 
     if (!data.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    for (const row of data) await this.completeGoal(row);
     return data.map((row) => this.toLedger(row, dek));
   }
 
@@ -413,39 +412,81 @@ export class SupabaseSavingsGoalRepository {
       .select(LEDGER_COLUMNS)
       .eq('user_id', this.supabaseProvider.user.id)
       .eq('lines.kind', 'saving')
-      .eq('planned_withdrawals.kind', 'income');
+      .eq('planned_withdrawals.kind', 'income')
+      .order('id', { referencedTable: 'lines' })
+      .order('id', { referencedTable: 'lines.transactions' })
+      .order('id', { referencedTable: 'withdrawals' })
+      .order('id', { referencedTable: 'planned_withdrawals' })
+      .order('id', { referencedTable: 'plan_withdrawals' });
   }
 
-  /**
-   * PostgREST cuts each embedded table at its page size without a word: a balance
-   * or a deletion preview made of part of the rows would be wrong.
-   */
-  private refuseCutRead(
-    operation: string,
-    goalId: string,
-    embeds: readonly (readonly unknown[])[],
-  ): void {
-    if (embeds.every((rows) => rows.length < POSTGREST_PAGE_SIZE)) return;
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-      undefined,
-      {
-        operation,
-        entityId: goalId,
-        reason: 'more rows than one answer carries',
-      },
-    );
+  // PostgREST caps each relation, so any extra pages must match the first balance revision.
+  private async completeGoal(
+    row: LedgerRow | DeletionImpactRow,
+  ): Promise<void> {
+    const groups = (
+      goal: LedgerRow | DeletionImpactRow,
+    ): Record<string, unknown[]> => ({
+      lines: goal.lines,
+      withdrawals: goal.withdrawals,
+      ...('templateLines' in goal
+        ? { templateLines: goal.templateLines }
+        : {
+            planned_withdrawals: goal.planned_withdrawals,
+            plan_withdrawals: goal.plan_withdrawals,
+          }),
+    });
+    const complete = async (
+      referencedTable: string,
+      rows: unknown[],
+      lineId?: string,
+    ) => {
+      let size: number;
+      do {
+        const query =
+          'templateLines' in row
+            ? this.selectDeletionImpact(row.id)
+            : this.selectLedgers().eq('id', row.id);
+        if (lineId) query.eq('lines.id', lineId);
+        const { data, error } = await query
+          .range(rows.length, rows.length + POSTGREST_PAGE_SIZE - 1, {
+            referencedTable,
+          })
+          .maybeSingle();
+        const next =
+          data &&
+          (lineId
+            ? data.lines[0]?.transactions
+            : groups(data)[referencedTable]);
+        if (error || !next || data.balance_revision !== row.balance_revision) {
+          throw queryFailed(
+            ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+            error,
+            {
+              operation: 'completeSavingsGoal',
+              entityId: row.id,
+            },
+          );
+        }
+        rows.push(...next);
+        size = next.length;
+      } while (size === POSTGREST_PAGE_SIZE);
+    };
+    for (const [name, rows] of Object.entries(groups(row))) {
+      if (rows.length === POSTGREST_PAGE_SIZE) await complete(name, rows);
+    }
+    for (const line of row.lines) {
+      if (line.transactions.length === POSTGREST_PAGE_SIZE) {
+        await complete(
+          'lines.transactions',
+          line.transactions,
+          'lineId' in line ? line.lineId : line.id,
+        );
+      }
+    }
   }
 
   private toLedger(row: LedgerRow, dek: Buffer): SavingsGoalLedger {
-    this.refuseCutRead('getSavingsGoalLedger', row.id, [
-      row.lines,
-      ...row.lines.map((line) => line.transactions),
-      row.withdrawals,
-      row.planned_withdrawals,
-      row.plan_withdrawals,
-    ]);
-
     const decrypt = (amount: string | null) => {
       // The balance authorizes withdrawals: a missing amount must not count as 0.
       if (amount === null) {
@@ -786,12 +827,6 @@ export class SupabaseSavingsGoalRepository {
     row: DeletionImpactRow,
     dek: Buffer,
   ): SavingsGoalDeletionImpact {
-    this.refuseCutRead('getSavingsGoalDeletionImpact', row.id, [
-      row.templateLines,
-      row.lines,
-      ...row.lines.map((line) => line.transactions),
-      row.withdrawals,
-    ]);
     const decrypt = <T extends { amount: string | null }>(row: T) => ({
       ...row,
       amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),

@@ -42,9 +42,9 @@ BEGIN
          (v_other_id, 'salt-other', 'check-other'),
          (v_snapshot_only_id, 'salt-snapshot', 'check-snapshot');
   INSERT INTO public.savings_goal (
-    id, user_id, name, target_amount, target_date, status
+    id, user_id, name, target_amount, target_date, status, priority
   ) VALUES (
-    v_goal_id, v_holder_id, 'Maison', 'goal-before', '2031-06-01', 'ACTIVE'
+    v_goal_id, v_holder_id, 'Maison', 'goal-before', '2031-06-01', 'ACTIVE', 'HIGH'
   );
   INSERT INTO public.asset_category (id, user_id, name)
   VALUES (v_holder_id, v_holder_id, 'Comptes'),
@@ -190,6 +190,7 @@ BEGIN
     (SELECT key_check FROM public.user_encryption_key WHERE user_id = v_holder_id)
   ) INTO v_state;
   IF v_state IS DISTINCT FROM 'goal-v5|snap-compte-v5,snap-revolut-v5|orphan-v5,transfer-v5|check-v5'
+    OR (SELECT priority FROM public.savings_goal WHERE id = v_goal_id) IS DISTINCT FROM 'HIGH'
     OR (SELECT amount FROM public.asset_transfer WHERE id = v_other_transfer_id)
       IS DISTINCT FROM 'other-before'
   THEN

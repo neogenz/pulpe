@@ -15,8 +15,8 @@ LANGUAGE sql AS $$
   VALUES (p_user_id, p_user_id, 'Mois Type', '', false);
   INSERT INTO public.monthly_budget (id, user_id, template_id, month, year, description, ending_balance)
   VALUES (p_user_id, p_user_id, p_user_id, 6, 2030, '', p_tag);
-  INSERT INTO public.savings_goal (id, user_id, name, target_amount, original_target_amount, initial_amount, original_currency, target_currency, exchange_rate, target_date, status)
-  VALUES (p_user_id, p_user_id, 'Maison', p_tag, p_tag, p_tag, 'EUR', 'CHF', 1, '2031-06-01', 'ACTIVE');
+  INSERT INTO public.savings_goal (id, user_id, name, target_amount, original_target_amount, initial_amount, original_currency, target_currency, exchange_rate, target_date, status, priority)
+  VALUES (p_user_id, p_user_id, 'Maison', p_tag, p_tag, p_tag, 'EUR', 'CHF', 1, '2031-06-01', 'ACTIVE', 'HIGH');
   INSERT INTO public.savings_goal_plan_withdrawal (id, savings_goal_id, user_id, month, year, amount)
   VALUES (p_user_id, p_user_id, p_user_id, 6, 2030, p_tag);
   INSERT INTO public.template_line (id, template_id, name, amount, original_amount, original_currency, target_currency, exchange_rate, kind, recurrence, description)
@@ -128,6 +128,9 @@ BEGIN
   UPDATE public.user_reconciliation SET starting_amount = NULL WHERE user_id = v_user_id;
 
   PERFORM public.rekey_user_encrypted_data(v_user_id, v_full, 'new');
+  IF (SELECT priority FROM public.savings_goal WHERE id = v_user_id) IS DISTINCT FROM 'HIGH' THEN
+    RAISE EXCEPTION 'FAIL: rekey changed the saved priority';
+  END IF;
   IF pg_temp.vault(v_user_id) IS DISTINCT FROM
     'new|-|new|new|new|new|new|new|new|new|new|new|new|new'
   THEN

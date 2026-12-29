@@ -634,20 +634,56 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('converts EUR cross-side transfers to CHF and blocks when FX rate is unavailable', async () => {
-      const budgetEur = buildAsset({
-        id: '00000000-0000-4000-8000-0000000000e2',
-        name: 'Compte EUR',
-        currency: 'EUR',
-        separatedFromBudget: false,
-        latestValue: 2_000,
-        recordedValue: 2_000,
-        latestRecordedAt: '2026-11-01T10:00:00.000Z',
-      });
-      const fixture = await render({ fromId: budgetEur.id }, [
+    const budgetEur = buildAsset({
+      id: '00000000-0000-4000-8000-0000000000e2',
+      name: 'Compte EUR',
+      currency: 'EUR',
+      separatedFromBudget: false,
+      latestValue: 2_000,
+      recordedValue: 2_000,
+      latestRecordedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+    const renderEur = (others: (typeof CHANTIER_LYON_TRANSFER)[] = []) =>
+      render({ fromId: budgetEur.id }, [
         budgetEur,
         CHANTIER_LYON_TRANSFER,
+        ...others,
       ]);
+
+    it('should keep the submitted accounts while the rate loads', async () => {
+      const other = {
+        ...CHANTIER_LYON_TRANSFER,
+        id: '00000000-0000-4000-8000-0000000000e3',
+        name: 'Autre compte EUR',
+      };
+      const fixture = await renderEur([other]);
+      await pick(fixture, 'to', CHANTIER_LYON_TRANSFER.id);
+      await type(fixture, 'transfer-amount-input', '100');
+      let answerRate!: () => void;
+      convertWithMetadata.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerRate = () => resolve({ convertedAmount: 94, metadata: null });
+        }),
+      );
+
+      submit(fixture).click();
+      await pick(fixture, 'to', other.id);
+      answerRate();
+
+      await vi.waitFor(() =>
+        expect(store.addCrossSideTransfer).toHaveBeenCalledWith(
+          expect.objectContaining({
+            assetId: CHANTIER_LYON_TRANSFER.id,
+            accountId: budgetEur.id,
+            amount: 94,
+          }),
+        ),
+      );
+    });
+
+    it('converts EUR cross-side transfers to CHF and blocks when FX rate is unavailable', async () => {
+      const fixture = await renderEur();
       await type(fixture, 'transfer-amount-input', '100');
 
       submit(fixture).click();
@@ -670,16 +706,7 @@ describe('TransferFormDialog', () => {
 
     it('stays open and writes nothing when the rate is refused at the moment of sending', async () => {
       convertWithMetadata.mockRejectedValueOnce(new Error('offline'));
-      const budgetEur = buildAsset({
-        id: '00000000-0000-4000-8000-0000000000e4',
-        name: 'Compte EUR',
-        currency: 'EUR',
-        separatedFromBudget: false,
-      });
-      const fixture = await render({ fromId: budgetEur.id }, [
-        budgetEur,
-        CHANTIER_LYON_TRANSFER,
-      ]);
+      const fixture = await renderEur();
       await type(fixture, 'transfer-amount-input', '100');
 
       submit(fixture).click();
@@ -694,19 +721,7 @@ describe('TransferFormDialog', () => {
 
     it('displays an explicit FX error and disables submit when EUR rate cannot be fetched', async () => {
       fetchRate.mockRejectedValue(new Error('offline'));
-      const budgetEur = buildAsset({
-        id: '00000000-0000-4000-8000-0000000000e3',
-        name: 'Compte EUR',
-        currency: 'EUR',
-        separatedFromBudget: false,
-        latestValue: 2_000,
-        recordedValue: 2_000,
-        latestRecordedAt: '2026-11-01T10:00:00.000Z',
-      });
-      const fixture = await render({ fromId: budgetEur.id }, [
-        budgetEur,
-        CHANTIER_LYON_TRANSFER,
-      ]);
+      const fixture = await renderEur();
       await type(fixture, 'transfer-amount-input', '100');
 
       expect(text(fixture, 'transfer-fx-error')).toContain('EUR');

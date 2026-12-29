@@ -45,9 +45,7 @@ export class RecalculateBudgetBalancesUseCase {
       { ids: budgetIds },
       sideAccounts,
     );
-    return budgetIds.flatMap((budgetId) => {
-      const month = movements.get(budgetId);
-      if (!month) return [];
+    return [...movements].flatMap(([budgetId, month]) => {
       if (month.hasUnreadableAmount) {
         this.logger.warn(
           { budgetId, operation: 'balance.recalc.skipped_undecryptable' },

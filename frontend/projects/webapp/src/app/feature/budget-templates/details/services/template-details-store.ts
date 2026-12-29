@@ -211,7 +211,7 @@ export class TemplateDetailsStore {
    */
   #place(removeId: string | null, line: TemplateLine | null): void {
     const current = this.#templateDetailsResource.value();
-    if (!current) return;
+    if (!current || (line && line.templateId !== current.template.id)) return;
     const keep = (lines: TemplateLine[]) =>
       lines.filter((candidate) => candidate.id !== removeId);
     // A line that stays on its side keeps its position until the reload.

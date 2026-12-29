@@ -528,6 +528,27 @@ describe('sparse budget list', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the last month’s amounts when a newer budget shifts the page', async () => {
+    addMonths(36);
+    const repo = repository();
+    const read = repo.fetchMonthMovements.bind(repo);
+    repo.fetchMonthMovements = (filter) => {
+      addBudget(2029, 1, 'enc:0');
+      return read(filter);
+    };
+    const months = await new FindAllSparseBudgetsUseCase(repo, logger).execute(
+      user,
+      ALL_FIELDS.split(','),
+      { limit: 36, offset: 0 },
+    );
+    expect(months.at(-1)).toMatchObject({
+      id: '2026-01',
+      totalIncome: 100,
+      totalExpenses: 40,
+      remaining: 60,
+    });
+  });
+
   it('answers an empty page', async () => {
     addMonths(2);
 

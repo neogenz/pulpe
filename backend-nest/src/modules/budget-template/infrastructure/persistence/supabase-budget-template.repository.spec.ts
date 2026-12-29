@@ -64,6 +64,14 @@ const OPERATIONS = {
 };
 
 describe('SupabaseBudgetTemplateRepository', () => {
+  it('looks for the requested IDs inside the template before the row limit applies', async () => {
+    const read = query();
+    const { repo } = setup({ template_line: [read] });
+    await repo.findLinesByTemplateId('template-1', [LINE_ONE_ID]);
+    expect(read.argsOf('eq')).toEqual([['template_id', 'template-1']]);
+    expect(read.argsOf('in')).toEqual([['id', [LINE_ONE_ID]]]);
+  });
+
   it.each([
     ['validateAccess', '42000', '', 'ERR_TEMPLATE_NOT_FOUND'],
     ['resetDefaultTemplates', '42501', '', 'ERR_TEMPLATE_UPDATE_FAILED'],

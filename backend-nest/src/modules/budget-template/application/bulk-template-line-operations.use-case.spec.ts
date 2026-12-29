@@ -270,6 +270,14 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
     const unknownId = '8a0f6c80-1234-4e5f-89ab-999999999999';
 
+    it('matches PostgreSQL UUIDs for both edits and deletions', async () => {
+      const id = lineId.toUpperCase();
+      const { bulk, sentLines } = build();
+      await bulk({ update: [{ id, name: 'Rent' }] });
+      expect(sentLines().updatedLines[0].id).toBe(lineId);
+      expect((await bulk({ delete: [id] })).deleted).toEqual([lineId]);
+    });
+
     it.each<[string, Partial<TemplateLinesBulkOperations>]>([
       ['an unknown line to update', { update: [{ id: unknownId }] }],
       ['an unknown line to delete', { delete: [lineId, unknownId] }],

@@ -15,6 +15,7 @@ import {
   budgetGenerateSchema,
   budgetGenerateResponseSchema,
   budgetListResponseSchema,
+  budgetSparseListResponseSchema,
   budgetResponseSchema,
   type BudgetLine,
   type SeparatedAccountMovements,
@@ -42,8 +43,7 @@ import {
   transactionListResponseSchema,
   deleteResponseSchema,
 } from 'pulpe-shared';
-import { type Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { catchError, map, type Observable, of, switchMap } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 
 /** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
@@ -76,7 +76,36 @@ export class BudgetApi {
 
   getAllBudgets$(): Observable<Budget[]> {
     return this.#api.get$('/budgets', budgetListResponseSchema).pipe(
-      map((response) => response.data),
+      // Until v0.67.0 is retired, only a sparse request can supply its totals.
+      switchMap(({ data }) => {
+        if (
+          !data.length ||
+          data.some((month) => month.totalIncome !== undefined)
+        )
+          return of(data);
+        return this.#api
+          .get$(
+            '/budgets?fields=totalIncome,totalExpenses,totalSavings',
+            budgetSparseListResponseSchema,
+          )
+          .pipe(
+            map((response) => {
+              const totals = new Map(
+                response.data.map(
+                  ({ id, totalIncome, totalExpenses, totalSavings }) => [
+                    id,
+                    { totalIncome, totalExpenses, totalSavings },
+                  ],
+                ),
+              );
+              return data.map((month) => ({
+                ...month,
+                ...totals.get(month.id),
+              }));
+            }),
+            catchError(() => of(data)),
+          );
+      }),
       map((budgets) =>
         budgets.toSorted((a, b) => periodIndex(a) - periodIndex(b)),
       ),

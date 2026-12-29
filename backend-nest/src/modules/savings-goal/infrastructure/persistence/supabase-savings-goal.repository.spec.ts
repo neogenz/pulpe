@@ -424,7 +424,10 @@ describe('SupabaseSavingsGoalRepository', () => {
       ],
     ])('refuses to compute a balance on %s', async (_label, broken) => {
       const { repo } = setup({
-        savings_goal: [query(row({ ...LEDGER_ROW, ...broken }))],
+        savings_goal: [
+          query(row({ ...LEDGER_ROW, ...broken })),
+          query(pgError('57014')),
+        ],
       });
 
       await expect(repo.findLedger('goal-1')).rejects.toMatchObject({
@@ -445,6 +448,11 @@ describe('SupabaseSavingsGoalRepository', () => {
       ['eq', ['user_id', 'user-1']],
       ['eq', ['lines.kind', 'saving']],
       ['eq', ['planned_withdrawals.kind', 'income']],
+      ['order', ['id', { referencedTable: 'lines' }]],
+      ['order', ['id', { referencedTable: 'lines.transactions' }]],
+      ['order', ['id', { referencedTable: 'withdrawals' }]],
+      ['order', ['id', { referencedTable: 'planned_withdrawals' }]],
+      ['order', ['id', { referencedTable: 'plan_withdrawals' }]],
       ['order', ['created_at', { ascending: false }]],
     ]);
     expect(ledgers.map(({ goal }) => goal.id)).toEqual(['goal-1', 'goal-2']);
@@ -864,8 +872,21 @@ describe('SupabaseSavingsGoalRepository', () => {
       });
     });
 
-    it('refuses to list a part of the lines when PostgREST has cut them', async () => {
-      const { impact } = impactOf({ lines: Array(1000).fill(line(LINE_ID)) });
+    it('refuses to list a part of the lines when the goal changes during pagination', async () => {
+      const goal = {
+        id: GOAL_ID,
+        balance_revision: 1,
+        lines: Array.from({ length: 1000 }, () => line(crypto.randomUUID())),
+        withdrawals: [],
+        templateLines: [],
+      };
+      const { repo } = setup({
+        savings_goal: [
+          query(row(goal)),
+          query(row({ ...goal, balance_revision: 2, lines: [] })),
+        ],
+      });
+      const impact = repo.getDeletionImpact(GOAL_ID);
 
       await expect(impact).rejects.toMatchObject({
         code: 'ERR_SAVINGS_GOAL_FETCH_FAILED',

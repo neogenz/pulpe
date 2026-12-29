@@ -301,14 +301,14 @@ isOneToOne: false
                   ]
                 },"savings_goal": {
                   Row: {
-                    "balance_revision": number,"created_at": string,"exchange_rate": number | null,"id": string,"initial_amount": string | null,"name": string,"original_currency": string | null,"original_target_amount": string | null,"start_date": string | null,"status": Database["public"]['Enums']["savings_goal_status"],"target_amount": string | null,"target_currency": string | null,"target_date": string | null,"updated_at": string,"user_id": string
+                    "balance_revision": number,"created_at": string,"exchange_rate": number | null,"id": string,"initial_amount": string | null,"name": string,"original_currency": string | null,"original_target_amount": string | null,"priority": Database["public"]['Enums']["priority_level"] | null,"start_date": string | null,"status": Database["public"]['Enums']["savings_goal_status"],"target_amount": string | null,"target_currency": string | null,"target_date": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name": string,"original_currency"?: string | null,"original_target_amount"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id": string
+                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name": string,"original_currency"?: string | null,"original_target_amount"?: string | null,"priority"?: Database["public"]['Enums']["priority_level"] | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name"?: string,"original_currency"?: string | null,"original_target_amount"?: string | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "balance_revision"?: number,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"initial_amount"?: string | null,"name"?: string,"original_currency"?: string | null,"original_target_amount"?: string | null,"priority"?: Database["public"]['Enums']["priority_level"] | null,"start_date"?: string | null,"status"?: Database["public"]['Enums']["savings_goal_status"],"target_amount"?: string | null,"target_currency"?: string | null,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -996,7 +996,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "savings_goal_status": "ACTIVE"|"COMPLETED"|"PAUSED","transaction_kind": "income"|"expense"|"saving","transaction_recurrence": "fixed"|"one_off"
+            "priority_level": "HIGH"|"MEDIUM"|"LOW","savings_goal_status": "ACTIVE"|"COMPLETED"|"PAUSED","transaction_kind": "income"|"expense"|"saving","transaction_recurrence": "fixed"|"one_off"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1116,7 +1116,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "savings_goal_status": ["ACTIVE", "COMPLETED", "PAUSED"],"transaction_kind": ["income", "expense", "saving"],"transaction_recurrence": ["fixed", "one_off"]
+            "priority_level": ["HIGH", "MEDIUM", "LOW"],"savings_goal_status": ["ACTIVE", "COMPLETED", "PAUSED"],"transaction_kind": ["income", "expense", "saving"],"transaction_recurrence": ["fixed", "one_off"]
           }
         }
 } as const
