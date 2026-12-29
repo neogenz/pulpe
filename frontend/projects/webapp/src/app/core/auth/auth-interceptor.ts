@@ -8,6 +8,7 @@ import {
 } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { type Observable, throwError, from, switchMap, catchError } from 'rxjs';
 import { AuthSessionService } from './auth-session.service';
@@ -76,7 +77,11 @@ function handleAuthError(
 ): Observable<HttpEvent<unknown>> {
   if (error.status === 401 && ctx.authStore.isAuthenticated()) {
     return from(ctx.session.refreshSession()).pipe(
-      catchError(() => signOutAndOpenLogin(ctx, 'refresh_failed')),
+      catchError((error: unknown) =>
+        isAuthRetryableFetchError(error)
+          ? throwError(() => error)
+          : signOutAndOpenLogin(ctx, 'refresh_failed'),
+      ),
       switchMap((refreshed) =>
         refreshed
           ? ctx.next(addAuthToken(ctx.req, ctx.authStore))

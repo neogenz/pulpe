@@ -11,6 +11,7 @@ import {
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { firstValueFrom } from 'rxjs';
 
 import { authInterceptor } from './auth-interceptor';
@@ -198,7 +199,27 @@ describe('authInterceptor', () => {
       expect(result).toBeInstanceOf(Error);
     });
 
-    it('should use refresh_failed when refresh rejects', async () => {
+    it.each([0, 503])(
+      'should keep the session when refresh fails temporarily (status %i)',
+      async (status) => {
+        const outage = new AuthRetryableFetchError('Unavailable', status);
+        mockAuthSession.refreshSession.mockRejectedValueOnce(outage);
+        const url = `${BACKEND_URL}/endpoint1`;
+        const write = firstValueFrom(http.post(url, {}));
+
+        httpTesting
+          .expectOne(url)
+          .flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+        await expect(write).rejects.toBe(outage);
+        expect(mockAuthSession.signOut).not.toHaveBeenCalled();
+        expect(openLoginPage).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        httpTesting.verify();
+      },
+    );
+
+    it('should use refresh_failed for an unexpected refresh error', async () => {
       mockAuthSession.refreshSession.mockRejectedValue(
         new Error('Refresh failed'),
       );
