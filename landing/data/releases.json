@@ -1,5 +1,229 @@
 [
   {
+    "version": "0.68.0",
+    "iosVersion": "1.15.0",
+    "date": "2026-12-30",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.68.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "Un nouvel accueil sur mobile",
+          "description": "Sur iPhone et Android, le montant qu’il te reste à dépenser s’affiche en grand, au-dessus des opérations à pointer.",
+          "inApp": ["ios", "android"]
+        },
+        {
+          "title": "Comparer avec mes comptes",
+          "description": "Le guide te montre comment retrouver un écart de 100 CHF et où saisir un achat par carte qui n’a pas encore été débité.",
+          "inApp": ["ios", "android"]
+        },
+        {
+          "title": "Un compte à part",
+          "description": "Si tu as accès à « Mon patrimoine », tu peux y suivre ton compte épargne sans inclure ses mouvements dans le budget du mois."
+        },
+        {
+          "title": "Virements entre comptes",
+          "description": "Dans « Mon patrimoine », tu peux aussi noter un virement entre ton compte courant et un compte épargne séparé du budget."
+        },
+        {
+          "title": "Tes tags au même endroit",
+          "description": "Sur le web, ouvre « Mes tags » pour créer, renommer ou supprimer un tag."
+        },
+        {
+          "title": "Deux widgets sur iPhone",
+          "description": "« 12 prochains mois » montre combien il te reste chaque mois et « Ajout et pointage » te permet de noter une dépense ou de pointer une ligne.",
+          "inApp": ["ios"]
+        },
+        {
+          "title": "Une idée ? Un souci ?",
+          "description": "Tu peux maintenant m’écrire directement depuis Pulpe.",
+          "inApp": ["android"]
+        },
+        {
+          "title": "Ton année sur pulpe.app",
+          "description": "La nouvelle page d’accueil te montre comment préparer douze mois de budget à partir d’un mois habituel."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "Un salaire compté une seule fois",
+          "description": "Quand tu pointes le salaire prévu et le versement reçu, ton solde augmente une seule fois.",
+          "inApp": ["ios", "android"]
+        },
+        {
+          "title": "Le bon montant à épargner",
+          "description": "Si tu as déjà épargné 1’000 CHF sur les 1’200 CHF prévus, Pulpe te propose 100 CHF pour chacun des deux derniers mois."
+        },
+        {
+          "title": "Déverrouillage sur mobile",
+          "description": "Quand tu reviens dans l’app, tu n’as plus à valider plusieurs fois Face ID ou ton empreinte."
+        }
+      ],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "A new mobile home screen",
+              "description": "On iPhone and Android, the amount you have left to spend stands out above the entries you still need to check."
+            },
+            {
+              "title": "Compare with my accounts",
+              "description": "The guide shows you how to track down a CHF 100 difference and where to enter a card purchase that hasn’t left your account yet."
+            },
+            {
+              "title": "Keep an account separate",
+              "description": "If you have access to “My net worth”, you can include your savings in your net worth while keeping activity on that account out of your monthly budget."
+            },
+            {
+              "title": "Transfers between accounts",
+              "description": "In “My net worth”, you can also record a transfer between your current account and a savings account you keep separate from your budget."
+            },
+            {
+              "title": "My tags on the web",
+              "description": "Open “My tags” to create, rename or delete tags."
+            },
+            {
+              "title": "Two iPhone widgets",
+              "description": "“Next 12 months” shows how much you have left each month, and “Add and check” lets you log an expense or check off an item."
+            },
+            {
+              "title": "An idea? A problem?",
+              "description": "You can now write to me directly from Pulpe."
+            },
+            {
+              "title": "Your year on pulpe.app",
+              "description": "The new homepage shows how to plan a full year’s budget starting with a typical month."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Your salary counts once",
+              "description": "Checking off both your planned salary and the payment you received no longer adds it to your balance twice."
+            },
+            {
+              "title": "How much to save",
+              "description": "If you’ve saved CHF 1,000 towards a CHF 1,200 goal with two months to go, Pulpe suggests CHF 100 a month."
+            },
+            {
+              "title": "Unlocking the app",
+              "description": "When you return to the app, Face ID or your fingerprint reader no longer asks you to unlock it repeatedly."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Neue Startseite auf dem Handy",
+              "description": "Auf dem iPhone und unter Android siehst du gross, wie viel du noch ausgeben kannst, und gleich darunter die offenen Buchungen."
+            },
+            {
+              "title": "Mit meinen Konten vergleichen",
+              "description": "Die Anleitung zeigt dir, wie du eine Differenz von 100 CHF klärst und wo du einen noch nicht abgebuchten Kartenkauf einträgst."
+            },
+            {
+              "title": "Ein Konto getrennt führen",
+              "description": "Wenn du Zugriff auf «Mein Vermögen» hast, kannst du dein Erspartes zum Vermögen zählen und die Buchungen auf dem Sparkonto aus dem Monatsbudget heraushalten."
+            },
+            {
+              "title": "Überweisungen zwischen Konten",
+              "description": "Unter «Mein Vermögen» kannst du auch eine Überweisung zwischen deinem Privatkonto und einem vom Budget getrennten Sparkonto erfassen."
+            },
+            {
+              "title": "Meine Tags im Web",
+              "description": "Unter «Meine Tags» kannst du Tags erstellen, umbenennen oder löschen."
+            },
+            {
+              "title": "Zwei Widgets fürs iPhone",
+              "description": "«Nächste 12 Monate» zeigt dir den verfügbaren Betrag pro Monat und mit «Erfassen und abhaken» kannst du eine Ausgabe eintragen oder einen Posten abhaken."
+            },
+            {
+              "title": "Eine Idee? Ein Problem?",
+              "description": "Du kannst mir jetzt direkt aus Pulpe schreiben."
+            },
+            {
+              "title": "Dein Jahr auf pulpe.app",
+              "description": "Die neue Startseite zeigt dir, wie du ausgehend von einem typischen Monat dein Budget für ein ganzes Jahr planst."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Dein Lohn zählt nur einmal",
+              "description": "Wenn du den geplanten Lohn und den Zahlungseingang abhakst, zählt Pulpe den Betrag im Saldo nur einmal."
+            },
+            {
+              "title": "Der passende Sparbetrag",
+              "description": "Hast du von deinem Sparziel von 1’200 CHF bereits 1’000 CHF erreicht und noch zwei Monate Zeit, schlägt Pulpe 100 CHF pro Monat vor."
+            },
+            {
+              "title": "App entsperren",
+              "description": "Wenn du zur App zurückkehrst, musst du dich mit Face ID oder deinem Fingerabdruck nicht mehr wiederholt anmelden."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "Nuova schermata iniziale sul telefono",
+              "description": "Su iPhone e Android vedi in grande quanto ti resta da spendere e subito sotto i movimenti ancora da spuntare."
+            },
+            {
+              "title": "Confronta con i miei conti",
+              "description": "La guida ti mostra come spiegare una differenza di 100 CHF e dove inserire un acquisto con carta che non è ancora stato addebitato."
+            },
+            {
+              "title": "Un conto separato",
+              "description": "Se hai accesso a «Il mio patrimonio», puoi includere i risparmi nel patrimonio e tenere i movimenti di quel conto fuori dal budget mensile."
+            },
+            {
+              "title": "Giroconti",
+              "description": "In «Il mio patrimonio» puoi anche registrare un giroconto tra il conto corrente e un conto di risparmio separato dal budget."
+            },
+            {
+              "title": "I miei tag sul web",
+              "description": "In «I miei tag» puoi creare, rinominare o eliminare i tag."
+            },
+            {
+              "title": "Due widget per iPhone",
+              "description": "«Prossimi 12 mesi» mostra quanto hai a disposizione ogni mese e «Aggiungi e spunta» ti permette di registrare una spesa o spuntare una voce."
+            },
+            {
+              "title": "Un'idea? Un problema?",
+              "description": "Ora puoi scrivermi direttamente da Pulpe."
+            },
+            {
+              "title": "Il tuo anno su pulpe.app",
+              "description": "La nuova pagina iniziale ti mostra come preparare il budget di un anno partendo da un mese tipo."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Lo stipendio conta una volta sola",
+              "description": "Se spunti sia lo stipendio previsto sia l’accredito ricevuto, Pulpe non somma più due volte l’importo al saldo."
+            },
+            {
+              "title": "Quanto risparmiare",
+              "description": "Se hai già risparmiato 1’000 CHF su un obiettivo di 1’200 CHF e mancano due mesi, Pulpe ti propone di mettere da parte 100 CHF al mese."
+            },
+            {
+              "title": "Sblocco dell’app",
+              "description": "Quando riapri l’app, Face ID o il lettore di impronte non ti chiede più di identificarti di continuo."
+            }
+          ],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
     "version": "0.67.0",
     "iosVersion": "1.14.2",
     "iosSilence": "La 1.14.2 a déjà sa feuille de nouveautés avec la 0.66.0 ; la 0.67.0 n’y ajoute que des corrections d’accessibilité, et Mon patrimoine reste en alpha pour les testeurs",

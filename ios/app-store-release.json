@@ -1,10 +1,10 @@
 {
-  "productVersion": "0.67.0",
-  "marketingVersion": "1.14.2",
-  "buildNumber": "4",
+  "productVersion": "0.68.0",
+  "marketingVersion": "1.15.0",
+  "buildNumber": "1",
   "releaseType": "AFTER_APPROVAL",
   "whatsNew": {
-    "frFR": "Nouveautés :\n- « Comparer avec mes comptes » refait : un guide en trois écrans, puis tu indiques pour chaque compte ce que tu as et ce que tu dois.\n- Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui expliquent l’écart, même ceux du mois dernier.\n- Touche le montant de l’Accueil pour voir comment Pulpe l’obtient.\n- En notant une dépense, tape quelques lettres pour retrouver la bonne prévision.\n\nCorrections :\n- « Le calcul » cite aussi l’épargne qui explique un écart, par exemple « 3e pilier +100 ».\n- Ce qu’il te restait le mois d’avant porte le bon mois : « Ce qu’il te restait fin août » si tu n’as créé ni septembre ni octobre.\n- La phrase de l’Accueil se base sur ce qu’il te reste à dépenser.\n- En très grand texte, la feuille « Nouvelle dépense » tient dans l’écran et les boutons arrondis grandissent au lieu de couper leurs mots."
+    "frFR": "Nouveautés :\n- L’accueil affiche en grand ce qu’il te reste à dépenser, puis les opérations à pointer.\n- Dans « Comparer avec mes comptes », le guide te montre comment retrouver un écart de 100 CHF et tenir compte d’un achat par carte avant le débit.\n- Deux widgets pour ton iPhone : « 12 prochains mois » pour voir ton disponible sur l’année, « Ajout et pointage » pour noter une dépense ou pointer une ligne.\n- Une question ou une suggestion ? Ouvre « Une idée ? Un souci ? » pour m’écrire depuis l’app.\n\nCorrections :\n- Quand tu pointes le salaire prévu et le versement reçu, ton solde augmente une seule fois.\n- Le calcul de l’épargne à prévoir tient compte de ce que tu as déjà pointé.\n- Face ID ne se relance plus en boucle quand tu reviens dans l’app."
   },
-  "reviewNotes": "Sign in with the configured demo account. On the home screen, tap the amount to open \"Le calcul\", then \"Comparer avec mes comptes\": a three-step guide introduces the comparison, then you enter what each account holds and owes. When logging an expense, type a few letters to find the matching planned item. With the largest accessibility text size, the \"Nouvelle dépense\" sheet fits on screen."
+  "reviewNotes": "Sign in with the configured demo account. On the home screen, tap “Le calcul” below the amount left to spend, then “Comparer avec mes comptes”. If the guide has already been shown, tap the question mark to replay it. The three examples cover matching balances, a CHF 100 difference and a credit card purchase that has not yet been debited. No bank connection is required. Open the account menu and select “Une idée ? Un souci ?” under “Aide” to view the feedback form. To test the widgets, open Pulpe once, then add “12 prochains mois” or “Ajout et pointage” from the iPhone widget gallery. The net worth features are limited to selected accounts and are not required for these steps."
 }

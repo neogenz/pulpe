@@ -6,20 +6,27 @@ interface WhatsNewRelease {
 }
 
 export const LATEST_RELEASE: WhatsNewRelease = {
-  version: '0.66.0',
+  version: '0.68.0',
   features: {
     fr: [
-      '« Comparer avec mes comptes » refait',
-      'Les mouvements qui expliquent un écart',
+      'Comparer avec mes comptes',
+      'Tes tags au même endroit',
+      'Une idée ? Un souci ?',
     ],
-    en: ['“Compare with my accounts” redesigned', 'The movements behind a gap'],
+    en: [
+      'Compare with my accounts',
+      'My tags on the web',
+      'An idea? A problem?',
+    ],
     de: [
-      '«Mit meinen Konten vergleichen» neu gestaltet',
-      'Die Bewegungen hinter einer Differenz',
+      'Mit meinen Konten vergleichen',
+      'Meine Tags im Web',
+      'Eine Idee? Ein Problem?',
     ],
     it: [
-      '«Confronta con i miei conti» rifatto',
-      'I movimenti dietro una differenza',
+      'Confronta con i miei conti',
+      'I miei tag sul web',
+      "Un'idea? Un problema?",
     ],
   },
 };
@@ -37,8 +44,4 @@ interface SilentWhatsNewRelease {
 }
 
 /** Why the current product version shows no toast; `null` when `LATEST_RELEASE` announces it. */
-export const SILENT_RELEASE: SilentWhatsNewRelease | null = {
-  version: '0.67.0',
-  reason:
-    'Seule correction visible dans la webapp : le nom de l’interrupteur « Déjà pointé » pour les lecteurs d’écran ; Mon patrimoine reste en alpha pour les testeurs',
-};
+export const SILENT_RELEASE: SilentWhatsNewRelease | null = null;
