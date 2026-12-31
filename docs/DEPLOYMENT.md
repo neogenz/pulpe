@@ -160,6 +160,15 @@ CORS_ORIGIN=https://app.pulpe.app
 
 The three `SUPABASE_*` variables, `TURNSTILE_SECRET_KEY`, `ENCRYPTION_MASTER_KEY` and `MCP_WRAPPING_KEY` are mandatory: the application **will not start** without them.
 
+Then set these values on the service itself, in `preview` and in `production`. No file in the repository sets them:
+
+| Setting         | Value                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Builder         | Dockerfile                                                                                                                                                      |
+| Dockerfile path | `backend-nest/Dockerfile`                                                                                                                                       |
+| Root directory  | empty (the repository root)                                                                                                                                     |
+| Replicas        | `1`, never more: the PIN attempt limit is counted in the server's memory, so a second instance would allow more attempts (see [ENCRYPTION.md](./ENCRYPTION.md)) |
+
 > **Rebuilding an existing environment: reuse its `ENCRYPTION_MASTER_KEY` and `MCP_WRAPPING_KEY`.** With a new master key, the amounts already stored can no longer be read; with a new wrapping key, the assistants already connected lose access. Only a new environment generates its own, one per variable: `openssl rand -hex 32`.
 
 MCP stays disabled until `MCP_UPSTREAM_CLIENT_ID` and `MCP_UPSTREAM_CLIENT_SECRET` are set (see `backend-nest/.env.example`). In the same change, set `MCP_RESOURCE_URL` and `MCP_CONSENT_URL` to the public HTTPS addresses of that environment (backend `/mcp`, web app `/mcp-consent`): they default to localhost, and the server refuses to start with MCP enabled on those defaults.
