@@ -1,6 +1,6 @@
 {
   "name": "pulpe-shared",
-  "version": "0.68.0",
+  "version": "0.68.1",
   "license": "AGPL-3.0-only",
   "description": "Shared models and types for Pulpe application",
   "type": "module",
