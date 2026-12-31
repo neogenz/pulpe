@@ -95,7 +95,7 @@ const article: Article = {
       <h2>Ce que Pulpe ne fait pas</h2>
       <p>
         Pulpe ne se connecte à aucune banque, n’importe pas tes relevés et ne
-        gère pas encore de budget partagé dans un couple. Elle existe sur le
+        gère pas encore de budget partagé dans un couple. L’app existe sur le
         web, sur iPhone et sur Android. C’est un projet que je mène seul&nbsp;:
         il est gratuit, sans publicité et sans abonnement, et son code source
         est public. Si tu as besoin d’import ou de synchro, prends l’outil qui

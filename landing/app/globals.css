@@ -28,7 +28,6 @@
   --color-text-secondary: #454744;
   --color-accent: #0061a6;
   --color-marker-highlight: #c2f3b5;
-  --color-marker-highlight-strong: #aaec96;
   --color-marker-highlight-proof: #f4df8a;
 
   /* Shadows tinted with brand green — gives depth coherent with palette
@@ -86,7 +85,6 @@
     --color-text-secondary: #a9b5c0;
     --color-accent: #9cc8ff;
     --color-marker-highlight: #25492e;
-    --color-marker-highlight-strong: #2f5a2c;
     --color-marker-highlight-proof: #5a4c12;
 
     --ambient-lime: oklch(22% 0.03 230);

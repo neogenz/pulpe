@@ -6,6 +6,7 @@ import { LOCALES } from "../lib/i18n";
 import {
   ANDROID_PLAY_STORE_URL,
   angularUrl,
+  APP_STORE_PROVIDER_TOKEN,
   appStoreCampaignUrl,
   IOS_APP_URL,
 } from "../lib/config";
@@ -1206,7 +1207,10 @@ describe("landing accessibility contracts", () => {
     const pixel = "Mozilla/5.0 (Linux; Android 16; Pixel 9) Mobile Safari";
     const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
     assert.equal(destination("/telecharger", pixel), ANDROID_PLAY_STORE_URL);
-    assert.ok(destination("/telecharger", iPhone)?.startsWith(IOS_APP_URL));
+    assert.equal(
+      destination("/telecharger", iPhone),
+      `${IOS_APP_URL}?pt=${APP_STORE_PROVIDER_TOKEN}&mt=8`,
+    );
     assert.equal(destination("/telecharger", "Mozilla/5.0 (Macintosh)"), "/");
     assert.equal(destination("/android"), ANDROID_PLAY_STORE_URL);
     assert.equal(destination("/:lang/android"), ANDROID_PLAY_STORE_URL);

@@ -12,7 +12,7 @@ export const DE_GUIDES = [
     description:
       "Zehn Budget-Apps für die Schweiz, verglichen nach Preis, Sprache, CHF und Bankanbindung, mit der Grenze jeder App. Ohne bezahltes Ranking.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 7,
   },
   {
@@ -32,7 +32,7 @@ export const DE_GUIDES = [
     description:
       "Lade eine kostenlose Budget-Vorlage für Excel herunter, in Franken, über zwölf Monate, mit Steuern, Prämien, Serafe und Säule 3a. Ohne Anmeldung, auch für Google Sheets und Numbers.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 4,
   },
   {
@@ -42,7 +42,7 @@ export const DE_GUIDES = [
     description:
       "Sechs Budget-Apps, die in der Schweiz ohne Zugang zu deiner Bank funktionieren, mit geprüften Preisen, und die Routine, um dein Budget in zehn Minuten pro Woche von Hand zu führen.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 5,
   },
   {
