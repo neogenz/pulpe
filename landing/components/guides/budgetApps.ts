@@ -47,9 +47,9 @@ export const BUDGET_APPS: readonly BudgetApp[] = [
       it: "pianificare l’anno e vedere il disponibile dei mesi successivi, con imposte, premi e vacanze messi in anticipo",
     },
     limit: {
-      fr: "pas de synchro bancaire ni d’import de relevés, pas de budget à plusieurs, app Android encore en test",
-      de: "keine Bankensynchronisation, kein Import von Auszügen, kein gemeinsames Budget, Android-App noch im Test",
-      it: "nessuna sincronizzazione bancaria né import di estratti, nessun budget condiviso, app Android ancora in test",
+      fr: "pas de synchro bancaire ni d’import de relevés, pas de budget à plusieurs",
+      de: "keine Bankensynchronisation, kein Import von Auszügen, kein gemeinsames Budget",
+      it: "nessuna sincronizzazione bancaria né import di estratti, nessun budget condiviso",
     },
   },
   {

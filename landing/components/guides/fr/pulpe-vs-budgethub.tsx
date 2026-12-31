@@ -18,8 +18,8 @@ const article: Article = {
       <p>
         Choisis BudgetHub si tu veux importer tes extraits, scanner des
         justificatifs et poser des questions à un assistant. Choisis Pulpe si tu
-        veux une app iPhone native, gratuite sans plafond, qui projette tes mois
-        à venir. Les deux évitent la connexion bancaire forcée.
+        veux une app sur iPhone et Android, gratuite sans plafond, qui projette
+        tes mois à venir. Les deux évitent la connexion bancaire forcée.
       </p>
       <p>
         BudgetHub le dit ainsi&nbsp;: «&nbsp;Datenhaltung in der Schweiz,
@@ -37,7 +37,7 @@ const article: Article = {
             "Gratuit, sans plafond",
             "Gratuit limité, puis 6.90 / 11.90 CHF/mois",
           ],
-          ["Forme", "Web + iPhone natif", "PWA"],
+          ["Forme", "Web, iPhone et Android", "PWA"],
           ["Banque", "Saisie manuelle", "CSV, QR, pas de synchro forcée"],
           ["IA", "—", "BudgetAI (crédits selon l’offre)"],
           ["Angle", "Projection annuelle", "Suivi, import, analyses"],
@@ -55,7 +55,7 @@ const article: Article = {
 
       <h2>Les points forts de Pulpe</h2>
       <p>
-        Une app iPhone native, aucun palier payant, et une vue des mois
+        Une app sur iPhone et Android, aucun palier payant, et une vue des mois
         suivants&nbsp;: tu places une dépense en septembre, tu vois le
         disponible d’octobre. BudgetHub raconte surtout le passé et le mois en
         cours.

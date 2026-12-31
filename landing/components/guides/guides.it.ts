@@ -8,7 +8,7 @@ export const IT_GUIDES = [
     description:
       "Scarica un modello di budget Excel gratuito, in franchi, su dodici mesi, con imposte, premi, Serafe e pilastro 3a. Senza registrazione, compatibile con Google Sheets e Numbers.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 4,
   },
   {
@@ -18,7 +18,7 @@ export const IT_GUIDES = [
     description:
       "Dieci app di budget usabili in Svizzera, confrontate su prezzo, lingue, franco svizzero e collegamento bancario, con il limite di ognuna. Senza classifica a pagamento.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 7,
   },
 ] as const satisfies readonly Guide[];

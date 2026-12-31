@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Dictionary } from "@/content/dictionary";
-import { angularUrl, IOS_APP_URL } from "@/lib/config";
+import { angularUrl, ANDROID_PLAY_STORE_URL, IOS_APP_URL } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
-import { ANDROID_ROUTE, ASSISTANT_ROUTE, localizedPath } from "@/lib/routes";
+import { ASSISTANT_ROUTE, localizedPath } from "@/lib/routes";
 
 const linkStyle =
   "inline-flex min-h-11 items-center rounded-md text-sm text-text-secondary hover:text-primary hover:underline";
@@ -41,15 +41,15 @@ export function Platforms({
           </a>
         </li>
         <li>
-          <Link
-            href={localizedPath(locale, ANDROID_ROUTE)}
+          <a
+            href={ANDROID_PLAY_STORE_URL}
             className={linkStyle}
-            data-cta-name="rejoindre_beta_android"
+            data-cta-name="download_play_store"
             data-cta-location="platforms"
-            data-cta-destination={ANDROID_ROUTE}
+            data-cta-destination={ANDROID_PLAY_STORE_URL}
           >
-            {dict.android}
-          </Link>
+            Android
+          </a>
         </li>
         <li>
           <Link

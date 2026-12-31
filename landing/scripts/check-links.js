@@ -9,8 +9,7 @@ for (const file of globSync("{app,components,content,lib}/**/*.{ts,tsx}")) {
   for (const [url] of readFileSync(file, "utf8").matchAll(
     /https:\/\/[^\s"'`<>]+/g,
   )) {
-    // The Play Store answers 404 while the app is in closed testing.
-    if (!/\$\{|\/\/play\.google\.com/.test(url)) links.set(url, file);
+    if (!/\$\{/.test(url)) links.set(url, file);
   }
 }
 

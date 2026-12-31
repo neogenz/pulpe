@@ -31,7 +31,7 @@ const COPY = {
       "Dans Google Sheets, ouvre Fichier, puis Importer, et choisis le fichier téléchargé. Sur Mac ou iPhone, Numbers l’ouvre directement. Les formules restent actives dans les deux cas.",
     pulpeHeading: "La même chose sans tableur",
     pulpe:
-      "Un tableur demande de tenir les formules et de recopier les montants chaque année. Pulpe fait le même travail sur le web et sur iPhone, gratuitement : tu poses ton mois type, tu places les dépenses irrégulières, et l’app recalcule ce qu’il te restera chaque mois. Sans connexion bancaire, sans abonnement.",
+      "Un tableur demande de tenir les formules et de recopier les montants chaque année. Pulpe fait le même travail sur le web, sur iPhone et sur Android, gratuitement : tu poses ton mois type, tu places les dépenses irrégulières, et l’app recalcule ce qu’il te restera chaque mois. Sans connexion bancaire, sans abonnement.",
   },
   de: {
     file: "/downloads/budget-vorlage-schweiz-2027.xlsx",
@@ -60,7 +60,7 @@ const COPY = {
       "In Google Sheets öffnest du Datei, dann Importieren, und wählst die heruntergeladene Datei. Auf Mac oder iPhone öffnet Numbers sie direkt. Die Formeln bleiben in beiden Fällen aktiv.",
     pulpeHeading: "Dasselbe ohne Tabelle",
     pulpe:
-      "Eine Tabelle verlangt, dass du die Formeln pflegst und die Beträge jedes Jahr neu abschreibst. Pulpe erledigt dasselbe im Web und auf dem iPhone, kostenlos: Du erfasst deinen normalen Monat, planst die unregelmässigen Ausgaben ein, und die App rechnet aus, was dir jeden Monat bleibt. Ohne Bankverbindung, ohne Abo.",
+      "Eine Tabelle verlangt, dass du die Formeln pflegst und die Beträge jedes Jahr neu abschreibst. Pulpe erledigt dasselbe im Web, auf dem iPhone und auf Android, kostenlos: Du erfasst deinen normalen Monat, planst die unregelmässigen Ausgaben ein, und die App rechnet aus, was dir jeden Monat bleibt. Ohne Bankverbindung, ohne Abo.",
   },
   it: {
     file: "/downloads/modello-budget-annuale-svizzera-2027.xlsx",
@@ -89,7 +89,7 @@ const COPY = {
       "In Google Sheets apri File, poi Importa, e scegli il file scaricato. Su Mac o iPhone Numbers lo apre direttamente. Le formule restano attive in entrambi i casi.",
     pulpeHeading: "La stessa cosa senza foglio di calcolo",
     pulpe:
-      "Un foglio di calcolo chiede di curare le formule e ricopiare gli importi ogni anno. Pulpe fa lo stesso lavoro sul web e su iPhone, gratis: imposti il mese tipo, metti le spese irregolari, e l’app ricalcola quanto ti resterà ogni mese. Senza collegamento bancario, senza abbonamento.",
+      "Un foglio di calcolo chiede di curare le formule e ricopiare gli importi ogni anno. Pulpe fa lo stesso lavoro sul web, su iPhone e su Android, gratis: imposti il mese tipo, metti le spese irregolari, e l’app ricalcola quanto ti resterà ogni mese. Senza collegamento bancario, senza abbonamento.",
   },
 } as const;
 

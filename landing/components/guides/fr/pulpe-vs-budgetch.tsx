@@ -23,8 +23,8 @@ const article: Article = {
       <p>
         Budget-conseil Suisse publie BudgetCH depuis des années, en français,
         avec un serveur en Suisse. C’est un appui sérieux. Pulpe est plus
-        récente, tournée vers la projection annuelle, avec une app iPhone
-        native.
+        récente, tournée vers la projection annuelle, avec une app sur iPhone et
+        Android.
       </p>
 
       <ComparisonTable
@@ -34,7 +34,7 @@ const article: Article = {
           ["Prix", "Gratuit, sans plafond", "Gratuit (associatif)"],
           ["Éditeur", "Projet solo, code public", "Budget-conseil Suisse"],
           ["Langue", "FR, EN, DE, IT", "Français"],
-          ["Plateforme", "Web + iPhone natif", "App mobile"],
+          ["Plateforme", "Web, iPhone et Android", "App mobile"],
           ["Banque", "Non", "Non"],
           ["Angle", "Planifier l’année", "Suivre le mois du ménage"],
           ["Foyer partagé", "—", "Même compte pour la famille"],

@@ -17,12 +17,7 @@ export const IOS_APP_URL = "https://apps.apple.com/app/pulpe/id6758464920";
 export const APP_STORE_PROVIDER_TOKEN = "128500600";
 // App Store Connect caps a campaign token at 30 characters.
 const CAMPAIGN_TOKEN_MAX_LENGTH = 30;
-// The About page: the group home shows a permission error to a signed-out visitor.
-export const ANDROID_BETA_GROUP_URL =
-  "https://groups.google.com/g/pulpe-android-beta/about";
 // Package name from `android/app.json`.
-export const ANDROID_BETA_OPT_IN_URL =
-  "https://play.google.com/apps/testing/app.pulpe.android";
 export const ANDROID_PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=app.pulpe.android";
 // L'adresse du serveur MCP, celle qu'un assistant reçoit telle quelle. Le

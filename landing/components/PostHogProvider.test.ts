@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
-import { IOS_APP_URL } from "../lib/config";
+import { ANDROID_PLAY_STORE_URL, IOS_APP_URL } from "../lib/config";
 
 const tracked: string[][] = [];
 const posthogMock = {
@@ -62,6 +62,15 @@ describe("the delegated CTA listener", () => {
     assert.ok(prevented);
     assert.deepEqual(assigned, [href]);
     assert.match(href, /[?&]ct=landing(&|$)/);
+  });
+
+  it("holds a Play Store click too, without the App Store campaign", async () => {
+    const { prevented, assigned } = await click(
+      {},
+      { href: ANDROID_PLAY_STORE_URL },
+    );
+    assert.ok(prevented);
+    assert.deepEqual(assigned, [ANDROID_PLAY_STORE_URL]);
   });
 
   it("leaves new tabs and downloads to the browser", async () => {

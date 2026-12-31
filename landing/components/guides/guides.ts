@@ -54,7 +54,7 @@ const FR_GUIDES = [
     description:
       "Dix apps de budget utilisables en Suisse comparées sur le prix, les langues, le franc suisse et la connexion bancaire, avec la limite de chacune. Sans classement payant.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 7,
   },
   {
@@ -64,7 +64,7 @@ const FR_GUIDES = [
     description:
       "Télécharge un modèle de budget Excel gratuit, en francs, sur douze mois, avec impôts, primes, Serafe et 3e pilier. Sans inscription, compatible Google Sheets et Numbers.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 4,
   },
   {
@@ -74,7 +74,7 @@ const FR_GUIDES = [
     description:
       "Six apps de budget qui fonctionnent en Suisse sans accès à ta banque, avec leurs prix vérifiés, et la routine pour tenir ton budget à la main en dix minutes par semaine.",
     publishedAt: "2026-12-06",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 5,
   },
   {
@@ -92,7 +92,7 @@ const FR_GUIDES = [
     description:
       "Deux apps gratuites, deux métiers. BudgetCH suit le mois. Pulpe projette l’année. Voici pour qui chacune convient.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-08-18",
+    updatedAt: "2026-12-31",
     readingMinutes: 6,
   },
   {
@@ -101,7 +101,7 @@ const FR_GUIDES = [
     description:
       "Deux apps suisses sans connexion bancaire obligatoire. L’une importe tes CSV et propose une IA. L’autre projette tes mois à venir, gratuitement et sans plafond.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-12-06",
+    updatedAt: "2026-12-31",
     readingMinutes: 6,
   },
   {

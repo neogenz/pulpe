@@ -12,7 +12,7 @@ Pulpe recalcule les mois suivants lorsque les revenus, les dépenses récurrente
 
 ## Utiliser Pulpe
 
-Pulpe fonctionne en francs suisses et en euros, sur le web et sur iPhone. Le service est aujourd’hui gratuit, sans publicité ni abonnement, et son code source est public. Un mode démonstration permet de découvrir l’application sans compte et sans saisir ses propres chiffres.
+Pulpe fonctionne en francs suisses et en euros, sur le web, sur iPhone et sur Android. Le service est aujourd’hui gratuit, sans publicité ni abonnement, et son code source est public. Un mode démonstration permet de découvrir l’application sans compte et sans saisir ses propres chiffres.
 
 - [Ouvrir l’application web](https://pulpe.app/app)
 - [Essayer le calculateur de budget](https://pulpe.app/calculateur-budget)

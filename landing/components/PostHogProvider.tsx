@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import {
+  ANDROID_PLAY_STORE_URL,
   ANGULAR_APP_URL,
   appStoreCampaignUrl,
   IOS_APP_URL,
@@ -35,9 +36,12 @@ export function handleCtaClick(e: MouseEvent) {
   if (anchor && new URL(anchor.href).origin === APP_STORE_ORIGIN) {
     anchor.href = appStoreCampaignUrl(landingCampaign);
   }
-  // Leaving for either destination can unload the page before the event
+  // Leaving for any of these destinations can unload the page before the event
   // is sent, so the click waits for tracking (300 ms at most).
-  const trackedOrigins = [APP_STORE_ORIGIN];
+  const trackedOrigins = [
+    APP_STORE_ORIGIN,
+    new URL(ANDROID_PLAY_STORE_URL).origin,
+  ];
   if (ANGULAR_APP_URL) {
     trackedOrigins.push(new URL(ANGULAR_APP_URL, window.location.href).origin);
   }
