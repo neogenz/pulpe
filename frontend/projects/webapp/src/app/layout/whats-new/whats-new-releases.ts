@@ -45,7 +45,7 @@ interface SilentWhatsNewRelease {
 
 /** Why the current product version shows no toast; `null` when `LATEST_RELEASE` announces it. */
 export const SILENT_RELEASE: SilentWhatsNewRelease | null = {
-  version: '0.68.1',
+  version: '0.68.2',
   reason:
-    'Correctif de sécurité du serveur, sans changement visible dans la webapp',
+    'Liens Android du site pulpe.app uniquement, sans changement dans la webapp',
 };
