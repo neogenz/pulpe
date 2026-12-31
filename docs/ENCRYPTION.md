@@ -241,7 +241,7 @@ Un utilisateur peut essayer au plus 5 clés fausses différentes par minute, tou
 - **Ce qui compte, c'est la clé, pas l'appel.** Un appareil qui renvoie en boucle son ancienne clé après un changement de PIN compte pour une seule.
 - **La bonne clé est refusée aussi pendant ce temps**, même déjà en cache : une réponse correcte au milieu des refus désignerait le bon code. Une session volée peut donc empêcher son propriétaire de lire ses données tant qu'elle envoie de mauvaises clés. C'est le prix accepté pour protéger le code.
 - Une requête dont la clé a déjà été acceptée se termine normalement.
-- Le compteur vit dans la mémoire du serveur : il suppose une seule instance (`numReplicas: 1`) et repart de zéro à chaque déploiement.
+- Le compteur vit dans la mémoire du serveur : il suppose une seule instance (réglée sur Railway, voir [DEPLOYMENT.md](./DEPLOYMENT.md#backend-railway)) et repart de zéro à chaque déploiement.
 
 `validate-key` garde en plus sa limite de 5 appels par minute, et `change-pin` la sienne, de 5 appels par heure.
 
