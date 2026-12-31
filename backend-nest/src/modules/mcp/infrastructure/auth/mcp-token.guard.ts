@@ -1,6 +1,8 @@
 import {
   CanActivate,
   ExecutionContext,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -84,8 +86,15 @@ export class McpTokenGuard implements CanActivate {
     // No `request.user` yet: ClientKeyCleanupInterceptor cannot zero this key.
     try {
       await this.encryption.ensureDekFor({ id: user.id, clientKey });
-    } catch {
+    } catch (error) {
       clientKey.fill(0);
+      // A 401 would make the assistant ask its user to connect again.
+      if (
+        error instanceof HttpException &&
+        error.getStatus() === HttpStatus.TOO_MANY_REQUESTS
+      ) {
+        throw error;
+      }
       throw this.#unauthorized(response, 'vault');
     }
 
